@@ -18,11 +18,11 @@ it('says what is missing without access, the first words in bold', () => {
   const { without } = welcome;
   expect(without.watch).toEqual([
     { mark: 'strong', text: 'Without the Watch,' },
-    ' your workouts don’t reach your Apple Watch.',
+    " your workouts don't reach your Apple Watch.",
   ]);
   expect(without.health).toEqual([
     { mark: 'strong', text: 'Without Health,' },
-    ' finished runs don’t come back, so your plan can’t adjust itself. You log runs by hand.',
+    " finished runs don't come back, so your plan can't adjust itself. You log runs by hand.",
   ]);
   expect([without.later(true), without.later(false)]).toEqual([
     'You can still create a plan, and allow both later in Settings.',

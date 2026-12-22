@@ -253,7 +253,7 @@ export const Welcome: FC<Props> = ({
             await flow.abandonChoice();
             close();
           }}
-          cancelFailed={text.data.server.connect.problem.unknown}
+          cancelFailed={text.data.server.connect.cancelFailed}
         />
       )}
       {restore.summary && (

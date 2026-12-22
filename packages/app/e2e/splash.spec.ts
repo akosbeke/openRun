@@ -4,7 +4,7 @@ import { createRacePlan, frames, isoDaysFromToday, runPanel } from './helpers';
 
 const ENTRY = '**/src/main.tsx';
 const SLOW = 'This is taking longer than usual.';
-const FAILED = 'openRun could not start.';
+const FAILED = "openRun couldn't start.";
 
 const splash = (page: Page) => page.locator('#splash');
 const logo = (page: Page) => page.locator('#splash-logo');

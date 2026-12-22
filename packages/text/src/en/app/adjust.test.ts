@@ -53,10 +53,10 @@ describe('a hot day', () => {
 
   it('says from when paces ease and from when there are none', () => {
     expect(adjust.heat.hint(16, 30, 'C')).toBe(
-      'From 16 °C. From 30 °C the run goes by effort and heart rate.',
+      'Paces ease from 16 °C. From 30 °C the run goes by effort and heart rate.',
     );
     expect(adjust.heat.hint(60, 86, 'F')).toBe(
-      'From 60 °F. From 86 °F the run goes by effort and heart rate.',
+      'Paces ease from 60 °F. From 86 °F the run goes by effort and heart rate.',
     );
   });
 });

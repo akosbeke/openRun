@@ -378,7 +378,7 @@ const KIND_FIELDS: Record<PlanRequest['kind'], readonly string[]> = {
 
 export const PLAN_KINDS: readonly PlanKind[] = ['race', 'runWalk', 'base', 'recovery'];
 
-export const GOAL_PACE_PROBLEM: Problem = {
+const GOAL_PACE_PROBLEM: Problem = {
   code: 'goal-pace',
   params: {
     fastSPerKm: GOAL_PACE_RANGE_S_PER_KM.fast,

@@ -1,9 +1,9 @@
-import type { DistanceUnit, IsoDate, PlanRequest } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, PlanKind, PlanRequest } from '@openrun/engine';
 import type { ConnectProblem, SyncedChange } from '../../codes.js';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import type { ChangeContext } from '../changes.js';
-import { agoText } from './fragments.js';
+import { agoText, raceInSentence } from './fragments.js';
 import type { Shared } from './shared.js';
 
 // One side's training
@@ -18,20 +18,26 @@ const WHICH_TO_KEEP = 'Which training to keep?';
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress: 'Enter the address starting with https:// (http:// only for localhost or 127.0.0.1).',
   noServer: 'No openRun server answered at this address. Check it and try again.',
-  noSignIn: 'The sign-in did not finish. Try again.',
-  keyNotSaved: 'openRun could not save the sign-in on this phone. Try again.',
-  exportFailed: 'The export file could not be saved, so nothing was changed. Try again.',
-  notReplaced: 'The training on this phone could not be replaced, so nothing was changed.',
+  noSignIn: "The sign-in didn't finish. Try again.",
+  keyNotSaved: "openRun couldn't save the sign-in on this phone. Try again.",
+  exportFailed: "The export file couldn't be saved, so nothing was changed. Try again.",
+  notReplaced: "The training on this phone couldn't be replaced, so nothing was changed.",
   busy: 'openRun is already connecting. Wait for it to finish.',
   unknown: "Couldn't connect. Try again.",
   // The answers of the server
-  offline: 'Your server could not be reached. Check your connection and try again.',
-  unauthorized: 'Your server did not accept the sign-in. Connect again.',
-  invalid: 'Your server sent an answer openRun cannot read.',
+  offline: "Your server couldn't be reached. Check your connection and try again.",
+  unauthorized: "Your server didn't accept the sign-in. Connect again.",
+  invalid: "Your server sent an answer openRun can't read.",
   updateApp: 'Update openRun to connect to this server.',
   updateServer: 'Update your openRun server, then connect again.',
   tooLarge: 'Your training is too large for this server.',
   notEmpty: 'The training on your server changed meanwhile. Try again.',
+};
+
+const NEW_PLANS: Record<Exclude<PlanKind, 'race'>, string> = {
+  runWalk: 'a new run/walk plan',
+  base: 'a new base plan',
+  recovery: 'a new recovery plan',
 };
 
 // The runner's own server: connect, sync, disconnect, and the changes that need a choice
@@ -42,6 +48,12 @@ export function serverText(
   changeName: (change: SyncedChange, context: ChangeContext) => string,
   unreadableHere: string,
 ) {
+  const newPlan = (request: PlanRequest, unit: DistanceUnit): string => {
+    if (request.kind !== 'race') return NEW_PLANS[request.kind];
+    const { name, distance } = request.race;
+    return `a new plan for ${name || raceInSentence(distance, unit, f)}`;
+  };
+
   return {
     note: 'Syncs when openRun opens and after each change. Theme, text size and Watch settings stay on this phone.',
     signedInAs: (account: string) => `Signed in as ${account}`,
@@ -109,6 +121,7 @@ export function serverText(
       addressHint: "You sign in on your server's own page next. openRun never sees your password.",
       connecting: 'Connecting…',
       problem: { ...CONNECT_PROBLEMS, unreadableHere },
+      cancelFailed: "Couldn't cancel. Try again.",
     },
 
     disconnect: {
@@ -154,7 +167,7 @@ export function serverText(
       title: 'Check a change again',
       // behind: the changes made after it
       notice: (change: SyncedChange, behind: number, context: ChangeContext): string => {
-        const differs = `“${changeName(change, context)}” works out differently now.`;
+        const differs = `Your plan has changed since “${changeName(change, context)}”, so this change has another result now.`;
         if (behind === 0) return differs;
         return plural(behind, {
           one: `${differs} ${behind} change waits behind it.`,
@@ -163,7 +176,7 @@ export function serverText(
       },
       // Applying the change would start this plan
       start: (request: PlanRequest, unit: DistanceUnit) =>
-        `This starts ${planName(request, unit)} in place of the plan on your server.`,
+        `This starts ${newPlan(request, unit)} in place of the plan on your server.`,
       notShown:
         "Your plan changed on another device since you made this. This change can't be shown on your server's plan.",
       failed: {

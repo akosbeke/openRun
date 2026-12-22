@@ -327,7 +327,9 @@ describe('RunScreen', () => {
     ).toEqual(['1K', '1 mile', '5K']);
     expect(within(bests).queryByText('Your record')).toBeNull();
     expect(
-      within(bests).getByText("From your watch's distance, so these don't count as records."),
+      within(bests).getByText(
+        "The distance comes from your watch, so these don't count as records.",
+      ),
     ).toBeTruthy();
   });
 
@@ -725,7 +727,7 @@ describe('RunScreen linking', () => {
     const sheet = openUnlink();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Unlink' }));
     expect(within(sheet).getByRole('alert').textContent).toBe(
-      'This run is not linked to a session of the plan.',
+      "This run isn't linked to a session of your plan.",
     );
   });
 

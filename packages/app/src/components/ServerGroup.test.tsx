@@ -98,6 +98,21 @@ describe('ServerGroup, not connected', () => {
     expect(props.disconnect).not.toHaveBeenCalled();
   });
 
+  it('both have training: a failed Cancel says so', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { flow } = show(undefined);
+    flow.connect.mockResolvedValue({ kind: 'choose', phone, server });
+    flow.abandonChoice.mockRejectedValueOnce(new Error('keychain'));
+    fireEvent.click(group().getByRole('button', { name: /Connect a server/ }));
+    fireEvent.change(sheet().getByLabelText('Server address'), {
+      target: { value: 'https://run.example.com' },
+    });
+    fireEvent.click(sheet().getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { name: 'Which training to keep?' });
+    fireEvent.click(sheet().getByRole('button', { name: 'Cancel' }));
+    await sheet().findByText("Couldn't cancel. Try again.");
+  });
+
   it('both have training: the picked side finishes the connect', async () => {
     const { props, flow } = show(undefined);
     flow.connect.mockResolvedValue({ kind: 'choose', phone, server });

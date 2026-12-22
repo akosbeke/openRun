@@ -58,13 +58,13 @@ it.each([
   ['notAllowed', "Your server's plan doesn't allow it."],
   ['noLongerFits', 'It no longer fits your plan as it is now.'],
   [general, 'Something went wrong, so it was undone on this phone.'],
-  [moveRace, 'This session a race cannot move.'],
+  [moveRace, "A race can't be moved."],
 ] as const)('says why the server refused a change: %j', (reason, why) => {
   expect(data.notice.refused({ op: 'logSession' }, reason, context)).toBe(
-    `“Logged session” couldn't be made on your server's plan: ${why}`,
+    `“Logged session” couldn't be made on your server's plan. ${why}`,
   );
   expect(data.notice.refused({ note: { kind: 'goalTime' } }, reason, context)).toBe(
-    `“Goal time cleared” couldn't be made on your server's plan: ${why}`,
+    `“Goal time cleared” couldn't be made on your server's plan. ${why}`,
   );
 });
 

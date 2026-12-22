@@ -49,7 +49,7 @@ describe('HeatSheet', () => {
     const { propose, onClose } = show(benchmark, '2026-12-15');
     expect(screen.getByRole('heading', { name: 'Hot today' })).toBeTruthy();
     expect(
-      screen.getByText('From 16 °C. From 32 °C the run goes by effort and heart rate.'),
+      screen.getByText('Paces ease from 16 °C. From 32 °C the run goes by effort and heart rate.'),
     ).toBeTruthy();
     type('27');
     fireEvent.click(preview());
@@ -76,7 +76,7 @@ describe('HeatSheet', () => {
     const { propose } = show(benchmark, TODAY, renderInMiles);
     expect(input().labels?.[0]?.textContent).toBe('Temperature in °F');
     expect(
-      screen.getByText('From 60 °F. From 89 °F the run goes by effort and heart rate.'),
+      screen.getByText('Paces ease from 60 °F. From 89 °F the run goes by effort and heart rate.'),
     ).toBeTruthy();
     expectNoKm();
     type('86');
@@ -94,7 +94,7 @@ describe('HeatSheet', () => {
     const { propose, onClose } = show();
     type('12');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('Enter from 16 °C to 50 °C.');
+    expect(screen.getByRole('alert').textContent).toBe('Enter a temperature from 16 °C to 50 °C.');
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -103,7 +103,7 @@ describe('HeatSheet', () => {
     show(benchmark, TODAY, renderInMiles);
     type('50');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('Enter from 60 °F to 122 °F.');
+    expect(screen.getByRole('alert').textContent).toBe('Enter a temperature from 60 °F to 122 °F.');
   });
 
   it('offers no Preview until a whole number is typed', () => {

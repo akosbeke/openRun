@@ -77,7 +77,7 @@ export const DaysSheet: FC<{
       propose({ op: 'changeDays', args: { change: { from, days } } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, { ...mondayMessages(text), ...adjust.days.problem }));
+      setError(problemMessage(e, mondayMessages(text)));
     }
   };
 

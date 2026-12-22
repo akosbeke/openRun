@@ -89,7 +89,7 @@ describe('YourPlans next plan', () => {
     });
     const next = within(region('Next plan'));
     expect(next.getByRole('status').textContent).toBe(
-      "Your next plan couldn't be built: Plan needs at least 4 weeks, only 1 available",
+      "Your next plan couldn't be built. This race needs at least 4 weeks of training, and only 1 fits before it.",
     );
     expect(next.getByText(/^Run\/walk plan, starts /)).toBeTruthy();
     expect(next.queryByRole('link')).toBeNull();
@@ -101,13 +101,13 @@ describe('YourPlans next plan', () => {
       chain: { nextError: { code: 'plan-too-long', params: { start: '2026-12-21' } } },
     });
     expect(screen.getByRole('status').textContent).toBe(
-      "Your next plan couldn't be built: Race is too far away: earliest sensible start is Mon 21 Dec 2026.",
+      "Your next plan couldn't be built. The race is too far away. The earliest start that makes sense is Mon 21 Dec 2026.",
     );
   });
 
   it('a base that could not be extended says so', () => {
     show(baseOpenEnded, { chain: { extendError: { code: 'no-layout', params: { runs: 4 } } } });
-    expect(screen.getByRole('status').textContent).toMatch(/^Your plan couldn't be extended: ./);
+    expect(screen.getByRole('status').textContent).toMatch(/^Your plan couldn't be extended\. ./);
   });
 
   it('a reason the app has no words for is left out', () => {

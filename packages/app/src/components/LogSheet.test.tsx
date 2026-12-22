@@ -230,7 +230,7 @@ describe('LogSheet', () => {
     const { dialog, onSave } = open(CRUISE);
     save(dialog);
     expect(onSave).not.toHaveBeenCalled();
-    expect(within(dialog).getByRole('alert').textContent).toBe('Effort is required for this run.');
+    expect(within(dialog).getByRole('alert').textContent).toBe('Add your effort for this run.');
   });
 
   it('marks the chosen effort as pressed', () => {
@@ -286,7 +286,7 @@ describe('LogSheet', () => {
     save(dialog);
     expect(onSave).not.toHaveBeenCalled();
     expect(within(dialog).getByRole('alert').textContent).toBe(
-      'The run date must be today or earlier.',
+      'This run is still to come. You can log it from its day on.',
     );
   });
 
@@ -615,9 +615,7 @@ describe('LogSheet', () => {
     it('asks for the effort when the run has none', () => {
       const { dialog, onLink, onClose } = openLinking();
       save(dialog);
-      expect(within(dialog).getByRole('alert').textContent).toBe(
-        'Effort is required for this run.',
-      );
+      expect(within(dialog).getByRole('alert').textContent).toBe('Add your effort for this run.');
       expect(onLink).not.toHaveBeenCalled();
       expect(onClose).not.toHaveBeenCalled();
     });

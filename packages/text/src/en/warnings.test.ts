@@ -102,25 +102,25 @@ const LINES: Record<string, readonly string[]> = {
   runWalkFirstTimer: [],
   beginner5k: [
     'Week 6 is too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.',
-    'Weeks 6 and 9 are too small for 1 hard sessions, even shortened, so they have 0; the rest are easy runs.',
+    'Weeks 6 and 9 are too small for 1 hard session, even shortened, so they have none.',
   ],
   half205Hilly: [
     'Weekly volume stops growing at what 3 runs a week can hold without overlong easy runs. Adding a run day lets it grow further.',
     'Week 14 is too small for 3 runs of a useful length, so it has 2.',
-    'Week 14: instead of 1 hard sessions, your available days allow 0, so no two hard days fall back to back.',
+    'Week 14: instead of 1 hard session, your available days allow none, so no two hard days fall back to back.',
     'Week 14: a light lower-body strength session became light core strength to protect your hard runs.',
   ],
   marathon315: [
     'Weekly volume stops growing at what 6 runs a week can hold without overlong easy runs. Adding a run day lets it grow further.',
     'Week 18 is too small for 5 runs of a useful length, so it has 2.',
-    'Week 18: instead of 1 hard sessions, your available days allow 0, so no two hard days fall back to back.',
+    'Week 18: instead of 1 hard session, your available days allow none, so no two hard days fall back to back.',
     'Weeks 4, 8, 12, 14 and 16–18: a light lower-body strength session became light core strength to protect your hard runs.',
     'Weeks 6 and 10: a moderate lower-body strength session became moderate core strength to protect your hard runs.',
   ],
   firstMarathonInjury: [
     'Weekly volume grows more slowly because of your injury history.',
     'Week 16 is too small for 3 runs of a useful length, so it has 2.',
-    'Weeks 2, 3 and 5–16 are too small for 1 hard sessions, even shortened, so they have 0; the rest are easy runs.',
+    'Weeks 2, 3 and 5–16 are too small for 1 hard session, even shortened, so they have none.',
     'Weeks 4 and 16: a light lower-body strength session became light core strength to protect your hard runs.',
   ],
   baseOpenEnded: [],
@@ -211,7 +211,7 @@ describe('warnings', () => {
         'Weeks 2 and 3 are too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.',
       ],
       QUALITY_FIT_TO_WEEK: [
-        'Weeks 2 and 3 are too small for 1 hard sessions, even shortened, so they have 0; the rest are easy runs.',
+        'Weeks 2 and 3 are too small for 1 hard session, even shortened, so they have none.',
       ],
     });
   });

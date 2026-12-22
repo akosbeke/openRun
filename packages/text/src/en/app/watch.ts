@@ -1,10 +1,10 @@
 import type { WatchErrorCode, WatchPermission, WatchRefusal, WatchRunStatus } from '../../codes.js';
 
 const UNREACHABLE = "Couldn't reach an Apple Watch. Check that one is paired.";
-const NOT_SENT = "Couldn't send to your watch. It will try again when you open openRun.";
+const NOT_SENT = "Couldn't send to your Watch. openRun will try again the next time you open it.";
 
 const ERRORS: Record<WatchErrorCode, string> = {
-  notAuthorized: 'Allow openRun in the Watch app: Apps › Workout › Connected Apps',
+  notAuthorized: 'Allow openRun in the Watch app: Apps › Workout › Connected Apps.',
   unsupported: UNREACHABLE,
   invalidWorkout: NOT_SENT,
   failed: NOT_SENT,
@@ -14,13 +14,13 @@ const RUN_STATUSES: Record<WatchRunStatus, string> = {
   ...ERRORS,
   off: 'Apple Watch sync is off.',
   onWatch: 'On your Apple Watch',
-  weekBefore: 'Goes to your watch in the week before',
-  notSent: 'Open openRun to send it to your watch',
+  weekBefore: 'Goes to your Watch in the week before',
+  notSent: 'Open openRun to send it to your Watch',
 };
 
 const REFUSALS: Record<WatchRefusal, string> = {
   notAuthorized:
-    "openRun isn't allowed to add workouts to your watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
+    "openRun isn't allowed to add workouts to your Watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
   noWatch: 'No Apple Watch is paired with this iPhone.',
   unsupported: UNREACHABLE,
 };
@@ -56,7 +56,7 @@ export const WATCH = {
   // In Settings
   title: 'Workouts on your Watch',
   refused: REFUSALS,
-  clearFailed: "Couldn't remove workouts from your watch. openRun will try again.",
+  clearFailed: "Couldn't remove workouts from your Watch. openRun will try again.",
   // The sheet before iOS asks
   permission: PERMISSIONS,
 };

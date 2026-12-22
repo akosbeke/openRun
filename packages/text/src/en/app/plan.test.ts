@@ -69,7 +69,7 @@ describe('weeks', () => {
 
 it('gives the dates of the plan a day is outside of', () => {
   expect(plan.today.outsidePlan('2026-11-23', '2027-01-24')).toBe(
-    'Outside this plan (Mon 23 Nov 2026 – Sun 24 Jan 2027).',
+    'This day is outside this plan (Mon 23 Nov 2026 – Sun 24 Jan 2027).',
   );
 });
 
@@ -79,23 +79,23 @@ describe('the plan that follows', () => {
   });
 
   it.each<[Problem, string]>([
-    [{ code: 'general' }, '.'],
+    [{ code: 'general' }, ''],
     [
       { code: 'plan-too-short', params: { minWeeks: 4, availableWeeks: 1 } },
-      ': Plan needs at least 4 weeks, only 1 available',
+      ' This race needs at least 4 weeks of training, and only 1 fits before it.',
     ],
     [
       { code: 'plan-too-long', params: { start: '2026-12-21' } },
-      ': Race is too far away: earliest sensible start is Mon 21 Dec 2026.',
+      ' The race is too far away. The earliest start that makes sense is Mon 21 Dec 2026.',
     ],
-    [{ code: 'race-before-start' }, ': The race date must be after the start date.'],
+    [{ code: 'race-before-start' }, ' The race date must be after the start date.'],
     [
       { code: 'no-layout', params: { runs: 4 } },
-      ': Available days No legal arrangement of 4 runs on the available days.',
+      " 4 runs a week don't fit on the days you can run. Pick other days or run less often.",
     ],
   ])('says why it could not be built or the plan extended: %o', (problem, reason) => {
-    expect(plan.next.notBuilt(problem, 'km')).toBe(`Your next plan couldn't be built${reason}`);
-    expect(plan.next.notExtended(problem, 'km')).toBe(`Your plan couldn't be extended${reason}`);
+    expect(plan.next.notBuilt(problem, 'km')).toBe(`Your next plan couldn't be built.${reason}`);
+    expect(plan.next.notExtended(problem, 'km')).toBe(`Your plan couldn't be extended.${reason}`);
   });
 
   it('says why it could not be restored', () => {
@@ -108,7 +108,7 @@ describe('the plan that follows', () => {
         'km',
       ),
     ).toBe(
-      "Your lined-up plan couldn't be restored: This race needs at least 4 weeks of training, and only 1 fit before it.",
+      "Your lined-up plan couldn't be restored. This race needs at least 4 weeks of training, and only 1 fits before it.",
     );
   });
 });

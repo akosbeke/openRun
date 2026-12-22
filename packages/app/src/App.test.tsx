@@ -702,7 +702,9 @@ describe('App', () => {
     localStorage.setItem(IMPORT_FAILED_KEY, JSON.stringify({ at: '2026-12-11T09:30:00.000Z' }));
     window.location.hash = '#/today?date=2026-12-11';
     render(<App />);
-    expect(await screen.findByText(/^Runs couldn't be imported \(last tried/)).toBeTruthy();
+    expect(
+      await screen.findByText(/^Your runs couldn't be imported\. The last try was at /),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start a plan' })).toBeTruthy();
   });
 
@@ -1109,7 +1111,7 @@ describe('App', () => {
       expect(heading()).toBe('Today');
       expect(window.location.hash).toBe('#/today?date=2027-01-25');
       expect(storedRequest()?.kind).toBe('recovery');
-      expect(screen.queryByText(/^Outside this plan/)).toBeNull();
+      expect(screen.queryByText(/^This day is outside this plan/)).toBeNull();
     });
   });
 
@@ -1521,7 +1523,7 @@ describe('App', () => {
     window.location.hash = '#/today';
     render(<App />);
     expect(screen.getByRole('status').textContent).toBe(
-      "Your lined-up plan couldn't be restored: Start date not a real calendar date.",
+      "Your lined-up plan couldn't be restored. The start date isn't valid. Pick another one.",
     );
   });
 
@@ -3602,7 +3604,7 @@ describe('fitness log', () => {
 describe('App Health history', () => {
   const ASK = 'See your past runs';
   const READING = 'Reading your runs from Apple Health';
-  const NONE_FOUND = /^No runs found in Apple Health/;
+  const NONE_FOUND = /^No runs were found in Apple Health/;
   const FAILED = "Some past runs couldn't be read. openRun tries again next time you open it.";
 
   // Native with the watch allowed and an import pass that changes nothing
@@ -4156,7 +4158,7 @@ describe('App tab bar and warnings', () => {
     const RESULT_UNARCHIVED =
       "Your result is saved on your plan but couldn't be added to Past plans.";
     const LINED_DROPPED =
-      "Your lined-up plan couldn't be restored: Start date not a real calendar date.";
+      "Your lined-up plan couldn't be restored. The start date isn't valid. Pick another one.";
     const warnings = () => screen.queryAllByRole('status').map((n) => n.textContent);
     const silence = () => vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
@@ -4515,7 +4517,7 @@ describe('App sync', () => {
     await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
     pickMiles();
     const text =
-      "“Distance unit” couldn't be made on your server's plan: Something went wrong, so it was undone on this phone.";
+      "“Distance unit” couldn't be made on your server's plan. Something went wrong, so it was undone on this phone.";
     await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
     // Shown once: another sync and a re-render keep one notice
     act(() => {
@@ -4585,7 +4587,9 @@ describe('App sync', () => {
         return found;
       });
       expect(
-        within(shown).getByText('“Move 800 m intervals to Saturday” works out differently now.'),
+        within(shown).getByText(
+          'Your plan has changed since “Move 800 m intervals to Saturday”, so this change has another result now.',
+        ),
       ).toBeTruthy();
       fireEvent.click(within(shown).getByRole('button', { name: 'Check a change again' }));
       return screen.getByRole('dialog');

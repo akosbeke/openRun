@@ -6,24 +6,25 @@ it('says how a run stands with the Watch', () => {
   expect(watch.run).toEqual({
     off: 'Apple Watch sync is off.',
     onWatch: 'On your Apple Watch',
-    weekBefore: 'Goes to your watch in the week before',
-    notSent: 'Open openRun to send it to your watch',
-    notAuthorized: 'Allow openRun in the Watch app: Apps › Workout › Connected Apps',
+    weekBefore: 'Goes to your Watch in the week before',
+    notSent: 'Open openRun to send it to your Watch',
+    notAuthorized: 'Allow openRun in the Watch app: Apps › Workout › Connected Apps.',
     unsupported: "Couldn't reach an Apple Watch. Check that one is paired.",
-    invalidWorkout: "Couldn't send to your watch. It will try again when you open openRun.",
-    failed: "Couldn't send to your watch. It will try again when you open openRun.",
+    invalidWorkout:
+      "Couldn't send to your Watch. openRun will try again the next time you open it.",
+    failed: "Couldn't send to your Watch. openRun will try again the next time you open it.",
   });
 });
 
 it('says why workouts cannot go to the Watch', () => {
   expect(watch.refused).toEqual({
     notAuthorized:
-      "openRun isn't allowed to add workouts to your watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
+      "openRun isn't allowed to add workouts to your Watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
     noWatch: 'No Apple Watch is paired with this iPhone.',
     unsupported: "Couldn't reach an Apple Watch. Check that one is paired.",
   });
   expect(watch.clearFailed).toBe(
-    "Couldn't remove workouts from your watch. openRun will try again.",
+    "Couldn't remove workouts from your Watch. openRun will try again.",
   );
 });
 

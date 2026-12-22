@@ -22,8 +22,10 @@ it('adds up the month of a day', () => {
 });
 
 it('says since when all time counts', () => {
-  expect(progress.since('2024-05-01')).toBe('Since 1 May 2024, every run in Apple Health.');
-  expect(us.since('2024-05-01')).toBe('Since May 1, 2024, every run in Apple Health.');
+  expect(progress.since('2024-05-01', true)).toBe(
+    'This counts every run in Apple Health since 1 May 2024.',
+  );
+  expect(us.since('2024-05-01', false)).toBe('This counts every run since May 1, 2024.');
 });
 
 describe('volume', () => {

@@ -30,7 +30,7 @@ function show(over: Partial<Parameters<typeof KeepWhichSheet>[0]> = {}) {
     <KeepWhichSheet
       phone={phone}
       server={server}
-      cancelFailed="Couldn't connect. Try again."
+      cancelFailed="Couldn't cancel. Try again."
       {...fns}
       {...over}
     />,

@@ -55,7 +55,7 @@ describe('GoalTimeSheet', () => {
     type('10:00');
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(
-      'Goal time must give a pace from 2:30 to 15:00 per km.',
+      'Enter a goal time that gives a pace from 2:30 to 15:00 per km.',
     );
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
@@ -81,7 +81,7 @@ describe('GoalTimeSheet', () => {
     type('10:00');
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(
-      'Goal time must give a pace from 4:02 to 24:08 per mile.',
+      'Enter a goal time that gives a pace from 4:02 to 24:08 per mile.',
     );
     expectNoKm();
   });

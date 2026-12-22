@@ -35,9 +35,9 @@ export function english(region?: string) {
   // Not the region's: the US would add a comma before "and"
   const list = listIn('en-GB');
   const shared = sharedText(format, plural);
-  const problem = problemText(format);
-  const setup = setupText(format, plural, shared);
-  const plan = planText(format, plural, shared, problem, setup);
+  const problem = problemText(format, plural);
+  const setup = setupText(format, plural, list, shared);
+  const plan = planText(format, plural, shared, problem);
   const change = changeText(format);
   return {
     ...distanceNames(format),

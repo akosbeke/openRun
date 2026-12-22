@@ -12,8 +12,10 @@ import type {
   Weekday,
 } from '@openrun/engine';
 import type { Format } from '../../format.js';
+import type { List } from '../../list.js';
 import type { Plural } from '../../plural.js';
 import { DISTANCES_IN_SENTENCE } from '../distances.js';
+import { withArticle } from './fragments.js';
 
 type Race = Extract<PlanRequest, { kind: 'race' }>['race'];
 type Base = Extract<PlanRequest, { kind: 'base' }>['base'];
@@ -59,9 +61,9 @@ function factLine(facts: readonly string[]): string {
 }
 
 // What a plan is built from: a line of facts for the answers of each step
-export function builtFromText(f: Format, plural: Plural) {
+export function builtFromText(f: Format, plural: Plural, list: List) {
   const day = (date: IsoDate) => f.date(date, 'weekdayShort');
-  const days = (list: readonly Weekday[]) => list.map((d) => f.weekday(d, 'short')).join(', ');
+  const days = (on: readonly Weekday[]) => list(on.map((d) => f.weekday(d, 'short')));
   const distance = (d: Distance, unit: DistanceUnit) =>
     typeof d === 'string' ? DISTANCES_IN_SENTENCE[d] : f.distance(d.customM, unit);
   // As the runner typed it, to two decimals
@@ -82,11 +84,11 @@ export function builtFromText(f: Format, plural: Plural) {
         `base building up to ${typedDistance(ceilingKm, unit)} a week`,
         weeks === undefined
           ? 'open-ended'
-          : plural(weeks, { one: `for ${weeks} weeks`, other: `for ${weeks} weeks` }),
+          : plural(weeks, { one: `for ${weeks} week`, other: `for ${weeks} weeks` }),
       ]),
     recovery: ({ distance: d, date }: Recovery, unit: DistanceUnit): string => {
       const raced = typeof d === 'string' ? distance(d, unit) : `${distance(d, unit)} race`;
-      return factLine([`recovering from a ${raced} on ${day(date)}`]);
+      return factLine([`recovering from ${withArticle(raced)} on ${day(date)}`]);
     },
     you: ({ level, age, injuryHistory }: Runner): string =>
       factLine([

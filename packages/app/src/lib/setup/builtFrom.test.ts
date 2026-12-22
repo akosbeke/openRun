@@ -38,12 +38,12 @@ describe('builtFrom', () => {
     expect(builtFrom(race, 'km', words)).toEqual([
       { step: 'race', text: '10K on Sun 24 Jan, flat course.' },
       { step: 'you', text: 'Level 4, age 35, no injuries in the last year.' },
-      { step: 'week', text: '4 runs a week on Mon, Tue, Thu, Sat, long run on Mon.' },
+      { step: 'week', text: '4 runs a week on Mon, Tue, Thu and Sat, long run on Mon.' },
       { step: 'fitness', text: '10K in 52:00 on 15 Nov, 34 km a week, longest run 11 km.' },
       { step: 'start', text: 'Starts Mon 23 Nov.' },
       {
         step: 'strength',
-        text: '2 strength sessions a week on Wed, Thu, 30 min, strength for running, gym, legs with hard runs.',
+        text: '2 strength sessions a week on Wed and Thu, 30 min, strength for running, gym, legs with hard runs.',
       },
       { step: 'style', text: 'Progressive volume, challenging sessions.' },
     ]);
@@ -149,7 +149,7 @@ describe('builtFrom', () => {
       },
     };
     expect(text(d, 'you')).toBe('Level 2, injured in the last year.');
-    expect(text(d, 'week')).toBe('3 runs a week from Mon, Wed, Fri, Sun, long run on Sun.');
+    expect(text(d, 'week')).toBe('3 runs a week from Mon, Wed, Fri and Sun, long run on Sun.');
     expect(text(d, 'strength')).toBe(
       '1 strength session a week on Tue, 75 min, overall strength, dumbbells at home, legs on separate days.',
     );

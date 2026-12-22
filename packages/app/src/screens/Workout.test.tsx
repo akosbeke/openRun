@@ -1060,7 +1060,7 @@ describe('Workout watch status', () => {
       />,
     );
     expect(
-      screen.getByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+      screen.getByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps.'),
     ).toBeTruthy();
   });
 
@@ -1079,7 +1079,7 @@ describe('Workout watch status', () => {
       />,
     );
     expect(
-      screen.queryByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+      screen.queryByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps.'),
     ).toBeNull();
   });
 
@@ -1165,7 +1165,7 @@ describe('Workout read-only', () => {
       />,
     );
     expect(
-      screen.queryByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+      screen.queryByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps.'),
     ).toBeNull();
     expect(moveButton()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();

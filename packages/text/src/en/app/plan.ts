@@ -13,7 +13,6 @@ import type { Plural } from '../../plural.js';
 import { PHASE_NAMES } from '../names.js';
 import type { ProblemText } from '../problems.js';
 import { sessionText } from './planSession.js';
-import type { Setup } from './setup.js';
 import type { Shared } from './shared.js';
 
 // In the chart, for a phase too short for its name
@@ -50,31 +49,8 @@ const PACE_ZONES: Record<keyof PaceZones, string> = {
 };
 
 // Today, the plan and the pages of its workouts
-export function planText(
-  f: Format,
-  plural: Plural,
-  shared: Shared,
-  problemText: ProblemText,
-  { startProblem }: Setup,
-) {
+export function planText(f: Format, plural: Plural, shared: Shared, problemText: ProblemText) {
   const { planName } = shared;
-
-  // Why a plan could not be built
-  const reason = (problem: Problem, unit: DistanceUnit): string => {
-    switch (problem.code) {
-      case 'plan-too-short': {
-        const { minWeeks, availableWeeks } = problem.params;
-        return plural(minWeeks, {
-          one: `Plan needs at least ${minWeeks} weeks, only ${availableWeeks} available`,
-          other: `Plan needs at least ${minWeeks} weeks, only ${availableWeeks} available`,
-        });
-      }
-      case 'plan-too-long':
-        return startProblem['plan-too-long'](problem);
-      default:
-        return problemText(problem, unit);
-    }
-  };
 
   return {
     session: sessionText(f, plural),
@@ -83,7 +59,7 @@ export function planText(
       pickGoal: 'Pick your next goal',
       addRaceResult: 'Add your race result',
       outsidePlan: (start: IsoDate, end: IsoDate) =>
-        `Outside this plan (${f.date(start, 'long')} – ${f.date(end, 'long')}).`,
+        `This day is outside this plan (${f.date(start, 'long')} – ${f.date(end, 'long')}).`,
       goToStart: 'Go to plan start',
       addActivity: 'Add an activity',
       activities: 'Activities',
@@ -105,7 +81,7 @@ export function planText(
     none: {
       status: 'No plan right now',
       kicker: 'No plan yet',
-      title: 'What’s next?',
+      title: "What's next?",
       onToday:
         'A race, a base, or getting back into it. openRun builds the weeks around your days.',
       onPlan: 'Your weeks, sessions and paces show here once you start one.',
@@ -169,15 +145,15 @@ export function planText(
       notBuilt: (problem: Problem, unit: DistanceUnit): string =>
         problem.code === 'general'
           ? "Your next plan couldn't be built."
-          : `Your next plan couldn't be built: ${reason(problem, unit)}`,
+          : `Your next plan couldn't be built. ${problemText(problem, unit)}`,
       notExtended: (problem: Problem, unit: DistanceUnit): string =>
         problem.code === 'general'
           ? "Your plan couldn't be extended."
-          : `Your plan couldn't be extended: ${reason(problem, unit)}`,
+          : `Your plan couldn't be extended. ${problemText(problem, unit)}`,
       notRestored: (problem: Problem, unit: DistanceUnit): string =>
         problem.code === 'general'
           ? "Your lined-up plan couldn't be restored."
-          : `Your lined-up plan couldn't be restored: ${problemText(problem, unit)}`,
+          : `Your lined-up plan couldn't be restored. ${problemText(problem, unit)}`,
       missing: 'No plan follows this one yet.',
     },
 

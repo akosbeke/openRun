@@ -195,7 +195,7 @@ between the two is empty, so the background shows through.
 - **VoiceOver** doesn't read the logo, and can read the page as soon as it is drawn.
 - **A slow start:** after 10 s, "This is taking longer than usual." stands under the logo, with "Try
   again". The laps go on, and the app still opens when it is ready.
-- **A failed start:** "openRun could not start." takes the place of the logo, with "Try again". It offers
+- **A failed start:** "openRun couldn't start." takes the place of the logo, with "Try again". It offers
   no reset, as the data may be fine. An error after the first page is drawn has the error page.
 
 ### Parts
@@ -320,12 +320,12 @@ or an AI proposal (in-app or through MCP, not built yet). It opens in a sheet.
   the change, a line says "Your plan changed on another device since you made this. This is what it
   does now.", and the preview shows the change on the server's plan. Apply makes it; "Drop it" replaces
   Cancel and discards it. A line says how many later changes wait until you choose (dropping keeps
-  them). A started plan gets a sheet with Apply and "Drop it" ("This starts {plan} in place of the plan on
+  them). A started plan gets a sheet with Apply and "Drop it" ("This starts a new base plan in place of the plan on
   your server."); a change the phone can't work out on the server's plan gets a sheet with only "Drop
   it" ("This change can't be shown on your server's plan."). When the change no longer changes
   anything, the preview says "It no longer changes anything, so dropping it loses nothing." Both are locked while the call runs. A change the
   server refuses shows once as a notice at the top of every page: "“Change” couldn't be made on your
-  server's plan: …".
+  server's plan. …".
 - **Not built yet:** "Edit" for manual tweaks.
 
 MCP tools will return the same preview as structured data, so Claude can show it before you agree.
@@ -431,8 +431,8 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   opens its workout, a rest day opens Today on that date.
 - **Notices:** failed import, re-check card, pace suggestion, skipped run, missed runs, next goal, race
   result.
-- **Re-check card,** while connected to a server: "Check a change again", "“Change” works out
-  differently now." and how many changes wait behind it, with a button that opens the re-check preview
+- **Re-check card,** while connected to a server: "Check a change again", "Your plan has changed since
+  “Change”, so this change has another result now." and how many changes wait behind it, with a button that opens the re-check preview
   (see Change preview). It shows for the change held first.
 - **The day's panel** opens the workout:
   - **Run:** the effort name, "Tempo" and "8 km", the purpose in a sentence, the shape, then time and
@@ -458,7 +458,7 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
     be sent, what went wrong, or "Turn on". Races are not sent. No row when no Apple Watch is paired.
 - **Outside the plan:** a notice with the plan's dates and "Go to plan start".
 - **Without a plan:** the header, a notice when the last import failed, then a panel, "No plan
-  yet", "What’s next?", one line on what a plan gives and **Start a plan**, which opens setup. Under
+  yet", "What's next?", one line on what a plan gives and **Start a plan**, which opens setup. Under
   it, "Done today" lists the day's runs and activities.
 - **Not built yet:**
   - A readiness note, only when relevant: "HRV is below your usual. Want an easier version?" It opens
@@ -620,8 +620,8 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
   half marathon, marathon), shortest first, as rows like the Records page. A row says "Your record"
   when this run holds the record for that distance; nothing is marked while Records is still being
   read. The same checks as Records apply. An indoor run's efforts come from the watch's distance: they
-  show once its track is read, are never records, and a note says so ("From your watch's distance, so
-  these don't count as records."). An app may correct a treadmill run's distance without its samples
+  show once its track is read, are never records, and a note says so ("The distance comes from
+  your watch, so these don't count as records."). An app may correct a treadmill run's distance without its samples
   (Runna's run 8-16 % longer), so the track is scaled to the run's distance; a track more than 25 % off,
   or one that stops counting before the last 5 % of the run, gives none. Hidden when the run has none.
 - **Heart rate:** the average and max, and a thin `ink` line over distance (outdoors) or time (indoors),

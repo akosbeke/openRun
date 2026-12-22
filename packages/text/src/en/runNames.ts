@@ -43,3 +43,9 @@ export function runName(id: RunNameId): string {
   }
   return RUN_NAMES[id];
 }
+
+export const lowerFirst = (name: string): string =>
+  `${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+
+// "Add the effort for your ___"
+export const runNameInSentence = (id: RunNameId): string => lowerFirst(runName(id));

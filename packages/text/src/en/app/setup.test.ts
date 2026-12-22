@@ -1,10 +1,9 @@
-import type { Fitness, PlanRequest, Problem, Runner, StrengthPrefs } from '@openrun/engine';
+import type { Fitness, PlanRequest, Runner, StrengthPrefs } from '@openrun/engine';
 import { textFor } from '../../text.js';
 
 const { setup, shared } = textFor('en');
 const { builtFrom } = setup;
 
-type Of<C extends Problem['code']> = Extract<Problem, { code: C }>;
 type RequestOf<K extends PlanRequest['kind']> = Extract<PlanRequest, { kind: K }>;
 
 const plain = (value: typeof setup.race.name | typeof setup.start.noStartFits) =>
@@ -34,7 +33,7 @@ describe('the pages of setup', () => {
 
   it.each([
     [0, '0 weeks', '0 minutes', '0 weeks'],
-    [1, '1 week', '1 minute', '1 weeks'],
+    [1, '1 week', '1 minute', '1 week'],
     [2, '2 weeks', '2 minutes', '2 weeks'],
   ])('counts %s', (n, weeks, minutes, previewed) => {
     expect(setup.start.planLength(n)).toBe(weeks);
@@ -69,26 +68,11 @@ describe('the pages of setup', () => {
   });
 });
 
-describe("setup's own sentences for a problem", () => {
-  it.each([0, 1, 2, 12])('says that %s weeks are needed', (minWeeks) => {
-    const problem: Of<'plan-too-short'> = {
-      code: 'plan-too-short',
-      params: { minWeeks, availableWeeks: 1 },
-    };
-    expect(setup.startProblem['plan-too-short'](problem)).toBe(
-      `Too close to race day: this race needs at least ${minWeeks} weeks. Pick a later race date.`,
-    );
-  });
-
-  it('names the earliest start', () => {
-    const problem: Of<'plan-too-long'> = {
-      code: 'plan-too-long',
-      params: { start: '2027-06-14' },
-    };
-    expect(setup.startProblem['plan-too-long'](problem)).toBe(
-      'Race is too far away: earliest sensible start is Mon 14 Jun 2027.',
-    );
-  });
+it('says that a start is too close to the race', () => {
+  const params = { minWeeks: 6, availableWeeks: 1 };
+  expect(setup.startProblem['plan-too-short']({ code: 'plan-too-short', params })).toBe(
+    'This start is too close to race day. This race needs at least 6 weeks of training. Pick a later race date.',
+  );
 });
 
 describe('what a plan is built from', () => {
@@ -121,7 +105,7 @@ describe('what a plan is built from', () => {
 
   it.each([
     [{ ceilingKm: 40 }, 'km', 'Base building up to 40 km a week, open-ended.'],
-    [{ ceilingKm: 40.2336, weeks: 1 }, 'mi', 'Base building up to 25 mi a week, for 1 weeks.'],
+    [{ ceilingKm: 40.2336, weeks: 1 }, 'mi', 'Base building up to 25 mi a week, for 1 week.'],
     [{ ceilingKm: 40, weeks: 2 }, 'km', 'Base building up to 40 km a week, for 2 weeks.'],
     [{ ceilingKm: 42.5, weeks: 12 }, 'km', 'Base building up to 42.5 km a week, for 12 weeks.'],
   ] as const)('the base: %#', (answers, unit, said) => {
@@ -131,6 +115,10 @@ describe('what a plan is built from', () => {
   it.each([
     ['marathon', 'Recovering from a marathon on Sun 15 Nov.'],
     [{ customM: 15_000 }, 'Recovering from a 15 km race on Sun 15 Nov.'],
+    [{ customM: 8000 }, 'Recovering from an 8 km race on Sun 15 Nov.'],
+    [{ customM: 11_000 }, 'Recovering from an 11 km race on Sun 15 Nov.'],
+    [{ customM: 18_500 }, 'Recovering from an 18.5 km race on Sun 15 Nov.'],
+    ['5k', 'Recovering from a 5K on Sun 15 Nov.'],
   ] as const)('the race recovered from: %#', (distance, said) => {
     expect(builtFrom.recovery({ distance, date: '2026-11-15' }, 'km')).toBe(said);
   });
@@ -151,9 +139,9 @@ describe('what a plan is built from', () => {
   });
 
   it.each([
-    [0, '0 runs a week from Mon, Thu, long run on Thu.'],
-    [1, '1 run a week from Mon, Thu, long run on Thu.'],
-    [2, '2 runs a week on Mon, Thu, long run on Thu.'],
+    [0, '0 runs a week from Mon and Thu, long run on Thu.'],
+    [1, '1 run a week from Mon and Thu, long run on Thu.'],
+    [2, '2 runs a week on Mon and Thu, long run on Thu.'],
   ])('a week of %s runs', (runsPerWeek, said) => {
     expect(builtFrom.week({ ...runner, runsPerWeek })).toBe(said);
   });
@@ -200,15 +188,15 @@ describe('what a plan is built from', () => {
     [{ enabled: false }, 'No strength training.'],
     [
       {},
-      '2 strength sessions a week on Wed, Thu, 30 min, strength for running, gym, legs with hard runs.',
+      '2 strength sessions a week on Wed and Thu, 30 min, strength for running, gym, legs with hard runs.',
     ],
     [
       { sessionsPerWeek: 1, focus: 'overall', equipment: 'dumbbells', legDay: 'separate' },
-      '1 strength session a week on Wed, Thu, 30 min, overall strength, dumbbells at home, legs on separate days.',
+      '1 strength session a week on Wed and Thu, 30 min, overall strength, dumbbells at home, legs on separate days.',
     ],
     [
       { sessionsPerWeek: 0, equipment: 'none' },
-      '0 strength sessions a week on Wed, Thu, 30 min, strength for running, no equipment, legs with hard runs.',
+      '0 strength sessions a week on Wed and Thu, 30 min, strength for running, no equipment, legs with hard runs.',
     ],
   ])('the strength days: %#', (answers, said) => {
     expect(builtFrom.strength({ ...strength, ...answers })).toBe(said);

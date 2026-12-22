@@ -98,8 +98,8 @@ export function restoreText(
     activities: (added: number, listUnreadable: boolean): string => {
       if (!listUnreadable) return `${added} added`;
       return added > 0
-        ? `the list here can't be read and is replaced · ${added} added`
-        : "the list here can't be read";
+        ? `The list here can't be read and is replaced · ${added} added`
+        : "The list here can't be read";
     },
     // n: the runs
     unlogged: (n: number) =>

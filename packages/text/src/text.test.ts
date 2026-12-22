@@ -53,15 +53,15 @@ describe('text in a region', () => {
   it('writes the numbers and dates of a problem as the region does', () => {
     expect(
       german.problem({ code: 'altitude-range', params: { minM: 1001, maxM: 5000 } }, 'km'),
-    ).toBe('From 1.001 to 5.000 m.');
+    ).toBe('Enter an elevation from 1.001 to 5.000 m.');
     expect(german.problem({ code: 'shorten-min-distance', params: { metres: 1000 } }, 'mi')).toBe(
-      'Target must be at least 0,7 mi.',
+      'Enter at least 0,7 mi.',
     );
     expect(
       german.problem({ code: 'rep-speed-step', params: { step: 0.1, unit: 'mi' } }, 'mi'),
-    ).toBe('Rep speed must be a multiple of 0,1 mph.');
+    ).toBe('Rep speeds go in steps of 0,1 mph.');
     expect(american.problem({ code: 'plan-too-long', params: { start: '2027-11-01' } }, 'mi')).toBe(
-      'The race is too far away: the earliest sensible start is Mon, Nov 1, 2027.',
+      'The race is too far away. The earliest start that makes sense is Mon, Nov 1, 2027.',
     );
   });
 

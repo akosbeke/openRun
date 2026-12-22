@@ -131,7 +131,7 @@ export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export type { ExerciseId } from './strengthLibrary.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { stepDurationS } from './steps.js';
-export { GOAL_PACE_PROBLEM, validateRequest } from './validate.js';
+export { validateRequest } from './validate.js';
 export {
   ACTIVITY_METS,
   ALTITUDE_MAX_DAYS,

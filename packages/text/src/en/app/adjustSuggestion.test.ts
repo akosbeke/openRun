@@ -4,6 +4,7 @@ import type {
   ActivityType,
   RunSession,
   SkipSuggestion,
+  TuneUpSession,
 } from '@openrun/engine';
 import { textFor } from '../../text.js';
 
@@ -47,13 +48,13 @@ describe('a big activity', () => {
 describe('missed runs', () => {
   it('are counted since the first', () => {
     const missed = { missed: 4, since: '2026-12-07', fullWeek: false };
-    expect(suggestion.missed.summary(missed)).toBe('You’ve missed 4 runs since Mon 7 Dec.');
-    expect(us.missed.summary(missed)).toBe('You’ve missed 4 runs since Mon, Dec 7.');
+    expect(suggestion.missed.summary(missed)).toBe("You've missed 4 runs since Mon 7 Dec.");
+    expect(us.missed.summary(missed)).toBe("You've missed 4 runs since Mon, Dec 7.");
   });
 
   it('are a week when none of it was run', () => {
     expect(suggestion.missed.summary({ missed: 4, since: '2026-12-07', fullWeek: true })).toBe(
-      'You’ve missed a week of runs.',
+      "You've missed a week of runs.",
     );
   });
 });
@@ -94,16 +95,34 @@ describe('a skipped session', () => {
   };
 
   it.each<[SkipSuggestion['reason'], string, string]>([
-    ['tiredOrSore', '2026-12-08', 'Skipped today’s 400 m reps · tired or sore'],
-    ['ill', '2026-12-09', 'Skipped Tuesday’s 400 m reps · ill'],
-    ['injured', '2026-12-09', 'Skipped Tuesday’s 400 m reps · injured'],
+    ['tiredOrSore', '2026-12-08', "You skipped today's 400 m reps because you were tired or sore."],
+    ['ill', '2026-12-09', "You skipped Tuesday's 400 m reps because you were ill."],
+    ['injured', '2026-12-09', "You skipped Tuesday's 400 m reps because you were injured."],
   ])('%s, on %s', (reason, today, text) => {
     expect(suggestion.skip.summary(run, reason, today, 'km')).toBe(text);
   });
 
+  it.each([
+    [undefined, "You skipped today's tune-up 5K because you were ill."],
+    ['Park Run', "You skipped today's Park Run because you were ill."],
+  ])('keeps the capitals of a name the runner gave: %s', (name, text) => {
+    const tuneUp: TuneUpSession = {
+      kind: 'tuneUp',
+      id: '2026-12-08-tuneUp-1',
+      date: '2026-12-08',
+      ...(name !== undefined && { name }),
+      distanceM: 5000,
+      targetTimeS: 1500,
+      goal: false,
+      effort: 5,
+      why: [],
+    };
+    expect(suggestion.skip.summary(tuneUp, 'ill', '2026-12-08', 'km')).toBe(text);
+  });
+
   it('has the name of the session', () => {
     expect(suggestion.skip.summary(hike, 'ill', '2026-12-08', 'mi')).toBe(
-      'Skipped today’s Hike · ill',
+      "You skipped today's hike because you were ill.",
     );
   });
 });

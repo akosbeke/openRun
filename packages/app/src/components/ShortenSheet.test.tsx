@@ -143,7 +143,7 @@ describe('ShortenSheet', () => {
     const { propose, onClose } = show(TIMED, TIMED_RUN);
     type('Length in minutes', '10');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('Target must be at least 15 minutes.');
+    expect(screen.getByRole('alert').textContent).toBe('Enter at least 15 minutes.');
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

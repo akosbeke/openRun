@@ -93,16 +93,16 @@ it('says why a connect failed', () => {
     badAddress:
       'Enter the address starting with https:// (http:// only for localhost or 127.0.0.1).',
     noServer: 'No openRun server answered at this address. Check it and try again.',
-    noSignIn: 'The sign-in did not finish. Try again.',
-    keyNotSaved: 'openRun could not save the sign-in on this phone. Try again.',
-    exportFailed: 'The export file could not be saved, so nothing was changed. Try again.',
-    notReplaced: 'The training on this phone could not be replaced, so nothing was changed.',
+    noSignIn: "The sign-in didn't finish. Try again.",
+    keyNotSaved: "openRun couldn't save the sign-in on this phone. Try again.",
+    exportFailed: "The export file couldn't be saved, so nothing was changed. Try again.",
+    notReplaced: "The training on this phone couldn't be replaced, so nothing was changed.",
     busy: 'openRun is already connecting. Wait for it to finish.',
     unreadableHere: "Some stored files can't be read right now. Reopen openRun and try again.",
     unknown: "Couldn't connect. Try again.",
-    offline: 'Your server could not be reached. Check your connection and try again.',
-    unauthorized: 'Your server did not accept the sign-in. Connect again.',
-    invalid: 'Your server sent an answer openRun cannot read.',
+    offline: "Your server couldn't be reached. Check your connection and try again.",
+    unauthorized: "Your server didn't accept the sign-in. Connect again.",
+    invalid: "Your server sent an answer openRun can't read.",
     updateApp: 'Update openRun to connect to this server.',
     updateServer: 'Update your openRun server, then connect again.',
     tooLarge: 'Your training is too large for this server.',
@@ -150,19 +150,38 @@ describe('a change to check again', () => {
   const { recheck } = server;
 
   it.each([
-    [0, '“Logged session” works out differently now.'],
-    [1, '“Logged session” works out differently now. 1 change waits behind it.'],
-    [2, '“Logged session” works out differently now. 2 changes wait behind it.'],
+    [0, 'Your plan has changed since “Logged session”, so this change has another result now.'],
+    [
+      1,
+      'Your plan has changed since “Logged session”, so this change has another result now. 1 change waits behind it.',
+    ],
+    [
+      2,
+      'Your plan has changed since “Logged session”, so this change has another result now. 2 changes wait behind it.',
+    ],
   ])('names it and the %s behind it', (behind, said) => {
     expect(recheck.notice({ op: 'logSession' }, behind, context)).toBe(said);
   });
 
   it('says which plan a held start would put on the server', () => {
     expect(recheck.start(named, 'km')).toBe(
-      'This starts Park run in place of the plan on your server.',
+      'This starts a new plan for Park run in place of the plan on your server.',
     );
     expect(recheck.start(base, 'km')).toBe(
-      'This starts Base plan in place of the plan on your server.',
+      'This starts a new base plan in place of the plan on your server.',
+    );
+  });
+
+  it.each([
+    [{ customM: 8000 }, 'km', 'an 8 km race'],
+    [{ customM: 8500 }, 'km', 'an 8.5 km race'],
+    [{ customM: 15_000 }, 'km', 'a 15 km race'],
+    [{ customM: 17_702.784 }, 'mi', 'an 11 mi race'],
+    ['10k', 'mi', 'a 10K race'],
+    ['half', 'km', 'a half marathon'],
+  ] as const)('names the race of a held start by its distance: %#', (distance, unit, said) => {
+    expect(recheck.start({ ...race, race: { ...race.race, distance } }, unit)).toBe(
+      `This starts a new plan for ${said} in place of the plan on your server.`,
     );
   });
 

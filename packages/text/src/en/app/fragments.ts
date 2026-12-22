@@ -1,6 +1,9 @@
-import type { SkipReason } from '@openrun/engine';
+import { distanceMetres } from '@openrun/engine';
+import type { Distance, DistanceUnit, SkipReason } from '@openrun/engine';
 import type { NearDay } from '../../codes.js';
+import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
+import { DISTANCES_IN_SENTENCE } from '../distances.js';
 
 // Pieces of a sentence, for the entries of this package. They are not in Text, as the app never joins
 // texts
@@ -18,6 +21,18 @@ export const SKIP_REASONS_IN_SENTENCE: Record<SkipReason, string> = {
   tiredOrSore: 'tired or sore',
   other: 'other',
 };
+
+// "a 10 km race", but "an 8 km race": by how the number is said
+export const withArticle = (what: string): string =>
+  /^(8|11|18|8\d)(?!\d)/.test(what) ? `an ${what}` : `a ${what}`;
+
+// "a half marathon", "an 8 km race"
+export function raceInSentence(distance: Distance, unit: DistanceUnit, f: Format): string {
+  if (distance === 'half' || distance === 'marathon') {
+    return withArticle(DISTANCES_IN_SENTENCE[distance]);
+  }
+  return withArticle(`${f.raceDistance(distanceMetres(distance), unit)} race`);
+}
 
 // How long ago something was, in its largest whole unit; a time still to come is just now
 export function agoText(plural: Plural, minutes: number): string {

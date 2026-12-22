@@ -1,6 +1,6 @@
 import type { IsoDate, PaceSuggestion, RunNameId } from '@openrun/engine';
 import type { Format } from '../../format.js';
-import { runName } from '../runNames.js';
+import { runNameInSentence } from '../runNames.js';
 import type { PlanText } from './plan.js';
 
 type Notification = { title: string; body: string };
@@ -11,6 +11,9 @@ const PACE_NOTIFICATIONS: Record<PaceSuggestion['direction'], Notification> = {
   up: { title: PACES, body: 'Your recent runs suggest faster paces. Have a look.' },
   down: { title: PACES, body: 'Your recent runs suggest slower paces. Have a look.' },
 };
+
+// The way iOS names it
+const HEALTH_ACCESS = 'iOS Settings › Apps › Health › Data Access & Devices › openRun';
 
 const FILLS_IN = "Runs fill in as they're read; you can keep using openRun.";
 
@@ -24,15 +27,14 @@ export function healthText(f: Format, { session }: PlanText) {
       allow: 'Allow',
       finishedRuns: 'openRun reads your finished runs from Apple Health to log them in your plan.',
       pastRuns: 'It also reads your past runs for Activity.',
-      whereToChange:
-        "iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings › Apps › Health › Data Access & Devices › openRun.",
+      whereToChange: `iOS doesn't tell apps whether you allowed this. To check or change it, go to ${HEALTH_ACCESS}.`,
     },
 
     // The runs from before openRun, in Activity
     history: {
       ask: {
         title: 'See your past runs',
-        body: 'openRun reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone.',
+        body: 'openRun reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server.',
         action: 'Read my runs',
       },
       reading: {
@@ -43,8 +45,7 @@ export function healthText(f: Format, { session }: PlanText) {
         note: (at: IsoDate | undefined): string =>
           at === undefined ? FILLS_IN : `Now at ${f.date(at, 'monthYear')}. ${FILLS_IN}`,
       },
-      noneFound:
-        "No runs found in Apple Health. If you didn't allow openRun to read workouts, turn it on in Settings under Health, Data Access & Devices.",
+      noneFound: `No runs were found in Apple Health. If you didn't allow openRun to read workouts, turn it on in ${HEALTH_ACCESS}.`,
       failed: "Some past runs couldn't be read. openRun tries again next time you open it.",
     },
 
@@ -52,19 +53,19 @@ export function healthText(f: Format, { session }: PlanText) {
     importFailed: (what: 'runs' | 'activities', hours: number, minutes: number): string => {
       const time = f.timeOfDay(hours, minutes);
       return what === 'runs'
-        ? `Runs couldn't be imported (last tried ${time})`
-        : `Activities couldn't be imported (last tried ${time})`;
+        ? `Your runs couldn't be imported. The last try was at ${time}.`
+        : `Your activities couldn't be imported. The last try was at ${time}.`;
     },
 
     // Posted by iOS after an import
     notification: {
       effort: (run: RunNameId): Notification => ({
         title: session.howDidItFeel,
-        body: `Add the effort for ${runName(run)}.`,
+        body: `Add the effort for your ${runNameInSentence(run)}.`,
       }),
       treadmill: (run: RunNameId): Notification => ({
         title: 'Log your treadmill run',
-        body: `Add the speeds you ran for ${runName(run)}.`,
+        body: `Add the speeds you ran for your ${runNameInSentence(run)}.`,
       }),
       unlogged: {
         title: "Couldn't log your run",

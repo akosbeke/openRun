@@ -18,12 +18,12 @@ const PLACES: Record<TrainingPlace, { label: string; detail: string }> = {
 
 const WITHOUT_WATCH: Rich<'strong'> = [
   { mark: 'strong', text: 'Without the Watch,' },
-  ' your workouts don’t reach your Apple Watch.',
+  " your workouts don't reach your Apple Watch.",
 ];
 
 const WITHOUT_HEALTH: Rich<'strong'> = [
   { mark: 'strong', text: 'Without Health,' },
-  ' finished runs don’t come back, so your plan can’t adjust itself. You log runs by hand.',
+  " finished runs don't come back, so your plan can't adjust itself. You log runs by hand.",
 ];
 
 // The first launch, iPhone only. watch: whether this phone can have an Apple Watch

@@ -3,6 +3,7 @@ import type { DistanceUnit, IsoDate, Session, SessionLog, Trip } from '@openrun/
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import { distanceNames } from '../names.js';
+import { NO_WEEK_LEFT } from '../problems.js';
 import { proposalText } from './adjustProposal.js';
 import { suggestionText } from './adjustSuggestion.js';
 import type { PlanText } from './plan.js';
@@ -83,7 +84,7 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
     to: 'To',
     starting: 'Starting',
     date: 'Date',
-    noWeekLeft: 'Your plan has no full week left to change.',
+    noWeekLeft: NO_WEEK_LEFT,
     // A date the runner picked
     dateProblem: {
       'date-past': 'Pick a date from today on.',
@@ -123,7 +124,7 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
     activity: {
       type: 'Activity',
       minutes: 'Time in minutes',
-      effortHint: 'Optional. Hard means you’ll feel it the next day.',
+      effortHint: "Optional. Hard means you'll feel it the next day.",
       note: 'A long or hard run next to it moves to another day or gets shorter. You see the change first.',
     },
 
@@ -139,16 +140,9 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
       goalTimeHint: 'Leave empty to use your predicted time.',
     },
 
-    raceTime: {
-      problem: { 'result-after-race': 'Date must not be after the race date.' },
-    },
     raceResult: 'Your race result',
 
     goalTime: { time: 'Time', clear: 'Clear goal' },
-
-    days: {
-      problem: { 'long-run-day': 'Long run day must be one of the available days.' },
-    },
 
     unit: {
       title: {
@@ -184,7 +178,7 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
       temperature: { C: 'Temperature in °C', F: 'Temperature in °F' },
       // Paces ease from the first temperature on, and are gone from the second on
       hint: (from: number, noPacesFrom: number, unit: 'C' | 'F') =>
-        `From ${f.temperature(from, unit)}. From ${f.temperature(noPacesFrom, unit)} the run goes by effort and heart rate.`,
+        `Paces ease from ${f.temperature(from, unit)}. From ${f.temperature(noPacesFrom, unit)} the run goes by effort and heart rate.`,
       clear: 'Not hot after all',
     },
 

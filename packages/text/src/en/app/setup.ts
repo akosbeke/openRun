@@ -5,17 +5,16 @@ import type {
   PlanKind,
   PlanRequest,
   Problem,
-  ProblemCode,
   StrengthPrefs,
 } from '@openrun/engine';
 import type { SetupStep, StartChoice } from '../../codes.js';
 import type { Format } from '../../format.js';
+import type { List } from '../../list.js';
 import type { Plural } from '../../plural.js';
 import type { Rich } from '../../rich.js';
 import { builtFromText } from './setupBuiltFrom.js';
 import type { Shared } from './shared.js';
 
-type Of<C extends ProblemCode> = Extract<Problem, { code: C }>;
 type Choice = { readonly label: string; readonly detail: string };
 type InUnit = Record<DistanceUnit, string>;
 
@@ -23,7 +22,7 @@ type InUnit = Record<DistanceUnit, string>;
 const STEPS: Record<SetupStep, { eyebrow: string; title: string; why?: string }> = {
   kind: {
     eyebrow: 'New plan',
-    title: 'What’s next?',
+    title: "What's next?",
     why: 'Pick what the coming weeks should be about.',
   },
   race: {
@@ -74,7 +73,7 @@ const STEPS: Record<SetupStep, { eyebrow: string; title: string; why?: string }>
   style: {
     eyebrow: 'Training style',
     title: 'How should it feel?',
-    why: 'We recommend a style from your level and injury history. Change it if it does not fit.',
+    why: "We recommend a style from your level and injury history. Change it if it doesn't fit.",
   },
   preview: { eyebrow: 'Your next plan', title: 'Your plan' },
 };
@@ -175,7 +174,7 @@ const CHANGE: Record<Exclude<SetupStep, 'kind' | 'preview'>, string> = {
 };
 
 // The questions a new plan is made from, and its preview
-export function setupText(f: Format, plural: Plural, { nearDayTitle }: Shared) {
+export function setupText(f: Format, plural: Plural, list: List, { nearDayTitle }: Shared) {
   const optional = (label: string): Rich<'optional'> => [
     `${label} `,
     { mark: 'optional', text: '(optional)' },
@@ -295,30 +294,24 @@ export function setupText(f: Format, plural: Plural, { nearDayTitle }: Shared) {
       create: 'Create plan',
       dates: (start: IsoDate, end: IsoDate) =>
         `${f.date(start, 'short')} – ${f.date(end, 'short')}`,
-      planLength: (n: number) => plural(n, { one: `${n} weeks`, other: `${n} weeks` }),
+      planLength: weeks,
       openEnded: 'open-ended',
       warnings: 'Warnings',
       builtFrom: 'Built from',
       change: CHANGE,
     },
 
-    builtFrom: builtFromText(f, plural),
+    builtFrom: builtFromText(f, plural, list),
 
     // Setup's own sentences for a problem, by its code; text.problem has the others
     problem: {
       // No plan was changed here
       general: 'No plan can be made from these answers.',
-      'result-unrealistic': 'Results is not a realistic running result.',
     },
     // Beside a start date
     startProblem: {
-      'plan-too-short': ({ params: { minWeeks: n } }: Of<'plan-too-short'>) =>
-        plural(n, {
-          one: `Too close to race day: this race needs at least ${n} weeks. Pick a later race date.`,
-          other: `Too close to race day: this race needs at least ${n} weeks. Pick a later race date.`,
-        }),
-      'plan-too-long': ({ params: { start } }: Of<'plan-too-long'>) =>
-        `Race is too far away: earliest sensible start is ${f.date(start, 'long')}.`,
+      'plan-too-short': ({ params }: Extract<Problem, { code: 'plan-too-short' }>) =>
+        `This start is too close to race day. This race needs at least ${params.minWeeks} weeks of training. Pick a later race date.`,
       'race-before-start': 'The race is on or before this start date. Pick a later race date.',
     },
     // The plan starts after the current one, so only another race can make it fit

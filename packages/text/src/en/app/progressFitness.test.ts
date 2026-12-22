@@ -45,6 +45,12 @@ it('says how the 10K changed', () => {
   expect(fitness.tenKChange(-179, '2026-09-22')).toBe('10K 2:59 slower since 22 Sep');
 });
 
+it('says where the estimated times come from', () => {
+  expect(fitness.note).toBe(
+    "These times come from the fitness behind your plan's paces. Effort and weather on the day still decide the real time.",
+  );
+});
+
 it('describes the trend', () => {
   const first = { timeS: 3300, date: '2026-09-22' };
   expect(fitness.trend([first])).toBe('Estimated 10K: 55:00 on 22 Sep');

@@ -8,6 +8,7 @@ import type {
   Split,
 } from '@openrun/engine';
 import type { Format } from '../../format.js';
+import { RUN_GONE } from '../problems.js';
 import { runName } from '../runNames.js';
 import type { PlanText } from './plan.js';
 
@@ -39,7 +40,7 @@ export function progressRunText(f: Format, { details, session: { figure, page } 
     planned: 'Planned',
     trackUnreadable: "This run's details couldn't be read.",
     source: 'Source',
-    missing: 'This run is no longer here.',
+    missing: RUN_GONE,
 
     // The reps of a planned run
     reps: {
@@ -72,7 +73,7 @@ export function progressRunText(f: Format, { details, session: { figure, page } 
     bestEfforts: {
       heading: 'Best efforts',
       record: 'Your record',
-      indoorNote: "From your watch's distance, so these don't count as records.",
+      indoorNote: "The distance comes from your watch, so these don't count as records.",
     },
 
     heartRate: {

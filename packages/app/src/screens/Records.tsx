@@ -31,7 +31,7 @@ export const Records: FC<{
     {
       key: 'longest',
       name: words.longest,
-      none: words.noLongest,
+      none: text.progress.noRuns,
       value: records.longest ? text.format.volume(records.longest.distanceM, unit) : NONE,
       run: records.longest,
     },

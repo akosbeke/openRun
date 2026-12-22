@@ -104,7 +104,7 @@ describe('startOptions', () => {
       expect(o.ok).toBe(false);
       if (!o.ok)
         expect(o.message).toMatch(
-          /^Race is too far away: earliest sensible start is \w{3} \d+ \w{3} \d{4}\.$/,
+          /^The race is too far away\. The earliest start that makes sense is \w{3} \d+ \w{3} \d{4}\.$/,
         );
     }
     if (extra?.ok !== true) throw new Error('expected an ok extra row');
@@ -153,7 +153,7 @@ describe('startOptions error messages', () => {
     for (const o of options) {
       expect(o).toMatchObject({
         ok: false,
-        message: 'The long run day must be one of the available days.',
+        message: 'Your long run has to be on one of the days you can run.',
       });
     }
   });
@@ -161,8 +161,8 @@ describe('startOptions error messages', () => {
   it('gives a limit in the app unit', () => {
     const d: SetupDraft = { ...base, fitness: { ...base.fitness, weeklyVolumeKm: 301 } };
     const message = (unit: 'km' | 'mi') => startOptions(d, '2026-12-10', unit, text)[0];
-    expect(message('km')).toMatchObject({ message: 'Weekly volume must be at most 300 km.' });
-    expect(message('mi')).toMatchObject({ message: 'Weekly volume must be at most 186 mi.' });
+    expect(message('km')).toMatchObject({ message: 'Enter a weekly distance of up to 300 km.' });
+    expect(message('mi')).toMatchObject({ message: 'Enter a weekly distance of up to 186 mi.' });
   });
 
   it('builds each option in the app unit, as the plan will be', () => {

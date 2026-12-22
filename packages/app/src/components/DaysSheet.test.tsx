@@ -230,7 +230,7 @@ describe('DaysSheet', () => {
     fireEvent.click(day('Days you can run', 'Wednesday'));
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(
-      'A repeated week in your plan cannot change its days.',
+      "Your plan has a repeated week, so its days can't be changed.",
     );
     expect(propose).not.toHaveBeenCalled();
   });

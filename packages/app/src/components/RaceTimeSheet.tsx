@@ -33,7 +33,7 @@ export const RaceTimeSheet: FC<{
       propose({ op: 'recalibrate', args: { result: raceResult } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, text.adjust.raceTime.problem));
+      setError(problemMessage(e));
     }
   };
 

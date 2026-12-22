@@ -44,7 +44,7 @@ export function fitnessText(f: Format, change: ChangeText) {
 
   return {
     ifRacedToday: 'If you raced today',
-    note: "From the fitness your plan's paces use. Effort and weather on the day still decide the real time.",
+    note: "These times come from the fitness behind your plan's paces. Effort and weather on the day still decide the real time.",
     estimated: 'Estimated 10K',
     fasterIsHigher: 'Faster is higher',
     whatChanged: 'What changed it',

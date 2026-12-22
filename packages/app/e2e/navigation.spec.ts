@@ -376,7 +376,7 @@ test.describe('navigation', () => {
   test('each setup step has the focus on its question', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Start a plan' }).click();
-    await expect(heading(page)).toHaveText('What’s next?');
+    await expect(heading(page)).toHaveText("What's next?");
     await expect(heading(page)).toBeFocused();
     await expectStill(page);
     await page.getByRole('button', { name: /^Build a base/ }).click();

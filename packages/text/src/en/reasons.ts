@@ -6,7 +6,6 @@ import {
   metresPer,
 } from '@openrun/engine';
 import type {
-  ActivityType,
   DistanceUnit,
   IsoDate,
   PhaseName,
@@ -22,6 +21,7 @@ import type { List } from '../list.js';
 import type { Plural } from '../plural.js';
 import { warningLines, weekNumbers } from '../weekWarnings.js';
 import type { WeekWarning } from '../weekWarnings.js';
+import { activityNoun } from './names.js';
 import { runName } from './runNames.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
@@ -77,29 +77,6 @@ const STYLE_TEXT: Record<StyleBasis, string> = {
   experienced: 'You have a solid running base, so volume grows steadily with more hard sessions.',
 };
 
-const ACTIVITY_LABEL: Record<ActivityType, string> = {
-  walk: 'walk',
-  hike: 'hike',
-  cycle: 'ride',
-  swim: 'swim',
-  row: 'row',
-  elliptical: 'elliptical session',
-  stairs: 'stair session',
-  crossCountrySki: 'cross-country ski',
-  downhillSki: 'ski day',
-  snowboard: 'snowboard day',
-  strength: 'strength session',
-  hiit: 'HIIT session',
-  yoga: 'yoga session',
-  pilates: 'pilates session',
-  dance: 'dance session',
-  climbing: 'climbing session',
-  paddle: 'paddle',
-  teamSport: 'team sport session',
-  racketSport: 'racket sport session',
-  other: 'activity',
-};
-
 // { type: 'lower', intensity: 'moderate' } -> "moderate lower-body strength"
 function strengthLabel({ type, intensity }: StrengthKind): string {
   if (!Object.hasOwn(STRENGTH_IN_SENTENCE, type)) {
@@ -114,6 +91,9 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
   const distanceText = (km: number, unit: DistanceUnit): string =>
     f.measure(f.trimmed(Math.round((km * 10000) / metresPer(unit)) / 10, 1), unit);
 
+  const hardSessions = (n: number) =>
+    plural(n, { one: `${n} hard session`, other: `${n} hard sessions` });
+
   // weeks: every week the warning is about, in order
   const weekWarning = (warning: WeekWarning, weeks: readonly number[]): string => {
     const named = weekNumbers(weeks, list);
@@ -122,8 +102,8 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
       case 'QUALITY_REDUCED': {
         const { from, to } = warning.params;
         return byCount(
-          `Week ${named}: instead of ${from} hard sessions, your available days allow ${to}, so no two hard days fall back to back.`,
-          `Weeks ${named}: instead of ${from} hard sessions, your available days allow ${to}, so no two hard days fall back to back.`,
+          `Week ${named}: instead of ${hardSessions(from)}, your available days allow ${to === 0 ? 'none' : to}, so no two hard days fall back to back.`,
+          `Weeks ${named}: instead of ${hardSessions(from)}, your available days allow ${to === 0 ? 'none' : to}, so no two hard days fall back to back.`,
         );
       }
       case 'STRENGTH_DOWNGRADED': {
@@ -155,9 +135,10 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
         );
       case 'QUALITY_FIT_TO_WEEK': {
         const { from, to } = warning.params;
+        const left = to === 0 ? 'none' : `${to}; the rest are easy runs`;
         return byCount(
-          `Week ${named} is too small for ${from} hard sessions, even shortened, so it has ${to}; the rest are easy runs.`,
-          `Weeks ${named} are too small for ${from} hard sessions, even shortened, so they have ${to}; the rest are easy runs.`,
+          `Week ${named} is too small for ${hardSessions(from)}, even shortened, so it has ${left}.`,
+          `Weeks ${named} are too small for ${hardSessions(from)}, even shortened, so they have ${left}.`,
         );
       }
     }
@@ -192,8 +173,21 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
         return `The plan has ${reason.params.weeks} weeks; ${reason.params.recommended} or more are recommended, so it builds less.`;
       case 'RESULT_OLD':
         return `Your result is ${reason.params.days} days old, so your paces may be off. A recent race or time trial will update them.`;
-      case 'RUN_WALK_PLAN_SUGGESTED':
-        return `Building up to continuous running takes about ${reason.params.weeksNeeded} weeks, but only ${reason.params.weeksAvailable} fit before the race. A run/walk plan first would suit you better.`;
+      case 'RUN_WALK_PLAN_SUGGESTED': {
+        const { weeksNeeded, weeksAvailable } = reason.params;
+        const needed = plural(weeksNeeded, {
+          one: `${weeksNeeded} week`,
+          other: `${weeksNeeded} weeks`,
+        });
+        const fits =
+          weeksAvailable === 0
+            ? 'none fit'
+            : plural(weeksAvailable, {
+                one: `only ${weeksAvailable} fits`,
+                other: `only ${weeksAvailable} fit`,
+              });
+        return `Building up to continuous running takes about ${needed}, but ${fits} before the race. A run/walk plan first would suit you better.`;
+      }
       case 'QUALITY_REDUCED':
       case 'STRENGTH_DOWNGRADED':
       case 'STRENGTH_DROPPED':
@@ -206,7 +200,10 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
       case 'INJURY_GROWTH_REDUCED':
         return 'Weekly volume grows more slowly because of your injury history.';
       case 'VOLUME_LIMITED_BY_RUNS':
-        return `Weekly volume stops growing at what ${reason.params.runsPerWeek} runs a week can hold without overlong easy runs. Adding a run day lets it grow further.`;
+        return plural(reason.params.runsPerWeek, {
+          one: `Weekly volume stops growing at what ${reason.params.runsPerWeek} run a week can hold without overlong easy runs. Adding a run day lets it grow further.`,
+          other: `Weekly volume stops growing at what ${reason.params.runsPerWeek} runs a week can hold without overlong easy runs. Adding a run day lets it grow further.`,
+        });
       case 'AWAY_EASY':
         return "Easy running while you're away.";
       case 'EASING':
@@ -227,22 +224,22 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
         return 'Made easy after a big activity, at your request.';
       case 'MOVED_FOR_ACTIVITY': {
         const { type, date } = reason.params;
-        return `Moved so it does not stack with your ${ACTIVITY_LABEL[type]} on ${dayName(date)}.`;
+        return `Moved so it doesn't stack with your ${activityNoun(type)} on ${dayName(date)}.`;
       }
       case 'SHORTENED_FOR_ACTIVITY': {
         const { type, date } = reason.params;
-        return `Shorter than planned, so it does not stack with your ${ACTIVITY_LABEL[type]} on ${dayName(date)}.`;
+        return `Shorter than planned, so it doesn't stack with your ${activityNoun(type)} on ${dayName(date)}.`;
       }
       case 'ACTIVITY_CLASH_KEPT': {
         const { type, date } = reason.params;
-        return `Your ${ACTIVITY_LABEL[type]} on ${dayName(date)} is close to this hard run, and no move or shortening fits. Take one of them easy.`;
+        return `Your ${activityNoun(type)} on ${dayName(date)} is close to this hard run, and no move or shortening fits. Take one of them easy.`;
       }
       case 'ACTIVITY_NEAR_RACE': {
         const { type, date } = reason.params;
-        return `Your ${ACTIVITY_LABEL[type]} on ${dayName(date)} is close to a race. Keep it easy.`;
+        return `Your ${activityNoun(type)} on ${dayName(date)} is close to a race. Keep it easy.`;
       }
       case 'PLANNED_ACTIVITY':
-        return `A planned ${ACTIVITY_LABEL[reason.params.type]}. It does not count toward your running volume.`;
+        return `A planned ${activityNoun(reason.params.type)}. It doesn't count toward your running volume.`;
       case 'START_VOLUME_RAISED': {
         const { fromKm, toKm, stated } = reason.params;
         const given = distanceText(fromKm, unit);

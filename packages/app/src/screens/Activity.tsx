@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Capacitor } from '@capacitor/core';
 import type { ComponentProps, FC } from 'react';
 import { periodVolume } from '@openrun/engine';
 import type {
@@ -42,7 +43,9 @@ function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate 
           { label: progress.figure.time, value: format.totalTimeParts(total.movingS) },
         ]}
       />
-      <p className="activity-note">{progress.since(total.start)}</p>
+      <p className="activity-note">
+        {progress.since(total.start, Capacitor.getPlatform() === 'ios')}
+      </p>
     </Panel>
   );
 }

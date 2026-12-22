@@ -16,11 +16,11 @@ it('explains the access to Health', () => {
 it('asks for past runs, and says when there are none or they failed', () => {
   expect(health.history.ask).toEqual({
     title: 'See your past runs',
-    body: 'openRun reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone.',
+    body: 'openRun reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server.',
     action: 'Read my runs',
   });
   expect(health.history.noneFound).toBe(
-    "No runs found in Apple Health. If you didn't allow openRun to read workouts, turn it on in Settings under Health, Data Access & Devices.",
+    "No runs were found in Apple Health. If you didn't allow openRun to read workouts, turn it on in iOS Settings › Apps › Health › Data Access & Devices › openRun.",
   );
   expect(health.history.failed).toBe(
     "Some past runs couldn't be read. openRun tries again next time you open it.",
@@ -39,9 +39,11 @@ it('says how far reading past runs has got', () => {
 });
 
 it('says what the last import missed, and when', () => {
-  expect(health.importFailed('runs', 8, 5)).toBe("Runs couldn't be imported (last tried 08:05)");
+  expect(health.importFailed('runs', 8, 5)).toBe(
+    "Your runs couldn't be imported. The last try was at 08:05.",
+  );
   expect(health.importFailed('activities', 17, 30)).toBe(
-    "Activities couldn't be imported (last tried 17:30)",
+    "Your activities couldn't be imported. The last try was at 17:30.",
   );
 });
 
@@ -49,11 +51,11 @@ it('words each notification', () => {
   const { notification } = health;
   expect(notification.effort('easy')).toEqual({
     title: 'How did it feel?',
-    body: 'Add the effort for Easy run.',
+    body: 'Add the effort for your easy run.',
   });
   expect(notification.treadmill('easy')).toEqual({
     title: 'Log your treadmill run',
-    body: 'Add the speeds you ran for Easy run.',
+    body: 'Add the speeds you ran for your easy run.',
   });
   expect(notification.unlogged).toEqual({
     title: "Couldn't log your run",

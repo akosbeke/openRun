@@ -91,7 +91,7 @@ export function dataText(
           : DELETED[device],
       // A change made here that is not on the server's plan
       refused: (made: SyncedChange, reason: RefusalReason, context: ChangeContext) =>
-        `“${changeName(made, context)}” couldn't be made on your server's plan: ${refusal(reason, context)}`,
+        `“${changeName(made, context)}” couldn't be made on your server's plan. ${refusal(reason, context)}`,
     },
 
     // The page in place of the app when another version stored the data

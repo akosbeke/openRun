@@ -62,8 +62,8 @@ describe('restore', () => {
 
   it.each([
     [3, false, '3 added'],
-    [3, true, "the list here can't be read and is replaced · 3 added"],
-    [0, true, "the list here can't be read"],
+    [3, true, "The list here can't be read and is replaced · 3 added"],
+    [0, true, "The list here can't be read"],
   ])('counts activities: %s added, list here unreadable: %s', (added, unreadable, said) => {
     expect(restore.activities(added, unreadable)).toBe(said);
   });

@@ -82,7 +82,11 @@ export function progressText(f: Format, plural: Plural, plan: PlanText, change: 
     monthTotal: (metres: number, date: IsoDate, unit: DistanceUnit) =>
       `${f.volume(metres, unit)} in ${monthName(date, 'long')}`,
     allTime: ALL_TIME,
-    since: (date: IsoDate) => `Since ${f.date(date, 'shortYear')}, every run in Apple Health.`,
+    // fromHealth: the runs come from Apple Health, so on an iPhone
+    since: (date: IsoDate, fromHealth: boolean): string =>
+      fromHealth
+        ? `This counts every run in Apple Health since ${f.date(date, 'shortYear')}.`
+        : `This counts every run since ${f.date(date, 'shortYear')}.`,
     // Of several runs together
     figure: {
       runs: 'Runs',
@@ -133,9 +137,8 @@ export function progressText(f: Format, plural: Plural, plan: PlanText, change: 
       treadmillNote: "Treadmill runs don't count: their distance comes from your wrist.",
       pending: 'Records show once every run has been read.',
       distance: (metres: number): string => DISTANCE_TITLES[recordDistance(metres)],
-      noDistance: 'No run this long yet',
+      noDistance: 'No run this long yet.',
       longest: 'Longest run',
-      noLongest: 'No runs yet',
       // With its year when that is not today's
       date: (date: IsoDate, today: IsoDate) =>
         f.date(date, yearOf(date) === yearOf(today) ? 'short' : 'shortYear'),

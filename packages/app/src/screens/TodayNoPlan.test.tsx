@@ -40,7 +40,7 @@ describe('TodayNoPlan', () => {
     show({ onStart });
     const headings = screen.getAllByRole('heading');
     expect(headings[0]?.textContent).toBe('Today');
-    expect(headings[1]?.textContent).toBe('What’s next?');
+    expect(headings[1]?.textContent).toBe("What's next?");
     fireEvent.click(screen.getByRole('button', { name: 'Start a plan' }));
     expect(onStart).toHaveBeenCalledOnce();
   });
@@ -76,13 +76,13 @@ describe('TodayNoPlan', () => {
     const time = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     show({ importFailedAt: at });
     const failed = screen.getByRole('status');
-    expect(failed.textContent).toBe(`Runs couldn't be imported (last tried ${time})`);
-    const card = screen.getByRole('heading', { name: 'What’s next?' });
+    expect(failed.textContent).toBe(`Your runs couldn't be imported. The last try was at ${time}.`);
+    const card = screen.getByRole('heading', { name: "What's next?" });
     expect(failed.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     cleanup();
     show({ importFailedAt: at, importFailedActivitiesOnly: true });
     expect(screen.getByRole('status').textContent).toBe(
-      `Activities couldn't be imported (last tried ${time})`,
+      `Your activities couldn't be imported. The last try was at ${time}.`,
     );
   });
 

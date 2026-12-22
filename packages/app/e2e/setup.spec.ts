@@ -133,7 +133,7 @@ test.describe('navigation', () => {
   test('deep link to the preview with empty storage lands on the kind step', async ({ page }) => {
     await page.goto('/#/setup/preview');
     await expectStep(page, 'kind');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s next?');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText("What's next?");
   });
 
   test('deep link to a later step with a partial draft lands on the first incomplete step', async ({

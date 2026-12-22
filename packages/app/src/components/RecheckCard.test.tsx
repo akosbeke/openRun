@@ -72,9 +72,15 @@ const button = (name: string) => screen.queryByRole('button', { name });
 
 describe('RecheckCard', () => {
   it.each([
-    [2, '“Logged session” works out differently now. 2 changes wait behind it.'],
-    [1, '“Logged session” works out differently now. 1 change waits behind it.'],
-    [0, '“Logged session” works out differently now.'],
+    [
+      2,
+      'Your plan has changed since “Logged session”, so this change has another result now. 2 changes wait behind it.',
+    ],
+    [
+      1,
+      'Your plan has changed since “Logged session”, so this change has another result now. 1 change waits behind it.',
+    ],
+    [0, 'Your plan has changed since “Logged session”, so this change has another result now.'],
   ])('names the change and the %i waiting behind it', (behind, text) => {
     const onOpen = vi.fn();
     render(
@@ -215,7 +221,7 @@ describe('RecheckPreview', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        `This starts ${text.shared.planName(fixturePlans.benchmark.request, 'km')} in place of the plan on your server.`,
+        'This starts a new plan for a 10 km race in place of the plan on your server.',
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));

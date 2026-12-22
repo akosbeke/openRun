@@ -30,7 +30,7 @@ const SKIP_ACTIONS: Record<SkipSuggestion['kind'], string> = {
 
 // The cards that offer a change. title: read out by screen readers
 export function suggestionText(f: Format, plural: Plural) {
-  const { sessionName } = distanceNames(f);
+  const { sessionInSentence } = distanceNames(f);
   return {
     activity: {
       title: 'Big activity',
@@ -67,11 +67,11 @@ export function suggestionText(f: Format, plural: Plural) {
         since,
         fullWeek,
       }: Pick<MissedSuggestion, 'missed' | 'since' | 'fullWeek'>): string => {
-        if (fullWeek) return 'You’ve missed a week of runs.';
+        if (fullWeek) return "You've missed a week of runs.";
         const day = f.date(since, 'weekdayShort');
         return plural(missed, {
-          one: `You’ve missed ${missed} run since ${day}.`,
-          other: `You’ve missed ${missed} runs since ${day}.`,
+          one: `You've missed ${missed} run since ${day}.`,
+          other: `You've missed ${missed} runs since ${day}.`,
         });
       },
       question: 'Ease back in?',
@@ -98,10 +98,10 @@ export function suggestionText(f: Format, plural: Plural) {
         today: IsoDate,
         unit: DistanceUnit,
       ): string => {
-        const what = `${sessionName(session, unit)} · ${SKIP_REASONS_IN_SENTENCE[reason]}`;
+        const what = `${sessionInSentence(session, unit)} because you were ${SKIP_REASONS_IN_SENTENCE[reason]}`;
         return session.date === today
-          ? `Skipped today’s ${what}`
-          : `Skipped ${f.date(session.date, 'dayName')}’s ${what}`;
+          ? `You skipped today's ${what}.`
+          : `You skipped ${f.date(session.date, 'dayName')}'s ${what}.`;
       },
       question: SKIP_QUESTIONS,
       action: SKIP_ACTIONS,

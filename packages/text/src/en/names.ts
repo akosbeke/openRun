@@ -10,7 +10,7 @@ import type {
 } from '@openrun/engine';
 import type { Format } from '../format.js';
 import { DISTANCE_LABELS, DISTANCE_TITLES } from './distances.js';
-import { runName } from './runNames.js';
+import { lowerFirst, runName, runNameInSentence } from './runNames.js';
 
 type NamedRace = { readonly distanceM: number; readonly name?: string };
 
@@ -145,7 +145,23 @@ export function distanceNames(f: Format) {
     }
   };
 
+  // "your ___": a name the runner gave keeps its capitals
+  const sessionInSentence = (s: Session, unit: DistanceUnit): string => {
+    switch (s.kind) {
+      case 'run':
+        return runNameInSentence(s.nameId);
+      case 'race':
+        return s.name ?? lowerFirst(raceName(s, unit));
+      case 'tuneUp':
+        return s.name ?? lowerFirst(tuneUpName(s, unit));
+      case 'strength':
+        return 'strength session';
+      case 'activity':
+        return activityNoun(s.type);
+    }
+  };
+
   const unbrokenSessionName: typeof sessionName = (s, unit) => unbroken(sessionName(s, unit));
 
-  return { raceName, tuneUpName, sessionName, unbrokenSessionName };
+  return { raceName, tuneUpName, sessionName, sessionInSentence, unbrokenSessionName };
 }

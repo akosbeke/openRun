@@ -48,8 +48,8 @@ describe('Records', () => {
       '1 mile Split tempo · 14 Nov 26:11',
       '5K Split tempo · 14 Nov 26:11',
       '10K Split tempo · 14 Nov 26:11',
-      'Half marathon No run this long yet –',
-      'Marathon No run this long yet –',
+      'Half marathon No run this long yet. –',
+      'Marathon No run this long yet. –',
       'Longest run Run · Runna · 29 Nov 16.0 km',
     ]);
     expect(
@@ -76,7 +76,7 @@ describe('Records', () => {
   it('says there are no runs when there is no longest run', () => {
     show({ distances: records.distances });
     const row = screen.getByText('Longest run').closest('li');
-    expect(row?.textContent).toBe('Longest run No runs yet –');
+    expect(row?.textContent).toBe('Longest run No runs yet. –');
     expect(within(row as HTMLElement).queryByRole('link')).toBeNull();
   });
 

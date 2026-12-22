@@ -18,7 +18,7 @@ export function zonesText({ hrZone, hrZones }: PlanText['details']) {
       'Zones come from your max heart rate. Give your birth date and openRun estimates it, or enter the max you know.',
     birthDate: 'Birth date',
     or: 'or',
-    use: 'Stays on this phone. Used to split your runs into zones and to measure your activities.',
+    use: 'openRun uses it to split your runs into zones and to measure your activities. It stays on this device, or on your own server if you connect one.',
 
     maxHr: {
       label: 'Max heart rate',

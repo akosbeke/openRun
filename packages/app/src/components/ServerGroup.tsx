@@ -218,7 +218,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
             await (open.connected ? server.disconnect() : flow.abandonChoice());
             close();
           }}
-          cancelFailed={open.connected ? words.disconnect.failed : words.connect.problem.unknown}
+          cancelFailed={open.connected ? words.disconnect.failed : words.connect.cancelFailed}
           {...(open.connected && { onClose: close })}
         />
       )}

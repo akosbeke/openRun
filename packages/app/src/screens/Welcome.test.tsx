@@ -147,10 +147,10 @@ describe('Welcome, how openRun works', () => {
     click('Not now');
     sheet().getByRole('heading', { name: 'Continue without access?' });
     expect(sheet().getByText('Without the Watch,').closest('p')?.textContent).toBe(
-      'Without the Watch, your workouts don’t reach your Apple Watch.',
+      "Without the Watch, your workouts don't reach your Apple Watch.",
     );
     expect(sheet().getByText('Without Health,').closest('p')?.textContent).toBe(
-      'Without Health, finished runs don’t come back, so your plan can’t adjust itself. You log runs by hand.',
+      "Without Health, finished runs don't come back, so your plan can't adjust itself. You log runs by hand.",
     );
     sheet().getByText('You can still create a plan, and allow both later in Settings.');
     expect(onNotNow).not.toHaveBeenCalled();
