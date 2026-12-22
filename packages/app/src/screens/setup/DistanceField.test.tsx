@@ -18,7 +18,8 @@ const show = (km?: number, region?: string) => {
     expect(onChange).toHaveBeenCalledOnce();
     return onChange.mock.calls[0]?.[0] as number | undefined;
   };
-  return { input, type, hint: () => screen.getByRole('status').textContent };
+  const leave = () => fireEvent.blur(input);
+  return { input, type, leave, hint: () => screen.getByRole('status').textContent };
 };
 
 describe('DistanceField', () => {
@@ -42,24 +43,46 @@ describe('DistanceField', () => {
     expect(type('0')).toBe(0);
   });
 
-  it.each(['5,', '5.', ',', '1.234,5', '1e3', '-3', 'abc'])('refuses "%s" and says so', (bad) => {
-    const { type, hint } = show(5);
-    expect(type(bad)).toBeUndefined();
+  it.each(['5,', '5.', ',', '1.234,5', '1e3', '-3', 'abc'])(
+    'refuses "%s" and says so once left',
+    (bad) => {
+      const { type, leave, hint } = show(5);
+      expect(type(bad)).toBeUndefined();
+      expect(hint()).toBe('');
+      leave();
+      expect(hint()).toBe('Write the distance as 5 or 7.5.');
+      expect(type('6')).toBe(6);
+      expect(hint()).toBe('');
+    },
+  );
+
+  it('keeps its message until the text is readable or empty, and never brings it up while typing', () => {
+    const { type, leave, hint } = show();
+    type('five');
+    leave();
+    type('fiv');
     expect(hint()).toBe('Write the distance as 5 or 7.5.');
-    expect(type('6')).toBe(6);
+    type('');
+    expect(hint()).toBe('');
+    type('7,');
+    expect(hint()).toBe('');
+    type('7,5');
+    leave();
     expect(hint()).toBe('');
   });
 
   it('shows how to write it in the numbers of the region', () => {
-    const { type, hint } = show(undefined, 'DE');
+    const { type, leave, hint } = show(undefined, 'DE');
     type('five');
+    leave();
     expect(hint()).toBe('Write the distance as 5 or 7,5.');
   });
 
   it('has no message while it is empty', () => {
-    const { type, hint } = show(5);
+    const { type, leave, hint } = show(5);
     expect(type('')).toBeUndefined();
     expect(type(' ')).toBeUndefined();
+    leave();
     expect(hint()).toBe('');
   });
 

@@ -104,6 +104,19 @@ describe('TuneUpSheet', () => {
     }
   });
 
+  it('says how to write another distance once a field it cannot read is left', () => {
+    show(fixturePlans.benchmark, 'DE');
+    pick('Other');
+    const field = screen.getByLabelText('Other distance in km');
+    const hint = screen.getAllByRole('status')[0];
+    type('Other distance in km', '7,');
+    expect(hint?.textContent).toBe('');
+    fireEvent.blur(field);
+    expect(hint?.textContent).toBe('Write the distance as 5 or 7,5.');
+    type('Other distance in km', ',5');
+    expect(hint?.textContent).toBe('');
+  });
+
   it('Preview change stays disabled until date and distance are valid', () => {
     show();
     expect(submit().disabled).toBe(true);
@@ -122,14 +135,15 @@ describe('TuneUpSheet', () => {
     type('Date', '');
     expect(submit().disabled).toBe(true);
     type('Date', '2026-12-19');
-    const hint = screen.getByRole('status');
+    const [, hint] = screen.getAllByRole('status');
+    if (!hint) throw new Error('expected the hint of the goal time');
     expect(hint.textContent).toBe('');
     type('Goal time', 'fast');
     expect(submit().disabled).toBe(true);
     expect(hint.textContent).toBe('Write the time as 22:30 or 1:05:00.');
     type('Goal time', '22:30');
     expect(hint.textContent).toBe('');
-    expect(screen.getByRole('status')).toBe(hint);
+    expect(screen.getAllByRole('status')[1]).toBe(hint);
   });
 
   it('proposes addTuneUp with the label "Tune-up race: Parkrun 5K, 14 Dec"', () => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import type { DistanceUnit } from '@openrun/engine';
-import { Hint } from '../../components/ui/Hint';
+import { DistanceInput } from '../../components/DistanceInput';
 import { parseDecimal } from '../../lib/decimalInput';
 import { useText } from '../../lib/text';
 import { fromKm, toKm, useUnit } from '../../lib/unit';
@@ -12,10 +12,6 @@ type Props = {
   onChange: (km: number | undefined) => void;
 };
 
-// Without its zero too: ".5"
-const parseDistance = (input: string): number | undefined =>
-  parseDecimal(input.trim().replace(/^(?=[.,])/, '0'));
-
 const UnitField: FC<Props & { unit: DistanceUnit }> = ({ label, km, onChange, unit }) => {
   const { format } = useText();
   // Km to the metre, so a stored custom race distance shows in full
@@ -23,25 +19,16 @@ const UnitField: FC<Props & { unit: DistanceUnit }> = ({ label, km, onChange, un
     if (km === undefined) return '';
     return unit === 'km' ? format.trimmed(km, 3) : format.trimmed(fromKm(km, unit), 2);
   });
-  const refused = text.trim() !== '' && parseDistance(text) === undefined;
   return (
-    <div className="setup-field">
-      <label className="setup-field">
-        <span className="setup-label">{label[unit]}</span>
-        <input
-          className="setup-input setup-input-num"
-          type="text"
-          inputMode="decimal"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            const value = parseDistance(e.target.value);
-            onChange(value === undefined ? undefined : toKm(value, unit));
-          }}
-        />
-      </label>
-      <Hint>{refused && `Write the distance as 5 or ${format.trimmed(7.5, 1)}.`}</Hint>
-    </div>
+    <DistanceInput
+      label={label[unit]}
+      value={text}
+      onChange={(typed) => {
+        setText(typed);
+        const value = parseDecimal(typed);
+        onChange(value === undefined ? undefined : toKm(value, unit));
+      }}
+    />
   );
 };
 

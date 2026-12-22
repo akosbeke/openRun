@@ -9,6 +9,7 @@ import type { OwnMessages } from '../lib/problemMessage';
 import { parseTime } from '../lib/setup/time';
 import { useText } from '../lib/text';
 import { toKm, useUnit } from '../lib/unit';
+import { DistanceInput } from './DistanceInput';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { Hint } from './ui/Hint';
@@ -140,19 +141,12 @@ export const TuneUpSheet: FC<{
             ))}
           </div>
           {choice === OTHER && (
-            <label className="setup-field">
-              <span className="setup-label">
-                {unit === 'mi' ? 'Other distance in miles' : 'Other distance in km'}
-              </span>
-              <input
-                className="setup-input setup-input-num"
-                type="text"
-                inputMode="decimal"
-                placeholder={text.format.trimmed(7.5, 1)}
-                value={other}
-                onChange={(e) => changed(setOther)(e.target.value)}
-              />
-            </label>
+            <DistanceInput
+              label={unit === 'mi' ? 'Other distance in miles' : 'Other distance in km'}
+              placeholder={text.format.trimmed(7.5, 1)}
+              value={other}
+              onChange={changed(setOther)}
+            />
           )}
         </fieldset>
         <div className="setup-field">

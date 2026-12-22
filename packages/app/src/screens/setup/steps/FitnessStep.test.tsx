@@ -34,6 +34,7 @@ describe('FitnessStep', () => {
     type('Weekly km, last 4 wks', '38,');
     expect(draft().fitness?.weeklyVolumeKm).toBeUndefined();
     expect(isDisabled(continueButton())).toBe(true);
+    fireEvent.blur(input('Weekly km, last 4 wks'));
     expect(screen.getByText('Write the distance as 5 or 7.5.')).toBeTruthy();
   });
 

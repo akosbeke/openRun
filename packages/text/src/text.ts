@@ -15,6 +15,7 @@ export function english(region?: string) {
     activityName,
     activityNoun,
     change: changeText(format),
+    distanceHint: `Write the distance as 5 or ${format.trimmed(7.5, 1)}.`,
     exercise,
     format,
     problem: problemText(format),

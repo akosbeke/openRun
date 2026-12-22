@@ -47,8 +47,12 @@ test('numbers have the decimal comma of the region, typed and shown', async ({ p
   await page.getByRole('button', { name: 'Custom' }).click();
   const distance = page.getByLabel('Distance in km');
   const next = page.getByRole('button', { name: 'Continue' });
-  await page.getByRole('group', { name: 'Course' }).getByRole('button', { name: 'Flat' }).click();
   await distance.fill('12,');
+  await expect(page.getByText('Write the distance as')).toBeHidden();
+  // Leaves the field; the message must not move the button away before the mouse is up
+  const flat = page.getByRole('group', { name: 'Course' }).getByRole('button', { name: 'Flat' });
+  await flat.click({ position: { x: 20, y: 4 } });
+  await expect(flat).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('Write the distance as 5 or 7,5.')).toBeVisible();
   await expect(next).toBeDisabled();
   await distance.fill('12,5');
