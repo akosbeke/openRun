@@ -413,8 +413,11 @@ describe('a request without an answer', () => {
   const blocked = () => Promise.reject(new TypeError('blocked'));
   const answer = (code: number, body: unknown) => () => Promise.resolve(reply(code, body)());
   const healthy = answer(200, { status: 'ok', app: 'openrun', server: '0.1.0' });
-  // What fetch does once its signal has fired
-  const late = (init: RequestInit) => Promise.reject(init.signal?.reason as Error);
+  // As fetch does: without a signal that has fired, it goes on waiting
+  const late = (init: RequestInit) =>
+    init.signal?.aborted
+      ? Promise.reject(init.signal.reason as Error)
+      : new Promise<Response>(() => undefined);
 
   type Answer = (init: RequestInit) => Promise<Response>;
 
@@ -451,6 +454,7 @@ describe('a request without an answer', () => {
       'https://run.example.com/api/operations',
       HEALTH,
       STATUS,
+      HEALTH,
     ]);
     const [sent, health, status] = seen.map(
       (s) => (s.init.headers ?? {}) as Record<string, string>,
@@ -459,6 +463,12 @@ describe('a request without an answer', () => {
     const names = Object.keys(sent ?? {}).filter((n) => n !== 'Content-Type');
     expect(Object.keys(status ?? {})).toEqual(names);
     expect(JSON.stringify(warn.mock.calls)).not.toMatch(/secret-key|blocked|run\.example/);
+  });
+
+  it('says offline when the connection is lost between the checks', async () => {
+    const health = vi.fn<Answer>(blocked).mockImplementationOnce(healthy);
+    const { client } = failing({ health, status: blocked });
+    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
   });
 
   it('says updateServer on every route', async () => {

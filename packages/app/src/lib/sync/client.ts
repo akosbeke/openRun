@@ -157,18 +157,19 @@ export function createClient(opts: ClientOptions): Client {
 
   // A server older than the app refuses a header it doesn't know in the preflight, which looks like
   // no connection. openRun answers without those headers but not with them: it is too old. An answer
-  // to both means the connection dropped for a moment
+  // to both means the connection dropped for a moment. It is asked again at the end, as the
+  // connection can also drop between the checks
   async function tooOld(headers: Record<string, string>): Promise<boolean> {
-    if ((await probe(opts.address, AbortSignal.timeout(CHECK_TIMEOUT_MS))) !== 'openrun') {
-      return false;
-    }
+    const answers = async () =>
+      (await probe(opts.address, AbortSignal.timeout(CHECK_TIMEOUT_MS))) === 'openrun';
+    if (!(await answers())) return false;
     const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
     try {
       await doFetch(`${opts.address}/api/status`, { method: 'GET', headers, signal });
       return false;
     } catch (e) {
       trace('The server did not answer the status check', e);
-      return !signal.aborted;
+      return !signal.aborted && (await answers());
     }
   }
 

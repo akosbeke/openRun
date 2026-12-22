@@ -152,6 +152,7 @@ describe('ServerGroup, connected', () => {
   });
 
   it.each([
+    [0, 'Syncing starts again once your server runs a newer openRun.'],
     [1, '1 change waits until your server runs a newer openRun.'],
     [2, '2 changes wait until your server runs a newer openRun.'],
   ])('update your server: %i', (count, text) => {

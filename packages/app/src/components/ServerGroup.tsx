@@ -70,7 +70,10 @@ export function statusRow(status: SyncStatus, now: Date): StatusRow {
     case 'updateServer':
       return {
         title: 'Update your openRun server',
-        sub: `${changes(status.count)} ${status.count === 1 ? 'waits' : 'wait'} until your server runs a newer openRun.`,
+        sub:
+          status.count === 0
+            ? 'Syncing starts again once your server runs a newer openRun.'
+            : `${changes(status.count)} ${status.count === 1 ? 'waits' : 'wait'} until your server runs a newer openRun.`,
         tone: 'warn',
         action: 'tryAgain',
       };
