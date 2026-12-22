@@ -17,6 +17,7 @@ import type {
   RepResult,
   ResolvedZones,
   RunPlanned,
+  RunSession,
   RunSummary,
   SessionLog,
   TrackPoint,
@@ -48,6 +49,7 @@ import type { PendingTreadmill } from '../lib/import/importState';
 import { recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { sessionSize } from '../lib/session';
+import { engineErrorMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
 import type { TrackState } from '../lib/useRunTrack';
@@ -183,61 +185,75 @@ function linkedName(plan: Plan, log: SessionLog): string {
 
 const LINK = 'Link to a planned run';
 
-// Links the run to a planned one, or unlinks it; nothing without one to link to
-function PlannedLink({
+function UnlinkRun({
+  name,
+  attached,
+  onUnlink,
+}: {
+  name: string;
+  // The log was made by hand, so it stays
+  attached: boolean;
+  // Throws the engine's refusal
+  onUnlink: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string>();
+  const close = () => {
+    setOpen(false);
+    setError(undefined);
+  };
+  const confirm = () => {
+    try {
+      onUnlink();
+      close();
+    } catch (e) {
+      setError(engineErrorMessage(e));
+    }
+  };
+  return (
+    <>
+      <Panel>
+        <Row title={`Unlink from ${name}`} onClick={() => setOpen(true)} />
+      </Panel>
+      {open && (
+        <SheetForm
+          title="Unlink this run?"
+          onClose={close}
+          error={error}
+          actions={
+            <>
+              <Button onClick={confirm}>Unlink</Button>
+              <Button kind="quiet" onClick={close}>
+                Cancel
+              </Button>
+            </>
+          }
+        >
+          <p className="body">
+            {attached
+              ? `${name} stays done, with the log you made.`
+              : `${name} will be open again.`}{' '}
+            The run stays in Activity.
+          </p>
+        </SheetForm>
+      )}
+    </>
+  );
+}
+
+function LinkRun({
   run,
   plan,
-  linked,
-  pendingTreadmill,
-  takenRunIds,
+  sessions,
   onLink,
-  onUnlink,
-}: LinkProps & { run: RunSummary; plan: Plan; linked: SessionLog | undefined }) {
+}: {
+  run: RunSummary;
+  plan: Plan;
+  sessions: readonly RunSession[];
+  onLink: OnLink;
+}) {
   const unit = useUnit();
   const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
-  if (linked) {
-    const name = linkedName(plan, linked);
-    return (
-      <>
-        <Panel>
-          <Row title={`Unlink from ${name}`} onClick={() => setOpen(true)} />
-        </Panel>
-        {open && (
-          <SheetForm
-            title="Unlink this run?"
-            onClose={close}
-            actions={
-              <>
-                <Button
-                  onClick={() => {
-                    onUnlink(run.id);
-                    close();
-                  }}
-                >
-                  Unlink
-                </Button>
-                <Button kind="quiet" onClick={close}>
-                  Cancel
-                </Button>
-              </>
-            }
-          >
-            <p className="body">
-              {linked.runAttached
-                ? `${name} stays done, with the log you made.`
-                : `${name} will be open again.`}{' '}
-              The run stays in Activity.
-            </p>
-          </SheetForm>
-        )}
-      </>
-    );
-  }
-  if (takenRunIds.has(run.id)) return null;
-  const waiting = pendingTreadmill.map((t) => t.sessionId);
-  const sessions = linkableSessions(plan, run.date, waiting);
-  if (sessions.length === 0) return null;
   return (
     <>
       <Panel>
@@ -255,11 +271,39 @@ function PlannedLink({
             value: sessionSize(session, unit),
           }))}
           onLink={onLink}
-          onClose={close}
+          onClose={() => setOpen(false)}
         />
       )}
     </>
   );
+}
+
+// Links the run to a planned one, or unlinks it; nothing without one to link to. Each part holds its
+// own sheet, which goes with it when the plan changes underneath
+function PlannedLink({
+  run,
+  plan,
+  linked,
+  pendingTreadmill,
+  takenRunIds,
+  onLink,
+  onUnlink,
+}: LinkProps & { run: RunSummary; plan: Plan; linked: SessionLog | undefined }) {
+  if (linked) {
+    return (
+      <UnlinkRun
+        key={linked.sessionId}
+        name={linkedName(plan, linked)}
+        attached={linked.runAttached === true}
+        onUnlink={() => onUnlink(run.id)}
+      />
+    );
+  }
+  if (takenRunIds.has(run.id)) return null;
+  const waiting = pendingTreadmill.map((t) => t.sessionId);
+  const sessions = linkableSessions(plan, run.date, waiting);
+  if (sessions.length === 0) return null;
+  return <LinkRun run={run} plan={plan} sessions={sessions} onLink={onLink} />;
 }
 
 // linked: a done log points at the run, and stays done once the run is gone
@@ -303,6 +347,7 @@ export function RunScreen({
   date,
   plan,
   records,
+  deleting = false,
   onDelete,
   ...link
 }: LinkProps & {
@@ -313,6 +358,7 @@ export function RunScreen({
   plan?: Plan;
   // Left out while Records is still pending, so no run is called a record too soon
   records?: PersonalRecords<RunSummary>;
+  deleting?: boolean;
   // Leaves the page; a change storage refuses is shown by the app-wide notice
   onDelete: () => Promise<void>;
 }) {
@@ -387,13 +433,13 @@ export function RunScreen({
       <Panel>
         <Row title="Source" value={run.source.app} />
       </Panel>
-      {plan && <PlannedLink {...link} run={run} plan={plan} linked={linked} />}
+      {plan && !deleting && <PlannedLink {...link} run={run} plan={plan} linked={linked} />}
       <DeleteRun linked={linked !== undefined} onDelete={onDelete} />
     </div>
   );
 }
 
-type RunRouteProps = Omit<ComponentProps<typeof RunScreen>, 'run' | 'track'> & {
+type RunRouteProps = Omit<ComponentProps<typeof RunScreen>, 'run' | 'track' | 'deleting'> & {
   run: RunSummary | undefined;
 };
 
@@ -417,5 +463,13 @@ export function RunRoute(props: RunRouteProps) {
       </div>
     );
   }
-  return <RunScreen {...rest} run={run} track={track} onDelete={onDelete} />;
+  return (
+    <RunScreen
+      {...rest}
+      run={run}
+      track={track}
+      deleting={deleting !== undefined}
+      onDelete={onDelete}
+    />
+  );
 }

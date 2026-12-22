@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
+  InvalidRequestError,
   hrSummary,
   logSession,
   personalRecords,
@@ -712,6 +713,61 @@ describe('RunScreen linking', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(onUnlink).not.toHaveBeenCalled();
   });
+
+  it('shows why the run could not be unlinked and keeps the sheet open', () => {
+    const onUnlink = vi.fn(() => {
+      throw new InvalidRequestError('runId', 'is not linked to a session of the plan');
+    });
+    show(run, { plan: linkedTo(), onUnlink });
+    const sheet = openUnlink();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Unlink' }));
+    expect(within(sheet).getByRole('alert').textContent).toBe(
+      'This run is not linked to a session of the plan.',
+    );
+  });
+
+  // The page while the plan changes underneath, as with a sync
+  const changing = (plan: Plan) => {
+    const screenFor = (p: Plan) => (
+      <RunScreen
+        run={summarize(run)}
+        track={{ kind: 'loading' }}
+        zones={ZONES}
+        date={DATE}
+        onDelete={async () => undefined}
+        {...linking}
+        plan={p}
+      />
+    );
+    const { rerender } = render(screenFor(plan));
+    return (p: Plan) => rerender(screenFor(p));
+  };
+
+  it('closes the unlink sheet for good when the link goes away', () => {
+    const change = changing(linkedTo());
+    openUnlink();
+    change(benchmark);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    change(linkedTo());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes the unlink sheet when the run gets linked to another session', () => {
+    const other = weekRuns.find((s) => s.id !== CRUISE) as RunSession;
+    const change = changing(linkedTo());
+    openUnlink();
+    change(linkedTo({ sessionId: other.id, date: other.date }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes the link list for good when the run gets linked', () => {
+    const change = changing(benchmark);
+    offered();
+    change(linkedTo());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    change(benchmark);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
 
 describe('RunRoute', () => {
@@ -720,7 +776,7 @@ describe('RunRoute', () => {
   const GONE = 'This run is no longer here.';
 
   // onDelete ends with finish
-  const open = (plan?: Plan) => {
+  const open = (plan?: Plan, shown: RunSummary = run) => {
     let finish: () => void = () => undefined;
     const props = {
       ...linking,
@@ -728,8 +784,11 @@ describe('RunRoute', () => {
       date: DATE,
       onDelete: () => new Promise<void>((resolve) => (finish = resolve)),
     };
-    const { rerender } = render(<RunRoute run={run} {...props} {...(plan && { plan })} />);
+    const { rerender, unmount } = render(
+      <RunRoute run={shown} {...props} {...(plan && { plan })} />,
+    );
     return {
+      unmount,
       confirmDelete: () => {
         fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
         fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -749,6 +808,21 @@ describe('RunRoute', () => {
     // The log no longer points at the run, but its effort stays as well
     expect(stat('Effort')).toBe('Effort 8 /10');
     expect(screen.queryByText(GONE)).toBeNull();
+  });
+
+  it('offers neither Link nor Unlink while the run is deleted', () => {
+    const { benchmark } = fixturePlans;
+    const first = benchmark.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    for (const [plan, name] of [
+      [linkedPlan(), /^Unlink from/],
+      [benchmark, /^Link to/],
+    ] as const) {
+      const { confirmDelete, unmount } = open(plan, { ...run, date: first?.date ?? run.date });
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+      confirmDelete();
+      expect(screen.queryByRole('button', { name: /^(Unlink from|Link to)/ })).toBeNull();
+      unmount();
+    }
   });
 
   it('keeps the run shown when a second delete is confirmed after the run is gone', async () => {
