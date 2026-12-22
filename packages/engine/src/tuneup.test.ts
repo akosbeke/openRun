@@ -71,6 +71,13 @@ describe('addTuneUp', () => {
     expect(on(p, '2026-12-26')).toMatchObject([{ name: 'Parkrun' }]);
   });
 
+  it('stores no name when the runner gave none', () => {
+    const p = addTuneUp(bench, { date: '2026-12-26', distanceM: 5000 }, startOf(bench)).proposed;
+    const [tuneUp] = on(p, '2026-12-26');
+    expect(tuneUp).toMatchObject({ kind: 'tuneUp', distanceM: 5000 });
+    expect(tuneUp).not.toHaveProperty('name');
+  });
+
   it('the day before becomes a plain easy shakeout of at most 20 minutes and loses strength', () => {
     const p = add(bench, race('2026-12-11', 5000));
     const shakeout = runOn(p, '2026-12-10');
@@ -285,6 +292,20 @@ describe('addTuneUp', () => {
         expect(field(bench, race('2026-12-26', distanceM))).toBe('race.distanceM');
       },
     );
+
+    it('too short and not shorter than the race with a problem of its own each', () => {
+      const problem = (distanceM: number) => {
+        try {
+          add(bench, race('2026-12-26', distanceM));
+        } catch (e) {
+          return (e as InvalidRequestError).problem;
+        }
+        return undefined;
+      };
+      expect(problem(999)).toEqual({ code: 'tune-up-too-short', params: { minM: 1000 } });
+      const longest = { minM: 1000, raceM: 10_000 };
+      expect(problem(10_000)).toEqual({ code: 'tune-up-not-shorter', params: longest });
+    });
 
     it.each(['', '   ', 'x'.repeat(61), 42])('the name %j', (name) => {
       expect(field(bench, { date: '2026-12-26', distanceM: 5000, name })).toBe('race.name');

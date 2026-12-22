@@ -1,14 +1,16 @@
+import { checkChangeNote } from './changenote.js';
+import type { ChangeNote } from './changenote.js';
 import { InvalidRequestError } from './errors.js';
 import { isoDate } from './operations.js';
 import { fitnessBasis } from './profile.js';
-import { MAX_FITNESS_ENTRIES, MAX_FITNESS_LABEL_LENGTH, VDOT_RANGE } from './tables.js';
+import { MAX_FITNESS_ENTRIES, VDOT_RANGE } from './tables.js';
 import type { IsoDate, Plan, PlanKind, RaceResult } from './types.js';
 import { PLAN_KINDS, array, num, object, oneOf, raceResult } from './validate.js';
 import { predictRaceTimeS } from './vdot.js';
 
 export type FitnessCause =
   | { readonly kind: 'plan'; readonly planKind: PlanKind } // a plan became current, or a seeded plan
-  | { readonly kind: 'change'; readonly label: string; readonly changeId: string } // an applied change (HistoryEntry id)
+  | { readonly kind: 'change'; readonly note: ChangeNote; readonly changeId: string } // an applied change (HistoryEntry id)
   | { readonly kind: 'raceResult' }; // a goal-race result recalibrated the recovery
 
 export interface FitnessEntry {
@@ -58,10 +60,10 @@ function cause(v: unknown, path: string): FitnessCause {
       return { kind, planKind: oneOf(c.planKind, `${path}.planKind`, PLAN_KINDS) };
     }
     case 'change': {
-      const c = object(v, path, ['kind', 'label', 'changeId']);
+      const c = object(v, path, ['kind', 'note', 'changeId']);
       return {
         kind,
-        label: nonEmpty(c.label, `${path}.label`, MAX_FITNESS_LABEL_LENGTH),
+        note: checkChangeNote(c.note, `${path}.note`),
         changeId: nonEmpty(c.changeId, `${path}.changeId`),
       };
     }
@@ -71,12 +73,9 @@ function cause(v: unknown, path: string): FitnessCause {
   }
 }
 
-function nonEmpty(v: unknown, path: string, maxLength = Infinity): string {
+function nonEmpty(v: unknown, path: string): string {
   if (typeof v !== 'string' || v === '')
     throw new InvalidRequestError(path, 'must be a non-empty string');
-  if (v.length > maxLength) {
-    throw new InvalidRequestError(path, `must be at most ${maxLength} characters`);
-  }
   return v;
 }
 

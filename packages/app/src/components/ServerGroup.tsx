@@ -6,11 +6,12 @@ import type { ConnectFlow } from '../lib/sync/appSync';
 import type { ConnectResult } from '../lib/sync/connect';
 import type { Sync, SyncStatus } from '../lib/sync/controller';
 import type { Summary, SyncState } from '../lib/sync/types';
+import { readStorage } from '../lib/storage';
 import { ConnectSheet, FAILED } from './ConnectSheet';
 import type { Connected } from './ConnectSheet';
 import { DisconnectSheet } from './DisconnectSheet';
 import { KeepWhichSheet } from './KeepWhichSheet';
-import { StatusNotes } from './RestoreRow';
+import { StatusNotes, restoreNote } from './RestoreRow';
 import { Button } from './ui/Button';
 import { Group } from './ui/Group';
 import { Row } from './ui/Row';
@@ -90,6 +91,7 @@ export function statusRow(status: SyncStatus, now: Date): StatusRow {
         title: "Can't sync",
         sub: 'Something went wrong sending a change. It stays on this phone.',
         tone: 'warn',
+        action: 'tryAgain',
       };
     case 'stopped':
       return {
@@ -129,6 +131,8 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
   const { sync, status } = server;
   const [open, setOpen] = useState<Open>();
   const [gaps, setGaps] = useState(false);
+  // Connecting could replace the server's training with only what could be read here
+  const unreadable = !readStorage.loaded();
   const flow = useMemo(() => server.flow(() => setGaps(true)), [server.flow]);
   const close = () => setOpen(undefined);
 
@@ -152,7 +156,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
   };
 
   // An account emptied elsewhere has nothing to keep: the phone's training goes up without asking
-  const emptied = status?.kind === 'choose' && !status.server.training;
+  const emptied = !unreadable && status?.kind === 'choose' && !status.server.training;
   const uploading = useRef(false);
   // The status when the upload ends: a disconnect meanwhile stays disconnected
   const latest = useRef(status);
@@ -211,6 +215,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
           <Row
             title="Connect a server"
             sub="Optional. Without one, everything stays on this phone."
+            disabled={unreadable}
             onClick={() => setOpen({ kind: 'connect' })}
           />
         </Group>
@@ -227,7 +232,11 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
               <>
                 <span className="status-dot" data-tone={row.tone} aria-hidden="true" />
                 {action !== undefined && (
-                  <Button kind="quiet" onClick={() => act(action)}>
+                  <Button
+                    kind="quiet"
+                    disabled={unreadable && (action === 'connect' || action === 'choose')}
+                    onClick={() => act(action)}
+                  >
                     {ACTION_LABELS[action]}
                   </Button>
                 )}
@@ -237,7 +246,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
           <Row title="Disconnect" onClick={() => setOpen({ kind: 'disconnect' })} />
         </Group>
       )}
-      <StatusNotes notes={[gaps ? EXPORT_NOTES.gaps : undefined]} />
+      <StatusNotes notes={[restoreNote(undefined), gaps ? EXPORT_NOTES.gaps : undefined]} />
       {open?.kind === 'connect' && (
         <ConnectSheet
           {...(open.address !== undefined && { address: open.address })}

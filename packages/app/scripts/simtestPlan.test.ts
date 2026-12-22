@@ -1,7 +1,8 @@
 import type { Plan } from '@openrun/engine';
 import { addDays } from '../src/lib/dates';
 import { loadPlan } from '../src/lib/planStore';
-import { planDocument, planStart } from './simtestPlan';
+import { STORED_FORMAT as APP_FORMAT } from '../src/lib/storedFormat';
+import { STORED_FORMAT, planDocument, planStart } from './simtestPlan';
 
 // Every weekday, Monday to Sunday: the suite can run on any of them
 const DAYS = [
@@ -27,6 +28,10 @@ it.each(DAYS)('the plan for the simulator tests loads as saved by the app, from 
   // The clock test in ThemeTests opens this run
   const runDay = today === '2026-12-20' ? '2026-12-20' : '2026-12-19';
   expect(plan.weeks[0]?.sessions.map((s) => s.date)).toContain(runDay);
+});
+
+it('writes the format of the app beside the plan', () => {
+  expect(STORED_FORMAT).toBe(String(APP_FORMAT));
 });
 
 // ServerConnectUITests goes back a week on Today and skips a missed run there

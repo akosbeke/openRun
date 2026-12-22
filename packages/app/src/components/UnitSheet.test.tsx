@@ -132,7 +132,7 @@ describe('UnitSheet', () => {
   it('says in plain words when the picked weeks have nothing to change', () => {
     const { propose, onClose } = show();
     vi.mocked(changeUnit).mockImplementationOnce(() => {
-      throw new InvalidRequestError('change', 'changes nothing to the plan');
+      throw new InvalidRequestError('change', 'changes nothing to the plan', { code: 'no-effect' });
     });
     press('Preview change');
     expect(screen.getByRole('alert').textContent).toBe(

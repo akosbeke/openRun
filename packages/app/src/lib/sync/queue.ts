@@ -1,6 +1,7 @@
 import { EngineError } from '@openrun/engine';
+import type { ChangeNote, DistanceUnit, Problem } from '@openrun/engine';
+import type { ChangeContext, Text } from '@openrun/text';
 import {
-  LinedStartError,
   MissingUnitError,
   NoGoalRaceError,
   NoPlanError,
@@ -18,20 +19,35 @@ export type Effect = 'none' | 'catchUp' | 'download' | 'disconnect';
 export type Step = {
   readonly state: SyncState;
   readonly effect: Effect;
-  readonly refused?: { readonly label: string; readonly reason: string };
+  readonly refused?: RefusedChange;
 };
 
-const NO_MESSAGE = "Your server's plan doesn't allow it.";
+// A change as kept until it is shown: a plan change by its note, any other by its operation
+export type SyncedChange =
+  { readonly note: ChangeNote } | { readonly op: Exclude<Operation['op'], PlanChange['op']> };
+
+// notAllowed: the server refused it without a problem to name; noLongerFits: dropped while
+// rebuilding on a newer plan, before it was sent
+type RefusalReason = Problem | 'notAllowed' | 'noLongerFits';
+
+export type RefusedChange = { readonly change: SyncedChange; readonly reason: RefusalReason };
+
+export function refusalText(reason: RefusalReason, text: Text, unit: DistanceUnit): string {
+  if (reason === 'notAllowed') return "Your server's plan doesn't allow it.";
+  if (reason === 'noLongerFits') return 'It no longer fits your plan as it is now.';
+  // The sentence of the text says that the plan is unchanged, but this change was made here
+  if (reason.code === 'general') return 'Something went wrong, so it was undone on this phone.';
+  return text.problem(reason, unit);
+}
 
 // The same test as the server's (packages/server/src/sync.ts): what the engine refuses, not a bug
 export const isRefusal = (e: unknown): e is Error =>
   e instanceof EngineError ||
   e instanceof NoPlanError ||
-  e instanceof LinedStartError ||
   e instanceof NoGoalRaceError ||
   e instanceof MissingUnitError;
 
-const LABELS: Record<Exclude<Operation['op'], PlanChange['op']>, string> = {
+const LABELS: Record<Extract<SyncedChange, { op: unknown }>['op'], string> = {
   undo: 'Undo',
   dismissSuggestion: 'Dismissed suggestion',
   logSession: 'Logged session',
@@ -52,9 +68,12 @@ const LABELS: Record<Exclude<Operation['op'], PlanChange['op']>, string> = {
   importRuns: 'Imported runs',
 };
 
-// Plan changes carry the label the change preview and Plan › History show
-export const operationLabel = (op: Operation): string =>
-  'entry' in op ? op.entry.label : LABELS[op.op];
+export const changeOf = (op: Operation): SyncedChange =>
+  'entry' in op ? { note: op.entry.note } : { op: op.op };
+
+// A plan change reads as in the change preview and Plan › History
+export const changeLabel = (change: SyncedChange, text: Text, context: ChangeContext): string =>
+  'note' in change ? text.change(change.note, context) : LABELS[change.op];
 
 export function enqueue(
   state: SyncState,
@@ -156,8 +175,8 @@ export function onAnswer(
         state: { ...state, queue: without(state, entry) },
         effect: 'none',
         refused: {
-          label: operationLabel(entry.operation),
-          reason: answer.error.message ?? NO_MESSAGE,
+          change: changeOf(entry.operation),
+          reason: answer.error.problem ?? 'notAllowed',
         },
       };
     case 'updateServer':

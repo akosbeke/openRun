@@ -1,6 +1,8 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import type { Text } from '@openrun/text';
 import { localToday } from '../dates';
 import { readStorage, trackStore } from '../storage';
+import { useText } from '../text';
 import { collectExport } from './collect';
 import type { Missing } from './collect';
 import { csvChunks } from './csv';
@@ -50,7 +52,11 @@ export const resetExport = (): void => setState(IDLE);
 
 type ExportResult = { readonly note: ExportNote | undefined; readonly shared: boolean };
 
-async function runExport(kind: ExportKind, appVersion: string): Promise<ExportResult> {
+// text: names the sessions in the CSV; the JSON holds codes
+async function runExport(
+  { kind, text }: { kind: 'json'; text?: undefined } | { kind: 'csv'; text: Text },
+  appVersion: string,
+): Promise<ExportResult> {
   if (state.busy !== undefined) return { note: undefined, shared: false };
   setState({ busy: kind, note: undefined });
   let note: ExportNote | undefined;
@@ -65,12 +71,12 @@ async function runExport(kind: ExportKind, appVersion: string): Promise<ExportRe
     snapshot.missing.forEach(onMissing);
     const context = { snapshot, tracks: trackStore(), onMissing };
     const [file, chunks]: [ExportFile, AsyncIterable<string>] =
-      kind === 'json'
+      text === undefined
         ? [
             { name: `openrun-${today}.json`, type: 'application/json' },
             jsonChunks({ ...context, now, appVersion }),
           ]
-        : [{ name: `openrun-runs-${today}.csv`, type: 'text/csv' }, csvChunks(context)];
+        : [{ name: `openrun-runs-${today}.csv`, type: 'text/csv' }, csvChunks(context, text)];
     shared = await saveFile(file, chunks);
   } catch (e) {
     // Only the message: an error must never carry the export's contents into the log
@@ -86,7 +92,7 @@ async function runExport(kind: ExportKind, appVersion: string): Promise<ExportRe
 // its note and whether the runner shared the file, when the share sheet has closed
 export async function exportEverything(appVersion: string): Promise<ExportResult> {
   if (state.busy !== undefined) throw new Error('An export is already running');
-  return runExport('json', appVersion);
+  return runExport({ kind: 'json' }, appVersion);
 }
 
 // The busy state lasts until the share sheet has closed
@@ -94,11 +100,12 @@ export function useExport(appVersion: string): ExportState & {
   run(kind: ExportKind): Promise<void>;
 } {
   const { busy, note } = useSyncExternalStore(subscribe, () => state);
+  const text = useText();
   const run = useCallback(
     async (kind: ExportKind) => {
-      await runExport(kind, appVersion);
+      await runExport(kind === 'csv' ? { kind, text } : { kind }, appVersion);
     },
-    [appVersion],
+    [appVersion, text],
   );
   return { busy, note, run };
 }

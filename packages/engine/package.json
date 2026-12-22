@@ -12,8 +12,7 @@
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "build": "tsc -p tsconfig.build.json",
-    "fixtures": "npm run build && node dist/cli/write-fixtures.js",
-    "preview": "npm run build && node dist/cli/preview.js"
+    "fixtures": "npm run build && node dist/cli/write-fixtures.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

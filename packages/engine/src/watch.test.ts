@@ -9,7 +9,7 @@ import { generatePlan } from './generate.js';
 import { pacedReps, plannedKph, plannedSteps, stepPace } from './log.js';
 import { runWalkSession } from './runwalk.js';
 import type { Plan, RunSession, Session, SessionLog, Step } from './types.js';
-import { watchSchedule, watchWorkout } from './watch.js';
+import { isStepLabel, watchSchedule, watchWorkout } from './watch.js';
 
 const plan = generatePlan(benchmarkRequest());
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -28,7 +28,7 @@ const session = (over: Partial<RunSession>): RunSession => ({
   id: banded.id,
   date: banded.date,
   templateId: banded.templateId,
-  name: banded.name,
+  nameId: banded.nameId,
   purpose: banded.purpose,
   quality: false,
   effort: 2,
@@ -80,20 +80,24 @@ describe('watchWorkout', () => {
     const steps = w.blocks.flatMap((b) => b.steps);
     expect(w.location).toBe('indoor');
     expect(steps.every((x) => x.speedAlert === undefined)).toBe(true);
-    expect(steps.map((x) => x.name)).toEqual([
-      `Run ${plannedKph(pace, 'km').toFixed(1)} km/h`,
-      'Walk',
+    expect(steps.map((x) => x.label)).toStrictEqual([
+      { step: 'run', kph: plannedKph(pace, 'km'), unit: 'km' },
+      { step: 'walk' },
     ]);
   });
 
-  it('names ceiling-only steps "up to" on the treadmill', () => {
+  it('gives ceiling-only steps their highest speed on the treadmill', () => {
     const s = session({
       warmup: run({}, ceiling),
       blocks: [{ repeat: 1, steps: [run({}, ceiling)] }],
     });
     const w = watchWorkout(s, 'treadmill', 'km');
-    expect(w.warmup?.name).toBe(`Warm-up, up to ${(3600 / 370).toFixed(1)} km/h`);
-    expect(w.blocks[0]?.steps[0]?.name).toBe(`Run, up to ${(3600 / 370).toFixed(1)} km/h`);
+    expect(w.warmup?.label).toStrictEqual({ step: 'warmup', maxKph: 3600 / 370, unit: 'km' });
+    expect(w.blocks[0]?.steps[0]?.label).toStrictEqual({
+      step: 'run',
+      maxKph: 3600 / 370,
+      unit: 'km',
+    });
   });
 
   it('gives treadmill speeds in mph in miles', () => {
@@ -103,10 +107,11 @@ describe('watchWorkout', () => {
       blocks: [{ repeat: 1, steps: [bandedStep(banded), run({ kind: 'recover' })] }],
     });
     const w = watchWorkout(s, 'treadmill', 'mi');
-    const mph = (plannedKph(pace, 'mi') / 1.609344).toFixed(1);
-    expect(w.warmup?.name).toBe('Warm-up, up to 6.0 mph');
-    expect(w.blocks[0]?.steps.map((x) => x.name)).toEqual([`Run ${mph} mph`, 'Walk']);
-    expect(JSON.stringify(w)).not.toContain('km/h');
+    expect(w.warmup?.label).toStrictEqual({ step: 'warmup', maxKph: 3600 / 370, unit: 'mi' });
+    expect(w.blocks[0]?.steps.map((x) => x.label)).toStrictEqual([
+      { step: 'run', kph: plannedKph(pace, 'mi'), unit: 'mi' },
+      { step: 'walk' },
+    ]);
   });
 
   it('marks distance goals of whole half miles in miles, keeping their metres', () => {
@@ -166,11 +171,11 @@ describe('watchWorkout', () => {
     expect(w).toMatchObject({
       sessionId: banded.id,
       date: banded.date,
-      name: banded.name,
+      nameId: banded.nameId,
       location: 'outdoor',
     });
-    expect(w.warmup?.name).toBe('Warm-up');
-    expect(w.cooldown?.name).toBe('Cool-down');
+    expect(w.warmup?.label).toStrictEqual({ step: 'warmup' });
+    expect(w.cooldown?.label).toStrictEqual({ step: 'cooldown' });
     expect(w.warmup?.goal).toEqual(banded.warmup?.goal);
     expect(w.blocks.map((b) => [b.repeat, b.steps.map((x) => x.goal)])).toEqual(
       banded.blocks.map((b) => [b.repeat, b.steps.map((x) => x.goal)]),
@@ -210,6 +215,35 @@ describe('watchWorkout', () => {
         expect(() => watchWorkout(s, mode, 'km')).not.toThrow();
       }
     }
+  });
+});
+
+describe('isStepLabel', () => {
+  it.each([
+    { step: 'warmup' },
+    { step: 'recover' },
+    { step: 'run', kph: 11.7, unit: 'km' },
+    { step: 'cooldown', maxKph: 9.656064, unit: 'mi' },
+  ])('accepts %o', (label) => {
+    expect(isStepLabel(label)).toBe(true);
+  });
+
+  it.each([
+    undefined,
+    null,
+    'run',
+    { step: 'sprint' },
+    { step: 'run', kph: 11.7 },
+    { step: 'run', unit: 'km' },
+    { step: 'run', kph: 11.7, unit: 'm' },
+    { step: 'run', kph: 11.7, maxKph: 12, unit: 'km' },
+    { step: 'run', kph: Number.NaN, unit: 'km' },
+    { step: 'run', maxKph: Infinity, unit: 'km' },
+    { step: 'run', kph: '11.7', unit: 'km' },
+    { step: 'run', kph: 0, unit: 'km' },
+    { step: 'run', maxKph: -9, unit: 'km' },
+  ])('refuses %o', (label) => {
+    expect(isStepLabel(label)).toBe(false);
   });
 });
 
@@ -259,7 +293,7 @@ describe('watchSchedule', () => {
   it('builds the workouts in the given unit', () => {
     const p = planOf([on(0, 'a', { warmup: run({}, ceiling) })]);
     const [w] = watchSchedule([p], today, ['a'], 'mi');
-    expect(w?.warmup?.name).toBe('Warm-up, up to 6.0 mph');
+    expect(w?.warmup?.label).toStrictEqual({ step: 'warmup', maxKph: 3600 / 370, unit: 'mi' });
   });
 
   it('leaves km-planned goals in metres when the unit is miles', () => {

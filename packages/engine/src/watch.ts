@@ -10,12 +10,33 @@ import type {
   Plan,
   RunSession,
   Step,
+  StepCode,
   StepGoal,
+  StepLabel,
   WatchMode,
   WatchStep,
   WatchWorkout,
 } from './types.js';
-import { kphPer, MILE_M } from './units.js';
+import { MILE_M } from './units.js';
+
+const STEP_CODES: readonly StepCode[] = ['warmup', 'run', 'walk', 'recover', 'cooldown'];
+
+// Checks a stored or received label: a speed comes alone and with its unit
+export function isStepLabel(v: unknown): v is StepLabel {
+  if (typeof v !== 'object' || v === null) return false;
+  const { step, kph, maxKph, unit } = v as Partial<Record<keyof StepLabel, unknown>>;
+  if (!STEP_CODES.includes(step as StepCode)) return false;
+  const speeds = [kph, maxKph].filter((s) => s !== undefined);
+  if (speeds.length === 0) return unit === undefined;
+  const [speed] = speeds;
+  return (
+    speeds.length === 1 &&
+    typeof speed === 'number' &&
+    Number.isFinite(speed) &&
+    speed > 0 &&
+    (unit === 'km' || unit === 'mi')
+  );
+}
 
 function fail(message: string): never {
   throw new InvalidRequestError('session', message);
@@ -37,39 +58,36 @@ function checkedGoal(step: Step): void {
   if (!Number.isFinite(size) || size <= 0) fail('a step goal must be a positive number');
 }
 
-function speedText(kph: number, unit: DistanceUnit): string {
-  return `${(kph / kphPer(unit)).toFixed(1)} ${unit === 'mi' ? 'mph' : 'km/h'}`;
-}
-
 function inHalfMiles(goal: StepGoal): boolean {
   if (goal.type !== 'distance') return false;
   const halfMiles = goal.metres / (MILE_M / 2);
   return Math.abs(halfMiles - Math.round(halfMiles)) < 1e-6;
 }
 
-function watchStep(step: Step, name: string, mode: WatchMode, unit: DistanceUnit): WatchStep {
+function treadmillLabel(step: Step, code: StepCode, unit: DistanceUnit): StepLabel {
+  const pace = stepPace(step);
+  if (pace) return { step: code, kph: plannedKph(pace, unit), unit };
+  const { paceCeiling } = step.target;
+  if (paceCeiling) return { step: code, maxKph: 3600 / paceCeiling, unit };
+  return { step: code };
+}
+
+function watchStep(step: Step, code: StepCode, mode: WatchMode, unit: DistanceUnit): WatchStep {
   checkedGoal(step);
   const pace = stepPace(step);
-  const { paceCeiling } = step.target;
-  let label = name;
-  if (mode === 'treadmill') {
-    if (pace) label += ` ${speedText(plannedKph(pace, unit), unit)}`;
-    else if (paceCeiling) label += `, up to ${speedText(3600 / paceCeiling, unit)}`;
-  }
   return {
     goal: step.goal,
     ...(unit === 'mi' && inHalfMiles(step.goal) && { goalUnit: unit }),
     purpose: step.kind === 'run' ? 'work' : 'recovery',
-    name: label,
+    label: mode === 'treadmill' ? treadmillLabel(step, code, unit) : { step: code },
     ...(mode === 'outdoor' &&
       pace && { speedAlert: { minKph: 3600 / pace.slow, maxKph: 3600 / pace.fast } }),
   };
 }
 
-function blockName(step: Step, mode: WatchMode): string {
-  if (step.kind === 'run') return 'Run';
-  if (step.kind === 'walk') return 'Walk';
-  return mode === 'treadmill' ? 'Walk' : 'Recover';
+function blockCode(step: Step, mode: WatchMode): StepCode {
+  if (step.kind !== 'recover') return step.kind;
+  return mode === 'treadmill' ? 'walk' : 'recover';
 }
 
 export function watchWorkout(
@@ -85,17 +103,17 @@ export function watchWorkout(
     if (b.steps.length === 0) fail('a block needs at least one step');
     return {
       repeat: b.repeat,
-      steps: b.steps.map((step) => watchStep(step, blockName(step, mode), mode, unit)),
+      steps: b.steps.map((step) => watchStep(step, blockCode(step, mode), mode, unit)),
     };
   });
   return {
     sessionId: session.id,
     date: session.date,
-    name: session.name,
+    nameId: session.nameId,
     location: mode === 'outdoor' ? 'outdoor' : 'indoor',
-    ...(session.warmup && { warmup: watchStep(session.warmup, 'Warm-up', mode, unit) }),
+    ...(session.warmup && { warmup: watchStep(session.warmup, 'warmup', mode, unit) }),
     blocks,
-    ...(session.cooldown && { cooldown: watchStep(session.cooldown, 'Cool-down', mode, unit) }),
+    ...(session.cooldown && { cooldown: watchStep(session.cooldown, 'cooldown', mode, unit) }),
   };
 }
 

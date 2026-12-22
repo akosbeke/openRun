@@ -1,12 +1,14 @@
+import { textFor } from '@openrun/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { PlanInvariantError, logFor, logSession, pacedReps } from '@openrun/engine';
 import type { DistanceUnit, Plan, RunSession, SessionLog } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
-import { ENGINE_BUG_MESSAGE } from '../lib/setup/errors';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { LogSheet } from './LogSheet';
+
+const text = textFor('en');
 
 const { benchmark } = fixturePlans;
 const TODAY = '2026-12-11';
@@ -564,7 +566,11 @@ describe('LogSheet', () => {
           onClose={onClose}
         />,
       );
-      return { onLink, onClose, dialog: screen.getByRole('dialog', { name: run(CRUISE).name }) };
+      return {
+        onLink,
+        onClose,
+        dialog: screen.getByRole('dialog', { name: text.runName(run(CRUISE).nameId) }),
+      };
     };
 
     it('asks only for the speeds and the effort, and gives both', () => {
@@ -586,7 +592,9 @@ describe('LogSheet', () => {
         throw new PlanInvariantError('week numbering', 1, 'broken');
       });
       save(dialog);
-      expect(within(dialog).getByRole('alert').textContent).toBe(ENGINE_BUG_MESSAGE);
+      expect(within(dialog).getByRole('alert').textContent).toBe(
+        "This change can't be applied. Your plan is unchanged.",
+      );
       expect(onClose).not.toHaveBeenCalled();
       expect(error).toHaveBeenCalledOnce();
       error.mockRestore();

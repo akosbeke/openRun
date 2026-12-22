@@ -1,8 +1,11 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { explain, recommendStyle } from '@openrun/engine';
+import { recommendStyle } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { draftToRequest } from '../../../lib/setup/draft';
 import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
+
+const explain = textFor('en').reason;
 
 const answers: Partial<SetupDraft> = {
   kind: 'race',

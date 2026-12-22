@@ -3,14 +3,13 @@ import { ACTIVITIES_KEY } from '../activityStore';
 import { ARCHIVE_KEY } from '../archiveStore';
 import { FITNESS_KEY } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
-import { LEGACY_KEY, PLAN_KEY } from '../planStore';
+import { PLAN_KEY } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 
 const EXPORTED = [
   PLAN_KEY,
-  LEGACY_KEY,
   ARCHIVE_KEY,
   FITNESS_KEY,
   RUN_SUMMARIES_KEY,
@@ -23,6 +22,8 @@ const EXPORTED = [
 
 // Named under "Not in the file" in docs/DATA_FORMAT.md
 const LEFT_OUT = [
+  'openrun.format',
+  'openrun.request',
   'openrun.plan.rejected',
   'openrun.archive-rejected',
   'openrun.fitness.rejected',

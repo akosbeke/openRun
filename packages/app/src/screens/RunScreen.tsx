@@ -17,6 +17,7 @@ import type {
   RepResult,
   ResolvedZones,
   RunPlanned,
+  RunNameId,
   RunSession,
   RunSummary,
   SessionLog,
@@ -49,7 +50,8 @@ import type { PendingTreadmill } from '../lib/import/importState';
 import { recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { sessionSize } from '../lib/session';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
 import type { TrackState } from '../lib/useRunTrack';
@@ -177,10 +179,10 @@ type LinkProps = {
 const linkedLog = (run: RunSummary, plan: Plan | undefined) =>
   plan?.log?.find((l) => l.status === 'done' && l.runId === run.id);
 
-function linkedName(plan: Plan, log: SessionLog): string {
+function linkedNameId(plan: Plan, log: SessionLog): RunNameId {
   const session = findSession(plan, log.sessionId);
   if (session?.kind !== 'run') throw new Error(`No run ${log.sessionId} for its log`);
-  return session.name;
+  return session.nameId;
 }
 
 const LINK = 'Link to a planned run';
@@ -197,6 +199,7 @@ function UnlinkRun({
   onUnlink: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const close = () => {
     setOpen(false);
@@ -207,7 +210,7 @@ function UnlinkRun({
       onUnlink();
       close();
     } catch (e) {
-      setError(engineErrorMessage(e));
+      setError(problemMessage(e));
     }
   };
   return (
@@ -253,6 +256,7 @@ function LinkRun({
   onLink: OnLink;
 }) {
   const unit = useUnit();
+  const text = useText();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -266,7 +270,7 @@ function LinkRun({
           rows={sessions.map((session) => ({
             session,
             run,
-            title: session.name,
+            title: text.runName(session.nameId),
             sub: `${formatDate(session.date, 'weekday')} ${formatDate(session.date, 'short')}`,
             value: sessionSize(session, unit),
           }))}
@@ -289,11 +293,12 @@ function PlannedLink({
   onLink,
   onUnlink,
 }: LinkProps & { run: RunSummary; plan: Plan; linked: SessionLog | undefined }) {
+  const text = useText();
   if (linked) {
     return (
       <UnlinkRun
         key={linked.sessionId}
-        name={linkedName(plan, linked)}
+        name={text.runName(linkedNameId(plan, linked))}
         attached={linked.runAttached === true}
         onUnlink={() => onUnlink(run.id)}
       />
@@ -363,6 +368,7 @@ export function RunScreen({
   onDelete: () => Promise<void>;
 }) {
   const unit = useUnit();
+  const text = useText();
   const { planned } = run;
   const pace = averagePaceS(run, unit);
   const points = track.kind === 'ready' ? track.track : [];
@@ -375,7 +381,7 @@ export function RunScreen({
     <div className="activity">
       <PageHeader
         back={<BackToActivity date={date} />}
-        title={planned?.sessionName ?? 'Run'}
+        title={planned ? text.runName(planned.nameId) : 'Run'}
         sub={`${formatDate(run.date, 'weekday')} ${formatDate(run.date, 'short')} · ${
           run.location === 'outdoor' ? 'Outdoor' : 'Indoor'
         }`}
@@ -431,7 +437,7 @@ export function RunScreen({
       )}
       {hr && <ZonesSection track={points} zones={zones} date={date} />}
       <Panel>
-        <Row title="Source" value={run.source.app} />
+        <Row title="Source" value={text.sourceName(run.source)} />
       </Panel>
       {plan && !deleting && <PlannedLink {...link} run={run} plan={plan} linked={linked} />}
       <DeleteRun linked={linked !== undefined} onDelete={onDelete} />

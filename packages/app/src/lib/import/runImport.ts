@@ -1,5 +1,6 @@
 import { countsForPaceCheck, isInstant, logFor, paceCheck } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import { ImportInvariantError, runAt } from '@openrun/training';
 import type { ImportInput, ImportOutcome, ImportState, TrainingDocument } from '@openrun/training';
 import type { Notice, RunImportPlugin } from '@openrun/capacitor-watch';
@@ -54,7 +55,15 @@ export async function gatherImport(
         const ended = Date.parse(run.end);
         return { ...run, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) };
       }),
-      sent: readable ? sent : 'unreadable',
+      // The language is the phone's own note; the import does not read it
+      sent: readable
+        ? Object.fromEntries(
+            Object.entries(sent).map(([planId, { plannedId, workout }]) => [
+              planId,
+              { plannedId, workout },
+            ]),
+          )
+        : 'unreadable',
       recordOnly,
       fromWatch,
       treadmill,
@@ -74,6 +83,7 @@ export function noticesOf(
   after: TrainingDocument,
   outcome: ImportOutcome,
   today: IsoDate,
+  text: Text,
 ): Notice[] {
   const chain = after.chain;
   if (before.chain === undefined || chain === undefined) {
@@ -94,7 +104,7 @@ export function noticesOf(
       notice(
         sessionId,
         'How did it feel?',
-        `Add the effort for ${session.name}.`,
+        `Add the effort for ${text.runName(session.nameId)}.`,
         workoutRoute(sessionId, date),
       );
     }
@@ -103,7 +113,7 @@ export function noticesOf(
     notice(
       sessionId,
       'Log your treadmill run',
-      `Add the speeds you ran for ${runAt(planOf(key), sessionId).name}.`,
+      `Add the speeds you ran for ${text.runName(runAt(planOf(key), sessionId).nameId)}.`,
       workoutRoute(sessionId, date),
     );
   }

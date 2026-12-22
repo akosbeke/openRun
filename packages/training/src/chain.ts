@@ -1,31 +1,53 @@
 import {
   EngineError,
-  InvalidRequestError,
   adoptUnit,
   carryLog,
   carryLogByPlan,
   chainEnd,
   chainPart,
   checkChain,
+  deepEqual,
   extendIfDue,
   followOn,
   followerStartDate,
   generatePlan,
   isOpenEndedBase,
+  problemOf,
   recalibrate,
   withUnit,
 } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, PlanRequest, RaceResult } from '@openrun/engine';
+import type {
+  DistanceUnit,
+  IsoDate,
+  Plan,
+  PlanRequest,
+  Problem,
+  RaceResult,
+} from '@openrun/engine';
 import type { ArchivedPlan } from './archive.js';
 import { newChainState, newPlanState, updatePlan } from './plan.js';
 import type { ChainState, PlanState } from './plan.js';
+import { describeError } from './read.js';
 
 // A goal-race result was given while no race or recovery plan is current
 export class NoGoalRaceError extends Error {
   override readonly name = 'NoGoalRaceError';
 }
 
-const NO_WEEK_LEFT = 'leaves no week of the plan to recalibrate';
+// Every advance can hit the same fault again
+const loggedFaults = new Set<string>();
+
+// Why a plan could not be made, as the state keeps it. A fault without a code of its own is logged
+// once in each run of the app, without the values of the plan
+function reasonFor(e: EngineError, what: string): Problem {
+  const problem = problemOf(e);
+  const fault = `${what}: ${describeError(e)}`;
+  if (problem.code === 'general' && !loggedFaults.has(fault)) {
+    loggedFaults.add(fault);
+    console.error(fault);
+  }
+  return problem;
+}
 
 function withoutNext(state: ChainState): ChainState {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -75,7 +97,7 @@ export function rebuildNext(state: ChainState, unit: DistanceUnit): ChainState {
     return { ...rest, next: { plan, lined: isLined, id: followerId(state.currentId, plan) } };
   } catch (e) {
     if (!(e instanceof EngineError)) throw e;
-    return { ...rest, nextError: e.message };
+    return { ...rest, nextError: reasonFor(e, 'No next plan') };
   }
 }
 
@@ -129,8 +151,11 @@ function switchTo(
 }
 
 // The same state when the reason is already there, so an advance that fails again stores nothing
-const withNextError = (s: ChainState, reason: string): ChainState =>
-  s.nextError === reason ? s : { ...s, nextError: reason };
+const withReason = (
+  s: ChainState,
+  key: 'nextError' | 'extendError',
+  reason: Problem,
+): ChainState => (deepEqual(s[key], reason) ? s : { ...s, [key]: reason });
 
 // Walks every plan boundary passed by `today` and keeps an open-ended base ahead of it. archived:
 // the plans it finished, oldest first
@@ -158,8 +183,8 @@ export function advance(
       due = extendIfDue(current.plan, today, next?.plan);
     } catch (e) {
       if (!(e instanceof EngineError)) throw e;
-      const failed = s.extendError === e.message ? s : { ...s, extendError: e.message };
-      return { state: failed, archived: done };
+      const reason = reasonFor(e, 'The base was not extended');
+      return { state: withReason(s, 'extendError', reason), archived: done };
     }
     // The extend no longer fails, so its reason goes
     if (s.extendError !== undefined) {
@@ -179,7 +204,8 @@ export function advance(
         plan = generatePlan(withUnit(followOn(current.plan), unit));
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
-        return { state: withNextError(s, e.message), archived: done };
+        const reason = reasonFor(e, 'No fresh base');
+        return { state: withReason(s, 'nextError', reason), archived: done };
       }
       moveTo({ plan, lined: false, id: followerId(s.currentId, plan) });
       continue;
@@ -203,8 +229,13 @@ export function replaceCurrent(
 }
 
 // A lined-up plan starting today or earlier behind an open-ended base
-export class LinedStartError extends Error {
+export class LinedStartError extends EngineError {
   override readonly name = 'LinedStartError';
+  constructor(startDate: IsoDate) {
+    super(`A plan lined up on easy running starts after today, not ${startDate}`, {
+      code: 'lined-start',
+    });
+  }
 }
 
 // Behind an open-ended base the lined-up plan takes over on its start, so it starts tomorrow at
@@ -216,9 +247,7 @@ export function lineUp(
   unit: DistanceUnit,
 ): ChainState {
   if (isOpenEndedBase(state.current.plan) && request.startDate <= today) {
-    throw new LinedStartError(
-      `A plan lined up on easy running starts after today, not ${request.startDate}`,
-    );
+    throw new LinedStartError(request.startDate);
   }
   return rebuildNext({ ...state, lined: request }, unit);
 }
@@ -249,11 +278,7 @@ export function setRaceResult(
       updated = updatePlan(current, carryLog(proposal.proposed, current.plan));
     } catch (e) {
       // The result date or today can leave no week after them
-      const noWeekLeft =
-        e instanceof InvalidRequestError &&
-        (e.field === 'result.date' || e.field === 'notBefore') &&
-        e.message === NO_WEEK_LEFT;
-      if (!noWeekLeft) throw e;
+      if (!(e instanceof EngineError) || e.problem?.code !== 'no-week-left') throw e;
     }
   }
   return rebuildNext({ ...state, current: updated, raceResult: result }, unit);

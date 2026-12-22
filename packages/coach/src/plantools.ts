@@ -2,7 +2,6 @@ import {
   FEET_PER_METRE,
   InvalidRequestError,
   distanceMetres,
-  explain,
   logFor,
   plannedKph,
   resolveZones,
@@ -26,8 +25,9 @@ import type {
 } from '@openrun/engine';
 import { historyOf, planOf, unitOf } from './data.js';
 import type { CoachData } from './data.js';
+import { contextOf, sharedNote } from './operation.js';
 import { READ_ONLY } from './tool.js';
-import type { Tool, ToolResult } from './tool.js';
+import type { CoachContext, Tool, ToolResult } from './tool.js';
 import {
   NO_MAX_HR,
   dateRangeText,
@@ -40,6 +40,7 @@ import {
   runnerText,
   sessionLine,
   speedText,
+  text,
   timeText,
   todayText,
   vdotText,
@@ -134,7 +135,7 @@ const sessionData = (plan: Plan, s: Session, unit: DistanceUnit) => ({
   id: s.id,
   date: s.date,
   kind: s.kind,
-  line: sessionLine(s, plan, unit),
+  line: sessionLine(s, unit),
   status: statusOf(plan, s),
 });
 
@@ -170,7 +171,7 @@ function overview(data: CoachData): ToolResult {
     `Run days: ${days.availableDays.join(', ')} (long run ${days.longRunDay}, ${days.runsPerWeek} runs a week)`,
   );
   if (week) {
-    lines.push('This week:', ...week.sessions.map((s) => sessionLine(s, plan, unit)));
+    lines.push('This week:', ...week.sessions.map((s) => sessionLine(s, unit)));
   }
   const next = data.doc.chain?.next?.plan.request ?? plan.nextPlan;
   if (next) {
@@ -294,7 +295,7 @@ function weekDetail(data: CoachData, args: Record<string, unknown>): ToolResult 
     `Planned: ${size}`,
     ...notes.map((n) => `Note: ${n}`),
     ...week.sessions.map(
-      (s) => `${sessionLine(s, plan, unit)} [${statusText(logFor(plan, s.id))}] (${s.id})`,
+      (s) => `${sessionLine(s, unit)} [${statusText(logFor(plan, s.id))}] (${s.id})`,
     ),
   ];
   return {
@@ -414,8 +415,8 @@ function detailOf(data: CoachData, plan: Plan, s: Session) {
   const unit = unitOf(data);
   const zones = resolveZones(data.doc.hr, data.healthBirthDate, data.today);
   const log = logFor(plan, s.id);
-  const why = s.why.map((r) => explain(r, unit));
-  const lines = [`${sessionLine(s, plan, unit)} [${statusText(log)}] (${s.id})`];
+  const why = s.why.map((r) => text.reason(r, unit));
+  const lines = [`${sessionLine(s, unit)} [${statusText(log)}] (${s.id})`];
   const extra: Record<string, unknown> = {};
   switch (s.kind) {
     case 'run': {
@@ -446,7 +447,7 @@ function detailOf(data: CoachData, plan: Plan, s: Session) {
     case 'strength': {
       const items = strengthChecklist(plan, s.id).map(
         (item) =>
-          `${item.name} ${item.sets} × ${'reps' in item ? item.reps : `${item.seconds} s`}${item.perSide ? ' each side' : ''}`,
+          `${text.exercise(item.exerciseId)} ${item.sets} × ${'reps' in item ? item.reps : `${item.seconds} s`}${item.perSide ? ' each side' : ''}`,
       );
       lines.push('Checklist:', ...items.map((i) => `  ${i}`));
       extra.checklist = items;
@@ -496,9 +497,13 @@ function sessionDetail(data: CoachData, args: Record<string, unknown>): ToolResu
   };
 }
 
-function recentChanges(data: CoachData): ToolResult {
+function recentChanges({ data, grants }: CoachContext): ToolResult {
   if (!planOf(data)) return noPlan();
-  const items = historyOf(data).map((h) => ({ id: h.id, label: h.label, appliedAt: h.appliedAt }));
+  const context = contextOf(data);
+  const items = historyOf(data).map((h) => {
+    const note = sharedNote(h.note, grants);
+    return { id: h.id, label: text.change(note, context), note, appliedAt: h.appliedAt };
+  });
   if (items.length === 0) return { text: 'No changes to undo.', data: { changes: [] } };
   const dayOf = (iso: string) => iso.slice(0, 10);
   return {
@@ -576,6 +581,6 @@ export const PLAN_TOOLS: readonly Tool[] = [
     access: 'see',
     annotations: READ_ONLY,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    run: ({ data }) => recentChanges(data),
+    run: recentChanges,
   },
 ];

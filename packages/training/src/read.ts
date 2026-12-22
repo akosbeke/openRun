@@ -1,7 +1,12 @@
 import {
+  EngineError,
+  EngineFaultError,
   InvalidRequestError,
   MAX_REPEAT,
   PlanInvariantError,
+  RUN_NAME_IDS,
+  UnknownFieldError,
+  checkChangeNote,
   checkChain,
   checkPlan,
   isInstant,
@@ -9,7 +14,7 @@ import {
   validateRequest,
   withConditions,
 } from '@openrun/engine';
-import type { Plan, PlanRequest, RaceResult } from '@openrun/engine';
+import type { ChangeNote, Plan, PlanRequest, RaceResult, RunNameId } from '@openrun/engine';
 import type { ArchivedPlan } from './archive.js';
 import { MAX_HISTORY } from './plan.js';
 import type { ChainState, HistoryEntry } from './plan.js';
@@ -23,11 +28,18 @@ const isBlock = (v: unknown) =>
   (v.repeat as number) >= 1 &&
   (v.repeat as number) <= MAX_REPEAT;
 
+// Each name as the plan holds it: a run's as a code, a race's only when the runner typed one
+const hasName = (v: Record<string, unknown>) =>
+  v.kind === 'run'
+    ? RUN_NAME_IDS.includes(v.nameId as RunNameId)
+    : v.name === undefined || (typeof v.name === 'string' && v.name.trim() !== '');
+
 const isSession = (v: unknown) =>
   isRecord(v) &&
   typeof v.id === 'string' &&
   typeof v.date === 'string' &&
   typeof v.kind === 'string' &&
+  hasName(v) &&
   (v.blocks === undefined || (Array.isArray(v.blocks) && v.blocks.every(isBlock)));
 
 // Deep enough that the engine checks can walk it; the checks judge the rest
@@ -47,10 +59,20 @@ export const isRaceResult = (v: unknown): v is RaceResult =>
   typeof v.timeS === 'number' &&
   typeof v.date === 'string';
 
+function isNote(v: unknown): v is ChangeNote {
+  try {
+    checkChangeNote(v, 'note');
+    return true;
+  } catch (e) {
+    if (!(e instanceof InvalidRequestError)) throw e;
+    return false;
+  }
+}
+
 const isEntry = (v: unknown): v is HistoryEntry =>
   isRecord(v) &&
   typeof v.id === 'string' &&
-  typeof v.label === 'string' &&
+  isNote(v.note) &&
   typeof v.appliedAt === 'string' &&
   isInstant(v.appliedAt) &&
   isPlan(v.before);
@@ -67,13 +89,17 @@ function isIsoDay(s: string): boolean {
 
 // What an error names, without the values its message may quote from stored data or a file
 export function describeError(e: unknown): string {
+  const what = failureOf(e);
+  return e instanceof EngineError && e.operation !== undefined ? `${what} (${e.operation})` : what;
+}
+
+function failureOf(e: unknown): string {
   // An unknown field is named by a key of the stored data
-  if (e instanceof InvalidRequestError) {
-    return /^(is not a known field|unknown field)/.test(e.message)
-      ? 'unknown field'
-      : `invalid ${e.field}`;
-  }
+  if (e instanceof UnknownFieldError) return 'unknown field';
+  if (e instanceof InvalidRequestError) return `invalid ${e.field}`;
   if (e instanceof PlanInvariantError) return `rule ${e.rule} broken in week ${e.weekIndex}`;
+  if (e instanceof EngineFaultError) return `fault ${e.fault}`;
+  if (e instanceof EngineError) return e.problem?.code ?? 'engine fault';
   if (e instanceof SyntaxError) return 'not valid JSON';
   return 'malformed';
 }
@@ -136,7 +162,7 @@ function checked(plan: Plan): Checked {
   return { ok: true };
 }
 
-// message is shown to the runner; where is logged. Plans from outside are walked by the checks;
+// message is kept with the unreadable plan and never shown; where is logged. Plans from outside are walked by the checks;
 // one of the wrong shape counts as invalid. dropped: the unreadable log entries lost
 export function readChecked(
   plan: Plan,
@@ -164,7 +190,7 @@ export function readHistory(entries: readonly unknown[]): {
     if (!isEntry(e)) return [];
     const read = readChecked(e.before);
     if (!read.ok) return [];
-    const entry = { id: e.id, label: e.label, appliedAt: e.appliedAt, before: read.plan };
+    const entry = { id: e.id, note: e.note, appliedAt: e.appliedAt, before: read.plan };
     return [{ entry, dropped: read.dropped }];
   });
   const kept = usable.slice(0, MAX_HISTORY);

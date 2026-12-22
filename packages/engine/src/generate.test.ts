@@ -1,6 +1,5 @@
 import { addDays, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError, PlanTooLongError } from './errors.js';
-import { explain } from './explain.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import {
   fitQuality,
@@ -38,7 +37,6 @@ import type {
   PhaseName,
   Plan,
   PlanRequest,
-  Reason,
   RunSession,
   Session,
   Step,
@@ -160,7 +158,7 @@ describe('generatePlan', () => {
 
   it('refuses to build a race session without a predicted race time', () => {
     const untimed = { vdotEstimated: false, planBy: 'time', conversionPace: 400 } as const;
-    expect(errorOf(() => raceSession(bench, untimed, 'km'))).toBeInstanceOf(PlanInvariantError);
+    expect(errorOf(() => raceSession(bench, untimed))).toBeInstanceOf(PlanInvariantError);
   });
 
   it('gives a runner with estimated fitness a 5K time trial in week 2 or 3 instead', () => {
@@ -236,9 +234,14 @@ describe('generatePlan', () => {
   });
 
   it('names the race session after the race when the runner named it', () => {
-    const named = generatePlan({ ...bench, race: { ...bench.race, name: 'City 10K' } });
-    const race = named.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'race');
-    expect(race).toMatchObject({ name: 'City 10K' });
+    const raceOf = (name?: string) =>
+      generatePlan({ ...bench, race: { ...bench.race, ...(name !== undefined && { name }) } })
+        .weeks.flatMap((w) => w.sessions)
+        .find((s) => s.kind === 'race');
+    expect(raceOf(' City 10K ')).toMatchObject({ name: 'City 10K' });
+    expect(raceOf()).toMatchObject({ distanceM: 10_000 });
+    expect(raceOf()).not.toHaveProperty('name');
+    expect(raceOf('  ')).not.toHaveProperty('name');
   });
 
   it('starts the recovery plan the day after the race', () => {
@@ -275,15 +278,6 @@ describe('generatePlan', () => {
       expect(bench.runner.availableDays).toContain(weekdayOf(s.date));
     }
     expect(lead.sessions.every((s) => s.kind === 'run')).toBe(true);
-  });
-
-  it('explains every reason it emits', () => {
-    const plan = generatePlan({ ...bench, startDate: '2026-11-25' });
-    const reasons: Reason[] = [
-      ...plan.warnings,
-      ...plan.weeks.flatMap((w) => w.sessions.flatMap((s) => s.why)),
-    ];
-    for (const r of reasons) expect(explain(r, 'km').length).toBeGreaterThan(0);
   });
 
   it('tags every week-specific warning with the week it describes', () => {
@@ -991,7 +985,6 @@ describe('generatePlan', () => {
       expect(raised).toMatchObject({
         params: { fromKm: LEVEL_LIMITS[1].defaultStartKm, stated: false },
       });
-      expect(explain(raised as Reason, 'km')).not.toMatch(/you gave/);
     });
 
     it('does not report a raise that stays within the volume the runner gave', () => {

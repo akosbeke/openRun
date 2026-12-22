@@ -43,7 +43,7 @@ const docOf = (p: Plan): TrainingDocument => ({
 const doc = docOf(plan);
 
 const make = (body: OperationBody): Operation => makeOperation(body, { today: TODAY, at: AT }, []);
-const entry = { id: 'e1', label: 'Changed' };
+const entry = { id: 'e1', note: { kind: 'easeBackIn' } as const };
 
 const sessions = (p: Plan): Session[] => p.weeks.flatMap((w) => w.sessions);
 const runs = sessions(plan).filter((s): s is RunSession => s.kind === 'run');
@@ -97,7 +97,7 @@ const linedRequest: PlanRequest = {
 
 const record: RunRecord = {
   id: 'r1',
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-08T07:00:00.000Z',
   end: '2026-12-08T07:30:00.000Z',
   date: '2026-12-08',
@@ -112,7 +112,7 @@ const record: RunRecord = {
 };
 const hike: ActivityRecord = {
   id: 'a1',
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-08T09:00:00.000Z',
   end: '2026-12-08T10:00:00.000Z',
   date: '2026-12-08',

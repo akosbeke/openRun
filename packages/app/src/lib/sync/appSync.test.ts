@@ -23,7 +23,7 @@ describe('the connect flow’s client', () => {
   it('a session call carries the key it was given, not the Keychain’s', async () => {
     serverConnect.getKey.mockResolvedValue({ key: 'keychain-key' });
     const fetch = vi.fn<typeof globalThis.fetch>(() =>
-      Promise.resolve(new Response(JSON.stringify({}), { status: 200 })),
+      Promise.resolve(new Response(JSON.stringify({ app: 'openrun', server: '0.2.0' }))),
     );
     vi.stubGlobal('fetch', fetch);
     const deps = createConnectDeps(
@@ -31,7 +31,7 @@ describe('the connect flow’s client', () => {
       { exportPhone: vi.fn(), exportServer: vi.fn() },
     );
     await deps.client('https://run.example.com', 'flow-key').status();
-    const headers = fetch.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    const headers = fetch.mock.calls.at(-1)?.[1]?.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer flow-key');
     expect(serverConnect.getKey).not.toHaveBeenCalled();
   });
@@ -56,9 +56,15 @@ describe('a cancelled share while connecting', () => {
     serverConnect.getKey.mockResolvedValue({ key: 'flow-key' });
     const fetch = vi.fn<typeof globalThis.fetch>(() =>
       Promise.resolve(
-        new Response(JSON.stringify({ generation: 'gen-1', version: 4, document: emptyDocument }), {
-          status: 200,
-        }),
+        new Response(
+          JSON.stringify({
+            app: 'openrun',
+            server: '0.2.0',
+            generation: 'gen-1',
+            version: 4,
+            document: emptyDocument,
+          }),
+        ),
       ),
     );
     vi.stubGlobal('fetch', fetch);
@@ -78,9 +84,11 @@ describe('a cancelled share while connecting', () => {
       vi.mocked(saveFile).mockResolvedValue(false);
       const { result, fetch } = await choose(keep);
       expect(result).toEqual({ kind: 'cancelled' });
-      // Only the read of the server's document: nothing was uploaded
-      expect(fetch).toHaveBeenCalledTimes(1);
-      expect(fetch.mock.calls[0]?.[1]?.method ?? 'GET').toBe('GET');
+      // Only the read of the server's document, after its version: nothing was uploaded
+      expect(fetch.mock.calls.map(([url, init]) => `${init?.method} ${String(url)}`)).toEqual([
+        'GET https://run.example.com/health',
+        'GET https://run.example.com/api/document',
+      ]);
     },
   );
 });

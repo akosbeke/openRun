@@ -271,7 +271,7 @@ test.describe('navigation', () => {
     }, run);
     await page.goto('about:blank');
     await page.goto('/#/activity');
-    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+    await page.getByRole('link', { name: /Split tempo/ }).click();
     const zones = page.getByRole('link', { name: 'Set your max heart rate' });
     await zones.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const before = await scrollY(page);

@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import type { EaseWindow, IsoDate } from '@openrun/engine';
-import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
 import { Stepper } from '../screens/setup/Stepper';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -16,17 +15,15 @@ export const EaseSheet: FC<{
 }> = ({ today, initial, propose, onClose }) => {
   const [start, setStart] = useState<string>(initial?.start ?? today);
   const [days, setDays] = useState(initial?.days ?? 5);
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
 
   const submit = () => {
     try {
-      propose(
-        { op: 'easeOff', args: { window: { start, days } } },
-        `Not feeling 100% · ${days} days from ${formatDate(start, 'short')}`,
-      );
+      propose({ op: 'easeOff', args: { window: { start, days } } });
       onClose();
     } catch (e) {
-      setError(engineErrorMessage(e));
+      setError(problemMessage(e));
     }
   };
 

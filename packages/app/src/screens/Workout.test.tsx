@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import {
   easeOff,
-  explain,
   removeActivity,
   generatePlan,
   logFor,
@@ -9,6 +8,7 @@ import {
   strengthChecklist,
   summarize,
 } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type {
   IsoDate,
   Plan,
@@ -41,6 +41,9 @@ import {
   withTuneUp,
 } from '../test/plans';
 import { Workout } from './Workout';
+
+const text = textFor('en');
+const explain = text.reason;
 
 const { benchmark } = fixturePlans;
 const sessions: Session[] = benchmark.weeks.flatMap((w) => [...w.sessions]);
@@ -274,7 +277,7 @@ describe('Workout', () => {
     if (!s || s.kind !== 'strength') throw new Error('expected a strength session');
     show(s.id);
     for (const item of strengthChecklist(benchmark, s.id)) {
-      expect(screen.getByText(strengthItemText(item))).toBeTruthy();
+      expect(screen.getByText(strengthItemText(item, text))).toBeTruthy();
     }
     expect(screen.getByText('Warm up: 5 min easy cardio and leg swings.')).toBeTruthy();
     expect(within(hero()).getByText(`${s.minutes} min, ${s.intensity}`)).toBeTruthy();
@@ -286,7 +289,7 @@ describe('Workout', () => {
     const race = raceSession(benchmark);
     if (!race) throw new Error('expected a race');
     show(race.id);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(race.name);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10K race');
     expect(kicker()).toBe('Race');
     expect(screen.getByText('Sun 24 Jan 2027')).toBeTruthy();
     expect(figures()).toContain('Distance 10 km');
@@ -1247,7 +1250,7 @@ describe('Workout hero', () => {
   const CRUISE = '2026-11-26-run-1';
   const cruise = sessions.find((s): s is RunSession => s.id === CRUISE);
   if (!cruise) throw new Error('expected the cruise session');
-  const name = `${cruise.name}\n${sessionSize(cruise, 'km')}`;
+  const name = `${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km')}`;
   const open = (over: Partial<ComponentProps<typeof Workout>> = {}) =>
     render(
       <Workout
@@ -1274,7 +1277,7 @@ describe('Workout hero', () => {
     expect(inHero.getByRole('button', { name: 'More' })).toBeTruthy();
     expect(kicker()).toBe('Threshold');
     expect(title()).toBe(name);
-    expect(inHero.getByText(purposeText(cruise, 'km') ?? '')).toBeTruthy();
+    expect(inHero.getByText(purposeText(cruise, 'km', text) ?? '')).toBeTruthy();
     expect(inHero.getByRole('img', { name: /^Effort shape/ })).toBeTruthy();
     expect(figures()[0]).toMatch(/^Time about \d+ min$/);
     expect(figures()[1]).toMatch(/^Pace .*\/km$/);
@@ -1284,7 +1287,7 @@ describe('Workout hero', () => {
   it('shows what was recorded for a done run, in its colour', () => {
     open({ plan: logged({ where: 'outdoors', runId: 'w1' }), runs: [recorded('w1')] });
     expect(kicker()).toBe('Done');
-    expect(title()).toBe(`${cruise.name}\n5.00 km`);
+    expect(title()).toBe(`${text.runName(cruise.nameId)}\n5.00 km`);
     expect(figures()).toEqual(['Time 27:30', 'Pace 5:30 /km']);
     expect(hero().style.background).toBe('var(--fill-4)');
   });
@@ -1297,7 +1300,7 @@ describe('Workout hero', () => {
     expect(within(hero()).queryByRole('img')).toBeNull();
     expect(figures()).toEqual([]);
     expect(hero().style.background).toBe('');
-    expect(whyItems()[0]).toBe(purposeText(cruise, 'km'));
+    expect(whyItems()[0]).toBe(purposeText(cruise, 'km', text));
   });
 
   it('says a run that waits for its treadmill speeds is recorded, without a watch line', () => {
@@ -1468,7 +1471,7 @@ describe('Workout for a planned activity', () => {
   it('says done once a hike is logged that day', () => {
     const logged = {
       id: 'h',
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: `${DAY}T08:00:00.000Z`,
       end: `${DAY}T11:00:00.000Z`,
       date: DAY,

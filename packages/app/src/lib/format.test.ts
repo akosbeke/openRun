@@ -1,7 +1,4 @@
-import { ACTIVITY_TYPES } from '@openrun/engine';
 import {
-  activityName,
-  activityNoun,
   formatAbout,
   formatActivityTime,
   formatClimb,
@@ -327,25 +324,6 @@ describe('formatClimb', () => {
   });
 });
 
-describe('activityName', () => {
-  it.each(ACTIVITY_TYPES)('names %s', (type) => {
-    expect(activityName(type)).not.toBe('');
-  });
-
-  it('gives every type its own name', () => {
-    expect(new Set(ACTIVITY_TYPES.map(activityName)).size).toBe(ACTIVITY_TYPES.length);
-  });
-
-  it('names the common ones as Health does', () => {
-    expect((['hike', 'cycle', 'crossCountrySki', 'other'] as const).map(activityName)).toEqual([
-      'Hike',
-      'Ride',
-      'Cross-country ski',
-      'Workout',
-    ]);
-  });
-});
-
 describe('formatActivityTime', () => {
   it('shows minutes under an hour, hours and minutes from one', () => {
     expect(formatActivityTime(1800)).toBe('30 min');
@@ -368,11 +346,5 @@ describe('formatHoursMinutes', () => {
 
   it('rolls rounded minutes over into the hour', () => {
     expect(formatHoursMinutes(7170)).toBe('2 h');
-  });
-});
-
-describe('activityNoun', () => {
-  it.each(ACTIVITY_TYPES)('has a noun for %s', (type) => {
-    expect(activityNoun(type).length).toBeGreaterThan(0);
   });
 });

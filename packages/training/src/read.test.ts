@@ -1,5 +1,9 @@
-import { followOn } from '@openrun/engine';
+import { EngineError, EngineFaultError, followOn } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
+import { applyOperation } from './apply.js';
+import { proposalOf } from './operation.js';
+import type { Operation, PlanChange } from './operation.js';
+import { parseFixtures } from './parse.fixtures.test-helpers.js';
 import { MAX_HISTORY } from './plan.js';
 import {
   describeError,
@@ -38,6 +42,29 @@ describe('the shape guards', () => {
     expect(isPlan({ ...benchmark, weeks: 'nope' })).toBe(false);
   });
 
+  const withSession = (kind: string, change: Record<string, unknown>) => ({
+    ...benchmark,
+    weeks: benchmark.weeks.map((w) => ({
+      ...w,
+      sessions: w.sessions.map((s) => (s.kind === kind ? { ...s, ...change } : s)),
+    })),
+  });
+
+  it.each([undefined, 'tempo-9000', 'Easy run', 'toString', 3])(
+    'refuse a plan with a run named %s',
+    (nameId) => {
+      expect(isPlan(withSession('run', { nameId }))).toBe(false);
+    },
+  );
+
+  it('refuse a plan whose race name is blank or not text', () => {
+    expect(isPlan(withSession('race', {}))).toBe(true);
+    expect(isPlan(withSession('race', { name: 'City 10K' }))).toBe(true);
+    for (const name of ['', ' ', 3, null]) {
+      expect(isPlan(withSession('race', { name }))).toBe(false);
+    }
+  });
+
   it('accept a race result and refuse one without a time', () => {
     expect(isRaceResult({ distanceM: 10000, timeS: 2970, date: '2026-12-09' })).toBe(true);
     expect(isRaceResult({ distanceM: 10000, date: '2026-12-09' })).toBe(false);
@@ -48,6 +75,30 @@ describe('describeError', () => {
   it('names the kind of failure without quoting stored values', () => {
     expect(describeError(new SyntaxError('Unexpected token x'))).toBe('not valid JSON');
     expect(describeError(new Error('secret'))).toBe('malformed');
+    expect(describeError(new EngineError('secret'))).toBe('engine fault');
+    expect(describeError(new EngineFaultError('no-week-group', 'secret'))).toBe(
+      'fault no-week-group',
+    );
+    expect(describeError(new EngineError('secret', { code: 'undo-loses-run' }))).toBe(
+      'undo-loses-run',
+    );
+  });
+
+  it('names the operation that hit an engine error', () => {
+    const { op, doc } = parseFixtures.find(
+      (f) => f.op.op === 'moveSession',
+    ) as (typeof parseFixtures)[number];
+    const gone = { ...op, args: { ...op.args, sessionId: 'gone' } } as Operation & PlanChange;
+    const thrown = (run: () => unknown): unknown => {
+      try {
+        return run();
+      } catch (e) {
+        return e;
+      }
+    };
+    const what = 'invalid sessionId (moveSession)';
+    expect(describeError(thrown(() => applyOperation(doc, gone)))).toBe(what);
+    expect(describeError(thrown(() => proposalOf(doc, gone, { today: op.today }, [])))).toBe(what);
   });
 });
 
@@ -102,7 +153,7 @@ describe('readChecked', () => {
 describe('readHistory', () => {
   const entry = (id: string, before: unknown = benchmark, appliedAt = NOW) => ({
     id,
-    label: `change ${id}`,
+    note: { kind: 'easeBackIn' },
     appliedAt,
     before,
   });
@@ -115,6 +166,13 @@ describe('readHistory', () => {
       entry('c', benchmark, 'yesterday'),
     ]);
     expect(read.kept.map((e) => e.id)).toEqual(['a']);
+    expect(read.unusable).toBe(3);
+  });
+
+  it('drops an entry without a note it knows', () => {
+    const notes = [undefined, { kind: 'magic' }, { kind: 'goalTime', timeS: 1e9 }];
+    const read = readHistory([entry('a'), ...notes.map((note) => ({ ...entry('b'), note }))]);
+    expect(read.kept).toEqual([entry('a')]);
     expect(read.unusable).toBe(3);
   });
 

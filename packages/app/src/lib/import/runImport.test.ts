@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import {
   carryLogByPlan,
   countsForPaceCheck,
@@ -30,6 +31,8 @@ import { SENT_KEY, createWatchSync, loadSent } from '../watch/sync';
 import { saveImportState } from './importState';
 import { importPass } from '../../test/importPass';
 import { gatherImport } from './runImport';
+
+const text = textFor('en');
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -146,6 +149,7 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
           sent[id] = {
             ...(legacy !== true && { plannedId: plannedId(session) }),
             workout,
+            language: 'en',
           };
         }
         if (run.effort !== undefined) ratings.set(workoutId, run.effort);
@@ -470,6 +474,7 @@ describe('importPass', () => {
       plugin: { status: vi.fn(), requestAuthorization: vi.fn(), replaceAll },
       storage: t.storage,
       now: () => new Date(),
+      text: () => text,
     });
     await watch.sync([plan], TODAY, [], [], 'km');
     expect(replaceAll).toHaveBeenCalledOnce();
@@ -508,6 +513,7 @@ describe('importPass', () => {
         },
         storage: t.storage,
         now: () => new Date(),
+        text: () => text,
       });
       await watch.sync([miles], session.date, [], [], before);
       await watch.sync([miles], session.date, [], [], after);
@@ -626,7 +632,7 @@ describe('importPass', () => {
       {
         id: `run-${first.id}`,
         title: 'How did it feel?',
-        body: `Add the effort for ${first.name}.`,
+        body: `Add the effort for ${text.runName(first.nameId)}.`,
         route: `#/workout/${encodeURIComponent(first.id)}?date=${first.date}`,
       },
     ]);
@@ -654,7 +660,7 @@ describe('importPass', () => {
       {
         id: `run-${first.id}`,
         title: 'Log your treadmill run',
-        body: `Add the speeds you ran for ${first.name}.`,
+        body: `Add the speeds you ran for ${text.runName(first.nameId)}.`,
         route: `#/workout/${encodeURIComponent(first.id)}?date=${first.date}`,
       },
     ]);
@@ -882,7 +888,7 @@ describe('importPass', () => {
     const result = await t.pass();
     const slot = midweek.id.slice(`${midweek.date}-run-`.length);
     const movedId = `${early}-run-${slot}`;
-    expect(result.moved).toEqual([{ sessionId: movedId }]);
+    expect(result.moved).toEqual([{ sessionId: movedId, fromDate: midweek.date }]);
     expect(logFor(result.plan, movedId)).toMatchObject({ date: early, status: 'done', effort: 4 });
     expect(result.state.fromWatch).toEqual([
       { plannedId: midweek.id, workoutId: 'w1', date: early, entry: logFor(result.plan, movedId) },
@@ -1150,7 +1156,7 @@ describe('importPass run records', () => {
     expect(result.records).toEqual([
       {
         id: 'w1',
-        source: { bundleId: 'com.apple.health', app: 'Workout' },
+        source: { bundleId: 'com.apple.health' },
         start: measured.start,
         end: endOn(first.date),
         date: first.date,
@@ -1179,7 +1185,7 @@ describe('importPass run records', () => {
     expect(result.records).toHaveLength(1);
     expect(result.records[0]).toMatchObject({ id: 'w1', location: 'indoor' });
     expect(result.records[0]?.planned).toEqual({
-      sessionName: first.name,
+      nameId: first.nameId,
       where: 'treadmill',
       reps: pacedReps(first, 'km').map((r) => ({ band: r.band })),
       shape: shapeBars(first, plan.profile),
@@ -1196,7 +1202,7 @@ describe('importPass run records', () => {
     expect(result.records).toEqual([
       {
         id: 'w1',
-        source: { bundleId: 'com.apple.health', app: 'Workout' },
+        source: { bundleId: 'com.apple.health' },
         start: measured.start,
         end: endOn(first.date),
         date: first.date,
@@ -1215,7 +1221,7 @@ describe('importPass run records', () => {
       source: { bundleId: 'com.apple.health.X', name: 'Ann’s Apple Watch' },
     });
     const result = await t.pass();
-    expect(result.records[0]?.source).toEqual({ bundleId: 'com.apple.health.X', app: 'Workout' });
+    expect(result.records[0]?.source).toEqual({ bundleId: 'com.apple.health.X' });
     expect(JSON.stringify(result)).not.toContain('Ann');
   });
 
@@ -1411,6 +1417,8 @@ describe('importPass run records', () => {
     const t = setup();
     t.finds({ session: first, workoutId: 'w1', effort: 11 });
     const result = await t.pass();
+    // Without the rating, which is a health value
+    expect(warn).toHaveBeenCalledWith('Dropping the effort of the run w1');
     warn.mockRestore();
     expect(logFor(result.plan, first.id)).toMatchObject({ status: 'done', runId: 'w1' });
     expect(logFor(result.plan, first.id)?.effort).toBeUndefined();
@@ -1503,6 +1511,18 @@ describe('importPass run records', () => {
 });
 
 describe('gatherImport', () => {
+  it('sends the sent record without the language, as the server reads it', async () => {
+    const storage = memoryStorage();
+    const entry = { plannedId: plannedId(first), workout: watchWorkout(first, 'treadmill', 'km') };
+    storage.setItem(SENT_KEY, JSON.stringify({ p1: { ...entry, language: 'en' } }));
+    const plugin = {
+      foundRuns: vi.fn(async () => ({ runs: [], failed: 0, unreadable: [] })),
+      efforts: vi.fn(async () => ({ efforts: [] })),
+    };
+    const { input } = await gatherImport({ plugin, storage, unsaved: undefined }, TODAY, false);
+    expect(input.sent).toStrictEqual({ p1: entry });
+  });
+
   it('reads the import state the store has not written yet over the stored one', async () => {
     const storage = memoryStorage();
     saveImportState(storage, { fromWatch: [], treadmill: [] });

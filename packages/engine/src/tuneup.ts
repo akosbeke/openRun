@@ -32,41 +32,69 @@ import type {
 export type TuneUp = {
   readonly date: IsoDate;
   readonly distanceM: number;
-  readonly name: string;
+  readonly name?: string; // only what the runner typed
   readonly goalTimeS?: number;
 };
 
 const weekEnd = (w: Week): IsoDate => addDays(mondayOf(w.startDate), 6);
 const isLowerStrength = (s: StrengthSession): boolean => s.type === 'lower' || s.type === 'full';
 
+function checkedName(v: unknown): string {
+  if (typeof v !== 'string') throw new InvalidRequestError('race.name', 'must be a string');
+  const name = v.trim();
+  if (name.length < 1 || name.length > TUNE_UP_NAME_MAX_CHARS) {
+    throw new InvalidRequestError(
+      'race.name',
+      `must be 1 to ${TUNE_UP_NAME_MAX_CHARS} characters`,
+      { code: 'tune-up-name', params: { minChars: 1, maxChars: TUNE_UP_NAME_MAX_CHARS } },
+    );
+  }
+  return name;
+}
+
 function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
   if (plan.request.kind !== 'race') {
-    throw new InvalidRequestError('plan', 'only a plan with a goal race can hold a tune-up');
+    throw new InvalidRequestError('plan', 'only a plan with a goal race can hold a tune-up', {
+      code: 'no-goal-race',
+      params: { for: 'tuneUp' },
+    });
   }
   if (typeof race !== 'object' || race === null) {
     throw new InvalidRequestError('race', 'must be an object');
   }
-  const date = isoDate(race.date, 'race.date');
+  const date = isoDate(race.date, 'race.date', 'race');
   isoDate(today, 'today');
   const sessions = plan.weeks.flatMap((w) => w.sessions);
   const mainRace = sessions.find((s) => s.kind === 'race');
   if (!mainRace) throw new InvalidRequestError('plan', 'has no race day');
-  if (date < today) throw new InvalidRequestError('race.date', 'must be today or later');
+  if (date < today)
+    throw new InvalidRequestError('race.date', 'must be today or later', {
+      code: 'date-past',
+      params: { date: 'race' },
+    });
   if (date < (plan.weeks[0]?.startDate ?? date) || date > lastDay(plan)) {
-    throw new InvalidRequestError('race.date', 'must fall within the plan');
+    throw new InvalidRequestError('race.date', 'must fall within the plan', {
+      code: 'date-outside-plan',
+      params: { date: 'race' },
+    });
   }
   if (daysBetween(date, mainRace.date) < TUNE_UP_MIN_DAYS_BEFORE_RACE) {
     throw new InvalidRequestError(
       'race.date',
       `must be at least ${TUNE_UP_MIN_DAYS_BEFORE_RACE} days before the race`,
+      { code: 'tune-up-near-race', params: { days: TUNE_UP_MIN_DAYS_BEFORE_RACE } },
     );
   }
   if (sessions.some((s) => s.kind === 'activity' && s.date === date)) {
-    throw new InvalidRequestError('race.date', 'must not be a day with a planned activity');
+    throw new InvalidRequestError('race.date', 'must not be a day with a planned activity', {
+      code: 'tune-up-on-activity',
+    });
   }
   const week = plan.weeks.find((w) => date >= w.startDate && date <= weekEnd(w));
   if (week?.phase === 'taper')
-    throw new InvalidRequestError('race.date', 'must not be in the taper');
+    throw new InvalidRequestError('race.date', 'must not be in the taper', {
+      code: 'tune-up-in-taper',
+    });
   if (
     sessions.some(
       (s) => s.kind === 'tuneUp' && Math.abs(daysBetween(s.date, date)) < TUNE_UP_MIN_GAP_DAYS,
@@ -75,6 +103,7 @@ function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
     throw new InvalidRequestError(
       'race.date',
       `must be at least ${TUNE_UP_MIN_GAP_DAYS} days from another tune-up`,
+      { code: 'tune-up-near-another', params: { days: TUNE_UP_MIN_GAP_DAYS } },
     );
   }
   const { distanceM } = race;
@@ -82,19 +111,27 @@ function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
     throw new InvalidRequestError('race.distanceM', 'must be a finite number');
   }
   if (distanceM < TUNE_UP_MIN_DISTANCE_M) {
-    throw new InvalidRequestError('race.distanceM', `must be at least ${TUNE_UP_MIN_DISTANCE_M} m`);
+    throw new InvalidRequestError(
+      'race.distanceM',
+      `must be at least ${TUNE_UP_MIN_DISTANCE_M} m`,
+      { code: 'tune-up-too-short', params: { minM: TUNE_UP_MIN_DISTANCE_M } },
+    );
   }
   if (distanceM >= mainRace.distanceM) {
-    throw new InvalidRequestError('race.distanceM', 'must be shorter than the race');
+    throw new InvalidRequestError('race.distanceM', 'must be shorter than the race', {
+      code: 'tune-up-not-shorter',
+      params: { minM: TUNE_UP_MIN_DISTANCE_M, raceM: mainRace.distanceM },
+    });
   }
-  if (typeof race.name !== 'string') throw new InvalidRequestError('race.name', 'must be a string');
-  const name = race.name.trim();
-  if (name.length < 1 || name.length > TUNE_UP_NAME_MAX_CHARS) {
-    throw new InvalidRequestError('race.name', `must be 1 to ${TUNE_UP_NAME_MAX_CHARS} characters`);
-  }
+  const name = race.name === undefined ? undefined : checkedName(race.name);
   const { goalTimeS } = race;
   if (goalTimeS !== undefined) checkedGoalTimeS(goalTimeS, distanceM, 'race.goalTimeS');
-  return { date, distanceM, name, ...(goalTimeS !== undefined && { goalTimeS }) };
+  return {
+    date,
+    distanceM,
+    ...(name !== undefined && { name }),
+    ...(goalTimeS !== undefined && { goalTimeS }),
+  };
 }
 
 export function addTuneUp(
@@ -111,7 +148,9 @@ export function addTuneUp(
     if (l.status === 'skipped' && l.date >= today) done.delete(l.date);
   }
   if (done.has(checked.date)) {
-    throw new InvalidRequestError('race.date', 'must not be the day of a logged run');
+    throw new InvalidRequestError('race.date', 'must not be the day of a logged run', {
+      code: 'tune-up-on-log',
+    });
   }
   // A logged day is history and stays as it is, so a hard logged day before the tune-up stays hard
   const dayBefore = addDays(checked.date, -1);
@@ -124,7 +163,9 @@ export function addTuneUp(
     ),
   );
   if (done.has(dayBefore) && hardBefore) {
-    throw new InvalidRequestError('race.date', 'must not follow a logged hard day');
+    throw new InvalidRequestError('race.date', 'must not follow a logged hard day', {
+      code: 'tune-up-after-hard-day',
+    });
   }
   const placed = placeTuneUp(plan, checked, (date) => !done.has(date));
   return checkedProposal(plan, placed);
@@ -147,7 +188,11 @@ export function placeTuneUp(
   const protectedWeek = (w: Week): boolean =>
     w.phase === 'taper' || w.sessions.some((s) => s.kind === 'race');
   const raceWeek = plan.weeks.find((w) => race.date >= w.startDate && race.date <= weekEnd(w));
-  if (!raceWeek) throw new InvalidRequestError('race.date', 'must fall within the plan');
+  if (!raceWeek)
+    throw new InvalidRequestError('race.date', 'must fall within the plan', {
+      code: 'date-outside-plan',
+      params: { date: 'race' },
+    });
   const longRun = plan.weeks
     .flatMap((w) => w.sessions)
     .find(
@@ -216,7 +261,9 @@ export function placeTuneUp(
     let targetTimeS = race.goalTimeS;
     if (targetTimeS === undefined) {
       if (vdot === undefined) {
-        throw new InvalidRequestError('plan', 'has no fitness to predict a race time from');
+        throw new InvalidRequestError('plan', 'has no fitness to predict a race time from', {
+          code: 'tune-up-no-fitness',
+        });
       }
       targetTimeS = Math.round(predictedRaceS(vdot, race.distanceM));
     }
@@ -224,7 +271,7 @@ export function placeTuneUp(
       kind: 'tuneUp',
       id: sessionId(race.date, 'tuneUp', 1),
       date: race.date,
-      name: race.name,
+      ...(race.name !== undefined && { name: race.name }),
       distanceM: race.distanceM,
       targetTimeS,
       goal: race.goalTimeS !== undefined,

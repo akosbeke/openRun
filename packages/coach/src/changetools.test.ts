@@ -24,7 +24,7 @@ import {
   easeBackIn,
   FEET_PER_METRE,
 } from '@openrun/engine';
-import type { ActivityRecord, Plan, Proposal, RunSession } from '@openrun/engine';
+import type { ActivityRecord, ChangeNote, Plan, Proposal, RunSession } from '@openrun/engine';
 import { applyOperation, proposalOf as replayProposal } from '@openrun/training';
 import type { Operation, PlanChangeBody } from '@openrun/training';
 import { describe, expect, it } from 'vitest';
@@ -125,7 +125,7 @@ describe('change tools', () => {
   it('name a tune-up by its distance when the name is blank, and refuse a name over lines', () => {
     const ctx = context(data);
     const result = call(ctx, 'add_tune_up', { date: '2026-12-20', distance: 5, name: '  ' });
-    expect(result.data).toMatchObject({ label: 'Tune-up race: "Tune-up 5 km", 20 Dec' });
+    expect(result.data).toMatchObject({ label: 'Tune-up race: Tune-up 5K, 20 Dec' });
     expect(
       call(context(data), 'add_tune_up', { date: '2026-12-20', distance: 5, name: 'A\nB' }),
     ).toEqual({ text: 'name: must be one line of text', isError: true });
@@ -213,7 +213,6 @@ describe('change tools', () => {
             {
               date: '2026-12-20',
               distanceM: Math.round(3.1 * MILE_M),
-              name: 'Tune-up 3.1 mi',
               goalTimeS: 1290,
             },
             TODAY,
@@ -321,7 +320,12 @@ describe('preview text', () => {
     const undoData = raceData({
       plan: hot,
       history: [
-        { id: 'h1', label: 'Hot on 10 Dec: 35 °C', appliedAt: NOW.toISOString(), before: plan },
+        {
+          id: 'h1',
+          note: { kind: 'hotDay', date: '2026-12-10', value: 35, unit: 'C' },
+          appliedAt: NOW.toISOString(),
+          before: plan,
+        },
       ],
     });
     const cases: [CoachData, string, Record<string, unknown>][] = [
@@ -494,6 +498,17 @@ describe('suggestions and accept_suggestion', () => {
     expect(proposalOf(ctx, 'id-1')).toEqual(recalibrate(plan, suggestion.result, today, []));
   });
 
+  // The session the suggestion is about, as the change's note names it
+  const suggestedIn = (data: CoachData) => {
+    const plan = planOf(data) as Plan;
+    const suggestion = activitySuggestion(plan, data.doc.activities, {}, TODAY, []);
+    const session = plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.id === suggestion?.sessionId);
+    if (session?.kind !== 'run') throw new Error('fixture has no activity suggestion');
+    return { session: session.nameId, date: session.date };
+  };
+
   it('keep the activity out of the label and the applied operation when runs are not shared', () => {
     const data = raceData({ activities: [bigHike] });
     const ctx = context(data, { ...DEFAULT_GRANTS, runs: 'none' });
@@ -501,7 +516,57 @@ describe('suggestions and accept_suggestion', () => {
     expect(result.data).toMatchObject({ label: 'Shorten after your activity' });
     expect(result.text).not.toContain('hike');
     const applied = call(ctx, 'apply_change', { preview_id: 'id-1' });
-    expect(applied.data).toEqual({ label: 'Shorten after your activity' });
+    // Neither the operation nor the activity's type
+    expect(applied.data).toEqual({
+      label: 'Shorten after your activity',
+      note: { kind: 'shortenAfter', ...suggestedIn(data) },
+    });
+  });
+
+  it('store the change after an activity with its type only when runs are shared', () => {
+    const data = raceData({ activities: [bigHike] });
+    const after = { kind: 'shortenAfter', ...suggestedIn(data) } as const;
+    for (const [grants, note] of [
+      [DEFAULT_GRANTS, { ...after, type: 'hike' }],
+      [{ ...DEFAULT_GRANTS, runs: 'none' }, after],
+    ] as const) {
+      const applied: Preview[] = [];
+      const ctx = context(data, grants, (p) => {
+        applied.push(p);
+        return 'Saved.';
+      });
+      const args = { id: 'activity', choice: 'shorten' };
+      expect(call(ctx, 'accept_suggestion', args).data).toMatchObject({ note });
+      call(ctx, 'apply_change', { preview_id: 'id-1' });
+      const [preview] = applied;
+      if (!preview) throw new Error('apply was not called');
+      const { doc } = applyOperation(data.doc, preview.operation);
+      expect(doc.chain?.current.history[0]?.note).toEqual(note);
+    }
+  });
+
+  it('undo and a retried apply hide the activity of a change the app made', () => {
+    const plan = planOf(raceData()) as Plan;
+    const shown = { kind: 'easeAfter', session: 'easy', date: '2026-12-10' } as const;
+    const note = { ...shown, type: 'cycle' } as const;
+    const suggestion = activitySuggestion(plan, [bigHike], {}, TODAY, []);
+    if (!suggestion) throw new Error('fixture has no activity suggestion');
+    const data = raceData({
+      plan: easeForActivity(plan, suggestion, TODAY).proposed,
+      history: [{ id: 'h1', note, appliedAt: NOW.toISOString(), before: plan }],
+    });
+    const ctx = context(data, { ...DEFAULT_GRANTS, runs: 'none' });
+    ctx.alreadyApplied = () => ({ note });
+    const undo = call(ctx, 'undo_change', { changeId: 'h1' });
+    expect(undo.data).toMatchObject({ label: 'Undo: "Ease after your activity"' });
+    expect(undo.data).not.toHaveProperty('note');
+    expect(call(ctx, 'apply_change', { preview_id: 'gone' })).toEqual({
+      text: 'Already applied: Ease after your activity.',
+      data: { label: 'Ease after your activity', note: shown },
+    });
+    expect(call(context(data), 'undo_change', { changeId: 'h1' }).data).toMatchObject({
+      label: 'Undo: "Ease after your ride"',
+    });
   });
 
   it('need a choice for the activity card', () => {
@@ -520,6 +585,22 @@ describe('suggestions and accept_suggestion', () => {
 });
 
 describe('apply_change', () => {
+  it('words a change previewed before midnight for the day it is applied on', () => {
+    const data = raceData();
+    const before = context(data);
+    expect(call(before, 'hot_day', { date: TODAY, temperature: 30 }).text).toContain(
+      'Hot today: 30 °C',
+    );
+    const after = {
+      ...before,
+      data: { ...data, today: '2026-12-10' },
+      apply: (p: Preview) => `Applied: ${p.label}.`,
+    };
+    const applied = call(after, 'apply_change', { preview_id: 'id-1' });
+    expect(applied.text).toBe('Applied: Hot on 9 Dec: 30 °C.');
+    expect(applied.data).toMatchObject({ label: 'Hot on 9 Dec: 30 °C' });
+  });
+
   const data = raceData();
 
   it('hands the preview to the host and returns its text', () => {
@@ -535,7 +616,7 @@ describe('apply_change', () => {
     if (!applied) throw new Error('apply was not called');
     expect(applied.operation).toMatchObject({
       op: 'moveSession',
-      entry: { id: 'id-1', label: 'Move Continuous tempo to Friday' },
+      entry: { id: 'id-1', note: { kind: 'move', toDate: '2026-12-11' } },
       today: TODAY,
       at: NOW.toISOString(),
     });
@@ -544,7 +625,12 @@ describe('apply_change', () => {
   it("the preview's operation replays to the same document", () => {
     const undoData = raceData({
       history: [
-        { id: 'h1', label: 'Ease off', appliedAt: NOW.toISOString(), before: planOf(data) as Plan },
+        {
+          id: 'h1',
+          note: { kind: 'easeBackIn' },
+          appliedAt: NOW.toISOString(),
+          before: planOf(data) as Plan,
+        },
       ],
     });
     for (const [d, name, args] of [
@@ -583,8 +669,14 @@ describe('apply_change', () => {
   it('answers Already applied for an unknown id the host says it saved', () => {
     const ctx = context(data);
     const asked: string[] = [];
-    const saved: Record<string, { label?: string }> = {
-      saved: { label: 'Move Continuous tempo to Friday' },
+    const note = {
+      kind: 'move',
+      session: 'tempo-continuous',
+      fromDate: '2026-12-09',
+      toDate: '2026-12-11',
+    } as const;
+    const saved: Record<string, { note?: ChangeNote }> = {
+      saved: { note },
       undo: {},
     };
     ctx.alreadyApplied = (id) => {
@@ -593,7 +685,7 @@ describe('apply_change', () => {
     };
     expect(call(ctx, 'apply_change', { preview_id: 'saved' })).toEqual({
       text: 'Already applied: Move Continuous tempo to Friday.',
-      data: { label: 'Move Continuous tempo to Friday' },
+      data: { label: 'Move Continuous tempo to Friday', note },
     });
     expect(call(ctx, 'apply_change', { preview_id: 'other' }).text).toBe(
       'preview_id: is unknown; preview the change again',

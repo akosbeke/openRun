@@ -1,7 +1,7 @@
 import type { IsoDate, RunRecord, TrackPoint } from '@openrun/engine';
 import { applyOperation, emptyDocument, fingerprint, makeOperation } from '@openrun/training';
 import type { Operation, OperationBody, TrainingDocument } from '@openrun/training';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
@@ -44,17 +44,24 @@ const doc: TrainingDocument = {
 
 const make = (body: OperationBody): Operation => makeOperation(body, { today, at }, []);
 const goalTime = (id: string, goalTimeS: number): Operation =>
-  make({ op: 'setGoalTime', args: { goalTimeS }, entry: { id, label: `Goal ${goalTimeS}` } });
+  make({
+    op: 'setGoalTime',
+    args: { goalTimeS },
+    entry: { id, note: { kind: 'goalTime', timeS: goalTimeS } },
+  });
 const badMove = (id: string): Operation =>
   make({
     op: 'moveSession',
     args: { sessionId: 'no-such-session', toDate: '2026-12-20' as IsoDate },
-    entry: { id, label: 'Move it' },
+    entry: {
+      id,
+      note: { kind: 'move', session: 'easy', fromDate: '2026-12-19', toDate: '2026-12-20' },
+    },
   });
 const track: TrackPoint[] = [{ t: 0, lat: 52.5, lon: 13.4 } as unknown as TrackPoint];
 const recordOf = (id: string): RunRecord => ({
   id,
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-15T09:00:00.000Z',
   end: '2026-12-15T09:25:00.000Z',
   date: '2026-12-15' as IsoDate,
@@ -289,7 +296,11 @@ describe('sync controller', () => {
       const { sync, send } = await held();
 
       expect(send).toHaveBeenCalledTimes(1);
-      expect(sync.status()).toEqual({ kind: 'recheck', label: 'Goal 3000', behind: 2 });
+      expect(sync.status()).toEqual({
+        kind: 'recheck',
+        change: { note: { kind: 'goalTime', timeS: 3000 } },
+        behind: 2,
+      });
     });
 
     it("a recheck answer catches up, so the preview has the server's plan before the change", async () => {
@@ -349,7 +360,10 @@ describe('sync controller', () => {
     await sync.syncNow();
 
     expect(sync.refusals()).toEqual([
-      { label: 'Goal 3000', reason: "Your server's plan doesn't allow it." },
+      {
+        change: { note: { kind: 'goalTime', timeS: 3000 } },
+        reason: 'notAllowed',
+      },
     ]);
     expect(fingerprint(replaced[0]?.doc ?? doc)).toBe(fingerprint(after(doc, g2)));
     expect(sentIds(send)).toEqual(['id-0', 'id-1']);
@@ -357,18 +371,20 @@ describe('sync controller', () => {
     expect(sync.refusals()).toEqual([]);
   });
 
-  it('a refusal with a message names it', async () => {
+  it('a refusal with a problem names it', async () => {
     const { sync } = setup(withQueue(goalTime('e1', 3000)), {
       send: () =>
         Promise.resolve({
           status: 'refused',
-          error: { name: 'NoPlanError', message: 'There is no plan' },
+          error: { name: 'InvalidRequestError', problem: { code: 'move-race' } },
         }),
     });
 
     await sync.syncNow();
 
-    expect(sync.refusals()).toEqual([{ label: 'Goal 3000', reason: 'There is no plan' }]);
+    expect(sync.refusals()).toEqual([
+      { change: { note: { kind: 'goalTime', timeS: 3000 } }, reason: { code: 'move-race' } },
+    ]);
   });
 
   it('401 deletes the key, clears the state and reports disconnected', async () => {
@@ -614,6 +630,51 @@ describe('sync controller', () => {
     await sync.syncNow();
 
     expect(sync.status()).toEqual({ kind: 'broken', reason: 'idReused' });
+  });
+
+  describe('an answer this version cannot read', () => {
+    const g1 = goalTime('e1', 3000);
+    // Each way a document or an operation reaches the phone
+    const ways = (status: 'updateApp' | 'invalid'): [string, Partial<Client>][] => {
+      const failing = () => Promise.resolve({ status });
+      const download = () => Promise.resolve({ status: 'download' as const });
+      const got = { generation: 'gen-1', version: 4, doc: after(emptyDocument, runsOf('r9')) };
+      return [
+        ['a recheck', { send: failing }],
+        ['a catch-up', { operations: failing }],
+        ['a download', { operations: download, document: failing }],
+        ['a track', { operations: download, document: () => Promise.resolve(got), track: failing }],
+      ];
+    };
+
+    beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => undefined));
+    afterEach(() => void vi.mocked(console.warn).mockRestore());
+
+    it.each(ways('updateApp'))('waits for an update of the app: %s', async (_, client) => {
+      const { sync, storage } = setup(withQueue(g1), client);
+      await sync.syncNow();
+      expect(sync.status()).toEqual({ kind: 'updateApp' });
+      const held = stored(storage);
+      expect(held?.queue).toHaveLength(1);
+
+      // The updated app starts from what is stored, reads the answer and sends the change
+      if (held === null) throw new Error('nothing stored');
+      const updated = setup(held, { send: () => Promise.resolve(applied(4, after(doc, g1))) });
+      await updated.sync.syncNow();
+      expect(updated.sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+
+    it.each(ways('invalid'))('is broken, and tried again by syncNow: %s', async (_, client) => {
+      const { sync, storage } = setup(withQueue(g1), client);
+      await sync.syncNow();
+      expect(sync.status()).toEqual({ kind: 'broken', reason: 'invalid' });
+      const held = stored(storage);
+
+      if (held === null) throw new Error('nothing stored');
+      const again = setup(held, { send: () => Promise.resolve(applied(4, after(doc, g1))) });
+      await again.sync.syncNow();
+      expect(again.sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
   });
 
   it('a new generation asks which training to keep', async () => {

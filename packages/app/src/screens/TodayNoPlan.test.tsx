@@ -14,7 +14,7 @@ const runOn = (date: IsoDate): RunSummary => ({
 });
 const yoga = (date: IsoDate): ActivityRecord => ({
   id: `yoga-${date}`,
-  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  source: { bundleId: 'com.apple.health.test' },
   start: `${date}T18:00:00.000Z`,
   end: `${date}T18:30:00.000Z`,
   date,

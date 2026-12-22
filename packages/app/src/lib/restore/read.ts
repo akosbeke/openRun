@@ -31,7 +31,11 @@ export type RestoreFile = {
   readonly lost: ReadonlySet<Missing['kind']>; // kinds in `unreadable` or the file's own `missing`
 };
 
-export type Refusal = 'notExport' | 'newer';
+// older: written by a test version
+export type Refusal = 'notExport' | 'older' | 'newer';
+
+// Later versions still read files from this one on
+const FIRST_VERSION = 5;
 
 // Ids become storage keys and file names
 const SAFE_ID = /^[A-Za-z0-9-]{1,100}$/;
@@ -185,9 +189,7 @@ function writeRuns(raw: unknown, tracks: Map<string, readonly TrackPoint[]>, par
   parts.data.set(RUN_SUMMARIES_KEY, JSON.stringify([...summaries.values()]));
 }
 
-// A version before 3 has no activities; from 3 on the list is required
-function writeActivities(raw: unknown, version: number, { data, gaps }: Parts): void {
-  if (raw === undefined && version < 3) return;
+function writeActivities(raw: unknown, { data, gaps }: Parts): void {
   if (!Array.isArray(raw)) {
     gaps.push({ kind: 'activities' });
     return;
@@ -232,6 +234,7 @@ export function readRestoreFile(text: string, today: IsoDate): RestoreFile | Ref
   ) {
     return 'notExport';
   }
+  if (file.version < FIRST_VERSION) return 'older';
   if (file.version > EXPORT_VERSION) return 'newer';
 
   const parts: Parts = { data: new Map(), gaps: [] };
@@ -241,7 +244,7 @@ export function readRestoreFile(text: string, today: IsoDate): RestoreFile | Ref
   parts.data.set(FITNESS_KEY, JSON.stringify(file.fitness ?? null));
   writeSettings(file.settings, parts);
   writeRuns(file.runs, tracks, parts);
-  writeActivities(file.activities, file.version, parts);
+  writeActivities(file.activities, parts);
 
   const { data } = parts;
   const snapshot = collectExport(

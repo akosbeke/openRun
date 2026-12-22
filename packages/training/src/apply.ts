@@ -16,6 +16,7 @@ import {
 } from '@openrun/engine';
 import type {
   ActivityRecord,
+  ChangeNote,
   DistanceUnit,
   FitnessCause,
   IsoDate,
@@ -39,7 +40,7 @@ import type { ArchivedPlan } from './archive.js';
 import { linkedRunIds } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
-import { chainOf, proposalOf } from './operation.js';
+import { chainOf, namingOperation, proposalOf } from './operation.js';
 import type { Operation } from './operation.js';
 import { applyProposal, newChainState, recordChange, undoTo, updatePlan } from './plan.js';
 import type { ChainState } from './plan.js';
@@ -205,24 +206,26 @@ function checkNewEntry(doc: TrainingDocument, chain: ChainState, id: string, fie
 }
 
 // Writes a plan with runs logged in it. A session moved to the day it was run gets an undo entry;
-// movedId is its id after the move
+// moved: the session after the move, and its day before
 function withRunsLogged(
   doc: TrainingDocument,
   op: Extract<Operation, { op: 'importRuns' | 'linkRun' }>,
   plan: Plan,
-  movedId: string | undefined,
+  moved: ImportOutcome['moved'][number] | undefined,
 ): { after: ChainState; cause?: FitnessCause } {
   const chain = chainOf(doc);
   const unit = unitOf(doc);
-  if (movedId === undefined) {
+  if (moved === undefined) {
     return { after: withCurrent(chain, updatePlan(chain.current, plan), unit) };
   }
-  const label = `Moved ${runAt(plan, movedId).name} to the day you ran it`;
-  const entry = { id: op.args.moveEntryId, label };
+  const { nameId, date } = runAt(plan, moved.sessionId);
+  const { fromDate } = moved;
+  const note: ChangeNote = { kind: 'movedToRunDay', session: nameId, fromDate, toDate: date };
+  const entry = { id: op.args.moveEntryId, note };
   checkNewEntry(doc, chain, entry.id, 'moveEntryId');
   return {
     after: withCurrent(chain, recordChange(chain.current, plan, entry, op.at), unit),
-    cause: { kind: 'change', label, changeId: entry.id },
+    cause: { kind: 'change', note, changeId: entry.id },
   };
 }
 
@@ -237,7 +240,7 @@ function imported(
   let after = chain;
   let cause: FitnessCause | undefined;
   if (current !== chain.current.plan) {
-    ({ after, cause } = withRunsLogged(doc, op, current, outcome.moved[0]?.sessionId));
+    ({ after, cause } = withRunsLogged(doc, op, current, outcome.moved[0]));
   }
   if (next !== undefined) after = withNext(after, next);
   const base = after === chain ? doc : written(doc, after, op.today, cause);
@@ -263,24 +266,29 @@ function linked(
   const { runId, sessionId, treadmill } = op.args;
   const { plan } = chainOf(doc).current;
   const run = doc.runs.find((r) => r.id === runId);
-  if (run === undefined) throw new InvalidRequestError('runId', 'is not a stored run');
+  if (run === undefined)
+    throw new InvalidRequestError('runId', 'is not a stored run', { code: 'link-no-run' });
   const linkedIds = linkedRunIds(doc);
   if (linkedIds.has(runId)) {
-    throw new InvalidRequestError('runId', 'is already linked to a session');
+    throw new InvalidRequestError('runId', 'is already linked to a session', {
+      code: 'link-run-taken',
+    });
   }
   if (withCopies(doc.runs, linkedIds).has(runId)) {
-    throw new InvalidRequestError('runId', 'is a copy of a run linked to a session');
+    throw new InvalidRequestError('runId', 'is a copy of a run linked to a session', {
+      code: 'link-run-copy',
+    });
   }
   if (op.waiting.includes(sessionId)) {
-    throw new InvalidRequestError('sessionId', 'is waiting for its treadmill speeds');
+    throw new InvalidRequestError('sessionId', 'is waiting for its treadmill speeds', {
+      code: 'link-session-waiting',
+    });
   }
   const link = linkRun(plan, sessionId, run, op.today, treadmill);
-  const { after, cause } = withRunsLogged(doc, op, link.plan, link.movedFrom && link.sessionId);
-  const planned = snapshot(
-    link.plan,
-    runAt(link.plan, link.sessionId),
-    logFor(link.plan, link.sessionId),
-  );
+  const { sessionId: linkedId, movedFrom } = link;
+  const moved = movedFrom && { sessionId: linkedId, fromDate: movedFrom.date };
+  const { after, cause } = withRunsLogged(doc, op, link.plan, moved);
+  const planned = snapshot(link.plan, runAt(link.plan, linkedId), logFor(link.plan, linkedId));
   const withPlanned = checkRunSummary({ ...run, planned });
   const runs = doc.runs.map((r) => (r === run ? withPlanned : r));
   return { ...written(doc, after, op.today, cause), runs };
@@ -300,7 +308,9 @@ function unlinked(
   const chain = chainOf(doc);
   const { plan } = chain.current;
   if (!plan.log?.some((l) => l.runId === runId)) {
-    throw new InvalidRequestError('runId', 'is not linked to a session of the plan');
+    throw new InvalidRequestError('runId', 'is not linked to a session of the plan', {
+      code: 'run-not-linked',
+    });
   }
   const after = withCurrent(chain, updatePlan(chain.current, unlinkLog(plan, runId)), unitOf(doc));
   // An imported copy got the planned name too; one another log names keeps it
@@ -340,7 +350,10 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
     case 'undo': {
       const { history } = chain.current;
       const i = history.findIndex((e) => e.id === op.args.entryId);
-      if (i < 0) throw new InvalidRequestError('entryId', 'no change with this id');
+      if (i < 0)
+        throw new InvalidRequestError('entryId', 'no change with this id', {
+          code: 'change-not-found',
+        });
       const after = withCurrent(chain, undoTo(chain.current, op.args.entryId, op.waiting), unit);
       const undone = history.slice(0, i + 1).map((e) => e.id);
       return written(doc, after, op.today, planCause(after), undone);
@@ -382,13 +395,18 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
       checkNewEntry(doc, chain, op.entry.id, 'entry.id');
       const proposal = proposalOf(doc, op, { today: op.today }, op.waiting);
       const current = applyProposal(chain.current, proposal, op.entry, op.at);
-      const cause: FitnessCause = { kind: 'change', label: op.entry.label, changeId: op.entry.id };
+      const cause: FitnessCause = { kind: 'change', note: op.entry.note, changeId: op.entry.id };
       return written(doc, withCurrent(chain, current, unit), op.today, cause);
     }
   }
 }
 
-export function applyOperation(
+export const applyOperation = (
+  doc: TrainingDocument,
+  op: Operation,
+): { doc: TrainingDocument; outcome: Outcome } => namingOperation(op.op, () => applied(doc, op));
+
+function applied(
   doc: TrainingDocument,
   op: Operation,
 ): { doc: TrainingDocument; outcome: Outcome } {

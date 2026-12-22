@@ -1,9 +1,4 @@
-import {
-  InvalidRequestError,
-  MAX_SOURCE_LENGTH,
-  checkActivityRecord,
-  sourceApp,
-} from '@openrun/engine';
+import { InvalidRequestError, checkActivityRecord, sourceOf } from '@openrun/engine';
 import type { ActivityRecord, IsoDate } from '@openrun/engine';
 import type { NativeActivity } from '@openrun/capacitor-watch';
 import { localToday } from '../dates';
@@ -13,14 +8,11 @@ type Optional = (typeof OPTIONAL)[number];
 
 // The record with as much of Health's data as the engine accepts: an optional field out of range
 // is dropped with a warning and the activity kept. undefined, with a warning, when the core (id,
-// times, type, duration) fails. The source keeps the app's label, as runs do.
+// times, type, duration) fails.
 export function activityOf(a: NativeActivity, date: IsoDate): ActivityRecord | undefined {
   const core = {
     id: a.workoutId,
-    source: {
-      bundleId: a.source.bundleId.slice(0, MAX_SOURCE_LENGTH),
-      app: sourceApp(a.source.bundleId, a.source.name).slice(0, MAX_SOURCE_LENGTH),
-    },
+    source: sourceOf(a.source),
     start: a.start,
     end: a.end,
     date,

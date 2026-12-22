@@ -6,8 +6,6 @@ import { toHash } from '../lib/route';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
 
-const LABEL = 'Update paces from training';
-
 // No card when the suggestion leaves no plan week to recalibrate
 function suggested(plan: Plan, today: IsoDate, pendingIds: readonly string[]) {
   const suggestion = paceCheck(plan, today)?.suggestion;
@@ -36,7 +34,12 @@ export const PaceSuggestion: FC<{
   return (
     <Notice label="Pace suggestion" text={text}>
       <Button
-        onClick={() => propose({ op: 'recalibrate', args: { result: suggestion.result } }, LABEL)}
+        onClick={() =>
+          propose(
+            { op: 'recalibrate', args: { result: suggestion.result } },
+            { note: { kind: 'pacesFromTraining' } },
+          )
+        }
       >
         Review
       </Button>

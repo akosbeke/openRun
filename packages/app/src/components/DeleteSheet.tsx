@@ -8,6 +8,7 @@ const TITLE = 'Delete my data';
 export const DeleteSheet: FC<{
   native: boolean;
   host: string | undefined; // the server this phone is connected to
+  unreadable: boolean; // some stored data could not be read at launch
   canExport: boolean;
   exporting: boolean;
   exportNote: string | undefined;
@@ -19,6 +20,7 @@ export const DeleteSheet: FC<{
 }> = ({
   native,
   host,
+  unreadable,
   canExport,
   exporting,
   exportNote,
@@ -44,6 +46,12 @@ export const DeleteSheet: FC<{
         </>
       }
     >
+      {unreadable && (
+        <p className="sheet-message">
+          Some of your data couldn&apos;t be read, but it is still here. Before you delete it, close
+          openRun and open it again.
+        </p>
+      )}
       <dl className="restore-list">
         <Line
           label={native ? 'Deleted from this iPhone' : 'Deleted from this browser'}

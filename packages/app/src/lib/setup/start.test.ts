@@ -1,10 +1,13 @@
 import { PlanTooShortError, generatePlan } from '@openrun/engine';
 import type * as Engine from '@openrun/engine';
 import type { PlanRequest } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import { vi } from 'vitest';
 import type { SetupDraft } from './draft';
 import { draftToRequest } from './draft';
 import { startOptions } from './start';
+
+const text = textFor('en');
 
 const engine = vi.hoisted(() => ({
   fail: undefined as ((r: PlanRequest) => Error | undefined) | undefined,
@@ -51,14 +54,14 @@ const weeksFor = (d: SetupDraft, startDate: string): number =>
 
 describe('startOptions', () => {
   it('a plan lined up next starts tomorrow at the earliest', () => {
-    const options = startOptions({ ...base, mode: 'next' }, '2026-12-10', 'km');
+    const options = startOptions({ ...base, mode: 'next' }, '2026-12-10', 'km', text);
     expect(options.map((o) => o.label)).toEqual(['Tomorrow', 'Next Monday']);
     expect(options.every((o) => o.date > '2026-12-10')).toBe(true);
   });
 
   it('lists today, tomorrow and next Monday with the engine plan length', () => {
     const today = '2026-12-10';
-    const options = startOptions(base, today, 'km');
+    const options = startOptions(base, today, 'km', text);
     expect(options.map((o) => [o.label, o.date])).toEqual([
       ['Today', '2026-12-10'],
       ['Tomorrow', '2026-12-11'],
@@ -70,7 +73,7 @@ describe('startOptions', () => {
   });
 
   it('keeps Today and moves Next Monday a week on when today is a Monday', () => {
-    const options = startOptions(base, '2026-12-14', 'km');
+    const options = startOptions(base, '2026-12-14', 'km', text);
     expect(options.map((o) => [o.label, o.date])).toEqual([
       ['Today', '2026-12-14'],
       ['Tomorrow', '2026-12-15'],
@@ -80,7 +83,7 @@ describe('startOptions', () => {
 
   it('tells the user to pick a later race date when the race is too close', () => {
     const d = { ...base, race: { ...base.race, date: '2026-12-20' } } as SetupDraft;
-    const options = startOptions(d, '2026-12-10', 'km');
+    const options = startOptions(d, '2026-12-10', 'km', text);
     expect(options).toHaveLength(3);
     for (const o of options) {
       expect(o.ok).toBe(false);
@@ -93,7 +96,7 @@ describe('startOptions', () => {
 
   it('names the earliest start on each row and adds one extra row when the race is too far', () => {
     const d = { ...base, race: { ...base.race, date: '2028-01-01' } } as SetupDraft;
-    const options = startOptions(d, '2026-12-10', 'km');
+    const options = startOptions(d, '2026-12-10', 'km', text);
     expect(options).toHaveLength(4);
     const extra = options[3];
     expect(extra).toMatchObject({ label: 'Earliest sensible start', ok: true });
@@ -114,7 +117,7 @@ describe('startOptions', () => {
       kind: 'base',
       base: { ceilingKm: 40, weeks: 'open' },
     };
-    const options = startOptions(d, '2026-12-10', 'km');
+    const options = startOptions(d, '2026-12-10', 'km', text);
     for (const o of options) {
       expect(o).toMatchObject({ ok: true, weeks: weeksFor(d, o.date) });
     }
@@ -135,7 +138,7 @@ describe('startOptions with later answers already given', () => {
         equipment: 'gym',
       },
     };
-    const options = startOptions(d, '2026-12-10', 'km');
+    const options = startOptions(d, '2026-12-10', 'km', text);
     expect(options).toHaveLength(3);
     for (const o of options) {
       expect(o).toMatchObject({ ok: true, weeks: weeksFor(base, o.date) });
@@ -146,7 +149,7 @@ describe('startOptions with later answers already given', () => {
 describe('startOptions error messages', () => {
   it('explains other request errors in a plain sentence without field names', () => {
     const d: SetupDraft = { ...base, week: { ...base.week, longRunDay: 'sun' } };
-    const options = startOptions(d, '2026-12-10', 'km');
+    const options = startOptions(d, '2026-12-10', 'km', text);
     for (const o of options) {
       expect(o).toMatchObject({
         ok: false,
@@ -157,7 +160,7 @@ describe('startOptions error messages', () => {
 
   it('gives a limit in the app unit', () => {
     const d: SetupDraft = { ...base, fitness: { ...base.fitness, weeklyVolumeKm: 301 } };
-    const message = (unit: 'km' | 'mi') => startOptions(d, '2026-12-10', unit)[0];
+    const message = (unit: 'km' | 'mi') => startOptions(d, '2026-12-10', unit, text)[0];
     expect(message('km')).toMatchObject({ message: 'Weekly volume must be at most 300 km.' });
     expect(message('mi')).toMatchObject({ message: 'Weekly volume must be at most 186 mi.' });
   });
@@ -168,15 +171,15 @@ describe('startOptions error messages', () => {
       units.push(r.unit);
       return undefined;
     };
-    startOptions(base, '2026-12-10', 'mi');
+    startOptions(base, '2026-12-10', 'mi', text);
     expect(units).toEqual(['mi', 'mi', 'mi']);
   });
 
   it('shows the earliest sensible start as unavailable when the engine rejects it too', () => {
     const d = { ...base, race: { ...base.race, date: '2028-01-01' } } as SetupDraft;
-    const suggested = startOptions(d, '2026-12-10', 'km')[3]?.date;
+    const suggested = startOptions(d, '2026-12-10', 'km', text)[3]?.date;
     engine.fail = (r) => (r.startDate === suggested ? new PlanTooShortError(11, 12) : undefined);
-    const extra = startOptions(d, '2026-12-10', 'km')[3];
+    const extra = startOptions(d, '2026-12-10', 'km', text)[3];
     expect(extra).toMatchObject({ label: 'Earliest sensible start', ok: false });
   });
 });
@@ -184,7 +187,7 @@ describe('startOptions error messages', () => {
 describe('startOptions with a race in the past', () => {
   it('tells the user to pick a later race date on every row', () => {
     const d = { ...base, race: { ...base.race, date: '2026-11-01' } } as SetupDraft;
-    const options = startOptions(d, '2026-12-10', 'km');
+    const options = startOptions(d, '2026-12-10', 'km', text);
     expect(options).toHaveLength(3);
     for (const o of options) {
       expect(o.ok).toBe(false);

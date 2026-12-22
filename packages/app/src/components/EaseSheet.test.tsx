@@ -108,7 +108,9 @@ describe('EaseSheet', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       "This change can't be applied. Your plan is unchanged.",
     );
-    expect(logged).toHaveBeenCalledWith(error);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      'An engine error without a problem: rule growth broken in week 5 (easeOff)',
+    );
     expect(propose).not.toHaveBeenCalled();
     logged.mockRestore();
   });

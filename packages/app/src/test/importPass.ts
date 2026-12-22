@@ -7,6 +7,7 @@ import {
 } from '@openrun/training';
 import type { ImportState, TrainingDocument } from '@openrun/training';
 import type { Notice, RunImportPlugin } from '@openrun/capacitor-watch';
+import { textFor } from '@openrun/text';
 import { newId } from '../lib/planStore';
 import type { PlanStorage } from '../lib/planStore';
 import { gatherImport, noticesOf } from '../lib/import/runImport';
@@ -84,7 +85,7 @@ export async function importPass(
     plan: chain.current.plan,
     ...(outcome.followerChanged && chain.next && { next: chain.next.plan }),
     moved: outcome.moved,
-    notices: noticesOf(before, after, outcome, today),
+    notices: noticesOf(before, after, outcome, today, textFor('en')),
     handledWorkoutIds: outcome.handledWorkoutIds,
     handledPlanIds: outcome.handledPlanIds,
     records: outcome.records,

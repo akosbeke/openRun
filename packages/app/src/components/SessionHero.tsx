@@ -3,7 +3,6 @@ import { averagePaceS, hrSummary, logFor } from '@openrun/engine';
 import type {
   DistanceUnit,
   Effort,
-  PlanRequest,
   Profile,
   RaceSession,
   RunSession,
@@ -11,12 +10,12 @@ import type {
   Session,
   ShapeBar,
 } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import { shapeBars } from '@openrun/training';
 import { sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import {
   SKIP_WORDS,
-  activityName,
   capitalized,
   formatAbout,
   formatHoursMinutes,
@@ -37,6 +36,7 @@ import {
   whyTexts,
 } from '../lib/session';
 import type { Mode } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
 import type { TrackState } from '../lib/useRunTrack';
@@ -61,12 +61,12 @@ export interface SessionHero {
 // A race the runner gave no name is named after its distance, so the distance is not repeated
 export function nameAndSize(
   session: Session,
-  request: PlanRequest,
   unit: DistanceUnit,
   separator: string,
+  text: Text,
 ): string {
-  const { name, size } = sessionRowText(session, request, unit);
-  const unnamed = session.kind === 'race' && request.kind === 'race' && !request.race.name;
+  const { name, size } = sessionRowText(session, unit, text);
+  const unnamed = session.kind === 'race' && session.name === undefined;
   return unnamed ? name : `${name}${separator}${size}`;
 }
 
@@ -119,13 +119,14 @@ export function useSessionHero(
   mode: Mode = 'outdoor',
 ): SessionHero {
   const unit = useUnit();
+  const text = useText();
   const state = sessionState(session, ctx);
   const recorded = session.kind === 'run' && state === 'done' ? run : undefined;
   const track = useRunTrack(recorded);
-  const { request, profile } = ctx.plan;
+  const { profile } = ctx.plan;
   switch (session.kind) {
     case 'run': {
-      const { name, size } = sessionRowText(session, request, unit);
+      const { name, size } = sessionRowText(session, unit, text);
       if (state === 'skipped') {
         const reason = logFor(ctx.plan, session.id)?.skipReason;
         return {
@@ -135,7 +136,7 @@ export function useSessionHero(
           figures: [],
         };
       }
-      const purpose = purposeText(session, unit);
+      const purpose = purposeText(session, unit, text);
       const effort = dayEffort(session, profile);
       const ran = state === 'done' || state === 'waiting';
       const word = state === 'done' ? 'Done' : 'Recorded';
@@ -158,7 +159,7 @@ export function useSessionHero(
         effort: session.effort,
         kicker: session.date === ctx.today ? 'Race day' : 'Race',
         mark: 'flag',
-        title: nameAndSize(session, request, unit, '\n'),
+        title: nameAndSize(session, unit, '\n', text),
         figures: raceFigures(session),
       };
     case 'tuneUp':
@@ -166,7 +167,7 @@ export function useSessionHero(
         effort: session.effort,
         kicker: 'Tune-up',
         mark: 'flag',
-        title: nameAndSize(session, request, unit, '\n'),
+        title: nameAndSize(session, unit, '\n', text),
         figures: [[{ value: tuneUpTarget(session) }]],
       };
     case 'strength':
@@ -178,12 +179,12 @@ export function useSessionHero(
       };
     case 'activity': {
       const done = state === 'done';
-      const [why] = whyTexts(session, unit);
+      const [why] = whyTexts(session, unit, text);
       return {
         kicker: done ? 'Planned activity · done' : 'Planned activity',
         glyph: <ActivityGlyph type={session.type} size={18} />,
         ...(done && { mark: 'check' }),
-        title: activityName(session.type),
+        title: text.activityName(session.type),
         ...(why !== undefined && { sub: why }),
         figures: [
           [

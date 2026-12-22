@@ -2,16 +2,20 @@ import {
   ACTIVITY_TYPES,
   InvalidRequestError,
   MAX_REPEAT,
+  RUN_NAME_IDS,
   checkActivityRecord,
+  checkChangeNote,
   checkHrSetting,
   checkRunRecord,
   daysBetween,
   isInstant,
+  isStepLabel,
   isoDate,
   validateRequest,
 } from '@openrun/engine';
 import type {
   ActivitySuggestion,
+  ChangeNote,
   DistanceUnit,
   Effort,
   IsoDate,
@@ -19,6 +23,7 @@ import type {
   SessionLog,
   SkipReason,
   StepGoal,
+  StepLabel,
   Style,
   TreadmillEntry,
   WatchStep,
@@ -238,13 +243,22 @@ function goal(v: unknown, path: string): StepGoal {
   return { type };
 }
 
+function stepLabel(v: unknown, path: string): StepLabel {
+  if (!isStepLabel(v)) fail(path, 'is not a step label');
+  const { step } = v;
+  if (v.unit === undefined) return { step };
+  return v.kph !== undefined
+    ? { step, kph: v.kph, unit: v.unit }
+    : { step, maxKph: v.maxKph, unit: v.unit };
+}
+
 function watchStep(v: unknown, path: string): WatchStep {
   const o = object(v, path);
   return {
     goal: goal(o.goal, `${path}.goal`),
     ...opt(o, 'goalUnit', path, (x, p) => oneOf(x, p, ['mi'] as const)),
     purpose: oneOf(o.purpose, `${path}.purpose`, ['work', 'recovery']),
-    name: text(o.name, `${path}.name`),
+    label: stepLabel(o.label, `${path}.label`),
     ...opt(o, 'speedAlert', path, (x, p) => {
       const a = object(x, p);
       return { minKph: num(a.minKph, `${p}.minKph`), maxKph: num(a.maxKph, `${p}.maxKph`) };
@@ -257,7 +271,7 @@ function workout(v: unknown, path: string): WatchWorkout {
   return {
     sessionId: id(o.sessionId, `${path}.sessionId`),
     date: day(o.date, `${path}.date`),
-    name: text(o.name, `${path}.name`),
+    nameId: oneOf(o.nameId, `${path}.nameId`, RUN_NAME_IDS),
     location: oneOf(o.location, `${path}.location`, ['outdoor', 'indoor']),
     ...opt(o, 'warmup', path, watchStep),
     blocks: list(o.blocks, `${path}.blocks`, (x, p) => {
@@ -431,7 +445,7 @@ const ARGS: { [K in Operation['op']]: (a: Obj, today: IsoDate) => ArgsOf<K> } = 
       race: {
         date: day(r.date, 'args.race.date'),
         distanceM: num(r.distanceM, 'args.race.distanceM'),
-        name: text(r.name, 'args.race.name'),
+        ...opt(r, 'name', 'args.race', text),
         ...opt(r, 'goalTimeS', 'args.race', num),
       },
     };
@@ -555,10 +569,11 @@ export function parseOperation(v: unknown, serverToday: IsoDate): Operation {
     fail('engineVersion', 'is not a version');
   }
   const args = ARGS[op](object(o.args, 'args'), today);
-  let entry: { entry?: { id: string; label: string } } = {};
+  let entry: { entry?: { id: string; note: ChangeNote } } = {};
   if (PLAN_CHANGES.has(op)) {
     const e = object(o.entry, 'entry');
-    entry = { entry: { id: id(e.id, 'entry.id'), label: text(e.label, 'entry.label') } };
+    const note = engine(() => checkChangeNote(e.note, 'note'), 'note', 'entry.note');
+    entry = { entry: { id: id(e.id, 'entry.id'), note } };
   } else if (o.entry !== undefined) {
     fail('entry', 'is only for a plan change');
   }

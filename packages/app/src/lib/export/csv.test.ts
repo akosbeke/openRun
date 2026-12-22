@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { fixturePlans } from '../../test/plans';
 import type { ArchivedPlan } from '@openrun/training';
+import { textFor } from '@openrun/text';
+import type { Text } from '@openrun/text';
 import { collectExport } from './collect';
 import type { ExportSnapshot, Missing } from './collect';
 import { csvChunks } from './csv';
@@ -44,9 +46,10 @@ type Options = {
   next?: Plan;
   past?: readonly Plan[];
   read?: (id: string) => Promise<string | undefined>;
+  names?: Text;
 };
 
-async function write({ runs, plan, next, past = [], read }: Options) {
+async function write({ runs, plan, next, past = [], read, names = textFor('en') }: Options) {
   const found: Missing[] = [];
   const snapshot: ExportSnapshot = {
     ...empty,
@@ -76,7 +79,7 @@ async function write({ runs, plan, next, past = [], read }: Options) {
     onMissing: (m) => found.push(m),
   };
   const chunks: string[] = [];
-  for await (const chunk of csvChunks(context)) chunks.push(chunk);
+  for await (const chunk of csvChunks(context, names)) chunks.push(chunk);
   return { chunks, text: chunks.join(''), found };
 }
 
@@ -103,7 +106,7 @@ describe('csvChunks', () => {
     expect(chunks[0]?.startsWith('\uFEFF')).toBe(true);
     expect(text).toBe(
       `\uFEFF${HEADER}\r\n` +
-        `run-b,2026-12-11,2026-12-11T07:00:00.000Z,2026-12-11T07:30:00.000Z,Workout,outdoor,5000,1650,1710,330,162,175,4,Tempo 2-1-1,,\r\n` +
+        `run-b,2026-12-11,2026-12-11T07:00:00.000Z,2026-12-11T07:30:00.000Z,Workout,outdoor,5000,1650,1710,330,162,175,4,Split tempo,,\r\n` +
         `run-a,2026-12-10,2026-12-10T07:00:00.000Z,2026-12-10T07:28:30.000Z,Workout,outdoor,5000,1650,1710,330,,,,,,\r\n`,
     );
   });
@@ -117,7 +120,7 @@ describe('csvChunks', () => {
     const flat = { ...climbed };
     delete flat.ascentM;
     delete flat.descentM;
-    expect(rows((await write({ runs: [flat] })).text)[1]).toMatch(/,Tempo 2-1-1,,$/);
+    expect(rows((await write({ runs: [flat] })).text)[1]).toMatch(/,Split tempo,,$/);
   });
 
   it('uses the effort typed in the plan over the Watch rating', async () => {
@@ -175,8 +178,8 @@ describe('csvChunks', () => {
     ['A; B', '"A; B"'],
     ['a-b+c', 'a-b+c'],
   ])('keeps the name %j in one harmless cell', async (name, written) => {
-    const run = outdoor('r', { planned: { ...planned, sessionName: name } });
-    const { text } = await write({ runs: [run] });
+    const run = outdoor('r', { planned });
+    const { text } = await write({ runs: [run], names: { ...textFor('en'), runName: () => name } });
     expect(text.endsWith(`,${written},,\r\n`)).toBe(true);
   });
 

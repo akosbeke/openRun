@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { InvalidRequestError, logSession, pacedReps, summarize } from '@openrun/engine';
 import type { Plan, RunRecord, RunSession, RunSummary } from '@openrun/engine';
@@ -7,6 +8,8 @@ import runFixture from '../test/fixtures/run.json';
 import { fixturePlans } from '../test/plans';
 import { LinkSheet } from './LinkSheet';
 import type { OnLink } from './LinkSheet';
+
+const text = textFor('en');
 
 const { benchmark } = fixturePlans;
 const CRUISE = '2026-11-26-run-1';
@@ -40,7 +43,8 @@ const open = (run: RunSummary, onLink: OnLink = vi.fn(), plan: Plan = benchmark)
 
 const sheet = () => screen.getByRole('dialog', { name: 'Link to a planned run' });
 const pick = (name: string) => fireEvent.click(within(sheet()).getByRole('button', { name }));
-const speedsSheet = () => screen.getByRole('dialog', { name: session(CRUISE).name });
+const speedsSheet = () =>
+  screen.getByRole('dialog', { name: text.runName(session(CRUISE).nameId) });
 const press = (name: string) =>
   fireEvent.click(within(speedsSheet()).getByRole('button', { name }));
 
@@ -64,7 +68,9 @@ describe('LinkSheet', () => {
 
   it('stays open and says why when the link is refused', () => {
     const { onClose } = open(outdoor, () => {
-      throw new InvalidRequestError('sessionId', 'is skipped or already has a recorded run');
+      throw new InvalidRequestError('sessionId', 'is skipped or already has a recorded run', {
+        code: 'link-session-taken',
+      });
     });
     pick('Cruise Thu 26 Nov 8 km');
     expect(within(sheet()).getByRole('alert').textContent).toBe(
@@ -95,7 +101,10 @@ describe('LinkSheet', () => {
     it('names the session and the day of the run while it asks for the speeds', () => {
       open({ ...indoor, date: '2026-11-24' });
       pick('Cruise Thu 26 Nov 8 km');
-      within(speedsSheet()).getByRole('heading', { level: 2, name: session(CRUISE).name });
+      within(speedsSheet()).getByRole('heading', {
+        level: 2,
+        name: text.runName(session(CRUISE).nameId),
+      });
       within(speedsSheet()).getByText('Tue 24 Nov');
     });
 
@@ -109,7 +118,9 @@ describe('LinkSheet', () => {
 
     it('says why in the speeds sheet when the link is refused', () => {
       const { onClose } = open(indoor, () => {
-        throw new InvalidRequestError('run.id', 'is already linked to a session');
+        throw new InvalidRequestError('run.id', 'is already linked to a session', {
+          code: 'link-run-taken',
+        });
       });
       pick('Cruise Thu 26 Nov 8 km');
       press('Save');

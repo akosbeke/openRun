@@ -21,6 +21,7 @@ import {
   withCopies,
 } from '@openrun/engine';
 import type {
+  ChangeNote,
   DistanceUnit,
   HrSetting,
   IsoDate,
@@ -46,6 +47,7 @@ import { Notice } from './components/ui/Notice';
 import { loadArchive, loadArchived } from './lib/archiveStore';
 import {
   LinedStartError,
+  changeNote,
   followerStart,
   linkedRunIds,
   makeOperation,
@@ -80,12 +82,17 @@ import {
   onStorageWriteError,
   readStorage,
   readWriteStorage,
+  savingBlocked,
   storageHeld,
   trackStore,
   writeStorage,
 } from './lib/storage';
+import { retryStoredFormat } from './lib/storedFormat';
 import { appConnectFlow } from './lib/sync/appSync';
+import { changeLabel, refusalText } from './lib/sync/queue';
+import type { RefusedChange } from './lib/sync/queue';
 import { useSync } from './lib/sync/useSync';
+import { useText } from './lib/text';
 import { createTrainingStore, loadTrainingDocument } from './lib/trainingStore';
 import type { Saved, TrainingStore } from './lib/trainingStore';
 import { UnitContext, deviceUnit } from './lib/unit';
@@ -118,7 +125,7 @@ import { useHashRoute } from './useHashRoute';
 type Pending = {
   body: PlanChangeBody;
   proposal: Proposal;
-  label: string;
+  note: ChangeNote;
   afterApply: ((plan: Plan) => void) | undefined;
   // What the proposal was made from
   plan: Plan;
@@ -135,6 +142,12 @@ const WATCH_LEFT_NOTICE =
   'Workouts may still be on your Watch. openRun will keep trying to remove them.';
 const UNSAVED_NOTICE =
   "Couldn't save on this device. This change will be lost when you close the app.";
+const BLOCKED_NOTICE =
+  "openRun can't save on this device right now. Changes will be lost when you close it. Free up some space, then come back.";
+const CHANGED_NOTICE =
+  "openRun was changed in another tab. Reload to see it. Changes made here can't be saved.";
+const UNREADABLE_NOTICE =
+  "Some of your saved data couldn't be read. Nothing is deleted, and changes won't be saved. Close openRun and open it again.";
 const LOG_UNSAVED_NOTICE =
   "Your fitness history couldn't be saved. It will be rebuilt from your plan.";
 const RESULT_UNARCHIVED_NOTICE =
@@ -202,6 +215,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   );
   const doc = useSyncExternalStore(store.subscribe, store.doc);
   const { chain: loadedPlan, fitness, runs, activities, hr: hrSetting } = doc;
+  // A stored file could not be read, so what is shown is not all there is and no plan is set up
+  const [unreadable] = useState(() => !readStorage.loaded());
+  // The format could not be saved at launch, and nothing is saved before it
+  const [blocked, setBlocked] = useState(() => (savingBlocked() ? BLOCKED_NOTICE : undefined));
   // The log is not on disk after a save attempt
   const [logUnsaved, setLogUnsaved] = useState(!loaded.fitnessWritable);
   const [pending, setPending] = useState<Pending>();
@@ -232,7 +249,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // iPhone only, once per install. A restore from the welcome marks it done and restarts, so it
   // stays until then
   const [welcoming, setWelcoming] = useState(
-    () => Capacitor.getPlatform() === 'ios' && !isWelcomed(readStorage),
+    () => Capacitor.getPlatform() === 'ios' && !unreadable && !isWelcomed(readStorage),
   );
   // How the welcome starts; undefined while the Watch and Health permissions are read
   const [welcomeStart, setWelcomeStart] = useState<{
@@ -270,7 +287,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const unit = doc.unit ?? regionUnit;
   const [theme, setTheme] = useState(() => loadTheme(readStorage));
   const native = Capacitor.isNativePlatform();
-  const planMissing = loadedPlan === undefined && needsPlan(route);
+  const noPage =
+    (loadedPlan === undefined && needsPlan(route)) || (unreadable && route.name === 'setup');
   // Read again when the chain changes, as a switch adds an entry
   const archive = useMemo(
     () =>
@@ -308,9 +326,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     useCallback(() => waitingRef.current, []),
   );
   const { sync, status: syncStatus } = server;
+  const text = useText();
   // The changes left behind it, as the card said when the re-check preview opened
   const [rechecking, setRechecking] = useState<number>();
-  const [refused, setRefused] = useState<readonly string[]>([]);
+  const [refused, setRefused] = useState<readonly RefusedChange[]>([]);
   const { connecting } = server;
   const connectFlow = useMemo(
     () => (onGaps: () => void) => connecting(appConnectFlow(store, __APP_VERSION__)(onGaps)),
@@ -488,9 +507,38 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setLogUnsaved(log);
   }, [store]);
 
+  // Room may have been made while openRun was in the background
   useEffect(() => {
-    if (planMissing) replaceHash(toHash({ name: 'today' }, date));
-  }, [planMissing, date]);
+    if (!blocked) return;
+    const retry = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const result = await retryStoredFormat();
+      if (result !== 'saved') {
+        setBlocked(result === 'changed' ? CHANGED_NOTICE : BLOCKED_NOTICE);
+        return;
+      }
+      try {
+        const saved = await store.saveAll();
+        await flushStorage();
+        // Of an earlier try: everything is saved now
+        setWriteFailed(false);
+        report(saved);
+      } finally {
+        setBlocked(undefined);
+      }
+    };
+    const onVisible = () =>
+      void retry().catch((e: unknown) => {
+        setUnsaved(true);
+        console.error(`Could not save the changes made meanwhile: ${errorName(e)}`);
+      });
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [blocked, store]);
+
+  useEffect(() => {
+    if (noPage) replaceHash(toHash({ name: 'today' }, date));
+  }, [noPage, date]);
 
   // Your server is an iPhone page; the browser has Settings
   useEffect(() => {
@@ -540,10 +588,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       const taken = sync.refusals();
       if (taken.length === 0) return;
       sync.dismissRefusals();
-      const texts = taken.map(
-        ({ label, reason }) => `“${label}” couldn't be made on your server's plan: ${reason}`,
-      );
-      setRefused((shown) => [...new Set([...shown, ...texts])]);
+      setRefused((shown) => [...shown, ...taken]);
     };
     take();
     return sync.subscribe(take);
@@ -568,7 +613,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     leaveSetup(toHash({ name: 'today' }, defaultDate(next.plan, localToday(now))));
   };
 
-  if (planMissing) return null;
+  if (noPage) return null;
 
   if (welcoming) {
     // Nothing until both answers are known, so page 1 does not flash before it is skipped
@@ -682,19 +727,20 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       : undefined;
 
   // The preview of the newest plan; an engine refusal goes back to the sheet that asked
-  const propose: Propose = (body, label, afterApply) => {
+  const propose: Propose = (body, { afterApply, note: given, ...extra } = {}) => {
     const { plan: from } = currentChain().current;
     const proposal = proposalOf(store.doc(), body, { today: localToday(new Date()) }, pendingIds);
-    setPending({ body, proposal, label, afterApply, plan: from, pendingIds });
+    const note = given ?? changeNote(body, from, unit, extra);
+    setPending({ body, proposal, note, afterApply, plan: from, pendingIds });
   };
 
   // The change runs again on the newest plan, made at the tap. One the engine refuses then shows as
   // outdated, so the runner makes it again
   const apply = (shown: Pending) => {
-    const { body, label, afterApply } = shown;
+    const { body, note, afterApply } = shown;
     const now = new Date();
     try {
-      dispatch({ ...body, entry: { id: newId(now), label } }, now);
+      dispatch({ ...body, entry: { id: newId(now), note } }, now);
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
       setPending({ ...shown, refused: true });
@@ -810,18 +856,35 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return deleted === 'doneExceptWatch' ? `${notice} ${WATCH_LEFT_NOTICE}` : notice;
   })();
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
+  const context = { unit, today };
+  const saves = !unreadable && blocked === undefined;
   const notices = [
-    ...(!loadedPlan && noPlanNotice !== undefined ? [noPlanNotice] : []),
-    ...(unsaved || writeFailed ? [UNSAVED_NOTICE] : []),
+    ...(unreadable ? [UNREADABLE_NOTICE] : []),
+    ...(blocked !== undefined ? [blocked] : []),
+    ...(!unreadable && !loadedPlan && noPlanNotice !== undefined ? [noPlanNotice] : []),
+    // The notices above say that nothing is saved
+    ...(!saves ? [] : unsaved || writeFailed ? [UNSAVED_NOTICE] : []),
     // The plan and archive notices already cover a change whose plan was not saved
-    ...(logUnsaved && !(unsaved || writeFailed || archiveFailed) ? [LOG_UNSAVED_NOTICE] : []),
-    ...(resultNotice ? [RESULT_UNARCHIVED_NOTICE] : []),
+    ...(saves && logUnsaved && !(unsaved || writeFailed || archiveFailed)
+      ? [LOG_UNSAVED_NOTICE]
+      : []),
+    ...(saves && resultNotice ? [RESULT_UNARCHIVED_NOTICE] : []),
     ...(linedDropped === undefined
       ? []
-      : [`Your lined-up plan couldn't be restored: ${linedDropped}`]),
+      : [
+          linedDropped.code === 'general'
+            ? "Your lined-up plan couldn't be restored."
+            : `Your lined-up plan couldn't be restored: ${text.problem(linedDropped, unit)}`,
+        ]),
     // A race result that misses Past plans has its own notice
-    ...(archiveFailed && !resultNotice ? [ARCHIVE_FAILED_NOTICE] : []),
-    ...refused,
+    ...(saves && archiveFailed && !resultNotice ? [ARCHIVE_FAILED_NOTICE] : []),
+    // Each once, as shown
+    ...new Set(
+      refused.map(
+        ({ change, reason }) =>
+          `“${changeLabel(change, text, context)}” couldn't be made on your server's plan: ${refusalText(reason, text, unit)}`,
+      ),
+    ),
   ];
 
   const warnings = <AppNotices notices={notices} />;
@@ -841,7 +904,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             runs={runs}
             activities={activities}
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
-            onStart={startPlan}
+            onStart={unreadable ? undefined : startPlan}
           />
         )}
         {route.name === 'today' && plan && (
@@ -873,7 +936,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             recheck={
               syncStatus?.kind === 'recheck'
                 ? {
-                    label: syncStatus.label,
+                    label: changeLabel(syncStatus.change, text, context),
                     behind: syncStatus.behind,
                     onOpen: () => setRechecking(syncStatus.behind),
                   }
@@ -885,7 +948,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           <PaceInsights plan={plan} date={date} today={today} />
         )}
         {route.name === 'plan' && !loadedPlan && (
-          <PlanEmpty date={date} archive={archive} onStart={startPlan} />
+          <PlanEmpty date={date} archive={archive} onStart={unreadable ? undefined : startPlan} />
         )}
         {route.name === 'plan' && loadedPlan && (
           <PlanScreen
@@ -894,14 +957,14 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             date={date}
             today={today}
             history={loadedPlan.current.history}
-            onNewPlan={startPlan}
+            onNewPlan={unreadable ? undefined : startPlan}
             onUndo={undo}
             pendingIds={pendingIds}
             goalResult={goalResult}
             propose={propose}
             chain={loadedPlan}
             archive={archive}
-            onLineUp={setUpNext}
+            onLineUp={unreadable ? undefined : setUpNext}
             onRemoveLined={() => dispatch({ op: 'removeLined', args: {} })}
           />
         )}
@@ -1117,7 +1180,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       {pending && (
         <ChangePreview
           proposal={pending.proposal}
-          label={pending.label}
+          label={text.change(pending.note, context)}
           outdated={
             pending.refused === true || pending.plan !== plan || pending.pendingIds !== pendingIds
           }
@@ -1130,7 +1193,12 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         />
       )}
       {rechecking !== undefined && sync && (
-        <RecheckPreview sync={sync} behind={rechecking} onClose={() => setRechecking(undefined)} />
+        <RecheckPreview
+          sync={sync}
+          behind={rechecking}
+          today={today}
+          onClose={() => setRechecking(undefined)}
+        />
       )}
       {goalTimeOpen && plan && (
         <GoalTimeSheet plan={plan} propose={propose} onClose={() => setGoalTimeOpen(false)} />

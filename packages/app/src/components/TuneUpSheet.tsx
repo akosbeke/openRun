@@ -1,12 +1,12 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { InvalidRequestError } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, TuneUp } from '@openrun/engine';
 import { raceSession } from '../lib/dates';
-import { formatDate, formatRaceDistance } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage, goalPaceMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
+import type { OwnMessages } from '../lib/problemMessage';
 import { parseTime } from '../lib/setup/time';
+import { useText } from '../lib/text';
 import { toKm, useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -20,26 +20,10 @@ const PRESETS = [
 ];
 const OTHER = 'Other';
 
-// The engine's least distance is 1 km; 0.6 mi would fall under it
-const LEAST_DISTANCE: Record<DistanceUnit, string> = { km: '1 km', mi: '0.7 mi' };
-
-const fieldMessages = (unit: DistanceUnit) => ({
-  'race.distanceM': `Pick a distance of at least ${LEAST_DISTANCE[unit]}, shorter than your race.`,
-  'race.name': 'Give the race a name of 1 to 60 characters.',
-  'race.goalTimeS': goalPaceMessage(unit),
-});
-
-// One engine message per way a date can be refused
-const DATE_MESSAGES: [string, string][] = [
-  ['today or later', 'Pick a date from today on.'],
-  ['within the plan', 'Pick a date inside your plan.'],
-  ['days before the race', 'Pick a date at least two weeks before your race.'],
-  ['the taper', 'Pick a date before your taper starts.'],
-  ['the day of a logged run', 'You already ran that day. Pick another date.'],
-  ['a logged hard day', 'Your log has a hard day right before it. Pick another date.'],
-  ['another tune-up', 'Pick a date at least a week from your other tune-up.'],
-  ['a planned activity', 'You planned an activity that day. Pick another date.'],
-];
+const OWN: OwnMessages = {
+  'date-past': 'Pick a date from today on.',
+  'date-outside-plan': 'Pick a date inside your plan.',
+};
 
 const toMetres = (text: string, unit: DistanceUnit): number | undefined => {
   const trimmed = text.trim();
@@ -55,11 +39,13 @@ export const TuneUpSheet: FC<{
   onClose: () => void;
 }> = ({ plan, today, propose, onClose }) => {
   const unit = useUnit();
+  const text = useText();
   const [date, setDate] = useState('');
   const [choice, setChoice] = useState<string>();
   const [other, setOther] = useState('');
   const [typedName, setTypedName] = useState<string>();
   const [goalTime, setGoalTime] = useState('');
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const hintId = useId();
 
@@ -69,13 +55,12 @@ export const TuneUpSheet: FC<{
 
   const distanceM =
     choice === OTHER ? toMetres(other, unit) : presets.find((p) => p.label === choice)?.distanceM;
-  const name =
-    typedName ??
-    (distanceM === undefined
-      ? ''
-      : `Tune-up ${choice === OTHER ? formatRaceDistance(distanceM, unit) : choice}`);
+  const suggested = distanceM === undefined ? '' : text.tuneUpName({ distanceM }, unit);
+  const trimmed = typedName?.trim();
+  // The suggestion typed back counts as untouched
+  const typed = trimmed === suggested ? undefined : trimmed || undefined;
   const goalTimeS = goalTime.trim() === '' ? undefined : parseTime(goalTime);
-  const valid = date !== '' && distanceM !== undefined && name.trim() !== '' && goalTimeS !== null;
+  const valid = date !== '' && distanceM !== undefined && goalTimeS !== null;
 
   const changed =
     <T,>(set: (value: T) => void) =>
@@ -91,21 +76,14 @@ export const TuneUpSheet: FC<{
     const race: TuneUp = {
       date,
       distanceM,
-      name: name.trim(),
+      ...(typed !== undefined && { name: typed }),
       ...(goalTimeS !== undefined && { goalTimeS }),
     };
     try {
-      propose(
-        { op: 'addTuneUp', args: { race } },
-        `Tune-up race: ${race.name}, ${formatDate(date, 'short')}`,
-      );
+      propose({ op: 'addTuneUp', args: { race } });
       onClose();
     } catch (e) {
-      const dateMessage =
-        e instanceof InvalidRequestError && e.field === 'race.date'
-          ? DATE_MESSAGES.find(([part]) => e.message.includes(part))?.[1]
-          : undefined;
-      setError(dateMessage ?? engineErrorMessage(e, fieldMessages(unit)));
+      setError(problemMessage(e, OWN));
     }
   };
 
@@ -132,8 +110,9 @@ export const TuneUpSheet: FC<{
             className="setup-input"
             type="text"
             maxLength={60}
-            value={name}
+            value={typedName ?? suggested}
             onChange={(e) => changed(setTypedName)(e.target.value)}
+            onBlur={() => setTypedName(typed && typedName)}
           />
         </label>
         <label className="setup-field">

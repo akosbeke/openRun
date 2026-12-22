@@ -1,21 +1,17 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { HEAT_MAX_C, HEAT_MIN_C, HEAT_PACE_CUTOFF_C, conditionsOn } from '@openrun/engine';
+import { HEAT_MIN_C, HEAT_PACE_CUTOFF_C, conditionsOn, floorF } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
 import { formatDate } from '../lib/format';
 import type { PlanChangeBody } from '@openrun/training';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
 const toF = (c: number) => Math.round((c * 9) / 5 + 32);
 const toC = (f: number) => Math.round(((f - 32) * 5) / 9);
-
-// The whole °F that round to the engine's °C: the least for a floor, the most for a ceiling
-const floorF = (c: number) => Math.ceil(32 + ((c - 0.5) * 9) / 5);
-const ceilingF = (c: number) => Math.ceil(32 + ((c + 0.5) * 9) / 5) - 1;
 
 export const HeatSheet: FC<{
   plan: Plan;
@@ -27,28 +23,23 @@ export const HeatSheet: FC<{
   const fahrenheit = useUnit() === 'mi';
   const symbol = fahrenheit ? '°F' : '°C';
   const low = fahrenheit ? floorF(HEAT_MIN_C) : HEAT_MIN_C;
-  const high = fahrenheit ? ceilingF(HEAT_MAX_C) : HEAT_MAX_C;
   const noPaces = fahrenheit ? floorF(HEAT_PACE_CUTOFF_C) : HEAT_PACE_CUTOFF_C;
   const shown = (c: number) => (fahrenheit ? toF(c) : c);
   const recorded = conditionsOn(plan, session.date).heat;
   const [text, setText] = useState(recorded ? String(shown(recorded.celsius)) : '');
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const hintId = useId();
 
   const day = session.date === today ? 'today' : `on ${formatDate(session.date, 'short')}`;
   const value = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
 
-  const run = (body: PlanChangeBody, label: string) => {
+  const run = (body: PlanChangeBody, typed?: number) => {
     try {
-      propose(body, label);
+      propose(body, typed === undefined ? {} : { value: typed });
       onClose();
     } catch (e) {
-      setError(
-        // The engine's message names "Celsius"; the runner typed their own unit
-        engineErrorMessage(e, {
-          'day.celsius': `Enter from ${low} ${symbol} to ${high} ${symbol}.`,
-        }),
-      );
+      setError(problemMessage(e));
     }
   };
 
@@ -69,7 +60,7 @@ export const HeatSheet: FC<{
                     day: { date: session.date, celsius: fahrenheit ? toC(value) : value },
                   },
                 },
-                `Hot ${day}: ${value} ${symbol}`,
+                value,
               )
             }
           >
@@ -78,9 +69,7 @@ export const HeatSheet: FC<{
           {recorded && (
             <Button
               kind="quiet"
-              onClick={() =>
-                run({ op: 'clearHotDay', args: { date: session.date } }, `Not hot ${day}`)
-              }
+              onClick={() => run({ op: 'clearHotDay', args: { date: session.date } })}
             >
               Not hot after all
             </Button>

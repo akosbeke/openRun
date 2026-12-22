@@ -1,5 +1,6 @@
 import { averagePaceS, hrSummary } from '@openrun/engine';
 import type { RunSummary } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import { trackOf } from './json';
 import type { ExportContext } from './json';
 
@@ -56,12 +57,16 @@ function loggedEfforts({ snapshot }: ExportContext): Map<string, number> {
 }
 
 // The header, then one run per chunk; a byte-order mark opens the file for Excel
-export async function* csvChunks(context: ExportContext): AsyncGenerator<string> {
+export async function* csvChunks(
+  context: ExportContext,
+  { runName, sourceName }: Text,
+): AsyncGenerator<string> {
   const efforts = loggedEfforts(context);
   yield `\uFEFF${line(HEADER)}`;
   for (const run of context.snapshot.runs) {
     const hr = hrSummary(await trackOf(run, context));
-    yield rowOf(run, hr, efforts.get(run.id) ?? run.effort);
+    const name = run.planned && runName(run.planned.nameId);
+    yield rowOf(run, hr, efforts.get(run.id) ?? run.effort, name, sourceName(run.source));
   }
 }
 
@@ -69,13 +74,15 @@ function rowOf(
   run: RunSummary,
   hr: { avg: number; max: number } | undefined,
   effort: number | undefined,
+  sessionName: string | undefined,
+  app: string,
 ): string {
   return line([
     text(run.id),
     run.date,
     text(run.start),
     text(run.end),
-    text(run.source.app),
+    text(app),
     run.location,
     run.distanceM,
     run.movingS,
@@ -84,7 +91,7 @@ function rowOf(
     hr?.avg,
     hr?.max,
     effort,
-    run.planned === undefined ? undefined : text(run.planned.sessionName),
+    sessionName === undefined ? undefined : text(sessionName),
     run.ascentM,
     run.descentM,
   ]);

@@ -1,4 +1,11 @@
-import type { ActivityRecord, FitnessEntry, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
+import type {
+  ActivityRecord,
+  FitnessEntry,
+  IsoDate,
+  Problem,
+  RunRecord,
+  RunSummary,
+} from '@openrun/engine';
 import { applyOperation, fitnessAfter, rebuildNext, seedFitnessLog } from '@openrun/training';
 import type {
   ChainState,
@@ -66,6 +73,7 @@ export type TrainingStore = {
   replace(doc: TrainingDocument, tracks: ReadonlyMap<string, string>): Promise<Saved>;
   // Writes the keys left unwritten, such as a log seeded at launch
   saveDirty(): Saved;
+  saveAll(): Promise<Saved>; // also the runs whose save failed
   // A run record, or the run list, is not on disk yet
   runsUnwritten(): boolean;
   // The past plans still to write: whole, or only a race result
@@ -456,6 +464,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       return saveQueued();
     },
     saveDirty,
+    saveAll: saveQueued,
     runsUnwritten,
     pendingArchive: () => dirty.archive,
     savedButArchive: () => savedButArchive(runSaves > 0),
@@ -471,7 +480,7 @@ export type LoadedTraining = {
   // The stored plan could not be read; setup starts from its request unless a draft is in progress
   readonly invalid: boolean;
   // Why a stored lined-up request was dropped, so another follower was built
-  readonly linedDropped?: string;
+  readonly linedDropped?: Problem;
   readonly fitnessWritable: boolean;
   readonly fitnessStored: boolean;
   readonly fitnessRebuilt: boolean;

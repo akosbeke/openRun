@@ -2,7 +2,7 @@ export { DEFAULT_GRANTS, loadHr } from './data.js';
 export type { Access, Category, CoachData, Grants } from './data.js';
 export { checkArgs } from './schema.js';
 export type { JsonSchema } from './schema.js';
-export { changedCategories, operationLabel } from './operation.js';
+export { changedCategories } from './operation.js';
 export type { ChangeBody } from './operation.js';
 export { PreviewBook, previewSummary } from './preview.js';
 export type { Preview } from './preview.js';

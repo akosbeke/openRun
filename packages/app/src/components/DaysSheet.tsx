@@ -5,18 +5,17 @@ import type { IsoDate, Plan, RunDays, Weekday } from '@openrun/engine';
 import { DayPicker, WEEKDAYS, toggleDay } from '../screens/setup/DayPicker';
 import { Stepper } from '../screens/setup/Stepper';
 import { changeMondays } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { MONDAY_MESSAGES, useProblemMessage } from '../lib/problemMessage';
+import type { OwnMessages } from '../lib/problemMessage';
 import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
 import { Button } from './ui/Button';
 import { Hint } from './ui/Hint';
 
-const FIELD_MESSAGES = {
-  'change.from': 'Pick a Monday inside your plan, from today on.',
-  change: 'Change at least one thing.',
-  'plan.weeks': 'A repeated week in your plan cannot change its days.',
+const OWN: OwnMessages = {
+  ...MONDAY_MESSAGES,
+  'long-run-day': 'Long run day must be one of the available days.',
 };
 
 // The long run day stays unset until picked, as in setup
@@ -32,6 +31,7 @@ export const DaysSheet: FC<{
   const mondays = changeMondays(plan, today, pendingIds);
   const [picked, setPicked] = useState<IsoDate>();
   const [edited, setEdited] = useState<Draft>();
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   // A run imported while the sheet is open can take the picked Monday away
   const from = picked !== undefined && mondays.includes(picked) ? picked : mondays[0];
@@ -77,13 +77,10 @@ export const DaysSheet: FC<{
   const submit = () => {
     if (days === undefined) throw new Error('Preview change needs a long run day');
     try {
-      propose(
-        { op: 'changeDays', args: { change: { from, days } } },
-        `Change running days: from ${formatDate(from, 'short')}`,
-      );
+      propose({ op: 'changeDays', args: { change: { from, days } } });
       onClose();
     } catch (e) {
-      setError(engineErrorMessage(e, FIELD_MESSAGES));
+      setError(problemMessage(e, OWN));
     }
   };
 

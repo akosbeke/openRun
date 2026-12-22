@@ -1,10 +1,10 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { InvalidRequestError, metresPer, shortenLimits } from '@openrun/engine';
+import { metresPer, shortenLimits } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, RunSession, ShortenTarget } from '@openrun/engine';
-import { distanceNumber, formatDistance, formatDuration } from '../lib/format';
+import { distanceNumber, formatDistance } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -41,6 +41,7 @@ export const ShortenSheet: FC<{
   const [text, setText] = useState(
     metres ? distanceNumber(metres.current, unit) : String(Math.round(currentS / 60)),
   );
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const hintId = useId();
 
@@ -52,20 +53,22 @@ export const ShortenSheet: FC<{
   const valid = value > 0;
 
   const submit = () => {
-    const [target, length]: [ShortenTarget, string] = metres
-      ? [{ metres: value * metresPer(unit) }, formatDistance(value * metresPer(unit), unit)]
-      : [{ seconds: Math.round(value * 60) }, formatDuration(value * 60)];
+    const target: ShortenTarget = metres
+      ? { metres: value * metresPer(unit) }
+      : { seconds: Math.round(value * 60) };
     try {
-      propose(
-        { op: 'shortenSession', args: { sessionId: session.id, target } },
-        `Shorten ${session.name} to ${length}`,
-      );
+      propose({ op: 'shortenSession', args: { sessionId: session.id, target } });
       onClose();
     } catch (e) {
-      // The engine gives the least length in metres; a runner typing a distance needs it in the unit
-      if (metres && e instanceof InvalidRequestError && e.field === 'target') {
-        setError(`Enter between ${range}.`);
-      } else setError(engineErrorMessage(e));
+      const enter = `Enter between ${range}.`;
+      const own = {
+        'shorten-not-positive': enter,
+        'shorten-no-distance': enter,
+        'shorten-not-shorter': enter,
+        'shorten-min-distance': enter,
+        'shorten-min-run-walk': enter,
+      };
+      setError(problemMessage(e, metres ? own : {}));
     }
   };
 

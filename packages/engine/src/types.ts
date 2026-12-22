@@ -1,3 +1,5 @@
+import type { ExerciseId } from './strengthLibrary.js';
+
 export type IsoDate = string; // YYYY-MM-DD
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 export type Level = 1 | 2 | 3 | 4 | 5;
@@ -135,9 +137,8 @@ export interface StrengthKind {
 export interface ReasonParams {
   readonly PHASE_PURPOSE: { readonly phase: PhaseName };
   readonly SESSION_PURPOSE: {
-    readonly templateId: TemplateId;
+    readonly nameId: RunNameId;
     readonly purpose: Purpose;
-    readonly unit?: DistanceUnit;
   };
   readonly CUTBACK_WEEK: undefined;
   readonly TIME_TRIAL_RECALIBRATE: undefined;
@@ -223,6 +224,9 @@ export type Reason = {
     ? { readonly code: C }
     : { readonly code: C; readonly params: ReasonParams[C] };
 }[ReasonCode];
+// A session's name; a few templates are named differently in miles or for one of their sessions
+export type RunNameId =
+  TemplateId | 'cruise-1mi' | 'cruise-1.5mi' | 'intervals-1000m' | 'easy-walk';
 export type TemplateId =
   | 'easy'
   | 'recovery-run'
@@ -258,7 +262,7 @@ export interface RunSession {
   readonly id: string;
   readonly date: IsoDate;
   readonly templateId: TemplateId;
-  readonly name: string;
+  readonly nameId: RunNameId;
   readonly purpose: Purpose;
   readonly quality: boolean;
   readonly effort: Effort;
@@ -280,11 +284,11 @@ export interface RaceSession {
   readonly kind: 'race';
   readonly id: string;
   readonly date: IsoDate;
-  readonly name: string;
+  readonly name?: string; // only what the runner typed
   readonly distanceM: number;
   readonly targetTimeS: number;
   readonly goalTimeS?: number;
-  readonly forecast?: { readonly fastS: number; readonly slowS: number }; // absent in plans stored before forecasts
+  readonly forecast?: { readonly fastS: number; readonly slowS: number }; // set on every generated race
   readonly effort: 5;
   readonly why: readonly Reason[];
 }
@@ -292,7 +296,7 @@ export interface TuneUpSession {
   readonly kind: 'tuneUp';
   readonly id: string;
   readonly date: IsoDate;
-  readonly name: string;
+  readonly name?: string; // only what the runner typed
   readonly distanceM: number;
   readonly targetTimeS: number; // the runner's goal time if given, else predicted from the plan's VDOT
   readonly goal: boolean; // true when targetTimeS is the runner's goal
@@ -311,8 +315,7 @@ export interface StrengthSession {
   readonly movedFrom?: IsoDate;
 }
 export type StrengthItem = {
-  readonly exerciseId: string;
-  readonly name: string;
+  readonly exerciseId: ExerciseId;
   readonly sets: number;
   readonly perSide?: true;
 } & ({ readonly reps: number } | { readonly seconds: number });
@@ -457,7 +460,7 @@ export type SessionVerdict = 'onTarget' | 'runningFast' | 'struggling';
 export interface PaceSession {
   readonly sessionId: string;
   readonly date: IsoDate;
-  readonly name: string;
+  readonly nameId: RunNameId;
   readonly kind: 'speed' | 'long';
   readonly effort?: number;
   readonly reps?: {
@@ -542,11 +545,11 @@ export interface ShapeBar {
   readonly rest: boolean;
 }
 export interface RunPlanned {
-  readonly sessionName: string;
+  readonly nameId: RunNameId;
   readonly where: 'treadmill' | 'outdoors';
   readonly reps: readonly PlannedRep[];
   readonly repUnit?: 'mi'; // the treadmill speeds were typed in mph
-  readonly shape?: readonly ShapeBar[]; // absent on runs saved before shapes were kept
+  readonly shape?: readonly ShapeBar[]; // set by every run import
 }
 export interface RepResult {
   readonly band: PacedRep['band'];
@@ -555,7 +558,7 @@ export interface RepResult {
 }
 export interface RunSource {
   readonly bundleId: string;
-  readonly app: string; // label shown to the runner
+  readonly app?: string; // its name; absent exactly for Apple's own apps
 }
 export interface RunRecord {
   readonly id: string;
@@ -623,17 +626,24 @@ export type RecordingMatch =
   { readonly repKph: readonly number[] } | { readonly mismatch: RecordingMismatch };
 
 export type WatchMode = 'outdoor' | 'treadmill';
+export type StepCode = 'warmup' | 'run' | 'walk' | 'recover' | 'cooldown';
+// What a step is, with the speed to hold or not to pass on a treadmill
+export type StepLabel = { readonly step: StepCode } & (
+  | { readonly kph?: never; readonly maxKph?: never; readonly unit?: never }
+  | { readonly kph: number; readonly maxKph?: never; readonly unit: DistanceUnit }
+  | { readonly kph?: never; readonly maxKph: number; readonly unit: DistanceUnit }
+);
 export interface WatchStep {
   readonly goal: StepGoal;
   readonly goalUnit?: 'mi'; // the distance goal is a whole number of half miles
   readonly purpose: 'work' | 'recovery';
-  readonly name: string;
+  readonly label: StepLabel;
   readonly speedAlert?: { readonly minKph: number; readonly maxKph: number };
 }
 export interface WatchWorkout {
   readonly sessionId: string;
   readonly date: IsoDate;
-  readonly name: string;
+  readonly nameId: RunNameId;
   readonly location: 'outdoor' | 'indoor';
   readonly warmup?: WatchStep;
   readonly blocks: readonly { readonly repeat: number; readonly steps: readonly WatchStep[] }[];

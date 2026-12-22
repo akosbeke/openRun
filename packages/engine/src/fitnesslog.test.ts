@@ -9,7 +9,7 @@ import {
   raceEstimates,
 } from './fitnesslog.js';
 import { generatePlan } from './generate.js';
-import { MAX_FITNESS_ENTRIES, MAX_FITNESS_LABEL_LENGTH } from './tables.js';
+import { MAX_FITNESS_ENTRIES } from './tables.js';
 import type { FitnessEntry } from './fitnesslog.js';
 import type { PlanRequest, RaceResult } from './types.js';
 import { predictRaceTimeS } from './vdot.js';
@@ -65,7 +65,7 @@ describe('checkFitnessLog', () => {
     {
       date: '2026-11-10',
       vdot: 38.5,
-      cause: { kind: 'change', label: 'Easier pace', changeId: 'c1' },
+      cause: { kind: 'change', note: { kind: 'pacesFromTraining' }, changeId: 'c1' },
       basis: result,
     },
     { date: '2026-11-20', vdot: 39, cause: { kind: 'raceResult' }, basis: result },
@@ -94,11 +94,17 @@ describe('checkFitnessLog', () => {
   it('rejects a VDOT out of range', () => rejects(first({ vdot: 120 }), 'fitness[0].vdot'));
   it('rejects an unknown cause kind', () =>
     rejects(first({ cause: { kind: 'magic' } }), 'fitness[0].cause.kind'));
-  it('rejects an empty change label', () =>
+  it('rejects a change without a note, or with one of an unknown kind', () => {
+    rejects(first({ cause: { kind: 'change', changeId: 'c1' } }), 'fitness[0].cause.note');
     rejects(
-      first({ cause: { kind: 'change', label: '', changeId: 'c1' } }),
-      'fitness[0].cause.label',
-    ));
+      first({ cause: { kind: 'change', note: { kind: 'magic' }, changeId: 'c1' } }),
+      'fitness[0].cause.note.kind',
+    );
+  });
+  it('rejects a change that still has a label', () => {
+    const cause = { kind: 'change', note: { kind: 'easeBackIn' }, label: 'Eased', changeId: 'c1' };
+    rejects(first({ cause }), 'fitness[0].cause.label');
+  });
   it('rejects a bad basis', () =>
     rejects(first({ basis: { ...result, timeS: -1 } }), 'fitness[0].basis.timeS'));
   it('rejects an unknown key', () => rejects(first({ extra: 1 }), 'fitness[0].extra'));
@@ -115,13 +121,6 @@ describe('checkFitnessLog', () => {
     rejects([{ ...log[2], seeded: true }], 'fitness[0].seeded'));
   it('rejects a race result without a basis', () =>
     rejects([{ ...log[2], basis: undefined }], 'fitness[0].basis'));
-  it('rejects a change label that is too long', () =>
-    rejects(
-      first({
-        cause: { kind: 'change', label: 'x'.repeat(MAX_FITNESS_LABEL_LENGTH + 1), changeId: 'c1' },
-      }),
-      'fitness[0].cause.label',
-    ));
   it('accepts a full log and rejects one entry more', () => {
     const entry = log[0];
     expect(checkFitnessLog(Array(MAX_FITNESS_ENTRIES).fill(entry))).toHaveLength(

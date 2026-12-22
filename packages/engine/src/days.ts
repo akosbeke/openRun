@@ -18,7 +18,7 @@ export function changeDays(
   const from = changeStart(plan, fields.from, today, waiting);
   const days = checkRunDays(fields.days, plan.request.kind, 'change.days');
   if (sameRunDays(days, runDaysOn(plan, from))) {
-    throw new InvalidRequestError('change', 'changes nothing');
+    throw new InvalidRequestError('change', 'changes nothing', { code: 'changes-nothing' });
   }
   const proposed = regenerateLasting(plan, from, { days }, 'days');
   return checkedProposal(plan, proposed);

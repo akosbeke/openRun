@@ -2,16 +2,13 @@ import { useState } from 'react';
 import type { FC } from 'react';
 
 import type { IsoDate, Plan, Trip } from '@openrun/engine';
-import { formatDate, formatDateRange } from '../lib/format';
+import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
-const FIELD_MESSAGES = {
-  'trip.end': 'A trip can be up to 28 days. For longer, start a new plan.',
-  trip: "Your trip can't include race day.",
-};
+const TOO_LONG = 'A trip can be up to 28 days. For longer, start a new plan.';
 
 const RUNNING: { value: Trip['running']; label: string }[] = [
   { value: 'none', label: "No, it's a break" },
@@ -28,6 +25,7 @@ export const AwaySheet: FC<{
   const [start, setStart] = useState<string>(initial?.start ?? '');
   const [end, setEnd] = useState<string>(initial?.end ?? '');
   const [running, setRunning] = useState<Trip['running']>(initial?.running ?? 'none');
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
 
   const valid = start !== '' && end !== '' && start <= end;
@@ -35,10 +33,7 @@ export const AwaySheet: FC<{
   const submit = () => {
     const trip: Trip = { start, end, running };
     try {
-      propose(
-        { op: 'goAway', args: { trip } },
-        `Going away ${formatDateRange(start, end)}${running === 'easy' ? ' · easy runs' : ''}`,
-      );
+      propose({ op: 'goAway', args: { trip } });
       onClose();
     } catch (e) {
       const first = plan.weeks[0]?.startDate;
@@ -48,7 +43,14 @@ export const AwaySheet: FC<{
           : first !== undefined && start < first
             ? `Your plan starts on ${formatDate(first, 'short')}.`
             : 'Your plan ends before that date.';
-      setError(engineErrorMessage(e, { ...FIELD_MESSAGES, 'trip.start': startMessage }));
+      setError(
+        problemMessage(e, {
+          'date-past': startMessage,
+          'date-outside-plan': startMessage,
+          'bad-date': ({ params }) => (params.date === 'start' ? startMessage : TOO_LONG),
+          'date-year': ({ params }) => (params.date === 'start' ? startMessage : TOO_LONG),
+        }),
+      );
     }
   };
 

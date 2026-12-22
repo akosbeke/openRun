@@ -1,4 +1,5 @@
-import { explain, generatePlan } from '@openrun/engine';
+import { generatePlan } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type { DistanceUnit, Effort, RunSession, Session, Step } from '@openrun/engine';
 import { fixturePlans, withTuneUp } from '../test/plans';
 import { raceSession } from './dates';
@@ -15,7 +16,6 @@ import {
   planName,
   purposeText,
   sessionBars,
-  sessionName,
   sessionRowText,
   stepName,
   stepSections,
@@ -25,6 +25,9 @@ import {
   whyTexts,
 } from './session';
 import type { Mode } from './session';
+
+const text = textFor('en');
+const explain = text.reason;
 
 const sessionsOf = (id: keyof typeof fixturePlans): Session[] =>
   fixturePlans[id].weeks.flatMap((w) => [...w.sessions]);
@@ -40,22 +43,22 @@ const { request } = fixturePlans.benchmark;
 const profileOf = (id: keyof typeof fixturePlans) => fixturePlans[id].profile;
 
 describe('strengthItemText', () => {
-  const base = { exerciseId: 'x', name: 'Back squat', sets: 4 };
+  const base = { exerciseId: 'back-squat', sets: 4 } as const;
 
   it('writes sets and reps', () => {
-    expect(strengthItemText({ ...base, reps: 5 })).toBe('Back squat 4 × 5');
+    expect(strengthItemText({ ...base, reps: 5 }, text)).toBe('Back squat 4 × 5');
   });
 
   it('writes sets and seconds', () => {
-    expect(strengthItemText({ ...base, name: 'Plank', sets: 3, seconds: 40 })).toBe(
+    expect(strengthItemText({ ...base, exerciseId: 'plank', sets: 3, seconds: 40 }, text)).toBe(
       'Plank 3 × 40 s',
     );
   });
 
   it('adds each side for one-sided work', () => {
-    expect(strengthItemText({ ...base, name: 'Split squat', reps: 8, perSide: true })).toBe(
-      'Split squat 4 × 8 each side',
-    );
+    expect(
+      strengthItemText({ ...base, exerciseId: 'split-squat', reps: 8, perSide: true }, text),
+    ).toBe('Split squat 4 × 8 each side');
   });
 });
 
@@ -64,7 +67,7 @@ describe('sessionRowText for strength', () => {
     const s = sessionsOf('benchmark').find((x) => x.kind === 'strength');
     if (!s || s.kind !== 'strength') throw new Error('no strength session');
     const words = { lower: 'lower body', upper: 'upper body', full: 'full body', core: 'core' };
-    expect(sessionRowText(s, request, 'km')).toEqual({
+    expect(sessionRowText(s, 'km', text)).toEqual({
       name: 'Strength',
       size: `${s.minutes} min`,
       note: `${words[s.type]}, ${s.intensity}`,
@@ -152,7 +155,7 @@ describe('dayEffort', () => {
       id: 'even',
       date: '2026-11-26',
       templateId: 'easy',
-      name: 'Even',
+      nameId: 'easy',
       purpose: 'aerobic',
       quality: false,
       effort: 4,
@@ -248,16 +251,16 @@ describe('mainPaceText', () => {
 describe('purpose and why', () => {
   it('keeps the purpose out of the why list', () => {
     const s = findRun('benchmark', 'intervals-1000');
-    const purpose = purposeText(s, 'km');
+    const purpose = purposeText(s, 'km', text);
     expect(purpose).toBeTruthy();
-    expect(whyTexts(s, 'km').length).toBeGreaterThan(0);
-    expect(whyTexts(s, 'km')).not.toContain(purpose);
+    expect(whyTexts(s, 'km', text).length).toBeGreaterThan(0);
+    expect(whyTexts(s, 'km', text)).not.toContain(purpose);
   });
 
   it('explains every non-purpose reason', () => {
     const s = findRun('benchmark', 'intervals-1000');
     const rest = s.why.filter((r) => r.code !== 'SESSION_PURPOSE').map((r) => explain(r, 'km'));
-    expect(whyTexts(s, 'km')).toEqual(rest);
+    expect(whyTexts(s, 'km', text)).toEqual(rest);
   });
 });
 
@@ -339,7 +342,7 @@ describe('tune-up text', () => {
   if (tuneUp?.kind !== 'tuneUp') throw new Error('expected a tune-up');
 
   it('a row names the tune-up with its distance and predicted time', () => {
-    expect(sessionRowText(tuneUp, request, 'km')).toEqual({
+    expect(sessionRowText(tuneUp, 'km', text)).toEqual({
       name: 'Parkrun',
       size: '5 km',
       note: `Tune-up · Predicted ${formatRaceTime(tuneUp.targetTimeS)}`,
@@ -354,7 +357,7 @@ describe('tune-up text', () => {
 describe('in miles', () => {
   it('sizes a run and names its paces and speeds in miles', () => {
     const s = findRun('benchmark', 'long-easy');
-    expect(sessionRowText(s, request, 'mi').size).toMatch(/^\d+(\.\d)? mi$/);
+    expect(sessionRowText(s, 'mi', text).size).toMatch(/^\d+(\.\d)? mi$/);
     expect(mainPaceText(s, profileOf('benchmark'), 'outdoor', 'mi')).toMatch(
       /^no faster than \d+:\d\d \/mi$/,
     );
@@ -372,7 +375,7 @@ describe('in miles', () => {
   it('names a race by its distance in its row and plan name', () => {
     const race = sessionsOf('benchmark').find((x) => x.kind === 'race');
     if (!race) throw new Error('no race session');
-    expect(sessionRowText(race, request, 'mi').size).toBe('10K');
+    expect(sessionRowText(race, 'mi', text).size).toBe('10K');
     expect(planName(fixturePlans.benchmark.request, 'mi')).toBe('10K race');
     expect(planName(fixturePlans.benchmark.request, 'km')).toBe('10 km race');
   });
@@ -388,7 +391,7 @@ describe('sessionName of the goal race', () => {
     });
     const session = raceSession(plan);
     if (!session) throw new Error('expected a race');
-    return (unit: DistanceUnit) => sessionName(session, plan.request, unit);
+    return (unit: DistanceUnit) => text.sessionName(session, unit);
   };
 
   it.each(['km', 'mi'] as const)('names a custom race in the app unit in a plan in %s', (unit) => {
@@ -422,6 +425,6 @@ describe('sessionName of the goal race', () => {
     });
     const race = raceSession(plan);
     if (!race) throw new Error('expected a race');
-    expect(sessionRowText(race, plan.request, 'mi').name).toBe('9.3 mi race');
+    expect(sessionRowText(race, 'mi', text).name).toBe('9.3 mi race');
   });
 });

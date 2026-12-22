@@ -33,7 +33,7 @@ const runOn = (p: Plan, date: IsoDate, role: string): RunSession => {
 };
 const activity = (over: Partial<ActivityRecord> & { date: IsoDate }): ActivityRecord => ({
   id: `a-${over.date}`,
-  source: { bundleId: 'com.apple.health', app: 'Health' },
+  source: { bundleId: 'com.apple.health' },
   start: `${over.date}T08:00:00Z`,
   end: `${over.date}T11:00:00Z`,
   type: 'hike',

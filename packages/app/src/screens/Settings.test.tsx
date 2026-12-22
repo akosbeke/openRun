@@ -344,7 +344,7 @@ describe('Settings server row', () => {
   });
 
   it.each<[SyncStatus, string]>([
-    [{ kind: 'recheck', label: 'Long run', behind: 1 }, 'Your server 2 changes waiting'],
+    [{ kind: 'recheck', change: { op: 'recordRuns' }, behind: 1 }, 'Your server 2 changes waiting'],
     [{ kind: 'updateServer', count: 1 }, 'Your server Update your openRun server'],
     [{ kind: 'tooLarge' }, "Your server Can't sync a change"],
     [{ kind: 'broken', reason: 'invalid' }, "Your server Can't sync"],

@@ -1,11 +1,11 @@
 import { carryLog, undoPlan } from '@openrun/engine';
-import type { Plan, PlanRequest, Proposal, RaceResult } from '@openrun/engine';
+import type { ChangeNote, Plan, PlanRequest, Problem, Proposal, RaceResult } from '@openrun/engine';
 
 export const MAX_HISTORY = 20;
 
 export type HistoryEntry = {
   readonly id: string;
-  readonly label: string;
+  readonly note: ChangeNote;
   readonly appliedAt: string;
   readonly before: Plan;
 };
@@ -21,8 +21,8 @@ export type ChainState = {
   readonly goalDismissed: boolean;
   // id: the archive id the follower gets once it becomes current
   readonly next?: { readonly plan: Plan; readonly lined: boolean; readonly id: string };
-  readonly nextError?: string;
-  readonly extendError?: string; // why the open-ended current plan could not be extended
+  readonly nextError?: Problem;
+  readonly extendError?: Problem; // why the open-ended current plan could not be extended
   readonly lined?: PlanRequest;
   readonly raceResult?: RaceResult;
   // The archive id of the race plan while its recovery is current, where a result given later goes
@@ -46,12 +46,12 @@ export function newPlanState(plan: Plan): PlanState {
 export function recordChange(
   state: PlanState,
   plan: Plan,
-  entry: { id: string; label: string },
+  entry: { id: string; note: ChangeNote },
   at: string,
 ): PlanState {
   const recorded: HistoryEntry = {
     id: entry.id,
-    label: entry.label,
+    note: entry.note,
     appliedAt: at,
     before: state.plan,
   };
@@ -61,7 +61,7 @@ export function recordChange(
 export function applyProposal(
   state: PlanState,
   proposal: Proposal,
-  entry: { id: string; label: string },
+  entry: { id: string; note: ChangeNote },
   at: string,
 ): PlanState {
   return recordChange(state, carryLog(proposal.proposed, state.plan), entry, at);

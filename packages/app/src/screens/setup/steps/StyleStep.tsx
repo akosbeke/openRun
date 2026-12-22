@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
-import { explain, recommendStyle } from '@openrun/engine';
+import { recommendStyle } from '@openrun/engine';
 import { draftToRequest } from '../../../lib/setup/draft';
+import { useText } from '../../../lib/text';
 import { useUnit } from '../../../lib/unit';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import type { StepProps } from '../StepProps';
@@ -9,6 +10,7 @@ import { DIFFICULTIES, VOLUMES } from '../styleOptions';
 
 export const StyleStep: FC<StepProps> = ({ draft, update }) => {
   const unit = useUnit();
+  const text = useText();
   // Style is the only thing the recommendation ignores, so any placeholder will do
   const { style: recommended, reason } = recommendStyle(
     draftToRequest({ ...draft, style: { volume: 'steady', difficulty: 'comfortable' } }),
@@ -23,7 +25,7 @@ export const StyleStep: FC<StepProps> = ({ draft, update }) => {
   const shown = style ?? recommended;
   return (
     <div className="setup-fields">
-      <p className="setup-hint">{explain(reason, unit)}</p>
+      <p className="setup-hint">{text.reason(reason, unit)}</p>
       <ChoiceGroup label="Weekly distance">
         {VOLUMES.map(({ value, label, detail }) => (
           <ChoiceRow

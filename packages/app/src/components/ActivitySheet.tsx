@@ -1,21 +1,14 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import {
-  ACTIVITY_TYPES,
-  InvalidRequestError,
-  MAX_ACTIVITIES_PER_DAY,
-  MAX_ACTIVITY_S,
-  MIN_PLANNED_ACTIVITY_MIN,
-} from '@openrun/engine';
+import { ACTIVITY_TYPES } from '@openrun/engine';
 import type { ActivityType, Effort, IsoDate } from '@openrun/engine';
-import { activityLabel, activityName } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
+import type { OwnMessages } from '../lib/problemMessage';
+import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { Segmented } from './ui/Segmented';
-
-const TYPES = [...ACTIVITY_TYPES].sort((a, b) => activityName(a).localeCompare(activityName(b)));
 
 type Choice = 'easy' | 'moderate' | 'hard';
 
@@ -27,17 +20,10 @@ const EFFORTS: { value: Choice; label: string }[] = [
 
 const EFFORT_OF: Record<Choice, Effort> = { easy: 2, moderate: 3, hard: 5 };
 
-const FIELD_MESSAGES = {
-  'activity.minutes': `Give a time of ${MIN_PLANNED_ACTIVITY_MIN} to ${MAX_ACTIVITY_S / 60} minutes.`,
+const OWN: OwnMessages = {
+  'date-past': 'Pick a date from today on.',
+  'date-outside-plan': 'Pick a date inside your plan.',
 };
-
-// One engine message per way a date can be refused
-const DATE_MESSAGES: [string, string][] = [
-  ['today or later', 'Pick a date from today on.'],
-  ['within the plan', 'Pick a date inside your plan.'],
-  ['race day', 'That day is a race. Pick another date.'],
-  ['at most', `That day has ${MAX_ACTIVITIES_PER_DAY} activities already. Pick another date.`],
-];
 
 // date: the day it opens on, else none is picked; until: the plan's last day before its follower
 // takes over
@@ -48,10 +34,13 @@ export const ActivitySheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ today, date: initial = '', until, propose, onClose }) => {
+  const { activityName } = useText();
+  const types = [...ACTIVITY_TYPES].sort((a, b) => activityName(a).localeCompare(activityName(b)));
   const [type, setType] = useState<ActivityType>('hike');
   const [date, setDate] = useState(initial);
   const [minutes, setMinutes] = useState('');
   const [effort, setEffort] = useState<Choice>();
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
 
   const whole = /^\d+$/.test(minutes.trim()) ? Number(minutes.trim()) : 0;
@@ -77,14 +66,10 @@ export const ActivitySheet: FC<{
         minutes: whole,
         ...(effort !== undefined && { effort: EFFORT_OF[effort] }),
       };
-      propose({ op: 'addActivity', args: { activity } }, activityLabel('Add', type));
+      propose({ op: 'addActivity', args: { activity } });
       onClose();
     } catch (e) {
-      const dateMessage =
-        e instanceof InvalidRequestError && e.field === 'activity.date'
-          ? DATE_MESSAGES.find(([part]) => e.message.includes(part))?.[1]
-          : undefined;
-      setError(dateMessage ?? engineErrorMessage(e, FIELD_MESSAGES));
+      setError(problemMessage(e, OWN));
     }
   };
 
@@ -112,7 +97,7 @@ export const ActivitySheet: FC<{
             value={type}
             onChange={(e) => changed(setType)(e.target.value as ActivityType)}
           >
-            {TYPES.map((t) => (
+            {types.map((t) => (
               <option key={t} value={t}>
                 {activityName(t)}
               </option>

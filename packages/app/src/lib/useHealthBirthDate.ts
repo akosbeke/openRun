@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { RunImport } from '@openrun/capacitor-watch';
 import { InvalidRequestError, resolveZones } from '@openrun/engine';
 import type { IsoDate } from '@openrun/engine';
+import { describeError } from '@openrun/training';
 import { localToday } from './dates';
 
 // The birth date in Health, read on the phone the first time it is wanted while the Health import
@@ -30,7 +31,8 @@ export function useHealthBirthDate(wanted: boolean, importOn: boolean): IsoDate 
           setBirthDate(found);
         } catch (e) {
           if (!(e instanceof InvalidRequestError)) throw e;
-          console.warn(`Ignoring the Health birth date: ${e.message}`);
+          // The engine's message holds the runner's age
+          console.warn(`Ignoring the Health birth date: ${describeError(e)}`);
         }
       })
       .catch((e: unknown) => console.error('Could not read the birth date from Health', e));

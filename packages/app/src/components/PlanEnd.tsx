@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, Problem } from '@openrun/engine';
 import { followerStart } from '@openrun/training';
 import type { ArchivedPlan, ChainState } from '@openrun/training';
 import type { ArchiveList } from '../lib/archiveStore';
@@ -14,6 +14,9 @@ import {
 } from '../lib/format';
 import { toHash } from '../lib/route';
 import { OUTCOME_NAMES, planDates, planName } from '../lib/session';
+import { wordProblem } from '../lib/problemMessage';
+import type { OwnMessages } from '../lib/problemMessage';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { warningTexts } from '../lib/warnings';
 import { Button } from './ui/Button';
@@ -21,6 +24,13 @@ import { Panel } from './ui/Panel';
 import { Row } from './ui/Row';
 
 export type Chain = Pick<ChainState, 'next' | 'nextError' | 'extendError' | 'lined'>;
+
+const OWN: OwnMessages = {
+  'plan-too-short': ({ params }) =>
+    `Plan needs at least ${params.minWeeks} weeks, only ${params.availableWeeks} available`,
+  'plan-too-long': ({ params }) =>
+    `Race is too far away; latest sensible start date is ${params.start}`,
+};
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   const headingId = useId();
@@ -59,10 +69,13 @@ function NextPlan({
   plan: Plan;
   date: IsoDate;
   chain: Chain;
-  onLineUp: () => void;
+  onLineUp: (() => void) | undefined;
   onRemoveLined: () => void;
 }) {
   const unit = useUnit();
+  const text = useText();
+  const because = (problem: Problem) =>
+    problem.code === 'general' ? '.' : `: ${wordProblem(problem, text, unit, OWN)}`;
   // Behind a race plan the lined-up plan is not built yet; it starts after the recovery
   const waiting = next?.lined ? undefined : lined;
   return (
@@ -77,22 +90,24 @@ function NextPlan({
         />
       )}
       {nextError !== undefined && (
-        <Status text={`Your next plan couldn't be built: ${nextError}`} />
+        <Status text={`Your next plan couldn't be built${because(nextError)}`} />
       )}
       {extendError !== undefined && (
-        <Status text={`Your plan couldn't be extended: ${extendError}`} />
+        <Status text={`Your plan couldn't be extended${because(extendError)}`} />
       )}
       {lined ? (
         <div className="plan-buttons">
-          <Button kind="quiet" onClick={onLineUp}>
-            Change
-          </Button>
+          {onLineUp && (
+            <Button kind="quiet" onClick={onLineUp}>
+              Change
+            </Button>
+          )}
           <Button kind="quiet" onClick={onRemoveLined}>
             Remove
           </Button>
         </div>
       ) : (
-        <Row title="Set up next plan" onClick={onLineUp} />
+        onLineUp && <Row title="Set up next plan" onClick={onLineUp} />
       )}
     </Group>
   );
@@ -174,8 +189,8 @@ export const YourPlans = ({
   date: IsoDate;
   chain: Chain;
   archive: ArchiveList;
-  onNewPlan: () => void;
-  onLineUp: () => void;
+  onNewPlan: (() => void) | undefined;
+  onLineUp: (() => void) | undefined;
   onRemoveLined: () => void;
 }) => (
   <Panel title="Your plans" label="Your plans">
@@ -187,8 +202,12 @@ export const YourPlans = ({
       onRemoveLined={onRemoveLined}
     />
     <PastPlans archive={archive} date={date} />
-    <Row title="New plan" onClick={onNewPlan} />
-    <Row title="Plans" href={toHash({ name: 'plans' }, date)} />
+    {onNewPlan && (
+      <>
+        <Row title="New plan" onClick={onNewPlan} />
+        <Row title="Plans" href={toHash({ name: 'plans' }, date)} />
+      </>
+    )}
   </Panel>
 );
 
@@ -217,6 +236,7 @@ const ZonePanel = ({
 
 export function PlanDetails({ plan }: { plan: Plan }) {
   const unit = useUnit();
+  const text = useText();
   const { vdot, vdotEstimated, paces, hrZones } = plan.profile;
   const pace = (sPerKm: number) => formatPaceWithUnit(sPerKm, unit);
   return (
@@ -250,9 +270,9 @@ export function PlanDetails({ plan }: { plan: Plan }) {
           <>
             <h3 className="plan-group-title">Warnings</h3>
             <ul>
-              {warningTexts(plan.warnings, unit).map((text, i) => (
+              {warningTexts(plan.warnings, unit, text).map((line, i) => (
                 <li key={i} className="plan-text">
-                  {text}
+                  {line}
                 </li>
               ))}
             </ul>

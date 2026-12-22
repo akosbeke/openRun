@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   generatePlan,
@@ -26,13 +27,13 @@ import {
   newChainState,
   rebuildNext,
 } from '@openrun/training';
-import type { Operation } from '@openrun/training';
+import type { HistoryEntry, Operation } from '@openrun/training';
 import { addDays, findSession, raceSession } from './lib/dates';
 import { sessionSize } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
 import { goToHash } from './lib/navigation';
 import { FIXTURES } from './lib/planSource';
-import { LEGACY_KEY, PLAN_KEY, REJECTED_KEY, newId, saveChain } from './lib/planStore';
+import { PLAN_KEY, REJECTED_KEY, newId, saveChain } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
@@ -146,6 +147,8 @@ vi.mock('./lib/sync/appSync', async (importOriginal) => {
 import { fixturePlans, raceChain, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
 
+const text = textFor('en');
+
 const ARCHIVE_FAILED_NOTICE =
   "Your finished plan couldn't be saved under Past plans. Free up space on this device or reopen the app to try again.";
 const SETUP_NOTICE = "Your saved plan couldn't be read. Start a new plan when you're ready.";
@@ -192,6 +195,7 @@ const watchFinds = (
     sent[planId] = {
       plannedId: plannedId(session),
       workout: watchWorkout(session, indoor ? 'treadmill' : 'outdoor', 'km'),
+      language: 'en',
     };
     return {
       workoutId,
@@ -224,6 +228,9 @@ const storeBrokenPlan = () => {
   const broken = { ...fixturePlans.benchmark, weeks: [{ ...first, index: 99 }, ...rest] };
   saveChain(writeStorage, newChainState(broken, newId(new Date())));
 };
+
+// What a stored plan holds beside the plan and its history
+const SAVED = { version: 3, currentId: 'c1', fallback: false, goalDismissed: false };
 
 const completeDraft = (mode: SetupDraft['mode']): SetupDraft => ({
   v: 1,
@@ -286,6 +293,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// The words Plan › History shows
+const labels = (history: readonly HistoryEntry[]) =>
+  history.map((e) => textFor('en').change(e.note, { unit: 'km', today: '2026-12-11' }));
+
 // Storage refuses every archive write, as on a full device
 function fullArchive() {
   const setItem = localStorage.setItem.bind(localStorage);
@@ -331,13 +342,13 @@ describe('App', () => {
     await waitFor(() => expect(runImport.markHandled).toHaveBeenCalled());
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
       plan: Plan;
-      history: { label: string }[];
+      history: HistoryEntry[];
     };
     const moved = stored.plan.weeks
       .flatMap((w) => w.sessions)
       .find((s) => s.kind === 'run' && s.date === '2026-12-09');
     expect(moved && logFor(stored.plan, moved.id)).toMatchObject({ status: 'done', runId: 'w1' });
-    expect(stored.history.map((e) => e.label)).toEqual([`Moved ${run.name} to the day you ran it`]);
+    expect(labels(stored.history)).toEqual(['Moved Easy run to the day you ran it']);
   });
 
   it('keeps the run records an import pass makes', async () => {
@@ -345,7 +356,7 @@ describe('App', () => {
     storeFixture('benchmark');
     const record: RunRecord = {
       id: 'w1',
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: new Date(Date.parse(noonOn('2026-12-10')) - 1_800_000).toISOString(),
       end: noonOn('2026-12-10'),
       date: '2026-12-10',
@@ -399,7 +410,7 @@ describe('App', () => {
     saveChain(writeStorage, newChainState(linked, newId(new Date())));
     const stored: RunRecord = {
       id: 'w1',
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: '2026-12-10T10:00:00.000Z',
       end: '2026-12-10T10:30:00.000Z',
       date: '2026-12-10',
@@ -866,13 +877,13 @@ describe('App', () => {
     [
       'a plan with an empty request',
       PLAN_KEY,
-      JSON.stringify({ version: 1, plan: { ...fixturePlans.benchmark, request: {} }, history: [] }),
+      JSON.stringify({ ...SAVED, plan: { ...fixturePlans.benchmark, request: {} }, history: [] }),
     ],
     [
       'a plan with a malformed session',
       PLAN_KEY,
       JSON.stringify({
-        version: 1,
+        ...SAVED,
         plan: {
           ...fixturePlans.benchmark,
           weeks: fixturePlans.benchmark.weeks.map((w) => ({ ...w, sessions: [null] })),
@@ -881,7 +892,6 @@ describe('App', () => {
       }),
     ],
     ['not an object', PLAN_KEY, 'null'],
-    ['a legacy request rejected by the engine', LEGACY_KEY, '{"kind":"race"}'],
   ])('an unreadable plan shows its notice on Today (%s)', async (_case, key, stored) => {
     localStorage.setItem(key, stored);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -961,24 +971,17 @@ describe('App', () => {
     expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual(draft);
   });
 
-  it('migrates a legacy saved request and shows its plan', async () => {
-    localStorage.setItem(LEGACY_KEY, JSON.stringify(fixture('benchmark').request));
-    window.location.hash = '#/plan?date=2026-12-01';
-    render(<App />);
-    expect(await screen.findByRole('group', { name: 'Weeks' })).toBeTruthy();
-    expect(localStorage.getItem(LEGACY_KEY)).toBeNull();
-    expect(storedRequest()).toEqual(fixture('benchmark').request);
-  });
-
   it('reload keeps an applied change', async () => {
     const before = fixturePlans.benchmark;
     const after = fixturePlans.marathon315;
     localStorage.setItem(
       PLAN_KEY,
       JSON.stringify({
-        version: 1,
+        ...SAVED,
         plan: after,
-        history: [{ id: 'e1', label: 'Change', appliedAt: '2026-12-10T08:00:00.000Z', before }],
+        history: [
+          { id: 'e1', note: { kind: 'easeBackIn' }, appliedAt: '2026-12-10T08:00:00.000Z', before },
+        ],
       }),
     );
     render(<App />);
@@ -992,9 +995,11 @@ describe('App', () => {
     localStorage.setItem(
       PLAN_KEY,
       JSON.stringify({
-        version: 1,
+        ...SAVED,
         plan: after,
-        history: [{ id: 'e1', label: 'Change', appliedAt: '2026-12-10T08:00:00.000Z', before }],
+        history: [
+          { id: 'e1', note: { kind: 'easeBackIn' }, appliedAt: '2026-12-10T08:00:00.000Z', before },
+        ],
       }),
     );
     window.location.hash = '#/plan?date=2026-12-01';
@@ -1942,7 +1947,7 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: `${run.name}\n${sessionSize(run, 'km')}`,
+        name: `${text.runName(run.nameId)}\n${sessionSize(run, 'km')}`,
       }),
     ).toBeTruthy();
   });
@@ -2292,9 +2297,9 @@ describe('App', () => {
     expect(screen.getByText(label)).toBeTruthy();
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
       plan: Plan;
-      history: { label: string; before: Plan }[];
+      history: HistoryEntry[];
     };
-    expect(stored.history.map((e) => e.label)).toEqual([label]);
+    expect(labels(stored.history)).toEqual([label]);
     expect(stored.history[0]?.before).toEqual(fixturePlans.benchmark);
     expect(stored.plan.profile.vdot).toBeGreaterThan(fixturePlans.benchmark.profile.vdot ?? 0);
   });
@@ -2320,9 +2325,9 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'History' })).toBeTruthy();
     expect(screen.getByText(label)).toBeTruthy();
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
-      history: { label: string }[];
+      history: HistoryEntry[];
     };
-    expect(stored.history.map((e) => e.label)).toEqual([label]);
+    expect(labels(stored.history)).toEqual([label]);
   });
 
   it('applies a tune-up race from Plan, shows it in its week and adds a History entry', () => {
@@ -2342,9 +2347,9 @@ describe('App', () => {
     expect(screen.getByText(label)).toBeTruthy();
     expect(screen.getAllByText(/^Tune-up · Predicted /)).toHaveLength(1);
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
-      history: { label: string }[];
+      history: HistoryEntry[];
     };
-    expect(stored.history.map((e) => e.label)).toEqual([label]);
+    expect(labels(stored.history)).toEqual([label]);
   });
 
   it('adds a result to a past tune-up from Workout and keeps one tune-up', async () => {
@@ -2365,12 +2370,12 @@ describe('App', () => {
 
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
       plan: Plan;
-      history: { label: string }[];
+      history: HistoryEntry[];
     };
     const tuneUps = stored.plan.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'tuneUp');
     expect(tuneUps).toHaveLength(1);
     expect(stored.history).toHaveLength(1);
-    expect(stored.history[0]?.label).toMatch(/^Update race time: /);
+    expect(labels(stored.history)[0]).toMatch(/^Update race time: /);
   });
 
   it('shows a change the engine refuses at Apply as outdated, and applies nothing', async () => {
@@ -2473,7 +2478,7 @@ describe('App', () => {
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as StoredChain & {
-      nextError?: string;
+      nextError?: unknown;
     };
     expect(stored.plan.weeks[1]?.sessions.find((s) => s.date === '2026-12-23')).toMatchObject({
       movedFrom: '2026-12-21',
@@ -2638,7 +2643,7 @@ describe('App run screen', () => {
   };
   const record = (withPlanned: boolean): RunRecord => ({
     id: 'w1',
-    source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+    source: { bundleId: 'com.apple.health.test' },
     start: '2026-11-26T07:00:00.000Z',
     end: '2026-11-26T07:45:00.000Z',
     date: '2026-11-26',
@@ -2648,7 +2653,7 @@ describe('App run screen', () => {
     elapsedS: 2700,
     ...(withPlanned && {
       planned: {
-        sessionName: cruise().name,
+        nameId: cruise().nameId,
         where: 'outdoors' as const,
         reps: pacedReps(cruise(), 'km').map((r) => ({ band: r.band })),
       },
@@ -2811,7 +2816,9 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
-    expect(await screen.findByRole('heading', { level: 1, name: cruise().name })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) }),
+    ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Set your max heart rate' })).toBeTruthy();
   });
 
@@ -2839,8 +2846,10 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/records?date=2026-12-11';
     render(<App />);
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     expect(runBack().getAttribute('aria-label')).toBe('Back to Records');
     expect(runBack().getAttribute('href')).toBe('#/records?date=2026-12-11');
   });
@@ -2850,10 +2859,12 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/records?date=2026-12-11';
     render(<App />);
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
     fireEvent.click(await screen.findByRole('link', { name: 'Set your max heart rate' }));
     fireEvent.click(await screen.findByRole('link', { name: 'Back to Run' }));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     expect(runBack().getAttribute('aria-label')).toBe('Back to Records');
   });
 
@@ -2888,16 +2899,20 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/records?date=2026-12-11';
     render(<App />);
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     fireEvent.click(runBack());
     await screen.findByRole('heading', { level: 1, name: 'Records' });
     fireEvent.click(
       within(screen.getByRole('main')).getByRole('link', { name: 'Back to Activity' }),
     );
     await screen.findByRole('heading', { level: 1, name: 'Activity' });
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     expect(runBack().getAttribute('aria-label')).toBe('Back to Activity');
   });
 
@@ -2906,7 +2921,7 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     expect(runBack().getAttribute('aria-label')).toBe('Back to Activity');
     expect(runBack().getAttribute('href')).toBe('#/activity?date=2026-12-11');
   });
@@ -2947,19 +2962,23 @@ describe('App run screen', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: /Thu 26 Nov/ }));
   };
   const unlinkCruise = () => {
-    fireEvent.click(screen.getByRole('button', { name: `Unlink from ${cruise().name}` }));
+    fireEvent.click(
+      screen.getByRole('button', { name: `Unlink from ${text.runName(cruise().nameId)}` }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
   };
 
   it('links a run from its page, then unlinks it', async () => {
     await openRun(outdoorOn('2026-11-26'));
     pickCruise();
-    expect(screen.getByRole('heading', { level: 1, name: cruise().name })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: text.runName(cruise().nameId) }),
+    ).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     // No recorded steps, so no rep has a speed
     expect(screen.queryByRole('region', { name: 'Plan vs actual' })).toBeNull();
     expect(logFor(storedChain().plan, CRUISE)).toMatchObject({ status: 'done', runId: 'w1' });
-    expect(storedRun()?.planned?.sessionName).toBe(cruise().name);
+    expect(storedRun()?.planned?.nameId).toBe(cruise().nameId);
     unlinkCruise();
     expect(screen.getByRole('heading', { level: 1, name: 'Run' })).toBeTruthy();
     expect(screen.getByRole('button', { name: LINK })).toBeTruthy();
@@ -2970,7 +2989,9 @@ describe('App run screen', () => {
   it('moves the session to the day of the run, as a change that can be undone', async () => {
     await openRun(outdoorOn('2026-11-27'));
     pickCruise();
-    expect(screen.getByRole('button', { name: `Unlink from ${cruise().name}` })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: `Unlink from ${text.runName(cruise().nameId)}` }),
+    ).toBeTruthy();
     expect(storedChain().plan.log).toMatchObject([{ date: '2026-11-27', runId: 'w1' }]);
     expect(storedChain().history).toHaveLength(1);
   });
@@ -3112,7 +3133,9 @@ describe('App run screen', () => {
 
     it('unlinks from the run the log names', async () => {
       await openCopies('#/run/w1?date=2026-12-11', linkedPlan());
-      expect(screen.getByRole('button', { name: `Unlink from ${cruise().name}` })).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: `Unlink from ${text.runName(cruise().nameId)}` }),
+      ).toBeTruthy();
     });
 
     it('offers one of two copies on a session, the counted one', async () => {
@@ -3187,8 +3210,10 @@ describe('App run screen', () => {
     window.location.hash = '#/settings?date=2026-12-11';
     render(<App />);
     act(() => goToHash(from));
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     const { length } = window.history;
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -3232,8 +3257,10 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/records?date=2026-12-11';
     render(<App />);
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     act(() => goToHash('#/settings?date=2026-12-11'));
@@ -3249,8 +3276,8 @@ describe('App run screen', () => {
     render(<App />);
     const period = () => within(screen.getByRole('group', { name: 'Period' }));
     fireEvent.click(period().getByRole('button', { name: 'Year' }));
-    fireEvent.click(screen.getByRole('link', { name: new RegExp(cruise().name) }));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(screen.getByRole('link', { name: new RegExp(text.runName(cruise().nameId)) }));
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     fireEvent.click(
       within(screen.getByRole('main')).getByRole('link', { name: 'Back to Activity' }),
     );
@@ -3348,7 +3375,7 @@ describe('App run screen', () => {
   describe('Today after a big activity', () => {
     const gentleHike = {
       id: 'h1',
-      source: { bundleId: 'com.apple.health', app: 'Health' },
+      source: { bundleId: 'com.apple.health' },
       start: '2026-12-06T08:00:00Z',
       end: '2026-12-06T11:00:00Z',
       date: '2026-12-06',
@@ -3500,14 +3527,14 @@ describe('fitness log', () => {
       {
         date: '2026-11-20',
         vdot: planVdot(),
-        cause: { kind: 'change', label: 'Pace raised', changeId: 'c1' },
+        cause: { kind: 'change', note: { kind: 'pacesFromTraining' }, changeId: 'c1' },
       },
     ];
     storeLog(log);
     const stored = localStorage.getItem(FITNESS_KEY);
     window.location.hash = '#/fitness?date=2026-12-11';
     render(<App />);
-    expect(await screen.findByText('Pace raised')).toBeTruthy();
+    expect(await screen.findByText('Update paces from training')).toBeTruthy();
     expect(screen.queryByText(REBUILT)).toBeNull();
     expect(screen.queryByText(LOG_UNSAVED)).toBeNull();
     expect(localStorage.getItem(FITNESS_KEY)).toBe(stored);
@@ -3966,7 +3993,7 @@ describe('App units', () => {
     // Planned for Wednesday and run on Monday
     const cruise = findSession(plan, '2026-11-25-run-1');
     if (cruise?.kind !== 'run') throw new Error('expected a run');
-    expect(cruise.name).toBe('Cruise kilometres');
+    expect(text.runName(cruise.nameId)).toBe('Cruise kilometres');
     saveChain(writeStorage, newChainState(plan, newId(new Date())));
     localStorage.setItem(
       IMPORT_KEY,
@@ -4258,6 +4285,10 @@ describe('App sync', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string, init: RequestInit) => {
+        // The version check before the first request
+        if (input === `${ADDRESS}/health`) {
+          return new Response(JSON.stringify({ app: 'openrun', server: '0.2.0' }));
+        }
         const call: Call = {
           method: init.method ?? 'GET',
           path: input.slice(ADDRESS.length),
@@ -4475,13 +4506,18 @@ describe('App sync', () => {
             status: 422,
             body: {
               status: 'refused',
-              error: { name: 'InvalidRequestError', message: 'unit is not allowed' },
+              error: {
+                name: 'InvalidRequestError',
+                message: 'unit is not allowed',
+                problem: { code: 'too-windy' },
+              },
             },
           };
     openSettings();
     await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
     pickMiles();
-    const text = "“Distance unit” couldn't be made on your server's plan: unit is not allowed";
+    const text =
+      "“Distance unit” couldn't be made on your server's plan: Something went wrong, so it was undone on this phone.";
     await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
     // Shown once: another sync and a re-render keep one notice
     act(() => {
@@ -4497,7 +4533,15 @@ describe('App sync', () => {
       {
         op: 'moveSession',
         args: { sessionId: '2026-12-31-run-1', toDate: '2027-01-02' },
-        entry: { id: 'e1', label: 'Move 800 m intervals to Saturday' },
+        entry: {
+          id: 'e1',
+          note: {
+            kind: 'move',
+            session: 'intervals-800',
+            fromDate: '2026-12-31',
+            toDate: '2027-01-02',
+          },
+        },
       },
       { today: '2026-12-11', at: '2026-12-11T09:00:00.000Z' },
       [],
@@ -4514,7 +4558,10 @@ describe('App sync', () => {
           {
             op: 'moveSession',
             args: { sessionId: '2027-01-02-run-1', toDate: '2027-01-01' },
-            entry: { id: 'o1', label: 'Move easy run to Friday' },
+            entry: {
+              id: 'o1',
+              note: { kind: 'move', session: 'easy', fromDate: '2027-01-02', toDate: '2027-01-01' },
+            },
           },
           { today: '2026-12-11', at: '2026-12-11T08:00:00.000Z' },
           [],

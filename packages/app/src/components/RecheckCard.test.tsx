@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { IsoDate } from '@openrun/engine';
 import {
   applyOperation,
+  changeNote,
   emptyDocument,
   makeOperation,
   newChainState,
@@ -19,8 +20,12 @@ import { RecheckCard, RecheckPreview, heldOn } from './RecheckCard';
 vi.mock('../lib/haptics', () => ({ tapHaptic: vi.fn() }));
 
 const today = '2026-12-20' as IsoDate;
-const make = (body: PlanChangeBody, id: string, label: string) =>
-  makeOperation({ ...body, entry: { id, label } }, { today, at: '2026-12-20T09:00:00.000Z' }, []);
+const make = (body: PlanChangeBody, id: string) =>
+  makeOperation(
+    { ...body, entry: { id, note: changeNote(body, fixturePlans.benchmark, 'km') } },
+    { today, at: '2026-12-20T09:00:00.000Z' },
+    [],
+  );
 
 const phone: TrainingDocument = {
   ...emptyDocument,
@@ -29,17 +34,16 @@ const phone: TrainingDocument = {
 };
 // Thursday 31 Dec (800 m intervals) to Saturday 2 Jan; on the server Saturday's easy run went to
 // Friday first
-const held = make(
-  { op: 'moveSession', args: { sessionId: '2026-12-31-run-1', toDate: '2027-01-02' as IsoDate } },
-  'e1',
-  'Move 800 m intervals to Saturday',
-);
+const heldBody = {
+  op: 'moveSession',
+  args: { sessionId: '2026-12-31-run-1', toDate: '2027-01-02' },
+} satisfies PlanChangeBody;
+const held = make(heldBody, 'e1');
 const server = applyOperation(
   phone,
   make(
     { op: 'moveSession', args: { sessionId: '2027-01-02-run-1', toDate: '2027-01-01' as IsoDate } },
     'o1',
-    'Move easy run to Friday',
   ),
 ).doc;
 
@@ -59,7 +63,7 @@ const fakeSync = (
 };
 
 const showPreview = (sync: Fake = fakeSync(), behind = 2, onClose = vi.fn()) => {
-  render(<RecheckPreview sync={sync} behind={behind} onClose={onClose} />);
+  render(<RecheckPreview sync={sync} behind={behind} today={today} onClose={onClose} />);
   return { sync, onClose };
 };
 
@@ -83,7 +87,7 @@ describe('RecheckCard', () => {
 describe('RecheckPreview', () => {
   it("the preview shows the server's result with Apply and Drop it", () => {
     showPreview();
-    const expected = proposalOf(server, held, { today }, []);
+    const expected = proposalOf(server, heldBody, { today }, []);
     const rows = screen.getAllByRole('listitem');
     expect(rows.map((row) => row.querySelector('.preview-date')?.textContent)).toEqual(
       expected.diff.days.map(
@@ -91,7 +95,7 @@ describe('RecheckPreview', () => {
       ),
     );
     // On the phone's plan Saturday's easy run would come to Thursday; on the server's it is gone
-    expect(proposalOf(phone, held, { today }, []).diff.days[0]?.after).not.toEqual([]);
+    expect(proposalOf(phone, heldBody, { today }, []).diff.days[0]?.after).not.toEqual([]);
     expect(rows[0]?.querySelector('.preview-after')?.textContent).toBe('Rest');
     expect(screen.getByRole('heading', { name: 'Move 800 m intervals to Saturday' })).toBeTruthy();
     expect(

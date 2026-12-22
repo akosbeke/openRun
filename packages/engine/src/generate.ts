@@ -50,7 +50,6 @@ import {
   TIME_TRIAL_MIN_LOADED_WEEKS,
 } from './tables.js';
 import type {
-  Distance,
   DistanceUnit,
   IsoDate,
   PhaseName,
@@ -67,13 +66,12 @@ import type {
   Week,
   Weekday,
 } from './types.js';
-import { metresPer } from './units.js';
 import { validateRequest } from './validate.js';
 import { distanceMetres, predictRaceTimeS } from './vdot.js';
 import { preRaceKm, volumeCurve } from './volumes.js';
 import type { WeekVolume } from './volumes.js';
 
-export const ENGINE_VERSION = '0.2.0';
+export const ENGINE_VERSION = '0.3.0';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type RunWalkRequest = Extract<PlanRequest, { kind: 'runWalk' }>;
@@ -118,16 +116,6 @@ function unitFor(
   weekIndex: number,
 ): DistanceUnit {
   return unitOn?.(weekIndex) ?? req.unit ?? 'km';
-}
-
-function raceName(distance: Distance, unit: DistanceUnit): string {
-  if (typeof distance !== 'string') {
-    const length = distance.customM / metresPer(unit);
-    return `${unit === 'mi' ? Math.round(length * 10) / 10 : length} ${unit} race`;
-  }
-  return { '5k': '5K race', '10k': '10K race', half: 'Half marathon', marathon: 'Marathon' }[
-    distance
-  ];
 }
 
 // What the runs besides the long run can hold: the most quality sessions a week can carry at a
@@ -645,13 +633,14 @@ export function predictedRaceS(vdot: number, distanceM: number): number {
       throw new InvalidRequestError(
         'race.distance',
         `has no race time at your fitness: ${e.message}`,
+        { code: 'race-time-unknown' },
       );
     }
     throw e;
   }
 }
 
-export function raceSession(req: RaceRequest, profile: Profile, unit: DistanceUnit): RaceSession {
+export function raceSession(req: RaceRequest, profile: Profile): RaceSession {
   const distanceM = distanceMetres(req.race.distance);
   if (profile.vdot === undefined) {
     throw new PlanInvariantError('raceDay', PLAN_WIDE, 'a race plan needs a predicted race time');
@@ -659,6 +648,7 @@ export function raceSession(req: RaceRequest, profile: Profile, unit: DistanceUn
   // Predicting first names the race distance when it has no time at this fitness
   const targetTimeS = Math.round(predictedRaceS(profile.vdot, distanceM));
   const basisDate = fitnessBasis(req)?.date ?? req.startDate;
+  const name = req.race.name?.trim();
   const { fastS, slowS, weeks } = raceForecast({
     vdot: profile.vdot,
     estimated: profile.vdotEstimated,
@@ -671,7 +661,7 @@ export function raceSession(req: RaceRequest, profile: Profile, unit: DistanceUn
     kind: 'race',
     id: sessionId(req.race.date, 'race', 1),
     date: req.race.date,
-    name: req.race.name ?? raceName(req.race.distance, unit),
+    ...(name && { name }),
     distanceM,
     targetTimeS,
     ...(req.race.goalTimeS !== undefined && { goalTimeS: req.race.goalTimeS }),
@@ -929,7 +919,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
   const last = weekStarts.length - 1;
   const layoutReasons: Reason[] = [];
   const frames: WeekFrame[] = [];
-  const race = raceSession(req, profile, unitAt(weekStarts.length));
+  const race = raceSession(req, profile);
   const addFrame = (i: number, volume: WeekVolume | undefined): void => {
     const start = weekStarts[i] as IsoDate;
     // Race week's volume includes the race. What is left for the runs may be less than one easy

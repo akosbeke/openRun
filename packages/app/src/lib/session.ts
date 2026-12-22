@@ -1,4 +1,4 @@
-import { chainEnd, distanceMetres, explain, stepDurationS } from '@openrun/engine';
+import { chainEnd, distanceMetres, stepDurationS } from '@openrun/engine';
 import type {
   ActivitySession,
   Block,
@@ -19,12 +19,11 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import { shapeBars } from '@openrun/training';
 import type { ArchivedPlan } from '@openrun/training';
 import type { SessionState } from './dayState';
 import {
-  activityName,
-  activityNoun,
   capitalized,
   formatDateRange,
   formatDistance,
@@ -106,7 +105,7 @@ type ForActivity = Extract<Reason, { code: 'MOVED_FOR_ACTIVITY' | 'SHORTENED_FOR
 
 // A run moved or shortened out of a planned activity's way says so, after its latest such change,
 // while that activity is still in the plan
-export function forActivityNote(s: RunSession, plan: Plan): string | undefined {
+export function forActivityNote(s: RunSession, plan: Plan, text: Text): string | undefined {
   const reason = s.why
     .filter(
       (r): r is ForActivity =>
@@ -120,7 +119,7 @@ export function forActivityNote(s: RunSession, plan: Plan): string | undefined {
   );
   if (!planned) return undefined;
   const how = reason.code === 'MOVED_FOR_ACTIVITY' ? 'Moved' : 'Shortened';
-  return `${how} for your ${activityNoun(type)}`;
+  return `${how} for your ${text.activityNoun(type)}`;
 }
 
 export function sessionSize(s: RunSession, unit: DistanceUnit): string {
@@ -146,24 +145,12 @@ export function planDates(plan: Plan, end: IsoDate = chainEnd(plan)): string {
   return formatDateRange(first, end);
 }
 
-// request: of the session's plan. The engine names an unnamed race of another length in the
-// plan's unit, so it is named as the plan header names it
-export function sessionName(s: Session, request: PlanRequest, unit: DistanceUnit): string {
-  if (s.kind === 'strength') return 'Strength';
-  if (s.kind === 'activity') return activityName(s.type);
-  if (s.kind === 'race' && request.kind === 'race' && !request.race.name) {
-    const standard = typeof request.race.distance === 'string';
-    return (standard && s.name) || planName(request, unit);
-  }
-  return s.name;
-}
-
 export function sessionRowText(
   s: Session,
-  request: PlanRequest,
   unit: DistanceUnit,
+  text: Text,
 ): { name: string; size: string; note?: string } {
-  const name = sessionName(s, request, unit);
+  const name = text.sessionName(s, unit);
   switch (s.kind) {
     case 'run':
       return { name, size: sessionSize(s, unit) };
@@ -186,21 +173,21 @@ export function sessionRowText(
   }
 }
 
-export function strengthItemText(item: StrengthItem): string {
+export function strengthItemText(item: StrengthItem, text: Text): string {
   const amount = 'reps' in item ? `${item.reps}` : `${item.seconds} s`;
-  return `${item.name} ${item.sets} × ${amount}${item.perSide ? ' each side' : ''}`;
+  return `${text.exercise(item.exerciseId)} ${item.sets} × ${amount}${item.perSide ? ' each side' : ''}`;
 }
 
 const isPurpose = (r: Reason) => r.code === 'SESSION_PURPOSE';
 
-export function purposeText(s: Session, unit: DistanceUnit): string | undefined {
+export function purposeText(s: Session, unit: DistanceUnit, text: Text): string | undefined {
   const purpose = s.why.find(isPurpose);
-  return purpose && explain(purpose, unit);
+  return purpose && text.reason(purpose, unit);
 }
 
-export function whyTexts(s: Session, unit: DistanceUnit): string[] {
+export function whyTexts(s: Session, unit: DistanceUnit, text: Text): string[] {
   const purpose = s.why.find(isPurpose);
-  return s.why.filter((r) => r !== purpose).map((r) => explain(r, unit));
+  return s.why.filter((r) => r !== purpose).map((r) => text.reason(r, unit));
 }
 
 // How hard a day is as a whole: a quality run counts as its hardest part, any other run as the effort

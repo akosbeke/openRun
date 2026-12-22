@@ -1,6 +1,6 @@
 {
   "name": "@openrun/coach",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MPL-2.0",
   "private": true,
   "type": "module",
@@ -11,11 +11,12 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "build": "npm run build -w @openrun/engine && npm run build -w @openrun/training && tsc -p tsconfig.build.json",
+    "build": "npm run build -w @openrun/engine && npm run build -w @openrun/training && npm run build -w @openrun/text && tsc -p tsconfig.build.json",
     "connector": "npm run build && node dist/cli/connector.js"
   },
   "dependencies": {
     "@openrun/engine": "*",
+    "@openrun/text": "*",
     "@openrun/training": "*"
   },
   "devDependencies": {

@@ -1,9 +1,16 @@
-import { chainEnd, plannedId, watchSchedule } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, WatchWorkout } from '@openrun/engine';
-import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
+import { RUN_NAME_IDS, chainEnd, isStepLabel, plannedId, watchSchedule } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, WatchStep, WatchWorkout } from '@openrun/engine';
+import type {
+  NativeStep,
+  NativeWorkout,
+  ScheduledWorkout,
+  WatchSchedulerPlugin,
+} from '@openrun/capacitor-watch';
+import type { Text } from '@openrun/text';
 import { IMPORT_KEEP_DAYS } from '@openrun/training';
 import type { PlanStorage } from '../planStore';
 import { addDays, findSession } from '../dates';
+import { LANGUAGE } from '../text';
 
 export const SYNC_KEY = 'openrun.watch.sync';
 export const SENT_KEY = 'openrun.watch.sent';
@@ -24,7 +31,8 @@ export type WatchState =
   | { kind: 'synced'; result: SyncResult }
   | { kind: 'idle' };
 
-export type SentEntry = { plannedId: string; workout: WatchWorkout };
+// language: what the workout's names on the watch were written in
+export type SentEntry = { plannedId: string; workout: WatchWorkout; language: string };
 // Keyed by the plan id the watch knows, so a recording matches the workout actually sent
 type Sent = Record<string, SentEntry>;
 
@@ -41,6 +49,30 @@ export function saveSyncResult(storage: Pick<PlanStorage, 'setItem'>, result: Sy
   storage.setItem(SYNC_KEY, JSON.stringify(result));
 }
 
+function hasStepLabels({ warmup, blocks, cooldown }: Partial<WatchWorkout>): boolean {
+  if (!Array.isArray(blocks) || !blocks.every((b) => Array.isArray(b?.steps))) return false;
+  const steps = [warmup, ...blocks.flatMap((b) => b.steps), cooldown];
+  return steps.every((s, i) => {
+    // Only the warm-up, first, and the cool-down, last, may be left out
+    if (s === undefined) return i === 0 || i === steps.length - 1;
+    return isStepLabel((s as Partial<WatchStep> | null)?.label);
+  });
+}
+
+// An entry without a planned id cannot be matched to its session, and one with an unknown name or
+// step code would have the whole import refused, on this phone and on the server
+function isUsable(e: unknown): boolean {
+  const entry = e as Partial<Record<keyof SentEntry, unknown>> | null;
+  const workout = entry?.workout as Partial<WatchWorkout> | null | undefined;
+  return (
+    typeof entry?.plannedId === 'string' &&
+    typeof entry.language === 'string' &&
+    workout?.nameId !== undefined &&
+    RUN_NAME_IDS.includes(workout.nameId) &&
+    hasStepLabels(workout)
+  );
+}
+
 // `readable` is false when a record is stored but cannot be read; `sent` is then empty
 export function readSent(storage: Storage): { sent: Sent; readable: boolean } {
   const stored = storage.getItem(SENT_KEY);
@@ -48,10 +80,10 @@ export function readSent(storage: Storage): { sent: Sent; readable: boolean } {
   try {
     const parsed: unknown = JSON.parse(stored);
     if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-      // An entry without a planned id cannot be matched to its session
-      const entries = Object.entries(parsed).filter(
-        ([, e]) => typeof (e as Partial<SentEntry> | null)?.plannedId === 'string',
-      );
+      const all = Object.entries(parsed);
+      const entries = all.filter(([, e]) => isUsable(e));
+      const dropped = all.length - entries.length;
+      if (dropped > 0) console.warn(`Dropped ${dropped} unusable records of workouts sent`);
       return { sent: Object.fromEntries(entries) as Sent, readable: true };
     }
   } catch (e) {
@@ -101,19 +133,40 @@ function recordSent(
     if (workout === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
     const session = scheduledSession(plans, sessionId);
     if (session === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
-    sent[planId] = { plannedId: plannedId(session), workout };
+    sent[planId] = { plannedId: plannedId(session), workout, language: LANGUAGE };
   }
   storage.setItem(SENT_KEY, JSON.stringify(sent));
 }
 
-type Deps = { plugin: WatchSchedulerPlugin; storage: Storage; now: () => Date };
+// The names go to the watch as text; the record of what was sent keeps the codes
+export function nativeWorkout(workout: WatchWorkout, text: Text): NativeWorkout {
+  const step = ({ label, ...rest }: WatchStep): NativeStep => ({
+    ...rest,
+    name: text.watchStep(label),
+  });
+  const { nameId, warmup, blocks, cooldown, ...rest } = workout;
+  return {
+    ...rest,
+    name: text.runName(nameId),
+    ...(warmup && { warmup: step(warmup) }),
+    blocks: blocks.map((b) => ({ repeat: b.repeat, steps: b.steps.map(step) })),
+    ...(cooldown && { cooldown: step(cooldown) }),
+  };
+}
+
+type Deps = {
+  plugin: WatchSchedulerPlugin;
+  storage: Storage;
+  now: () => Date;
+  text: () => Text;
+};
 type Waiting = {
   start: () => Promise<unknown>;
   resolve: (r: unknown) => void;
   reject: (e: unknown) => void;
 };
 
-export function createWatchSync({ plugin, storage, now }: Deps) {
+export function createWatchSync({ plugin, storage, now, text }: Deps) {
   let busy = false;
   let waiting: Waiting | undefined;
 
@@ -128,13 +181,15 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
       (w) => !skip.includes(w.sessionId),
     );
     // Only a plugin rejection becomes a stored error; a broken reply still throws
-    const result: SyncResult = await plugin.replaceAll({ workouts }).then(
-      ({ scheduled }) => {
-        recordSent(storage, plans, today, scheduled, workouts);
-        return { at: now().toISOString(), sessionIds: scheduled.map((s) => s.sessionId) };
-      },
-      (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),
-    );
+    const result: SyncResult = await plugin
+      .replaceAll({ workouts: workouts.map((w) => nativeWorkout(w, text())) })
+      .then(
+        ({ scheduled }) => {
+          recordSent(storage, plans, today, scheduled, workouts);
+          return { at: now().toISOString(), sessionIds: scheduled.map((s) => s.sessionId) };
+        },
+        (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),
+      );
     saveSyncResult(storage, result);
     return result;
   }

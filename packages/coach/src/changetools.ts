@@ -14,7 +14,7 @@ import {
 } from '@openrun/engine';
 import type {
   ActivityType,
-  DistanceUnit,
+  ChangeNote,
   Effort,
   IsoDate,
   PaceSuggestion,
@@ -26,28 +26,34 @@ import type {
   Trip,
   Weekday,
 } from '@openrun/engine';
-import { NoPlanError, applyOperation, makeOperation, proposalOf } from '@openrun/training';
-import type { TrainingDocument } from '@openrun/training';
+import {
+  NoPlanError,
+  applyOperation,
+  changeNote,
+  makeOperation,
+  proposalOf,
+} from '@openrun/training';
+import type { NoteExtra, Operation, TrainingDocument } from '@openrun/training';
 import { historyOf, loadHr, planOf, unitOf } from './data.js';
 import type { Category, CoachData, Grants } from './data.js';
-import { changedCategories, operationLabel } from './operation.js';
+import {
+  changeLabel,
+  changedCategories,
+  contextOf,
+  historyEntry,
+  sharedNote,
+  undoLabel,
+} from './operation.js';
 import type { ChangeBody } from './operation.js';
 import { previewSummary } from './preview.js';
 import { dateArg } from './readtools.js';
-import {
-  activityNoun,
-  dateText,
-  hoursMinutesText,
-  raceDistanceLabel,
-  sessionLine,
-} from './text.js';
+import { dateText, hoursMinutesText, sessionLine, text } from './text.js';
 import { CHANGES_PLAN, READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import type { JsonSchema } from './schema.js';
 
 const NO_PLAN = 'No plan in openRun yet.';
 const ASK = 'Show this to the runner and apply_change only after they say yes. Preview id:';
-const PACE_LABEL = 'Update paces from training';
 
 const WEEKDAYS: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const EFFORT_OF: Record<string, Effort> = { easy: 2, moderate: 3, hard: 5 };
@@ -66,12 +72,9 @@ const notAllowed = (category: Category): ToolResult => ({
 const deniedCategory = (categories: readonly Category[], grants: Grants): Category | undefined =>
   categories.find((c) => grants[c] !== 'change');
 
-type PreviewOptions = {
-  // Shown instead of the operation's own label
-  label?: string;
-  // The temperature or elevation as the runner gave it, so a miles runner's label shows that
-  // value, not a round trip
-  typed?: number;
+type PreviewOptions = NoteExtra & {
+  // Stored instead of the note the change makes itself
+  note?: ChangeNote;
   // The grants the change needs whatever it touches; a move needs only what it moves
   own?: readonly Category[];
 };
@@ -94,7 +97,7 @@ function previewChange(
   ctx: CoachContext,
   plan: Plan,
   body: ChangeBody,
-  { label, typed, own = ['plan'] }: PreviewOptions = {},
+  { note: given, own = ['plan'], ...extra }: PreviewOptions = {},
 ): ToolResult {
   const { data, grants, previews } = ctx;
   const { doc, today, waiting } = data;
@@ -105,33 +108,36 @@ function previewChange(
   const categories = [...new Set([...own, ...changedCategories(proposal)])];
   const denied = deniedCategory(categories, grants);
   if (denied) return notAllowed(denied);
-  const name =
-    label ??
-    operationLabel(body, today, plan, unitOf(data), {
-      history: historyOf(data),
-      activities: doc.activities,
-      ...(typed !== undefined && { typed }),
-    });
+  const context = contextOf(data);
   const id = previews.newId();
-  const operation = makeOperation(
-    body.op === 'undo' ? body : { ...body, entry: { id, label: name } },
-    now,
-    waiting,
-  );
+  let label: string;
+  let shown: { note?: ChangeNote } = {};
+  let operation: Operation;
+  if (body.op === 'undo') {
+    const { note } = historyEntry(historyOf(data), body.args.entryId);
+    label = undoLabel(sharedNote(note, grants), context);
+    operation = makeOperation(body, now, waiting);
+  } else {
+    const note = given ?? changeNote(body, plan, context.unit, extra);
+    label = changeLabel(note, context);
+    shown = { note };
+    operation = makeOperation({ ...body, entry: { id, note } }, now, waiting);
+  }
   const after = applyOperation(doc, operation).doc;
-  const summary = previewSummary(proposal, data, name, after);
+  const summary = previewSummary(proposal, data, label, after);
   previews.add({
     id,
     summary,
     operation,
-    label: name,
+    label,
+    ...shown,
     categories,
     base,
     createdAt: ctx.now,
   });
   return {
     text: `${summary}\n${ASK} ${id}`,
-    data: { previewId: id, summary, label: name },
+    data: { previewId: id, summary, label, ...shown },
   };
 }
 
@@ -158,14 +164,14 @@ function timeArg(value: unknown, field: string): number | undefined {
   return total;
 }
 
-// A blank name gets the app sheet's default
-function tuneUpName(value: unknown, distanceM: number, unit: DistanceUnit): string {
+// A blank name counts as none
+function tuneUpName(value: unknown): string | undefined {
   const name = ((value as string | undefined) ?? '').trim();
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(name)) {
     throw new InvalidRequestError('name', 'must be one line of text');
   }
-  return name === '' ? `Tune-up ${raceDistanceLabel(distanceM, unit)}` : name;
+  return name === '' ? undefined : name;
 }
 
 function shortenTarget(
@@ -251,7 +257,7 @@ function suggestions(ctx: CoachContext, plan: Plan): ToolResult {
     const what =
       ctx.grants.runs === 'none'
         ? 'A recent activity'
-        : `Your ${hoursMinutesText(Math.max(1, Math.round(activity.durationS / 60)))} ${activityNoun(activity.type)}`;
+        : `Your ${hoursMinutesText(Math.max(1, Math.round(activity.durationS / 60)))} ${text.activityNoun(activity.type)}`;
     cards.push({
       id: 'activity',
       text: `${what} ${s.when} was ${COMPARISON_WORDS[s.comparison]} your ${RUN_WORDS[s.run]} ${s.runDay}. Choices: ${choices.join(', ')}.`,
@@ -293,7 +299,7 @@ function suggestions(ctx: CoachContext, plan: Plan): ToolResult {
         : `ease_off from ${skip.window.start} for ${skip.window.days} days`;
     cards.push({
       id: 'skip',
-      text: `Skipped ${sessionLine(skipped, plan, unit)} · ${SKIP_WORDS[skip.reason]}. Nothing to accept; the runner may want ${offer}.`,
+      text: `Skipped ${sessionLine(skipped, unit)} · ${SKIP_WORDS[skip.reason]}. Nothing to accept; the runner may want ${offer}.`,
       sessionId: skip.sessionId,
       reason: skip.reason,
       ...(skip.kind === 'away' ? { trip: skip.trip } : { window: skip.window }),
@@ -322,7 +328,7 @@ function acceptSuggestion(
     case 'activity': {
       const found = activityCard(plan, data);
       if (!found) throw none();
-      const { suggestion } = found;
+      const { suggestion, activity } = found;
       if (choice === undefined) {
         throw new InvalidRequestError(
           'choice',
@@ -333,16 +339,12 @@ function acceptSuggestion(
         throw new InvalidRequestError('choice', `${choice} is not offered for this activity`);
       }
       const op = choice === 'shorten' ? 'shortenForActivity' : 'easeForActivity';
-      // The activity's type is runs data
-      const label =
-        ctx.grants.runs === 'none'
-          ? `${choice === 'shorten' ? 'Shorten' : 'Ease'} after your activity`
-          : undefined;
       return previewChange(
         ctx,
         plan,
         { op, args: { suggestion } },
-        label === undefined ? {} : { label },
+        // The activity's type is runs data
+        ctx.grants.runs === 'none' ? {} : { activityType: activity.type },
       );
     }
     case 'missed':
@@ -355,7 +357,7 @@ function acceptSuggestion(
         ctx,
         plan,
         { op: 'recalibrate', args: { result: pace.result } },
-        { label: PACE_LABEL },
+        { note: { kind: 'pacesFromTraining' } },
       );
     }
   }
@@ -366,22 +368,25 @@ function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResu
   // A retried apply whose first answer was lost
   const saved = ctx.previews.has(id) ? undefined : ctx.alreadyApplied?.(id);
   if (saved) {
-    const { label } = saved;
-    return label === undefined
-      ? { text: 'Already applied.' }
-      : { text: `Already applied: ${label}.`, data: { label } };
+    if (saved.note === undefined) return { text: 'Already applied.' };
+    const note = sharedNote(saved.note, ctx.grants);
+    const label = changeLabel(note, contextOf(ctx.data));
+    return { text: `Already applied: ${label}.`, data: { label, note } };
   }
   const preview = ctx.previews.take(id, ctx.data.doc.chain, ctx.now);
   const denied = deniedCategory(preview.categories, ctx.grants);
   if (denied) return notAllowed(denied);
-  const { label, operation } = preview;
+  const { note, operation } = preview;
+  // Worded again, as the day can have changed since the preview
+  const label = note === undefined ? preview.label : changeLabel(note, contextOf(ctx.data));
+  const named = { label, ...(note !== undefined && { note }) };
   // An activity suggestion holds how hard the activity was, which is runs data
   const hidden =
     ctx.grants.runs === 'none' &&
     (operation.op === 'shortenForActivity' || operation.op === 'easeForActivity');
   return {
-    text: ctx.apply(preview),
-    data: hidden ? { label } : { label, operation },
+    text: ctx.apply({ ...preview, label }),
+    data: hidden ? named : { ...named, operation },
   };
 }
 
@@ -418,7 +423,11 @@ const change = (
   {
     alsoFor,
     typed,
-  }: { alsoFor?: Category; typed?: (args: Record<string, unknown>) => number } = {},
+  }: {
+    alsoFor?: Category;
+    // The temperature or elevation as the runner gave it
+    typed?: (args: Record<string, unknown>) => number;
+  } = {},
 ): Tool => ({
   name,
   title,
@@ -432,7 +441,7 @@ const change = (
   run: withPlan((ctx, args, plan) =>
     previewChange(ctx, plan, body(ctx, args, plan), {
       ...(alsoFor && { own: [] }),
-      ...(typed && { typed: typed(args) }),
+      ...(typed && { value: typed(args) }),
     }),
   ),
 });
@@ -596,6 +605,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
     ({ data }, args) => {
       const unit = unitOf(data);
       const distanceM = Math.round((args.distance as number) * metresPer(unit));
+      const name = tuneUpName(args.name);
       const goalTimeS = timeArg(args.goalTime, 'goalTime');
       return {
         op: 'addTuneUp',
@@ -603,7 +613,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
           race: {
             date: date(args.date, 'date'),
             distanceM,
-            name: tuneUpName(args.name, distanceM, unit),
+            ...(name !== undefined && { name }),
             ...(goalTimeS !== undefined && { goalTimeS }),
           },
         },

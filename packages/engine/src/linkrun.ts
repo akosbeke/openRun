@@ -3,12 +3,13 @@ import { mondayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { countsForPaceCheck, logFor, logSession, pruneLog, runById, unlinkRun } from './log.js';
 import { isoDate } from './operations.js';
+import type { Problem } from './problem.js';
 import { matchRecording } from './recording.js';
 import { logDay, onRunDay } from './runimport.js';
 import type { IsoDate, Plan, RunLink, RunSession, RunSummary, TreadmillEntry } from './types.js';
 
-function fail(field: string, message: string): never {
-  throw new InvalidRequestError(field, message);
+function fail(field: string, message: string, problem?: Problem): never {
+  throw new InvalidRequestError(field, message, problem);
 }
 
 const sameWeek = (a: IsoDate, b: IsoDate): boolean => mondayOf(a) === mondayOf(b);
@@ -67,18 +68,24 @@ export function linkRun(
 ): RunLink {
   isoDate(today, 'today');
   const session = runById(plan, sessionId);
-  if (!session) fail('sessionId', 'is not a run of the plan');
-  if (!takesRun(plan, sessionId)) fail('sessionId', 'is skipped or already has a recorded run');
-  if (isLinked(plan, run.id)) fail('run.id', 'is already linked to a session');
-  if (!sameWeek(isoDate(run.date, 'run.date'), session.date))
-    fail('run.date', 'must be in the same week as the session');
+  if (!session) fail('sessionId', 'is not a run of the plan', { code: 'link-not-a-run' });
+  if (!takesRun(plan, sessionId))
+    fail('sessionId', 'is skipped or already has a recorded run', { code: 'link-session-taken' });
+  if (isLinked(plan, run.id))
+    fail('run.id', 'is already linked to a session', { code: 'link-run-taken' });
+  if (!sameWeek(isoDate(run.date, 'run.date', 'run'), session.date))
+    fail('run.date', 'must be in the same week as the session', { code: 'link-other-week' });
 
   const log = logFor(plan, sessionId);
   const asksSpeeds = !log && needsSpeeds(session, run);
   if (asksSpeeds && !treadmill)
-    fail('treadmill', 'is required for a treadmill run with paced reps');
+    fail('treadmill', 'is required for a treadmill run with paced reps', {
+      code: 'link-speeds-missing',
+    });
   if (!asksSpeeds && treadmill)
-    fail('treadmill', 'is only for an open session with paced reps run on a treadmill');
+    fail('treadmill', 'is only for an open session with paced reps run on a treadmill', {
+      code: 'link-speeds-not-asked',
+    });
 
   if (log) {
     const attached = { ...log, runId: run.id, runAttached: true } as const;

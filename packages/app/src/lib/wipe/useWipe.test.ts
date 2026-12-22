@@ -9,7 +9,7 @@ const run = vi.mocked(runWipe);
 
 const render = () => {
   const restart = vi.fn();
-  return { ...renderHook(() => useWipe(restart)), restart };
+  return { ...renderHook(() => useWipe({ restart })), restart };
 };
 
 beforeEach(() => run.mockReset().mockResolvedValue('deleted'));

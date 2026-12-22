@@ -300,9 +300,11 @@ const checkTuneUp: Check = (plan) => {
     if (session.date >= mainRace.session.date) {
       fail('tuneUp', week.index, `tune-up ${session.id} is not before the race`);
     }
-    const name = typeof session.name === 'string' ? session.name.trim() : '';
-    if (name.length < 1 || name.length > TUNE_UP_NAME_MAX_CHARS) {
-      fail('tuneUp', week.index, `tune-up ${session.id} has an invalid name`);
+    if (session.name !== undefined) {
+      const name = typeof session.name === 'string' ? session.name.trim() : '';
+      if (name.length < 1 || name.length > TUNE_UP_NAME_MAX_CHARS) {
+        fail('tuneUp', week.index, `tune-up ${session.id} has an invalid name`);
+      }
     }
     if (typeof session.goal !== 'boolean') {
       fail('tuneUp', week.index, `tune-up ${session.id} has no goal flag`);

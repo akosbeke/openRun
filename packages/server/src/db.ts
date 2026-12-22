@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 
 // Index = version - 1. Append only; never edit an entry that has shipped.
@@ -123,7 +125,10 @@ CREATE TABLE assistant_tokens (
 CREATE INDEX assistant_tokens_device ON assistant_tokens (device_id);
 CREATE INDEX assistant_tokens_expiry ON assistant_tokens (expires_at);
 `,
+  // The schema stays; from this version on the training is in the format of export version 5
+  '',
 ];
+const FIRST_READABLE_VERSION = 3;
 
 /** The database was migrated by a newer server, whose schema this one doesn't know. */
 export class DatabaseTooNewError extends Error {
@@ -135,10 +140,43 @@ export class DatabaseTooNewError extends Error {
   }
 }
 
+/** The database holds training of a test version, which nothing here can read. */
+export class OldTrainingDataError extends Error {
+  override name = 'OldTrainingDataError';
+  constructor(dataDir: string) {
+    super(
+      `The training data in ${dataDir} is from an earlier test version of openRun and can't be upgraded. Move the folder away and start with an empty one.`,
+    );
+  }
+}
+
+const userVersion = (db: DatabaseSync) =>
+  Number(db.prepare('PRAGMA user_version').get()?.['user_version']);
+
+/** Read-only, so a refused file and its write-ahead log keep every byte. */
+function refuseOldTraining(file: string): void {
+  if (!existsSync(file)) return;
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    if (userVersion(db) >= FIRST_READABLE_VERSION) return;
+    const tables = db
+      .prepare(
+        `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('documents', 'operations')`,
+      )
+      .all();
+    if (tables.some(({ name }) => db.prepare(`SELECT 1 FROM ${String(name)} LIMIT 1`).get())) {
+      throw new OldTrainingDataError(dirname(file));
+    }
+  } finally {
+    db.close();
+  }
+}
+
 export class Database {
   readonly #db: DatabaseSync;
 
   constructor(file: string, migrations: readonly string[] = MIGRATIONS) {
+    refuseOldTraining(file);
     this.#db = new DatabaseSync(file);
     try {
       this.#migrate(migrations);
@@ -152,9 +190,10 @@ export class Database {
     this.#db.exec(
       'PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;',
     );
-    const current = Number(this.#db.prepare('PRAGMA user_version').get()?.['user_version']);
+    const current = userVersion(this.#db);
     if (current > migrations.length) throw new DatabaseTooNewError(current, migrations.length);
-    // A 3b database has tables but version 0; its schema is entry 0, written with IF NOT EXISTS
+    // The first server left version 0 on a database with tables. They are those of the first
+    // migration, which creates only what is missing
     for (let version = current + 1; version <= migrations.length; version++) {
       this.transaction(() => {
         this.#db.exec(migrations[version - 1] as string);

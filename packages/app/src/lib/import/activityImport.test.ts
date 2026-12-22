@@ -24,7 +24,7 @@ describe('activityOf', () => {
   it('maps a native hike', () => {
     expect(activityOf(native, '2026-11-14')).toEqual({
       id: 'a1',
-      source: { bundleId: 'com.apple.health.test', app: expect.any(String) },
+      source: { bundleId: 'com.apple.health.test' },
       start: native.start,
       end: native.end,
       date: '2026-11-14',
@@ -69,7 +69,7 @@ describe('activityOf', () => {
     const long = 'x'.repeat(MAX_SOURCE_LENGTH + 50);
     const record = activityOf({ ...native, source: { bundleId: long, name: long } }, '2026-11-14');
     expect(record?.source.bundleId).toHaveLength(MAX_SOURCE_LENGTH);
-    expect(record?.source.app.length).toBeLessThanOrEqual(MAX_SOURCE_LENGTH);
+    expect(record?.source.app?.length).toBeLessThanOrEqual(MAX_SOURCE_LENGTH);
   });
 });
 

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { explain } from '@openrun/engine';
 import type { IsoDate, Plan, PlanDiff, Proposal, Session } from '@openrun/engine';
 import { weekOn } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import { tapHaptic } from '../lib/haptics';
 import { sessionBars, sessionRowText } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph } from './ActivityRow';
 import { Sheet } from './Sheet';
@@ -49,10 +49,11 @@ function Side({
   side: 'before' | 'after';
 }) {
   const unit = useUnit();
+  const text = useText();
   if (sessions.length === 0) {
     return <span className={`preview-side preview-${side} preview-name`}>Rest</span>;
   }
-  const texts = sessions.map((s) => sessionRowText(s, plan.request, unit));
+  const texts = sessions.map((s) => sessionRowText(s, unit, text));
   return (
     <span className={`preview-side preview-${side}`}>
       {sessions.map((s) =>
@@ -109,6 +110,7 @@ export const ChangePreview: FC<{
   recheck?: Recheck;
 }> = ({ proposal, label, outdated = false, onApply, onCancel, onChangeGoalTime, recheck }) => {
   const unit = useUnit();
+  const text = useText();
   const [expanded, setExpanded] = useState(false);
   const groups = groupByWeek(proposal);
   const shown = expanded ? groups : groups.slice(0, SHOWN_WEEKS);
@@ -154,7 +156,7 @@ export const ChangePreview: FC<{
         {proposal.warnings.length > 0 && (
           <div className="preview-warnings" role="group" aria-label="Warnings">
             {proposal.warnings.map((w, i) => (
-              <p key={i}>{explain(w, unit)}</p>
+              <p key={i}>{text.reason(w, unit)}</p>
             ))}
             {onChangeGoalTime &&
               proposal.warnings.some((w) => w.code === 'REALIGN_LATE' && w.params.goal) && (

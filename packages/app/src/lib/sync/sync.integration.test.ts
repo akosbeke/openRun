@@ -26,7 +26,7 @@ import type { TrackStore } from '../trackStore';
 import { createTrainingStore, loadTrainingDocument } from '../trainingStore';
 import type { RunsOperation, TrainingStore } from '../trainingStore';
 import { createClient } from './client';
-import { connect, finishChoice } from './connect';
+import { connect, finishChoice, resumeChoice } from './connect';
 import type { ConnectDeps, ConnectResult } from './connect';
 import { createSync } from './controller';
 import type { Sync, SyncDeps } from './controller';
@@ -69,7 +69,7 @@ const goalTime = (goalTimeS: number): Operation =>
   make({
     op: 'setGoalTime',
     args: { goalTimeS },
-    entry: { id: `goal-${goalTimeS}`, label: 'Goal time' },
+    entry: { id: `goal-${goalTimeS}`, note: { kind: 'goalTime', timeS: goalTimeS } },
   });
 const unit = (u: 'km' | 'mi'): Operation => make({ op: 'setUnit', args: { unit: u } });
 const track: TrackPoint[] = [
@@ -79,7 +79,7 @@ const track: TrackPoint[] = [
 ];
 const runRecord = (id: string): RunRecord => ({
   id,
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-15T09:00:00.000Z',
   end: '2026-12-15T09:02:10.000Z',
   date: '2026-12-15' as IsoDate,
@@ -98,6 +98,10 @@ type Phone = {
   tracks: TrackStore;
   key: string | undefined;
   offline: boolean;
+  // What /health says of the server when it is not this build
+  oldServer?: string | undefined;
+  // The requests to the API, by method and path
+  requests: string[];
   // Answers to sent changes the server handled that are lost on the way back
   lose: number;
   store: TrainingStore;
@@ -120,7 +124,7 @@ afterEach(async () => {
 });
 
 const clientOf = (
-  phone: Pick<Phone, 'offline'> & Partial<Pick<Phone, 'lose'>>,
+  phone: Pick<Phone, 'offline'> & Partial<Pick<Phone, 'lose' | 'oldServer' | 'requests'>>,
   key: () => string | undefined,
 ) =>
   createClient({
@@ -128,6 +132,11 @@ const clientOf = (
     key: async () => key(),
     async fetch(input, init) {
       if (phone.offline) throw new TypeError('offline');
+      const { pathname } = new URL(String(input));
+      if (pathname === '/health' && phone.oldServer !== undefined) {
+        return new Response(JSON.stringify({ app: 'openrun', server: phone.oldServer }));
+      }
+      if (pathname !== '/health') phone.requests?.push(`${init?.method} ${pathname}`);
       const response = await fetch(input, init);
       const sent = init?.method === 'POST' && String(input).endsWith('/api/operations');
       if (sent && phone.lose !== undefined && phone.lose > 0) {
@@ -158,6 +167,7 @@ async function newPhone(
     tracks: webTrackStore({ ...storage, keys: () => [...entries.keys()] }),
     key: undefined,
     offline: false,
+    requests: [],
     lose: 0,
     sync: undefined,
     restarts: 0,
@@ -247,7 +257,7 @@ const connectDeps = (phone: Phone): ConnectDeps => ({
     },
   },
   store: { doc: () => phone.store.doc() },
-  storage: phone.storage,
+  storage: { ...phone.storage, loaded: () => true },
   tracks: phone.tracks,
   now: () => at,
   newId: () => crypto.randomUUID(),
@@ -329,6 +339,50 @@ describe('sync against the real server', () => {
   beforeEach(() => {
     exports.phone = 0;
     exports.server = 0;
+  });
+
+  it('connects to no server that is too old, and sends it no training', async () => {
+    const phone = await newPhone(example, exampleTracks);
+    phone.oldServer = '0.1.0';
+    const before = new Map(phone.entries);
+    expect(await connect(server.url, connectDeps(phone))).toEqual({
+      kind: 'failed',
+      message: 'Update your openRun server, then connect again.',
+    });
+    expect(phone.requests).toEqual(['POST /api/token']);
+    expect(phone.entries).toEqual(before);
+
+    phone.oldServer = undefined;
+    await connectPhone(phone);
+    await expectSame(phone);
+  });
+
+  it('a connected phone keeps its changes until a server that is too old is updated', async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    launch(phone);
+    phone.oldServer = '0.1.0';
+    phone.requests.length = 0;
+    await phone.sync?.syncNow();
+    await change(phone, goalTime(3000));
+    await phone.sync?.syncNow();
+    expect(phone.sync?.status()).toEqual({ kind: 'updateServer', count: 1 });
+    expect(phone.requests).toEqual([]);
+
+    phone.oldServer = undefined;
+    await phone.sync?.syncNow();
+    expect(phone.sync?.status()).toMatchObject({ kind: 'upToDate' });
+    await expectSame(phone);
+  });
+
+  it('a choice while connected replaces nothing on a server that is too old', async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    const connection = phone.sync.connection();
+    if (connection === undefined) throw new Error('not connected');
+    await resumeChoice(connection, connectDeps(phone));
+    phone.oldServer = '0.1.0';
+    phone.requests.length = 0;
+    expect(await finishChoice('phone', connectDeps(phone))).toMatchObject({ kind: 'failed' });
+    expect(phone.requests).toEqual([]);
   });
 
   it("an empty account takes the phone's training", async () => {
@@ -477,7 +531,11 @@ describe('sync against the real server', () => {
 
     await change(phone, goalTime(1400));
     await phone.sync.syncNow();
-    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 0 });
+    expect(phone.sync.status()).toEqual({
+      kind: 'recheck',
+      change: { note: { kind: 'goalTime', timeS: 1400 } },
+      behind: 0,
+    });
 
     await phone.sync.applyRecheck();
 
@@ -513,7 +571,11 @@ describe('sync against the real server', () => {
     const { phone, other } = await behind();
     await change(phone, goalTime(1400));
     await phone.sync.syncNow();
-    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 0 });
+    expect(phone.sync.status()).toEqual({
+      kind: 'recheck',
+      change: { note: { kind: 'goalTime', timeS: 1400 } },
+      behind: 0,
+    });
 
     await change(other, goalTime(1300));
     await other.sync.syncNow();
@@ -521,7 +583,11 @@ describe('sync against the real server', () => {
 
     await phone.sync.applyRecheck();
 
-    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 0 });
+    expect(phone.sync.status()).toEqual({
+      kind: 'recheck',
+      change: { note: { kind: 'goalTime', timeS: 1400 } },
+      behind: 0,
+    });
     expect((await serverDoc(phone.key)).version).toBe(version);
     const found = phone.sync.recheck();
     expect(fingerprint(found?.before ?? example)).toBe(fingerprint(other.store.doc()));
@@ -534,7 +600,11 @@ describe('sync against the real server', () => {
     await change(phone, goalTime(1400));
     await change(phone, unit('km'));
     await phone.sync.syncNow();
-    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 1 });
+    expect(phone.sync.status()).toEqual({
+      kind: 'recheck',
+      change: { note: { kind: 'goalTime', timeS: 1400 } },
+      behind: 1,
+    });
 
     await phone.sync.dropRecheck();
 

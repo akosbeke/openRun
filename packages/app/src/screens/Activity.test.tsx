@@ -94,7 +94,7 @@ describe('Activity', () => {
     show({ runs: [tempo, easy] });
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    expect(within(rows[0] ?? document.body).getByText('Tempo 2-1-1')).toBeTruthy();
+    expect(within(rows[0] ?? document.body).getByText('Split tempo')).toBeTruthy();
     expect(within(rows[1] ?? document.body).getByText('Run')).toBeTruthy();
     expect(list().getAllByRole('link')).toHaveLength(2);
   });
@@ -102,7 +102,7 @@ describe('Activity', () => {
   it('lists runs and activities together, newest first', () => {
     const hike: ActivityRecord = {
       id: 'hike-1',
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: '2026-12-09T10:00:00.000Z',
       end: '2026-12-09T13:00:00.000Z',
       date: '2026-12-09',
@@ -125,7 +125,7 @@ describe('Activity', () => {
     const names = within(section('Recent'))
       .getAllByRole('listitem')
       .map((r) => r.querySelector('.past-run-name')?.textContent);
-    expect(names).toEqual(['Yoga', 'Tempo 2-1-1', 'Hike', 'Run']);
+    expect(names).toEqual(['Yoga', 'Split tempo', 'Hike', 'Run']);
     expect(list().getAllByRole('link')).toHaveLength(2);
     expect(screen.getByText('13.0 km in December')).toBeTruthy();
   });
@@ -156,7 +156,7 @@ describe('Activity', () => {
       activities: [
         {
           id: 'walk-1',
-          source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+          source: { bundleId: 'com.apple.health.test' },
           start: '2026-12-12T18:00:00.000Z',
           end: '2026-12-12T18:30:00.000Z',
           date: '2026-12-12',
@@ -322,7 +322,7 @@ describe('Activity', () => {
     show({
       runs: [
         copy('strava', { bundleId: 'com.strava.run', app: 'Strava' }, 10100, 2900),
-        copy('apple', { bundleId: 'com.apple.health.test', app: 'Workout' }, 10000, 3000),
+        copy('apple', { bundleId: 'com.apple.health.test' }, 10000, 3000),
       ],
     });
     expect(within(section('All time')).getByText('Runs').nextElementSibling?.textContent).toBe('1');

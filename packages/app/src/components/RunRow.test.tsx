@@ -35,7 +35,7 @@ describe('RunRow', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(link.getAttribute('href')).toBe('#/run/run-2026-12-10-tempo?date=2026-12-13');
     expect(within(link).getByRole('img', { name: 'Effort shape: easy, threshold' })).toBeTruthy();
-    expect(screen.getByText(planned.planned?.sessionName ?? '')).toBeTruthy();
+    expect(screen.getByText('Split tempo')).toBeTruthy();
     expect(screen.getByText('Thu 10 Dec')).toBeTruthy();
     expect(screen.getByText('5.00 km')).toBeTruthy();
     expect(screen.getByText('27:30 · 5:30 /km')).toBeTruthy();
@@ -54,7 +54,7 @@ describe('RunRow', () => {
     show(noShape);
     expect(document.querySelector('.block-shape')).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
-    expect(screen.getByText('Tempo 2-1-1')).toBeTruthy();
+    expect(screen.getByText('Split tempo')).toBeTruthy();
   });
 
   it('names the app of a run from another app', () => {

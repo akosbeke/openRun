@@ -1,5 +1,4 @@
 import { benchmarkRequest } from './fixtures/requests.js';
-import { explain } from './explain.js';
 import { raceForecast } from './forecast.js';
 import { generatePlan } from './generate.js';
 import { FORECAST_GAIN } from './tables.js';
@@ -102,12 +101,6 @@ describe('race forecast', () => {
     });
     const days = (Date.parse(req.race.date) - Date.parse('2026-09-27')) / 86_400_000;
     expect(weeksOf(race)).toBe(Math.round(days / 7));
-  });
-
-  it('explains the forecast on the race session', () => {
-    const race = raceOf(bench());
-    const reason = forecastReason(race);
-    expect(explain(reason, 'km')).toContain(`${reason.params.weeks} weeks`);
   });
 });
 

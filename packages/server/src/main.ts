@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createApp } from './app.js';
 import { ConfigError, loadConfig } from './config.js';
-import { openDatabase } from './db.js';
+import { OldTrainingDataError, openDatabase } from './db.js';
 import { setupLink } from './invites.js';
 
 function main(): void {
@@ -29,7 +29,8 @@ function main(): void {
 try {
   main();
 } catch (e) {
-  if (!(e instanceof ConfigError)) throw e;
-  console.error(`Configuration error: ${e.message}`);
+  if (e instanceof ConfigError) console.error(`Configuration error: ${e.message}`);
+  else if (e instanceof OldTrainingDataError) console.error(e.message);
+  else throw e;
   process.exitCode = 1;
 }

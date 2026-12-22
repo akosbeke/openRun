@@ -1,6 +1,6 @@
 import { ACTIVITY_TYPES } from './activityrecord.js';
 import { mondayOf, weekdayOf, windowEnd } from './dates.js';
-import { EngineError, InvalidRequestError } from './errors.js';
+import { EngineFaultError, InvalidRequestError } from './errors.js';
 import {
   ALTITUDE_MAX_DAYS,
   ALTITUDE_MAX_M,
@@ -86,6 +86,7 @@ export function checkRunDays(days: unknown, kind: PlanKind, field: string): RunD
     throw new InvalidRequestError(
       `${field}.runsPerWeek`,
       `must be at least ${MIN_RACE_RUNS_PER_WEEK} for a race plan`,
+      { code: 'race-min-runs', params: { min: MIN_RACE_RUNS_PER_WEEK } },
     );
   }
   return checked;
@@ -155,7 +156,11 @@ export function checkRecords(plan: Plan): void {
       date(record.date, `${path}.date`);
       int(record.celsius, `${path}.celsius`, HEAT_MIN_C, HEAT_MAX_C);
       const day = record.date as IsoDate;
-      if (hotDays.has(day)) throw new InvalidRequestError(path, `is a second hot day on ${day}`);
+      if (hotDays.has(day))
+        throw new InvalidRequestError(path, `is a second hot day on ${day}`, {
+          code: 'second-hot-day',
+          params: { date: day },
+        });
       hotDays.add(day);
     } else if (kind === 'altitude') {
       const window = object(record.window, `${path}.window`, ['start', 'days']);
@@ -165,7 +170,9 @@ export function checkRecords(plan: Plan): void {
       const start = window.start as IsoDate;
       const end = windowEnd({ start, days: window.days as number });
       if (stays.some((s) => s.start <= end && start <= s.end)) {
-        throw new InvalidRequestError(path, 'overlaps another altitude stay');
+        throw new InvalidRequestError(path, 'overlaps another altitude stay', {
+          code: 'altitude-overlap',
+        });
       }
       stays.push({ start, end });
     } else if (kind === 'activity') {
@@ -175,7 +182,7 @@ export function checkRecords(plan: Plan): void {
       if (record.effort !== undefined) int(record.effort, `${path}.effort`, 1, 5);
     } else {
       const unknown: never = kind;
-      throw new EngineError(`Unchecked record kind ${String(unknown)}`);
+      throw new EngineFaultError('unchecked-record', `Unchecked record kind ${String(unknown)}`);
     }
   });
 }

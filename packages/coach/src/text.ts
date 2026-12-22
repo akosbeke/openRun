@@ -1,10 +1,11 @@
 import { distanceMetres, metresPer } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, Session } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Session } from '@openrun/engine';
+import { textFor } from '@openrun/text';
+
+export const text = textFor('en');
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const kmPer = (unit: DistanceUnit) => metresPer(unit) / 1000;
@@ -32,9 +33,6 @@ export const NO_MAX_HR =
 
 export const todayText = (iso: IsoDate): string =>
   `Today is ${dateText(iso, 'day')} ${iso.slice(0, 4)}.`;
-
-export const dayNameText = (iso: IsoDate): string =>
-  DAY_NAMES[new Date(`${iso}T00:00:00Z`).getUTCDay()] as string;
 
 export function dateRangeText(start: IsoDate, end: IsoDate): string {
   if (start === end) return dateText(start, 'short');
@@ -90,59 +88,6 @@ const raceDistanceText = (metres: number, unit: DistanceUnit): string =>
 export const raceDistanceLabel = (metres: number, unit: DistanceUnit): string =>
   standardRaceName(metres, unit) ?? distanceLabel(metres, unit);
 
-const ACTIVITY_NAMES: Record<string, string> = {
-  walk: 'Walk',
-  hike: 'Hike',
-  cycle: 'Ride',
-  swim: 'Swim',
-  row: 'Row',
-  elliptical: 'Elliptical',
-  stairs: 'Stairs',
-  crossCountrySki: 'Cross-country ski',
-  downhillSki: 'Downhill ski',
-  snowboard: 'Snowboard',
-  strength: 'Strength',
-  hiit: 'HIIT',
-  yoga: 'Yoga',
-  pilates: 'Pilates',
-  dance: 'Dance',
-  climbing: 'Climbing',
-  paddle: 'Paddling',
-  teamSport: 'Team sport',
-  racketSport: 'Racket sport',
-  other: 'Workout',
-};
-
-export const activityText = (type: string): string => ACTIVITY_NAMES[type] ?? 'Workout';
-
-// The activity in a sentence: "Ease after your ride"
-const ACTIVITY_NOUNS: Record<string, string> = {
-  walk: 'walk',
-  hike: 'hike',
-  cycle: 'ride',
-  swim: 'swim',
-  row: 'row',
-  elliptical: 'elliptical session',
-  stairs: 'stair climb',
-  crossCountrySki: 'cross-country ski',
-  downhillSki: 'ski day',
-  snowboard: 'snowboard day',
-  strength: 'strength session',
-  hiit: 'HIIT session',
-  yoga: 'yoga session',
-  pilates: 'pilates session',
-  dance: 'dance session',
-  climbing: 'climbing session',
-  paddle: 'paddle',
-  teamSport: 'team sport game',
-  racketSport: 'racket sport game',
-  other: 'activity',
-};
-
-export const activityNoun = (type: string): string => ACTIVITY_NOUNS[type] ?? 'activity';
-
-export const groupedText = (n: number): string => n.toLocaleString('en-US');
-
 // A length of time as the app labels a change: "40 min", "1 h 30 min"
 export function durationText(seconds: number): string {
   const totalMinutes = Math.round(seconds / 60);
@@ -158,36 +103,31 @@ export function hoursMinutesText(minutes: number): string {
   return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
 }
 
-// An unnamed race of another length is named by its distance, as the plan header names it;
-// a race the runner named carries their text
-function raceName(s: { name: string }, plan: Plan, unit: DistanceUnit): string {
-  const { request } = plan;
-  if (request.kind !== 'race') return s.name;
-  if (request.race.name) return runnerText(s.name);
-  if (typeof request.race.distance !== 'string') {
-    return `${raceDistanceText(distanceMetres(request.race.distance), unit)} race`;
-  }
-  return s.name;
-}
+// A name the runner typed is quoted as data; every other name is openRun's own
+export const quotedName = <T extends { readonly name?: string }>(named: T): T =>
+  named.name === undefined ? named : { ...named, name: runnerText(named.name) };
+
+const sessionText = (s: Session, unit: DistanceUnit): string =>
+  text.sessionName(s.kind === 'race' || s.kind === 'tuneUp' ? quotedName(s) : s, unit);
 
 // One planned session as a line: "Sat 21 Dec: Intervals 6 × 800 m · 9.0 km"
-export function sessionLine(s: Session, plan: Plan, unit: DistanceUnit): string {
-  const day = dateText(s.date, 'day');
+export function sessionLine(s: Session, unit: DistanceUnit): string {
+  const head = `${dateText(s.date, 'day')}: ${sessionText(s, unit)}`;
   switch (s.kind) {
     case 'run': {
       const size =
         s.estimatedDistanceM !== undefined
           ? distanceText(s.estimatedDistanceM, unit)
           : hoursMinutesText(Math.round(s.estimatedDurationS / 60));
-      return `${day}: ${s.name} · ${size}`;
+      return `${head} · ${size}`;
     }
     case 'race':
-      return `${day}: ${raceName(s, plan, unit)} · ${raceDistanceText(s.distanceM, unit)}`;
+      return `${head} · ${raceDistanceText(s.distanceM, unit)}`;
     case 'tuneUp':
-      return `${day}: ${runnerText(s.name)} · ${raceDistanceText(s.distanceM, unit)} · ${s.goal ? 'goal' : 'predicted'} ${timeText(s.targetTimeS)}`;
+      return `${head} · ${raceDistanceText(s.distanceM, unit)} · ${s.goal ? 'goal' : 'predicted'} ${timeText(s.targetTimeS)}`;
     case 'strength':
-      return `${day}: Strength · ${s.minutes} min · ${s.type} body, ${s.intensity}`;
+      return `${head} · ${s.minutes} min · ${s.type} body, ${s.intensity}`;
     case 'activity':
-      return `${day}: ${activityText(s.type)} · ${hoursMinutesText(s.minutes)}`;
+      return `${head} · ${hoursMinutesText(s.minutes)}`;
   }
 }

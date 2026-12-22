@@ -7,7 +7,7 @@ import type { Paced } from './PaceChart';
 const session: Paced = {
   sessionId: '2026-12-10-run-1',
   date: '2026-12-10',
-  name: 'Tempo',
+  nameId: 'tempo-continuous',
   kind: 'speed',
   effort: 6,
   reps: { fastestKph: 12, slowestKph: 11.6, bands: [{ minKph: 11.4, maxKph: 12.1 }] },

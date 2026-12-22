@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto';
-import { ENGINE_VERSION, EngineError } from '@openrun/engine';
+import { ENGINE_VERSION, EngineError, problemOf } from '@openrun/engine';
 import {
   InvalidDocumentError,
   InvalidOperationError,
-  LinedStartError,
   MissingUnitError,
   NoGoalRaceError,
   NoPlanError,
   applyOperation,
   checkDocument,
+  describeError,
   checkTracks,
   emptyDocument,
   fingerprint,
@@ -45,8 +45,8 @@ import {
 } from './http.js';
 import { accountToday, parseWaiting, validTimeZone } from './today.js';
 
-export const SERVER_VERSION = '0.1.0';
-export const MIN_CLIENT_VERSION = '0.1.0';
+export const SERVER_VERSION = '0.2.0';
+export const MIN_CLIENT_VERSION = '0.2.0';
 
 const PAGE_OPERATIONS = 500;
 const PAGE_BYTES = 4 * 1024 * 1024;
@@ -139,7 +139,6 @@ function canonical(v: unknown): string {
 const isRefusal = (e: unknown): e is Error =>
   e instanceof EngineError ||
   e instanceof NoPlanError ||
-  e instanceof LinedStartError ||
   e instanceof NoGoalRaceError ||
   e instanceof MissingUnitError;
 
@@ -280,8 +279,12 @@ function sendReply(req: Request, result: SendResult): Reply {
         req.error = errorName(error);
         return json(422, { status: 'refused', error: { name: error.name } });
       }
-      req.error = error.name;
-      return json(422, { status: 'refused', error: { name: error.name, message: error.message } });
+      req.error = `${error.name}: ${describeError(error)}`;
+      const problem = error instanceof EngineError ? { problem: problemOf(error) } : {};
+      return json(422, {
+        status: 'refused',
+        error: { name: error.name, message: error.message, ...problem },
+      });
     }
   }
 }

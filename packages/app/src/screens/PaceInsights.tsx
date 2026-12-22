@@ -11,6 +11,7 @@ import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { formatDate } from '../lib/format';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 
 type Kind = PaceSession['kind'];
 
@@ -33,6 +34,7 @@ const NOT_COUNTED: Record<NonNullable<PaceSession['conditions']>, string> = {
 
 function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
   const paced = sessions.filter(hasPaceData);
+  const text = useText();
   const unpaced = sessions.filter((s) => !hasPaceData(s));
   const conditioned = sessions.filter(
     (s): s is PaceSession & { conditions: NonNullable<PaceSession['conditions']> } =>
@@ -56,7 +58,10 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
         <ul className="rows">
           {unpaced.map((s) => (
             <li key={s.sessionId}>
-              <Row title={s.name} sub={`${formatDate(s.date, 'short')} · no rep paces recorded`} />
+              <Row
+                title={text.runName(s.nameId)}
+                sub={`${formatDate(s.date, 'short')} · no rep paces recorded`}
+              />
             </li>
           ))}
         </ul>

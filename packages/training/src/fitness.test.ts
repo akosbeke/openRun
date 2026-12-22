@@ -20,7 +20,7 @@ let ids = 0;
 const nextId = () => `id-${++ids}`;
 const benchmark = fixturePlans.benchmark;
 const marathon = fixturePlans.marathon315;
-const label = 'Update race time: 10 km in 52:01';
+const note = { kind: 'raceTime', distanceM: 10000, timeS: 3121 } as const;
 
 const vdotOf = (plan: Plan) => {
   if (plan.profile.vdot === undefined) throw new Error('expected a VDOT');
@@ -31,12 +31,12 @@ const planCause = (plan: Plan) => ({ kind: 'plan' as const, planKind: plan.reque
 
 const seedOf = (plan: Plan) => fitnessAfter([], plan, planCause(plan), today);
 
-const recalibrated = (state: ChainState, timeS: number, name: string, at = AT): ChainState => {
+const recalibrated = (state: ChainState, timeS: number, at = AT): ChainState => {
   const result: RaceResult = { distanceM: 10000, timeS, date: today };
   const proposal = recalibrate(state.current.plan, result, today);
   return {
     ...state,
-    current: applyProposal(state.current, proposal, { id: nextId(), label: name }, at),
+    current: applyProposal(state.current, proposal, { id: nextId(), note: { ...note, timeS } }, at),
   };
 };
 
@@ -44,7 +44,7 @@ const recalibrated = (state: ChainState, timeS: number, name: string, at = AT): 
 const changeCause = (state: ChainState) => {
   const head = state.current.history[0];
   if (head === undefined) throw new Error('expected a change');
-  return { kind: 'change' as const, label: head.label, changeId: head.id };
+  return { kind: 'change' as const, note: head.note, changeId: head.id };
 };
 
 // The log after the newest change of a chain
@@ -55,13 +55,13 @@ describe('fitnessAfter', () => {
   it('adds an entry when an applied change moves the VDOT', () => {
     const before = newChainState(benchmark, nextId());
     const log = seedOf(benchmark);
-    const after = recalibrated(before, 3121, label);
+    const after = recalibrated(before, 3121);
     const next = withChange(log, after);
     expect(next).toHaveLength(2);
     expect(next[1]).toMatchObject({
       date: today,
       vdot: vdotOf(after.current.plan),
-      cause: { kind: 'change', label, changeId: after.current.history[0]?.id },
+      cause: { kind: 'change', note, changeId: after.current.history[0]?.id },
     });
   });
 
@@ -80,7 +80,12 @@ describe('fitnessAfter', () => {
     const proposal = moveSession(benchmark, run.id, free);
     const moved = {
       ...before,
-      current: applyProposal(before.current, proposal, { id: nextId(), label: 'Move' }, AT),
+      current: applyProposal(
+        before.current,
+        proposal,
+        { id: nextId(), note: { kind: 'easeBackIn' } },
+        AT,
+      ),
     };
     expect(moved.current.history).toHaveLength(1);
     expect(withChange(log, moved)).toEqual(log);
@@ -93,7 +98,7 @@ describe('fitnessAfter', () => {
 
   it('removes the entry when its change is undone', () => {
     const before = newChainState(benchmark, nextId());
-    const changed = recalibrated(before, 3121, label);
+    const changed = recalibrated(before, 3121);
     const log = withChange(seedOf(benchmark), changed);
     const id = changed.current.history[0]?.id ?? '';
     const undone = undoTo(changed.current, id, []);
@@ -104,8 +109,8 @@ describe('fitnessAfter', () => {
 
   it('removes every entry of the changes one undo drops', () => {
     const start = newChainState(benchmark, nextId());
-    const a = recalibrated(start, 3121, 'A', '2026-12-11T12:00:00.000Z');
-    const b = recalibrated(a, 3000, 'B', '2026-12-11T13:00:00.000Z');
+    const a = recalibrated(start, 3121, '2026-12-11T12:00:00.000Z');
+    const b = recalibrated(a, 3000, '2026-12-11T13:00:00.000Z');
     const withB = withChange(withChange(seedOf(benchmark), a), b);
     expect(withB).toHaveLength(3);
     const idA = a.current.history[0]?.id ?? '';
@@ -165,7 +170,7 @@ describe('fitnessAfter', () => {
       ...seed,
       vdot: 30 + (i % 2),
     }));
-    const after = recalibrated(before, 3121, label);
+    const after = recalibrated(before, 3121);
     const next = withChange(full, after);
     expect(next).toHaveLength(MAX_FITNESS_ENTRIES);
     expect(next.at(-1)?.vdot).toBe(vdotOf(after.current.plan));
@@ -179,7 +184,7 @@ describe('fitnessAfter', () => {
     const [seed] = seedOf(benchmark);
     if (seed === undefined) throw new Error('expected a seed');
     const log = [{ ...seed, date: future }];
-    const after = recalibrated(before, 3121, label);
+    const after = recalibrated(before, 3121);
     const next = withChange(log, after);
     expect(next.at(-1)?.date).toBe(future);
     expect(checkFitnessLog(JSON.parse(JSON.stringify(next)))).toHaveLength(2);

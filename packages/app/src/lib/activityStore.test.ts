@@ -17,7 +17,7 @@ const memoryStorage = (entries: Record<string, string> = {}) => {
 
 const hike = (id: string, end: string, over: Partial<ActivityRecord> = {}): ActivityRecord => ({
   id,
-  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  source: { bundleId: 'com.apple.health.test' },
   start: '2026-11-14T08:00:00.000Z',
   end,
   date: '2026-11-14',

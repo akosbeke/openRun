@@ -1,6 +1,6 @@
 {
   "id": "run-2026-12-10-tempo",
-  "source": { "bundleId": "com.apple.health.test", "app": "Workout" },
+  "source": { "bundleId": "com.apple.health.test" },
   "start": "2026-12-10T07:00:00.000Z",
   "end": "2026-12-10T07:28:30.000Z",
   "date": "2026-12-10",
@@ -10,7 +10,7 @@
   "elapsedS": 1710,
   "effort": 6,
   "planned": {
-    "sessionName": "Tempo 2-1-1",
+    "nameId": "tempo-split",
     "where": "outdoors",
     "reps": [
       {

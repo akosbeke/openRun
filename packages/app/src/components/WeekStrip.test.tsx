@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { logSession } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
@@ -7,6 +8,8 @@ import { barHeight, dayLabel, sessionSeconds } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { fixturePlans, withActivity } from '../test/plans';
 import { WeekStrip } from './WeekStrip';
+
+const text = textFor('en');
 
 const plan = fixturePlans.benchmark;
 const sessions = plan.weeks.flatMap((w) => w.sessions);
@@ -51,7 +54,7 @@ const days = () =>
   within(screen.getByRole('group', { name: 'Week' })).getAllByRole<HTMLButtonElement>('button');
 
 const day = (date: IsoDate, ctx: DayContext) =>
-  screen.getByRole('button', { name: dayLabel(date, sessionsOn(ctx.plan, date), ctx, 'km') });
+  screen.getByRole('button', { name: dayLabel(date, sessionsOn(ctx.plan, date), ctx, 'km', text) });
 
 const bars = (button: HTMLElement) => [...button.querySelectorAll('.week-bar')];
 const hasCheck = (bar: Element | undefined) => bar?.querySelector('svg') != null;
@@ -63,7 +66,7 @@ describe('WeekStrip', () => {
     expect(days().map((d) => d.getAttribute('aria-label'))).toEqual(
       Array.from({ length: 7 }, (_, i) => {
         const date = addDays(MONDAY, i);
-        return dayLabel(date, sessionsOn(plan, date), ctx, 'km');
+        return dayLabel(date, sessionsOn(plan, date), ctx, 'km', text);
       }),
     );
   });
@@ -152,7 +155,7 @@ describe('WeekStrip', () => {
     );
     const logged = {
       id: 'h',
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: `${HIKE_DAY}T08:00:00.000Z`,
       end: `${HIKE_DAY}T11:00:00.000Z`,
       date: HIKE_DAY,

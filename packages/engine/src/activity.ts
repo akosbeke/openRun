@@ -1,6 +1,7 @@
 import { bestEfforts } from './bests.js';
 import { isInstant } from './dates.js';
 import { InvalidRequestError } from './errors.js';
+import { RUN_NAME_IDS } from './library.js';
 import { pacedBands } from './log.js';
 import { isoDate } from './operations.js';
 import { repTolerance, repVerdict } from './pacecheck.js';
@@ -67,7 +68,7 @@ export function checkTrack(v: unknown, path: string): TrackPoint[] {
 }
 
 function checkedPlanned(v: unknown, path: string): RunPlanned {
-  const planned = object(v, path, ['sessionName', 'where', 'reps', 'repUnit', 'shape']);
+  const planned = object(v, path, ['nameId', 'where', 'reps', 'repUnit', 'shape']);
   const reps = array(planned.reps, `${path}.reps`, MAX_RECORDED_STEPS).map((x, i) => {
     const p = `${path}.reps[${i}]`;
     const rep = object(x, p, ['band', 'kph']);
@@ -86,7 +87,7 @@ function checkedPlanned(v: unknown, path: string): RunPlanned {
   if (repUnit !== undefined && (where !== 'treadmill' || reps.every((r) => r.kph === undefined)))
     fail(`${path}.repUnit`, 'is only for speeds typed on a treadmill');
   return {
-    sessionName: text(planned.sessionName, `${path}.sessionName`, MAX_RUN_ID_LENGTH),
+    nameId: oneOf(planned.nameId, `${path}.nameId`, RUN_NAME_IDS),
     where,
     reps,
     ...(repUnit !== undefined && { repUnit }),
@@ -125,23 +126,27 @@ const RUN_FIELDS = [
   'planned',
 ] as const;
 
-// Apple's own apps report the device name as their source name; the runner knows them as Workout.
+// Apple's own apps report the device name as their source name, so it is not kept
 export function isAppleSource(bundleId: string): boolean {
   return bundleId.startsWith('com.apple.');
 }
 
-export function sourceApp(bundleId: string, name: string): string {
-  if (isAppleSource(bundleId)) return 'Workout';
+// The source as a record keeps it, clipped so a long one cannot lose the record
+export function sourceOf({ bundleId, name }: { bundleId: string; name: string }): RunSource {
+  const kept = { bundleId: bundleId.slice(0, MAX_SOURCE_LENGTH) };
+  if (isAppleSource(bundleId)) return kept;
   const printable = name.replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
-  return printable === '' ? bundleId : printable;
+  return { ...kept, app: (printable || bundleId).slice(0, MAX_SOURCE_LENGTH) };
 }
 
 export function checkedSource(v: unknown, path: string): RunSource {
   const s = object(v, path, ['bundleId', 'app']);
-  return {
-    bundleId: text(s.bundleId, `${path}.bundleId`, MAX_SOURCE_LENGTH),
-    app: text(s.app, `${path}.app`, MAX_SOURCE_LENGTH),
-  };
+  const bundleId = text(s.bundleId, `${path}.bundleId`, MAX_SOURCE_LENGTH);
+  if (!isAppleSource(bundleId)) {
+    return { bundleId, app: text(s.app, `${path}.app`, MAX_SOURCE_LENGTH) };
+  }
+  if (s.app !== undefined) fail(`${path}.app`, "is not for Apple's own apps");
+  return { bundleId };
 }
 
 // The fields a record and its summary share
@@ -303,7 +308,7 @@ export function timeInZones(
 
 export function plannedSnapshot(session: RunSession, log: SessionLog | undefined): RunPlanned {
   return {
-    sessionName: session.name,
+    nameId: session.nameId,
     where: log?.where ?? 'outdoors',
     reps: pacedBands(session).map((band, i): PlannedRep => ({
       band,
@@ -322,7 +327,11 @@ export function withRepKph<T extends Pick<RunRecord, 'planned'>>(
   const { planned } = record;
   if (!planned) fail('repKph', 'the run has no planned snapshot');
   if (repKph.length !== planned.reps.length) {
-    fail('repKph', `must have ${planned.reps.length} speeds, one per paced rep`);
+    const count = planned.reps.length;
+    throw new InvalidRequestError('repKph', `must have ${count} speeds, one per paced rep`, {
+      code: 'rep-speeds-count',
+      params: { count },
+    });
   }
   if (repUnit !== undefined && where !== 'treadmill') {
     fail('repUnit', 'is only for speeds typed on a treadmill');

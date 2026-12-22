@@ -17,6 +17,7 @@ import {
   HEAT_PACE_CUTOFF_C,
   HEAT_SLOWDOWN,
 } from './tables.js';
+import type { ProblemDate } from './problem.js';
 import type {
   AltitudeStay,
   HotDay,
@@ -252,11 +253,24 @@ function withRecords(plan: Plan, adjustments: readonly PlanRecord[]): Plan {
   return adjustments.length > 0 ? { ...rest, adjustments } : rest;
 }
 
-function inPlan(plan: Plan, value: unknown, field: string, today: IsoDate): IsoDate {
-  const day = isoDate(value, field);
-  if (day < today) throw new InvalidRequestError(field, 'must be today or later');
+function inPlan(
+  plan: Plan,
+  value: unknown,
+  field: string,
+  today: IsoDate,
+  date: ProblemDate = 'date',
+): IsoDate {
+  const day = isoDate(value, field, date);
+  if (day < today)
+    throw new InvalidRequestError(field, 'must be today or later', {
+      code: 'date-past',
+      params: { date },
+    });
   if (day < (plan.weeks[0]?.startDate ?? day) || day > lastDay(plan)) {
-    throw new InvalidRequestError(field, 'must fall within the plan');
+    throw new InvalidRequestError(field, 'must fall within the plan', {
+      code: 'date-outside-plan',
+      params: { date },
+    });
   }
   return day;
 }
@@ -266,7 +280,10 @@ export function hotDay(plan: Plan, day: HotDay, today: IsoDate): Proposal {
   isoDate(today, 'today');
   const checked = object(day, 'day', ['date', 'celsius']);
   const date = inPlan(plan, checked.date, 'day.date', today);
-  const celsius = int(checked.celsius, 'day.celsius', HEAT_MIN_C, HEAT_MAX_C);
+  const celsius = int(checked.celsius, 'day.celsius', HEAT_MIN_C, HEAT_MAX_C, {
+    code: 'heat-range',
+    params: { minC: HEAT_MIN_C, maxC: HEAT_MAX_C },
+  });
   const records = (plan.adjustments ?? []).filter((r) => !(r.kind === 'heat' && r.date === date));
   return checkedProposal(plan, withRecords(plan, [...records, { kind: 'heat', date, celsius }]));
 }
@@ -277,7 +294,8 @@ export function clearHotDay(plan: Plan, date: IsoDate, today: IsoDate): Proposal
   const day = inPlan(plan, date, 'date', today);
   const records = plan.adjustments ?? [];
   const kept = records.filter((r) => !(r.kind === 'heat' && r.date === day));
-  if (kept.length === records.length) throw new InvalidRequestError('date', 'has no hot day');
+  if (kept.length === records.length)
+    throw new InvalidRequestError('date', 'has no hot day', { code: 'no-hot-day' });
   return checkedProposal(plan, withRecords(plan, kept));
 }
 
@@ -286,9 +304,15 @@ export function atAltitude(plan: Plan, stay: AltitudeStay, today: IsoDate): Prop
   isoDate(today, 'today');
   const checked = object(stay, 'stay', ['window', 'metres']);
   const window = object(checked.window, 'stay.window', ['start', 'days']);
-  const start = inPlan(plan, window.start, 'stay.window.start', today);
-  const days = int(window.days, 'stay.window.days', 1, ALTITUDE_MAX_DAYS);
-  const metres = int(checked.metres, 'stay.metres', ALTITUDE_MIN_M, ALTITUDE_MAX_M);
+  const start = inPlan(plan, window.start, 'stay.window.start', today, 'start');
+  const days = int(window.days, 'stay.window.days', 1, ALTITUDE_MAX_DAYS, {
+    code: 'stay-too-long',
+    params: { days: ALTITUDE_MAX_DAYS },
+  });
+  const metres = int(checked.metres, 'stay.metres', ALTITUDE_MIN_M, ALTITUDE_MAX_M, {
+    code: 'altitude-range',
+    params: { minM: ALTITUDE_MIN_M, maxM: ALTITUDE_MAX_M },
+  });
   const record: PlanRecord = { kind: 'altitude', window: { start, days }, metres };
   const end = windowEnd(record.window);
   const records = (plan.adjustments ?? []).filter(

@@ -13,6 +13,7 @@ import { getTemplate, sessionPurpose } from './library.js';
 import type { Template } from './library.js';
 import { logFor } from './log.js';
 import { checkedInput, checkedProposal, isoDate } from './operations.js';
+import type { Problem } from './problem.js';
 import { unitOn } from './records.js';
 import { runWalkDurationS } from './runwalk.js';
 import { buildRunSession, easyPaceS, easyStepS, mainSetS, sizedByTarget } from './steps.js';
@@ -32,20 +33,39 @@ import { object } from './validate.js';
 
 const PROGRESS_STEP = 0.05;
 
+type Action = 'shorten' | 'ease';
+
+const DONE: Record<Action, string> = { shorten: 'shortened', ease: 'eased' };
+
+type Refusal = { readonly message: string; readonly problem: Problem };
+
 // The run and its week, or why the session can't be shortened or eased
 function shortenable(
   plan: Plan,
   sessionId: string,
   today: IsoDate,
-  verb = 'shortened',
-): { readonly week: Week; readonly run: RunSession } | string {
+  action: Action = 'shorten',
+): { readonly week: Week; readonly run: RunSession } | Refusal {
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === sessionId));
   const session = week?.sessions.find((s) => s.id === sessionId);
-  if (!week || !session) return 'is not a session of the plan';
-  if (session.kind !== 'run') return `only a run can be ${verb}`;
-  if (session.templateId === 'time-trial-5k') return `a time trial cannot be ${verb}`;
-  if (session.date < today) return 'is in the past';
-  if (logFor(plan, sessionId)) return `a logged session cannot be ${verb}`;
+  const refused = (message: string, problem: Problem): Refusal => ({ message, problem });
+  const params = { action };
+  if (!week || !session) {
+    return refused('is not a session of the plan', { code: 'session-not-in-plan' });
+  }
+  if (session.kind !== 'run') {
+    return refused(`only a run can be ${DONE[action]}`, { code: 'only-run', params });
+  }
+  if (session.templateId === 'time-trial-5k') {
+    return refused(`a time trial cannot be ${DONE[action]}`, { code: 'time-trial', params });
+  }
+  if (session.date < today) return refused('is in the past', { code: 'session-past' });
+  if (logFor(plan, sessionId)) {
+    return refused(`a logged session cannot be ${DONE[action]}`, {
+      code: 'session-logged',
+      params,
+    });
+  }
   return { week, run: session };
 }
 
@@ -70,7 +90,7 @@ interface Goal {
   readonly limit: number;
   readonly current: number;
   readonly min: number;
-  readonly minText: string;
+  readonly least: Refusal;
   readonly sizeS: number;
   readonly measure: (run: RunSession) => number;
 }
@@ -84,30 +104,46 @@ function goalOf(plan: Plan, week: Week, run: RunSession, target: ShortenTarget):
   const t = object(target, 'target');
   const least = minimum(plan, week);
   if ('seconds' in t && !('metres' in t)) {
-    if (!positive(t.seconds)) throw new InvalidRequestError('target', 'must be a positive number');
+    if (!positive(t.seconds))
+      throw new InvalidRequestError('target', 'must be a positive number', {
+        code: 'shorten-not-positive',
+      });
     const min = least.s;
+    const minutes = Math.ceil(min / 60);
     return {
       limit: t.seconds,
       current: run.estimatedDurationS,
       min,
-      minText: `${Math.ceil(min / 60)} minutes`,
+      least: {
+        message: `must be at least ${minutes} minutes`,
+        problem: { code: 'shorten-min-time', params: { minutes } },
+      },
       sizeS: t.seconds,
       measure: (r) => r.estimatedDurationS,
     };
   }
   if ('metres' in t && !('seconds' in t)) {
-    if (!positive(t.metres)) throw new InvalidRequestError('target', 'must be a positive number');
+    if (!positive(t.metres))
+      throw new InvalidRequestError('target', 'must be a positive number', {
+        code: 'shorten-not-positive',
+      });
     if (run.estimatedDistanceM === undefined) {
-      throw new InvalidRequestError('target', 'this session has no distance');
+      throw new InvalidRequestError('target', 'this session has no distance', {
+        code: 'shorten-no-distance',
+      });
     }
     const min = least.m;
     if (min === undefined) throw new Error(`run ${run.id} has a distance but the plan no paces`);
+    const metres = Math.ceil(min);
     return {
       // Estimates are whole metres, while a distance in miles is not
       limit: Math.round(t.metres),
       current: run.estimatedDistanceM,
       min,
-      minText: `${Math.ceil(min)} metres`,
+      least: {
+        message: `must be at least ${metres} metres`,
+        problem: { code: 'shorten-min-distance', params: { metres } },
+      },
       sizeS: (t.metres / 1000) * easyPaceS(plan.profile),
       measure: distanceOf,
     };
@@ -217,17 +253,21 @@ export function shortenSession(
   checkedInput(plan);
   isoDate(today, 'today');
   const found = shortenable(plan, sessionId, today);
-  if (typeof found === 'string') throw new InvalidRequestError('sessionId', found);
+  if ('problem' in found) {
+    throw new InvalidRequestError('sessionId', found.message, found.problem);
+  }
   const { week } = found;
   // Shortened from its sea-level steps; heat or altitude eases it again
   const run = seaLevel(found.run);
   const goal = goalOf(plan, week, run, target);
   if (goal.limit >= goal.current) {
-    throw new InvalidRequestError('target', 'must be shorter than the session');
+    throw new InvalidRequestError('target', 'must be shorter than the session', {
+      code: 'shorten-not-shorter',
+    });
   }
   const runWalk = isRunWalk(run);
   if (!runWalk && goal.limit < goal.min) {
-    throw new InvalidRequestError('target', `must be at least ${goal.minText}`);
+    throw new InvalidRequestError('target', goal.least.message, goal.least.problem);
   }
 
   // One SHORTENED reason per run; a run that lost its main set keeps saying so
@@ -244,6 +284,7 @@ export function shortenSession(
       throw new InvalidRequestError(
         'target',
         'is shorter than the shortest version of this run/walk',
+        { code: 'shorten-min-run-walk' },
       );
     }
     short = cut;
@@ -276,7 +317,7 @@ export function shortenLimits(
   checkedInput(plan);
   isoDate(today, 'today');
   const found = shortenable(plan, sessionId, today);
-  if (typeof found === 'string') return undefined;
+  if ('problem' in found) return undefined;
   const { week, run } = found;
   const currentS = run.estimatedDurationS;
   const least = minimum(plan, week);
@@ -290,7 +331,7 @@ export function shortenLimits(
 
 // Whether easeSession would take the run: a run that is not logged, not past, not a time trial
 export const isEasable = (plan: Plan, sessionId: string, today: IsoDate): boolean =>
-  typeof shortenable(plan, sessionId, today) !== 'string';
+  'run' in shortenable(plan, sessionId, today);
 
 // The run as an easy run of the same length, without pace targets when it had none
 function eased(plan: Plan, week: Week, run: RunSession): RunSession {
@@ -308,8 +349,8 @@ const efforts = (run: RunSession): number[] =>
 export function canEase(plan: Plan, sessionId: string, today: IsoDate): boolean {
   checkedInput(plan);
   isoDate(today, 'today');
-  const found = shortenable(plan, sessionId, today, 'eased');
-  if (typeof found === 'string') return false;
+  const found = shortenable(plan, sessionId, today, 'ease');
+  if ('problem' in found) return false;
   const run = seaLevel(found.run);
   const easy = eased(plan, found.week, run);
   return easy.templateId !== run.templateId || efforts(easy).join() !== efforts(run).join();
@@ -319,8 +360,10 @@ export function canEase(plan: Plan, sessionId: string, today: IsoDate): boolean 
 export function easeSession(plan: Plan, sessionId: string, today: IsoDate): Proposal {
   checkedInput(plan);
   isoDate(today, 'today');
-  const found = shortenable(plan, sessionId, today, 'eased');
-  if (typeof found === 'string') throw new InvalidRequestError('sessionId', found);
+  const found = shortenable(plan, sessionId, today, 'ease');
+  if ('problem' in found) {
+    throw new InvalidRequestError('sessionId', found.message, found.problem);
+  }
   const { week } = found;
   return withRun(plan, week, sessionId, eased(plan, week, seaLevel(found.run)));
 }

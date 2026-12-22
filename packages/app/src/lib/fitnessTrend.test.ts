@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { describe, expect, it } from 'vitest';
 import { vdotFromResult } from '@openrun/engine';
 import type { FitnessEntry } from '@openrun/engine';
@@ -135,23 +136,16 @@ describe('tenKChange', () => {
 });
 
 describe('causeTitle', () => {
+  const title = (cause: FitnessEntry['cause'], today = '2026-12-15') =>
+    causeTitle(entry('2026-09-22', 3300, { cause }), textFor('en'), { unit: 'km', today });
+
   it('names each cause', () => {
-    expect(
-      causeTitle(entry('2026-09-22', 3300, { cause: { kind: 'plan', planKind: 'recovery' } })),
-    ).toBe('Recovery started');
-    expect(
-      causeTitle(entry('2026-09-22', 3300, { cause: { kind: 'plan', planKind: 'base' } })),
-    ).toBe('Plan started');
-    expect(
-      causeTitle(
-        entry('2026-09-22', 3300, {
-          cause: { kind: 'change', label: 'Pace raised', changeId: 'c1' },
-        }),
-      ),
-    ).toBe('Pace raised');
-    expect(causeTitle(entry('2026-09-22', 3300, { cause: { kind: 'raceResult' } }))).toBe(
-      'Race result',
+    expect(title({ kind: 'plan', planKind: 'recovery' })).toBe('Recovery started');
+    expect(title({ kind: 'plan', planKind: 'base' })).toBe('Plan started');
+    expect(title({ kind: 'change', note: { kind: 'pacesFromTraining' }, changeId: 'c1' })).toBe(
+      'Update paces from training',
     );
+    expect(title({ kind: 'raceResult' })).toBe('Race result');
   });
 });
 

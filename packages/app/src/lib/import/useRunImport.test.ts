@@ -58,10 +58,11 @@ const treadmill: ImportState['treadmill'] = [
   { planId: 'p1', plannedId: run.id, date: run.date, effort: 7 },
 ];
 const chain = newChainState(plan, 'p1');
+const workout = watchWorkout(run, 'outdoor', 'km');
 
 const record: RunRecord = {
   id: 'w1',
-  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  source: { bundleId: 'com.apple.health.test' },
   start: '2026-11-16T10:00:00.000Z',
   end: '2026-11-16T10:30:00.000Z',
   date: run.date,
@@ -99,7 +100,7 @@ const notice = {
 
 const outcome = (over: Partial<ImportOutcome> = {}): ImportOutcome => ({
   kind: 'import',
-  moved: [{ sessionId: run.id }],
+  moved: [{ sessionId: run.id, fromDate: run.date }],
   imported: [],
   newTreadmill: [],
   unlogged: [],
@@ -219,7 +220,10 @@ describe('useRunImport', () => {
   it('runs a pass on mount and sends the import to the store', async () => {
     localStorage.setItem(
       SENT_KEY,
-      JSON.stringify({ p1: { plannedId: 'a' }, p2: { plannedId: 'b' } }),
+      JSON.stringify({
+        p1: { plannedId: 'a', workout, language: 'en' },
+        p2: { plannedId: 'b', workout, language: 'en' },
+      }),
     );
     const { result: hook } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
@@ -341,7 +345,10 @@ describe('useRunImport', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     localStorage.setItem(
       SENT_KEY,
-      JSON.stringify({ p1: { plannedId: 'a' }, p2: { plannedId: 'b' } }),
+      JSON.stringify({
+        p1: { plannedId: 'a', workout, language: 'en' },
+        p2: { plannedId: 'b', workout, language: 'en' },
+      }),
     );
     plugin.markHandled.mockRejectedValue(new Error('store locked'));
     mount();

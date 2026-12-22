@@ -14,6 +14,7 @@ import type { DayContext } from '../lib/dayState';
 import { formatDate } from '../lib/format';
 import { focusOn } from '../lib/pageFocus';
 import { dayEffort } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { IconButton } from './ui/Button';
 import { Icon } from './ui/Icon';
@@ -69,6 +70,7 @@ function WeekPage({
   onKeyDown: (e: KeyboardEvent, day: IsoDate) => void;
 }) {
   const unit = useUnit();
+  const text = useText();
   const week = Array.from({ length: 7 }, (_, i) => {
     const day = addDays(monday, i);
     return { day, sessions: sessionsOn(ctx.plan, day) };
@@ -89,7 +91,7 @@ function WeekPage({
           key={day}
           type="button"
           className="week-day"
-          aria-label={dayLabel(day, sessions, ctx, unit)}
+          aria-label={dayLabel(day, sessions, ctx, unit, text)}
           aria-pressed={day === date}
           aria-current={day === ctx.today ? 'date' : undefined}
           onClick={() => onPick(day)}

@@ -47,19 +47,13 @@ import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
 import type { PendingTreadmill } from '../lib/import/importState';
-import {
-  activityLabel,
-  capitalized,
-  formatDate,
-  formatDistance,
-  formatLog,
-  formatRaceTime,
-} from '../lib/format';
+import { capitalized, formatDate, formatDistance, formatLog, formatRaceTime } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { toHash } from '../lib/route';
 import { purposeText, whyTexts } from '../lib/session';
 import type { Mode } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
@@ -84,9 +78,10 @@ const TextPanel = ({ title, texts }: { title: string; texts: readonly string[] }
 // The reasons the hero does not show already
 function Why({ session, hero }: { session: Session; hero: SessionHero }) {
   const unit = useUnit();
-  const texts = [purposeText(session, unit), ...whyTexts(session, unit)]
-    .filter((text) => text !== undefined)
-    .filter((text) => text !== hero.sub);
+  const text = useText();
+  const texts = [purposeText(session, unit, text), ...whyTexts(session, unit, text)]
+    .filter((line) => line !== undefined)
+    .filter((line) => line !== hero.sub);
   return <TextPanel title="Why this session" texts={texts} />;
 }
 
@@ -397,6 +392,7 @@ function RacePage({
 }: PageProps &
   OnRaceResult & { race: RaceSession | TuneUpSession; pendingIds: readonly string[] }) {
   const unit = useUnit();
+  const text = useText();
   const { plan, today, propose, readOnly } = page;
   const [open, setOpen] = useState(false);
   const ctx = { plan, today, pendingIds, goalResult: raceResult };
@@ -413,7 +409,7 @@ function RacePage({
       {goalRace && (
         <TextPanel
           title="Fitness today"
-          texts={fitnessSourceLines(plan, today, unit).map(capitalized)}
+          texts={fitnessSourceLines(plan, today, unit, text).map(capitalized)}
         />
       )}
       <Why session={race} hero={hero} />
@@ -475,7 +471,8 @@ function ActivityPage({
 }: PageProps & Activities & { session: ActivitySession }) {
   const { plan, today, readOnly, propose, go } = page;
   const hero = useSessionHero(session, { plan, today, pendingIds: [], activities }, undefined);
-  const remove = activityLabel('Remove', session.type);
+  const { change } = useText();
+  const unit = useUnit();
   return (
     <Page {...page} session={session} hero={hero}>
       <Why session={session} hero={hero} />
@@ -483,11 +480,15 @@ function ActivityPage({
         <Panel>
           <Row
             icon="trash"
-            title={remove}
+            title={change(
+              { kind: 'removeActivity', date: session.date, type: session.type },
+              { unit, today },
+            )}
             sub="Runs moved for it stay where they are"
             onClick={() =>
-              propose({ op: 'removeActivity', args: { sessionId: session.id } }, remove, () =>
-                go({ name: 'today' }, session.date, { replace: true }),
+              propose(
+                { op: 'removeActivity', args: { sessionId: session.id } },
+                { afterApply: () => go({ name: 'today' }, session.date, { replace: true }) },
               )
             }
           />

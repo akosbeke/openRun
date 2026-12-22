@@ -24,8 +24,10 @@ The plan engine is in packages/engine and the web app (plan viewer) in packages/
 
 ```
 packages/engine/   Plan engine: pure TypeScript library (`@openrun/engine`)
-packages/engine/cli/        Plan preview CLI and fixture writer
+packages/engine/cli/        Fixture writer
 packages/engine/fixtures/   Example plan requests (benchmark and edge cases)
+packages/text/     English wording for the engine's codes: pure TypeScript (`@openrun/text`)
+packages/text/cli/          Plan preview CLI
 packages/app/      Web app: React + Vite (`@openrun/app`), phone layout
 packages/app/ios/  iOS shell from Capacitor (Swift Package Manager); generated, not linted
 packages/capacitor-watch/  Swift plugin that schedules workouts on the Apple Watch (WorkoutKit)

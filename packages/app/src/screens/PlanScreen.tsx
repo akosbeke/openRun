@@ -51,14 +51,15 @@ function headerLine(plan: Plan, today: IsoDate, unit: DistanceUnit): string {
 
 type Editable = {
   history: readonly HistoryEntry[];
-  onNewPlan: () => void;
+  // None: some stored data could not be read, so no plan is set up
+  onNewPlan: (() => void) | undefined;
   onUndo: (id: string) => void;
   pendingIds: readonly string[];
   goalResult?: RaceResult | undefined;
   propose: Propose;
   chain: Chain;
   archive: ArchiveList;
-  onLineUp: () => void;
+  onLineUp: (() => void) | undefined;
   onRemoveLined: () => void;
   readOnly?: undefined;
 };
@@ -78,24 +79,27 @@ type ReadOnly = {
   };
 };
 
-export const PlanEmpty: FC<{ date: IsoDate; archive: ArchiveList; onStart: () => void }> = ({
-  date,
-  archive,
-  onStart,
-}) => (
+// onStart: none when whether there is a plan could not be read
+export const PlanEmpty: FC<{
+  date: IsoDate;
+  archive: ArchiveList;
+  onStart: (() => void) | undefined;
+}> = ({ date, archive, onStart }) => (
   <div className="plan">
-    <ScreenHeader title="Plan" sub="No plan right now" />
-    <section className="effort-panel" aria-label="No plan yet">
-      <div className="hero-kicker">
-        No plan yet
-        <Icon name="plan" />
-      </div>
-      <div className="hero-text">
-        <h2 className="hero-title hero-title-small">What’s next?</h2>
-        <p className="hero-sub">Your weeks, sessions and paces show here once you start one.</p>
-      </div>
-      <Button onClick={onStart}>Start a plan</Button>
-    </section>
+    <ScreenHeader title="Plan" sub={onStart && 'No plan right now'} />
+    {onStart && (
+      <section className="effort-panel" aria-label="No plan yet">
+        <div className="hero-kicker">
+          No plan yet
+          <Icon name="plan" />
+        </div>
+        <div className="hero-text">
+          <h2 className="hero-title hero-title-small">What’s next?</h2>
+          <p className="hero-sub">Your weeks, sessions and paces show here once you start one.</p>
+        </div>
+        <Button onClick={onStart}>Start a plan</Button>
+      </section>
+    )}
     {hasPastPlans(archive) && (
       <Group label="Past plans">
         <PastPlanRows archive={archive} date={date} />
@@ -222,7 +226,7 @@ export const PlanScreen: FC<
         onLineUp={onLineUp}
         onRemoveLined={onRemoveLined}
       />
-      <History history={history} onUndo={onUndo} />
+      <History history={history} today={today} onUndo={onUndo} />
       <PlanDetails plan={plan} />
       {sheet === 'adjust' && (
         <AdjustSheet

@@ -1,13 +1,13 @@
 {
   "format": "openrun-export",
-  "version": 4,
+  "version": 5,
   "exportedAt": "2026-12-16T09:30:00.000Z",
-  "appVersion": "0.1.0",
+  "appVersion": "0.2.0",
   "settings": { "unit": "mi", "theme": "system", "heartRate": { "maxHr": 190 } },
   "training": {
     "id": "plan-race-2",
     "plan": {
-      "engineVersion": "0.1.0",
+      "engineVersion": "0.3.0",
       "request": {
         "startDate": "2026-11-23",
         "runner": {
@@ -70,14 +70,14 @@
               "id": "2026-11-24-run-1",
               "date": "2026-11-24",
               "templateId": "easy",
-              "name": "Easy run",
+              "nameId": "easy",
               "purpose": "aerobic",
               "quality": false,
               "effort": 2,
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                  "params": { "nameId": "easy", "purpose": "aerobic" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -101,14 +101,14 @@
               "id": "2026-11-26-run-1",
               "date": "2026-11-26",
               "templateId": "cruise-1k",
-              "name": "Cruise miles",
+              "nameId": "cruise-1mi",
               "purpose": "threshold",
               "quality": true,
               "effort": 4,
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "cruise-1k", "purpose": "threshold", "unit": "mi" }
+                  "params": { "nameId": "cruise-1mi", "purpose": "threshold" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -150,14 +150,14 @@
               "id": "2026-11-29-run-1",
               "date": "2026-11-29",
               "templateId": "long-easy",
-              "name": "Long run",
+              "nameId": "long-easy",
               "purpose": "endurance",
               "quality": false,
               "effort": 2,
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  "params": { "nameId": "long-easy", "purpose": "endurance" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -191,14 +191,14 @@
               "id": "2026-12-01-run-1",
               "date": "2026-12-01",
               "templateId": "easy",
-              "name": "Easy run",
+              "nameId": "easy",
               "purpose": "aerobic",
               "quality": false,
               "effort": 2,
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                  "params": { "nameId": "easy", "purpose": "aerobic" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -222,14 +222,14 @@
               "id": "2026-12-03-run-1",
               "date": "2026-12-03",
               "templateId": "fartlek-structured",
-              "name": "Structured fartlek",
+              "nameId": "fartlek-structured",
               "purpose": "vo2max",
               "quality": true,
               "effort": 5,
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "fartlek-structured", "purpose": "vo2max" }
+                  "params": { "nameId": "fartlek-structured", "purpose": "vo2max" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -271,14 +271,14 @@
               "id": "2026-12-06-run-1",
               "date": "2026-12-06",
               "templateId": "long-easy",
-              "name": "Long run",
+              "nameId": "long-easy",
               "purpose": "endurance",
               "quality": false,
               "effort": 2,
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  "params": { "nameId": "long-easy", "purpose": "endurance" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -312,14 +312,14 @@
               "id": "2026-12-08-run-1",
               "date": "2026-12-08",
               "templateId": "easy",
-              "name": "Easy run",
+              "nameId": "easy",
               "purpose": "aerobic",
               "quality": false,
               "effort": 2,
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                  "params": { "nameId": "easy", "purpose": "aerobic" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                 { "code": "TAPER_WEEK" }
@@ -344,14 +344,14 @@
               "id": "2026-12-11-run-1",
               "date": "2026-12-11",
               "templateId": "easy",
-              "name": "Easy run",
+              "nameId": "easy",
               "purpose": "aerobic",
               "quality": false,
               "effort": 2,
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                  "params": { "nameId": "easy", "purpose": "aerobic" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                 { "code": "TAPER_WEEK" }
@@ -377,14 +377,14 @@
               "id": "2026-12-13-run-1",
               "date": "2026-12-13",
               "templateId": "easy",
-              "name": "Easy run",
+              "nameId": "easy",
               "purpose": "aerobic",
               "quality": false,
               "effort": 2,
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                  "params": { "nameId": "easy", "purpose": "aerobic" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                 { "code": "TAPER_WEEK" }
@@ -418,7 +418,6 @@
               "kind": "race",
               "id": "2026-12-16-race-1",
               "date": "2026-12-16",
-              "name": "5K race",
               "distanceM": 5000,
               "targetTimeS": 1580,
               "forecast": { "fastS": 1480, "slowS": 1550 },
@@ -489,10 +488,15 @@
     "history": [
       {
         "id": "change-1",
-        "label": "Moved an easy run to Friday",
+        "note": {
+          "kind": "move",
+          "session": "easy",
+          "fromDate": "2026-12-10",
+          "toDate": "2026-12-11"
+        },
         "appliedAt": "2026-12-08T18:00:00.000Z",
         "before": {
-          "engineVersion": "0.1.0",
+          "engineVersion": "0.3.0",
           "request": {
             "startDate": "2026-11-23",
             "runner": {
@@ -555,14 +559,14 @@
                   "id": "2026-11-24-run-1",
                   "date": "2026-11-24",
                   "templateId": "easy",
-                  "name": "Easy run",
+                  "nameId": "easy",
                   "purpose": "aerobic",
                   "quality": false,
                   "effort": 2,
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                      "params": { "nameId": "easy", "purpose": "aerobic" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -586,14 +590,14 @@
                   "id": "2026-11-26-run-1",
                   "date": "2026-11-26",
                   "templateId": "cruise-1k",
-                  "name": "Cruise miles",
+                  "nameId": "cruise-1mi",
                   "purpose": "threshold",
                   "quality": true,
                   "effort": 4,
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "cruise-1k", "purpose": "threshold", "unit": "mi" }
+                      "params": { "nameId": "cruise-1mi", "purpose": "threshold" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -635,14 +639,14 @@
                   "id": "2026-11-29-run-1",
                   "date": "2026-11-29",
                   "templateId": "long-easy",
-                  "name": "Long run",
+                  "nameId": "long-easy",
                   "purpose": "endurance",
                   "quality": false,
                   "effort": 2,
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "long-easy", "purpose": "endurance" }
+                      "params": { "nameId": "long-easy", "purpose": "endurance" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -676,14 +680,14 @@
                   "id": "2026-12-01-run-1",
                   "date": "2026-12-01",
                   "templateId": "easy",
-                  "name": "Easy run",
+                  "nameId": "easy",
                   "purpose": "aerobic",
                   "quality": false,
                   "effort": 2,
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                      "params": { "nameId": "easy", "purpose": "aerobic" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -707,14 +711,14 @@
                   "id": "2026-12-03-run-1",
                   "date": "2026-12-03",
                   "templateId": "fartlek-structured",
-                  "name": "Structured fartlek",
+                  "nameId": "fartlek-structured",
                   "purpose": "vo2max",
                   "quality": true,
                   "effort": 5,
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "fartlek-structured", "purpose": "vo2max" }
+                      "params": { "nameId": "fartlek-structured", "purpose": "vo2max" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -756,14 +760,14 @@
                   "id": "2026-12-06-run-1",
                   "date": "2026-12-06",
                   "templateId": "long-easy",
-                  "name": "Long run",
+                  "nameId": "long-easy",
                   "purpose": "endurance",
                   "quality": false,
                   "effort": 2,
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "long-easy", "purpose": "endurance" }
+                      "params": { "nameId": "long-easy", "purpose": "endurance" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -797,14 +801,14 @@
                   "id": "2026-12-08-run-1",
                   "date": "2026-12-08",
                   "templateId": "easy",
-                  "name": "Easy run",
+                  "nameId": "easy",
                   "purpose": "aerobic",
                   "quality": false,
                   "effort": 2,
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                      "params": { "nameId": "easy", "purpose": "aerobic" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                     { "code": "TAPER_WEEK" }
@@ -829,14 +833,14 @@
                   "id": "2026-12-10-run-1",
                   "date": "2026-12-10",
                   "templateId": "easy",
-                  "name": "Easy run",
+                  "nameId": "easy",
                   "purpose": "aerobic",
                   "quality": false,
                   "effort": 2,
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                      "params": { "nameId": "easy", "purpose": "aerobic" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                     { "code": "TAPER_WEEK" }
@@ -861,14 +865,14 @@
                   "id": "2026-12-13-run-1",
                   "date": "2026-12-13",
                   "templateId": "easy",
-                  "name": "Easy run",
+                  "nameId": "easy",
                   "purpose": "aerobic",
                   "quality": false,
                   "effort": 2,
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                      "params": { "nameId": "easy", "purpose": "aerobic" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                     { "code": "TAPER_WEEK" }
@@ -902,7 +906,6 @@
                   "kind": "race",
                   "id": "2026-12-16-race-1",
                   "date": "2026-12-16",
-                  "name": "5K race",
                   "distanceM": 5000,
                   "targetTimeS": 1580,
                   "forecast": { "fastS": 1480, "slowS": 1550 },
@@ -972,7 +975,7 @@
     "next": {
       "id": "plan-next",
       "plan": {
-        "engineVersion": "0.1.0",
+        "engineVersion": "0.3.0",
         "request": {
           "startDate": "2026-12-17",
           "runner": {
@@ -1032,14 +1035,14 @@
                 "id": "2026-12-20-run-1",
                 "date": "2026-12-20",
                 "templateId": "recovery-run",
-                "name": "Recovery run",
+                "nameId": "recovery-run",
                 "purpose": "recovery",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "recovery-run", "purpose": "recovery" }
+                    "params": { "nameId": "recovery-run", "purpose": "recovery" }
                   },
                   { "code": "LEAD_IN_WEEK" }
                 ],
@@ -1073,14 +1076,14 @@
                 "id": "2026-12-22-run-1",
                 "date": "2026-12-22",
                 "templateId": "recovery-run",
-                "name": "Recovery run",
+                "nameId": "recovery-run",
                 "purpose": "recovery",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "recovery-run", "purpose": "recovery" }
+                    "params": { "nameId": "recovery-run", "purpose": "recovery" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
                 ],
@@ -1104,14 +1107,14 @@
                 "id": "2026-12-24-run-1",
                 "date": "2026-12-24",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
                 ],
@@ -1135,14 +1138,14 @@
                 "id": "2026-12-27-run-1",
                 "date": "2026-12-27",
                 "templateId": "easy-strides",
-                "name": "Easy run with strides",
+                "nameId": "easy-strides",
                 "purpose": "speed",
                 "quality": false,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
                 ],
@@ -1224,7 +1227,7 @@
     {
       "id": "plan-base",
       "plan": {
-        "engineVersion": "0.1.0",
+        "engineVersion": "0.3.0",
         "request": {
           "startDate": "2026-10-26",
           "runner": {
@@ -1284,14 +1287,14 @@
                 "id": "2026-10-27-run-1",
                 "date": "2026-10-27",
                 "templateId": "easy-strides",
-                "name": "Easy run with strides",
+                "nameId": "easy-strides",
                 "purpose": "speed",
                 "quality": false,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1333,14 +1336,14 @@
                 "id": "2026-10-29-run-1",
                 "date": "2026-10-29",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1364,14 +1367,14 @@
                 "id": "2026-11-01-run-1",
                 "date": "2026-11-01",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1405,14 +1408,14 @@
                 "id": "2026-11-03-run-1",
                 "date": "2026-11-03",
                 "templateId": "fartlek-light",
-                "name": "Light fartlek",
+                "nameId": "fartlek-light",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 3,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                    "params": { "nameId": "fartlek-light", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1451,14 +1454,14 @@
                 "id": "2026-11-05-run-1",
                 "date": "2026-11-05",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1482,14 +1485,14 @@
                 "id": "2026-11-08-run-1",
                 "date": "2026-11-08",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1523,14 +1526,14 @@
                 "id": "2026-11-10-run-1",
                 "date": "2026-11-10",
                 "templateId": "hill-sprints",
-                "name": "Short hill sprints",
+                "nameId": "hill-sprints",
                 "purpose": "speed",
                 "quality": false,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                    "params": { "nameId": "hill-sprints", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1569,14 +1572,14 @@
                 "id": "2026-11-12-run-1",
                 "date": "2026-11-12",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1600,14 +1603,14 @@
                 "id": "2026-11-15-run-1",
                 "date": "2026-11-15",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1641,14 +1644,14 @@
                 "id": "2026-11-17-run-1",
                 "date": "2026-11-17",
                 "templateId": "easy-strides",
-                "name": "Easy run with strides",
+                "nameId": "easy-strides",
                 "purpose": "speed",
                 "quality": false,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -1691,14 +1694,14 @@
                 "id": "2026-11-19-run-1",
                 "date": "2026-11-19",
                 "templateId": "time-trial-5k",
-                "name": "5K time trial",
+                "nameId": "time-trial-5k",
                 "purpose": "test",
                 "quality": true,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "time-trial-5k", "purpose": "test" }
+                    "params": { "nameId": "time-trial-5k", "purpose": "test" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" },
@@ -1737,14 +1740,14 @@
                 "id": "2026-11-22-run-1",
                 "date": "2026-11-22",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -1779,14 +1782,14 @@
                 "id": "2026-11-24-run-1",
                 "date": "2026-11-24",
                 "templateId": "fartlek-light",
-                "name": "Light fartlek",
+                "nameId": "fartlek-light",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 3,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                    "params": { "nameId": "fartlek-light", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1825,14 +1828,14 @@
                 "id": "2026-11-26-run-1",
                 "date": "2026-11-26",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1856,14 +1859,14 @@
                 "id": "2026-11-29-run-1",
                 "date": "2026-11-29",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1897,14 +1900,14 @@
                 "id": "2026-12-01-run-1",
                 "date": "2026-12-01",
                 "templateId": "hill-sprints",
-                "name": "Short hill sprints",
+                "nameId": "hill-sprints",
                 "purpose": "speed",
                 "quality": false,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                    "params": { "nameId": "hill-sprints", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1943,14 +1946,14 @@
                 "id": "2026-12-03-run-1",
                 "date": "2026-12-03",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1974,14 +1977,14 @@
                 "id": "2026-12-06-run-1",
                 "date": "2026-12-06",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2015,14 +2018,14 @@
                 "id": "2026-12-08-run-1",
                 "date": "2026-12-08",
                 "templateId": "easy-strides",
-                "name": "Easy run with strides",
+                "nameId": "easy-strides",
                 "purpose": "speed",
                 "quality": false,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2064,14 +2067,14 @@
                 "id": "2026-12-10-run-1",
                 "date": "2026-12-10",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2095,14 +2098,14 @@
                 "id": "2026-12-13-run-1",
                 "date": "2026-12-13",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2136,14 +2139,14 @@
                 "id": "2026-12-15-run-1",
                 "date": "2026-12-15",
                 "templateId": "fartlek-light",
-                "name": "Light fartlek",
+                "nameId": "fartlek-light",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 3,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                    "params": { "nameId": "fartlek-light", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -2183,14 +2186,14 @@
                 "id": "2026-12-17-run-1",
                 "date": "2026-12-17",
                 "templateId": "time-trial-5k",
-                "name": "5K time trial",
+                "nameId": "time-trial-5k",
                 "purpose": "test",
                 "quality": true,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "time-trial-5k", "purpose": "test" }
+                    "params": { "nameId": "time-trial-5k", "purpose": "test" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" },
@@ -2229,14 +2232,14 @@
                 "id": "2026-12-20-run-1",
                 "date": "2026-12-20",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -2271,14 +2274,14 @@
                 "id": "2026-12-22-run-1",
                 "date": "2026-12-22",
                 "templateId": "hill-sprints",
-                "name": "Short hill sprints",
+                "nameId": "hill-sprints",
                 "purpose": "speed",
                 "quality": false,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                    "params": { "nameId": "hill-sprints", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2317,14 +2320,14 @@
                 "id": "2026-12-24-run-1",
                 "date": "2026-12-24",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2348,14 +2351,14 @@
                 "id": "2026-12-27-run-1",
                 "date": "2026-12-27",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2389,14 +2392,14 @@
                 "id": "2026-12-29-run-1",
                 "date": "2026-12-29",
                 "templateId": "easy-strides",
-                "name": "Easy run with strides",
+                "nameId": "easy-strides",
                 "purpose": "speed",
                 "quality": false,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2438,14 +2441,14 @@
                 "id": "2026-12-31-run-1",
                 "date": "2026-12-31",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2469,14 +2472,14 @@
                 "id": "2027-01-03-run-1",
                 "date": "2027-01-03",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2510,14 +2513,14 @@
                 "id": "2027-01-05-run-1",
                 "date": "2027-01-05",
                 "templateId": "fartlek-light",
-                "name": "Light fartlek",
+                "nameId": "fartlek-light",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 3,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                    "params": { "nameId": "fartlek-light", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2556,14 +2559,14 @@
                 "id": "2027-01-07-run-1",
                 "date": "2027-01-07",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2587,14 +2590,14 @@
                 "id": "2027-01-10-run-1",
                 "date": "2027-01-10",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2628,14 +2631,14 @@
                 "id": "2027-01-12-run-1",
                 "date": "2027-01-12",
                 "templateId": "hill-sprints",
-                "name": "Short hill sprints",
+                "nameId": "hill-sprints",
                 "purpose": "speed",
                 "quality": false,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                    "params": { "nameId": "hill-sprints", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -2675,14 +2678,14 @@
                 "id": "2027-01-14-run-1",
                 "date": "2027-01-14",
                 "templateId": "time-trial-5k",
-                "name": "5K time trial",
+                "nameId": "time-trial-5k",
                 "purpose": "test",
                 "quality": true,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "time-trial-5k", "purpose": "test" }
+                    "params": { "nameId": "time-trial-5k", "purpose": "test" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" },
@@ -2721,14 +2724,14 @@
                 "id": "2027-01-17-run-1",
                 "date": "2027-01-17",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -2762,7 +2765,7 @@
     {
       "id": "plan-recovery",
       "plan": {
-        "engineVersion": "0.1.0",
+        "engineVersion": "0.3.0",
         "request": {
           "startDate": "2026-10-19",
           "runner": {
@@ -2822,14 +2825,14 @@
                 "id": "2026-10-22-run-1",
                 "date": "2026-10-22",
                 "templateId": "recovery-run",
-                "name": "Recovery run",
+                "nameId": "recovery-run",
                 "purpose": "recovery",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "recovery-run", "purpose": "recovery" }
+                    "params": { "nameId": "recovery-run", "purpose": "recovery" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
                 ],
@@ -2853,14 +2856,14 @@
                 "id": "2026-10-25-run-1",
                 "date": "2026-10-25",
                 "templateId": "easy-strides",
-                "name": "Easy run with strides",
+                "nameId": "easy-strides",
                 "purpose": "speed",
                 "quality": false,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
                 ],
@@ -2910,7 +2913,7 @@
     {
       "id": "plan-race-1",
       "plan": {
-        "engineVersion": "0.1.0",
+        "engineVersion": "0.3.0",
         "request": {
           "startDate": "2026-09-21",
           "runner": {
@@ -2973,14 +2976,14 @@
                 "id": "2026-09-22-run-1",
                 "date": "2026-09-22",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3004,14 +3007,14 @@
                 "id": "2026-09-24-run-1",
                 "date": "2026-09-24",
                 "templateId": "cruise-1k",
-                "name": "Cruise miles",
+                "nameId": "cruise-1mi",
                 "purpose": "threshold",
                 "quality": true,
                 "effort": 4,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "cruise-1k", "purpose": "threshold", "unit": "mi" }
+                    "params": { "nameId": "cruise-1mi", "purpose": "threshold" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3053,14 +3056,14 @@
                 "id": "2026-09-27-run-1",
                 "date": "2026-09-27",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3094,14 +3097,14 @@
                 "id": "2026-09-29-run-1",
                 "date": "2026-09-29",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3125,14 +3128,14 @@
                 "id": "2026-10-01-run-1",
                 "date": "2026-10-01",
                 "templateId": "fartlek-structured",
-                "name": "Structured fartlek",
+                "nameId": "fartlek-structured",
                 "purpose": "vo2max",
                 "quality": true,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "fartlek-structured", "purpose": "vo2max" }
+                    "params": { "nameId": "fartlek-structured", "purpose": "vo2max" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3174,14 +3177,14 @@
                 "id": "2026-10-04-run-1",
                 "date": "2026-10-04",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3215,14 +3218,14 @@
                 "id": "2026-10-06-run-1",
                 "date": "2026-10-06",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "peak" } }
                 ],
@@ -3246,14 +3249,14 @@
                 "id": "2026-10-08-run-1",
                 "date": "2026-10-08",
                 "templateId": "tempo-continuous",
-                "name": "Continuous tempo",
+                "nameId": "tempo-continuous",
                 "purpose": "threshold",
                 "quality": true,
                 "effort": 4,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "tempo-continuous", "purpose": "threshold" }
+                    "params": { "nameId": "tempo-continuous", "purpose": "threshold" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "peak" } }
                 ],
@@ -3290,14 +3293,14 @@
                 "id": "2026-10-11-run-1",
                 "date": "2026-10-11",
                 "templateId": "long-easy",
-                "name": "Long run",
+                "nameId": "long-easy",
                 "purpose": "endurance",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "peak" } }
                 ],
@@ -3331,14 +3334,14 @@
                 "id": "2026-10-13-run-1",
                 "date": "2026-10-13",
                 "templateId": "sharpener",
-                "name": "Race-week sharpener",
+                "nameId": "sharpener",
                 "purpose": "speed",
                 "quality": true,
                 "effort": 5,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "sharpener", "purpose": "speed" }
+                    "params": { "nameId": "sharpener", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                   { "code": "TAPER_WEEK" }
@@ -3381,14 +3384,14 @@
                 "id": "2026-10-15-run-1",
                 "date": "2026-10-15",
                 "templateId": "easy",
-                "name": "Easy run",
+                "nameId": "easy",
                 "purpose": "aerobic",
                 "quality": false,
                 "effort": 2,
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                   { "code": "TAPER_WEEK" }
@@ -3412,7 +3415,6 @@
                 "kind": "race",
                 "id": "2026-10-18-race-1",
                 "date": "2026-10-18",
-                "name": "5K race",
                 "distanceM": 5000,
                 "targetTimeS": 1620,
                 "forecast": { "fastS": 1550, "slowS": 1600 },
@@ -3494,7 +3496,7 @@
       "effort": 5,
       "steps": [{ "durationS": 1500, "distanceM": 4120 }],
       "planned": {
-        "sessionName": "Easy run",
+        "nameId": "easy",
         "where": "outdoors",
         "reps": [],
         "shape": [{ "weight": 1840.9590837298736, "effort": 2, "rest": false }]
@@ -3529,7 +3531,7 @@
       "movingS": 1800,
       "elapsedS": 1800,
       "planned": {
-        "sessionName": "Cruise miles",
+        "nameId": "cruise-1mi",
         "where": "treadmill",
         "reps": [
           {
@@ -3558,7 +3560,7 @@
   "activities": [
     {
       "id": "activity-yoga",
-      "source": { "bundleId": "com.apple.health.example", "app": "Workout" },
+      "source": { "bundleId": "com.apple.health.example" },
       "start": "2026-12-14T18:00:00.000Z",
       "end": "2026-12-14T18:45:00.000Z",
       "date": "2026-12-14",
@@ -3567,7 +3569,7 @@
     },
     {
       "id": "activity-hike",
-      "source": { "bundleId": "com.apple.health.example", "app": "Workout" },
+      "source": { "bundleId": "com.apple.health.example" },
       "start": "2026-12-13T08:00:00.000Z",
       "end": "2026-12-13T10:30:00.000Z",
       "date": "2026-12-13",

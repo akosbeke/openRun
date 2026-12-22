@@ -1,9 +1,11 @@
 import type {
   AppSettingsPlugin,
+  NativeWorkout,
   NativeFoundRun,
   NativeHistoryRun,
   RunImportPlugin,
   RunImportStatus,
+  WatchSchedulerPlugin,
 } from './index';
 
 const registered = vi.hoisted(() => [] as string[]);
@@ -74,4 +76,15 @@ it('reads Health history runs before the import window, with their source app', 
 
 it('reads the region of the phone, which may be unset', () => {
   expectTypeOf<AppSettingsPlugin['region']>().returns.resolves.toEqualTypeOf<{ region?: string }>();
+});
+
+it('takes workouts with their names as text, not as codes', () => {
+  expectTypeOf<Parameters<WatchSchedulerPlugin['replaceAll']>[0]['workouts']>().toEqualTypeOf<
+    readonly NativeWorkout[]
+  >();
+  expectTypeOf<NativeWorkout>().toHaveProperty('name').toEqualTypeOf<string>();
+  expectTypeOf<NativeWorkout>().not.toHaveProperty('nameId');
+  type NativeStep = NativeWorkout['blocks'][number]['steps'][number];
+  expectTypeOf<NativeStep>().toHaveProperty('name').toEqualTypeOf<string>();
+  expectTypeOf<NativeStep>().not.toHaveProperty('label');
 });

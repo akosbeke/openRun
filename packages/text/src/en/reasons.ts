@@ -1,11 +1,13 @@
-import { weekdayOf } from './dates.js';
-import { InvalidRequestError } from './errors.js';
-import { getTemplate, inUnit } from './library.js';
-import { LOADED_WEEKS_BEFORE_CUTBACK, REALIGN_MAX_DAYS_OFF } from './tables.js';
+import {
+  FEET_PER_METRE,
+  InvalidRequestError,
+  LOADED_WEEKS_BEFORE_CUTBACK,
+  REALIGN_MAX_DAYS_OFF,
+  metresPer,
+} from '@openrun/engine';
 import type {
   ActivityType,
   DistanceUnit,
-  IsoDate,
   PhaseName,
   Purpose,
   Reason,
@@ -13,8 +15,9 @@ import type {
   StrengthPlacement,
   StrengthSession,
   StyleBasis,
-} from './types.js';
-import { FEET_PER_METRE, metresPer } from './units.js';
+} from '@openrun/engine';
+import { dayName, grouped } from './format.js';
+import { runName } from './runNames.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
   leadIn: 'The lead-in days ease you into the plan before the first full week.',
@@ -62,16 +65,6 @@ const STYLE_TEXT: Record<StyleBasis, string> = {
   experienced: 'You have a solid running base, so volume grows steadily with more hard sessions.',
 };
 
-const WEEKDAY_NAME = {
-  mon: 'Monday',
-  tue: 'Tuesday',
-  wed: 'Wednesday',
-  thu: 'Thursday',
-  fri: 'Friday',
-  sat: 'Saturday',
-  sun: 'Sunday',
-} as const;
-
 const ACTIVITY_LABEL: Record<ActivityType, string> = {
   walk: 'walk',
   hike: 'hike',
@@ -95,8 +88,6 @@ const ACTIVITY_LABEL: Record<ActivityType, string> = {
   other: 'activity',
 };
 
-const dayName = (date: IsoDate): string => WEEKDAY_NAME[weekdayOf(date)];
-
 // { type: 'lower', intensity: 'moderate' } -> "moderate lower-body strength"
 function strengthLabel({ type, intensity }: StrengthKind): string {
   if (!Object.hasOwn(STRENGTH_TEXT, type)) {
@@ -110,14 +101,13 @@ function distanceText(km: number, unit: DistanceUnit): string {
   return `${Math.round((km * 10000) / metresPer(unit)) / 10} ${unit}`;
 }
 
-export function explain(reason: Reason, unit: DistanceUnit): string {
+export function reasonText(reason: Reason, unit: DistanceUnit): string {
   switch (reason.code) {
     case 'PHASE_PURPOSE':
       return PHASE_TEXT[reason.params.phase];
     case 'SESSION_PURPOSE': {
-      const { templateId, purpose, unit: planUnit } = reason.params;
-      const { name } = inUnit(getTemplate(templateId), planUnit ?? 'km');
-      return `${name} ${PURPOSE_TEXT[purpose]}.`;
+      const { nameId, purpose } = reason.params;
+      return `${runName(nameId)} ${PURPOSE_TEXT[purpose]}.`;
     }
     case 'CUTBACK_WEEK':
       return `A lighter week after ${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks lets your body absorb the training.`;
@@ -231,8 +221,8 @@ export function explain(reason: Reason, unit: DistanceUnit): string {
       const { metres, pct, paces, reps } = reason.params;
       const height =
         unit === 'mi'
-          ? `${Math.round(metres * FEET_PER_METRE).toLocaleString('en-US')} ft`
-          : `${metres.toLocaleString('en-US')} m`;
+          ? `${grouped(Math.round(metres * FEET_PER_METRE))} ft`
+          : `${grouped(metres)} m`;
       return paces
         ? `Paces eased by ${pct}% for ${height} altitude.${reps ? ' Short fast reps keep their speed.' : ''}`
         : `At ${height} pace targets stop being useful: run by effort and heart rate.`;

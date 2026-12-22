@@ -6,7 +6,7 @@ import type { ActivityRecord } from './types.js';
 
 const hike: ActivityRecord = {
   id: 'act-1',
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-13T08:00:00.000Z',
   end: '2026-12-13T11:00:00.000Z',
   date: '2026-12-13',

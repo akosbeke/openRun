@@ -1,5 +1,6 @@
 import { daysBetween, distanceMetres, predictRaceTimeS } from '@openrun/engine';
 import type { DistanceUnit, FitnessEntry, IsoDate } from '@openrun/engine';
+import type { ChangeContext, Text } from '@openrun/text';
 import { formatDate, formatRaceTime } from './format';
 import { distanceName } from './raceStats';
 
@@ -76,12 +77,12 @@ export function tenKChange(log: readonly FitnessEntry[]): string | undefined {
   return `10K ${formatRaceTime(Math.abs(delta))} ${delta > 0 ? 'faster' : 'slower'} since ${formatDate(first.date, 'short')}`;
 }
 
-export function causeTitle(entry: FitnessEntry): string {
+export function causeTitle(entry: FitnessEntry, text: Text, context: ChangeContext): string {
   switch (entry.cause.kind) {
     case 'plan':
       return entry.cause.planKind === 'recovery' ? 'Recovery started' : 'Plan started';
     case 'change':
-      return entry.cause.label;
+      return text.change(entry.cause.note, context);
     case 'raceResult':
       return 'Race result';
   }

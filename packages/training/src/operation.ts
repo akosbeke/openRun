@@ -1,5 +1,6 @@
 import {
   ENGINE_VERSION,
+  EngineError,
   InvalidRequestError,
   addActivity,
   addTuneUp,
@@ -25,6 +26,7 @@ import type {
   ActivityRecord,
   ActivitySuggestion,
   AltitudeStay,
+  ChangeNote,
   DaysChange,
   DistanceUnit,
   EaseWindow,
@@ -67,7 +69,7 @@ export type PlanChangeBody =
   | { op: 'shortenForActivity' | 'easeForActivity'; args: { suggestion: ActivitySuggestion } }
   | { op: 'changeUnit'; args: { from: IsoDate; unit: DistanceUnit } };
 
-export type PlanChange = PlanChangeBody & { readonly entry: { id: string; label: string } };
+export type PlanChange = PlanChangeBody & { readonly entry: { id: string; note: ChangeNote } };
 
 export type OperationBody =
   | PlanChange
@@ -134,8 +136,25 @@ export function chainOf(doc: TrainingDocument): ChainState {
   return doc.chain;
 }
 
+// A log names the operation with the error
+export function namingOperation<T>(op: Operation['op'], run: () => T): T {
+  try {
+    return run();
+  } catch (e) {
+    if (e instanceof EngineError) e.operation = op;
+    throw e;
+  }
+}
+
 // The preview, and the first step of applying
-export function proposalOf(
+export const proposalOf = (
+  doc: TrainingDocument,
+  body: PlanChangeBody,
+  at: { today: IsoDate },
+  waiting: readonly string[],
+): Proposal => namingOperation(body.op, () => proposed(doc, body, at, waiting));
+
+function proposed(
   doc: TrainingDocument,
   body: PlanChangeBody,
   { today }: { today: IsoDate },
@@ -165,7 +184,9 @@ export function proposalOf(
       return easeBackIn(plan, today, waiting);
     case 'addActivity':
       if (body.args.activity.date > chainEnd(plan, next)) {
-        throw new InvalidRequestError('activity.date', 'is after this plan ends');
+        throw new InvalidRequestError('activity.date', 'is after this plan ends', {
+          code: 'activity-after-plan',
+        });
       }
       return addActivity(plan, body.args.activity, today, waiting);
     case 'removeActivity':
@@ -181,6 +202,7 @@ export function proposalOf(
         throw new InvalidRequestError(
           'result',
           'is the goal race; enter it in the app, where it starts your recovery',
+          { code: 'result-is-goal-race' },
         );
       }
       return recalibrate(plan, body.args.result, today, waiting);

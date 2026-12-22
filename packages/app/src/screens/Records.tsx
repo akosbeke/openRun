@@ -7,6 +7,7 @@ import { Row } from '../components/ui/Row';
 import { formatRaceTime } from '../lib/format';
 import { longestText, recordDate, recordName, runName } from '../lib/progressText';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 
 const NONE = '–';
@@ -18,6 +19,7 @@ export const Records: FC<{
   today: IsoDate;
 }> = ({ records, pending, date, today }) => {
   const unit = useUnit();
+  const text = useText();
   const rows = [
     ...records.distances.map(({ distanceM, best }) => ({
       name: recordName(distanceM),
@@ -51,7 +53,7 @@ export const Records: FC<{
                 <li key={name}>
                   <Row
                     title={name}
-                    sub={run ? `${runName(run)} · ${recordDate(run.date, today)}` : none}
+                    sub={run ? `${runName(run, text)} · ${recordDate(run.date, today)}` : none}
                     value={value}
                     {...(run
                       ? { href: toHash({ name: 'run', id: run.id }, date) }

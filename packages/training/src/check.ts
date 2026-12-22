@@ -6,6 +6,7 @@ import {
   checkRunSummary,
   checkTrack,
   isOpenEndedBase,
+  readProblem,
 } from '@openrun/engine';
 import type { ActivityRecord, DistanceUnit, Plan, RunSummary, TrackPoint } from '@openrun/engine';
 import type { ArchivedPlan } from './archive.js';
@@ -101,9 +102,7 @@ function checkedChain(v: unknown): ChainState {
     !isRecord(v.current) ||
     typeof v.currentId !== 'string' ||
     typeof v.fallback !== 'boolean' ||
-    typeof v.goalDismissed !== 'boolean' ||
-    (v.nextError !== undefined && typeof v.nextError !== 'string') ||
-    (v.extendError !== undefined && typeof v.extendError !== 'string')
+    typeof v.goalDismissed !== 'boolean'
   ) {
     fail('chain', 'is not a plan state');
   }
@@ -139,8 +138,8 @@ function checkedChain(v: unknown): ChainState {
     fallback: v.fallback,
     goalDismissed: v.goalDismissed,
     ...(next !== undefined && { next }),
-    ...(v.nextError !== undefined && { nextError: v.nextError }),
-    ...(v.extendError !== undefined && { extendError: v.extendError }),
+    ...(v.nextError !== undefined && { nextError: readProblem(v.nextError) }),
+    ...(v.extendError !== undefined && { extendError: readProblem(v.extendError) }),
     ...(lined !== undefined && { lined }),
     ...(raceResult !== undefined && { raceResult }),
     ...(raceId !== undefined && { raceId }),

@@ -1,7 +1,7 @@
-import { ENGINE_VERSION, EngineError } from '@openrun/engine';
-import type { IsoDate } from '@openrun/engine';
+import { ENGINE_VERSION, EngineError, countsForPaceCheck, watchWorkout } from '@openrun/engine';
+import type { IsoDate, RunSession } from '@openrun/engine';
 import { MissingUnitError, applyOperation } from './apply.js';
-import { LinedStartError, NoGoalRaceError } from './chain.js';
+import { NoGoalRaceError } from './chain.js';
 import { checkDocument } from './check.js';
 import type { TrainingDocument } from './document.js';
 import { NoPlanError } from './operation.js';
@@ -9,6 +9,7 @@ import type { Operation } from './operation.js';
 import type { SentEntry } from './runImport.js';
 import { InvalidOperationError, OPERATION_KINDS, needsExpect, parseOperation } from './parse.js';
 import { TODAY, parseFixtures } from './parse.fixtures.test-helpers.js';
+import { fixturePlans } from './plans.test-helpers.js';
 import { leaves, replaced } from './mutate.test-helpers.js';
 import type { Path } from './mutate.test-helpers.js';
 
@@ -64,7 +65,7 @@ describe('parseOperation', () => {
   // call the kind invalid. Change both here together
   it('raises the engine version with every new kind', () => {
     expect({ version: ENGINE_VERSION, kinds: [...OPERATION_KINDS].sort() }).toEqual({
-      version: '0.2.0',
+      version: '0.3.0',
       kinds: [
         'addActivity',
         'addTuneUp',
@@ -123,7 +124,7 @@ describe('parseOperation', () => {
       ...op,
       secret: 1,
       args: { ...op.args, more: true, trip: { ...(op.args as { trip: object }).trip, x: 'y' } },
-      entry: { ...(op as { entry: object }).entry, note: 'n' },
+      entry: { ...(op as { entry: object }).entry, label: 'n' },
     };
     expect(parsed(extra)).toEqual(op);
     const log = fixture('importRuns');
@@ -157,17 +158,26 @@ describe('parseOperation', () => {
     expect(parsed({ ...op, engineVersion: '10.20.30' }).engineVersion).toBe('10.20.30');
   });
 
-  it('checks the undo entry: only on plan changes, with a short label', () => {
+  it('checks the undo entry: only on plan changes, with a known note', () => {
     const move = fixture('moveSession') as Extract<Operation, { op: 'moveSession' }>;
-    const label = (n: number) => ({ ...move, entry: { id: 'e1', label: 'x'.repeat(n) } });
-    expect(parsed(label(200))).toEqual(label(200));
-    expect(() => parsed(label(201))).toThrow(InvalidOperationError);
-    expect(() => parsed({ ...move, entry: { id: '', label: 'Moved' } })).toThrow(
+    const { note } = move.entry;
+    const tuneUp = { kind: 'tuneUp', date: '2027-01-02', distanceM: 5000 };
+    expect(() => parsed({ ...move, entry: { id: '', note } })).toThrow(InvalidOperationError);
+    expect(() => parsed({ ...move, entry: { id: 'x'.repeat(201), note } })).toThrow(
       InvalidOperationError,
     );
-    expect(() => parsed({ ...move, entry: { id: 'x'.repeat(201), label: 'Moved' } })).toThrow(
-      InvalidOperationError,
-    );
+    for (const [bad, path] of [
+      [undefined, 'entry.note: '],
+      ['Moved a run', 'entry.note: '],
+      [{ kind: 'magic' }, 'entry.note.kind: '],
+      [{ ...note, label: 'Moved' }, 'entry.note.label: '],
+      [{ ...tuneUp, distanceM: NaN }, 'entry.note.distanceM: '],
+      [{ ...tuneUp, name: 'x'.repeat(10_000) }, 'entry.note.name: '],
+    ] as const) {
+      const op = { ...move, entry: { id: 'e1', note: bad } };
+      expect(() => parsed(op)).toThrow(InvalidOperationError);
+      expect(() => parsed(op)).toThrow(path);
+    }
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { entry, ...bare } = move;
     expect(() => parsed(bare)).toThrow(InvalidOperationError);
@@ -204,6 +214,17 @@ describe('parseOperation', () => {
     expect(() => parsed(withMarker(false))).toThrow(/args\.entry\.runAttached/);
   });
 
+  it('reads why a run was skipped', () => {
+    const op = fixture('logSession') as Extract<Operation, { op: 'logSession' }>;
+    const { sessionId, date } = op.args.entry;
+    const skipped = (skipReason: unknown) => ({
+      ...op,
+      args: { entry: { sessionId, date, status: 'skipped', skipReason } },
+    });
+    expect(parsed(skipped('ill'))).toEqual(skipped('ill'));
+    expect(() => parsed(skipped('bored'))).toThrow(/args\.entry\.skipReason/);
+  });
+
   it('refuses a log with an effort out of range, storing nothing', () => {
     const op = fixture('logSession') as Extract<Operation, { op: 'logSession' }>;
     const { doc } = parseFixtures.find((f) => f.op.op === 'logSession') as {
@@ -223,6 +244,58 @@ describe('parseOperation', () => {
     expect(() => parsed(json({ ...op, args: { ...op.args, sent } }))).toThrow(
       /args\.sent\.plan-w1\.workout\.blocks\[0\]\.repeat/,
     );
+  });
+
+  it.each([undefined, 'tempo-9000', 'Easy run'])('refuses a sent workout named %s', (nameId) => {
+    const { op } = parseFixtures.find((f) => f.op.op === 'importRuns') as {
+      op: Extract<Operation, { op: 'importRuns' }>;
+    };
+    const sentEntry = (op.args.sent as Record<string, SentEntry>)['plan-w1'] as SentEntry;
+    const sent = { 'plan-w1': { ...sentEntry, workout: { ...sentEntry.workout, nameId } } };
+    expect(() => parsed(json({ ...op, args: { ...op.args, sent } }))).toThrow(
+      /args\.sent\.plan-w1\.workout\.nameId/,
+    );
+  });
+
+  const sentWorkoutOp = (change: (w: SentEntry['workout']) => unknown) => {
+    const { op } = parseFixtures.find((f) => f.op.op === 'importRuns') as {
+      op: Extract<Operation, { op: 'importRuns' }>;
+    };
+    const sentEntry = (op.args.sent as Record<string, SentEntry>)['plan-w1'] as SentEntry;
+    const sent = { 'plan-w1': { ...sentEntry, workout: change(sentEntry.workout) } };
+    return { ...op, args: { ...op.args, sent } };
+  };
+
+  it.each([
+    ['outdoor', 'km'],
+    ['treadmill', 'km'],
+    ['treadmill', 'mi'],
+  ] as const)('keeps a sent %s workout in %s exactly, speeds included', (mode, unit) => {
+    const session = fixturePlans.benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .find((s): s is RunSession => s.kind === 'run' && countsForPaceCheck(s)) as RunSession;
+    const workout = watchWorkout(session, mode, unit);
+    expect(JSON.stringify(workout).includes('kph')).toBe(mode === 'treadmill');
+    const op = parsed(json(sentWorkoutOp(() => workout)));
+    if (op.op !== 'importRuns' || op.args.sent === 'unreadable') throw new Error('not an import');
+    expect(op.args.sent['plan-w1']?.workout).toStrictEqual(workout);
+  });
+
+  it.each([
+    ['no label', undefined],
+    ['an unknown step', { step: 'sprint' }],
+    ['a speed without a unit', { step: 'run', kph: 11 }],
+    ['two speeds', { step: 'run', kph: 11, maxKph: 12, unit: 'km' }],
+    ['a speed that is not a number', { step: 'run', kph: null, unit: 'km' }],
+  ])('refuses a sent step with %s', (_what, label) => {
+    const op = sentWorkoutOp((w) => ({ ...w, warmup: { ...w.blocks[0]?.steps[0], label } }));
+    expect(() => parsed(json(op))).toThrow(/args\.sent\.plan-w1\.workout\.warmup\.label/);
+  });
+
+  it('keeps a tune-up without a name', () => {
+    const op = fixture('addTuneUp');
+    const unnamed = { ...op, args: { race: { date: '2027-01-02', distanceM: 5000 } } };
+    expect(parsed(json(unnamed))).toEqual(unnamed);
   });
 
   it('names the path in the error', () => {
@@ -259,7 +332,6 @@ describe('needsExpect', () => {
 const allowed = (e: unknown) =>
   e instanceof EngineError ||
   e instanceof NoPlanError ||
-  e instanceof LinedStartError ||
   e instanceof NoGoalRaceError ||
   e instanceof MissingUnitError;
 

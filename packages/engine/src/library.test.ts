@@ -1,5 +1,12 @@
 import { InvalidRequestError } from './errors.js';
-import { candidatesFor, getTemplate, inUnit, LIBRARY, selectTemplate } from './library.js';
+import {
+  candidatesFor,
+  getTemplate,
+  inUnit,
+  LIBRARY,
+  runNameId,
+  selectTemplate,
+} from './library.js';
 import type { SelectInput } from './library.js';
 import type { Level, PhaseName, StandardDistance, TemplateId } from './types.js';
 
@@ -26,12 +33,6 @@ describe('LIBRARY', () => {
     expect(ids).toHaveLength(28);
   });
 
-  it('uses no borrowed session names', () => {
-    for (const t of LIBRARY) {
-      expect(t.name).not.toMatch(/drop set|broken miles|rolling 300|madness|2-1-1|block long/i);
-    }
-  });
-
   it.each([
     ['base', ['long', 'easy']],
     ['build', ['long', 'quality', 'easy']],
@@ -44,7 +45,7 @@ describe('LIBRARY', () => {
   });
 
   it('looks templates up by id and rejects unknown ids', () => {
-    expect(getTemplate('easy').name).toBe('Easy run');
+    expect(getTemplate('easy').id).toBe('easy');
     expect(() => getTemplate('nope' as TemplateId)).toThrow(InvalidRequestError);
   });
 });
@@ -294,9 +295,10 @@ describe('inUnit', () => {
   it('restates the three metric-named templates in miles and keeps their ids', () => {
     const cruise = inUnit(getTemplate('cruise-1k'), 'mi');
     expect(cruise.id).toBe('cruise-1k');
-    expect(cruise.name).toBe('Cruise miles');
-    expect(inUnit(getTemplate('cruise-2k'), 'mi').name).toBe('Cruise 1.5 miles');
-    expect(inUnit(getTemplate('intervals-1000'), 'mi').name).toBe('1000 m intervals');
+    expect(runNameId('cruise-1k', 'mi')).toBe('cruise-1mi');
+    expect(runNameId('cruise-2k', 'mi')).toBe('cruise-1.5mi');
+    expect(runNameId('intervals-1000', 'mi')).toBe('intervals-1000m');
+    expect(runNameId('cruise-1k', 'km')).toBe('cruise-1k');
   });
 
   it('leaves other templates unchanged in miles', () => {

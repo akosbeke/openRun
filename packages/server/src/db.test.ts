@@ -1,8 +1,14 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { DatabaseTooNewError, MIGRATIONS, openDatabase, type Database } from './db.js';
+import {
+  DatabaseTooNewError,
+  MIGRATIONS,
+  OldTrainingDataError,
+  openDatabase,
+  type Database,
+} from './db.js';
 
 let dir: string;
 let db: Database;
@@ -113,7 +119,7 @@ describe('migrations', () => {
     expect(version(db)).toEqual({ user_version: MIGRATIONS.length });
   });
 
-  it('stamps a 3b database without a version and migrates it, keeping its rows', () => {
+  it('stamps a database of the first server, which has no version, and migrates it, keeping its rows', () => {
     db.close();
     const file = join(dir, 'old.db');
     const old = new DatabaseSync(file);
@@ -164,13 +170,97 @@ describe('migrations', () => {
     openDatabase(file).close();
     const close = vi.spyOn(DatabaseSync.prototype, 'close');
     expect(() => openDatabase(file, [...MIGRATIONS, 'NOT SQL'])).toThrow();
-    expect(close).toHaveBeenCalledTimes(1);
+    // The check for old training opens and closes it first
+    expect(close).toHaveBeenCalledTimes(2);
     openDatabase(file, [...MIGRATIONS, 'CREATE TABLE extra (x INTEGER) STRICT']).close();
     close.mockClear();
     expect(() => openDatabase(file)).toThrow(DatabaseTooNewError);
-    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(2);
     close.mockRestore();
     db = openDatabase(file, [...MIGRATIONS, 'CREATE TABLE extra (x INTEGER) STRICT']);
+  });
+});
+
+describe('training of a test version', () => {
+  const NOW = '2026-12-20T00:00:00Z';
+  const DOCUMENT = `INSERT INTO documents (account_id, generation, document, version, updated_at)
+    VALUES (1, 'g', '{}', 0, '${NOW}')`;
+  const OPERATION = `INSERT INTO operations
+    (account_id, version, op_id, operation, received_at, request_hash, answer)
+    VALUES (1, 1, 'o', '{}', '${NOW}', 'h', '{}')`;
+
+  // A database as the test version with this many migrations left it; 0: the first server, which stamped none
+  function oldDatabase(file: string, migrations: number, training: string): DatabaseSync {
+    const old = new DatabaseSync(file);
+    old.exec('PRAGMA journal_mode = WAL');
+    for (const sql of MIGRATIONS.slice(0, Math.max(migrations, 1))) old.exec(sql);
+    old.exec(`PRAGMA user_version = ${migrations}`);
+    old.exec(
+      `INSERT INTO accounts (name, password_hash, is_admin, created_at) VALUES ('ada', 'x', 1, '${NOW}')`,
+    );
+    old.exec(training);
+    return old;
+  }
+
+  const bytes = (folder: string) =>
+    Object.fromEntries(
+      readdirSync(folder)
+        // Shared memory of the open connections, rebuilt at every start
+        .filter((name) => !name.endsWith('-shm'))
+        .map((name) => [name, readFileSync(join(folder, name)).toString('base64')]),
+    );
+
+  it.each([
+    [0, 'a document', DOCUMENT],
+    [1, 'a document', DOCUMENT],
+    [2, 'a document', DOCUMENT],
+    [2, 'an operation', OPERATION],
+  ])('of version %i with %s is refused and left as it is', (version, _what, training) => {
+    const folder = mkdtempSync(join(dir, 'old-'));
+    const file = join(folder, 'openrun.db');
+    oldDatabase(file, version, training).close();
+    const before = bytes(folder);
+    expect(() => openDatabase(file)).toThrow(OldTrainingDataError);
+    expect(() => openDatabase(file)).toThrow(
+      `The training data in ${folder} is from an earlier test version of openRun and can't be upgraded. Move the folder away and start with an empty one.`,
+    );
+    const after = bytes(folder);
+    expect(after['openrun.db']).toBe(before['openrun.db']);
+    // Reading may leave an empty write-ahead log
+    expect(after['openrun.db-wal'] ?? '').toBe('');
+  });
+
+  it('is found in the write-ahead log of a server that was killed, which stays as it is', () => {
+    const live = join(dir, 'live.db');
+    const old = oldDatabase(live, 2, DOCUMENT);
+    const folder = mkdtempSync(join(dir, 'killed-'));
+    const file = join(folder, 'openrun.db');
+    copyFileSync(live, file);
+    copyFileSync(`${live}-wal`, `${file}-wal`);
+    old.close();
+    const before = bytes(folder);
+    expect(before['openrun.db-wal']).not.toBe('');
+    expect(() => openDatabase(file)).toThrow(OldTrainingDataError);
+    expect(bytes(folder)).toEqual(before);
+  });
+
+  it.each([0, 1, 2])('is not in a version %i database with accounts only, which upgrades', (v) => {
+    db.close();
+    const file = join(dir, 'accounts.db');
+    oldDatabase(file, v, '').close();
+    db = openDatabase(file);
+    expect(db.prepare('SELECT name FROM accounts').all()).toEqual([{ name: 'ada' }]);
+    expect(db.prepare('PRAGMA user_version').get()).toEqual({ user_version: MIGRATIONS.length });
+  });
+
+  it('is not what this version saves', () => {
+    const file = join(dir, 'openrun.db');
+    addAccount('ada');
+    db.exec(DOCUMENT);
+    db.exec(OPERATION);
+    db.close();
+    db = openDatabase(file);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM documents').get()).toEqual({ n: 1 });
   });
 });
 

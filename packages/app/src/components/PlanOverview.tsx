@@ -4,6 +4,7 @@ import { raceCountdown, raceSession } from '../lib/dates';
 import { formatDistance, formatDuration, formatRaceRange, formatRaceTime } from '../lib/format';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { PHASE_NAMES } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { Figures } from './ui/Figures';
 import { Icon } from './ui/Icon';
@@ -158,6 +159,7 @@ export function PlanOverview({
   onWeek?: (index: number) => void;
 }) {
   const unit = useUnit();
+  const text = useText();
   const race = raceSession(plan);
   const chart = <VolumeChart plan={shown} current={current} onWeek={onWeek} />;
   if (today === undefined || !race) return <Panel>{chart}</Panel>;
@@ -167,7 +169,7 @@ export function PlanOverview({
       {chart}
       <Row
         title="Fitness today"
-        sub={fitnessSourceLines(plan, today, unit).map((line) => (
+        sub={fitnessSourceLines(plan, today, unit, text).map((line) => (
           <span key={line} className="row-sub-line">
             {line}{' '}
           </span>

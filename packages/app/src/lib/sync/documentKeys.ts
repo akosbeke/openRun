@@ -3,14 +3,13 @@ import { ACTIVITIES_KEY, saveActivities } from '../activityStore';
 import { ARCHIVE_KEY, ARCHIVE_REJECTED_KEY, archiveKey, archivePlan } from '../archiveStore';
 import { FITNESS_KEY, FITNESS_REJECTED_KEY, saveFitnessLog } from '../fitnessLog';
 import { HR_KEY, saveHrSetting } from '../hrSetting';
-import { LEGACY_KEY, PLAN_KEY, REJECTED_KEY, saveChain } from '../planStore';
+import { PLAN_KEY, REJECTED_KEY, saveChain } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY } from '../runStore';
 import { UNIT_KEY, saveUnit } from '../unit';
 
 const TRAINING_KEYS = new Set([
   PLAN_KEY,
   REJECTED_KEY,
-  LEGACY_KEY,
   ARCHIVE_KEY,
   ARCHIVE_REJECTED_KEY,
   FITNESS_KEY,

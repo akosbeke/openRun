@@ -16,6 +16,7 @@ import {
   trendTicks,
 } from '../lib/fitnessTrend';
 import { formatDate, formatRaceTime } from '../lib/format';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 
 const PLOT_W = 244;
@@ -61,6 +62,7 @@ export const Fitness: FC<{
   rebuilt?: boolean;
 }> = ({ log, date, today, rebuilt = false }) => {
   const unit = useUnit();
+  const text = useText();
   const last = log[log.length - 1];
   const change = tenKChange(log);
   return (
@@ -90,7 +92,7 @@ export const Fitness: FC<{
               {[...log].reverse().map((e, i) => (
                 <li key={i}>
                   <Row
-                    title={causeTitle(e)}
+                    title={causeTitle(e, text, { unit, today })}
                     sub={`${formatDate(e.date, 'short')} · ${basisLine(e, unit)}`}
                     value={tenKEstimate(e)}
                   />

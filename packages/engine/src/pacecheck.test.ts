@@ -195,7 +195,7 @@ describe('paceCheck', () => {
       {
         sessionId: s.id,
         date: s.date,
-        name: s.name,
+        nameId: s.nameId,
         kind: 'speed',
         effort: 6,
         reps: {
@@ -229,7 +229,7 @@ describe('paceCheck', () => {
     );
     const check = paceCheck(p, today);
     expect(check?.sessions).toEqual([
-      { sessionId: first.id, date: first.date, name: first.name, kind: 'speed', effort: 4 },
+      { sessionId: first.id, date: first.date, nameId: first.nameId, kind: 'speed', effort: 4 },
     ]);
     expect(check?.status).toBe('noData');
     expect(check?.suggestion).toBeUndefined();

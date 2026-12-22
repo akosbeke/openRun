@@ -10,8 +10,10 @@ export {
   followerStartDate,
   isOpenEndedBase,
 } from './chain.js';
-export { daysBetween, isInstant } from './dates.js';
-export { explain } from './explain.js';
+export { CHANGE_NOTE_KINDS, checkChangeNote } from './changenote.js';
+export type { ChangeNote } from './changenote.js';
+export { daysBetween, isInstant, weekdayOf, windowEnd } from './dates.js';
+export { RUN_NAME_IDS, runNameId } from './library.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { fitnessBasis } from './profile.js';
@@ -53,7 +55,17 @@ export {
 export type { Slowdown } from './conditions.js';
 export { dismissMissedSuggestion, easeBackIn, missedSuggestion } from './missed.js';
 export { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
-export { FEET_PER_METRE, MILE_M, metresPer, stepSpeed } from './units.js';
+export {
+  FEET_PER_METRE,
+  MILE_M,
+  ceilingF,
+  ceilingFt,
+  floorF,
+  floorFt,
+  kphPer,
+  metresPer,
+  stepSpeed,
+} from './units.js';
 export { changeDays } from './days.js';
 export type { DaysChange } from './days.js';
 export { changeStyle } from './restyle.js';
@@ -90,7 +102,7 @@ export {
   unlinkRun,
 } from './log.js';
 export { undoPlan } from './undo.js';
-export { watchSchedule, watchWorkout } from './watch.js';
+export { isStepLabel, watchSchedule, watchWorkout } from './watch.js';
 export { importRun } from './runimport.js';
 export { linkableRuns, linkableSessions, linkRun, needsSpeeds, unlinkLog } from './linkrun.js';
 export {
@@ -102,7 +114,7 @@ export {
   isAppleSource,
   plannedSnapshot,
   repResults,
-  sourceApp,
+  sourceOf,
   summarize,
   timeInZones,
   unitSplits,
@@ -115,9 +127,10 @@ export { bestEfforts } from './bests.js';
 export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
+export type { ExerciseId } from './strengthLibrary.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { stepDurationS } from './steps.js';
-export { validateRequest } from './validate.js';
+export { GOAL_PACE_PROBLEM, validateRequest } from './validate.js';
 export {
   ACTIVITY_METS,
   ALTITUDE_MAX_DAYS,
@@ -130,6 +143,7 @@ export {
   HEAT_MIN_C,
   HEAT_PACE_CUTOFF_C,
   HR_SAMPLE_RANGE,
+  LOADED_WEEKS_BEFORE_CUTBACK,
   MAX_CLIMB_M,
   MAX_FITNESS_ENTRIES,
   MAX_HR_AGE_BASE,
@@ -140,6 +154,7 @@ export {
   MAX_ACTIVITY_M,
   MAX_ACTIVITY_S,
   MIN_PLANNED_ACTIVITY_MIN,
+  REALIGN_MAX_DAYS_OFF,
   RECORD_DISTANCES_M,
   REST_HR_RANGE,
   STRENGTH_MINUTES,
@@ -149,11 +164,15 @@ export {
 export { distanceMetres, paceZones, predictRaceTimeS, vdotFromResult } from './vdot.js';
 export {
   EngineError,
+  EngineFaultError,
   InvalidRequestError,
   PlanInvariantError,
   PlanTooLongError,
   PlanTooShortError,
+  UnknownFieldError,
 } from './errors.js';
+export { PROBLEM_CODES, problemOf, readProblem } from './problem.js';
+export type { Problem, ProblemCode, ProblemDate } from './problem.js';
 export type * from './types.js';
 export { countedRuns, withCopies } from './overlap.js';
 export { personalRecords, runBestEfforts } from './runrecords.js';

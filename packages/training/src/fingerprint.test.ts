@@ -75,7 +75,8 @@ describe('fingerprint', () => {
       const having = (changed: Partial<Plan>): TrainingDocument => {
         const planAt = (p: typeof place) => (p === place ? { ...plan, ...changed } : plan);
         const at = '2026-12-01T08:00:00.000Z';
-        const history = [{ id: 'e1', label: 'Goal', appliedAt: at, before: planAt('history') }];
+        const note = { kind: 'easeBackIn' } as const;
+        const history = [{ id: 'e1', note, appliedAt: at, before: planAt('history') }];
         const next = { plan: planAt('next'), lined: false, id: 'p2' };
         return { ...doc, chain: { ...chain, current: { plan: planAt('current'), history }, next } };
       };
@@ -83,6 +84,15 @@ describe('fingerprint', () => {
       expect(fingerprint(having({ weeks: plan.weeks.slice(1) }))).not.toBe(fingerprint(having({})));
     },
   );
+
+  // Two versions can give one fault different codes; the plans are the same
+  it('ignores why a plan could not be made', () => {
+    const having = (more: Partial<ChainState>) =>
+      fingerprint({ ...doc, chain: { ...chain, ...more } });
+    expect(having({ nextError: { code: 'general' } })).toBe(fingerprint(doc));
+    expect(having({ extendError: { code: 'no-paces' } })).toBe(fingerprint(doc));
+    expect(having({ goalDismissed: true })).not.toBe(fingerprint(doc));
+  });
 
   it('changes when a session of the current plan moves a day', () => {
     const plan = fixturePlans.benchmark;

@@ -56,6 +56,41 @@ describe('TuneUpSheet', () => {
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Parkrun');
   });
 
+  const sentRace = () => vi.mocked(addTuneUp).mock.lastCall?.[1];
+
+  it('sends no name for an untouched suggestion, which the label still shows', () => {
+    const { propose } = show(fixturePlans.half205Hilly);
+    type('Date', '2026-12-14');
+    pick('10K');
+    fireEvent.click(submit());
+    expect(sentRace()).toEqual({ date: '2026-12-14', distanceM: 10_000 });
+    expect(propose.mock.calls[0]?.[1]).toBe('Tune-up race: Tune-up 10K, 14 Dec');
+  });
+
+  it('shows the suggestion again after the name was emptied and left, and sends none', () => {
+    show();
+    type('Date', '2026-12-19');
+    pick('5K');
+    type('Name', 'Parkrun');
+    type('Name', ' ');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(' ');
+    expect(submit().disabled).toBe(false);
+    fireEvent.blur(screen.getByLabelText('Name'));
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tune-up 5K');
+    fireEvent.click(submit());
+    expect(sentRace()).toEqual({ date: '2026-12-19', distanceM: 5000 });
+  });
+
+  it('sends no name when the suggestion was typed back', () => {
+    show();
+    type('Date', '2026-12-19');
+    pick('5K');
+    type('Name', 'Parkrun');
+    type('Name', 'Tune-up 5K ');
+    fireEvent.click(submit());
+    expect(sentRace()).toEqual({ date: '2026-12-19', distanceM: 5000 });
+  });
+
   it('Preview change stays disabled until date and distance are valid', () => {
     show();
     expect(submit().disabled).toBe(true);
@@ -158,11 +193,9 @@ describe('TuneUpSheet', () => {
     type('Date', '2026-12-19');
     pick('Other');
     type('Other distance in km', '7.5');
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tune-up 7.5 km');
     fireEvent.click(submit());
-    expect(vi.mocked(addTuneUp).mock.lastCall?.[1]).toMatchObject({
-      distanceM: 7500,
-      name: 'Tune-up 7.5 km',
-    });
+    expect(vi.mocked(addTuneUp).mock.lastCall?.[1]).toMatchObject({ distanceM: 7500 });
   });
 
   it('shows the hint under Goal time', () => {
@@ -231,7 +264,7 @@ describe('TuneUpSheet', () => {
   });
 
   it('names a typed race and its limits in miles', () => {
-    const { propose } = proposing(fixturePlans.benchmark, TODAY);
+    const { propose } = proposing(fixturePlans.benchmark, TODAY, [], 'mi');
     renderInMiles(
       <TuneUpSheet
         plan={fixturePlans.benchmark}
@@ -261,7 +294,7 @@ describe('TuneUpSheet', () => {
   });
 
   it('accepts the least distance it names in miles and refuses one under 1 km', () => {
-    const { propose, proposed } = proposing(fixturePlans.benchmark, TODAY);
+    const { propose, proposed } = proposing(fixturePlans.benchmark, TODAY, [], 'mi');
     renderInMiles(
       <TuneUpSheet
         plan={fixturePlans.benchmark}

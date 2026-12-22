@@ -1,6 +1,14 @@
 import { ReadOnlyStorageError, UnsavedFilesError } from '../fileStorage';
-import { flushStorage, holdStorage, isStorageDenied, readStorage, trackStore } from '../storage';
+import {
+  flushStorage,
+  holdStorage,
+  isStorageDenied,
+  readStorage,
+  savingBlocked,
+  trackStore,
+} from '../storage';
 import type { StorageHold } from '../storage';
+import { retryStoredFormat } from '../storedFormat';
 import { TrackRefusedError } from '../trackStore';
 import { mergeRestore } from './merge';
 import type { Merged, RestoreSummary } from './merge';
@@ -45,6 +53,11 @@ export async function putTracksBack(
 
 // Once restored, every other save stays on hold, so the app must restart
 export async function runRestore(file: RestoreFile, now: Date): Promise<RestoreResult> {
+  // Else its failed write would fail the flush below, also when there is room by now
+  if (savingBlocked() && (await retryStoredFormat()) === 'changed') {
+    console.error('Could not start the restore: another tab saved its training.');
+    return 'failed';
+  }
   let hold: StorageHold;
   try {
     hold = holdStorage();

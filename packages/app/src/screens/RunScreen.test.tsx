@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
   InvalidRequestError,
@@ -29,6 +30,8 @@ import { expectTableRoles } from '../test/table';
 import { RunRoute, RunScreen } from './RunScreen';
 import type { PendingTreadmill } from '../lib/import/importState';
 import type { TrackState } from '../lib/useRunTrack';
+
+const text = textFor('en');
 
 const tempo = runFixture as RunRecord;
 const DATE = '2026-12-13';
@@ -120,7 +123,7 @@ const linkedPlan = (): Plan => {
 describe('RunScreen', () => {
   it('shows name, date, place and the figures', () => {
     show();
-    expect(screen.getByRole('heading', { level: 1, name: 'Tempo 2-1-1' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Split tempo' })).toBeTruthy();
     expect(screen.getByText('Thu 10 Dec · Outdoor')).toBeTruthy();
     expect(stat('Distance')).toBe('Distance 5.00 km');
     expect(stat('Time')).toBe('Time 27:30');
@@ -623,7 +626,7 @@ describe('RunScreen linking', () => {
     const rows = offered();
     expect(rows).toHaveLength(weekRuns.length);
     expect(rows[0]?.textContent).toBe(
-      `${session(CRUISE).name} Thu 26 Nov ${sessionSize(session(CRUISE), 'km')}`,
+      `${text.runName(session(CRUISE).nameId)} Thu 26 Nov ${sessionSize(session(CRUISE), 'km')}`,
     );
   });
 
@@ -671,7 +674,7 @@ describe('RunScreen linking', () => {
     expect(texts.some((t) => t?.includes('Thu 26 Nov'))).toBe(false);
   });
 
-  const unlinkName = `Unlink from ${session(CRUISE).name}`;
+  const unlinkName = `Unlink from ${text.runName(session(CRUISE).nameId)}`;
   const openUnlink = () => {
     fireEvent.click(screen.getByRole('button', { name: unlinkName }));
     return screen.getByRole('dialog', { name: 'Unlink this run?' });
@@ -688,7 +691,7 @@ describe('RunScreen linking', () => {
     const sheet = openUnlink();
     expect(
       within(sheet).getByText(
-        `${session(CRUISE).name} will be open again. The run stays in Activity.`,
+        `${text.runName(session(CRUISE).nameId)} will be open again. The run stays in Activity.`,
       ),
     ).toBeTruthy();
     expect(onUnlink).not.toHaveBeenCalled();
@@ -701,7 +704,7 @@ describe('RunScreen linking', () => {
     show(run, { plan: linkedTo({ runAttached: true }) });
     expect(
       within(openUnlink()).getByText(
-        `${session(CRUISE).name} stays done, with the log you made. The run stays in Activity.`,
+        `${text.runName(session(CRUISE).nameId)} stays done, with the log you made. The run stays in Activity.`,
       ),
     ).toBeTruthy();
   });
@@ -716,7 +719,9 @@ describe('RunScreen linking', () => {
 
   it('shows why the run could not be unlinked and keeps the sheet open', () => {
     const onUnlink = vi.fn(() => {
-      throw new InvalidRequestError('runId', 'is not linked to a session of the plan');
+      throw new InvalidRequestError('runId', 'is not linked to a session of the plan', {
+        code: 'run-not-linked',
+      });
     });
     show(run, { plan: linkedTo(), onUnlink });
     const sheet = openUnlink();
@@ -802,9 +807,9 @@ describe('RunRoute', () => {
     const { confirmDelete, finish, runGoes } = open(linkedPlan());
     confirmDelete();
     runGoes();
-    expect(title()).toBe('Tempo 2-1-1');
+    expect(title()).toBe('Split tempo');
     await finish();
-    expect(title()).toBe('Tempo 2-1-1');
+    expect(title()).toBe('Split tempo');
     // The log no longer points at the run, but its effort stays as well
     expect(stat('Effort')).toBe('Effort 8 /10');
     expect(screen.queryByText(GONE)).toBeNull();
@@ -830,7 +835,7 @@ describe('RunRoute', () => {
     confirmDelete();
     runGoes();
     confirmDelete();
-    expect(title()).toBe('Tempo 2-1-1');
+    expect(title()).toBe('Split tempo');
     await finish();
     expect(screen.queryByText(GONE)).toBeNull();
   });

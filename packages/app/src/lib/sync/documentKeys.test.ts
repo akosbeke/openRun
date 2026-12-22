@@ -75,7 +75,6 @@ describe('trainingKeys', () => {
       [
         'openrun.plan',
         'openrun.plan.rejected',
-        'openrun.request',
         'openrun.archive',
         'openrun.archive.p1',
         'openrun.archive-rejected',

@@ -31,9 +31,7 @@ export const MissedSuggestion: FC<{
         </>
       }
     >
-      <Button onClick={() => propose({ op: 'easeBackIn', args: {} }, 'Ease back in')}>
-        Ease back in
-      </Button>
+      <Button onClick={() => propose({ op: 'easeBackIn', args: {} })}>Ease back in</Button>
       <Button kind="quiet" onClick={() => goTo(since)}>
         I ran them
       </Button>

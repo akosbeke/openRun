@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { checkRunRecord, generatePlan, logSession, summarize } from '@openrun/engine';
 import type { Page } from '@playwright/test';
-import { expectNoSidewaysScroll, expectStill, expectStep, frames } from './helpers';
+import { expectNoSidewaysScroll, expectStill, expectStep, frames, storedPlan } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 import { expect, test } from './test';
 
@@ -45,13 +45,14 @@ if (!hard || !done || !strength || !race) throw new Error('The plan misses a ses
 
 const { track, ...summary } = run;
 const DATA = {
-  'openrun.plan': {
-    version: 1,
-    plan,
-    history: [
-      { id: 'h1', label: 'Moved a run', appliedAt: '2026-12-10T10:00:00.000Z', before: plan },
-    ],
-  },
+  ...storedPlan(plan, [
+    {
+      id: 'h1',
+      note: { kind: 'move', session: 'easy', fromDate: '2026-12-10', toDate: '2026-12-11' },
+      appliedAt: '2026-12-10T10:00:00.000Z',
+      before: plan,
+    },
+  ]),
   'openrun.runSummaries': [{ ...summary, ...summarize(checkRunRecord(run)) }],
   [`openrun.track.${run.id}`]: track,
   'openrun.hr': { maxHr: 198 },
@@ -94,6 +95,7 @@ async function seed(page: Page, data: Record<string, unknown>, unit: 'km' | 'mi'
     ([items, u]) => {
       if (localStorage.getItem('openrun.unit') !== null) return;
       localStorage.setItem('openrun.unit', u);
+      localStorage.setItem('openrun.format', '5');
       for (const [key, value] of Object.entries(items))
         localStorage.setItem(key, JSON.stringify(value));
     },

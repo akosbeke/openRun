@@ -5,7 +5,7 @@ import type { ExportSnapshot, Missing } from './collect';
 
 export const EXPORT_FORMAT = 'openrun-export';
 // Every change to the format bumps this, also an added optional field
-export const EXPORT_VERSION = 4;
+export const EXPORT_VERSION = 5;
 
 export type ExportContext = {
   readonly snapshot: ExportSnapshot;

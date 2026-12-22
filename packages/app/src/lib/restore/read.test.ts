@@ -80,36 +80,25 @@ describe('readRestoreFile', () => {
     expect(read({ ...clone(), version: EXPORT_VERSION + 1 })).toBe('newer');
   });
 
-  it('reads a version 1 file', () => {
-    const file = clone();
-    file.version = 1;
-    for (const run of file.runs) {
-      delete run.ascentM;
-      delete run.descentM;
-    }
-    const result = readFile(file);
-    expect(result.snapshot.runs.map((r) => r.id)).toEqual(['run-outdoor', 'run-treadmill']);
-    expect(result.snapshot.runs.every((r) => r.ascentM === undefined)).toBe(true);
+  it.each([1, 2, 3, 4])('refuses a file of test version %i', (version) => {
+    expect(read({ ...clone(), version })).toBe('older');
   });
 
-  it('reads the climbing of a version 2 file', () => {
+  it('ignores the language in the settings', () => {
     const file = clone();
-    file.version = 2;
-    const [outdoor] = readFile(file).snapshot.runs;
-    expect(outdoor).toMatchObject({ ascentM: 86, descentM: 84 });
-  });
-
-  it('reads a version 2 file, which has no activities', () => {
-    const file = clone();
-    file.version = 2;
-    delete file.activities;
+    file.settings.language = 'hu';
     const result = readFile(file);
-    expect(result.snapshot.activities).toEqual([]);
     expect(result.unreadable).toEqual([]);
-    expect(result.lost.size).toBe(0);
+    expectRestOf(result, []);
   });
 
-  it('reads the activities of a version 3 file', () => {
+  it('names activities that are missing', () => {
+    const file = clone();
+    delete file.activities;
+    expect(counts(readFile(file))).toEqual(['activities']);
+  });
+
+  it('reads the activities', () => {
     const result = readFile(clone());
     expect(result.snapshot.activities.map((a) => a.id)).toEqual(['activity-yoga', 'activity-hike']);
     expect(result.snapshot.activities[1]).toEqual(example.activities[1]);

@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { logSession } from '@openrun/engine';
 import type { IsoDate, Plan, RaceResult, RunSession, Session } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
@@ -16,6 +17,8 @@ import {
   sessionState,
 } from './dayState';
 import type { DayContext } from './dayState';
+
+const text = textFor('en');
 
 const plan = fixturePlans.benchmark;
 const sessions = plan.weeks.flatMap((w) => w.sessions);
@@ -114,7 +117,7 @@ describe('sessionState of a planned activity', () => {
           plan: hiked,
           activities: logged.map(({ date, type }) => ({
             id: `${type}-${date}`,
-            source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+            source: { bundleId: 'com.apple.health.test' },
             start: `${date}T08:00:00.000Z`,
             end: `${date}T11:00:00.000Z`,
             date,
@@ -241,9 +244,9 @@ describe('restLine', () => {
 describe('dayLabel', () => {
   it('names the date, then each session with its size and state', () => {
     const p = logged(plan, run, 'done');
-    const label = dayLabel(run.date, [run], ctx(run.date, { plan: p }), 'km');
+    const label = dayLabel(run.date, [run], ctx(run.date, { plan: p }), 'km', text);
     expect(label).toBe(
-      `${formatDate(run.date, 'full')}, ${run.name} ${sessionSize(run, 'km')}, done`,
+      `${formatDate(run.date, 'full')}, ${text.runName(run.nameId)} ${sessionSize(run, 'km')}, done`,
     );
   });
 
@@ -255,9 +258,10 @@ describe('dayLabel', () => {
         plan: logged(plan, run, 'done'),
       }),
       'km',
+      text,
     );
     expect(label).toBe(
-      `${formatDate(run.date, 'full')}, ${run.name} ${sessionSize(run, 'km')}, done, Strength ${strength.minutes} min`,
+      `${formatDate(run.date, 'full')}, ${text.runName(run.nameId)} ${sessionSize(run, 'km')}, done, Strength ${strength.minutes} min`,
     );
   });
 
@@ -265,7 +269,7 @@ describe('dayLabel', () => {
     const c = ctx('2026-12-11', { plan: hiked });
     const day = [hike];
     expect(mainSession(day)).toBe(hike);
-    expect(dayLabel(HIKE_DAY, day, c, 'km')).toBe(
+    expect(dayLabel(HIKE_DAY, day, c, 'km', text)).toBe(
       `${formatDate(HIKE_DAY, 'full')}, Hike 3 h, planned`,
     );
   });
@@ -278,30 +282,32 @@ describe('dayLabel', () => {
   });
 
   it('says rest for a day with no session', () => {
-    expect(dayLabel('2026-11-27', [], ctx('2026-11-27'), 'km')).toBe('Friday 27 November, rest');
+    expect(dayLabel('2026-11-27', [], ctx('2026-11-27'), 'km', text)).toBe(
+      'Friday 27 November, rest',
+    );
   });
 
   it('says a day outside the plan is outside it, not rest', () => {
     const { start, end } = planRange(plan);
     for (const date of [addDays(start, -1), addDays(end, 1)]) {
-      expect(dayLabel(date, [], ctx(start), 'km')).toBe(
+      expect(dayLabel(date, [], ctx(start), 'km', text)).toBe(
         `${formatDate(date, 'full')}, outside this plan`,
       );
     }
     for (const date of [start, end]) {
-      expect(dayLabel(date, [], ctx(start), 'km')).toMatch(/, rest$/);
+      expect(dayLabel(date, [], ctx(start), 'km', text)).toMatch(/, rest$/);
     }
   });
 
   it('says the days a follower takes from the last week are outside the plan', () => {
     const { start } = planRange(plan);
     const cut = ctx(start, { end: addDays(start, 2) });
-    expect(dayLabel(addDays(start, 2), [], cut, 'km')).toMatch(/, rest$/);
-    expect(dayLabel(addDays(start, 3), [], cut, 'km')).toMatch(/, outside this plan$/);
+    expect(dayLabel(addDays(start, 2), [], cut, 'km', text)).toMatch(/, rest$/);
+    expect(dayLabel(addDays(start, 3), [], cut, 'km', text)).toMatch(/, outside this plan$/);
   });
 
   it('uses the words skipped, recorded, missed and planned', () => {
-    const at = (c: DayContext) => dayLabel(run.date, [run], c, 'km');
+    const at = (c: DayContext) => dayLabel(run.date, [run], c, 'km', text);
     expect(at(ctx(run.date, { plan: logged(plan, run, 'skipped') }))).toMatch(/, skipped$/);
     expect(at(ctx(run.date, { pendingIds: [run.id] }))).toMatch(/, recorded$/);
     expect(at(ctx(addDays(run.date, 1)))).toMatch(/, missed$/);

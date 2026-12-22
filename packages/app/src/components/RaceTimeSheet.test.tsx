@@ -177,14 +177,16 @@ describe('RaceTimeSheet', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       "This change can't be applied. Your plan is unchanged.",
     );
-    expect(logged).toHaveBeenCalledWith(error);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      'An engine error without a problem: rule growth broken in week 5 (recalibrate)',
+    );
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     logged.mockRestore();
   });
 
   it('names the race in miles', () => {
-    const { propose, proposed } = proposing(fixturePlans.benchmark, TODAY);
+    const { propose, proposed } = proposing(fixturePlans.benchmark, TODAY, [], 'mi');
     renderInMiles(
       <RaceTimeSheet
         today={TODAY}

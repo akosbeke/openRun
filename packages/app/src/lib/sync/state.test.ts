@@ -18,7 +18,7 @@ const doc: TrainingDocument = {
 };
 
 const operation: Operation = makeOperation(
-  { op: 'easeBackIn', args: {}, entry: { id: 'entry-1', label: 'Ease back in' } },
+  { op: 'easeBackIn', args: {}, entry: { id: 'entry-1', note: { kind: 'easeBackIn' } } },
   now,
   [],
 );

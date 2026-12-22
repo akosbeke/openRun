@@ -35,7 +35,7 @@ function run(date: IsoDate, templateId: TemplateId, durationS: number): RunSessi
     id: sessionId(date, 'run', 0),
     date,
     templateId,
-    name: template.name,
+    nameId: templateId,
     purpose: template.purpose,
     quality: template.quality,
     effort: hard ? 4 : 2,
@@ -123,7 +123,6 @@ const raceSession: RaceSession = {
   kind: 'race',
   id: sessionId('2026-12-27', 'race', 0),
   date: '2026-12-27',
-  name: '10K',
   distanceM: 10000,
   targetTimeS: 0,
   effort: 5,
@@ -909,6 +908,12 @@ describe('tune-up races', () => {
   it.each([0, -60])('fails the tuneUp rule for a target time of %s', (targetTimeS) => {
     const plan = withTuneUp(buildPlan(), tuneUp('2026-12-19', { targetTimeS }));
     expect(failure(plan)).toMatchObject({ rule: 'tuneUp', weekIndex: 3 });
+  });
+
+  it('passes a tune-up without a name', () => {
+    const { name, ...unnamed } = tuneUp('2026-12-19');
+    expect(name).toBe('Tune-up 5K');
+    expect(() => checkPlan(withTuneUp(buildPlan(), unnamed))).not.toThrow();
   });
 
   it.each([

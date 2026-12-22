@@ -17,7 +17,7 @@ const TODAY = '2026-12-11';
 const { benchmark } = fixturePlans;
 
 const show = (plan: Plan = benchmark, render_: (ui: ReactElement) => unknown = render) => {
-  const { propose, proposed } = proposing(plan, TODAY);
+  const { propose, proposed } = proposing(plan, TODAY, [], render_ === renderInMiles ? 'mi' : 'km');
   const onClose = vi.fn();
   render_(<AltitudeSheet plan={plan} today={TODAY} propose={propose} onClose={onClose} />);
   return { propose: proposed, onClose };

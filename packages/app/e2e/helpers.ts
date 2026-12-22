@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { checkRunRecord, summarize } from '@openrun/engine';
+import type { Plan } from '@openrun/engine';
 import { expect } from '@playwright/test';
 import type { CDPSession, Locator, Page } from '@playwright/test';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
@@ -22,6 +23,19 @@ export const frames = (page: Page, count = 2) =>
   page.evaluate(async (n) => {
     for (let i = 0; i < n; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
   }, count);
+
+// A plan just started, as the app stores it, and the format it is stored in
+export const storedPlan = (plan: Plan, history: readonly unknown[] = []) => ({
+  'openrun.format': 5,
+  'openrun.plan': {
+    version: 3,
+    plan,
+    history,
+    currentId: 'e2e',
+    fallback: false,
+    goalDismissed: false,
+  },
+});
 
 const DRAG_STEPS = 12;
 const FRAME_S = 0.016;

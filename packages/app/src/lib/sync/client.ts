@@ -1,4 +1,5 @@
-import type { TrackPoint } from '@openrun/engine';
+import { readProblem } from '@openrun/engine';
+import type { Problem, TrackPoint } from '@openrun/engine';
 import {
   InvalidDocumentError,
   InvalidOperationError,
@@ -7,6 +8,7 @@ import {
   parseOperation,
 } from '@openrun/training';
 import type { Operation, TrainingDocument } from '@openrun/training';
+import { isAtLeast, versionOf } from '../version';
 import type { QueueEntry } from './types';
 
 type Failure = 'unauthorized' | 'offline' | 'invalid' | 'updateApp' | 'updateServer';
@@ -27,7 +29,7 @@ export type SendAnswer =
       outcome: ServerOutcome;
     }
   | { status: 'recheck'; version: number; document: TrainingDocument }
-  | { status: 'refused'; error: { name: string; message?: string } }
+  | { status: 'refused'; error: { name: string; problem?: Problem } }
   | {
       status:
         | 'updateServer'
@@ -62,12 +64,9 @@ export type Client = {
     after: number,
   ): Promise<LogPage | { status: 'download' | Failure }>;
   document(): Promise<
-    | { generation: string; version: number; doc: TrainingDocument }
-    | { status: 'empty' | Exclude<Failure, 'updateApp'> }
+    { generation: string; version: number; doc: TrainingDocument } | { status: 'empty' | Failure }
   >;
-  track(
-    runId: string,
-  ): Promise<TrackPoint[] | { status: 'notFound' | Exclude<Failure, 'updateApp'> }>;
+  track(runId: string): Promise<TrackPoint[] | { status: 'notFound' | Failure }>;
   upload(
     doc: TrainingDocument,
     tracks: ReadonlyMap<string, TrackPoint[]>,
@@ -92,6 +91,10 @@ export type ClientOptions = {
 const MAX_WAITING = 100;
 
 const CHECK_TIMEOUT_MS = 5000;
+
+// An older server knows only the format of the test versions: it refuses this app's training, or
+// keeps it in a database that a newer server refuses to open
+const MIN_SERVER_VERSION = '0.2.0';
 
 // Only the error's name: its message may carry the address, the key or a body
 const trace = (what: string, e: unknown): void =>
@@ -127,6 +130,10 @@ const isVersion = (v: unknown): v is number =>
 
 const isWarnings = (v: unknown): v is string[] =>
   Array.isArray(v) && v.every((w) => typeof w === 'string');
+
+// A log line takes a name or a code from the server, and no other text of it
+const nameOr = (v: unknown, other: string): string =>
+  typeof v === 'string' && /^[A-Za-z0-9-]{1,40}$/.test(v) ? v : other;
 
 function outcomeOf(v: unknown): ServerOutcome | undefined {
   if (!isRecord(v)) return undefined;
@@ -173,6 +180,30 @@ export function createClient(opts: ClientOptions): Client {
     }
   }
 
+  // Asked before the first request, until it is new enough: no training reaches an older server
+  let newEnough = false;
+  let serverVersion: unknown;
+  async function serverProblem(): Promise<'offline' | 'updateServer' | undefined> {
+    if (newEnough) return undefined;
+    const health = await readHealth(opts.address);
+    // Another page in between, such as a sign-in to a network, is no answer of the server
+    if (typeof health === 'string') return 'offline';
+    serverVersion = health.server;
+    newEnough = isAtLeast(serverVersion, MIN_SERVER_VERSION);
+    if (newEnough) return undefined;
+    console.warn(`The server is too old: ${versionOf(serverVersion) ?? 'unknown version'}`);
+    return 'updateServer';
+  }
+
+  // Training this version can't read is from a later one only when the server is newer than the
+  // app. The version is read again, as the server may have been updated since the first request
+  async function unreadable(): Promise<'updateApp' | 'invalid'> {
+    const health = await readHealth(opts.address);
+    if (typeof health !== 'string') serverVersion = health.server;
+    const server = versionOf(serverVersion);
+    return server !== undefined && !isAtLeast(version, server) ? 'updateApp' : 'invalid';
+  }
+
   async function call(
     method: string,
     path: string,
@@ -186,6 +217,8 @@ export function createClient(opts: ClientOptions): Client {
       headers['OpenRun-Time-Zone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (opts.waiting) headers['OpenRun-Waiting'] = opts.waiting().slice(-MAX_WAITING).join(',');
     }
+    const problem = await serverProblem();
+    if (problem !== undefined) return problem;
     const body = init.body === undefined ? undefined : JSON.stringify(init.body);
     let response: Response;
     try {
@@ -265,7 +298,7 @@ export function createClient(opts: ClientOptions): Client {
         try {
           return { status: 'recheck', version: b.version, document: checkDocument(b.document) };
         } catch (e) {
-          if (e instanceof InvalidDocumentError) return { status: 'invalid' };
+          if (e instanceof InvalidDocumentError) return { status: await unreadable() };
           throw e;
         }
       }
@@ -273,10 +306,14 @@ export function createClient(opts: ClientOptions): Client {
     if (reply.code === 422 && isRecord(b)) {
       if (named === 'updateServer') return { status: 'updateServer' };
       if (named === 'refused' && isRecord(b.error) && isText(b.error.name)) {
-        const { name, message } = b.error;
+        const { name, problem } = b.error;
+        const code = isRecord(problem) ? nameOr(problem.code, 'unknown code') : 'no code';
+        console.warn(
+          `The server refused ${entry.operation.op}: ${nameOr(name, 'unknown name')}, ${code}`,
+        );
         return {
           status: 'refused',
-          error: { name, ...(typeof message === 'string' && { message }) },
+          error: { name, ...(problem !== undefined && { problem: readProblem(problem) }) },
         };
       }
     }
@@ -308,7 +345,7 @@ export function createClient(opts: ClientOptions): Client {
         });
         return { operations: entries, more: b.more };
       } catch (e) {
-        if (e instanceof InvalidOperationError) return { status: 'invalid' };
+        if (e instanceof InvalidOperationError) return { status: await unreadable() };
         throw e;
       }
     }
@@ -324,11 +361,11 @@ export function createClient(opts: ClientOptions): Client {
       try {
         return { generation: b.generation, version: b.version, doc: checkDocument(b.document) };
       } catch (e) {
-        if (e instanceof InvalidDocumentError) return { status: 'invalid' };
+        if (e instanceof InvalidDocumentError) return { status: await unreadable() };
         throw e;
       }
     }
-    return { status: narrow(refusal(reply)) };
+    return { status: keepApp(refusal(reply)) };
   }
 
   async function track(runId: string): ReturnType<Client['track']> {
@@ -341,11 +378,11 @@ export function createClient(opts: ClientOptions): Client {
         const checked = checkTracks({ [runId]: b.track }, new Set([runId])).get(runId);
         if (checked) return [...checked];
       } catch (e) {
-        if (e instanceof InvalidDocumentError) return { status: 'invalid' };
+        if (e instanceof InvalidDocumentError) return { status: await unreadable() };
         throw e;
       }
     }
-    return { status: narrow(refusal(reply)) };
+    return { status: keepApp(refusal(reply)) };
   }
 
   async function upload(
@@ -411,6 +448,14 @@ export function createClient(opts: ClientOptions): Client {
     address: string,
     signal?: AbortSignal,
   ): Promise<'openrun' | 'other' | 'offline'> {
+    const health = await readHealth(address, signal);
+    return typeof health === 'string' ? health : 'openrun';
+  }
+
+  async function readHealth(
+    address: string,
+    signal?: AbortSignal,
+  ): Promise<{ server: unknown } | 'other' | 'offline'> {
     let response: Response;
     try {
       response = await doFetch(`${address}/health`, { method: 'GET', ...(signal && { signal }) });
@@ -418,14 +463,20 @@ export function createClient(opts: ClientOptions): Client {
       trace('The server could not be reached', e);
       return 'offline';
     }
-    if (response.status >= 500) return 'offline';
+    // Another page, such as a gateway's or a sign-in to a network
+    const notOpenRun = () => console.warn(`The answer is not openRun's: HTTP ${response.status}`);
+    if (response.status >= 500) {
+      notOpenRun();
+      return 'offline';
+    }
     try {
       const body: unknown = await response.json();
-      return isRecord(body) && body.app === 'openrun' ? 'openrun' : 'other';
+      if (isRecord(body) && body.app === 'openrun') return { server: body.server };
     } catch (e) {
       trace('The server’s answer is not JSON', e);
-      return 'other';
     }
+    notOpenRun();
+    return 'other';
   }
 
   return { probe, status, send, operations, document, track, upload, clear, token };
@@ -434,7 +485,7 @@ export function createClient(opts: ClientOptions): Client {
 // Routes that send no large body cannot answer tooLarge
 const keepApp = (why: Failure | 'tooLarge'): Failure => (why === 'tooLarge' ? 'invalid' : why);
 
-// Routes that also leave out updateApp
+// Routes that answer nothing this version could fail to read
 function narrow(why: Failure | 'tooLarge'): Exclude<Failure, 'updateApp'> {
   return why === 'updateApp' || why === 'tooLarge' ? 'invalid' : why;
 }

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectFlow } from '../lib/sync/appSync';
 import type { SyncStatus } from '../lib/sync/controller';
+import { readStorage } from '../lib/storage';
 import type { SyncState } from '../lib/sync/types';
 import { ServerGroup } from './ServerGroup';
 import type { ServerSync } from './ServerGroup';
@@ -172,11 +173,13 @@ describe('ServerGroup, connected', () => {
     expect(rowText("Can't sync a change")).toContain("It's too large for your server.");
   });
 
-  it('broken', () => {
-    show({ kind: 'broken', reason: 'invalid' });
+  it('broken: Try again syncs', () => {
+    const { props } = show({ kind: 'broken', reason: 'invalid' });
     expect(rowText("Can't sync")).toContain(
       'Something went wrong sending a change. It stays on this phone.',
     );
+    fireEvent.click(group().getByRole('button', { name: 'Try again' }));
+    expect(props.sync?.syncNow).toHaveBeenCalledOnce();
   });
 
   it('stopped by an error on this phone: Try again syncs', () => {
@@ -189,7 +192,7 @@ describe('ServerGroup, connected', () => {
   });
 
   it('a change waiting to be checked again', () => {
-    show({ kind: 'recheck', label: 'Goal time', behind: 1 });
+    show({ kind: 'recheck', change: { note: { kind: 'goalTime' } }, behind: 1 });
     expect(rowText('2 changes waiting')).toContain('Check a change again on Today.');
   });
 
@@ -279,5 +282,42 @@ describe('ServerGroup, connected', () => {
     fireEvent.click(sheet().getByRole('button', { name: 'Disconnect' }));
     await waitFor(() => expect(props.disconnect).toHaveBeenCalledOnce());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+describe('ServerGroup, while stored files cannot be read', () => {
+  const NOTE = "Some stored files can't be read right now. Reopen openRun and try again.";
+  const button = (name: string | RegExp) =>
+    group().getByRole<HTMLButtonElement>('button', { name });
+  beforeEach(() => void vi.spyOn(readStorage, 'loaded').mockReturnValue(false));
+
+  it('connects no server', () => {
+    show(undefined);
+    expect(button(/Connect a server/).disabled).toBe(true);
+    screen.getByText(NOTE);
+  });
+
+  it('connects no server again after a disconnect', () => {
+    show({ kind: 'disconnected', address: connection.address });
+    expect(button('Connect').disabled).toBe(true);
+    screen.getByText(NOTE);
+  });
+
+  it('asks not which training to keep', () => {
+    show({ kind: 'choose', phone, server });
+    expect(button('Choose').disabled).toBe(true);
+    screen.getByText(NOTE);
+  });
+
+  it('uploads nothing to an emptied account', () => {
+    const { flow, props } = show({ kind: 'choose', phone, server: { runs: 0, training: false } });
+    expect(flow.resumeChoice).not.toHaveBeenCalled();
+    expect(props.sync?.retire).not.toHaveBeenCalled();
+  });
+
+  it('still syncs and disconnects', () => {
+    show({ kind: 'upToDate' });
+    expect(button('Sync now').disabled).toBe(false);
+    expect(button('Disconnect').disabled).toBe(false);
   });
 });

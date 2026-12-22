@@ -19,7 +19,7 @@ const run = (over: Partial<RunSession>): RunSession => ({
   id: 'r',
   date: '2026-12-01',
   templateId: 'easy',
-  name: 'Run',
+  nameId: 'easy',
   purpose: 'aerobic',
   quality: false,
   effort: 2,

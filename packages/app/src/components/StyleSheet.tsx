@@ -5,18 +5,17 @@ import type { IsoDate, Plan, Style } from '@openrun/engine';
 import { ChoiceGroup, ChoiceRow } from '../screens/setup/ChoiceRow';
 import { DIFFICULTIES, VOLUMES } from '../screens/setup/styleOptions';
 import { changeMondays } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { MONDAY_MESSAGES, useProblemMessage } from '../lib/problemMessage';
+import type { OwnMessages } from '../lib/problemMessage';
 import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
 import { Button } from './ui/Button';
 
-const FIELD_MESSAGES = {
-  'change.from': 'Pick a Monday inside your plan, from today on.',
-  // The sheet keeps Preview off for an unchanged style, so this is the empty diff
-  change: 'This change does not affect the weeks left in your plan.',
-  'plan.weeks': 'A repeated week in your plan cannot change its style.',
+const OWN: OwnMessages = {
+  ...MONDAY_MESSAGES,
+  // The sheet keeps Preview off for an unchanged style, so the plan changed under it
+  'changes-nothing': 'This change does not affect the weeks left in your plan.',
 };
 
 const sameStyle = (a: Style, b: Style) => a.volume === b.volume && a.difficulty === b.difficulty;
@@ -31,6 +30,7 @@ export const StyleSheet: FC<{
   const mondays = changeMondays(plan, today, pendingIds);
   const [picked, setPicked] = useState<IsoDate>();
   const [edited, setEdited] = useState<Style>();
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   // A run imported while the sheet is open can take the picked Monday away
   const from = picked !== undefined && mondays.includes(picked) ? picked : mondays[0];
@@ -60,13 +60,10 @@ export const StyleSheet: FC<{
 
   const submit = () => {
     try {
-      propose(
-        { op: 'changeStyle', args: { change: { from, style } } },
-        `Volume and difficulty: from ${formatDate(from, 'short')}`,
-      );
+      propose({ op: 'changeStyle', args: { change: { from, style } } });
       onClose();
     } catch (e) {
-      setError(engineErrorMessage(e, FIELD_MESSAGES));
+      setError(problemMessage(e, OWN));
     }
   };
 

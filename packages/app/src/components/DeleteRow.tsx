@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import type { ReactNode } from 'react';
 import { useSheetExport } from '../lib/export/useSheetExport';
 import type { Exporter } from '../lib/export/useSheetExport';
+import { readStorage } from '../lib/storage';
 import type { useWipe } from '../lib/wipe/useWipe';
 import { DeleteSheet } from './DeleteSheet';
 import { useReturnFocus } from './RestoreRow';
@@ -22,6 +23,7 @@ function DeletePreview({
     <DeleteSheet
       native={Capacitor.isNativePlatform()}
       host={host}
+      unreadable={!readStorage.loaded()}
       {...useSheetExport(exporter)}
       deleting={wipe.phase === 'deleting'}
       failed={wipe.failed}

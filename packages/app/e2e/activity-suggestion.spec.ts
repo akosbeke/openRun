@@ -16,7 +16,7 @@ async function afterBigHike(page: Page): Promise<string> {
   const date = dayBefore(quality.date);
   const hike = {
     id: 'hike-1',
-    source: { bundleId: 'com.apple.health.workout', app: 'Workout' },
+    source: { bundleId: 'com.apple.health.workout' },
     start: `${date}T08:00:00.000Z`,
     end: `${date}T11:00:00.000Z`,
     date,

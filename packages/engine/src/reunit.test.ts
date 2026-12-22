@@ -78,7 +78,7 @@ describe('changeUnit validation', () => {
     });
   });
 
-  it('refuses a plan by time whose race would only change its name', () => {
+  it('refuses a plan by time with a race of another length', () => {
     const request = RUNNERS.beginner5k as RaceRequest;
     const plan = generatePlan({
       ...request,
@@ -125,6 +125,18 @@ describe('changeUnit', () => {
     const back = changeUnit(milesFrom(bench, monday), { from: monday, unit: 'km' }, today).proposed;
     expect(back.weeks).toEqual(bench.weeks);
     expect(back.adjustments).toEqual([{ kind: 'unit', from: monday, unit: 'km' }]);
+  });
+
+  it('keeps the names of the weeks before a switch from miles to km', () => {
+    const miles = generatePlan(withUnit(benchmarkRequest(), 'mi'));
+    const { proposed } = changeUnit(miles, { from: monday, unit: 'km' }, today);
+    const cruises = (weeks: readonly Week[]) =>
+      weeks
+        .flatMap(runsOf)
+        .filter((s) => s.templateId === 'cruise-1k')
+        .map((s) => s.nameId);
+    expect(new Set(cruises(until(proposed, monday)))).toEqual(new Set(['cruise-1mi']));
+    expect(cruises(since(proposed, monday))).not.toContain('cruise-1mi');
   });
 
   it('changes a plan made in miles to km', () => {

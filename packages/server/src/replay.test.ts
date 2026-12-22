@@ -50,7 +50,7 @@ async function call(method: string, path: string, key: string, body?: unknown): 
     method,
     headers: {
       Authorization: `Bearer ${key}`,
-      'OpenRun-Client-Version': '0.1.0',
+      'OpenRun-Client-Version': '0.2.0',
       ...(body !== undefined && { 'Content-Type': 'application/json' }),
     },
     ...(body !== undefined && { body: JSON.stringify(body) }),
@@ -71,7 +71,7 @@ function track(points: number): TrackPoint[] {
 
 const record: RunRecord = {
   id: 'r1',
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-01T07:00:00.000Z',
   end: '2026-12-01T07:30:00.000Z',
   date: '2026-12-01',
@@ -230,7 +230,7 @@ describe('the server’s log', () => {
     const move = (session: RunSession, toDate: IsoDate, entryId: string): OperationBody => ({
       op: 'moveSession',
       args: { sessionId: session.id, toDate },
-      entry: { id: entryId, label: 'Moved' },
+      entry: { id: entryId, note: { kind: 'easeBackIn' } },
     });
 
     // The pad goes offline at version 2 and queues two plan changes, the second on the first

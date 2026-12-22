@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { flushStorage, holdStorage } from '../storage';
 import type { StorageHold } from '../storage';
+import { FORMAT_KEY } from '../storedFormat';
 import { ServerConnect } from '../sync/serverConnect';
 import { DELETED_FLAG, capacitorWipeDevice } from './device';
 import { errorName, type WipeDevice } from './launch';
@@ -11,9 +12,12 @@ function logFailure(step: string, e: unknown): void {
   console.error(`Could not delete the data (${step}): ${errorName(e)}`);
 }
 
-// One synchronous run after the keys are listed, so no other code sees or saves anything halfway
+// One synchronous run after the keys are listed, so no other code sees or saves anything halfway.
+// The format stays: what another open tab still saves would look old without it
 function wipeWeb(): void {
-  const keys = Object.keys(localStorage).filter((key) => OPENRUN_KEY.test(key));
+  const keys = Object.keys(localStorage).filter(
+    (key) => OPENRUN_KEY.test(key) && key !== FORMAT_KEY,
+  );
   for (const key of keys) localStorage.removeItem(key);
   try {
     // Only so the next launch can say it is done
@@ -66,8 +70,12 @@ async function markDevice(): Promise<void> {
   }
 }
 
-// After 'deleted' the storage stays on hold, so the app must restart: iOS deletes at the next launch
-export async function runWipe(): Promise<'deleted' | 'failed'> {
+// After 'deleted' and 'changed' the storage stays on hold, so the app must restart: iOS deletes at
+// the next launch. isAsked: read just before the delete; false when the stored data is no longer
+// what the runner was asked about, and then nothing is deleted
+export async function runWipe(
+  isAsked: () => boolean = () => true,
+): Promise<'deleted' | 'changed' | 'failed'> {
   let hold: StorageHold;
   try {
     hold = holdStorage();
@@ -76,6 +84,7 @@ export async function runWipe(): Promise<'deleted' | 'failed'> {
     return 'failed';
   }
   try {
+    if (!isAsked()) return 'changed';
     if (Capacitor.isNativePlatform()) {
       await deleteDeviceKey();
       await markDevice();

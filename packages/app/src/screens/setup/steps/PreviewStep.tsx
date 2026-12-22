@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { FC } from 'react';
 import {
+  EngineError,
   InvalidRequestError,
   PlanTooLongError,
   PlanTooShortError,
@@ -23,16 +24,22 @@ import { setupHash } from '../../../lib/route';
 import { builtFrom } from '../../../lib/setup/builtFrom';
 import { draftToRequest } from '../../../lib/setup/draft';
 import type { SetupDraft } from '../../../lib/setup/draft';
+import { faultOf, useLoggedFault } from '../../../lib/problemMessage';
 import { setupMessage } from '../../../lib/setup/errors';
 import { stepForField } from '../../../lib/setup/steps';
 import type { AnswerStep } from '../../../lib/setup/steps';
+import type { Text } from '@openrun/text';
 import { planName } from '../../../lib/session';
+import { useText } from '../../../lib/text';
 import { useUnit } from '../../../lib/unit';
 import { warningTexts } from '../../../lib/warnings';
 import { SetupFrame } from '../SetupFrame';
 import type { FrameProps } from '../SetupFrame';
 
-type Preview = ({ ok: true } & Loaded) | { ok: false; message: string; step: AnswerStep };
+// fault: what to log for an error the runner can't fix
+type Preview =
+  | ({ ok: true } & Loaded)
+  | { ok: false; message: string; step: AnswerStep; fault?: string | undefined };
 
 const FIX_NAMES: Record<AnswerStep, string> = {
   race: 'the race',
@@ -48,7 +55,7 @@ const FIX_NAMES: Record<AnswerStep, string> = {
 };
 
 // fixedStart: the plan starts after the current one, so only the race date can make it fit
-function generate(draft: SetupDraft, fixedStart: boolean, unit: DistanceUnit): Preview {
+function generate(draft: SetupDraft, fixedStart: boolean, text: Text, unit: DistanceUnit): Preview {
   const request = withUnit(draftToRequest(draft), unit);
   try {
     return { ok: true, request, plan: generatePlan(request) };
@@ -56,8 +63,9 @@ function generate(draft: SetupDraft, fixedStart: boolean, unit: DistanceUnit): P
     if (e instanceof InvalidRequestError) {
       return {
         ok: false,
-        message: setupMessage(e, unit),
+        message: setupMessage(e, text, unit),
         step: stepForField(e.field, request.kind),
+        fault: faultOf(e),
       };
     }
     if (fixedStart && e instanceof PlanTooShortError) {
@@ -69,14 +77,12 @@ function generate(draft: SetupDraft, fixedStart: boolean, unit: DistanceUnit): P
         "This race is too far off to start right after your current plan. Pick a closer race, or set it up later once you're on easy running.";
       return { ok: false, message, step: 'race' };
     }
-    if (e instanceof PlanTooShortError) {
-      const message = `This race needs at least ${e.minimumWeeks} weeks of training, and only ${e.weeksAvailable} fit before it.`;
-      return { ok: false, message, step: 'start' };
+    if (e instanceof PlanTooShortError || e instanceof PlanTooLongError) {
+      return { ok: false, message: setupMessage(e, text, unit), step: 'start' };
     }
-    if (e instanceof PlanTooLongError) {
-      const start = formatDate(e.suggestedStartDate, 'long');
-      const message = `The race is too far away: the earliest sensible start is ${start}.`;
-      return { ok: false, message, step: 'start' };
+    // No answer is known to cause it, and every kind of plan has this step
+    if (e instanceof EngineError) {
+      return { ok: false, message: setupMessage(e, text, unit), step: 'you', fault: faultOf(e) };
     }
     throw e;
   }
@@ -104,7 +110,12 @@ export const PreviewStep: FC<{
   onCreate: (loaded: Loaded) => void;
 }> = ({ frame, draft, confirmReplace, fixedStart, onCreate }) => {
   const unit = useUnit();
-  const preview = useMemo(() => generate(draft, fixedStart, unit), [draft, fixedStart, unit]);
+  const text = useText();
+  const preview = useMemo(
+    () => generate(draft, fixedStart, text, unit),
+    [draft, fixedStart, text, unit],
+  );
+  useLoggedFault(preview.ok ? undefined : preview.fault);
   const facts = useMemo(() => builtFrom(draft, unit), [draft, unit]);
   const [confirming, setConfirming] = useState(false);
 
@@ -139,9 +150,9 @@ export const PreviewStep: FC<{
           {preview.plan.warnings.length > 0 && (
             <Panel title="Warnings">
               <ul className="rows setup-sentences" aria-label="Warnings">
-                {warningTexts(preview.plan.warnings, unit).map((text, i) => (
+                {warningTexts(preview.plan.warnings, unit, text).map((line, i) => (
                   <li key={i}>
-                    <Row title={text} />
+                    <Row title={line} />
                   </li>
                 ))}
               </ul>

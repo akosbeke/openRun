@@ -9,9 +9,8 @@ const TYPES: readonly StrengthType[] = ['lower', 'upper', 'full', 'core'];
 const MOVEMENTS = [...new Set(EXERCISES.map((e) => e.movement))];
 
 describe('exercise library', () => {
-  it('gives every exercise a unique id and name', () => {
+  it('gives every exercise a unique id', () => {
     expect(new Set(EXERCISES.map((e) => e.id)).size).toBe(EXERCISES.length);
-    expect(new Set(EXERCISES.map((e) => e.name)).size).toBe(EXERCISES.length);
   });
 
   it('offers every movement at every equipment level', () => {

@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import {
   atAltitude,
@@ -14,6 +15,8 @@ import { openPlace } from '../lib/navigation';
 import { toHash } from '../lib/route';
 import { fixturePlans, withTreadmillLogs } from '../test/plans';
 import { PaceInsights } from './PaceInsights';
+
+const text = textFor('en');
 
 const { tapHaptic } = vi.hoisted(() => ({ tapHaptic: vi.fn() }));
 vi.mock('../lib/haptics', () => ({ tapHaptic }));
@@ -237,7 +240,7 @@ describe('PaceInsights', () => {
     const item = screen.getByRole('listitem');
     expect(item.textContent).toContain('no rep paces recorded');
     expect(item.textContent).toContain(formatDate(run.date, 'short'));
-    expect(item.textContent).toContain(run.name);
+    expect(item.textContent).toContain(text.runName(run.nameId));
   });
 
   it('a speed-only session draws in the chart with no effort label', () => {

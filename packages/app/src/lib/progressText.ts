@@ -8,6 +8,7 @@ import type {
   VolumePeriod,
   VolumeRun,
 } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import { distanceNumber, formatDate, formatDateRange } from './format';
 
 const MONTH_NAMES = [
@@ -126,8 +127,11 @@ export function recordName(distanceM: number): string {
   return name;
 }
 
-export function runName({ planned, source }: Pick<RunSummary, 'planned' | 'source'>): string {
-  if (planned) return planned.sessionName;
+export function runName(
+  { planned, source }: Pick<RunSummary, 'planned' | 'source'>,
+  text: Text,
+): string {
+  if (planned) return text.runName(planned.nameId);
   return isAppleSource(source.bundleId) ? 'Run' : `Run · ${source.app}`;
 }
 

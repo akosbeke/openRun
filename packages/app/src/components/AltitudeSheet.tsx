@@ -1,27 +1,16 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import {
-  ALTITUDE_MAX_DAYS,
-  ALTITUDE_MAX_M,
-  ALTITUDE_MIN_M,
-  ALTITUDE_PACE_CUTOFF_M,
-  FEET_PER_METRE,
-  daysBetween,
-} from '@openrun/engine';
+import { ALTITUDE_PACE_CUTOFF_M, FEET_PER_METRE, ceilingFt, daysBetween } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
-import { formatDate, formatDateRange } from '../lib/format';
+import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
 const toM = (ft: number) => Math.round(ft / FEET_PER_METRE);
 const grouped = (n: number) => n.toLocaleString('en-US');
-
-// The whole ft that round to the engine's metres: the least for a floor, the most for a ceiling
-const floorFt = (m: number) => Math.ceil((m - 0.5) * FEET_PER_METRE);
-const ceilingFt = (m: number) => Math.ceil((m + 0.5) * FEET_PER_METRE) - 1;
 
 // Why the engine turned the start date down: before today, or outside the plan
 function startMessage(plan: Plan, start: IsoDate, today: IsoDate): string {
@@ -43,14 +32,12 @@ export const AltitudeSheet: FC<{
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [text, setText] = useState('');
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const hintId = useId();
 
   const elevation = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
   const valid = start !== '' && end !== '' && start <= end && !Number.isNaN(elevation);
-  const range = feet
-    ? `From ${grouped(floorFt(ALTITUDE_MIN_M))} to ${grouped(ceilingFt(ALTITUDE_MAX_M))} ft.`
-    : `From ${grouped(ALTITUDE_MIN_M)} to ${grouped(ALTITUDE_MAX_M)} m.`;
   const noPaces = feet ? ceilingFt(ALTITUDE_PACE_CUTOFF_M) : ALTITUDE_PACE_CUTOFF_M;
 
   const submit = () => {
@@ -59,18 +46,16 @@ export const AltitudeSheet: FC<{
         window: { start, days: daysBetween(start, end) + 1 },
         metres: feet ? toM(elevation) : elevation,
       };
-      propose(
-        { op: 'atAltitude', args: { stay } },
-        `At ${grouped(elevation)} ${symbol} ${formatDateRange(start, end)}`,
-      );
+      propose({ op: 'atAltitude', args: { stay } }, { value: elevation });
       onClose();
     } catch (e) {
+      const atStart = startMessage(plan, start, today);
       setError(
-        // The engine's message names metres; the runner typed their own unit
-        engineErrorMessage(e, {
-          'stay.window.days': `A stay can be up to ${ALTITUDE_MAX_DAYS} days.`,
-          'stay.metres': range,
-          'stay.window.start': startMessage(plan, start, today),
+        problemMessage(e, {
+          'bad-date': atStart,
+          'date-year': atStart,
+          'date-past': atStart,
+          'date-outside-plan': atStart,
         }),
       );
     }
