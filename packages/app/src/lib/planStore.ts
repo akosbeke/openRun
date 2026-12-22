@@ -47,7 +47,7 @@ export type LoadedPlan =
   | { status: 'invalid'; message: string; request?: PlanRequest }
   | ({ status: 'ok'; linedDropped?: Problem } & ChainState);
 
-// message is shown to the runner; where is logged
+// message is kept with an unreadable plan and never shown; where is logged
 function invalid(message: string, request?: PlanRequest, where = message): LoadedPlan {
   console.warn(`Ignoring the saved plan: ${where}`);
   return request === undefined

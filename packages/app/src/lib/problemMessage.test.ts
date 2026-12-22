@@ -52,7 +52,8 @@ describe('useProblemMessage', () => {
   });
 });
 
-// Every file that reads a `.message`, and why it never shows a runner an engine's
+// Every file that reads a `.message`, with what happens to it. Only the developer view shows an
+// engine's
 const READS_A_MESSAGE: Record<string, string> = {
   '../components/ConnectSheet.tsx': 'a result of connecting, in our words',
   '../components/KeepWhichSheet.tsx': 'a result of connecting, in our words',
@@ -61,7 +62,6 @@ const READS_A_MESSAGE: Record<string, string> = {
   '../screens/Picker.tsx': 'the developer view',
   './planSource.ts': 'the developer view',
   './planStore.ts': 'kept beside an unreadable plan and never shown',
-  './useHealthBirthDate.ts': 'console only',
   './watch/indoor.ts': 'console only',
   './export/useExport.ts': 'console only',
   './import/activityImport.ts': 'console only',

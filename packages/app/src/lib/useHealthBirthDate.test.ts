@@ -47,4 +47,15 @@ describe('useHealthBirthDate', () => {
     await act(async () => finish({ birthDate: '1990-06-01' }));
     expect(result.current).toBeUndefined();
   });
+
+  it('drops a birth date that gives no valid age, and keeps the age out of the log', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const born = `${new Date().getFullYear() - 5}-01-01`;
+    plugin.birthDate.mockResolvedValue({ birthDate: born });
+    const { result } = renderHook(() => useHealthBirthDate(true, true));
+    await waitFor(() => expect(warn).toHaveBeenCalledOnce());
+    expect(warn.mock.calls[0]).toEqual(['Ignoring the Health birth date: invalid hr.birthDate']);
+    expect(result.current).toBeUndefined();
+    warn.mockRestore();
+  });
 });
