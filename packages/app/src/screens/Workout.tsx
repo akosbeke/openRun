@@ -276,7 +276,7 @@ function RunPage({
   const hero = useSessionHero(run, { plan, today, pendingIds }, record, mode);
   // An open session can be linked before its day, to a run made earlier in the week
   const started = today >= run.date;
-  const linkable = readOnly || pending ? [] : linkableRuns(plan, run, counted, [...takenRunIds]);
+  const linkable = readOnly || pending ? [] : linkableRuns(plan, run, counted, takenRunIds);
   const trialTimeS = timeTrialTime(record);
   return (
     <Page {...page} session={run} hero={hero}>

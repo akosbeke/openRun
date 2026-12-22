@@ -17,7 +17,6 @@ import type {
   RepResult,
   ResolvedZones,
   RunPlanned,
-  RunSession,
   RunSummary,
   SessionLog,
   TrackPoint,
@@ -176,17 +175,6 @@ type LinkProps = {
 const linkedLog = (run: RunSummary, plan: Plan | undefined) =>
   plan?.log?.find((l) => l.status === 'done' && l.runId === run.id);
 
-// The planned runs a run can be linked to; none for one that is taken
-function offeredSessions(
-  run: RunSummary,
-  plan: Plan,
-  { pendingTreadmill, takenRunIds }: Pick<LinkProps, 'pendingTreadmill' | 'takenRunIds'>,
-): RunSession[] {
-  if (takenRunIds.has(run.id)) return [];
-  const waiting = pendingTreadmill.map((t) => t.sessionId);
-  return linkableSessions(plan, run.date, waiting);
-}
-
 function linkedName(plan: Plan, log: SessionLog): string {
   const session = findSession(plan, log.sessionId);
   if (session?.kind !== 'run') throw new Error(`No run ${log.sessionId} for its log`);
@@ -200,9 +188,10 @@ function PlannedLink({
   run,
   plan,
   linked,
+  pendingTreadmill,
+  takenRunIds,
   onLink,
   onUnlink,
-  ...taken
 }: LinkProps & { run: RunSummary; plan: Plan; linked: SessionLog | undefined }) {
   const unit = useUnit();
   const [open, setOpen] = useState(false);
@@ -245,7 +234,9 @@ function PlannedLink({
       </>
     );
   }
-  const sessions = offeredSessions(run, plan, taken);
+  if (takenRunIds.has(run.id)) return null;
+  const waiting = pendingTreadmill.map((t) => t.sessionId);
+  const sessions = linkableSessions(plan, run.date, waiting);
   if (sessions.length === 0) return null;
   return (
     <>

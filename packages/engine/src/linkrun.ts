@@ -44,13 +44,12 @@ export function linkableRuns(
   plan: Plan,
   session: RunSession,
   runs: readonly RunSummary[],
-  waitingRunIds: readonly string[],
+  takenRunIds: ReadonlySet<string>,
 ): RunSummary[] {
   if (!takesRun(plan, session.id)) return [];
   return runs
     .filter(
-      (r) =>
-        sameWeek(r.date, session.date) && !waitingRunIds.includes(r.id) && !isLinked(plan, r.id),
+      (r) => sameWeek(r.date, session.date) && !takenRunIds.has(r.id) && !isLinked(plan, r.id),
     )
     .sort(sameDayFirst(session.date));
 }

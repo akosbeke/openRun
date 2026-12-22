@@ -332,7 +332,7 @@ describe('linkableRuns', () => {
 
   it('offers the runs of the week, same day first, then by date', () => {
     const outside = [-1, 7].map((n) => summary(addDays(monday, n), { id: `out${n}` }));
-    const offered = linkableRuns(plan, quality, [...outside, ...days, same], []);
+    const offered = linkableRuns(plan, quality, [...outside, ...days, same], new Set());
     expect(offered[0]?.date).toBe(quality.date);
     expect(ids(offered).sort()).toEqual(['R0', 'R3', 'R6', 'same']);
     const rest = offered.filter((r) => r.date !== quality.date).map((r) => r.date);
@@ -342,17 +342,17 @@ describe('linkableRuns', () => {
   it('leaves out a run a log points at and a run waiting for treadmill speeds', () => {
     const linked = linkRun(plan, other.id, summary(other.date), today).plan;
     const list = [summary(quality.date), same, summary(quality.date, { id: 'waits' })];
-    expect(ids(linkableRuns(linked, quality, list, ['waits']))).toEqual(['same']);
+    expect(ids(linkableRuns(linked, quality, list, new Set(['waits'])))).toEqual(['same']);
   });
 
   it('offers nothing for a skipped session or one with a run', () => {
     for (const entry of [skipped(quality), done(quality, { runId: 'R9' })])
-      expect(linkableRuns(logSession(plan, entry, today), quality, [same], [])).toEqual([]);
+      expect(linkableRuns(logSession(plan, entry, today), quality, [same], new Set())).toEqual([]);
   });
 
   it('offers runs for a done log without a run', () => {
     const logged = logSession(plan, done(quality), today);
-    expect(ids(linkableRuns(logged, quality, [same], []))).toEqual(['same']);
+    expect(ids(linkableRuns(logged, quality, [same], new Set()))).toEqual(['same']);
   });
 });
 
