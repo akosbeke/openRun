@@ -83,9 +83,6 @@ export type Sync = {
   retired(): readonly Retired[] | undefined;
 };
 
-// Dropped while rebuilding on a newer plan, before it was sent
-const NO_LONGER_FITS = 'It no longer fits your plan as it is now.';
-
 export const hasTraining = (doc: TrainingDocument): boolean =>
   doc.chain !== undefined ||
   doc.pastPlans.length > 0 ||
@@ -165,7 +162,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     if (entries.length === 0) return;
     refused = [
       ...refused,
-      ...entries.map((e) => ({ change: changeOf(e.operation), reason: NO_LONGER_FITS })),
+      ...entries.map((e) => ({ change: changeOf(e.operation), reason: 'noLongerFits' as const })),
     ];
     notify();
   }

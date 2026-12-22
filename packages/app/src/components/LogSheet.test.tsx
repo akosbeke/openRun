@@ -4,7 +4,6 @@ import { PlanInvariantError, logFor, logSession, pacedReps } from '@openrun/engi
 import type { DistanceUnit, Plan, RunSession, SessionLog } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
-import { ENGINE_BUG_MESSAGE } from '../lib/setup/errors';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { LogSheet } from './LogSheet';
@@ -593,7 +592,9 @@ describe('LogSheet', () => {
         throw new PlanInvariantError('week numbering', 1, 'broken');
       });
       save(dialog);
-      expect(within(dialog).getByRole('alert').textContent).toBe(ENGINE_BUG_MESSAGE);
+      expect(within(dialog).getByRole('alert').textContent).toBe(
+        "This change can't be applied. Your plan is unchanged.",
+      );
       expect(onClose).not.toHaveBeenCalled();
       expect(error).toHaveBeenCalledOnce();
       error.mockRestore();

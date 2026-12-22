@@ -110,9 +110,23 @@ describe('send', () => {
     expect(answer).toEqual({ status: 'recheck', version: 5, document: emptyDocument });
   });
 
-  it('maps 422 refused with the error', async () => {
-    const error = { name: 'NoPlanError', message: 'No plan' };
-    expect(await sendWith(422, { status: 'refused', error })).toEqual({ status: 'refused', error });
+  it('maps 422 refused with the name and the problem, not the message', async () => {
+    const error = { name: 'InvalidRequestError', message: 'x', problem: { code: 'move-race' } };
+    expect(await sendWith(422, { status: 'refused', error })).toEqual({
+      status: 'refused',
+      error: { name: 'InvalidRequestError', problem: { code: 'move-race' } },
+    });
+    expect(
+      await sendWith(422, { status: 'refused', error: { name: 'NoPlanError', message: 'x' } }),
+    ).toEqual({ status: 'refused', error: { name: 'NoPlanError' } });
+  });
+
+  it('reads a problem of a newer server it does not know as general', async () => {
+    const error = { name: 'InvalidRequestError', message: 'x', problem: { code: 'too-windy' } };
+    expect(await sendWith(422, { status: 'refused', error })).toEqual({
+      status: 'refused',
+      error: { name: 'InvalidRequestError', problem: { code: 'general' } },
+    });
   });
 
   it.each([

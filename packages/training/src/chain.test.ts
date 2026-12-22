@@ -1,4 +1,5 @@
 import {
+  EngineError,
   InvalidRequestError,
   PlanInvariantError,
   extendIfDue,
@@ -8,7 +9,7 @@ import {
   logSession,
   repeatWeek,
 } from '@openrun/engine';
-import type { DistanceUnit, Plan, PlanRequest, RaceResult } from '@openrun/engine';
+import type { DistanceUnit, Plan, PlanRequest, Problem, RaceResult } from '@openrun/engine';
 import { vi } from 'vitest';
 import { fixturePlans } from './plans.test-helpers.js';
 import {
@@ -110,7 +111,10 @@ describe('rebuildNext', () => {
     const recovery = advance(chainOf(fixturePlans.benchmark), '2027-01-25', AT, 'km').state;
     const state = lineUp(recovery, linedRequest('2027-02-07'), LINE_UP_DAY, 'km');
     expect(state.next).toBeUndefined();
-    expect(state.nextError).toMatch(/at least/);
+    expect(state.nextError).toEqual({
+      code: 'plan-too-short',
+      params: { minimum: 4, available: 1 },
+    });
     expect(state.lined).toBeDefined();
   });
 
@@ -274,11 +278,14 @@ describe('advance', () => {
     vi.mocked(generatePlan).mockImplementationOnce(() => {
       throw new InvalidRequestError('fitness', 'is out of range');
     });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const state = chainOf(fixturePlans.benchmark);
     expect(state.next).toBeUndefined();
     const { state: after, archived } = advance(state, addDays(RACE_DATE, 3), AT, 'km');
     expect(after).toBe(state);
-    expect(after.nextError).toBe('is out of range');
+    expect(after.nextError).toEqual({ code: 'general' });
+    expect(logged).toHaveBeenCalledExactlyOnceWith('No next plan: invalid fitness');
+    logged.mockRestore();
     expect(archived).toEqual([]);
     const retried = rebuildNext(after, 'km');
     expect(retried.next?.plan.request.kind).toBe('recovery');
@@ -291,9 +298,14 @@ describe('advance', () => {
     vi.mocked(extendIfDue).mockImplementationOnce(() => {
       throw new PlanInvariantError('weeks', 13, 'long run share');
     });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { state: next, archived } = advance(state, startOf(base, weekCount(base) - 1), AT, 'km');
     expect(next.current).toBe(state.current);
-    expect(next.extendError).toMatch(/long run share/);
+    expect(next.extendError).toEqual({ code: 'general' });
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      'The base was not extended: rule weeks broken in week 13',
+    );
+    logged.mockRestore();
     expect(next).not.toHaveProperty('nextError');
     expect(archived).toEqual([]);
     const retried = advance(next, startOf(base, weekCount(base) - 1), AT, 'km').state;
@@ -301,9 +313,33 @@ describe('advance', () => {
     expect(retried).not.toHaveProperty('extendError');
   });
 
+  it('a base that fails again for the same reason keeps the state as it is, and logs nothing', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const failing = (problem?: Problem) =>
+      vi.mocked(extendIfDue).mockImplementationOnce(() => {
+        throw new EngineError('no', problem);
+      });
+    const today = startOf(base, weekCount(base) - 1);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const problem of [
+      undefined,
+      { code: 'plan-too-short', params: { minimum: 4, available: 1 } } as const,
+    ]) {
+      failing(problem);
+      const failed = advance(chainOf(base), today, AT, 'km').state;
+      const stored = structuredClone(failed.extendError);
+      logged.mockClear();
+      failing(problem && structuredClone(problem));
+      const again = { ...failed, ...(stored && { extendError: stored }) };
+      expect(advance(again, today, AT, 'km').state).toBe(again);
+      expect(logged).not.toHaveBeenCalled();
+    }
+    logged.mockRestore();
+  });
+
   it('a reason a base could not be extended goes once no extension is due', () => {
     const base = fixturePlans.baseOpenEnded;
-    const failed = { ...chainOf(base), extendError: 'long run share' };
+    const failed = { ...chainOf(base), extendError: { code: 'general' } as const };
     const next = advance(failed, startOf(base, 1), AT, 'km').state;
     expect(next).not.toHaveProperty('extendError');
   });
@@ -328,11 +364,14 @@ describe('advance', () => {
     vi.mocked(generatePlan).mockImplementationOnce(() => {
       throw new InvalidRequestError('fitness', 'is out of range');
     });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { state: next, archived } = advance(state, addDays(lastDay(base), 1), AT, 'km');
     expect(archived).toEqual([]);
     expect(next.current).toBe(state.current);
     expect(next.currentId).toBe(state.currentId);
-    expect(next.nextError).toBe('is out of range');
+    expect(next.nextError).toEqual({ code: 'general' });
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
   });
 });
 

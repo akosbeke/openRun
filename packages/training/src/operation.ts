@@ -166,7 +166,9 @@ export function proposalOf(
       return easeBackIn(plan, today, waiting);
     case 'addActivity':
       if (body.args.activity.date > chainEnd(plan, next)) {
-        throw new InvalidRequestError('activity.date', 'is after this plan ends');
+        throw new InvalidRequestError('activity.date', 'is after this plan ends', {
+          code: 'activity-after-plan',
+        });
       }
       return addActivity(plan, body.args.activity, today, waiting);
     case 'removeActivity':
@@ -182,6 +184,7 @@ export function proposalOf(
         throw new InvalidRequestError(
           'result',
           'is the goal race; enter it in the app, where it starts your recovery',
+          { code: 'result-is-goal-race' },
         );
       }
       return recalibrate(plan, body.args.result, today, waiting);

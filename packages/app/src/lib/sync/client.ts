@@ -1,4 +1,5 @@
-import type { TrackPoint } from '@openrun/engine';
+import { readProblem } from '@openrun/engine';
+import type { Problem, TrackPoint } from '@openrun/engine';
 import {
   InvalidDocumentError,
   InvalidOperationError,
@@ -27,7 +28,7 @@ export type SendAnswer =
       outcome: ServerOutcome;
     }
   | { status: 'recheck'; version: number; document: TrainingDocument }
-  | { status: 'refused'; error: { name: string; message?: string } }
+  | { status: 'refused'; error: { name: string; problem?: Problem } }
   | {
       status:
         | 'updateServer'
@@ -273,10 +274,10 @@ export function createClient(opts: ClientOptions): Client {
     if (reply.code === 422 && isRecord(b)) {
       if (named === 'updateServer') return { status: 'updateServer' };
       if (named === 'refused' && isRecord(b.error) && isText(b.error.name)) {
-        const { name, message } = b.error;
+        const { name, problem } = b.error;
         return {
           status: 'refused',
-          error: { name, ...(typeof message === 'string' && { message }) },
+          error: { name, ...(problem !== undefined && { problem: readProblem(problem) }) },
         };
       }
     }

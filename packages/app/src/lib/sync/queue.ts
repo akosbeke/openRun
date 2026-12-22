@@ -1,5 +1,5 @@
 import { EngineError } from '@openrun/engine';
-import type { ChangeNote } from '@openrun/engine';
+import type { ChangeNote, DistanceUnit, Problem } from '@openrun/engine';
 import type { ChangeContext, Text } from '@openrun/text';
 import {
   LinedStartError,
@@ -27,9 +27,17 @@ export type Step = {
 export type SyncedChange =
   { readonly note: ChangeNote } | { readonly op: Exclude<Operation['op'], PlanChange['op']> };
 
-export type RefusedChange = { readonly change: SyncedChange; readonly reason: string };
+// notAllowed: the server refused it without a problem to name; noLongerFits: dropped while
+// rebuilding on a newer plan, before it was sent
+type RefusalReason = Problem | 'notAllowed' | 'noLongerFits';
 
-const NO_MESSAGE = "Your server's plan doesn't allow it.";
+export type RefusedChange = { readonly change: SyncedChange; readonly reason: RefusalReason };
+
+export function refusalText(reason: RefusalReason, text: Text, unit: DistanceUnit): string {
+  if (reason === 'notAllowed') return "Your server's plan doesn't allow it.";
+  if (reason === 'noLongerFits') return 'It no longer fits your plan as it is now.';
+  return text.problem(reason, unit);
+}
 
 // The same test as the server's (packages/server/src/sync.ts): what the engine refuses, not a bug
 export const isRefusal = (e: unknown): e is Error =>
@@ -168,7 +176,7 @@ export function onAnswer(
         effect: 'none',
         refused: {
           change: changeOf(entry.operation),
-          reason: answer.error.message ?? NO_MESSAGE,
+          reason: answer.error.problem ?? 'notAllowed',
         },
       };
     case 'updateServer':

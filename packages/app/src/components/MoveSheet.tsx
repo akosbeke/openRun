@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { EngineError, InvalidRequestError, PlanInvariantError, logFor } from '@openrun/engine';
+import { logFor } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
 import { addDays, weekEnd } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { ENGINE_BUG_MESSAGE, invalidMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -54,6 +54,7 @@ export const MoveSheet: FC<{
 }> = ({ plan, session, today, until, propose, onMoved, onClose }) => {
   const unit = useUnit();
   const text = useText();
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const week = weekOf(plan, session);
   const monday = addDays(weekEnd(week), -6);
@@ -71,12 +72,7 @@ export const MoveSheet: FC<{
       propose({ op: 'moveSession', args: { sessionId: session.id, toDate } }, { afterApply });
       onClose();
     } catch (e) {
-      if (e instanceof InvalidRequestError) setError(invalidMessage(e));
-      else if (e instanceof PlanInvariantError) {
-        console.error(e);
-        setError(ENGINE_BUG_MESSAGE);
-      } else if (e instanceof EngineError) setError(e.message);
-      else throw e;
+      setError(problemMessage(e));
     }
   };
 

@@ -719,7 +719,9 @@ describe('RunScreen linking', () => {
 
   it('shows why the run could not be unlinked and keeps the sheet open', () => {
     const onUnlink = vi.fn(() => {
-      throw new InvalidRequestError('runId', 'is not linked to a session of the plan');
+      throw new InvalidRequestError('runId', 'is not linked to a session of the plan', {
+        code: 'run-not-linked',
+      });
     });
     show(run, { plan: linkedTo(), onUnlink });
     const sheet = openUnlink();

@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { AppSettings } from '@openrun/capacitor-watch';
-import { InvalidRequestError, changeUnit, metresPer, unitOn } from '@openrun/engine';
+import { InvalidRequestError, changeUnit, metresPer, problemOf, unitOn } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
 import { changeMondays } from './dates';
 import type { PlanStorage } from './planStore';
@@ -55,7 +55,10 @@ export function planCanFollow(
     changeUnit(plan, { from, unit }, today, pendingIds);
     return true;
   } catch (e) {
-    if (e instanceof InvalidRequestError) return e.field !== 'change';
+    if (e instanceof InvalidRequestError) {
+      const { code } = problemOf(e);
+      return code !== 'changes-nothing' && code !== 'no-effect';
+    }
     throw e;
   }
 }

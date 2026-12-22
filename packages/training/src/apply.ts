@@ -264,16 +264,23 @@ function linked(
   const { runId, sessionId, treadmill } = op.args;
   const { plan } = chainOf(doc).current;
   const run = doc.runs.find((r) => r.id === runId);
-  if (run === undefined) throw new InvalidRequestError('runId', 'is not a stored run');
+  if (run === undefined)
+    throw new InvalidRequestError('runId', 'is not a stored run', { code: 'link-no-run' });
   const linkedIds = linkedRunIds(doc);
   if (linkedIds.has(runId)) {
-    throw new InvalidRequestError('runId', 'is already linked to a session');
+    throw new InvalidRequestError('runId', 'is already linked to a session', {
+      code: 'link-run-taken',
+    });
   }
   if (withCopies(doc.runs, linkedIds).has(runId)) {
-    throw new InvalidRequestError('runId', 'is a copy of a run linked to a session');
+    throw new InvalidRequestError('runId', 'is a copy of a run linked to a session', {
+      code: 'link-run-copy',
+    });
   }
   if (op.waiting.includes(sessionId)) {
-    throw new InvalidRequestError('sessionId', 'is waiting for its treadmill speeds');
+    throw new InvalidRequestError('sessionId', 'is waiting for its treadmill speeds', {
+      code: 'link-session-waiting',
+    });
   }
   const link = linkRun(plan, sessionId, run, op.today, treadmill);
   const { after, cause } = withRunsLogged(doc, op, link.plan, link.movedFrom && link.sessionId);
@@ -301,7 +308,9 @@ function unlinked(
   const chain = chainOf(doc);
   const { plan } = chain.current;
   if (!plan.log?.some((l) => l.runId === runId)) {
-    throw new InvalidRequestError('runId', 'is not linked to a session of the plan');
+    throw new InvalidRequestError('runId', 'is not linked to a session of the plan', {
+      code: 'run-not-linked',
+    });
   }
   const after = withCurrent(chain, updatePlan(chain.current, unlinkLog(plan, runId)), unitOf(doc));
   // An imported copy got the planned name too; one another log names keeps it
@@ -341,7 +350,10 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
     case 'undo': {
       const { history } = chain.current;
       const i = history.findIndex((e) => e.id === op.args.entryId);
-      if (i < 0) throw new InvalidRequestError('entryId', 'no change with this id');
+      if (i < 0)
+        throw new InvalidRequestError('entryId', 'no change with this id', {
+          code: 'change-not-found',
+        });
       const after = withCurrent(chain, undoTo(chain.current, op.args.entryId, op.waiting), unit);
       const undone = history.slice(0, i + 1).map((e) => e.id);
       return written(doc, after, op.today, planCause(after), undone);

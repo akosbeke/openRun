@@ -323,7 +323,11 @@ export function withRepKph<T extends Pick<RunRecord, 'planned'>>(
   const { planned } = record;
   if (!planned) fail('repKph', 'the run has no planned snapshot');
   if (repKph.length !== planned.reps.length) {
-    fail('repKph', `must have ${planned.reps.length} speeds, one per paced rep`);
+    const count = planned.reps.length;
+    throw new InvalidRequestError('repKph', `must have ${count} speeds, one per paced rep`, {
+      code: 'rep-speeds-count',
+      params: { count },
+    });
   }
   if (repUnit !== undefined && where !== 'treadmill') {
     fail('repUnit', 'is only for speeds typed on a treadmill');

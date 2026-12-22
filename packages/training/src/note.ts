@@ -12,7 +12,10 @@ export type NoteExtra = {
 
 function sessionOf(plan: Plan, id: string): Session {
   const found = plan.weeks.flatMap((w) => w.sessions).find((s) => s.id === id);
-  if (!found) throw new InvalidRequestError('sessionId', 'is not a session of the plan');
+  if (!found)
+    throw new InvalidRequestError('sessionId', 'is not a session of the plan', {
+      code: 'session-not-in-plan',
+    });
   return found;
 }
 
@@ -31,7 +34,11 @@ export function changeNote(
     }
     case 'shortenSession': {
       const s = sessionOf(plan, body.args.sessionId);
-      if (s.kind !== 'run') throw new InvalidRequestError('sessionId', 'is not a run');
+      if (s.kind !== 'run')
+        throw new InvalidRequestError('sessionId', 'is not a run', {
+          code: 'only-run',
+          params: { action: 'shorten' },
+        });
       const { target } = body.args;
       return {
         kind: 'shorten',
@@ -67,7 +74,8 @@ export function changeNote(
       return { kind: 'addActivity', type: body.args.activity.type };
     case 'removeActivity': {
       const s = sessionOf(plan, body.args.sessionId);
-      if (s.kind !== 'activity') throw new InvalidRequestError('sessionId', 'is not an activity');
+      if (s.kind !== 'activity')
+        throw new InvalidRequestError('sessionId', 'is not an activity', { code: 'only-activity' });
       return { kind: 'removeActivity', type: s.type };
     }
     case 'hotDay': {

@@ -1,4 +1,11 @@
-import type { ActivityRecord, FitnessEntry, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
+import type {
+  ActivityRecord,
+  FitnessEntry,
+  IsoDate,
+  Problem,
+  RunRecord,
+  RunSummary,
+} from '@openrun/engine';
 import { applyOperation, fitnessAfter, rebuildNext, seedFitnessLog } from '@openrun/training';
 import type {
   ChainState,
@@ -471,7 +478,7 @@ export type LoadedTraining = {
   // The stored plan could not be read; setup starts from its request unless a draft is in progress
   readonly invalid: boolean;
   // Why a stored lined-up request was dropped, so another follower was built
-  readonly linedDropped?: string;
+  readonly linedDropped?: Problem;
   readonly fitnessWritable: boolean;
   readonly fitnessStored: boolean;
   readonly fitnessRebuilt: boolean;

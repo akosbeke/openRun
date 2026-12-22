@@ -181,13 +181,13 @@ describe('queue rules', () => {
     const step = onAnswer(
       state,
       entryAt(state.queue, 0),
-      { status: 'refused', error: { name: 'NoPlanError', message: 'There is no plan' } },
+      { status: 'refused', error: { name: 'InvalidRequestError', problem: { code: 'move-race' } } },
       later,
     );
     expect(step.state.queue.map((e) => e.id)).toEqual(['id-1']);
     expect(step.refused).toEqual({
       change: { note: { kind: 'goalTime', timeS: 3000 } },
-      reason: 'There is no plan',
+      reason: { code: 'move-race' },
     });
     const bare = onAnswer(
       state,
@@ -197,7 +197,7 @@ describe('queue rules', () => {
     );
     expect(bare.refused).toEqual({
       change: { op: 'recordRuns' },
-      reason: "Your server's plan doesn't allow it.",
+      reason: 'notAllowed',
     });
   });
 

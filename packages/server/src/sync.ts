@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { ENGINE_VERSION, EngineError } from '@openrun/engine';
+import { ENGINE_VERSION, EngineError, problemOf } from '@openrun/engine';
 import {
   InvalidDocumentError,
   InvalidOperationError,
@@ -281,7 +281,11 @@ function sendReply(req: Request, result: SendResult): Reply {
         return json(422, { status: 'refused', error: { name: error.name } });
       }
       req.error = error.name;
-      return json(422, { status: 'refused', error: { name: error.name, message: error.message } });
+      const problem = error instanceof EngineError ? { problem: problemOf(error) } : {};
+      return json(422, {
+        status: 'refused',
+        error: { name: error.name, message: error.message, ...problem },
+      });
     }
   }
 }

@@ -147,12 +147,17 @@ describe('MoveSheet', () => {
   });
 
   it('shows an engine error as one line in the sheet', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const [first, ...rest] = benchmark.weeks;
     if (first === undefined) throw new Error('no weeks');
     const broken = { ...benchmark, weeks: [{ ...first, index: 99 }, ...rest] };
     const { propose, onClose } = show('2026-12-12-run-1', broken);
     fireEvent.click(screen.getByRole('button', { name: /^Sunday/ }));
-    expect(screen.getByRole('alert').textContent).toMatch(/^Plan /);
+    expect(screen.getByRole('alert').textContent).toBe(
+      "This change can't be applied. Your plan is unchanged.",
+    );
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

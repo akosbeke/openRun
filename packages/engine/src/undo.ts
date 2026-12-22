@@ -146,5 +146,7 @@ export function undoPlan(old: Plan, current: Plan, waiting: readonly string[] = 
     const undone = withConditions(carryLogByPlan(plan, current));
     if (isValid(undone)) return undone;
   }
-  throw new EngineError('The change cannot be undone without losing a done run');
+  throw new EngineError('The change cannot be undone without losing a done run', {
+    code: 'undo-loses-run',
+  });
 }

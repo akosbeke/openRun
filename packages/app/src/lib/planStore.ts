@@ -1,5 +1,5 @@
-import { isOpenEndedBase } from '@openrun/engine';
-import type { ChangeNote, Plan, PlanRequest } from '@openrun/engine';
+import { isOpenEndedBase, problemOf, readProblem } from '@openrun/engine';
+import type { ChangeNote, Plan, PlanRequest, Problem } from '@openrun/engine';
 import {
   isPlan,
   isRaceResult,
@@ -20,7 +20,6 @@ import type {
   PlanState,
 } from '@openrun/training';
 import { generateFromJson } from './planSource';
-import { invalidMessage } from './setup/errors';
 
 export const PLAN_KEY = 'openrun.plan';
 export const LEGACY_KEY = 'openrun.request';
@@ -46,7 +45,7 @@ export type PlanStorage = {
 export type LoadedPlan =
   | { status: 'none' }
   | { status: 'invalid'; message: string; request?: PlanRequest }
-  | ({ status: 'ok'; linedDropped?: string } & ChainState);
+  | ({ status: 'ok'; linedDropped?: Problem } & ChainState);
 
 // message is shown to the runner; where is logged
 function invalid(message: string, request?: PlanRequest, where = message): LoadedPlan {
@@ -80,12 +79,12 @@ function loadNext(next: unknown, current: Plan): ChainState['next'] {
   return read.next;
 }
 
-// A string says why the stored request was dropped
-function loadLined(lined: unknown): PlanRequest | string | undefined {
+function loadLined(lined: unknown): { lined?: PlanRequest; linedDropped?: Problem } {
   const read = readLined(lined);
-  if (read === undefined || !('dropped' in read)) return read;
+  if (read === undefined) return {};
+  if (!('dropped' in read)) return { lined: read };
   console.warn(`Dropping the saved lined-up request: ${read.dropped}`);
-  return invalidMessage(read.error);
+  return { linedDropped: problemOf(read.error) };
 }
 
 function parseState(json: string): LoadedPlan {
@@ -147,9 +146,9 @@ function parseState(json: string): LoadedPlan {
     goalDismissed: parsed.goalDismissed as boolean,
     ...(next && { next }),
     // A follower read back was built, so a reason it could not be is stale
-    ...(!next && typeof parsed.nextError === 'string' && { nextError: parsed.nextError }),
-    ...(typeof parsed.extendError === 'string' && { extendError: parsed.extendError }),
-    ...(typeof lined === 'string' ? { linedDropped: lined } : lined && { lined }),
+    ...(!next && parsed.nextError !== undefined && { nextError: readProblem(parsed.nextError) }),
+    ...(parsed.extendError !== undefined && { extendError: readProblem(parsed.extendError) }),
+    ...lined,
     ...(raceResult !== undefined && { raceResult }),
     ...(raceId !== undefined && { raceId }),
   };

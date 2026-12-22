@@ -1,4 +1,5 @@
 import { InvalidRequestError } from './errors.js';
+import type { Problem } from './problem.js';
 import type { EaseWindow, IsoDate, Weekday } from './types.js';
 
 const MS_PER_DAY = 86_400_000;
@@ -7,21 +8,27 @@ const MAX_YEAR = 9000;
 
 export const WEEKDAYS: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
+const badDate = (why: 'format' | 'calendar' | 'year'): Problem => ({
+  code: 'bad-date',
+  params: { date: 'date', why },
+});
+
 function epochDay(s: string): { day: number; year: number } {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) throw new InvalidRequestError('date', 'not a YYYY-MM-DD date');
+  if (!m) throw new InvalidRequestError('date', 'not a YYYY-MM-DD date', badDate('format'));
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const ms = Date.UTC(y, mo - 1, d);
   const check = new Date(ms);
   if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) {
-    throw new InvalidRequestError('date', 'not a real calendar date');
+    throw new InvalidRequestError('date', 'not a real calendar date', badDate('calendar'));
   }
   return { day: ms / MS_PER_DAY, year: y };
 }
 
 export function parseIsoDate(s: string): number {
   const { day, year } = epochDay(s);
-  if (year > MAX_YEAR) throw new InvalidRequestError('date', `must be in ${MAX_YEAR} or earlier`);
+  if (year > MAX_YEAR)
+    throw new InvalidRequestError('date', `must be in ${MAX_YEAR} or earlier`, badDate('year'));
   return day;
 }
 

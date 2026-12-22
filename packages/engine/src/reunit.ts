@@ -20,13 +20,13 @@ export function changeUnit(
   const unit = distanceUnit(fields.unit, 'change.unit');
   const later = plan.weeks.filter((w) => w.startDate >= from);
   if (later.every((w) => unitOn(plan, w.startDate) === unit)) {
-    throw new InvalidRequestError('change', 'changes nothing');
+    throw new InvalidRequestError('change', 'changes nothing', { code: 'changes-nothing' });
   }
   const proposed = regenerateLasting(plan, from, { unit }, 'unit');
   const proposal = checkedProposal(plan, proposed);
   // A plan by time has no distances to re-plan
   if (proposed.profile.planBy === 'time' || proposal.diff.days.length === 0) {
-    throw new InvalidRequestError('change', 'changes nothing to the plan');
+    throw new InvalidRequestError('change', 'changes nothing to the plan', { code: 'no-effect' });
   }
   return proposal;
 }

@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import {
   DEFAULT_REST_HR,
-  InvalidRequestError,
   MAX_HR_AGE_BASE,
   MAX_HR_RANGE,
   REST_HR_RANGE,
-  ZONE_LIMIT_RANGE,
   resolveZones,
   setBirthDate,
   setMaxHr,
@@ -17,20 +15,13 @@ import { BackToActivity } from '../components/BackToActivity';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
+import { useProblemMessage } from '../lib/problemMessage';
+import type { OwnMessages } from '../lib/problemMessage';
 
 const SAVE_FAILED = "Couldn't save on this device.";
 
-const MESSAGES: Record<string, string> = {
-  'hr.limits': 'Each zone has to end above the one before.',
-  hr: 'Zone 4 has to end below your max heart rate.',
-  'hr.maxHr': `Max heart rate has to be between ${MAX_HR_RANGE.min} and ${MAX_HR_RANGE.max}.`,
-  'hr.restHr': `Resting heart rate has to be between ${REST_HR_RANGE.min} and ${REST_HR_RANGE.max}.`,
-  'hr.birthDate': 'Check the birth date.',
-};
-const LIMIT_RANGE = `Use a number between ${ZONE_LIMIT_RANGE.min} and ${ZONE_LIMIT_RANGE.max}.`;
-
-const messageOf = (e: InvalidRequestError) =>
-  /^hr\.limits\[\d\]$/.test(e.field) ? LIMIT_RANGE : (MESSAGES[e.field] ?? e.message);
+// Nothing of the plan was being changed
+const OWN: OwnMessages = { general: "This setting can't be saved." };
 
 // The control that caused an error, which stands under it
 type ErrorPlace = 'birthDate' | 'typedMax' | 'max' | 'rest' | 'limits';
@@ -59,6 +50,7 @@ export function Zones({
   onSave: (setting: HrSetting) => boolean;
   date: IsoDate;
 }) {
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<{ text: string; at: ErrorPlace }>();
   const zones = resolveZones(setting, healthBirthDate, today);
   const restHr = setting.restHr ?? DEFAULT_REST_HR;
@@ -69,8 +61,7 @@ export function Zones({
     try {
       next = edit();
     } catch (e) {
-      if (!(e instanceof InvalidRequestError)) throw e;
-      setError({ text: messageOf(e), at });
+      setError({ text: problemMessage(e, OWN), at });
       return false;
     }
     const saved = onSave(next);

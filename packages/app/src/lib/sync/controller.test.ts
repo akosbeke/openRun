@@ -359,7 +359,7 @@ describe('sync controller', () => {
     expect(sync.refusals()).toEqual([
       {
         change: { note: { kind: 'goalTime', timeS: 3000 } },
-        reason: "Your server's plan doesn't allow it.",
+        reason: 'notAllowed',
       },
     ]);
     expect(fingerprint(replaced[0]?.doc ?? doc)).toBe(fingerprint(after(doc, g2)));
@@ -368,19 +368,19 @@ describe('sync controller', () => {
     expect(sync.refusals()).toEqual([]);
   });
 
-  it('a refusal with a message names it', async () => {
+  it('a refusal with a problem names it', async () => {
     const { sync } = setup(withQueue(goalTime('e1', 3000)), {
       send: () =>
         Promise.resolve({
           status: 'refused',
-          error: { name: 'NoPlanError', message: 'There is no plan' },
+          error: { name: 'InvalidRequestError', problem: { code: 'move-race' } },
         }),
     });
 
     await sync.syncNow();
 
     expect(sync.refusals()).toEqual([
-      { change: { note: { kind: 'goalTime', timeS: 3000 } }, reason: 'There is no plan' },
+      { change: { note: { kind: 'goalTime', timeS: 3000 } }, reason: { code: 'move-race' } },
     ]);
   });
 

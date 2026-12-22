@@ -180,28 +180,44 @@ export function rebuiltWeek(
 
 function checkedTrip(plan: Plan, trip: Trip, today: IsoDate): void {
   object(trip, 'trip', ['start', 'end', 'running']);
-  const start = isoDate(trip.start, 'trip.start');
+  const start = isoDate(trip.start, 'trip.start', 'start');
   const end = isoDate(trip.end, 'trip.end');
   isoDate(today, 'today');
   if (trip.running !== 'none' && trip.running !== 'easy') {
     throw new InvalidRequestError('trip.running', "must be 'none' or 'easy'");
   }
-  if (start > end) throw new InvalidRequestError('trip', 'must end on or after its start');
-  if (start < today) throw new InvalidRequestError('trip.start', 'must be today or later');
+  if (start > end)
+    throw new InvalidRequestError('trip', 'must end on or after its start', {
+      code: 'trip-end-before-start',
+    });
+  if (start < today)
+    throw new InvalidRequestError('trip.start', 'must be today or later', {
+      code: 'date-past',
+      params: { date: 'start' },
+    });
   if (daysBetween(start, end) + 1 > TRIP_MAX_DAYS) {
-    throw new InvalidRequestError('trip.end', `a trip lasts at most ${TRIP_MAX_DAYS} days`);
+    throw new InvalidRequestError('trip.end', `a trip lasts at most ${TRIP_MAX_DAYS} days`, {
+      code: 'trip-too-long',
+      params: { days: TRIP_MAX_DAYS },
+    });
   }
   if (start < (plan.weeks[0]?.startDate ?? start) || start > lastDay(plan)) {
-    throw new InvalidRequestError('trip.start', 'must fall within the plan');
+    throw new InvalidRequestError('trip.start', 'must fall within the plan', {
+      code: 'date-outside-plan',
+      params: { date: 'start' },
+    });
   }
   const race = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'race');
   if (race && start <= race.date && race.date <= end) {
-    throw new InvalidRequestError('trip', 'may not include race day');
+    throw new InvalidRequestError('trip', 'may not include race day', { code: 'trip-on-race' });
   }
   const tuneUp = plan.weeks
     .flatMap((w) => w.sessions)
     .find((s) => s.kind === 'tuneUp' && start <= s.date && s.date <= end);
-  if (tuneUp) throw new InvalidRequestError('trip', 'must not include a tune-up race');
+  if (tuneUp)
+    throw new InvalidRequestError('trip', 'must not include a tune-up race', {
+      code: 'trip-on-tune-up',
+    });
 }
 
 type ReturnRamp = (typeof RETURN_RAMP)[number];
@@ -366,7 +382,7 @@ export function realignReach(
 
 function checkedWindow(plan: Plan, window: EaseWindow, today: IsoDate): void {
   object(window, 'window', ['start', 'days']);
-  const start = isoDate(window.start, 'window.start');
+  const start = isoDate(window.start, 'window.start', 'start');
   isoDate(today, 'today');
   if (
     !Number.isInteger(window.days) ||
@@ -376,11 +392,19 @@ function checkedWindow(plan: Plan, window: EaseWindow, today: IsoDate): void {
     throw new InvalidRequestError(
       'window.days',
       `must be a whole number from ${EASE_MIN_DAYS} to ${EASE_MAX_DAYS}`,
+      { code: 'ease-days', params: { min: EASE_MIN_DAYS, max: EASE_MAX_DAYS } },
     );
   }
-  if (start < today) throw new InvalidRequestError('window.start', 'must be today or later');
+  if (start < today)
+    throw new InvalidRequestError('window.start', 'must be today or later', {
+      code: 'date-past',
+      params: { date: 'start' },
+    });
   if (start < (plan.weeks[0]?.startDate ?? start) || start > lastDay(plan)) {
-    throw new InvalidRequestError('window.start', 'must fall within the plan');
+    throw new InvalidRequestError('window.start', 'must fall within the plan', {
+      code: 'date-outside-plan',
+      params: { date: 'start' },
+    });
   }
 }
 

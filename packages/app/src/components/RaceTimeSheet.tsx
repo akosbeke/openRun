@@ -3,14 +3,12 @@ import type { FC } from 'react';
 import type { IsoDate, RaceResult } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
 import type { DraftResult } from '../lib/setup/draft';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
 import { MAIN, ResultFields } from '../screens/setup/steps/FitnessStep';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
 // The engine names notBefore (today) when no week after this one is left to change
-const NO_WEEK_LEFT = 'Your plan has no full week left to update.';
-
 // initial: a result with a time can be previewed at once
 export const RaceTimeSheet: FC<{
   today: IsoDate;
@@ -22,6 +20,7 @@ export const RaceTimeSheet: FC<{
   const [result, setResult] = useState<DraftResult | undefined>(() =>
     initial?.timeS === undefined ? undefined : { ...initial, timeS: initial.timeS },
   );
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
 
   const submit = () => {
@@ -33,7 +32,7 @@ export const RaceTimeSheet: FC<{
       propose({ op: 'recalibrate', args: { result: raceResult } });
       onClose();
     } catch (e) {
-      setError(engineErrorMessage(e, { notBefore: NO_WEEK_LEFT }));
+      setError(problemMessage(e, { 'result-after-race': 'Date must not be after the race date.' }));
     }
   };
 

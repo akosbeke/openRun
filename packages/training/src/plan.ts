@@ -1,5 +1,5 @@
 import { carryLog, undoPlan } from '@openrun/engine';
-import type { ChangeNote, Plan, PlanRequest, Proposal, RaceResult } from '@openrun/engine';
+import type { ChangeNote, Plan, PlanRequest, Problem, Proposal, RaceResult } from '@openrun/engine';
 
 export const MAX_HISTORY = 20;
 
@@ -21,8 +21,8 @@ export type ChainState = {
   readonly goalDismissed: boolean;
   // id: the archive id the follower gets once it becomes current
   readonly next?: { readonly plan: Plan; readonly lined: boolean; readonly id: string };
-  readonly nextError?: string;
-  readonly extendError?: string; // why the open-ended current plan could not be extended
+  readonly nextError?: Problem;
+  readonly extendError?: Problem; // why the open-ended current plan could not be extended
   readonly lined?: PlanRequest;
   readonly raceResult?: RaceResult;
   // The archive id of the race plan while its recovery is current, where a result given later goes

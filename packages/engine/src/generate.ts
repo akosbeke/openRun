@@ -633,6 +633,7 @@ export function predictedRaceS(vdot: number, distanceM: number): number {
       throw new InvalidRequestError(
         'race.distance',
         `has no race time at your fitness: ${e.message}`,
+        { code: 'race-time-unknown' },
       );
     }
     throw e;

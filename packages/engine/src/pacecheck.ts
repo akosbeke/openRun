@@ -172,7 +172,9 @@ export function paceCheck(plan: Plan, today: IsoDate): PaceCheck | undefined {
 export function dismissPaceSuggestion(plan: Plan, today: IsoDate): Plan {
   const check = paceCheck(plan, today);
   if (!check?.suggestion) {
-    throw new InvalidRequestError('plan', 'has no pace suggestion to dismiss');
+    throw new InvalidRequestError('plan', 'has no pace suggestion to dismiss', {
+      code: 'no-suggestion',
+    });
   }
   const newest = check.sessions
     .filter((s) => s.verdict !== undefined && s.conditions === undefined)

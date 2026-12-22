@@ -516,14 +516,27 @@ describe('a stored chain', () => {
     const fallback: ChainState = {
       ...newChainState(base, newId(new Date())),
       fallback: true,
-      nextError: 'later',
+      nextError: { code: 'plan-too-short', params: { minimum: 4, available: 1 } },
     };
     expect(roundTrip(fallback)).toEqual({ status: 'ok', ...fallback });
     const unextended: ChainState = {
       ...newChainState(base, newId(new Date())),
-      extendError: 'long run share',
+      extendError: { code: 'general' },
     };
     expect(roundTrip(unextended)).toEqual({ status: 'ok', ...unextended });
+  });
+
+  it('a stored reason this version does not know reads as general', () => {
+    const storage = memoryStorage();
+    const chain = { ...newChainState(base, newId(new Date())), fallback: true };
+    for (const stored of ['later', { code: 'too-windy' }, { code: 'plan-too-short' }]) {
+      const doc = { ...chain, nextError: stored, extendError: stored };
+      saveChain(storage, doc as unknown as ChainState);
+      expect(loadPlan(storage)).toMatchObject({
+        nextError: { code: 'general' },
+        extendError: { code: 'general' },
+      });
+    }
   });
 
   it('only an open-ended base is kept as the fallback', () => {
@@ -547,7 +560,7 @@ describe('a stored chain', () => {
     const loaded = roundTrip({
       ...newChainState(benchmark, newId(new Date())),
       next: { plan: recovery, lined: false, id: 'b' },
-      nextError: 'stale',
+      nextError: { code: 'plan-too-short', params: { minimum: 4, available: 1 } },
     });
     expect(loaded.status === 'ok' && loaded.next?.id).toBe('b');
     expect(loaded.status === 'ok' && loaded).not.toHaveProperty('nextError');
@@ -664,9 +677,10 @@ describe('a stored chain', () => {
     saveChain(storage, chain);
     const loaded = loadPlan(storage);
     expect(loaded.status === 'ok' && loaded.lined).toBeUndefined();
-    expect(loaded.status === 'ok' && loaded.linedDropped).toBe(
-      'Start date not a real calendar date.',
-    );
+    expect(loaded.status === 'ok' && loaded.linedDropped).toEqual({
+      code: 'bad-date',
+      params: { date: 'planStart', why: 'calendar' },
+    });
   });
 });
 

@@ -1,13 +1,14 @@
 import { applyEasing, applyRealign, applyTrip, realignReach, tripReach } from './adjust.js';
 import { checkPlan, isLoaded, planWarnings } from './checks.js';
 import { withConditions } from './conditions.js';
-import { addDays, mondayOf, parseIsoDate, weekdayOf, windowEnd } from './dates.js';
+import { addDays, mondayOf, weekdayOf, windowEnd } from './dates.js';
 import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.js';
 import { generateWithHorizon, sortSessions } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
 import { carryLog, doneDays, logFor, pruneLog, runById } from './log.js';
 import { clearForActivity, placeActivity } from './plannedactivity.js';
+import type { ProblemDate } from './problem.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { checkRecords, checkRunDays, runDaysOn, styleOn, unitOn } from './records.js';
@@ -34,7 +35,7 @@ import type {
   TuneUpSession,
   Week,
 } from './types.js';
-import { style as checkStyle, distanceUnit, validateRequest } from './validate.js';
+import { style as checkStyle, date, distanceUnit, validateRequest } from './validate.js';
 
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -101,15 +102,9 @@ export function lastDay(plan: Plan): IsoDate {
   return addDays(mondayOf(last.startDate), 6);
 }
 
-export function isoDate(v: unknown, field: string): IsoDate {
-  if (typeof v !== 'string') throw new InvalidRequestError(field, 'must be a string');
-  try {
-    parseIsoDate(v);
-  } catch (e) {
-    if (e instanceof InvalidRequestError) throw new InvalidRequestError(field, e.message);
-    throw e;
-  }
-  return v;
+export function isoDate(v: unknown, field: string, named?: ProblemDate): IsoDate {
+  date(v, field, named);
+  return v as IsoDate;
 }
 
 // The Monday a lasting change starts on: today or later, within the plan and after every done run
@@ -119,16 +114,25 @@ export function changeStart(
   today: IsoDate,
   waiting: readonly string[],
 ): IsoDate {
-  const from = isoDate(value, 'change.from');
-  if (weekdayOf(from) !== 'mon') throw new InvalidRequestError('change.from', 'must be a Monday');
+  const from = isoDate(value, 'change.from', 'start');
+  if (weekdayOf(from) !== 'mon')
+    throw new InvalidRequestError('change.from', 'must be a Monday', { code: 'not-monday' });
   if (from < isoDate(today, 'today')) {
-    throw new InvalidRequestError('change.from', 'must be today or later');
+    throw new InvalidRequestError('change.from', 'must be today or later', {
+      code: 'date-past',
+      params: { date: 'start' },
+    });
   }
   if (from < (plan.weeks[0] as Week).startDate || from > lastDay(plan)) {
-    throw new InvalidRequestError('change.from', 'must fall within the plan');
+    throw new InvalidRequestError('change.from', 'must fall within the plan', {
+      code: 'date-outside-plan',
+      params: { date: 'start' },
+    });
   }
   if ([...doneDays(plan, waiting)].some((day) => day >= from)) {
-    throw new InvalidRequestError('change.from', 'must be after the last logged run');
+    throw new InvalidRequestError('change.from', 'must be after the last logged run', {
+      code: 'start-before-log',
+    });
   }
   return from;
 }
@@ -147,6 +151,7 @@ export function regenerateLasting(
       throw new InvalidRequestError(
         'plan.weeks',
         `a plan with a repeated week cannot change its ${what}`,
+        { code: 'repeated-week', params: { what } },
       );
     }
     throw e;
@@ -279,7 +284,7 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
     checkRecords(stored);
   } catch (e) {
     if (e instanceof InvalidRequestError) {
-      throw new InvalidRequestError('plan', `${e.field} ${e.message}`);
+      throw new InvalidRequestError('plan', `${e.field} ${e.message}`, e.problem);
     }
     throw e;
   }
@@ -413,7 +418,7 @@ function validatedFitness(request: PlanRequest, result: RaceResult): Fitness {
       .fitness;
   } catch (e) {
     if (e instanceof InvalidRequestError && e.field.startsWith(field)) {
-      throw new InvalidRequestError(`result${e.field.slice(field.length)}`, e.message);
+      throw new InvalidRequestError(`result${e.field.slice(field.length)}`, e.message, e.problem);
     }
     throw e;
   }
@@ -429,13 +434,18 @@ export function recalibrate(
 ): Proposal {
   checkedInput(plan);
   if (plan.request.kind === 'runWalk') {
-    throw new InvalidRequestError('kind', 'a run/walk plan has no paces to recalibrate');
+    throw new InvalidRequestError('kind', 'a run/walk plan has no paces to recalibrate', {
+      code: 'no-paces',
+    });
   }
   const fitness = validatedFitness(plan.request, result);
   const [validated] = fitness.results as [RaceResult];
   let fromDate = addDays(mondayOf(validated.date), 7);
   if (fromDate > lastDay(plan)) {
-    throw new InvalidRequestError('result.date', 'leaves no week of the plan to recalibrate');
+    throw new InvalidRequestError('result.date', 'leaves no week of the plan to recalibrate', {
+      code: 'no-week-left',
+      params: { after: 'result' },
+    });
   }
   const after = [
     ...(notBefore === undefined ? [] : [isoDate(notBefore, 'notBefore')]),
@@ -444,7 +454,10 @@ export function recalibrate(
   for (const day of after) {
     const floor = addDays(mondayOf(day), 7);
     if (floor > lastDay(plan)) {
-      throw new InvalidRequestError('notBefore', 'leaves no week of the plan to recalibrate');
+      throw new InvalidRequestError('notBefore', 'leaves no week of the plan to recalibrate', {
+        code: 'no-week-left',
+        params: { after: 'today' },
+      });
     }
     if (floor > fromDate) fromDate = floor;
   }
@@ -633,36 +646,52 @@ export function moveSession(
   checkedInput(plan);
   isoDate(toDate, 'toDate');
   if (until !== undefined && toDate > isoDate(until, 'until')) {
-    throw new InvalidRequestError('toDate', `must be on or before ${until}`);
+    throw new InvalidRequestError('toDate', `must be on or before ${until}`, {
+      code: 'move-after-plan',
+      params: { until },
+    });
   }
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === sessionId));
   const session = week?.sessions.find((s) => s.id === sessionId);
-  if (!week || !session) throw new InvalidRequestError('sessionId', 'is not a session of the plan');
+  if (!week || !session)
+    throw new InvalidRequestError('sessionId', 'is not a session of the plan', {
+      code: 'session-not-in-plan',
+    });
   if (session.kind === 'tuneUp') {
-    throw new InvalidRequestError('sessionId', 'a tune-up race cannot move');
+    throw new InvalidRequestError('sessionId', 'a tune-up race cannot move', {
+      code: 'move-tune-up',
+    });
   }
   if (session.kind === 'activity') {
     throw new InvalidRequestError(
       'sessionId',
       'a planned activity cannot move; remove it and add it again',
+      { code: 'move-activity' },
     );
   }
-  if (!isMovable(session)) throw new InvalidRequestError('sessionId', 'a race cannot move');
+  if (!isMovable(session))
+    throw new InvalidRequestError('sessionId', 'a race cannot move', { code: 'move-race' });
   if (logFor(plan, sessionId)) {
-    throw new InvalidRequestError('sessionId', 'a logged session cannot move');
+    throw new InvalidRequestError('sessionId', 'a logged session cannot move', {
+      code: 'move-logged',
+    });
   }
   if (toDate === session.date) {
-    throw new InvalidRequestError('toDate', 'is where the session already is');
+    throw new InvalidRequestError('toDate', 'is where the session already is', {
+      code: 'move-same-day',
+    });
   }
   if (toDate < week.startDate || toDate > addDays(mondayOf(week.startDate), 6)) {
-    throw new InvalidRequestError('toDate', 'must be in the same week as the session');
+    throw new InvalidRequestError('toDate', 'must be in the same week as the session', {
+      code: 'move-other-week',
+    });
   }
   const race = week.sessions.find((s) => s.kind === 'race');
   if (race && toDate >= race.date) {
-    throw new InvalidRequestError('toDate', 'must be before the race');
+    throw new InvalidRequestError('toDate', 'must be before the race', { code: 'move-past-race' });
   }
   if (week.sessions.some((s) => s.kind === 'tuneUp' && s.date === toDate)) {
-    throw new InvalidRequestError('toDate', 'is a tune-up race day');
+    throw new InvalidRequestError('toDate', 'is a tune-up race day', { code: 'move-on-tune-up' });
   }
   const from = session.date;
   // A run takes its whole day with it; a strength session goes alone
@@ -671,7 +700,7 @@ export function moveSession(
   const swapsBack = (s: Session): s is Movable =>
     isMovable(s) && s.date === toDate && (session.kind === 'run' || s.kind === 'strength');
   if (week.sessions.some((s) => swapsBack(s) && logFor(plan, s.id))) {
-    throw new InvalidRequestError('toDate', 'holds a logged session');
+    throw new InvalidRequestError('toDate', 'holds a logged session', { code: 'move-on-logged' });
   }
   const placed = (s: Session): Session => {
     if (travels(s)) return movedTo(s, toDate);

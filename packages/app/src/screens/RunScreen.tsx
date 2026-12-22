@@ -50,7 +50,7 @@ import type { PendingTreadmill } from '../lib/import/importState';
 import { recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { sessionSize } from '../lib/session';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
@@ -199,6 +199,7 @@ function UnlinkRun({
   onUnlink: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const close = () => {
     setOpen(false);
@@ -209,7 +210,7 @@ function UnlinkRun({
       onUnlink();
       close();
     } catch (e) {
-      setError(engineErrorMessage(e));
+      setError(problemMessage(e));
     }
   };
   return (

@@ -2484,7 +2484,7 @@ describe('App', () => {
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as StoredChain & {
-      nextError?: string;
+      nextError?: unknown;
     };
     expect(stored.plan.weeks[1]?.sessions.find((s) => s.date === '2026-12-23')).toMatchObject({
       movedFrom: '2026-12-21',
@@ -4508,13 +4508,18 @@ describe('App sync', () => {
             status: 422,
             body: {
               status: 'refused',
-              error: { name: 'InvalidRequestError', message: 'unit is not allowed' },
+              error: {
+                name: 'InvalidRequestError',
+                message: 'unit is not allowed',
+                problem: { code: 'too-windy' },
+              },
             },
           };
     openSettings();
     await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
     pickMiles();
-    const text = "“Distance unit” couldn't be made on your server's plan: unit is not allowed";
+    const text =
+      "“Distance unit” couldn't be made on your server's plan: This change can't be applied. Your plan is unchanged.";
     await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
     // Shown once: another sync and a re-render keep one notice
     act(() => {

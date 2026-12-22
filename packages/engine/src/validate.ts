@@ -1,5 +1,6 @@
 import { parseIsoDate, WEEKDAYS } from './dates.js';
-import { InvalidRequestError } from './errors.js';
+import { InvalidRequestError, UnknownFieldError } from './errors.js';
+import type { Problem, ProblemDate } from './problem.js';
 import { STANDARD_DISTANCES } from './phases.js';
 import {
   AGE_RANGE,
@@ -47,13 +48,15 @@ import { distanceMetres, paceAtFraction, vdotFromResult } from './vdot.js';
 
 type Obj = Record<string, unknown>;
 
-function fail(field: string, message: string): never {
-  throw new InvalidRequestError(field, message);
+function fail(field: string, message: string, problem?: Problem): never {
+  throw new InvalidRequestError(field, message, problem);
 }
 
 function knownFields(o: Obj, path: string, keys: readonly string[]): void {
   for (const key of Object.keys(o)) {
-    if (!keys.includes(key)) fail(path === '' ? key : `${path}.${key}`, 'is not a known field');
+    if (!keys.includes(key)) {
+      throw new UnknownFieldError(path === '' ? key : `${path}.${key}`, 'is not a known field');
+    }
   }
 }
 
@@ -85,38 +88,49 @@ export function bool(v: unknown, path: string): boolean {
   return v;
 }
 
-function text(v: unknown, path: string): string {
+function text(v: unknown, path: string, tooLong: Problem): string {
   if (typeof v !== 'string') fail(path, 'must be a string');
-  if (v.length > MAX_TEXT_LENGTH) fail(path, `must be at most ${MAX_TEXT_LENGTH} characters`);
+  if (v.length > MAX_TEXT_LENGTH)
+    fail(path, `must be at most ${MAX_TEXT_LENGTH} characters`, tooLong);
   return v;
 }
 
-// exclusiveMin rejects min itself
+// exclusiveMin rejects min itself; problem: what a number out of range means to the runner
 export function num(
   v: unknown,
   path: string,
   min: number,
   max: number,
   exclusiveMin = false,
+  problem?: Problem,
 ): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) fail(path, 'must be a finite number');
   if (v < min || v > max || (exclusiveMin && v === min)) {
-    fail(path, `must be ${exclusiveMin ? 'greater than' : 'at least'} ${min} and at most ${max}`);
+    fail(
+      path,
+      `must be ${exclusiveMin ? 'greater than' : 'at least'} ${min} and at most ${max}`,
+      problem,
+    );
   }
   return v;
 }
 
-export function int(v: unknown, path: string, min: number, max: number): number {
+export function int(v: unknown, path: string, min: number, max: number, problem?: Problem): number {
   if (!Number.isInteger(v)) fail(path, 'must be an integer');
-  return num(v, path, min, max);
+  return num(v, path, min, max, false, problem);
 }
 
-export function date(v: unknown, path: string): number {
+// named: the date a problem with it is about
+export function date(v: unknown, path: string, named: ProblemDate = 'date'): number {
   if (typeof v !== 'string') fail(path, 'must be a string');
   try {
     return parseIsoDate(v);
   } catch (e) {
-    if (e instanceof InvalidRequestError && e.field === 'date') fail(path, e.message);
+    if (e instanceof InvalidRequestError && e.field === 'date') {
+      const { problem } = e;
+      if (problem?.code !== 'bad-date') throw e;
+      fail(path, e.message, { ...problem, params: { ...problem.params, date: named } });
+    }
     throw e;
   }
 }
@@ -140,7 +154,11 @@ function distance(v: unknown, path: string): Distance {
   if (typeof v === 'string') return oneOf(v, path, STANDARD_DISTANCES);
   if (typeof v === 'object' && v !== null && Object.hasOwn(v, 'customM')) {
     knownFields(v as Obj, path, ['customM']);
-    const customM = num((v as Obj).customM, `${path}.customM`, 0, MAX_CUSTOM_DISTANCE_M, true);
+    const max = MAX_CUSTOM_DISTANCE_M;
+    const customM = num((v as Obj).customM, `${path}.customM`, 0, max, true, {
+      code: 'race-distance-range',
+      params: { max },
+    });
     return { customM };
   }
   return fail(path, 'must be a standard distance or { customM }');
@@ -173,11 +191,13 @@ export function runDays(r: Obj, path: string): RunDays {
   );
   const availableDays = weekdays(r.availableDays, `${path}.availableDays`);
   if (runsPerWeek > availableDays.length) {
-    fail(`${path}.runsPerWeek`, 'cannot exceed the number of available days');
+    fail(`${path}.runsPerWeek`, 'cannot exceed the number of available days', {
+      code: 'runs-exceed-days',
+    });
   }
   const longRunDay = oneOf(r.longRunDay, `${path}.longRunDay`, WEEKDAYS);
   if (!availableDays.includes(longRunDay)) {
-    fail(`${path}.longRunDay`, 'must be one of the available days');
+    fail(`${path}.longRunDay`, 'must be one of the available days', { code: 'long-run-day' });
   }
   return { availableDays, longRunDay, runsPerWeek };
 }
@@ -199,7 +219,9 @@ function runner(v: unknown): Runner {
   const level = int(r.level, 'runner.level', LEVEL_RANGE.min, LEVEL_RANGE.max) as Level;
   const { runsPerWeek, availableDays, longRunDay } = runDays(r, 'runner');
   const injuryHistory = bool(r.injuryHistory, 'runner.injuryHistory');
-  const injuryNotes = optional(r, 'injuryNotes', 'runner', text);
+  const injuryNotes = optional(r, 'injuryNotes', 'runner', (x, p) =>
+    text(x, p, { code: 'notes-too-long', params: { max: MAX_TEXT_LENGTH } }),
+  );
   const age = optional(r, 'age', 'runner', (x, p) => int(x, p, AGE_RANGE.min, AGE_RANGE.max));
   const maxHr = optional(r, 'maxHr', 'runner', (x, p) =>
     num(x, p, MAX_HR_RANGE.min, MAX_HR_RANGE.max),
@@ -224,18 +246,24 @@ function runner(v: unknown): Runner {
   };
 }
 
-export function raceResult(v: unknown, p: string): RaceResult {
+export function raceResult(v: unknown, p: string, named?: ProblemDate): RaceResult {
   const res = object(v, p, ['distanceM', 'timeS', 'date', 'source']);
-  const distanceM = num(res.distanceM, `${p}.distanceM`, 0, MAX_RESULT_DISTANCE_M, true);
-  const timeS = num(res.timeS, `${p}.timeS`, 0, MAX_RESULT_TIME_S, true);
+  const distanceM = num(res.distanceM, `${p}.distanceM`, 0, MAX_RESULT_DISTANCE_M, true, {
+    code: 'result-distance',
+    params: { max: MAX_RESULT_DISTANCE_M },
+  });
+  const timeS = num(res.timeS, `${p}.timeS`, 0, MAX_RESULT_TIME_S, true, {
+    code: 'result-time',
+    params: { max: MAX_RESULT_TIME_S },
+  });
   const dateStr = res.date as string;
-  date(dateStr, `${p}.date`);
+  date(dateStr, `${p}.date`, named);
   const source = optional<NonNullable<RaceResult['source']>>(res, 'source', p, (x, q) =>
     oneOf(x, q, ['timeTrial', 'tuneUp', 'training']),
   );
   const vdot = vdotFromResult(distanceM, timeS);
   if (!(vdot >= VDOT_RANGE.min && vdot <= VDOT_RANGE.max)) {
-    fail(p, 'is not a realistic running result');
+    fail(p, 'is not a realistic running result', { code: 'result-unrealistic' });
   }
   return { distanceM, timeS, date: dateStr, ...(source !== undefined && { source }) };
 }
@@ -243,13 +271,19 @@ export function raceResult(v: unknown, p: string): RaceResult {
 function fitness(v: unknown): Fitness {
   const f = object(v, 'fitness', ['results', 'weeklyVolumeKm', 'longestRunKm', 'conversionPace']);
   const results = array(f.results, 'fitness.results', MAX_RESULTS).map((x, i) =>
-    raceResult(x, `fitness.results[${i}]`),
+    raceResult(x, `fitness.results[${i}]`, 'result'),
   );
   const weeklyVolumeKm = optional(f, 'weeklyVolumeKm', 'fitness', (x, p) =>
-    num(x, p, 0, MAX_WEEKLY_VOLUME_KM),
+    num(x, p, 0, MAX_WEEKLY_VOLUME_KM, false, {
+      code: 'weekly-volume-max',
+      params: { km: MAX_WEEKLY_VOLUME_KM },
+    }),
   );
   const longestRunKm = optional(f, 'longestRunKm', 'fitness', (x, p) =>
-    num(x, p, 0, MAX_LONGEST_RUN_KM),
+    num(x, p, 0, MAX_LONGEST_RUN_KM, false, {
+      code: 'longest-run-max',
+      params: { km: MAX_LONGEST_RUN_KM },
+    }),
   );
   const conversionPace = optional(f, 'conversionPace', 'fitness', (x, p) =>
     num(
@@ -309,7 +343,9 @@ function strength(v: unknown): StrengthPrefs {
   const minutes = s.minutes as StrengthMinutes;
   const equipment = oneOf(s.equipment, 'strength.equipment', ['gym', 'dumbbells', 'none']);
   if (enabled && sessionsPerWeek > availableDays.length) {
-    fail('strength.sessionsPerWeek', 'cannot exceed the number of strength days');
+    fail('strength.sessionsPerWeek', 'cannot exceed the number of strength days', {
+      code: 'strength-exceeds-days',
+    });
   }
   return { enabled, sessionsPerWeek, availableDays, legDay, focus, minutes, equipment };
 }
@@ -334,12 +370,14 @@ export const PLAN_KINDS: readonly PlanKind[] = ['race', 'runWalk', 'base', 'reco
 
 export function checkedGoalTimeS(goalTimeS: unknown, distanceM: number, field: string): number {
   if (typeof goalTimeS !== 'number' || !Number.isInteger(goalTimeS) || goalTimeS <= 0) {
-    throw new InvalidRequestError(field, 'must be a positive whole number');
+    throw new InvalidRequestError(field, 'must be a positive whole number', { code: 'goal-pace' });
   }
   const pace = goalTimeS / (distanceM / 1000);
   const { fast, slow } = GOAL_PACE_RANGE_S_PER_KM;
   if (pace < fast || pace > slow) {
-    throw new InvalidRequestError(field, 'must give a pace from 2:30 to 15:00 per km');
+    throw new InvalidRequestError(field, 'must give a pace from 2:30 to 15:00 per km', {
+      code: 'goal-pace',
+    });
   }
   return goalTimeS;
 }
@@ -349,7 +387,7 @@ export function validateRequest(req: unknown): PlanRequest {
   const kind = oneOf(r.kind, 'kind', PLAN_KINDS);
   knownFields(r, '', [...REQUEST_FIELDS, ...KIND_FIELDS[kind]]);
   const startDate = r.startDate as string;
-  const startDay = date(startDate, 'startDate');
+  const startDay = date(startDate, 'startDate', 'planStart');
   const unit = r.unit === undefined ? undefined : distanceUnit(r.unit);
   const common = {
     startDate,
@@ -362,19 +400,27 @@ export function validateRequest(req: unknown): PlanRequest {
 
   if (kind === 'race') {
     if (common.runner.runsPerWeek < MIN_RACE_RUNS_PER_WEEK) {
-      fail('runner.runsPerWeek', `must be at least ${MIN_RACE_RUNS_PER_WEEK} for a race plan`);
+      fail('runner.runsPerWeek', `must be at least ${MIN_RACE_RUNS_PER_WEEK} for a race plan`, {
+        code: 'race-min-runs',
+        params: { min: MIN_RACE_RUNS_PER_WEEK },
+      });
     }
     const race = object(r.race, 'race', ['date', 'distance', 'elevation', 'name', 'goalTimeS']);
     const raceDate = race.date as string;
-    const raceDay = date(raceDate, 'race.date');
-    if (raceDay <= startDay) fail('race.date', 'must be after startDate');
+    const raceDay = date(raceDate, 'race.date', 'race');
+    if (raceDay <= startDay)
+      fail('race.date', 'must be after startDate', { code: 'race-before-start' });
     // A result may come from inside the plan (recalibration), never from after the race
     common.fitness.results.forEach((res, i) => {
       if (parseIsoDate(res.date) > raceDay) {
-        fail(`fitness.results[${i}].date`, 'must not be after race.date');
+        fail(`fitness.results[${i}].date`, 'must not be after race.date', {
+          code: 'result-after-race',
+        });
       }
     });
-    const name = optional(race, 'name', 'race', text);
+    const name = optional(race, 'name', 'race', (x, p) =>
+      text(x, p, { code: 'name-too-long', params: { max: MAX_TEXT_LENGTH } }),
+    );
     const distanceValue = distance(race.distance, 'race.distance');
     const goalTimeS = optional(race, 'goalTimeS', 'race', (x, p) =>
       checkedGoalTimeS(x, distanceMetres(distanceValue), p),
@@ -403,8 +449,8 @@ export function validateRequest(req: unknown): PlanRequest {
     const from = object(r.recoveringFrom, 'recoveringFrom', ['distance', 'date']);
     const fromDate = from.date as string;
     const dist = distance(from.distance, 'recoveringFrom.distance');
-    if (date(fromDate, 'recoveringFrom.date') > startDay) {
-      fail('recoveringFrom.date', 'must not be after startDate');
+    if (date(fromDate, 'recoveringFrom.date', 'race') > startDay) {
+      fail('recoveringFrom.date', 'must not be after startDate', { code: 'recovery-before-race' });
     }
     return { ...common, kind, recoveringFrom: { distance: dist, date: fromDate } };
   }

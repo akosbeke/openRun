@@ -399,7 +399,11 @@ describe('an operation', () => {
       expect(res.status).toBe(422);
       expect(res.body).toEqual({
         status: 'refused',
-        error: { name: 'InvalidRequestError', message: expect.any(String) },
+        error: {
+          name: 'InvalidRequestError',
+          message: expect.any(String),
+          problem: { code: 'session-not-in-plan' },
+        },
       });
       expect((await current(ada)).version).toBe(3);
     });
@@ -412,6 +416,7 @@ describe('an operation', () => {
     });
     expect(res.status).toBe(422);
     expect(res.body.error.name).toBe('NoPlanError');
+    expect(res.body.error).not.toHaveProperty('problem');
     expect(count(server.db, 'documents')).toBe(0);
   });
 

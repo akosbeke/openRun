@@ -129,6 +129,19 @@ describe('checkDocument', () => {
     expect(checkDocument(old)).toEqual(old);
   });
 
+  it('keeps a reason no plan could be made, and reads one it does not know as general', () => {
+    const d = copy();
+    const known = { code: 'plan-too-short', params: { minimum: 4, available: 1 } };
+    d.chain.nextError = known;
+    d.chain.extendError = { code: 'too-windy' };
+    expect(checkDocument(d).chain).toMatchObject({
+      nextError: known,
+      extendError: { code: 'general' },
+    });
+    d.chain.nextError = 'leaves no week';
+    expect(checkDocument(d).chain?.nextError).toEqual({ code: 'general' });
+  });
+
   it('gives a typed tune-up name back as it is', () => {
     const d = copy();
     const note = { kind: 'tuneUp', date: '2027-01-02', distanceM: 5000, name: '<b>x</b>' };

@@ -2,7 +2,8 @@ import { useId, useState } from 'react';
 import type { FC } from 'react';
 import type { Plan } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
-import { engineErrorMessage, goalPaceMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
+import { useText } from '../lib/text';
 import { formatTime, parseTime } from '../lib/setup/time';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -17,6 +18,8 @@ export const GoalTimeSheet: FC<{
   const unit = useUnit();
   const current = plan.request.kind === 'race' ? plan.request.race.goalTimeS : undefined;
   const [text, setText] = useState(current === undefined ? '' : formatTime(current));
+  const words = useText();
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const hintId = useId();
 
@@ -27,7 +30,7 @@ export const GoalTimeSheet: FC<{
       propose({ op: 'setGoalTime', args: goal === undefined ? {} : { goalTimeS: goal } });
       onClose();
     } catch (e) {
-      setError(engineErrorMessage(e, { goalTimeS: goalPaceMessage(unit) }));
+      setError(problemMessage(e, { 'no-goal-time': words.problem({ code: 'goal-pace' }, unit) }));
     }
   };
 

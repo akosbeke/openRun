@@ -55,7 +55,16 @@ export {
 export type { Slowdown } from './conditions.js';
 export { dismissMissedSuggestion, easeBackIn, missedSuggestion } from './missed.js';
 export { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
-export { FEET_PER_METRE, MILE_M, metresPer, stepSpeed } from './units.js';
+export {
+  FEET_PER_METRE,
+  MILE_M,
+  ceilingF,
+  ceilingFt,
+  floorF,
+  floorFt,
+  metresPer,
+  stepSpeed,
+} from './units.js';
 export { changeDays } from './days.js';
 export type { DaysChange } from './days.js';
 export { changeStyle } from './restyle.js';
@@ -158,7 +167,10 @@ export {
   PlanInvariantError,
   PlanTooLongError,
   PlanTooShortError,
+  UnknownFieldError,
 } from './errors.js';
+export { problemOf, readProblem } from './problem.js';
+export type { Problem, ProblemCode, ProblemDate } from './problem.js';
 export type * from './types.js';
 export { countedRuns, withCopies } from './overlap.js';
 export { personalRecords, runBestEfforts } from './runrecords.js';

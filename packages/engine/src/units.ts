@@ -14,6 +14,12 @@ export function kphPer(unit: DistanceUnit): number {
   return metresPer(unit) / 1000;
 }
 
+// The whole °F or ft that round to a whole °C or metre: the least for a floor, the most for a ceiling
+export const floorF = (c: number): number => Math.ceil(32 + ((c - 0.5) * 9) / 5);
+export const ceilingF = (c: number): number => Math.ceil(32 + ((c + 0.5) * 9) / 5) - 1;
+export const floorFt = (m: number): number => Math.ceil((m - 0.5) * FEET_PER_METRE);
+export const ceilingFt = (m: number): number => Math.ceil((m + 0.5) * FEET_PER_METRE) - 1;
+
 // Moves a speed by tenths of the unit's km/h or mph, from its nearest tenth
 export function stepSpeed(kph: number, tenths: number, unit: DistanceUnit): number {
   const perTenth = kphPer(unit) / 10;

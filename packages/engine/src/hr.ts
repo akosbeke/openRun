@@ -1,4 +1,4 @@
-import { InvalidRequestError } from './errors.js';
+import { InvalidRequestError, UnknownFieldError } from './errors.js';
 import { parseIsoDate } from './dates.js';
 import {
   AGE_RANGE,
@@ -61,7 +61,8 @@ function checkBirthDate(birthDate: IsoDate): void {
   try {
     parseIsoDate(birthDate);
   } catch (e) {
-    if (e instanceof InvalidRequestError) throw new InvalidRequestError('hr.birthDate', e.message);
+    if (e instanceof InvalidRequestError)
+      throw new InvalidRequestError('hr.birthDate', e.message, { code: 'birth-date' });
     throw e;
   }
 }
@@ -75,6 +76,7 @@ function ageOn(birthDate: IsoDate, today: IsoDate): number {
     throw new InvalidRequestError(
       'hr.birthDate',
       `birth date must give an age of ${AGE_RANGE.min}-${AGE_RANGE.max}, got ${age}`,
+      { code: 'birth-date' },
     );
   }
   return age;
@@ -94,13 +96,16 @@ function checkedLimits(v: unknown, maxHr: number | undefined): ZoneLimits {
     throw new InvalidRequestError(
       `hr.limits[${bad}]`,
       `limit must be a whole number from ${ZONE_LIMIT_RANGE.min} to ${ZONE_LIMIT_RANGE.max}`,
+      { code: 'zone-limit-range', params: ZONE_LIMIT_RANGE },
     );
   }
   const [a, b, c, d] = v as [number, number, number, number];
   if (!(a < b && b < c && c < d))
-    throw new InvalidRequestError('hr.limits', 'limits must increase');
+    throw new InvalidRequestError('hr.limits', 'limits must increase', { code: 'zones-order' });
   if (maxHr !== undefined && d >= maxHr) {
-    throw new InvalidRequestError('hr', 'limits must stay below the max heart rate');
+    throw new InvalidRequestError('hr', 'limits must stay below the max heart rate', {
+      code: 'zones-above-max',
+    });
   }
   return [a, b, c, d];
 }
@@ -114,7 +119,7 @@ function checkSetting(v: unknown, today: IsoDate | undefined): HrSetting {
   const o = v as Record<string, unknown>;
   for (const key of Object.keys(o)) {
     if (!SETTING_FIELDS.includes(key)) {
-      throw new InvalidRequestError(`hr.${key}`, `unknown field hr.${key}`);
+      throw new UnknownFieldError(`hr.${key}`, `unknown field hr.${key}`);
     }
   }
   const out: { birthDate?: IsoDate; maxHr?: number; restHr?: number; limits?: ZoneLimits } = {};
@@ -132,6 +137,7 @@ function checkSetting(v: unknown, today: IsoDate | undefined): HrSetting {
       throw new InvalidRequestError(
         'hr.maxHr',
         `max heart rate must be a whole number from ${MAX_HR_RANGE.min} to ${MAX_HR_RANGE.max}`,
+        { code: 'max-hr-range', params: MAX_HR_RANGE },
       );
     }
     out.maxHr = m;
@@ -141,6 +147,7 @@ function checkSetting(v: unknown, today: IsoDate | undefined): HrSetting {
       throw new InvalidRequestError(
         'hr.restHr',
         `resting heart rate must be a whole number from ${REST_HR_RANGE.min} to ${REST_HR_RANGE.max}`,
+        { code: 'rest-hr-range', params: REST_HR_RANGE },
       );
     }
     out.restHr = o.restHr;

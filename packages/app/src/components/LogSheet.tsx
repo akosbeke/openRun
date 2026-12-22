@@ -26,7 +26,7 @@ import {
   speedUnit,
 } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -92,10 +92,6 @@ const speedsIn = (repKph: readonly number[], unit: DistanceUnit): Speeds => ({
   ...(unit === 'mi' && { repUnit: unit }),
 });
 
-const FIELD_MESSAGES: Record<string, string> = {
-  'entry.skipReason': 'Pick a reason for skipping.',
-};
-
 type LogStart = {
   initialWhere: Where;
   // The Watch rating of a treadmill run waiting for its speeds
@@ -149,6 +145,7 @@ export const LogSheet: FC<
   // In km/h whatever the unit, as a log takes a speed run outdoors only on the km/h grid
   const plannedOutdoors = pacedReps(run, 'km').map((r) => r.plannedKph);
   const [outdoorKph, setOutdoorKph] = useState<readonly number[]>(savedOutdoors ?? plannedOutdoors);
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const outdoors = where === 'outdoors';
   const hasReps = status === 'done' && countsForPaceCheck(run);
@@ -177,7 +174,9 @@ export const LogSheet: FC<
 
   const treadmillEntry = (): TreadmillEntry => {
     if (effort === undefined) {
-      throw new InvalidRequestError('entry.effort', 'is required for this run');
+      throw new InvalidRequestError('entry.effort', 'is required for this run', {
+        code: 'effort-missing',
+      });
     }
     return { effort, ...speeds };
   };
@@ -188,7 +187,7 @@ export const LogSheet: FC<
       else onLog(logEntry());
       onClose();
     } catch (e) {
-      setError(engineErrorMessage(e, FIELD_MESSAGES));
+      setError(problemMessage(e));
     }
   };
 

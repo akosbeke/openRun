@@ -142,7 +142,10 @@ describe('StyleSheet', () => {
   it('explains a plan with a repeated week in plain words', () => {
     show();
     vi.mocked(changeStyle).mockImplementationOnce(() => {
-      throw new InvalidRequestError('plan.weeks', 'a plan with a repeated week cannot change');
+      throw new InvalidRequestError('plan.weeks', 'a plan with a repeated week cannot change', {
+        code: 'repeated-week',
+        params: { what: 'style' },
+      });
     });
     fireEvent.click(row('Difficulty', 'Balanced'));
     fireEvent.click(submit());

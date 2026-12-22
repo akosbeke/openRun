@@ -160,6 +160,7 @@ function validateFixed(input: WeekLayoutInput): void {
       throw new InvalidRequestError(
         'runner.longRunDay',
         `Fixed ${clash[1]} on ${clash[0]} conflicts with the long run on ${input.longRunDay}`,
+        { code: 'no-layout', params: { runs: input.runs } },
       );
     }
   }
@@ -168,6 +169,7 @@ function validateFixed(input: WeekLayoutInput): void {
     throw new InvalidRequestError(
       'runner.runsPerWeek',
       `${forcedRuns} fixed run days exceed ${input.runs} runs a week`,
+      { code: 'no-layout', params: { runs: input.runs } },
     );
   }
 }
@@ -190,5 +192,6 @@ export function layoutWeek(input: WeekLayoutInput): {
   throw new InvalidRequestError(
     'runner.availableDays',
     `No legal arrangement of ${input.runs} runs on the available days`,
+    { code: 'no-layout', params: { runs: input.runs } },
   );
 }

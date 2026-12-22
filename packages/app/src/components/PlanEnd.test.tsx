@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { followOn, generatePlan, logSession } from '@openrun/engine';
 import type { Plan, Reason, RunSession } from '@openrun/engine';
 import type { ComponentProps } from 'react';
@@ -80,11 +80,14 @@ describe('YourPlans next plan', () => {
 
   it('a follower that could not be built shows the reason, and the plan can be changed', () => {
     show(recovery, {
-      chain: { nextError: 'the start is past the end', lined: runWalkFirstTimer.request },
+      chain: {
+        nextError: { code: 'plan-too-short', params: { minimum: 4, available: 1 } },
+        lined: runWalkFirstTimer.request,
+      },
     });
     const next = within(region('Next plan'));
     expect(next.getByRole('status').textContent).toBe(
-      "Your next plan couldn't be built: the start is past the end",
+      "Your next plan couldn't be built: Plan needs at least 4 weeks, only 1 available",
     );
     expect(next.getByText(/^Run\/walk plan, starts /)).toBeTruthy();
     expect(next.queryByRole('link')).toBeNull();
@@ -92,10 +95,16 @@ describe('YourPlans next plan', () => {
   });
 
   it('a base that could not be extended says so', () => {
-    show(baseOpenEnded, { chain: { extendError: 'long run share' } });
-    expect(screen.getByRole('status').textContent).toBe(
-      "Your plan couldn't be extended: long run share",
-    );
+    show(baseOpenEnded, { chain: { extendError: { code: 'no-layout', params: { runs: 4 } } } });
+    expect(screen.getByRole('status').textContent).toMatch(/^Your plan couldn't be extended: ./);
+  });
+
+  it('a reason the app has no words for is left out', () => {
+    show(recovery, { chain: { nextError: { code: 'general' } } });
+    expect(screen.getByText("Your next plan couldn't be built.")).toBeTruthy();
+    cleanup();
+    show(baseOpenEnded, { chain: { extendError: { code: 'general' } } });
+    expect(screen.getByText("Your plan couldn't be extended.")).toBeTruthy();
   });
 
   it('sets up a next plan when none is lined up', () => {

@@ -95,7 +95,10 @@ export function dismissActivitySuggestion(plan: Plan, sessionId: string): Plan {
     );
   }
   const run = runById(plan, sessionId);
-  if (!run) throw new InvalidRequestError('sessionId', 'is not a run of the plan');
+  if (!run)
+    throw new InvalidRequestError('sessionId', 'is not a run of the plan', {
+      code: 'session-not-in-plan',
+    });
   return { ...plan, activityDismissed: { plannedId: plannedId(run) } };
 }
 
@@ -110,7 +113,8 @@ const answered = (plan: Plan, proposal: Proposal, sessionId: string): Proposal =
 };
 export function shortenForActivity(plan: Plan, s: ActivitySuggestion, today: IsoDate): Proposal {
   const limits = shortenLimits(plan, s.sessionId, today);
-  if (!limits) throw new InvalidRequestError('sessionId', 'cannot be shortened');
+  if (!limits)
+    throw new InvalidRequestError('sessionId', 'cannot be shortened', { code: 'cannot-shorten' });
   const seconds = Math.max(limits.minS, Math.round(limits.currentS * ACTIVITY_SHORTEN_TO));
   return answered(plan, shortenSession(plan, s.sessionId, { seconds }, today), s.sessionId);
 }

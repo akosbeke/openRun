@@ -224,6 +224,7 @@ describe('DaysSheet', () => {
       throw new InvalidRequestError(
         'plan.weeks',
         'a plan with a repeated week cannot change its days',
+        { code: 'repeated-week', params: { what: 'days' } },
       );
     });
     fireEvent.click(day('Days you can run', 'Wednesday'));

@@ -1,6 +1,7 @@
 import { InvalidRequestError } from './errors.js';
 import { getTemplate } from './library.js';
 import { checkedInput, isoDate, plannedId } from './operations.js';
+import type { Problem } from './problem.js';
 import { EFFORT_RANGE, MAX_RUN_ID_LENGTH, PACE_CHECK_EXCLUDED } from './tables.js';
 import type {
   ActivityDismissal,
@@ -33,8 +34,8 @@ const ENTRY_FIELDS = [
 ];
 const SKIP_REASONS: readonly SkipReason[] = ['ill', 'injured', 'noTime', 'tiredOrSore', 'other'];
 
-function fail(field: string, message: string): never {
-  throw new InvalidRequestError(field, message);
+function fail(field: string, message: string, problem?: Problem): never {
+  throw new InvalidRequestError(field, message, problem);
 }
 
 const kph = (paceS: number): number => 3600 / paceS;
@@ -128,14 +129,30 @@ export function runById(plan: Plan, id: string): RunSession | undefined {
 }
 
 function repKph(v: unknown, path: string, count: number, unit: DistanceUnit): number[] {
+  if (Array.isArray(v) && v.length > count) {
+    fail(path, `must have at most ${count} items`, {
+      code: 'rep-speeds-too-many',
+      params: { count },
+    });
+  }
   const values = array(v, path, count);
-  if (values.length !== count) fail(path, `must have ${count} values, one per paced rep`);
+  if (values.length !== count)
+    fail(path, `must have ${count} values, one per paced rep`, {
+      code: 'rep-speeds-count',
+      params: { count },
+    });
   return values.map((x, i) => {
     const p = `${path}[${i}]`;
-    const value = num(x, p, REP_KPH_RANGE.min, REP_KPH_RANGE.max);
+    const value = num(x, p, REP_KPH_RANGE.min, REP_KPH_RANGE.max, false, {
+      code: 'rep-speed-range',
+      params: REP_KPH_RANGE,
+    });
     const tenths = (value / kphPer(unit)) * 10;
     if (Math.abs(tenths - Math.round(tenths)) > 1e-9) {
-      fail(p, `must be a multiple of 0.1${unit === 'mi' ? ' mph' : ''}`);
+      fail(p, `must be a multiple of 0.1${unit === 'mi' ? ' mph' : ''}`, {
+        code: 'rep-speed-step',
+        params: { unit },
+      });
     }
     return value;
   });
@@ -147,15 +164,21 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
   if (typeof e.sessionId !== 'string') fail(`${path}.sessionId`, 'must be a string');
   const sessionId = e.sessionId;
   const exists = plan.weeks.some((w) => w.sessions.some((s) => s.id === sessionId));
-  if (!exists) fail(`${path}.sessionId`, 'is not a session of the plan');
+  if (!exists)
+    fail(`${path}.sessionId`, 'is not a session of the plan', { code: 'log-session-gone' });
   const session = runById(plan, sessionId);
   if (!session) fail(`${path}.sessionId`, 'only a run can be logged');
-  date(e.date, `${path}.date`);
-  if (e.date !== session.date) fail(`${path}.date`, 'must be the date of the session');
+  date(e.date, `${path}.date`, 'run');
+  if (e.date !== session.date)
+    fail(`${path}.date`, 'must be the date of the session', { code: 'log-other-date' });
   const status = oneOf(e.status, `${path}.status`, ['done', 'skipped'] as const);
   let skipReason: SkipReason | undefined;
   let where: SessionLog['where'];
   if (status === 'skipped') {
+    if (e.skipReason === undefined) {
+      const allowed = SKIP_REASONS.join(', ');
+      fail(`${path}.skipReason`, `must be one of ${allowed}`, { code: 'skip-reason-missing' });
+    }
     skipReason = oneOf(e.skipReason, `${path}.skipReason`, SKIP_REASONS);
     if (e.where !== undefined) fail(`${path}.where`, 'only a finished run has a place');
   } else {
@@ -180,16 +203,22 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
   )
     fail(`${path}.where`, 'is required with rep speeds');
   const need = needs(session, { status, ...(where !== undefined && { where }) });
-  if (e.effort === undefined && need.effort) fail(`${path}.effort`, 'is required for this run');
+  if (e.effort === undefined && need.effort)
+    fail(`${path}.effort`, 'is required for this run', { code: 'effort-missing' });
   const effort =
     e.effort === undefined
       ? undefined
-      : int(e.effort, `${path}.effort`, EFFORT_RANGE.min, EFFORT_RANGE.max);
+      : int(e.effort, `${path}.effort`, EFFORT_RANGE.min, EFFORT_RANGE.max, {
+          code: 'effort-range',
+          params: EFFORT_RANGE,
+        });
   if (e.repKph !== undefined && need.reps === 0) {
-    fail(`${path}.repKph`, 'only a log of a pace-checked run has rep speeds');
+    fail(`${path}.repKph`, 'only a log of a pace-checked run has rep speeds', {
+      code: 'rep-speeds-not-asked',
+    });
   }
   if (e.repKph === undefined && need.reps > 0 && !need.repsOptional)
-    fail(`${path}.repKph`, 'is required for this run');
+    fail(`${path}.repKph`, 'is required for this run', { code: 'rep-speeds-missing' });
   const repUnit =
     e.repUnit === undefined ? undefined : oneOf(e.repUnit, `${path}.repUnit`, ['mi'] as const);
   if (repUnit !== undefined && (e.repKph === undefined || where !== 'treadmill'))
@@ -253,7 +282,8 @@ export function logSession(plan: Plan, entry: SessionLog, today: IsoDate): Plan 
   checkedInput(plan);
   const day = isoDate(today, 'today');
   const logged = validEntry(plan, entry, 'entry');
-  if (logged.date > day) fail('entry.date', 'must be today or earlier');
+  if (logged.date > day)
+    fail('entry.date', 'must be today or earlier', { code: 'log-after-today' });
   const log = [...(plan.log ?? []).filter((l) => l.sessionId !== logged.sessionId), logged];
   return withLog(plan, log.sort(byDate), plan);
 }

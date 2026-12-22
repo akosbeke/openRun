@@ -61,21 +61,40 @@ function checkedActivity(plan: Plan, activity: PlannedActivity, today: IsoDate):
   const a = object(activity, 'activity', ['date', 'type', 'minutes', 'effort']);
   const date = isoDate(a.date, 'activity.date');
   const type = oneOf(a.type, 'activity.type', ACTIVITY_TYPES);
-  const minutes = int(a.minutes, 'activity.minutes', MIN_PLANNED_ACTIVITY_MIN, MAX_ACTIVITY_S / 60);
+  const minutes = int(
+    a.minutes,
+    'activity.minutes',
+    MIN_PLANNED_ACTIVITY_MIN,
+    MAX_ACTIVITY_S / 60,
+    {
+      code: 'activity-minutes',
+      params: { min: MIN_PLANNED_ACTIVITY_MIN, max: MAX_ACTIVITY_S / 60 },
+    },
+  );
   const effort =
     a.effort === undefined ? undefined : (int(a.effort, 'activity.effort', 1, 5) as Effort);
-  if (date < today) throw new InvalidRequestError('activity.date', 'must be today or later');
+  if (date < today)
+    throw new InvalidRequestError('activity.date', 'must be today or later', {
+      code: 'date-past',
+      params: { date: 'date' },
+    });
   if (date < (plan.weeks[0]?.startDate ?? date) || date > lastDay(plan)) {
-    throw new InvalidRequestError('activity.date', 'must fall within the plan');
+    throw new InvalidRequestError('activity.date', 'must fall within the plan', {
+      code: 'date-outside-plan',
+      params: { date: 'date' },
+    });
   }
   const day = allSessions(plan).filter((s) => s.date === date);
   if (day.some((s) => s.kind === 'race' || s.kind === 'tuneUp')) {
-    throw new InvalidRequestError('activity.date', 'must not be a race day');
+    throw new InvalidRequestError('activity.date', 'must not be a race day', {
+      code: 'activity-on-race-day',
+    });
   }
   if (day.filter((s) => s.kind === 'activity').length >= MAX_ACTIVITIES_PER_DAY) {
     throw new InvalidRequestError(
       'activity.date',
       `a day holds at most ${MAX_ACTIVITIES_PER_DAY} activities`,
+      { code: 'activity-day-full', params: { max: MAX_ACTIVITIES_PER_DAY } },
     );
   }
   return { date, type, minutes, ...(effort !== undefined && { effort }) };
@@ -124,7 +143,11 @@ export function clearForActivity(
 
 function withSession(plan: Plan, activity: PlannedActivity): Plan {
   const week = weekOf(plan, activity.date);
-  if (!week) throw new InvalidRequestError('activity.date', 'must fall within the plan');
+  if (!week)
+    throw new InvalidRequestError('activity.date', 'must fall within the plan', {
+      code: 'date-outside-plan',
+      params: { date: 'date' },
+    });
   const slot = Array.from({ length: MAX_ACTIVITIES_PER_DAY }, (_, n) => n).find(
     (n) => !week.sessions.some((s) => s.id === sessionId(activity.date, 'activity', n)),
   );
@@ -132,6 +155,7 @@ function withSession(plan: Plan, activity: PlannedActivity): Plan {
     throw new InvalidRequestError(
       'activity.date',
       `a day holds at most ${MAX_ACTIVITIES_PER_DAY} activities`,
+      { code: 'activity-day-full', params: { max: MAX_ACTIVITIES_PER_DAY } },
     );
   }
   const session: ActivitySession = {
@@ -304,11 +328,17 @@ export function removeActivity(plan: Plan, id: string, today: IsoDate): Proposal
   isoDate(today, 'today');
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === id));
   const session = week?.sessions.find((s) => s.id === id);
-  if (!week || !session) throw new InvalidRequestError('sessionId', 'is not a session of the plan');
+  if (!week || !session)
+    throw new InvalidRequestError('sessionId', 'is not a session of the plan', {
+      code: 'session-not-in-plan',
+    });
   if (session.kind !== 'activity') {
-    throw new InvalidRequestError('sessionId', 'only a planned activity can be removed');
+    throw new InvalidRequestError('sessionId', 'only a planned activity can be removed', {
+      code: 'only-activity',
+    });
   }
-  if (session.date < today) throw new InvalidRequestError('sessionId', 'is in the past');
+  if (session.date < today)
+    throw new InvalidRequestError('sessionId', 'is in the past', { code: 'session-past' });
   const records = plan.adjustments ?? [];
   const at = records.findIndex(
     (r) =>

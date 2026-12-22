@@ -3,6 +3,7 @@ import {
   MAX_REPEAT,
   PlanInvariantError,
   RUN_NAME_IDS,
+  UnknownFieldError,
   checkChangeNote,
   checkChain,
   checkPlan,
@@ -87,11 +88,8 @@ function isIsoDay(s: string): boolean {
 // What an error names, without the values its message may quote from stored data or a file
 export function describeError(e: unknown): string {
   // An unknown field is named by a key of the stored data
-  if (e instanceof InvalidRequestError) {
-    return /^(is not a known field|unknown field)/.test(e.message)
-      ? 'unknown field'
-      : `invalid ${e.field}`;
-  }
+  if (e instanceof UnknownFieldError) return 'unknown field';
+  if (e instanceof InvalidRequestError) return `invalid ${e.field}`;
   if (e instanceof PlanInvariantError) return `rule ${e.rule} broken in week ${e.weekIndex}`;
   if (e instanceof SyntaxError) return 'not valid JSON';
   return 'malformed';

@@ -46,11 +46,16 @@ export function easeBackIn(plan: Plan, today: IsoDate, waiting: readonly string[
   const from = isoDate(today, 'today');
   const kind = plan.request.kind;
   if (kind === 'runWalk' || kind === 'recovery') {
-    throw new InvalidRequestError('plan', 'only a race or base plan can ease back in');
+    throw new InvalidRequestError('plan', 'only a race or base plan can ease back in', {
+      code: 'ease-back-kind',
+    });
   }
   const days = daysOff(plan, from, waiting);
   if (days < MISSED_MIN_DAYS_OFF) {
-    throw new InvalidRequestError('plan', `needs at least ${MISSED_MIN_DAYS_OFF} days off`);
+    throw new InvalidRequestError('plan', `needs at least ${MISSED_MIN_DAYS_OFF} days off`, {
+      code: 'ease-back-too-soon',
+      params: { days: MISSED_MIN_DAYS_OFF },
+    });
   }
   const record = {
     kind: 'realign',
@@ -138,7 +143,9 @@ export function dismissMissedSuggestion(
   waiting: readonly string[] = [],
 ): Plan {
   if (!missedSuggestion(plan, today, waiting)) {
-    throw new InvalidRequestError('plan', 'has no missed-run suggestion to dismiss');
+    throw new InvalidRequestError('plan', 'has no missed-run suggestion to dismiss', {
+      code: 'no-suggestion',
+    });
   }
   const newest = missedRuns(plan, today, waiting).runs.at(-1);
   if (!newest) throw new EngineError('a missed-run suggestion has no missed run');

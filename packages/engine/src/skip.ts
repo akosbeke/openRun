@@ -89,7 +89,10 @@ export function skipSuggestion(plan: Plan, today: IsoDate): SkipSuggestion | und
 
 export function dismissSkipSuggestion(plan: Plan, today: IsoDate): Plan {
   const suggestion = skipSuggestion(plan, today);
-  if (!suggestion) throw new InvalidRequestError('plan', 'has no skip suggestion to dismiss');
+  if (!suggestion)
+    throw new InvalidRequestError('plan', 'has no skip suggestion to dismiss', {
+      code: 'no-suggestion',
+    });
   return {
     ...plan,
     skipDismissed: { sessionId: suggestion.sessionId, reason: suggestion.reason },

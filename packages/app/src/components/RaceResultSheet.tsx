@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import type { IsoDate, RaceResult } from '@openrun/engine';
 import { formatRaceDistance } from '../lib/format';
 import type { DraftResult } from '../lib/setup/draft';
-import { engineErrorMessage } from '../lib/setup/errors';
+import { useProblemMessage } from '../lib/problemMessage';
 import { useUnit } from '../lib/unit';
 import { ResultFields } from '../screens/setup/steps/FitnessStep';
 import { SheetForm } from './SheetForm';
@@ -22,6 +22,7 @@ export const RaceResultSheet: FC<{
 }> = ({ distanceM, date, timeS, onSave, onClose }) => {
   const unit = useUnit();
   const [result, setResult] = useState<DraftResult>();
+  const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
 
   const submit = () => {
@@ -30,7 +31,7 @@ export const RaceResultSheet: FC<{
       onSave({ distanceM: result.distanceM, timeS: result.timeS, date: result.date });
       onClose();
     } catch (e) {
-      setError(engineErrorMessage(e));
+      setError(problemMessage(e));
     }
   };
 

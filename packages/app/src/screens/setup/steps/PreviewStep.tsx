@@ -26,6 +26,7 @@ import type { SetupDraft } from '../../../lib/setup/draft';
 import { setupMessage } from '../../../lib/setup/errors';
 import { stepForField } from '../../../lib/setup/steps';
 import type { AnswerStep } from '../../../lib/setup/steps';
+import type { Text } from '@openrun/text';
 import { planName } from '../../../lib/session';
 import { useText } from '../../../lib/text';
 import { useUnit } from '../../../lib/unit';
@@ -49,7 +50,7 @@ const FIX_NAMES: Record<AnswerStep, string> = {
 };
 
 // fixedStart: the plan starts after the current one, so only the race date can make it fit
-function generate(draft: SetupDraft, fixedStart: boolean, unit: DistanceUnit): Preview {
+function generate(draft: SetupDraft, fixedStart: boolean, text: Text, unit: DistanceUnit): Preview {
   const request = withUnit(draftToRequest(draft), unit);
   try {
     return { ok: true, request, plan: generatePlan(request) };
@@ -57,7 +58,7 @@ function generate(draft: SetupDraft, fixedStart: boolean, unit: DistanceUnit): P
     if (e instanceof InvalidRequestError) {
       return {
         ok: false,
-        message: setupMessage(e, unit),
+        message: setupMessage(e, text, unit),
         step: stepForField(e.field, request.kind),
       };
     }
@@ -70,14 +71,8 @@ function generate(draft: SetupDraft, fixedStart: boolean, unit: DistanceUnit): P
         "This race is too far off to start right after your current plan. Pick a closer race, or set it up later once you're on easy running.";
       return { ok: false, message, step: 'race' };
     }
-    if (e instanceof PlanTooShortError) {
-      const message = `This race needs at least ${e.minimumWeeks} weeks of training, and only ${e.weeksAvailable} fit before it.`;
-      return { ok: false, message, step: 'start' };
-    }
-    if (e instanceof PlanTooLongError) {
-      const start = formatDate(e.suggestedStartDate, 'long');
-      const message = `The race is too far away: the earliest sensible start is ${start}.`;
-      return { ok: false, message, step: 'start' };
+    if (e instanceof PlanTooShortError || e instanceof PlanTooLongError) {
+      return { ok: false, message: setupMessage(e, text, unit), step: 'start' };
     }
     throw e;
   }
@@ -106,7 +101,10 @@ export const PreviewStep: FC<{
 }> = ({ frame, draft, confirmReplace, fixedStart, onCreate }) => {
   const unit = useUnit();
   const text = useText();
-  const preview = useMemo(() => generate(draft, fixedStart, unit), [draft, fixedStart, unit]);
+  const preview = useMemo(
+    () => generate(draft, fixedStart, text, unit),
+    [draft, fixedStart, text, unit],
+  );
   const facts = useMemo(() => builtFrom(draft, unit), [draft, unit]);
   const [confirming, setConfirming] = useState(false);
 

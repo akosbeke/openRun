@@ -68,7 +68,9 @@ describe('LinkSheet', () => {
 
   it('stays open and says why when the link is refused', () => {
     const { onClose } = open(outdoor, () => {
-      throw new InvalidRequestError('sessionId', 'is skipped or already has a recorded run');
+      throw new InvalidRequestError('sessionId', 'is skipped or already has a recorded run', {
+        code: 'link-session-taken',
+      });
     });
     pick('Cruise Thu 26 Nov 8 km');
     expect(within(sheet()).getByRole('alert').textContent).toBe(
@@ -116,7 +118,9 @@ describe('LinkSheet', () => {
 
     it('says why in the speeds sheet when the link is refused', () => {
       const { onClose } = open(indoor, () => {
-        throw new InvalidRequestError('run.id', 'is already linked to a session');
+        throw new InvalidRequestError('run.id', 'is already linked to a session', {
+          code: 'link-run-taken',
+        });
       });
       pick('Cruise Thu 26 Nov 8 km');
       press('Save');

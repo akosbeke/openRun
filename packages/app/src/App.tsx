@@ -87,7 +87,7 @@ import {
   writeStorage,
 } from './lib/storage';
 import { appConnectFlow } from './lib/sync/appSync';
-import { changeLabel } from './lib/sync/queue';
+import { changeLabel, refusalText } from './lib/sync/queue';
 import type { RefusedChange } from './lib/sync/queue';
 import { useSync } from './lib/sync/useSync';
 import { useText } from './lib/text';
@@ -823,14 +823,18 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     ...(resultNotice ? [RESULT_UNARCHIVED_NOTICE] : []),
     ...(linedDropped === undefined
       ? []
-      : [`Your lined-up plan couldn't be restored: ${linedDropped}`]),
+      : [
+          linedDropped.code === 'general'
+            ? "Your lined-up plan couldn't be restored."
+            : `Your lined-up plan couldn't be restored: ${text.problem(linedDropped, unit)}`,
+        ]),
     // A race result that misses Past plans has its own notice
     ...(archiveFailed && !resultNotice ? [ARCHIVE_FAILED_NOTICE] : []),
     // Each once, as shown
     ...new Set(
       refused.map(
         ({ change, reason }) =>
-          `“${changeLabel(change, text, context)}” couldn't be made on your server's plan: ${reason}`,
+          `“${changeLabel(change, text, context)}” couldn't be made on your server's plan: ${refusalText(reason, text, unit)}`,
       ),
     ),
   ];
