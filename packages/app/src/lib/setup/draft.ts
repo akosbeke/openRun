@@ -10,8 +10,9 @@ import type {
   Style,
   Weekday,
 } from '@openrun/engine';
+import type { SetupStep } from '@openrun/text';
 
-export const SETUP_STEPS = [
+export const SETUP_STEPS: readonly SetupStep[] = [
   'kind',
   'race',
   'base',
@@ -24,9 +25,7 @@ export const SETUP_STEPS = [
   'strength',
   'style',
   'preview',
-] as const;
-
-export type SetupStep = (typeof SETUP_STEPS)[number];
+];
 
 // A result before its date is known: requestToDraft drops dates so a new plan asks again
 export interface DraftResult {

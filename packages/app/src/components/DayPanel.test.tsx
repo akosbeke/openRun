@@ -13,7 +13,7 @@ import { vi } from 'vitest';
 import { addDays, raceSession, sessionsOn } from '../lib/dates';
 import type { DayContext } from '../lib/dayState';
 import { toHash } from '../lib/route';
-import { mainPaceParts, purposeText, sessionSize } from '../lib/session';
+import { mainPaceParts, purposeText } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
 import { wordsOf } from '../test/measure';
 import { expectNoKm, renderInMiles } from '../test/miles';
@@ -92,9 +92,7 @@ describe('DayPanel on a run day', () => {
   ])('shows a run %s in its effort with the planned figures', (_state, today) => {
     render(<DayPanel ctx={ctx(today)} date={RUN_DAY} />);
     expect(kicker()).toBe('Threshold');
-    expect(title()).toBe(
-      `${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km', text.format)}`,
-    );
+    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`);
     expect(
       within(panel() as HTMLElement).getByText(purposeText(cruise, 'km', text) ?? ''),
     ).toBeTruthy();
@@ -135,9 +133,7 @@ describe('DayPanel on a run day', () => {
     render(<DayPanel ctx={ctx(RUN_DAY, { plan: logged({ where: 'outdoors' }) })} date={RUN_DAY} />);
     expect(kicker()).toBe('Done');
     expect(icon()).toBe(iconOf('check'));
-    expect(title()).toBe(
-      `${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km', text.format)}`,
-    );
+    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`);
     expect(figures()).toEqual(plannedFigures);
     expectLinkTo(cruise.id, RUN_DAY);
   });
@@ -146,9 +142,7 @@ describe('DayPanel on a run day', () => {
     render(<DayPanel ctx={ctx('2026-12-01', { pendingIds: [cruise.id] })} date={RUN_DAY} />);
     expect(kicker()).toBe('Recorded');
     expect(icon()).toBe(iconOf('chevron'));
-    expect(title()).toBe(
-      `${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km', text.format)}`,
-    );
+    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`);
     expect(figures()).toEqual(plannedFigures);
     expectLinkTo(cruise.id, RUN_DAY);
   });
@@ -157,9 +151,7 @@ describe('DayPanel on a run day', () => {
     const plan = logged({ status: 'skipped', skipReason: 'tiredOrSore' });
     render(<DayPanel ctx={ctx(RUN_DAY, { plan })} date={RUN_DAY} />);
     expect(kicker()).toBe('Skipped');
-    expect(title()).toBe(
-      `${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km', text.format)}`,
-    );
+    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`);
     expect(screen.getByText('Tired or sore')).toBeTruthy();
     expect(figures()).toEqual([]);
     expect(screen.queryByRole('img')).toBeNull();

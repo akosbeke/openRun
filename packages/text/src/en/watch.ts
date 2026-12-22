@@ -1,11 +1,10 @@
 import type { StepCode, StepLabel } from '@openrun/engine';
 import type { Format } from '../format.js';
+import { STEP_NAMES } from './names.js';
 
-const STEP_NAMES: Record<StepCode, string> = {
+const LABELS: Record<StepCode, string> = {
+  ...STEP_NAMES,
   warmup: 'Warm-up',
-  run: 'Run',
-  walk: 'Walk',
-  recover: 'Recover',
   cooldown: 'Cool-down',
 };
 
@@ -13,7 +12,7 @@ const STEP_NAMES: Record<StepCode, string> = {
 export const watchStep =
   (f: Format) =>
   (label: StepLabel): string => {
-    const name = STEP_NAMES[label.step];
+    const name = LABELS[label.step];
     if (label.unit === undefined) return name;
     const { unit } = label;
     const speed = (kph: number) => f.measure(f.speedNumber(kph, unit), f.speedUnit(unit));

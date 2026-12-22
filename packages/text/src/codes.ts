@@ -43,3 +43,10 @@ export type SetupStep =
 
 // A day a new plan can start on; earliest: the first that fits a race far away
 export type StartChoice = 'today' | 'tomorrow' | 'nextMonday' | 'earliest';
+
+// How a session of the plan stands; past: over, and of a kind that is never logged
+export type SessionState =
+  'done' | 'skipped' | 'waiting' | 'missed' | 'past' | 'today' | 'upcoming';
+
+// How much of a week or an activity there is
+export type Amount = { readonly metres: number } | { readonly seconds: number };

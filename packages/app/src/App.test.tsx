@@ -29,7 +29,6 @@ import {
 } from '@openrun/training';
 import type { HistoryEntry, Operation } from '@openrun/training';
 import { addDays, findSession, raceSession } from './lib/dates';
-import { sessionSize } from './lib/session';
 import { goToHash } from './lib/navigation';
 import { FIXTURES } from './lib/planSource';
 import { PLAN_KEY, REJECTED_KEY, newId, saveChain } from './lib/planStore';
@@ -1946,7 +1945,7 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: `${text.runName(run.nameId)}\n${sessionSize(run, 'km', text.format)}`,
+        name: `${text.runName(run.nameId)}\n${text.plan.session.size(run, 'km')}`,
       }),
     ).toBeTruthy();
   });

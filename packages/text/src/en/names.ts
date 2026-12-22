@@ -1,5 +1,13 @@
 import { MILE_M, distanceMetres, isAppleSource } from '@openrun/engine';
-import type { ActivityType, DistanceUnit, RunSource, Session } from '@openrun/engine';
+import type {
+  ActivityType,
+  DistanceUnit,
+  Effort,
+  PhaseName,
+  RunSource,
+  Session,
+  Step,
+} from '@openrun/engine';
 import type { Format } from '../format.js';
 import { DISTANCE_LABELS, DISTANCE_TITLES } from './distances.js';
 import { runName } from './runNames.js';
@@ -23,6 +31,30 @@ const TUNE_UPS = byMetres([
   [distanceMetres('half'), DISTANCE_LABELS.half],
   [distanceMetres('marathon'), DISTANCE_LABELS.marathon],
 ]);
+
+export const EFFORT_NAMES: Record<Effort, string> = {
+  1: 'Recovery',
+  2: 'Easy',
+  3: 'Steady',
+  4: 'Threshold',
+  5: 'Hard',
+};
+
+export const PHASE_NAMES: Record<PhaseName, string> = {
+  leadIn: 'Lead-in',
+  runWalk: 'Run/walk',
+  base: 'Base',
+  build: 'Build',
+  peak: 'Peak',
+  taper: 'Taper',
+  recovery: 'Recovery',
+};
+
+export const STEP_NAMES: Record<Step['kind'], string> = {
+  run: 'Run',
+  walk: 'Walk',
+  recover: 'Recover',
+};
 
 const ACTIVITY_NAMES: Record<ActivityType, string> = {
   walk: 'Walk',

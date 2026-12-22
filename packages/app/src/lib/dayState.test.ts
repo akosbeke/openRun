@@ -4,7 +4,6 @@ import type { IsoDate, Plan, RaceResult, RunSession, Session } from '@openrun/en
 import { describe, expect, it } from 'vitest';
 import { fixturePlans, withActivity, withTuneUp } from '../test/plans';
 import { addDays, planRange } from './dates';
-import { sessionSize } from './session';
 import {
   barHeight,
   barLook,
@@ -180,12 +179,12 @@ describe('dayTitle', () => {
 });
 
 describe('restLine', () => {
-  const rest = (s: Session, today: IsoDate) => restLine(addDays(s.date, 1), ctx(today));
+  const rest = (s: Session, today: IsoDate) => restLine(addDays(s.date, 1), ctx(today), text);
 
   it('says the hard day pays off after a done run of effort 4 or 5', () => {
     const p = logged(plan, hardRun, 'done');
     const day = addDays(hardRun.date, 1);
-    expect(restLine(day, ctx(day, { plan: p }))).toBe(
+    expect(restLine(day, ctx(day, { plan: p }), text)).toBe(
       'Yesterday was hard. Today is when it pays off.',
     );
   });
@@ -198,7 +197,7 @@ describe('restLine', () => {
 
   it('says it after a tune-up', () => {
     const day = addDays(tuneUp.date, 1);
-    expect(restLine(day, ctx(day, { plan: tuned }))).toBe(
+    expect(restLine(day, ctx(day, { plan: tuned }), text)).toBe(
       'Yesterday was hard. Today is when it pays off.',
     );
   });
@@ -206,37 +205,37 @@ describe('restLine', () => {
   it('says nothing planned after an easy run', () => {
     const p = logged(plan, run, 'done');
     const day = addDays(run.date, 1);
-    expect(restLine(day, ctx(day, { plan: p }))).toBe('Nothing planned today.');
+    expect(restLine(day, ctx(day, { plan: p }), text)).toBe('Nothing planned today.');
   });
 
   it('says nothing planned after a done easy run with strides', () => {
     const base = fixturePlans.baseOpenEnded;
     const strides = runOf(base, 'easy-strides');
     const day = addDays(strides.date, 1);
-    expect(restLine(day, ctx(day, { plan: logged(base, strides, 'done') }))).toBe(
+    expect(restLine(day, ctx(day, { plan: logged(base, strides, 'done') }), text)).toBe(
       'Nothing planned today.',
     );
   });
 
   it('says nothing planned after a missed hard run', () => {
     const day = addDays(hardRun.date, 1);
-    expect(restLine(day, ctx(day))).toBe('Nothing planned today.');
+    expect(restLine(day, ctx(day), text)).toBe('Nothing planned today.');
   });
 
   it('says nothing planned after nothing', () => {
-    expect(restLine('2020-01-02', ctx('2020-01-02'))).toBe('Nothing planned today.');
+    expect(restLine('2020-01-02', ctx('2020-01-02'), text)).toBe('Nothing planned today.');
   });
 
   it('says nothing planned for a past day, even after a hard one', () => {
     const p = logged(plan, hardRun, 'done');
     const day = addDays(hardRun.date, 1);
-    expect(restLine(day, ctx(addDays(day, 1), { plan: p }))).toBe('Nothing planned.');
+    expect(restLine(day, ctx(addDays(day, 1), { plan: p }), text)).toBe('Nothing planned.');
   });
 
   it('says nothing planned for a day after today', () => {
     const p = logged(plan, hardRun, 'done');
     const day = addDays(hardRun.date, 1);
-    expect(restLine(day, ctx(hardRun.date, { plan: p }))).toBe('Nothing planned.');
+    expect(restLine(day, ctx(hardRun.date, { plan: p }), text)).toBe('Nothing planned.');
   });
 });
 
@@ -245,7 +244,7 @@ describe('dayLabel', () => {
     const p = logged(plan, run, 'done');
     const label = dayLabel(run.date, [run], ctx(run.date, { plan: p }), 'km', text);
     expect(label).toBe(
-      `${text.format.date(run.date, 'full')}, ${text.runName(run.nameId)} ${sessionSize(run, 'km', text.format)}, done`,
+      `${text.format.date(run.date, 'full')}, ${text.runName(run.nameId)} ${text.plan.session.size(run, 'km')}, done`,
     );
   });
 
@@ -260,7 +259,7 @@ describe('dayLabel', () => {
       text,
     );
     expect(label).toBe(
-      `${text.format.date(run.date, 'full')}, ${text.runName(run.nameId)} ${sessionSize(run, 'km', text.format)}, done, Strength ${strength.minutes} min`,
+      `${text.format.date(run.date, 'full')}, ${text.runName(run.nameId)} ${text.plan.session.size(run, 'km')}, done, Strength ${strength.minutes} min`,
     );
   });
 

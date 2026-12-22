@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { Block, RunSession, Step } from '@openrun/engine';
-import { EFFORT_NAMES, stepGoalParts, stepName, stepSections, stepTarget } from '../lib/session';
+import { goesByEffort, stepGoalParts, stepName, stepSections, stepTarget } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -18,21 +18,20 @@ function StepRow({
   const unit = useUnit();
   const text = useText();
   const { effort } = step.target;
-  const target = stepTarget(step, mode, unit, text.format.unbroken);
+  const name = stepName(step, mode, text);
+  const target = stepTarget(step, mode, unit, text, text.format.unbroken);
   return (
     <div className="step">
       <span
         className="step-tick"
         style={{ height: 6 + effort * 4, background: `var(--effort-${effort})` }}
       >
-        {target !== EFFORT_NAMES[effort] && (
-          <span className="visually-hidden">{EFFORT_NAMES[effort]}</span>
-        )}
+        {!goesByEffort(step) && <span className="visually-hidden">{text.effortName[effort]}</span>}
       </span>
       <div className="step-name">
-        {heading === undefined ? stepName(step, mode) : <h2>{heading}</h2>}{' '}
+        {heading === undefined ? name : <h2>{heading}</h2>}{' '}
         <span className="step-goal">
-          {heading !== undefined && step.kind !== 'run' && `${stepName(step, mode)} `}
+          {heading !== undefined && step.kind !== 'run' && `${name} `}
           <Measure parts={stepGoalParts(step, session, unit, text)} />
         </span>
       </div>
@@ -42,6 +41,7 @@ function StepRow({
 }
 
 function StepBlock({ block, ...props }: StepProps & { block: Block }) {
+  const { times } = useText().plan.session;
   const timesId = useId();
   const steps = (
     <ul>
@@ -55,7 +55,7 @@ function StepBlock({ block, ...props }: StepProps & { block: Block }) {
   return block.repeat > 1 ? (
     <div className="step-block" role="group" aria-labelledby={timesId}>
       <p id={timesId} className="step-times">
-        {block.repeat} times
+        {times(block.repeat)}
       </p>
       {steps}
     </div>

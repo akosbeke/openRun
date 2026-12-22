@@ -803,11 +803,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       const next = loadedPlan?.next;
       return next
         ? { id: next.id, plan: next.plan, title: text.shared.planName(next.plan.request, unit) }
-        : 'No plan follows this one yet.';
+        : text.plan.next.missing;
     }
     const loaded = loadArchived(readStorage, id);
-    if (loaded.kind === 'missing') return 'This plan is not in Past plans.';
-    if (loaded.kind === 'unreadable') return "This plan couldn't be read.";
+    if (loaded.kind === 'missing') return text.plan.past.missing;
+    if (loaded.kind === 'unreadable') return text.plan.past.notRead;
     const { entry } = loaded;
     return {
       id: entry.id,
@@ -868,13 +868,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       ? [LOG_UNSAVED_NOTICE]
       : []),
     ...(saves && resultNotice ? [RESULT_UNARCHIVED_NOTICE] : []),
-    ...(linedDropped === undefined
-      ? []
-      : [
-          linedDropped.code === 'general'
-            ? "Your lined-up plan couldn't be restored."
-            : `Your lined-up plan couldn't be restored: ${text.problem(linedDropped, unit)}`,
-        ]),
+    ...(linedDropped === undefined ? [] : [text.plan.next.notRestored(linedDropped, unit)]),
     // A race result that misses Past plans has its own notice
     ...(saves && archiveFailed && !resultNotice ? [ARCHIVE_FAILED_NOTICE] : []),
     // Each once, as shown

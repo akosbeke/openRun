@@ -41,13 +41,11 @@ type Goal = { onPick: () => void; onDismiss: () => void };
 type AddRaceResult = { distanceM: number; date: IsoDate; onSave: (result: RaceResult) => void };
 type Recheck = { label: string; behind: number; onOpen: () => void };
 
-const GOAL_TITLE = 'Pick your next goal';
-
 function GoalCard({ onPick, onDismiss }: Goal) {
-  const { shared } = useText();
+  const { plan, shared } = useText();
   return (
-    <Notice label={GOAL_TITLE} text={GOAL_TITLE}>
-      <Button onClick={onPick}>Set up next plan</Button>
+    <Notice label={plan.today.pickGoal} text={plan.today.pickGoal}>
+      <Button onClick={onPick}>{plan.next.setUp}</Button>
       <Button kind="quiet" onClick={onDismiss}>
         {shared.notNow}
       </Button>
@@ -55,14 +53,13 @@ function GoalCard({ onPick, onDismiss }: Goal) {
   );
 }
 
-const RESULT_TITLE = 'Add your race result';
-
 function RaceResultCard({ distanceM, date, onSave }: AddRaceResult) {
+  const { addRaceResult } = useText().plan.today;
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Notice label={RESULT_TITLE}>
-        <Button onClick={() => setOpen(true)}>{RESULT_TITLE}</Button>
+      <Notice label={addRaceResult}>
+        <Button onClick={() => setOpen(true)}>{addRaceResult}</Button>
       </Notice>
       {open && (
         <RaceResultSheet
@@ -215,10 +212,8 @@ export const Today: FC<{
       {goal && <GoalCard {...goal} />}
       {raceResult && <RaceResultCard {...raceResult} />}
       {isOutside(date, ctx) ? (
-        <Notice
-          text={`Outside this plan (${text.format.date(start, 'long')} – ${text.format.date(end, 'long')}).`}
-        >
-          <Button onClick={() => goTo(start)}>Go to plan start</Button>
+        <Notice text={text.plan.today.outsidePlan(start, end)}>
+          <Button onClick={() => goTo(start)}>{text.plan.today.goToStart}</Button>
         </Notice>
       ) : (
         <>
@@ -230,7 +225,7 @@ export const Today: FC<{
               date >= today && (
                 <button type="button" className="add-activity" onClick={() => setAdding(true)}>
                   <Icon name="plus" size={20} />
-                  Add an activity
+                  {text.plan.today.addActivity}
                 </button>
               )
             }

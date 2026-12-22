@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import type { Plan, PlanDiff, Proposal, Session } from '@openrun/engine';
 import { weekOn } from '../lib/dates';
 import { tapHaptic } from '../lib/haptics';
-import { sessionBars, sessionRowText } from '../lib/session';
+import { sessionBars } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph } from './ActivityRow';
@@ -52,7 +52,6 @@ function Side({
   if (sessions.length === 0) {
     return <span className={`preview-side preview-${side} preview-name`}>Rest</span>;
   }
-  const texts = sessions.map((s) => sessionRowText(s, unit, text));
   return (
     <span className={`preview-side preview-${side}`}>
       {sessions.map((s) =>
@@ -62,8 +61,12 @@ function Side({
           <WorkoutShape key={s.id} bars={sessionBars(s, plan.profile)} size="micro" />
         ),
       )}
-      <span className="preview-name">{texts.map((t) => t.name).join(' + ')}</span>
-      <span className="preview-size">{texts.map((t) => t.size).join(' · ')}</span>
+      <span className="preview-name">
+        {sessions.map((s) => text.sessionName(s, unit)).join(' + ')}
+      </span>
+      <span className="preview-size">
+        {sessions.map((s) => text.plan.session.size(s, unit)).join(' · ')}
+      </span>
     </span>
   );
 }

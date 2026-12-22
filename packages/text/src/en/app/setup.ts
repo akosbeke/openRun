@@ -329,3 +329,5 @@ export function setupText(f: Format, plural: Plural, { nearDayTitle }: Shared) {
     },
   };
 }
+
+export type Setup = ReturnType<typeof setupText>;

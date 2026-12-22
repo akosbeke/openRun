@@ -1,7 +1,7 @@
 import type { IsoDate } from '@openrun/engine';
 import { isValidIsoDate } from './dates';
 import { SETUP_STEPS } from './setup/draft';
-import type { SetupStep } from './setup/draft';
+import type { SetupStep } from '@openrun/text';
 
 export type Route =
   | { name: 'today' }

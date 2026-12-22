@@ -1,10 +1,12 @@
 export { english, textFor } from './text.js';
 export type { Text } from './text.js';
 export type {
+  Amount,
   NamedDistance,
   NearDay,
   Place,
   ResultForm,
+  SessionState,
   SetupStep,
   StartChoice,
   StepGroup,

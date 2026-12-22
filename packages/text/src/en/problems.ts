@@ -302,3 +302,5 @@ export function problemText(f: Format) {
     }
   };
 }
+
+export type ProblemText = ReturnType<typeof problemText>;

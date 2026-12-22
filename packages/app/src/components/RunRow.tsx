@@ -22,7 +22,7 @@ export function RunRow({ run, date }: { run: RunSummary; date: IsoDate }) {
           <span className="past-run-date">
             {text.format.date(run.date, 'weekdayShort')}
             {isAppleSource(run.source.bundleId) ? '' : ` · ${run.source.app}`}
-            {climb === undefined ? '' : ` · ${climb} climb`}
+            {climb === undefined ? '' : ` · ${climb}`}
           </span>
         </span>
         <span className="past-run-stats">

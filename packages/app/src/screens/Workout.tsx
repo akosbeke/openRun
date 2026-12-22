@@ -25,7 +25,7 @@ import {
 } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
 import { HeatSheet } from '../components/HeatSheet';
-import { LINK_RUN, LinkSheet, runLinkRows } from '../components/LinkSheet';
+import { LinkSheet, runLinkRows } from '../components/LinkSheet';
 import type { RunLinkRequest } from '../components/LinkSheet';
 import { LogSheet, logStart } from '../components/LogSheet';
 import { MoveSheet, moveDays } from '../components/MoveSheet';
@@ -49,7 +49,6 @@ import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
 import { RACE_DISTANCES } from '../lib/distances';
 import type { PendingTreadmill } from '../lib/import/importState';
-import { formatLog } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { toHash } from '../lib/route';
@@ -61,10 +60,7 @@ import type { Text } from '@openrun/text';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 
-const MODES: { value: Mode; label: string }[] = [
-  { value: 'outdoor', label: 'Outdoor' },
-  { value: 'treadmill', label: 'Treadmill' },
-];
+const MODES: readonly Mode[] = ['outdoor', 'treadmill'];
 
 const TextPanel = ({ title, texts }: { title: string; texts: readonly string[] }) =>
   texts.length > 0 && (
@@ -84,7 +80,7 @@ function Why({ session, hero }: { session: Session; hero: SessionHero }) {
   const texts = [purposeText(session, unit, text), ...whyTexts(session, unit, text)]
     .filter((line) => line !== undefined)
     .filter((line) => line !== hero.sub);
-  return <TextPanel title="Why this session" texts={texts} />;
+  return <TextPanel title={text.plan.session.page.why} texts={texts} />;
 }
 
 // back: the plan's page
@@ -151,7 +147,7 @@ function Page({
   children,
   ...move
 }: PageProps & { session: Session; hero: SessionHero; children: ReactNode }) {
-  const { format } = useText();
+  const { format, plan: words } = useText();
   const { plan, date, today, until, propose, go } = move;
   const [sheet, setSheet] = useState<'session' | 'move' | 'shorten' | 'heat'>();
   const close = () => setSheet(undefined);
@@ -173,7 +169,11 @@ function Page({
             !readOnly &&
             movable &&
             canChange(movable, move) && (
-              <IconButton icon="more" label="More" onClick={() => setSheet('session')} />
+              <IconButton
+                icon="more"
+                label={words.session.page.more}
+                onClick={() => setSheet('session')}
+              />
             )
           }
         />
@@ -256,6 +256,8 @@ function RunPage({
 }: PageProps & Indoor & Link & Watch & { run: RunSession; onLog: OnLog }) {
   const unit = useUnit();
   const text = useText();
+  const words = text.plan.session;
+  const { page: labels } = words;
   const { plan, date, today, propose, readOnly, go } = page;
   const [open, setOpen] = useState<'log' | 'link' | 'result'>();
   const mode: Mode = indoor.includes(run.id) ? 'treadmill' : 'outdoor';
@@ -272,13 +274,13 @@ function RunPage({
     <Page {...page} session={run} hero={hero}>
       {!readOnly && (
         <Segmented
-          label="Where you run"
-          options={MODES}
+          label={labels.whereYouRun}
+          options={MODES.map((value) => ({ value, label: labels.where[value] }))}
           value={mode}
           onChange={(m) => setTreadmill(run.id, m === 'treadmill')}
         />
       )}
-      <Panel label="Steps">
+      <Panel label={labels.steps}>
         <StepList session={run} mode={mode} />
       </Panel>
       {!readOnly && !log && !pending && (
@@ -292,13 +294,13 @@ function RunPage({
           {log && (
             <Row
               icon={log.status === 'done' ? 'check' : 'activity'}
-              title={formatLog(log, text)}
+              title={words.log(log)}
               end={
                 !readOnly &&
                 // The engine takes no log before its day, only a link does
                 started && (
                   <Button kind="quiet" onClick={() => setOpen('log')}>
-                    Edit
+                    {labels.editLog}
                   </Button>
                 )
               }
@@ -307,22 +309,22 @@ function RunPage({
           {!log && !readOnly && started && (
             <Row
               icon={pending ? 'sliders' : 'activity'}
-              title={pending ? 'Add your treadmill speeds' : 'Log run'}
+              title={pending ? words.addSpeeds : words.logRun}
               onClick={() => setOpen('log')}
             />
           )}
           {linkable.length > 0 && (
-            <Row icon="plus" title={LINK_RUN} onClick={() => setOpen('link')} />
+            <Row icon="plus" title={words.linkRun} onClick={() => setOpen('link')} />
           )}
           {record && (
             <Row
               icon="activity"
-              title="View run"
+              title={labels.viewRun}
               href={toHash({ name: 'run', id: record.id }, date)}
             />
           )}
           {!readOnly && started && run.templateId === 'time-trial-5k' && (
-            <Row icon="flag" title="Add your result" onClick={() => setOpen('result')} />
+            <Row icon="flag" title={labels.addResult} onClick={() => setOpen('result')} />
           )}
         </Panel>
       )}
@@ -341,7 +343,7 @@ function RunPage({
       )}
       {open === 'link' && (
         <LinkSheet
-          title={LINK_RUN}
+          title={words.linkRun}
           plan={plan}
           rows={runLinkRows(run, linkable, unit, text)}
           onLink={(link) => {
@@ -375,20 +377,33 @@ type OnRaceResult = {
   raceResult?: RaceResult | undefined;
 };
 
-// The title can name a race by its distance alone, such as Marathon, so its length is a figure then
+// A race without a name of its own is titled by its distance: "15 km race", but "Marathon" for a
+// standard one. Any other race has its length under its name, in miles as "10K" for a standard one
+export const titleHasLength = (race: RaceSession | TuneUpSession, unit: DistanceUnit): boolean =>
+  race.kind === 'race' && race.name === undefined
+    ? !RESULT_DISTANCES_M.some((m) => Math.round(m) === Math.round(race.distanceM))
+    : unit === 'km' || !RESULT_DISTANCES_M.includes(race.distanceM);
+
+// The length is a figure when the title doesn't have it
 function withDistance(
   hero: SessionHero,
-  metres: number,
+  race: RaceSession | TuneUpSession,
   unit: DistanceUnit,
   text: Text,
 ): SessionHero {
-  if (hero.title.includes(text.format.distance(metres, unit))) return hero;
+  if (titleHasLength(race, unit)) return hero;
   const last = hero.figures.at(-1) ?? [];
   return {
     ...hero,
     figures: [
       ...hero.figures.slice(0, -1),
-      [...last, { label: 'Distance', value: text.format.distanceParts(metres, unit) }],
+      [
+        ...last,
+        {
+          label: text.plan.session.figure.distance,
+          value: text.format.distanceParts(race.distanceM, unit),
+        },
+      ],
     ],
   };
 }
@@ -403,10 +418,12 @@ function RacePage({
   OnRaceResult & { race: RaceSession | TuneUpSession; pendingIds: readonly string[] }) {
   const unit = useUnit();
   const text = useText();
+  const words = text.plan.session;
+  const { page: labels } = words;
   const { plan, today, propose, readOnly } = page;
   const [open, setOpen] = useState(false);
   const ctx = { plan, today, pendingIds, goalResult: raceResult };
-  const hero = withDistance(useSessionHero(race, ctx, undefined), race.distanceM, unit, text);
+  const hero = withDistance(useSessionHero(race, ctx, undefined), race, unit, text);
   const goalRace = race.kind === 'race';
   const asksResult =
     !readOnly &&
@@ -418,7 +435,7 @@ function RacePage({
     <Page {...page} session={race} hero={hero}>
       {goalRace && (
         <TextPanel
-          title="Fitness today"
+          title={words.figure.fitnessToday}
           texts={fitnessSourceLines(plan, today, unit, text, 'From')}
         />
       )}
@@ -428,15 +445,15 @@ function RacePage({
           {goalRace && raceResult ? (
             <Row
               icon="flag"
-              title={`Your result: ${text.format.raceTime(raceResult.timeS)}`}
+              title={labels.result(raceResult.timeS)}
               end={
                 <Button kind="quiet" onClick={() => setOpen(true)}>
-                  Edit result
+                  {labels.editResult}
                 </Button>
               }
             />
           ) : (
-            <Row icon="flag" title="Add your result" onClick={() => setOpen(true)} />
+            <Row icon="flag" title={labels.addResult} onClick={() => setOpen(true)} />
           )}
         </Panel>
       )}
@@ -481,7 +498,7 @@ function ActivityPage({
 }: PageProps & Activities & { session: ActivitySession }) {
   const { plan, today, readOnly, propose, go } = page;
   const hero = useSessionHero(session, { plan, today, pendingIds: [], activities }, undefined);
-  const { change } = useText();
+  const { change, plan: words } = useText();
   const unit = useUnit();
   return (
     <Page {...page} session={session} hero={hero}>
@@ -494,7 +511,7 @@ function ActivityPage({
               { kind: 'removeActivity', date: session.date, type: session.type },
               { unit, today },
             )}
-            sub="Runs moved for it stay where they are"
+            sub={words.session.page.removeActivityNote}
             onClick={() =>
               propose(
                 { op: 'removeActivity', args: { sessionId: session.id } },
@@ -527,7 +544,7 @@ export const Workout: FC<
   onTurnOn,
   ...page
 }) => {
-  const { shared } = useText();
+  const { plan: words, shared } = useText();
   const { plan, date, readOnly, notices } = page;
   const session = findSession(plan, id);
   switch (session?.kind) {
@@ -569,11 +586,7 @@ export const Workout: FC<
           {notices}
           <Notice
             text={
-              <h1>
-                {readOnly
-                  ? 'This session is not in this plan.'
-                  : 'This session is not in the current plan.'}
-              </h1>
+              <h1>{readOnly ? words.session.page.notInPastPlan : words.session.page.notInPlan}</h1>
             }
           >
             <BackLink

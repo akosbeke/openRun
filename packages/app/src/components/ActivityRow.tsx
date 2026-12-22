@@ -122,7 +122,7 @@ export function ActivityRow({
   const time = text.format.activityTime(durationS);
   const climb = climbText(ascentM, unit, text);
   const extra = [
-    climb === undefined ? undefined : `${climb} climb`,
+    climb,
     avgHr === undefined ? undefined : text.format.heartRate(Math.round(avgHr)),
   ].filter(Boolean);
   return (

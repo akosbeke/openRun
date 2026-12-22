@@ -8,11 +8,9 @@ import type {
   Session,
 } from '@openrun/engine';
 import { addDays, nearDay, planRange, sessionsOn } from './dates';
-import type { Text } from '@openrun/text';
-import { dayEffort, sessionRowText } from './session';
-
-export type SessionState =
-  'done' | 'skipped' | 'waiting' | 'missed' | 'past' | 'today' | 'upcoming';
+import type { SessionState, Text } from '@openrun/text';
+import { sized } from './format';
+import { dayEffort } from './session';
 
 // end: the plan's last day, when the plan that follows takes over within its last week;
 // activities: the stored ones, which make a planned activity done
@@ -24,27 +22,6 @@ export interface DayContext {
   goalResult?: RaceResult | undefined;
   activities?: readonly ActivityRecord[] | undefined;
 }
-
-export const STATE_WORDS: Record<SessionState, string | undefined> = {
-  done: 'done',
-  skipped: 'skipped',
-  waiting: 'recorded',
-  missed: 'missed',
-  past: undefined,
-  today: 'planned',
-  upcoming: 'planned',
-};
-
-// A word as a line of its own
-export const STATE_TITLES: Record<SessionState, string | undefined> = {
-  done: 'Done',
-  skipped: 'Skipped',
-  waiting: 'Recorded',
-  missed: 'Missed',
-  past: undefined,
-  today: 'Planned',
-  upcoming: 'Planned',
-};
 
 const MIN_SCALE_S = 3600;
 const MAX_BAR = 56;
@@ -120,25 +97,29 @@ export function dayLabel(
   ctx: DayContext,
   unit: DistanceUnit,
   text: Text,
+  logged: readonly ActivityRecord[] = [],
 ): string {
-  const parts =
-    sessions.length === 0
-      ? [isOutside(date, ctx) ? 'outside this plan' : 'rest']
-      : sessions.map((s) => {
-          const { name, size } = sessionRowText(s, unit, text);
-          const word = STATE_WORDS[sessionState(s, ctx)];
-          return [`${name} ${size}`, word].filter(Boolean).join(', ');
-        });
-  return [text.format.date(date, 'full'), ...parts].join(', ');
+  const day =
+    sessions.length > 0
+      ? sessions.map((session) => ({ session, state: sessionState(session, ctx) }))
+      : isOutside(date, ctx)
+        ? 'outsidePlan'
+        : 'rest';
+  return text.plan.session.dayLabel(
+    date,
+    day,
+    logged.map((a) => sized(a, unit)),
+    unit,
+  );
 }
 
-export function restLine(date: IsoDate, ctx: DayContext): string {
-  if (date !== ctx.today) return 'Nothing planned.';
+export function restLine(date: IsoDate, ctx: DayContext, { plan: { rest } }: Text): string {
+  if (date !== ctx.today) return rest.otherDay;
   const hard = sessionsOn(ctx.plan, addDays(date, -1)).some(
     (s) =>
       s.kind === 'race' ||
       s.kind === 'tuneUp' ||
       (s.kind === 'run' && dayEffort(s, ctx.plan.profile) >= 4 && sessionState(s, ctx) === 'done'),
   );
-  return hard ? 'Yesterday was hard. Today is when it pays off.' : 'Nothing planned today.';
+  return hard ? rest.afterHardDay : rest.today;
 }

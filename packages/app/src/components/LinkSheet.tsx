@@ -22,9 +22,6 @@ export type LinkRow = {
   value: string;
 };
 
-// The title of the row that opens the sheet and of the sheet itself, from the session's side
-export const LINK_RUN = 'Link a run';
-
 // Apple's own app is left out, as in the runs list
 export const runDetails = ({ movingS, source }: RunSummary, text: Text): string =>
   `${text.format.raceTime(movingS)}${isAppleSource(source.bundleId) ? '' : ` · ${source.app}`}`;

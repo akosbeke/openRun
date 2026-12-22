@@ -9,16 +9,16 @@ import type {
   Session,
   SessionLog,
 } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import { sessionsOn } from '../lib/dates';
 import { mainSession, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { toHash } from '../lib/route';
-import { noteTitle, sessionRowText } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
-import { LINK_RUN, LinkSheet, runDetails, runLinkRows } from './LinkSheet';
+import { LinkSheet, runDetails, runLinkRows } from './LinkSheet';
 import type { OnLink } from './LinkSheet';
 import { LogSheet, logStart } from './LogSheet';
 import { WatchStatus } from './WatchStatus';
@@ -27,17 +27,21 @@ import { Panel } from './ui/Panel';
 import { Row } from './ui/Row';
 
 // What the log of a run still asks for
-function logRow(run: RunSession, ctx: DayContext): { icon: IconName; title: string } | undefined {
+function logRow(
+  run: RunSession,
+  ctx: DayContext,
+  { plan: { session: words } }: Text,
+): { icon: IconName; title: string } | undefined {
   switch (sessionState(run, ctx)) {
     case 'today':
     case 'missed':
-      return { icon: 'activity', title: 'Log run' };
+      return { icon: 'activity', title: words.logRun };
     case 'waiting':
-      return { icon: 'sliders', title: 'Add your treadmill speeds' };
+      return { icon: 'sliders', title: words.addSpeeds };
     case 'done':
       // Linking can log a run before its day, and the engine takes no edit of that log until then
       return ctx.today >= run.date && logFor(ctx.plan, run.id)?.effort === undefined
-        ? { icon: 'feel', title: 'How did it feel?' }
+        ? { icon: 'feel', title: words.howDidItFeel }
         : undefined;
     default:
       return undefined;
@@ -53,13 +57,12 @@ function SessionRow({
   date: IsoDate;
   unit: DistanceUnit;
 }) {
-  const text = useText();
-  const { name, size, note } = sessionRowText(session, unit, text, { unbroken: true });
-  const sub = noteTitle(session, note);
+  const words = useText().plan.session;
+  const sub = words.note(session);
   return (
     <Row
       icon={session.kind === 'strength' ? 'strength' : 'activity'}
-      title={`${name}, ${size}`}
+      title={words.nameAndSize(session, unit, { unbroken: true })}
       {...(sub !== undefined && { sub })}
       href={toHash({ name: 'workout', id: session.id }, date)}
     />
@@ -104,7 +107,7 @@ export function DayRows({
   const sessions = sessionsOn(ctx.plan, date);
   const main = mainSession(sessions);
   const run = main?.kind === 'run' ? main : undefined;
-  const log = run && logRow(run, ctx);
+  const log = run && logRow(run, ctx, text);
   const waiting = run !== undefined && sessionState(run, ctx) === 'waiting';
   // A run of another day would move the session, so only the workout page offers it
   const linkable =
@@ -119,10 +122,10 @@ export function DayRows({
         {first && (
           <Row
             icon="plus"
-            title={LINK_RUN}
+            title={text.plan.session.linkRun}
             sub={
               linkable.length > 1
-                ? `${linkable.length} runs on this day`
+                ? text.plan.session.runsOnDay(linkable.length)
                 : `${text.format.runDistance(first.distanceM, unit)} · ${runDetails(first, text)}`
             }
             onClick={() => setOpen('link')}
@@ -153,7 +156,7 @@ export function DayRows({
       )}
       {run && open === 'link' && (
         <LinkSheet
-          title={LINK_RUN}
+          title={text.plan.session.linkRun}
           plan={plan}
           rows={runLinkRows(run, linkable, unit, text)}
           onLink={onLink}

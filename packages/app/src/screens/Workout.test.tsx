@@ -13,11 +13,13 @@ import type {
   IsoDate,
   Plan,
   Proposal,
+  RaceSession,
   RunRecord,
   RunSession,
   RunSummary,
   Session,
   SessionLog,
+  TuneUpSession,
 } from '@openrun/engine';
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
@@ -28,7 +30,7 @@ import { FIXTURES } from '../lib/planSource';
 import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
 import type { Propose } from '../lib/planStore';
-import { purposeText, sessionSize, strengthItemText } from '../lib/session';
+import { purposeText } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { proposing } from '../test/propose';
@@ -39,7 +41,7 @@ import {
   withTreadmillLogs,
   withTuneUp,
 } from '../test/plans';
-import { Workout } from './Workout';
+import { Workout, titleHasLength } from './Workout';
 
 const text = textFor('en');
 const explain = text.reason;
@@ -276,7 +278,7 @@ describe('Workout', () => {
     if (!s || s.kind !== 'strength') throw new Error('expected a strength session');
     show(s.id);
     for (const item of strengthChecklist(benchmark, s.id)) {
-      expect(screen.getByText(strengthItemText(item, text))).toBeTruthy();
+      expect(screen.getByText(text.plan.session.strengthItem(item))).toBeTruthy();
     }
     expect(screen.getByText('Warm up: 5 min easy cardio and leg swings.')).toBeTruthy();
     expect(within(hero()).getByText(`${s.minutes} min, ${s.intensity}`)).toBeTruthy();
@@ -1249,7 +1251,7 @@ describe('Workout hero', () => {
   const CRUISE = '2026-11-26-run-1';
   const cruise = sessions.find((s): s is RunSession => s.id === CRUISE);
   if (!cruise) throw new Error('expected the cruise session');
-  const name = `${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km', text.format)}`;
+  const name = `${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`;
   const open = (over: Partial<ComponentProps<typeof Workout>> = {}) =>
     render(
       <Workout
@@ -1479,5 +1481,35 @@ describe('Workout for a planned activity', () => {
     } as const;
     page({ today: DAY, activities: [logged] });
     expect(kicker()).toBe('Planned activity · done');
+  });
+});
+
+describe('titleHasLength', () => {
+  const race: RaceSession = {
+    kind: 'race',
+    id: 'r',
+    date: '2027-01-24',
+    distanceM: 10_000,
+    targetTimeS: 2980,
+    effort: 5,
+    why: [],
+  };
+  const tuneUp: TuneUpSession = { ...race, kind: 'tuneUp', goal: false };
+
+  it.each<[string, RaceSession | TuneUpSession, km: boolean, mi: boolean]>([
+    ['10K race', race, false, false],
+    ['Half marathon, typed to the metre', { ...race, distanceM: 21_098 }, false, false],
+    ['15 km race', { ...race, distanceM: 15_000 }, true, true],
+    ['City run', { ...race, name: 'City run' }, true, false],
+    ['City run of 15 km', { ...race, name: 'City run', distanceM: 15_000 }, true, true],
+    ['tune-up 10K', tuneUp, true, false],
+    ['tune-up of 15 km', { ...tuneUp, distanceM: 15_000 }, true, true],
+  ])('%s', (_name, session, km, mi) => {
+    expect([titleHasLength(session, 'km'), titleHasLength(session, 'mi')]).toEqual([km, mi]);
+    for (const unit of ['km', 'mi'] as const) {
+      const title = text.plan.session.title(session, unit);
+      const length = text.format.distance(session.distanceM, unit);
+      expect(title.includes(length)).toBe(titleHasLength(session, unit));
+    }
   });
 });

@@ -8,12 +8,9 @@ import {
   mainPaceParts,
   purposeText,
   sessionBars,
-  sessionRowText,
   stepName,
   stepSections,
   stepTarget,
-  strengthItemText,
-  tuneUpTarget,
   whyTexts,
 } from './session';
 import type { Mode } from './session';
@@ -38,32 +35,39 @@ const profileOf = (id: keyof typeof fixturePlans) => fixturePlans[id].profile;
 const mainPaceText = (s: RunSession, profile: Profile, mode: Mode, unit: DistanceUnit) =>
   wordsOf(mainPaceParts(s, profile, mode, unit, text));
 
-describe('strengthItemText', () => {
+const rowText = (s: Session, unit: DistanceUnit) => ({
+  name: text.sessionName(s, unit),
+  size: text.plan.session.size(s, unit),
+  note: text.plan.session.note(s),
+});
+
+describe('strengthItem', () => {
+  const { strengthItem } = text.plan.session;
   const base = { exerciseId: 'back-squat', sets: 4 } as const;
 
   it('writes sets and reps', () => {
-    expect(strengthItemText({ ...base, reps: 5 }, text)).toBe('Back squat 4 × 5');
+    expect(strengthItem({ ...base, reps: 5 })).toBe('Back squat 4 × 5');
   });
 
   it('writes sets and seconds', () => {
-    expect(strengthItemText({ ...base, exerciseId: 'plank', sets: 3, seconds: 40 }, text)).toBe(
+    expect(strengthItem({ ...base, exerciseId: 'plank', sets: 3, seconds: 40 })).toBe(
       'Plank 3 × 40 s',
     );
   });
 
   it('adds each side for one-sided work', () => {
-    expect(
-      strengthItemText({ ...base, exerciseId: 'split-squat', reps: 8, perSide: true }, text),
-    ).toBe('Split squat 4 × 8 each side');
+    expect(strengthItem({ ...base, exerciseId: 'split-squat', reps: 8, perSide: true })).toBe(
+      'Split squat 4 × 8 each side',
+    );
   });
 });
 
-describe('sessionRowText for strength', () => {
+describe('the row of a strength session', () => {
   it('shows the session length with body area and intensity as the note', () => {
     const s = sessionsOf('benchmark').find((x) => x.kind === 'strength');
     if (!s || s.kind !== 'strength') throw new Error('no strength session');
-    const words = { lower: 'lower body', upper: 'upper body', full: 'full body', core: 'core' };
-    expect(sessionRowText(s, 'km', text)).toEqual({
+    const words = { lower: 'Lower body', upper: 'Upper body', full: 'Full body', core: 'Core' };
+    expect(rowText(s, 'km')).toEqual({
       name: 'Strength',
       size: `${s.minutes} min`,
       note: `${words[s.type]}, ${s.intensity}`,
@@ -306,32 +310,30 @@ const step = (target: Step['target'], kind: Step['kind'] = 'run'): Step => ({
 describe('stepTarget', () => {
   it('shows pace outdoors and speed on a treadmill', () => {
     const s = step({ pace: { fast: 300, slow: 310 }, effort: 4 });
-    expect(stepTarget(s, 'outdoor', 'km', text.format)).toBe('5:00–5:10 /km');
-    expect(stepTarget(s, 'treadmill', 'km', text.format)).toBe('11.6–12.0 km/h');
+    expect(stepTarget(s, 'outdoor', 'km', text)).toBe('5:00–5:10 /km');
+    expect(stepTarget(s, 'treadmill', 'km', text)).toBe('11.6–12.0 km/h');
   });
 
   it('shows a ceiling as no faster than outdoors and up to on a treadmill', () => {
     const s = step({ paceCeiling: 370, effort: 2 });
-    expect(stepTarget(s, 'outdoor', 'km', text.format)).toBe('no faster than 6:10 /km');
-    expect(stepTarget(s, 'treadmill', 'km', text.format)).toBe('up to 9.7 km/h');
+    expect(stepTarget(s, 'outdoor', 'km', text)).toBe('no faster than 6:10 /km');
+    expect(stepTarget(s, 'treadmill', 'km', text)).toBe('up to 9.7 km/h');
   });
 
   it('falls back to heart rate zone, then effort name', () => {
-    expect(stepTarget(step({ hrZone: 2, effort: 2 }), 'outdoor', 'km', text.format)).toBe(
-      'HR zone 2',
-    );
-    expect(stepTarget(step({ effort: 2 }), 'outdoor', 'km', text.format)).toBe('Easy');
-    expect(stepTarget(step({ effort: 5 }), 'treadmill', 'km', text.format)).toBe('Hard');
+    expect(stepTarget(step({ hrZone: 2, effort: 2 }), 'outdoor', 'km', text)).toBe('HR zone 2');
+    expect(stepTarget(step({ effort: 2 }), 'outdoor', 'km', text)).toBe('Easy');
+    expect(stepTarget(step({ effort: 5 }), 'treadmill', 'km', text)).toBe('Hard');
   });
 });
 
 describe('stepName', () => {
   it('turns a recovery into a walk on a treadmill', () => {
     const r = step({ effort: 1 }, 'recover');
-    expect(stepName(r, 'treadmill')).toBe('Walk');
-    expect(stepName(r, 'outdoor')).toBe('Recover');
-    expect(stepName(step({ effort: 2 }), 'outdoor')).toBe('Run');
-    expect(stepName(step({ effort: 2 }, 'walk'), 'outdoor')).toBe('Walk');
+    expect(stepName(r, 'treadmill', text)).toBe('Walk');
+    expect(stepName(r, 'outdoor', text)).toBe('Recover');
+    expect(stepName(step({ effort: 2 }), 'outdoor', text)).toBe('Run');
+    expect(stepName(step({ effort: 2 }, 'walk'), 'outdoor', text)).toBe('Walk');
   });
 });
 
@@ -346,7 +348,7 @@ describe('tune-up text', () => {
   if (tuneUp?.kind !== 'tuneUp') throw new Error('expected a tune-up');
 
   it('a row names the tune-up with its distance and predicted time', () => {
-    expect(sessionRowText(tuneUp, 'km', text)).toEqual({
+    expect(rowText(tuneUp, 'km')).toEqual({
       name: 'Parkrun',
       size: '5 km',
       note: `Tune-up · Predicted ${text.format.raceTime(tuneUp.targetTimeS)}`,
@@ -354,14 +356,15 @@ describe('tune-up text', () => {
   });
 
   it('a goal time reads Goal, not Predicted', () => {
-    expect(tuneUpTarget({ ...tuneUp, goal: true, targetTimeS: 1350 }, text)).toBe('Goal 22:30');
+    const target = text.plan.session.tuneUpTarget({ ...tuneUp, goal: true, targetTimeS: 1350 });
+    expect(wordsOf(target)).toBe('Goal 22:30');
   });
 });
 
 describe('in miles', () => {
   it('sizes a run and names its paces and speeds in miles', () => {
     const s = findRun('benchmark', 'long-easy');
-    expect(sessionRowText(s, 'mi', text).size).toMatch(/^\d+(\.\d)? mi$/);
+    expect(rowText(s, 'mi').size).toMatch(/^\d+(\.\d)? mi$/);
     expect(mainPaceText(s, profileOf('benchmark'), 'outdoor', 'mi')).toMatch(
       /^no faster than \d+:\d\d \/mi$/,
     );
@@ -372,14 +375,14 @@ describe('in miles', () => {
 
   it('shows step targets per mile and in mph', () => {
     const s = step({ pace: { fast: 300, slow: 310 }, effort: 4 });
-    expect(stepTarget(s, 'outdoor', 'mi', text.format)).toBe('8:03–8:19 /mi');
-    expect(stepTarget(s, 'treadmill', 'mi', text.format)).toBe('7.2–7.5 mph');
+    expect(stepTarget(s, 'outdoor', 'mi', text)).toBe('8:03–8:19 /mi');
+    expect(stepTarget(s, 'treadmill', 'mi', text)).toBe('7.2–7.5 mph');
   });
 
   it('names a race by its distance in its row and plan name', () => {
     const race = sessionsOf('benchmark').find((x) => x.kind === 'race');
     if (!race) throw new Error('no race session');
-    expect(sessionRowText(race, 'mi', text).size).toBe('10K');
+    expect(rowText(race, 'mi').size).toBe('10K');
     expect(text.shared.planName(fixturePlans.benchmark.request, 'mi')).toBe('10K race');
     expect(text.shared.planName(fixturePlans.benchmark.request, 'km')).toBe('10 km race');
   });
@@ -429,6 +432,6 @@ describe('sessionName of the goal race', () => {
     });
     const race = raceSession(plan);
     if (!race) throw new Error('expected a race');
-    expect(sessionRowText(race, 'mi', text).name).toBe('9.3 mi race');
+    expect(rowText(race, 'mi').name).toBe('9.3 mi race');
   });
 });

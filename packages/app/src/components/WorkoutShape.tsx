@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { EFFORT_NAMES } from '../lib/session';
+import { useText } from '../lib/text';
 import type { Effort, ShapeBar } from '@openrun/engine';
 
 const HEIGHTS = { micro: 12, row: 20, panel: 80, hero: 88 } as const;
@@ -9,10 +9,7 @@ const STRENGTH_WIDTH = 120;
 const ROW_BLOCKS_APART = 8;
 const FILL_OPACITY: Record<Effort, number> = { 1: 0.48, 2: 0.61, 3: 0.74, 4: 0.87, 5: 1 };
 
-function label(bars: readonly ShapeBar[]): string {
-  const names = [...new Set(bars.map((b) => EFFORT_NAMES[b.effort].toLowerCase()))];
-  return `Effort shape: ${names.join(', ')}`;
-}
+const effortsOf = (bars: readonly ShapeBar[]): Effort[] => [...new Set(bars.map((b) => b.effort))];
 
 export function WorkoutShape({
   bars,
@@ -24,6 +21,7 @@ export function WorkoutShape({
   // onFill: dark bars for a panel that is filled with the effort colour already
   tone?: 'effort' | 'onFill';
 }) {
+  const { effortShape, strengthShape } = useText().plan.session;
   const patternId = useId();
   const height = HEIGHTS[size];
   const common = {
@@ -37,7 +35,7 @@ export function WorkoutShape({
 
   if (bars === 'strength') {
     return (
-      <svg {...common} aria-label="Strength session">
+      <svg {...common} aria-label={strengthShape}>
         <defs>
           <pattern
             id={patternId}
@@ -78,7 +76,7 @@ export function WorkoutShape({
         className={size === 'row' ? 'block-shape block-shape-row' : 'block-shape'}
         style={size === 'row' && bars.length > ROW_BLOCKS_APART ? { gap: 0 } : undefined}
         role="img"
-        aria-label={label(bars)}
+        aria-label={effortShape(effortsOf(bars))}
       >
         {bars.map((b, i) => {
           const effort = b.rest ? 1 : b.effort;
@@ -102,7 +100,7 @@ export function WorkoutShape({
   const total = bars.reduce((sum, b) => sum + b.weight, 0);
   let x = 0;
   return (
-    <svg {...common} aria-label={label(bars)}>
+    <svg {...common} aria-label={effortShape(effortsOf(bars))}>
       {bars.map((b, i) => {
         const width = (b.weight / total) * WIDTH;
         const barHeight = (height * (b.rest ? 1 : b.effort)) / 5;

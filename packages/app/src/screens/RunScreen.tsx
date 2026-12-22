@@ -40,7 +40,6 @@ import { findSession } from '../lib/dates';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
-import { sessionSize } from '../lib/session';
 import { useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -265,7 +264,7 @@ function LinkRun({
             run,
             title: text.runName(session.nameId),
             sub: text.format.date(session.date, 'weekdayShort'),
-            value: sessionSize(session, unit, text.format),
+            value: text.plan.session.size(session, unit),
           }))}
           onLink={onLink}
           onClose={() => setOpen(false)}

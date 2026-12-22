@@ -3,7 +3,7 @@ import { parseHash } from './route';
 import { followSheets, isSheetOpen } from './sheets';
 import type { Route } from './route';
 import type { Place as NamedPlace } from '@openrun/text';
-import type { SetupStep } from './setup/draft';
+import type { SetupStep } from '@openrun/text';
 
 export type NavKind = 'push' | 'pop' | 'tab' | 'replace';
 

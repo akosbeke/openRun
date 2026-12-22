@@ -1,10 +1,19 @@
 import { dataText } from './en/app/data.js';
+import { planText } from './en/app/plan.js';
 import { setupText } from './en/app/setup.js';
 import { sharedText } from './en/app/shared.js';
 import { changeText } from './en/changes.js';
 import { exercise } from './en/exercises.js';
 import { englishFormat } from './en/format.js';
-import { activityName, activityNoun, distanceNames, sourceName } from './en/names.js';
+import {
+  EFFORT_NAMES,
+  PHASE_NAMES,
+  STEP_NAMES,
+  activityName,
+  activityNoun,
+  distanceNames,
+  sourceName,
+} from './en/names.js';
 import { problemText } from './en/problems.js';
 import { reasonTexts } from './en/reasons.js';
 import { runName } from './en/runNames.js';
@@ -19,6 +28,8 @@ export function english(region?: string) {
   // Not the region's: the US would add a comma before "and"
   const list = listIn('en-GB');
   const shared = sharedText(format, plural);
+  const problem = problemText(format);
+  const setup = setupText(format, plural, shared);
   return {
     ...distanceNames(format),
     ...reasonTexts(format, plural, list),
@@ -26,13 +37,17 @@ export function english(region?: string) {
     activityNoun,
     change: changeText(format),
     data: dataText(shared),
+    effortName: EFFORT_NAMES,
     exercise,
     format,
-    problem: problemText(format),
+    phaseName: PHASE_NAMES,
+    plan: planText(format, plural, shared, problem, setup),
+    problem,
     runName,
-    setup: setupText(format, plural, shared),
+    setup,
     shared,
     sourceName,
+    stepName: STEP_NAMES,
     watchStep: watchStep(format),
   };
 }

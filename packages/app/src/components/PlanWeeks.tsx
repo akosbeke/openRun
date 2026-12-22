@@ -12,29 +12,14 @@ import type {
   StrengthSession,
   Week,
 } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import type { SessionState, Text } from '@openrun/text';
 import { addDays, weekEnd } from '../lib/dates';
-import {
-  STATE_TITLES,
-  STATE_WORDS,
-  dayLabel,
-  mainSession,
-  sessionSeconds,
-  sessionState,
-} from '../lib/dayState';
-import type { DayContext, SessionState } from '../lib/dayState';
-import { activitySize } from '../lib/format';
+import { dayLabel, mainSession, sessionSeconds, sessionState } from '../lib/dayState';
+import type { DayContext } from '../lib/dayState';
+import { activitySize, sized } from '../lib/format';
 import { keepHere, keptHere } from '../lib/navigation';
 import { toHash } from '../lib/route';
-import {
-  PHASE_NAMES,
-  activityNote,
-  dayEffort,
-  forActivityNote,
-  noteTitle,
-  sessionBars,
-  sessionRowText,
-} from '../lib/session';
+import { changedForActivity, dayEffort, sessionBars } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph } from './ActivityRow';
@@ -43,16 +28,15 @@ import { fillProps } from './ui/EffortPanel';
 import { Icon } from './ui/Icon';
 import { Panel } from './ui/Panel';
 
-const ADJUSTMENT_NOTES = {
-  shortened: 'Shortened',
-  away: 'Away',
-  easing: 'Easing off',
-  tuneUp: 'Tune-up race',
-  return: 'Building back',
-};
-
-// The states a row says in words
-const SAID: readonly SessionState[] = ['skipped', 'missed', 'waiting'];
+// What a row says under the name of its session
+function rowNote(session: Session, state: SessionState, plan: Plan, text: Text) {
+  const words = text.plan.session;
+  if (state === 'skipped' || state === 'missed' || state === 'waiting') return words.state[state];
+  if (session.kind === 'activity') return words.activityNote(state, session.effort);
+  if (session.kind !== 'run') return words.note(session);
+  const changed = changedForActivity(session, plan);
+  return changed && words.forActivity(changed);
+}
 
 const OPEN = 'earlierWeeks';
 
@@ -76,33 +60,29 @@ function weekVolume(week: Week, ctx: DayContext, unit: DistanceUnit, text: Text)
   const covered = coveredSessions(week, ctx);
   const { plannedDistanceM, plannedDurationS } = week;
   if (plannedDistanceM === undefined) {
-    const total = text.format.duration(plannedDurationS);
     const doneS = covered.reduce((sum, s) => sum + sessionSeconds(s), 0);
-    return doneS > 0 ? `${text.format.duration(doneS)} of ${total}` : total;
+    return doneS > 0
+      ? text.plan.week.timeDone(doneS, plannedDurationS)
+      : text.format.duration(plannedDurationS);
   }
-  const total = text.format.distance(plannedDistanceM, unit);
   const doneM = covered.reduce(
     (sum, s) => sum + (s.kind === 'run' ? (s.estimatedDistanceM ?? 0) : s.distanceM),
     0,
   );
-  return doneM > 0 ? `${text.format.distanceNumber(doneM, unit)} of ${total}` : total;
+  return doneM > 0
+    ? text.plan.week.distanceDone(doneM, plannedDistanceM, unit)
+    : text.format.distance(plannedDistanceM, unit);
 }
 
-// The activities of a day, as quiet lines and as words for its label
-function useActivityLines(activities: readonly ActivityRecord[]) {
+// The activities of a day, as quiet lines
+function ActivityLines({ activities }: { activities: readonly ActivityRecord[] }) {
   const unit = useUnit();
   const text = useText();
-  const parts = activities.map((a) => ({
-    id: a.id,
-    name: text.activityName(a.type),
-    size: activitySize(a, unit, text),
-  }));
-  return {
-    label: parts.map(({ name, size }) => `${name} ${size}`),
-    lines: parts.map(({ id, name, size }) => (
-      <span key={id} className="plan-day-note">{`${name} · ${size}`}</span>
-    )),
-  };
+  return activities.map((a) => (
+    <span key={a.id} className="plan-day-note">
+      {`${text.activityName(a.type)} · ${activitySize(a, unit, text)}`}
+    </span>
+  ));
 }
 
 function SessionDay({
@@ -123,33 +103,19 @@ function SessionDay({
   const unit = useUnit();
   const text = useText();
   const { profile } = ctx.plan;
-  const row = sessionRowText(session, unit, text);
-  const { name, size } = row;
   const state = sessionState(session, ctx);
   const done = state === 'done';
-  const word = STATE_WORDS[state];
-  const note =
-    session.kind === 'activity'
-      ? activityNote(session, state)
-      : (row.note ??
-        (session.kind === 'run' ? forActivityNote(session, ctx.plan, text) : undefined));
-  const said = SAID.includes(state) ? STATE_TITLES[state] : noteTitle(session, note);
+  const said = rowNote(session, state, ctx.plan, text);
   // As on Today, strength, an activity and a skipped run have no colour
   const colourless = session.kind === 'strength' || session.kind === 'activity';
   const effort = colourless || state === 'skipped' ? undefined : dayEffort(session, profile);
   const look = now ? fillProps('plan-day plan-day-today', effort) : { className: 'plan-day' };
-  const logged = useActivityLines(activities);
-  // An activity's note says its state already
-  const label = [
-    text.format.date(session.date, 'full'),
-    name,
-    note,
-    size,
-    session.kind === 'activity' ? undefined : word,
-    ...logged.label,
-  ]
-    .filter(Boolean)
-    .join(', ');
+  const label = text.plan.session.rowLabel(
+    { session, state },
+    session.kind === 'run' ? changedForActivity(session, ctx.plan) : undefined,
+    activities.map((a) => sized(a, unit)),
+    unit,
+  );
   return (
     <a {...look} href={href} aria-label={label} aria-current={now ? 'date' : undefined}>
       <span className="plan-day-weekday">{weekday}</span>
@@ -165,11 +131,11 @@ function SessionDay({
         />
       )}
       <span className="plan-day-text">
-        <span className="plan-day-name">{name}</span>
+        <span className="plan-day-name">{text.sessionName(session, unit)}</span>
         {said !== undefined && <span className="plan-day-note">{said}</span>}
-        {logged.lines}
+        <ActivityLines activities={activities} />
       </span>
-      <span className="plan-day-size">{size}</span>
+      <span className="plan-day-size">{text.plan.session.size(session, unit)}</span>
       <span className={done ? 'plan-day-mark plan-day-done' : 'plan-day-mark'}>
         <Icon name={done ? 'check' : 'chevron'} size={18} />
       </span>
@@ -193,13 +159,12 @@ function RestDay({
 }) {
   const unit = useUnit();
   const text = useText();
-  const logged = useActivityLines(activities);
   const content = (
     <>
       <span className="plan-day-weekday">{text.format.date(day, 'weekday')}</span>{' '}
       <span className="plan-day-rest">
-        Rest
-        {logged.lines}
+        {text.plan.rest.title}
+        <ActivityLines activities={activities} />
       </span>
     </>
   );
@@ -208,7 +173,7 @@ function RestDay({
     <a
       className={now ? 'plan-day plan-day-today' : 'plan-day'}
       href={toHash({ name: 'today' }, day)}
-      aria-label={[dayLabel(day, [], ctx, unit, text), ...logged.label].join(', ')}
+      aria-label={dayLabel(day, [], ctx, unit, text, activities)}
       aria-current={now ? 'date' : undefined}
     >
       {content}
@@ -239,24 +204,25 @@ function WeekPanel({
 }) {
   const unit = useUnit();
   const text = useText();
+  const words = text.plan.week;
   const { index, startDate, phase, isCutback, adjustment } = week;
   const sub = [
     text.format.dateRange(startDate, last),
-    PHASE_NAMES[phase],
-    isCutback && 'Cutback week',
-    adjustment && ADJUSTMENT_NOTES[adjustment],
+    text.phaseName[phase],
+    isCutback && words.cutback,
+    adjustment && words.adjustment[adjustment],
   ];
   const days = Array.from({ length: 7 }, (_, i) => addDays(startDate, i)).filter((d) => d <= last);
   return (
     <Panel>
       <div className="plan-week-head">
         <h2 id={`week-${index}`} className="plan-week-title">
-          Week {index}
+          {words.title(index)}
         </h2>
         <span className="plan-week-volume">{weekVolume(week, ctx, unit, text)}</span>
       </div>
       <p className="plan-week-sub">{sub.filter(Boolean).join(' · ')}</p>
-      <ul className="plan-week-days" aria-label={`Week ${index} days`}>
+      <ul className="plan-week-days" aria-label={words.days(index)}>
         {days.map((day) => {
           const sessions = week.sessions.filter((s) => s.date === day);
           const main = mainSession(sessions);
@@ -319,6 +285,7 @@ export function PlanWeeks({
   readOnly?: boolean;
   ref?: Ref<WeeksHandle>;
 }) {
+  const text = useText();
   const [open, setOpen] = useState(() => keptHere(OPEN));
   const setKept = (next: boolean) => {
     keepHere(OPEN, next);
@@ -360,7 +327,7 @@ export function PlanWeeks({
           aria-expanded={open}
           onClick={() => setKept(!open)}
         >
-          {earlier.length} earlier {earlier.length === 1 ? 'week' : 'weeks'}
+          {text.plan.week.earlier(earlier.length)}
           <Icon name="chevron" size={20} />
         </button>
       )}

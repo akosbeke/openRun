@@ -1,9 +1,8 @@
 import { logFor } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, RaceSession, Week } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import type { IsoDate, Plan, RaceSession, Week } from '@openrun/engine';
+import type { Amount, Text } from '@openrun/text';
 import { daysBetween, raceSession } from '../lib/dates';
 import { fitnessSourceLines } from '../lib/raceStats';
-import { PHASE_NAMES } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { Figures } from './ui/Figures';
@@ -20,15 +19,15 @@ const PHASE_CHAR_WIDTH = 7.2;
 // Space before the next name
 const PHASE_GAP = 6;
 
-type Volume = { size: number; text: string };
+type Volume = { size: number; amount: Amount };
 
-function volumeOf(plan: Plan, unit: DistanceUnit, { format }: Text): (w: Week) => Volume {
+function volumeOf(plan: Plan): (w: Week) => Volume {
   // A plan can switch from time to distance (run/walk lead-in), so distance is used only when every week has it.
   const byDistance = plan.weeks.every((w) => w.plannedDistanceM !== undefined);
   return ({ plannedDistanceM = 0, plannedDurationS }) =>
     byDistance
-      ? { size: plannedDistanceM, text: format.distance(plannedDistanceM, unit) }
-      : { size: plannedDurationS, text: format.duration(plannedDurationS) };
+      ? { size: plannedDistanceM, amount: { metres: plannedDistanceM } }
+      : { size: plannedDurationS, amount: { seconds: plannedDurationS } };
 }
 
 function doneShare(plan: Plan, week: Week): number {
@@ -52,19 +51,22 @@ function Phase({
   phase: Plan['phases'][number];
   plan: Plan;
 }) {
+  const {
+    phaseName,
+    plan: { overview },
+  } = useText();
   // A plan that starts mid-week has a week 0
   const column = (week: number) => week - (plan.weeks[0]?.index ?? 1) + 1;
   const width = ((endWeek - startWeek + 1) / plan.weeks.length) * CHART_WIDTH;
-  const full = PHASE_NAMES[name];
+  const full = phaseName[name];
   const fits = full.length * PHASE_CHAR_WIDTH + PHASE_GAP <= width;
-  const weeks = startWeek === endWeek ? `week ${startWeek}` : `weeks ${startWeek} to ${endWeek}`;
   return (
     <span
       className="chart-phase"
       style={{ gridColumn: `${column(startWeek)} / ${column(endWeek) + 1}` }}
     >
-      <span aria-hidden="true">{fits ? full : full.charAt(0)}</span>
-      <span className="visually-hidden">{`${full}, ${weeks}`}</span>
+      <span aria-hidden="true">{fits ? full : overview.phaseLetter[name]}</span>
+      <span className="visually-hidden">{overview.phase(name, startWeek, endWeek)}</span>
     </span>
   );
 }
@@ -78,7 +80,9 @@ function VolumeChart({
   current: number | undefined;
   onWeek: ((index: number) => void) | undefined;
 }) {
-  const volume = volumeOf(plan, useUnit(), useText());
+  const unit = useUnit();
+  const { overview } = useText().plan;
+  const volume = volumeOf(plan);
   const max = Math.max(1, ...plan.weeks.map((w) => volume(w).size));
   const barHeight = (w: Week) => Math.max(BAR_MIN, Math.round((volume(w).size / max) * BAR_MAX));
   const hasNumber = numbered(plan.weeks.length, current);
@@ -87,7 +91,7 @@ function VolumeChart({
     <div
       className="chart"
       role="group"
-      aria-label="Weeks"
+      aria-label={overview.weeks}
       style={{ gridTemplateColumns: `repeat(${plan.weeks.length}, minmax(0, 1fr))` }}
     >
       {plan.weeks.map((w, i) => {
@@ -95,7 +99,7 @@ function VolumeChart({
         const column = {
           className: 'chart-week',
           style: { gridColumn: i + 1 },
-          'aria-label': `Week ${w.index}, ${volume(w).text}`,
+          'aria-label': overview.week(w.index, volume(w).amount, unit),
           'aria-current': w.index === current ? ('true' as const) : undefined,
         };
         const content = (
@@ -120,7 +124,7 @@ function VolumeChart({
         <span
           className="chart-flag"
           role="img"
-          aria-label="Race"
+          aria-label={overview.race}
           style={{ paddingBottom: barHeight(last) }}
         >
           <Icon name="flag" size={18} />
@@ -136,14 +140,19 @@ function VolumeChart({
 const raceFigures = (
   { date, forecast, goalTimeS }: RaceSession,
   today: IsoDate,
-  { format, shared }: Text,
+  { format, plan: { overview, session }, shared }: Text,
 ) => [
   shared.raceCountdown(daysBetween(today, date)),
   ...(forecast
-    ? [{ label: 'Estimated finish', value: format.raceRangeParts(forecast.fastS, forecast.slowS) }]
+    ? [
+        {
+          label: session.figure.estimatedFinish,
+          value: format.raceRangeParts(forecast.fastS, forecast.slowS),
+        },
+      ]
     : []),
   ...(goalTimeS !== undefined
-    ? [{ label: 'Your goal', value: format.raceTimeParts(goalTimeS) }]
+    ? [{ label: overview.yourGoal, value: format.raceTimeParts(goalTimeS) }]
     : []),
 ];
 
@@ -174,7 +183,7 @@ export function PlanOverview({
       <Figures figures={raceFigures(race, today, text)} />
       {chart}
       <Row
-        title="Fitness today"
+        title={text.plan.session.figure.fitnessToday}
         sub={fitnessSourceLines(plan, today, unit, text).map((line) => (
           <span key={line} className="row-sub-line">
             {line}{' '}

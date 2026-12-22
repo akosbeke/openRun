@@ -10,8 +10,6 @@ import { Button } from './ui/Button';
 import { Panel } from './ui/Panel';
 import { Row } from './ui/Row';
 
-const laterText = (n: number) => `This also undoes ${n} later ${n === 1 ? 'change' : 'changes'}.`;
-
 function UndoQuestion({
   later,
   onUndo,
@@ -21,6 +19,7 @@ function UndoQuestion({
   onUndo: () => void;
   onKeep: () => void;
 }) {
+  const words = useText().plan.history;
   const ref = useRef<HTMLDivElement>(null);
   const textId = useId();
   useEffect(() => {
@@ -29,12 +28,12 @@ function UndoQuestion({
   return (
     <div ref={ref} role="group" aria-labelledby={textId} tabIndex={-1}>
       <p id={textId} className="plan-text">
-        {laterText(later)}
+        {words.undoesLater(later)}
       </p>
       <div className="plan-buttons">
-        <Button onClick={onUndo}>Undo all</Button>
+        <Button onClick={onUndo}>{words.undoAll}</Button>
         <Button kind="quiet" onClick={onKeep}>
-          Keep
+          {words.keep}
         </Button>
       </div>
     </div>
@@ -47,7 +46,11 @@ export const History: FC<{
   today: IsoDate;
   onUndo: (id: string) => void;
 }> = ({ history, today, onUndo }) => {
-  const { change, format } = useText();
+  const {
+    change,
+    format,
+    plan: { history: words },
+  } = useText();
   const unit = useUnit();
   const [asking, setAsking] = useState<string>();
   const undoButton = useRef<HTMLElement>(null);
@@ -58,7 +61,7 @@ export const History: FC<{
   };
   if (history.length === 0) return null;
   return (
-    <Panel title="History" label="History">
+    <Panel title={words.heading} label={words.heading}>
       <ul className="rows">
         {history.map((entry, i) => (
           <li key={entry.id}>
@@ -77,7 +80,7 @@ export const History: FC<{
                     setAsking(entry.id);
                   }}
                 >
-                  Undo
+                  {words.undo}
                 </Button>
               }
             />

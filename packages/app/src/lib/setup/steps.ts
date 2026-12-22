@@ -1,5 +1,6 @@
 import type { PlanKind } from '@openrun/engine';
-import type { DraftResult, SetupDraft, SetupStep } from './draft';
+import type { DraftResult, SetupDraft } from './draft';
+import type { SetupStep } from '@openrun/text';
 
 const TAIL: readonly SetupStep[] = ['start', 'strength', 'style', 'preview'];
 

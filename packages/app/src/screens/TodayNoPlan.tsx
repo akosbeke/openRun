@@ -22,7 +22,11 @@ export const TodayNoPlan: FC<{
   importFailedActivitiesOnly?: boolean;
   onStart: (() => void) | undefined; // none: whether there is a plan could not be read
 }> = ({ date, today, runs, activities, importFailedAt, importFailedActivitiesOnly, onStart }) => {
-  const { format, shared } = useText();
+  const {
+    format,
+    plan: { none, today: words },
+    shared,
+  } = useText();
   const done = [
     ...runs
       .filter((run) => run.date === today)
@@ -48,22 +52,20 @@ export const TodayNoPlan: FC<{
         <ImportFailedNotice at={importFailedAt} activitiesOnly={importFailedActivitiesOnly} />
       )}
       {onStart && (
-        <section className="effort-panel" aria-label="No plan yet">
+        <section className="effort-panel" aria-label={none.kicker}>
           <div className="hero-kicker">
-            No plan yet
+            {none.kicker}
             <Icon name="plan" />
           </div>
           <div className="hero-text">
-            <h2 className="hero-title hero-title-small">What’s next?</h2>
-            <p className="hero-sub">
-              A race, a base, or getting back into it. openRun builds the weeks around your days.
-            </p>
+            <h2 className="hero-title hero-title-small">{none.title}</h2>
+            <p className="hero-sub">{none.onToday}</p>
           </div>
-          <Button onClick={onStart}>Start a plan</Button>
+          <Button onClick={onStart}>{none.start}</Button>
         </section>
       )}
       {done.length > 0 && (
-        <Group label="Done today">
+        <Group label={words.doneToday}>
           <ul className="past-run-list">{done.map((item) => item.row)}</ul>
         </Group>
       )}

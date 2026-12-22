@@ -31,22 +31,22 @@ import { raceSession, weekOn } from '../lib/dates';
 import { onFirstClick } from '../lib/navigation';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
-import { OUTCOME_NAMES, planDates } from '../lib/session';
+import { planDates } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 
 // Such as "Spring 10K, 14 March"
 function headerLine(plan: Plan, today: IsoDate, unit: DistanceUnit, text: Text): string {
   const { request } = plan;
-  const name = text.shared.planName(request, unit);
+  const { header } = text.plan;
   if (request.kind !== 'race') {
-    const n = plan.weeks.length;
-    return `${name}, ${plan.openEnded ? 'open-ended' : `${n} ${n === 1 ? 'week' : 'weeks'}`}`;
+    return plan.openEnded
+      ? header.openEnded(request, unit)
+      : header.weeks(request, plan.weeks.length, unit);
   }
   const race = raceSession(plan);
   if (!race) throw new Error('Race plan has no race session');
-  const thisYear = race.date.slice(0, 4) === today.slice(0, 4);
-  return `${name}, ${text.format.date(race.date, thisYear ? 'dayMonth' : 'dayMonthYear')}`;
+  return header.race(request, race.date, today, unit);
 }
 
 type Editable = {
@@ -85,25 +85,28 @@ export const PlanEmpty: FC<{
   archive: ArchiveList;
   onStart: (() => void) | undefined;
 }> = ({ date, archive, onStart }) => {
-  const { shared } = useText();
+  const {
+    plan: { none, past },
+    shared,
+  } = useText();
   return (
     <div className="plan">
-      <ScreenHeader title={shared.place.plan} sub={onStart && 'No plan right now'} />
+      <ScreenHeader title={shared.place.plan} sub={onStart && none.status} />
       {onStart && (
-        <section className="effort-panel" aria-label="No plan yet">
+        <section className="effort-panel" aria-label={none.kicker}>
           <div className="hero-kicker">
-            No plan yet
+            {none.kicker}
             <Icon name="plan" />
           </div>
           <div className="hero-text">
-            <h2 className="hero-title hero-title-small">What’s next?</h2>
-            <p className="hero-sub">Your weeks, sessions and paces show here once you start one.</p>
+            <h2 className="hero-title hero-title-small">{none.title}</h2>
+            <p className="hero-sub">{none.onPlan}</p>
           </div>
-          <Button onClick={onStart}>Start a plan</Button>
+          <Button onClick={onStart}>{none.start}</Button>
         </section>
       )}
       {hasPastPlans(archive) && (
-        <Group label="Past plans">
+        <Group label={past.heading}>
           <PastPlanRows archive={archive} date={date} />
         </Group>
       )}
@@ -148,9 +151,10 @@ export const PlanScreen: FC<
             </BackLink>
           }
           title={title}
-          sub={[planDates(plan, text, end), ...(outcome ? [OUTCOME_NAMES[outcome]] : [])].join(
-            ' · ',
-          )}
+          sub={[
+            planDates(plan, text, end),
+            ...(outcome ? [text.plan.past.outcome[outcome]] : []),
+          ].join(' · ')}
         />
         <PlanOverview
           plan={plan}
@@ -202,7 +206,7 @@ export const PlanScreen: FC<
         action={
           <IconButton
             icon="sliders"
-            label="Adjust plan"
+            label={text.plan.adjust}
             onClick={onFirstClick(() => setSheet('adjust'))}
           />
         }

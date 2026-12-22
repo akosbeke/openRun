@@ -21,7 +21,6 @@ import type {
 import { vi } from 'vitest';
 import type { OnLink } from '../components/LinkSheet';
 import { toHash } from '../lib/route';
-import { sessionSize } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
@@ -625,7 +624,7 @@ describe('RunScreen linking', () => {
     const rows = offered();
     expect(rows).toHaveLength(weekRuns.length);
     expect(rows[0]?.textContent).toBe(
-      `${text.runName(session(CRUISE).nameId)} Thu 26 Nov ${sessionSize(session(CRUISE), 'km', text.format)}`,
+      `${text.runName(session(CRUISE).nameId)} Thu 26 Nov ${text.plan.session.size(session(CRUISE), 'km')}`,
     );
   });
 
