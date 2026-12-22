@@ -25,8 +25,9 @@ import type {
 } from '@openrun/engine';
 import { historyOf, planOf, unitOf } from './data.js';
 import type { CoachData } from './data.js';
+import { sharedNote } from './operation.js';
 import { READ_ONLY } from './tool.js';
-import type { Tool, ToolResult } from './tool.js';
+import type { CoachContext, Tool, ToolResult } from './tool.js';
 import {
   NO_MAX_HR,
   dateRangeText,
@@ -496,9 +497,13 @@ function sessionDetail(data: CoachData, args: Record<string, unknown>): ToolResu
   };
 }
 
-function recentChanges(data: CoachData): ToolResult {
+function recentChanges({ data, grants }: CoachContext): ToolResult {
   if (!planOf(data)) return noPlan();
-  const items = historyOf(data).map((h) => ({ id: h.id, label: h.label, appliedAt: h.appliedAt }));
+  const context = { unit: unitOf(data), today: data.today };
+  const items = historyOf(data).map((h) => {
+    const note = sharedNote(h.note, grants);
+    return { id: h.id, label: text.change(note, context), note, appliedAt: h.appliedAt };
+  });
   if (items.length === 0) return { text: 'No changes to undo.', data: { changes: [] } };
   const dayOf = (iso: string) => iso.slice(0, 10);
   return {
@@ -576,6 +581,6 @@ export const PLAN_TOOLS: readonly Tool[] = [
     access: 'see',
     annotations: READ_ONLY,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    run: ({ data }) => recentChanges(data),
+    run: recentChanges,
   },
 ];

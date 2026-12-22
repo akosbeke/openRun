@@ -281,6 +281,12 @@ describe('fitness, profile and strength tools', () => {
     { date: '2026-12-01', vdot: 47, cause: { kind: 'raceResult' } },
   ];
 
+  it('words the change that moved the fitness, as data', () => {
+    const cause = { kind: 'change', note: { kind: 'pacesFromTraining' }, changeId: 'c1' } as const;
+    const data = raceData({ fitness: [{ date: '2026-12-01', vdot: 47, cause }] });
+    expect(call(data, 'fitness').text).toContain('1 Dec: VDOT 47.0 · "Update paces from training"');
+  });
+
   it('gives the current VDOT, its race estimates and best efforts per distance', () => {
     const data = raceData({ fitness: log, runs: [hrRun, ...RUNS] });
     const r = call(data, 'fitness');

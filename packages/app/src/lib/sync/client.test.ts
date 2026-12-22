@@ -8,7 +8,7 @@ import type { QueueEntry } from './types';
 
 const now = { today: '2026-12-16' as IsoDate, at: '2026-12-16T09:30:00.000Z' };
 const operation: Operation = makeOperation(
-  { op: 'easeBackIn', args: {}, entry: { id: 'entry-1', label: 'Ease back in' } },
+  { op: 'easeBackIn', args: {}, entry: { id: 'entry-1', note: { kind: 'easeBackIn' } } },
   now,
   [],
 );

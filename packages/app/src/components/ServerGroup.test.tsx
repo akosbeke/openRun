@@ -189,7 +189,7 @@ describe('ServerGroup, connected', () => {
   });
 
   it('a change waiting to be checked again', () => {
-    show({ kind: 'recheck', label: 'Goal time', behind: 1 });
+    show({ kind: 'recheck', change: { note: { kind: 'goalTime' } }, behind: 1 });
     expect(rowText('2 changes waiting')).toContain('Check a change again on Today.');
   });
 

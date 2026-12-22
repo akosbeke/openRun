@@ -1,4 +1,6 @@
 import { EngineError } from '@openrun/engine';
+import type { ChangeNote } from '@openrun/engine';
+import type { ChangeContext, Text } from '@openrun/text';
 import {
   LinedStartError,
   MissingUnitError,
@@ -18,8 +20,14 @@ export type Effect = 'none' | 'catchUp' | 'download' | 'disconnect';
 export type Step = {
   readonly state: SyncState;
   readonly effect: Effect;
-  readonly refused?: { readonly label: string; readonly reason: string };
+  readonly refused?: RefusedChange;
 };
+
+// A change as kept until it is shown: a plan change by its note, any other by its operation
+export type SyncedChange =
+  { readonly note: ChangeNote } | { readonly op: Exclude<Operation['op'], PlanChange['op']> };
+
+export type RefusedChange = { readonly change: SyncedChange; readonly reason: string };
 
 const NO_MESSAGE = "Your server's plan doesn't allow it.";
 
@@ -31,7 +39,7 @@ export const isRefusal = (e: unknown): e is Error =>
   e instanceof NoGoalRaceError ||
   e instanceof MissingUnitError;
 
-const LABELS: Record<Exclude<Operation['op'], PlanChange['op']>, string> = {
+const LABELS: Record<Extract<SyncedChange, { op: unknown }>['op'], string> = {
   undo: 'Undo',
   dismissSuggestion: 'Dismissed suggestion',
   logSession: 'Logged session',
@@ -52,9 +60,12 @@ const LABELS: Record<Exclude<Operation['op'], PlanChange['op']>, string> = {
   importRuns: 'Imported runs',
 };
 
-// Plan changes carry the label the change preview and Plan › History show
-export const operationLabel = (op: Operation): string =>
-  'entry' in op ? op.entry.label : LABELS[op.op];
+export const changeOf = (op: Operation): SyncedChange =>
+  'entry' in op ? { note: op.entry.note } : { op: op.op };
+
+// A plan change reads as in the change preview and Plan › History
+export const changeLabel = (change: SyncedChange, text: Text, context: ChangeContext): string =>
+  'note' in change ? text.change(change.note, context) : LABELS[change.op];
 
 export function enqueue(
   state: SyncState,
@@ -156,7 +167,7 @@ export function onAnswer(
         state: { ...state, queue: without(state, entry) },
         effect: 'none',
         refused: {
-          label: operationLabel(entry.operation),
+          change: changeOf(entry.operation),
           reason: answer.error.message ?? NO_MESSAGE,
         },
       };

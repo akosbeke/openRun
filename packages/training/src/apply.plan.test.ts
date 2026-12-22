@@ -47,6 +47,7 @@ import type { TrainingDocument } from './document.js';
 import { NoPlanError, makeOperation, proposalOf } from './operation.js';
 import type { Operation, OperationBody, PlanChangeBody } from './operation.js';
 import { fitnessAfter } from './fitness.js';
+import { changeNote } from './note.js';
 import { newChainState } from './plan.js';
 import { fixturePlans } from './plans.test-helpers.js';
 
@@ -66,8 +67,8 @@ const doc = docOf(plan);
 
 const make = (body: OperationBody, waiting: readonly string[] = []): Operation =>
   makeOperation(body, { today: TODAY, at: AT }, waiting);
-const change = (body: PlanChangeBody, label = 'Changed'): Operation =>
-  make({ ...body, entry: { id: 'e1', label } });
+const change = (body: PlanChangeBody, p = plan): Operation =>
+  make({ ...body, entry: { id: 'e1', note: changeNote(body, p, 'km') } });
 
 const sessions = (p: Plan): Session[] => p.weeks.flatMap((w) => w.sessions);
 const run = sessions(plan).find(
@@ -204,10 +205,15 @@ describe('applyOperation: plan changes', () => {
   it('applies a move as an undoable change', () => {
     const { doc: after, outcome } = applyOperation(
       doc,
-      change({ op: 'moveSession', args: { sessionId: run.id, toDate } }, 'Moved'),
+      change({ op: 'moveSession', args: { sessionId: run.id, toDate } }),
     );
     const current = currentOf(after);
-    expect(current.history[0]).toEqual({ id: 'e1', label: 'Moved', appliedAt: AT, before: plan });
+    expect(current.history[0]).toEqual({
+      id: 'e1',
+      note: { kind: 'move', session: run.nameId, toDate },
+      appliedAt: AT,
+      before: plan,
+    });
     const moved = sessions(current.plan).filter((s) => s.kind === 'run' && s.nameId === run.nameId);
     expect(moved.map((s) => s.date)).toContain(toDate);
     expect(moved.map((s) => s.date)).not.toContain(run.date);
@@ -216,7 +222,7 @@ describe('applyOperation: plan changes', () => {
   });
 
   it.each(changes)('gives the same document twice for %s', (_name, body, start = doc) => {
-    const op = change(body);
+    const op = change(body, currentOf(start).plan);
     const once = applyOperation(start, op);
     expect(once).toEqual(applyOperation(start, op));
     expect(applyOperation(start, JSON.parse(JSON.stringify(op)))).toEqual(once);
@@ -272,14 +278,14 @@ describe('applyOperation: plan changes', () => {
   it('undo removes the entry and newer ones and adds none', () => {
     const first = applyOperation(
       doc,
-      change({ op: 'recalibrate', args: { result: raceResult } }, 'Update'),
+      change({ op: 'recalibrate', args: { result: raceResult } }),
     ).doc;
     const second = applyOperation(
       first,
       make({
         op: 'moveSession',
         args: { sessionId: run.id, toDate },
-        entry: { id: 'e2', label: 'Moved' },
+        entry: { id: 'e2', note: { kind: 'move', session: run.nameId, toDate } },
       }),
     ).doc;
     expect(currentOf(second).history.map((e) => e.id)).toEqual(['e2', 'e1']);
@@ -292,13 +298,17 @@ describe('applyOperation: plan changes', () => {
   it('adds a fitness entry caused by the change', () => {
     const after = applyOperation(
       doc,
-      change({ op: 'recalibrate', args: { result: raceResult } }, 'Update race time'),
+      change({ op: 'recalibrate', args: { result: raceResult } }),
     ).doc;
     expect(after.fitness).toHaveLength(2);
     expect(after.fitness[1]).toMatchObject({
       date: TODAY,
       vdot: currentOf(after).plan.profile.vdot,
-      cause: { kind: 'change', label: 'Update race time', changeId: 'e1' },
+      cause: {
+        kind: 'change',
+        note: { kind: 'raceTime', distanceM: 5000, timeS: raceResult.timeS },
+        changeId: 'e1',
+      },
     });
   });
 

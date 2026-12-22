@@ -52,7 +52,11 @@ const bodies: [OperationBody, IsoDate][] = [
     '2026-11-20',
   ],
   [
-    { op: 'setGoalTime', args: { goalTimeS: 3000 }, entry: { id: 'e1', label: 'Goal time' } },
+    {
+      op: 'setGoalTime',
+      args: { goalTimeS: 3000 },
+      entry: { id: 'e1', note: { kind: 'goalTime', timeS: 3000 } },
+    },
     '2026-12-09',
   ],
   [
@@ -91,7 +95,7 @@ const copy = (): Json => JSON.parse(JSON.stringify(doc)) as Json;
 const easeOff: OperationBody = {
   op: 'easeOff',
   args: { window: { start: TODAY, days: 3 } },
-  entry: { id: 'e2', label: 'Ease off' },
+  entry: { id: 'e2', note: { kind: 'easeOff', start: TODAY, days: 3 } },
 };
 
 const rejects = (v: unknown, path?: string) => {
@@ -123,6 +127,33 @@ describe('checkDocument', () => {
     expect(old.chain.current.plan.engineVersion).toBe('0.1.0');
     expect(old.pastPlans[0].plan.engineVersion).toBe('0.1.0');
     expect(checkDocument(old)).toEqual(old);
+  });
+
+  it('gives a typed tune-up name back as it is', () => {
+    const d = copy();
+    const note = { kind: 'tuneUp', date: '2027-01-02', distanceM: 5000, name: '<b>x</b>' };
+    d.pastPlans[0].history[0].note = note;
+    expect(checkDocument(d).pastPlans[0]?.history[0]?.note).toEqual(note);
+  });
+
+  it.each([
+    undefined,
+    'Moved a run',
+    { kind: 'magic' },
+    { kind: 'easeBackIn', label: 'Eased' },
+    { kind: 'goalTime', timeS: NaN },
+    { kind: 'tuneUp', date: '2027-01-02', distanceM: 5000, name: 'x'.repeat(10_000) },
+  ])('refuses the change note %j in the history and the fitness log', (note) => {
+    const history = copy();
+    history.pastPlans[0].history[0].note = note;
+    rejects(history, 'pastPlans[0].history[0]');
+    const fitness = copy();
+    const at = fitness.fitness.length;
+    fitness.fitness.push({
+      ...fitness.fitness[at - 1],
+      cause: { kind: 'change', note, changeId: 'x1' },
+    });
+    rejects(fitness, `fitness[${at}].cause.note`);
   });
 
   it('passes the empty document', () => {

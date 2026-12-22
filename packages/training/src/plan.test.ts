@@ -9,7 +9,7 @@ import {
   shortenForActivity,
   activitySuggestion,
 } from '@openrun/engine';
-import type { IsoDate, Plan, Proposal, SessionLog } from '@openrun/engine';
+import type { ChangeNote, IsoDate, Plan, Proposal, SessionLog } from '@openrun/engine';
 import {
   MAX_HISTORY,
   applyProposal,
@@ -29,7 +29,9 @@ const findSession = (plan: Plan, id: string) =>
 const AT = '2026-12-11T12:00:00.000Z';
 
 let changes = 0;
-const change = (label: string) => ({ id: `change-${++changes}`, label });
+// `n` tells the changes of a test apart
+const noteOf = (n: number): ChangeNote => ({ kind: 'goalTime', timeS: n });
+const change = (n = 1) => ({ id: `change-${++changes}`, note: noteOf(n) });
 
 const proposalTo = (from: Plan, proposed: Plan): Proposal => ({
   proposed,
@@ -103,12 +105,12 @@ describe('applyProposal', () => {
     const once = applyProposal(
       newPlanState(benchmark),
       proposalTo(benchmark, marathon),
-      change('first'),
+      change(1),
       AT,
     );
-    const twice = applyProposal(once, proposalTo(marathon, benchmark), change('second'), AT);
+    const twice = applyProposal(once, proposalTo(marathon, benchmark), change(2), AT);
     expect(twice.plan).toEqual(benchmark);
-    expect(twice.history.map((e) => e.label)).toEqual(['second', 'first']);
+    expect(twice.history.map((e) => e.note)).toEqual([noteOf(2), noteOf(1)]);
     expect(twice.history.map((e) => e.before)).toEqual([marathon, benchmark]);
     expect(twice.history[0]?.appliedAt).toBe(AT);
     expect(new Set(twice.history.map((e) => e.id)).size).toBe(2);
@@ -117,24 +119,19 @@ describe('applyProposal', () => {
   it('history keeps at most 20 entries, dropping the oldest', () => {
     let state: PlanState = newPlanState(benchmark);
     for (let i = 1; i <= MAX_HISTORY + 1; i++) {
-      state = applyProposal(state, proposalTo(state.plan, benchmark), change(`change ${i}`), AT);
+      state = applyProposal(state, proposalTo(state.plan, benchmark), change(i), AT);
     }
     expect(MAX_HISTORY).toBe(20);
     expect(state.history).toHaveLength(20);
-    expect(state.history[0]?.label).toBe('change 21');
-    expect(state.history.at(-1)?.label).toBe('change 2');
+    expect(state.history[0]?.note).toEqual(noteOf(21));
+    expect(state.history.at(-1)?.note).toEqual(noteOf(2));
   });
 });
 
 describe('applyProposal and the log', () => {
   it('confirming a proposal keeps the current log', () => {
     const { logged, id } = withRunLogged(benchmark);
-    const state = applyProposal(
-      newPlanState(logged),
-      proposalTo(logged, benchmark),
-      change('x'),
-      AT,
-    );
+    const state = applyProposal(newPlanState(logged), proposalTo(logged, benchmark), change(), AT);
     expect(logFor(state.plan, id)).toBeDefined();
   });
 });
@@ -159,7 +156,7 @@ describe('applyProposal and the activity card', () => {
     const state = applyProposal(
       newPlanState(benchmark),
       shortenForActivity(benchmark, suggestion, today),
-      change('Shorten'),
+      change(),
       AT,
     );
     expect(card(state.plan, today)).toBeUndefined();
@@ -173,7 +170,7 @@ describe('applyProposal and the activity card', () => {
     const state = applyProposal(
       newPlanState(benchmark),
       easeForActivity(benchmark, suggestion, wed),
-      change('Ease'),
+      change(),
       AT,
     );
     expect(activitySuggestion(state.plan, [{ ...hike, date: wed }], hr, wed)).toBeUndefined();
@@ -186,13 +183,13 @@ describe('recordChange', () => {
     const once = applyProposal(
       newPlanState(benchmark),
       proposalTo(benchmark, marathon),
-      change('first'),
+      change(1),
       AT,
     );
     const { logged } = withRunLogged(marathon);
-    const recorded = recordChange(once, logged, change('Moved a run'), AT);
+    const recorded = recordChange(once, logged, change(2), AT);
     expect(recorded.plan).toBe(logged);
-    expect(recorded.history.map((e) => e.label)).toEqual(['Moved a run', 'first']);
+    expect(recorded.history.map((e) => e.note)).toEqual([noteOf(2), noteOf(1)]);
     expect(recorded.history[0]?.before).toBe(once.plan);
     expect(recorded.history[0]?.appliedAt).toBe(AT);
   });
@@ -203,7 +200,7 @@ describe('updatePlan', () => {
     const once = applyProposal(
       newPlanState(benchmark),
       proposalTo(benchmark, marathon),
-      change('first'),
+      change(1),
       AT,
     );
     const { logged } = withRunLogged(marathon);
@@ -217,21 +214,21 @@ describe('undoTo', () => {
   it('undo restores the entry plan and drops it and every newer entry', () => {
     const half = fixturePlans.half205Hilly;
     let state = newPlanState(benchmark);
-    state = applyProposal(state, proposalTo(benchmark, marathon), change('first'), AT);
-    state = applyProposal(state, proposalTo(marathon, half), change('second'), AT);
-    state = applyProposal(state, proposalTo(half, benchmark), change('third'), AT);
+    state = applyProposal(state, proposalTo(benchmark, marathon), change(1), AT);
+    state = applyProposal(state, proposalTo(marathon, half), change(2), AT);
+    state = applyProposal(state, proposalTo(half, benchmark), change(3), AT);
     const second = state.history[1];
     if (second === undefined) throw new Error('no entry');
     const undone = undoTo(state, second.id, []);
     expect(undone.plan).toEqual(marathon);
-    expect(undone.history.map((e) => e.label)).toEqual(['first']);
+    expect(undone.history.map((e) => e.note)).toEqual([noteOf(1)]);
   });
 
   it('undo keeps runs logged after the undone change', () => {
     const first = applyProposal(
       newPlanState(benchmark),
       proposalTo(benchmark, benchmark),
-      change('change'),
+      change(),
       AT,
     );
     const { logged, id } = withRunLogged(first.plan);
@@ -243,7 +240,7 @@ describe('undoTo', () => {
 
   it('undo after an imported move keeps the log on the planned day', () => {
     const { logged, originalId, plannedDate } = withRunMovedAndLogged(benchmark);
-    const state = recordChange(newPlanState(benchmark), logged, change('moved'), AT);
+    const state = recordChange(newPlanState(benchmark), logged, change(), AT);
     const entry = state.history[0];
     if (entry === undefined) throw new Error('no entry');
     const undone = undoTo(state, entry.id, []);
@@ -253,7 +250,7 @@ describe('undoTo', () => {
 
   it('undo after an imported swap logs only the run that was done', () => {
     const { logged, run, other } = withRunSwappedAndLogged(benchmark);
-    const state = recordChange(newPlanState(benchmark), logged, change('moved'), AT);
+    const state = recordChange(newPlanState(benchmark), logged, change(), AT);
     const entry = state.history[0];
     if (entry === undefined) throw new Error('no entry');
     const undone = undoTo(state, entry.id, []);
@@ -264,7 +261,7 @@ describe('undoTo', () => {
 
   it('undo after logging the swapped-back run keeps both logs on their sessions', () => {
     const { logged, run, other } = withRunSwappedAndLogged(benchmark);
-    let state = recordChange(newPlanState(benchmark), logged, change('moved'), AT);
+    let state = recordChange(newPlanState(benchmark), logged, change(), AT);
     const entry = state.history[0];
     if (entry === undefined) throw new Error('no entry');
     // The other run swapped back to the run's day under the run's id
@@ -280,7 +277,7 @@ describe('undoTo', () => {
     let state = applyProposal(
       newPlanState(benchmark),
       proposalTo(benchmark, swapped),
-      change('moved'),
+      change(),
       AT,
     );
     const entry = state.history[0];
@@ -295,9 +292,9 @@ describe('undoTo', () => {
 
   it('carries the current logs by planned session when undoing across several entries', () => {
     const { logged, originalId, plannedDate } = withRunMovedAndLogged(benchmark);
-    let state = recordChange(newPlanState(benchmark), marathon, change('older'), AT);
-    state = recordChange(state, benchmark, change('back'), AT);
-    state = recordChange(state, logged, change('moved'), AT);
+    let state = recordChange(newPlanState(benchmark), marathon, change(1), AT);
+    state = recordChange(state, benchmark, change(2), AT);
+    state = recordChange(state, logged, change(), AT);
     const older = state.history[2];
     if (older === undefined) throw new Error('no entry');
     const undone = undoTo(state, older.id, []);
@@ -309,7 +306,7 @@ describe('undoTo', () => {
     const { swapped, run, other } = withRunSwappedAndLogged(benchmark);
     if (other.date <= run.date) throw new Error('expected the other run to be planned later');
     const hand = logSession(swapped, done(run.id, run.date, 4), run.date);
-    const state = recordChange(newPlanState(benchmark), hand, change('moved'), AT);
+    const state = recordChange(newPlanState(benchmark), hand, change(), AT);
     const entry = state.history[0];
     if (entry === undefined) throw new Error('no entry');
     expect(undoTo(state, entry.id, []).plan.log).toEqual([done(other.id, other.date, 4)]);
@@ -321,7 +318,7 @@ describe('undoTo', () => {
       .find((s) => s.kind === 'run' && s.quality);
     if (hard?.kind !== 'run') throw new Error('no hard run');
     const eased = easeOff(benchmark, { start: hard.date, days: 7 }, hard.date);
-    const changed = applyProposal(newPlanState(benchmark), eased, change('easing'), AT);
+    const changed = applyProposal(newPlanState(benchmark), eased, change(), AT);
     const entry = changed.history[0];
     if (entry === undefined) throw new Error('no entry');
     const easedRun = findSession(changed.plan, hard.id);

@@ -61,15 +61,14 @@ export const MoveSheet: FC<{
 
   const move = (toDate: IsoDate) => {
     try {
-      const name = session.kind === 'run' ? text.runName(session.nameId) : 'strength';
-      const body = { op: 'moveSession' as const, args: { sessionId: session.id, toDate } };
-      propose(body, `Move ${name} to ${formatDate(toDate, 'dayName')}`, (next) => {
+      const afterApply = (next: Plan) => {
         const moved = next.weeks
           .flatMap((w) => w.sessions)
           .find((s) => s.date === toDate && s.kind === session.kind);
         if (!moved) throw new Error(`The moved ${session.kind} is not on ${toDate}`);
         onMoved(moved.id);
-      });
+      };
+      propose({ op: 'moveSession', args: { sessionId: session.id, toDate } }, { afterApply });
       onClose();
     } catch (e) {
       if (e instanceof InvalidRequestError) setError(invalidMessage(e));

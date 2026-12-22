@@ -43,7 +43,7 @@ const docOf = (p: Plan): TrainingDocument => ({
 const doc = docOf(plan);
 
 const make = (body: OperationBody): Operation => makeOperation(body, { today: TODAY, at: AT }, []);
-const entry = { id: 'e1', label: 'Changed' };
+const entry = { id: 'e1', note: { kind: 'easeBackIn' } as const };
 
 const sessions = (p: Plan): Session[] => p.weeks.flatMap((w) => w.sessions);
 const runs = sessions(plan).filter((s): s is RunSession => s.kind === 'run');

@@ -27,7 +27,7 @@ import {
   newChainState,
   rebuildNext,
 } from '@openrun/training';
-import type { Operation } from '@openrun/training';
+import type { HistoryEntry, Operation } from '@openrun/training';
 import { addDays, findSession, raceSession } from './lib/dates';
 import { sessionSize } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
@@ -289,6 +289,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// The words Plan › History shows
+const labels = (history: readonly HistoryEntry[]) =>
+  history.map((e) => textFor('en').change(e.note, { unit: 'km', today: '2026-12-11' }));
+
 // Storage refuses every archive write, as on a full device
 function fullArchive() {
   const setItem = localStorage.setItem.bind(localStorage);
@@ -334,13 +338,13 @@ describe('App', () => {
     await waitFor(() => expect(runImport.markHandled).toHaveBeenCalled());
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
       plan: Plan;
-      history: { label: string }[];
+      history: HistoryEntry[];
     };
     const moved = stored.plan.weeks
       .flatMap((w) => w.sessions)
       .find((s) => s.kind === 'run' && s.date === '2026-12-09');
     expect(moved && logFor(stored.plan, moved.id)).toMatchObject({ status: 'done', runId: 'w1' });
-    expect(stored.history.map((e) => e.label)).toEqual(['Moved your run to the day you ran it']);
+    expect(labels(stored.history)).toEqual(['Moved Easy run to the day you ran it']);
   });
 
   it('keeps the run records an import pass makes', async () => {
@@ -981,7 +985,9 @@ describe('App', () => {
       JSON.stringify({
         version: 1,
         plan: after,
-        history: [{ id: 'e1', label: 'Change', appliedAt: '2026-12-10T08:00:00.000Z', before }],
+        history: [
+          { id: 'e1', note: { kind: 'easeBackIn' }, appliedAt: '2026-12-10T08:00:00.000Z', before },
+        ],
       }),
     );
     render(<App />);
@@ -997,7 +1003,9 @@ describe('App', () => {
       JSON.stringify({
         version: 1,
         plan: after,
-        history: [{ id: 'e1', label: 'Change', appliedAt: '2026-12-10T08:00:00.000Z', before }],
+        history: [
+          { id: 'e1', note: { kind: 'easeBackIn' }, appliedAt: '2026-12-10T08:00:00.000Z', before },
+        ],
       }),
     );
     window.location.hash = '#/plan?date=2026-12-01';
@@ -2295,9 +2303,9 @@ describe('App', () => {
     expect(screen.getByText(label)).toBeTruthy();
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
       plan: Plan;
-      history: { label: string; before: Plan }[];
+      history: HistoryEntry[];
     };
-    expect(stored.history.map((e) => e.label)).toEqual([label]);
+    expect(labels(stored.history)).toEqual([label]);
     expect(stored.history[0]?.before).toEqual(fixturePlans.benchmark);
     expect(stored.plan.profile.vdot).toBeGreaterThan(fixturePlans.benchmark.profile.vdot ?? 0);
   });
@@ -2323,9 +2331,9 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: 'History' })).toBeTruthy();
     expect(screen.getByText(label)).toBeTruthy();
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
-      history: { label: string }[];
+      history: HistoryEntry[];
     };
-    expect(stored.history.map((e) => e.label)).toEqual([label]);
+    expect(labels(stored.history)).toEqual([label]);
   });
 
   it('applies a tune-up race from Plan, shows it in its week and adds a History entry', () => {
@@ -2345,9 +2353,9 @@ describe('App', () => {
     expect(screen.getByText(label)).toBeTruthy();
     expect(screen.getAllByText(/^Tune-up · Predicted /)).toHaveLength(1);
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
-      history: { label: string }[];
+      history: HistoryEntry[];
     };
-    expect(stored.history.map((e) => e.label)).toEqual([label]);
+    expect(labels(stored.history)).toEqual([label]);
   });
 
   it('adds a result to a past tune-up from Workout and keeps one tune-up', async () => {
@@ -2368,12 +2376,12 @@ describe('App', () => {
 
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as {
       plan: Plan;
-      history: { label: string }[];
+      history: HistoryEntry[];
     };
     const tuneUps = stored.plan.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'tuneUp');
     expect(tuneUps).toHaveLength(1);
     expect(stored.history).toHaveLength(1);
-    expect(stored.history[0]?.label).toMatch(/^Update race time: /);
+    expect(labels(stored.history)[0]).toMatch(/^Update race time: /);
   });
 
   it('shows a change the engine refuses at Apply as outdated, and applies nothing', async () => {
@@ -3525,14 +3533,14 @@ describe('fitness log', () => {
       {
         date: '2026-11-20',
         vdot: planVdot(),
-        cause: { kind: 'change', label: 'Pace raised', changeId: 'c1' },
+        cause: { kind: 'change', note: { kind: 'pacesFromTraining' }, changeId: 'c1' },
       },
     ];
     storeLog(log);
     const stored = localStorage.getItem(FITNESS_KEY);
     window.location.hash = '#/fitness?date=2026-12-11';
     render(<App />);
-    expect(await screen.findByText('Pace raised')).toBeTruthy();
+    expect(await screen.findByText('Update paces from training')).toBeTruthy();
     expect(screen.queryByText(REBUILT)).toBeNull();
     expect(screen.queryByText(LOG_UNSAVED)).toBeNull();
     expect(localStorage.getItem(FITNESS_KEY)).toBe(stored);
@@ -4522,7 +4530,7 @@ describe('App sync', () => {
       {
         op: 'moveSession',
         args: { sessionId: '2026-12-31-run-1', toDate: '2027-01-02' },
-        entry: { id: 'e1', label: 'Move 800 m intervals to Saturday' },
+        entry: { id: 'e1', note: { kind: 'move', session: 'intervals-800', toDate: '2027-01-02' } },
       },
       { today: '2026-12-11', at: '2026-12-11T09:00:00.000Z' },
       [],
@@ -4539,7 +4547,7 @@ describe('App sync', () => {
           {
             op: 'moveSession',
             args: { sessionId: '2027-01-02-run-1', toDate: '2027-01-01' },
-            entry: { id: 'o1', label: 'Move easy run to Friday' },
+            entry: { id: 'o1', note: { kind: 'move', session: 'easy', toDate: '2027-01-01' } },
           },
           { today: '2026-12-11', at: '2026-12-11T08:00:00.000Z' },
           [],

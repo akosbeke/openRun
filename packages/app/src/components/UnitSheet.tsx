@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
 import { changeMondays } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { SheetForm } from './SheetForm';
@@ -39,10 +38,7 @@ export const UnitSheet: FC<{
 
   const submit = () => {
     try {
-      propose(
-        { op: 'changeUnit', args: { from, unit } },
-        `Plan in ${WORDS[unit]}: from ${formatDate(from, 'short')}`,
-      );
+      propose({ op: 'changeUnit', args: { from, unit } });
       onClose();
     } catch (e) {
       setError(engineErrorMessage(e, FIELD_MESSAGES));

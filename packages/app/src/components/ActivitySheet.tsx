@@ -8,7 +8,6 @@ import {
   MIN_PLANNED_ACTIVITY_MIN,
 } from '@openrun/engine';
 import type { ActivityType, Effort, IsoDate } from '@openrun/engine';
-import { activityLabel } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { useText } from '../lib/text';
@@ -78,7 +77,7 @@ export const ActivitySheet: FC<{
         minutes: whole,
         ...(effort !== undefined && { effort: EFFORT_OF[effort] }),
       };
-      propose({ op: 'addActivity', args: { activity } }, activityLabel('Add', type));
+      propose({ op: 'addActivity', args: { activity } });
       onClose();
     } catch (e) {
       const dateMessage =

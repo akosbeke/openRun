@@ -230,7 +230,7 @@ describe('the server’s log', () => {
     const move = (session: RunSession, toDate: IsoDate, entryId: string): OperationBody => ({
       op: 'moveSession',
       args: { sessionId: session.id, toDate },
-      entry: { id: entryId, label: 'Moved' },
+      entry: { id: entryId, note: { kind: 'easeBackIn' } },
     });
 
     // The pad goes offline at version 2 and queues two plan changes, the second on the first

@@ -326,7 +326,7 @@ describe('an operation', () => {
         make({
           op: 'moveSession',
           args: { sessionId, toDate },
-          entry: { id: entryId, label: 'Moved' },
+          entry: { id: entryId, note: { kind: 'easeBackIn' } },
         });
     });
 

@@ -5,7 +5,6 @@ import type { IsoDate, Plan, Style } from '@openrun/engine';
 import { ChoiceGroup, ChoiceRow } from '../screens/setup/ChoiceRow';
 import { DIFFICULTIES, VOLUMES } from '../screens/setup/styleOptions';
 import { changeMondays } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { SheetForm } from './SheetForm';
@@ -60,10 +59,7 @@ export const StyleSheet: FC<{
 
   const submit = () => {
     try {
-      propose(
-        { op: 'changeStyle', args: { change: { from, style } } },
-        `Volume and difficulty: from ${formatDate(from, 'short')}`,
-      );
+      propose({ op: 'changeStyle', args: { change: { from, style } } });
       onClose();
     } catch (e) {
       setError(engineErrorMessage(e, FIELD_MESSAGES));

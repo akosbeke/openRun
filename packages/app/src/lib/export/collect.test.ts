@@ -58,7 +58,7 @@ const withHistory = (): ChainState => {
   const state = recordChange(
     newPlanState(plan),
     plan,
-    { id: 'change-1', label: 'a change' },
+    { id: 'change-1', note: { kind: 'easeBackIn' } },
     '2026-12-10T00:00:00.000Z',
   );
   return { ...newChainState(plan, newId(new Date())), current: state };
@@ -240,7 +240,7 @@ describe('collectExport', () => {
         const state = recordChange(
           newPlanState(logged),
           plan,
-          { id: 'change-1', label: 'a change' },
+          { id: 'change-1', note: { kind: 'easeBackIn' } },
           '2026-12-10T00:00:00.000Z',
         );
         saveChain(s, { ...newChainState(plan, newId(new Date())), current: state });
@@ -259,7 +259,12 @@ describe('collectExport', () => {
       { kind: 'log', id: 'x', count: 1 },
       (s: Storage) => {
         const logged = withRunLoggedFrom(plan, plan.request.startDate);
-        const kept = { id: 'h', label: 'l', appliedAt: '2026-12-01T00:00:00.000Z', before: logged };
+        const kept = {
+          id: 'h',
+          note: { kind: 'easeBackIn' as const },
+          appliedAt: '2026-12-01T00:00:00.000Z',
+          before: logged,
+        };
         archivePlan(s, { ...entry('x'), history: [kept] });
         editArchived(s, 'x', (d) => badHistory(d, logged));
       },
@@ -267,7 +272,12 @@ describe('collectExport', () => {
     [
       { kind: 'history', id: 'x', count: 1 },
       (s: Storage) => {
-        const kept = { id: 'h', label: 'l', appliedAt: '2026-12-01T00:00:00.000Z', before: plan };
+        const kept = {
+          id: 'h',
+          note: { kind: 'easeBackIn' as const },
+          appliedAt: '2026-12-01T00:00:00.000Z',
+          before: plan,
+        };
         archivePlan(s, { ...entry('x'), history: [kept] });
         editArchived(s, 'x', (d) => (d.history = d.history.map((h) => ({ ...h, before: 'x' }))));
       },

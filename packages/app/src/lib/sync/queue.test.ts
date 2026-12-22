@@ -1,4 +1,5 @@
 import type { IsoDate, RunRecord } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import { applyOperation, emptyDocument, fingerprint, makeOperation } from '@openrun/training';
 import type { Operation, OperationBody, TrainingDocument } from '@openrun/training';
 import { describe, expect, it } from 'vitest';
@@ -8,10 +9,11 @@ import exampleJson from '../export/example-export.json';
 import type { SendAnswer } from './client';
 import {
   applyLog,
+  changeLabel,
+  changeOf,
   enqueue,
   nextToSend,
   onAnswer,
-  operationLabel,
   rebuild,
   resolveRecheck,
 } from './queue';
@@ -32,13 +34,13 @@ const goalTime = (id: string, goalTimeS: number): Operation =>
   make({
     op: 'setGoalTime',
     args: { goalTimeS },
-    entry: { id, label: `Goal ${goalTimeS}` },
+    entry: { id, note: { kind: 'goalTime', timeS: goalTimeS } },
   });
 const badMove = (id: string): Operation =>
   make({
     op: 'moveSession',
     args: { sessionId: 'no-such-session', toDate: '2026-12-20' as IsoDate },
-    entry: { id, label: 'Move it' },
+    entry: { id, note: { kind: 'move', session: 'easy', toDate: '2026-12-20' } },
   });
 const record: RunRecord = {
   id: 'r1',
@@ -183,7 +185,10 @@ describe('queue rules', () => {
       later,
     );
     expect(step.state.queue.map((e) => e.id)).toEqual(['id-1']);
-    expect(step.refused).toEqual({ label: 'Goal 3000', reason: 'There is no plan' });
+    expect(step.refused).toEqual({
+      change: { note: { kind: 'goalTime', timeS: 3000 } },
+      reason: 'There is no plan',
+    });
     const bare = onAnswer(
       state,
       entryAt(state.queue, 1),
@@ -191,7 +196,7 @@ describe('queue rules', () => {
       later,
     );
     expect(bare.refused).toEqual({
-      label: 'Logged run',
+      change: { op: 'recordRuns' },
       reason: "Your server's plan doesn't allow it.",
     });
   });
@@ -303,12 +308,14 @@ describe('queue rules', () => {
     });
   });
 
-  it('operationLabel is the history label for plan changes and a plain label otherwise', () => {
-    expect(operationLabel(goalTime('e1', 3000))).toBe('Goal 3000');
-    expect(operationLabel(runs)).toBe('Logged run');
-    expect(operationLabel(make({ op: 'advance', args: {} }))).toBe('Next plan started');
+  it('a plan change is worded from its note, any other by a plain label', () => {
+    const label = (op: Operation) =>
+      changeLabel(changeOf(op), textFor('en'), { unit: 'km', today });
+    expect(label(goalTime('e1', 3000))).toBe('Goal time: 50:00');
+    expect(label(runs)).toBe('Logged run');
+    expect(label(make({ op: 'advance', args: {} }))).toBe('Next plan started');
     const link = { runId: 'r1', sessionId: 's1', moveEntryId: 'm1' };
-    expect(operationLabel(make({ op: 'linkRun', args: link }))).toBe('Linked run');
-    expect(operationLabel(make({ op: 'unlinkRun', args: { runId: 'r1' } }))).toBe('Unlinked run');
+    expect(label(make({ op: 'linkRun', args: link }))).toBe('Linked run');
+    expect(label(make({ op: 'unlinkRun', args: { runId: 'r1' } }))).toBe('Unlinked run');
   });
 });

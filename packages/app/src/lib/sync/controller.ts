@@ -8,22 +8,22 @@ import type { TrainingStore } from '../trainingStore';
 import type { Client, SendAnswer } from './client';
 import {
   applyLog,
+  changeOf,
   enqueue,
   isRefusal,
   nextToSend,
   onAnswer,
-  operationLabel,
   rebuild,
   resolveRecheck,
 } from './queue';
-import type { Step } from './queue';
+import type { RefusedChange, Step, SyncedChange } from './queue';
 import { clearSyncState, saveSyncState } from './state';
 import type { Connection, QueueEntry, SyncState, Summary } from './types';
 
 export type SyncStatus =
   | { kind: 'upToDate'; at?: string }
   | { kind: 'waiting'; count: number; offline: boolean }
-  | { kind: 'recheck'; label: string; behind: number }
+  | { kind: 'recheck'; change: SyncedChange; behind: number }
   | { kind: 'updateServer'; count: number }
   | { kind: 'updateApp' }
   | { kind: 'tooLarge' }
@@ -50,8 +50,6 @@ export type SyncDeps = {
   // An unexpected error in a run; the run has stopped syncing until syncNow
   onError: (e: unknown) => void;
 };
-
-export type RefusedChange = { readonly label: string; readonly reason: string };
 
 // A change made while a sync was retired, with what was shown before and after it
 export type Retired = {
@@ -167,7 +165,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     if (entries.length === 0) return;
     refused = [
       ...refused,
-      ...entries.map((e) => ({ label: operationLabel(e.operation), reason: NO_LONGER_FITS })),
+      ...entries.map((e) => ({ change: changeOf(e.operation), reason: NO_LONGER_FITS })),
     ];
     notify();
   }
@@ -454,7 +452,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         if (entry === undefined) throw new Error('The change waiting for a recheck is not queued');
         return {
           kind: 'recheck',
-          label: operationLabel(entry.operation),
+          change: changeOf(entry.operation),
           behind: queue.length - at - 1,
         };
       }

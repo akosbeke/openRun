@@ -1,5 +1,6 @@
-import { MILE_M, distanceMetres, metresPer } from '@openrun/engine';
+import { MILE_M, distanceMetres } from '@openrun/engine';
 import type { ActivityType, DistanceUnit, Session } from '@openrun/engine';
+import { distance } from './format.js';
 import { runName } from './runNames.js';
 
 type NamedRace = { readonly distanceM: number; readonly name?: string };
@@ -45,11 +46,33 @@ const ACTIVITY_NAMES: Record<ActivityType, string> = {
   other: 'Workout',
 };
 
-// 15000 -> "15 km" or "9.3 mi"
-const distance = (metres: number, unit: DistanceUnit): string =>
-  `${Number((metres / metresPer(unit)).toFixed(1))} ${unit}`;
+// The activity in a sentence: "Your 2 h ___ yesterday", "Ease after your ___"
+const ACTIVITY_NOUNS: Record<ActivityType, string> = {
+  walk: 'walk',
+  hike: 'hike',
+  cycle: 'ride',
+  swim: 'swim',
+  row: 'row',
+  elliptical: 'elliptical session',
+  stairs: 'stair climb',
+  crossCountrySki: 'cross-country ski',
+  downhillSki: 'ski day',
+  snowboard: 'snowboard day',
+  strength: 'strength session',
+  hiit: 'HIIT session',
+  yoga: 'yoga session',
+  pilates: 'pilates session',
+  dance: 'dance session',
+  climbing: 'climbing session',
+  paddle: 'paddle',
+  teamSport: 'team sport game',
+  racketSport: 'racket sport game',
+  other: 'activity',
+};
 
 export const activityName = (type: ActivityType): string => ACTIVITY_NAMES[type];
+
+export const activityNoun = (type: ActivityType = 'other'): string => ACTIVITY_NOUNS[type];
 
 export const raceName = ({ distanceM, name }: NamedRace, unit: DistanceUnit): string =>
   name ?? RACES.get(Math.round(distanceM)) ?? `${distance(distanceM, unit)} race`;

@@ -25,6 +25,7 @@ import type {
   ActivityRecord,
   ActivitySuggestion,
   AltitudeStay,
+  ChangeNote,
   DaysChange,
   DistanceUnit,
   EaseWindow,
@@ -67,7 +68,7 @@ export type PlanChangeBody =
   | { op: 'shortenForActivity' | 'easeForActivity'; args: { suggestion: ActivitySuggestion } }
   | { op: 'changeUnit'; args: { from: IsoDate; unit: DistanceUnit } };
 
-export type PlanChange = PlanChangeBody & { readonly entry: { id: string; label: string } };
+export type PlanChange = PlanChangeBody & { readonly entry: { id: string; note: ChangeNote } };
 
 export type OperationBody =
   | PlanChange

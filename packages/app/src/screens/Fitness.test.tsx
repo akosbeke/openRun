@@ -18,10 +18,16 @@ const entry = (
 const log: FitnessEntry[] = [
   entry('2026-09-22', 3300, { basis: { date: '2026-09-22', distanceM: 10000, timeS: 3300 } }),
   entry('2026-11-14', 3171, {
-    cause: { kind: 'change', label: 'Time trial', changeId: 'c1' },
+    cause: {
+      kind: 'change',
+      note: { kind: 'raceTime', distanceM: 10_000, timeS: 3171 },
+      changeId: 'c1',
+    },
     basis: { date: '2026-11-14', distanceM: 10000, timeS: 3171, source: 'timeTrial' },
   }),
-  entry('2026-12-01', 3121, { cause: { kind: 'change', label: 'Pace raised', changeId: 'c2' } }),
+  entry('2026-12-01', 3121, {
+    cause: { kind: 'change', note: { kind: 'pacesFromTraining' }, changeId: 'c2' },
+  }),
 ];
 
 const show = (l: readonly FitnessEntry[]) =>
@@ -85,8 +91,8 @@ describe('Fitness', () => {
     show(log);
     const rows = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual([
-      'Pace raised 1 Dec · Estimated from your level 52:01',
-      'Time trial 14 Nov · Time trial: 10K in 52:51 52:51',
+      'Update paces from training 1 Dec · Estimated from your level 52:01',
+      'Update race time: 10 km in 52:51 14 Nov · Time trial: 10K in 52:51 52:51',
       'Plan started 22 Sep · 10K in 55:00, entered by you 55:00',
     ]);
   });
@@ -95,13 +101,13 @@ describe('Fitness', () => {
     show([
       entry('2026-12-01', 3300),
       entry('2026-12-01', 3200, {
-        cause: { kind: 'change', label: 'Review Focus 3', changeId: 'c' },
+        cause: { kind: 'change', note: { kind: 'easeBackIn' }, changeId: 'c' },
       }),
     ]);
     const rows = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
     expect(rows.map((r) => r.textContent)).toEqual([
-      expect.stringContaining('Review Focus 3'),
+      expect.stringContaining('Ease back in'),
       expect.stringContaining('Plan started'),
     ]);
   });

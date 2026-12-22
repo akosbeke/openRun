@@ -488,7 +488,7 @@
     "history": [
       {
         "id": "change-1",
-        "label": "Moved an easy run to Friday",
+        "note": { "kind": "move", "session": "easy", "toDate": "2026-12-11" },
         "appliedAt": "2026-12-08T18:00:00.000Z",
         "before": {
           "engineVersion": "0.1.0",

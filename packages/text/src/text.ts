@@ -1,5 +1,6 @@
+import { changeText } from './en/changes.js';
 import { exercise } from './en/exercises.js';
-import { activityName, raceName, sessionName, tuneUpName } from './en/names.js';
+import { activityName, activityNoun, raceName, sessionName, tuneUpName } from './en/names.js';
 import { reasonText } from './en/reasons.js';
 import { runName } from './en/runNames.js';
 
@@ -8,6 +9,8 @@ import { runName } from './en/runNames.js';
 export function english(region?: string) {
   return {
     activityName,
+    activityNoun,
+    change: changeText,
     exercise,
     raceName,
     reason: reasonText,

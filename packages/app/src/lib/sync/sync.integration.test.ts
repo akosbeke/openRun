@@ -69,7 +69,7 @@ const goalTime = (goalTimeS: number): Operation =>
   make({
     op: 'setGoalTime',
     args: { goalTimeS },
-    entry: { id: `goal-${goalTimeS}`, label: 'Goal time' },
+    entry: { id: `goal-${goalTimeS}`, note: { kind: 'goalTime', timeS: goalTimeS } },
   });
 const unit = (u: 'km' | 'mi'): Operation => make({ op: 'setUnit', args: { unit: u } });
 const track: TrackPoint[] = [
@@ -477,7 +477,11 @@ describe('sync against the real server', () => {
 
     await change(phone, goalTime(1400));
     await phone.sync.syncNow();
-    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 0 });
+    expect(phone.sync.status()).toEqual({
+      kind: 'recheck',
+      change: { note: { kind: 'goalTime', timeS: 1400 } },
+      behind: 0,
+    });
 
     await phone.sync.applyRecheck();
 
@@ -513,7 +517,11 @@ describe('sync against the real server', () => {
     const { phone, other } = await behind();
     await change(phone, goalTime(1400));
     await phone.sync.syncNow();
-    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 0 });
+    expect(phone.sync.status()).toEqual({
+      kind: 'recheck',
+      change: { note: { kind: 'goalTime', timeS: 1400 } },
+      behind: 0,
+    });
 
     await change(other, goalTime(1300));
     await other.sync.syncNow();
@@ -521,7 +529,11 @@ describe('sync against the real server', () => {
 
     await phone.sync.applyRecheck();
 
-    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 0 });
+    expect(phone.sync.status()).toEqual({
+      kind: 'recheck',
+      change: { note: { kind: 'goalTime', timeS: 1400 } },
+      behind: 0,
+    });
     expect((await serverDoc(phone.key)).version).toBe(version);
     const found = phone.sync.recheck();
     expect(fingerprint(found?.before ?? example)).toBe(fingerprint(other.store.doc()));
@@ -534,7 +546,11 @@ describe('sync against the real server', () => {
     await change(phone, goalTime(1400));
     await change(phone, unit('km'));
     await phone.sync.syncNow();
-    expect(phone.sync.status()).toEqual({ kind: 'recheck', label: 'Goal time', behind: 1 });
+    expect(phone.sync.status()).toEqual({
+      kind: 'recheck',
+      change: { note: { kind: 'goalTime', timeS: 1400 } },
+      behind: 1,
+    });
 
     await phone.sync.dropRecheck();
 

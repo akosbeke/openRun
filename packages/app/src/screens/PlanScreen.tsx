@@ -222,7 +222,7 @@ export const PlanScreen: FC<
         onLineUp={onLineUp}
         onRemoveLined={onRemoveLined}
       />
-      <History history={history} onUndo={onUndo} />
+      <History history={history} today={today} onUndo={onUndo} />
       <PlanDetails plan={plan} />
       {sheet === 'adjust' && (
         <AdjustSheet

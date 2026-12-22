@@ -1,8 +1,9 @@
 import type { FC } from 'react';
 import { activitySuggestion } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, LoadHr, Plan } from '@openrun/engine';
-import { activityNoun, formatHoursMinutes } from '../lib/format';
+import { formatHoursMinutes } from '../lib/format';
 import type { DismissArgs, Propose } from '../lib/planStore';
+import { useText } from '../lib/text';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
 
@@ -23,6 +24,7 @@ export const ActivitySuggestion: FC<{
   propose: Propose;
   onDismiss: (args: DismissArgs) => void;
 }> = ({ plan, activities, hr, today, pendingIds, propose, onDismiss }) => {
+  const { activityNoun } = useText();
   const suggestion = activitySuggestion(plan, activities, hr, today, pendingIds);
   const activity = suggestion && activities.find((a) => a.id === suggestion.activityId);
   if (!suggestion || !activity) return null;
@@ -44,7 +46,7 @@ export const ActivitySuggestion: FC<{
           onClick={() =>
             propose(
               { op: 'shortenForActivity', args: { suggestion } },
-              `Shorten after your ${name}`,
+              { activityType: activity.type },
             )
           }
         >
@@ -54,7 +56,10 @@ export const ActivitySuggestion: FC<{
       {suggestion.canEase && (
         <Button
           onClick={() =>
-            propose({ op: 'easeForActivity', args: { suggestion } }, `Ease after your ${name}`)
+            propose(
+              { op: 'easeForActivity', args: { suggestion } },
+              { activityType: activity.type },
+            )
           }
         >
           Make it easy

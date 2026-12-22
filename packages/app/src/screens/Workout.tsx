@@ -47,14 +47,7 @@ import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
 import type { PendingTreadmill } from '../lib/import/importState';
-import {
-  activityLabel,
-  capitalized,
-  formatDate,
-  formatDistance,
-  formatLog,
-  formatRaceTime,
-} from '../lib/format';
+import { capitalized, formatDate, formatDistance, formatLog, formatRaceTime } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { toHash } from '../lib/route';
@@ -478,7 +471,8 @@ function ActivityPage({
 }: PageProps & Activities & { session: ActivitySession }) {
   const { plan, today, readOnly, propose, go } = page;
   const hero = useSessionHero(session, { plan, today, pendingIds: [], activities }, undefined);
-  const remove = activityLabel('Remove', session.type);
+  const { change } = useText();
+  const unit = useUnit();
   return (
     <Page {...page} session={session} hero={hero}>
       <Why session={session} hero={hero} />
@@ -486,11 +480,12 @@ function ActivityPage({
         <Panel>
           <Row
             icon="trash"
-            title={remove}
+            title={change({ kind: 'removeActivity', type: session.type }, { unit, today })}
             sub="Runs moved for it stay where they are"
             onClick={() =>
-              propose({ op: 'removeActivity', args: { sessionId: session.id } }, remove, () =>
-                go({ name: 'today' }, session.date, { replace: true }),
+              propose(
+                { op: 'removeActivity', args: { sessionId: session.id } },
+                { afterApply: () => go({ name: 'today' }, session.date, { replace: true }) },
               )
             }
           />

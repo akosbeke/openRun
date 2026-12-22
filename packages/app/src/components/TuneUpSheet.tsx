@@ -3,7 +3,6 @@ import type { FC } from 'react';
 import { InvalidRequestError } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, TuneUp } from '@openrun/engine';
 import { raceSession } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage, goalPaceMessage } from '../lib/setup/errors';
 import { parseTime } from '../lib/setup/time';
@@ -96,10 +95,7 @@ export const TuneUpSheet: FC<{
       ...(goalTimeS !== undefined && { goalTimeS }),
     };
     try {
-      propose(
-        { op: 'addTuneUp', args: { race } },
-        `Tune-up race: ${text.tuneUpName(race, unit)}, ${formatDate(date, 'short')}`,
-      );
+      propose({ op: 'addTuneUp', args: { race } });
       onClose();
     } catch (e) {
       const dateMessage =

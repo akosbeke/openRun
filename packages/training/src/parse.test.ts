@@ -123,7 +123,7 @@ describe('parseOperation', () => {
       ...op,
       secret: 1,
       args: { ...op.args, more: true, trip: { ...(op.args as { trip: object }).trip, x: 'y' } },
-      entry: { ...(op as { entry: object }).entry, note: 'n' },
+      entry: { ...(op as { entry: object }).entry, label: 'n' },
     };
     expect(parsed(extra)).toEqual(op);
     const log = fixture('importRuns');
@@ -157,17 +157,26 @@ describe('parseOperation', () => {
     expect(parsed({ ...op, engineVersion: '10.20.30' }).engineVersion).toBe('10.20.30');
   });
 
-  it('checks the undo entry: only on plan changes, with a short label', () => {
+  it('checks the undo entry: only on plan changes, with a known note', () => {
     const move = fixture('moveSession') as Extract<Operation, { op: 'moveSession' }>;
-    const label = (n: number) => ({ ...move, entry: { id: 'e1', label: 'x'.repeat(n) } });
-    expect(parsed(label(200))).toEqual(label(200));
-    expect(() => parsed(label(201))).toThrow(InvalidOperationError);
-    expect(() => parsed({ ...move, entry: { id: '', label: 'Moved' } })).toThrow(
+    const { note } = move.entry;
+    const tuneUp = { kind: 'tuneUp', date: '2027-01-02', distanceM: 5000 };
+    expect(() => parsed({ ...move, entry: { id: '', note } })).toThrow(InvalidOperationError);
+    expect(() => parsed({ ...move, entry: { id: 'x'.repeat(201), note } })).toThrow(
       InvalidOperationError,
     );
-    expect(() => parsed({ ...move, entry: { id: 'x'.repeat(201), label: 'Moved' } })).toThrow(
-      InvalidOperationError,
-    );
+    for (const [bad, path] of [
+      [undefined, 'entry.note: '],
+      ['Moved a run', 'entry.note: '],
+      [{ kind: 'magic' }, 'entry.note.kind: '],
+      [{ ...note, label: 'Moved' }, 'entry.note.label: '],
+      [{ ...tuneUp, distanceM: NaN }, 'entry.note.distanceM: '],
+      [{ ...tuneUp, name: 'x'.repeat(10_000) }, 'entry.note.name: '],
+    ] as const) {
+      const op = { ...move, entry: { id: 'e1', note: bad } };
+      expect(() => parsed(op)).toThrow(InvalidOperationError);
+      expect(() => parsed(op)).toThrow(path);
+    }
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { entry, ...bare } = move;
     expect(() => parsed(bare)).toThrow(InvalidOperationError);

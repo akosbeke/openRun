@@ -30,8 +30,9 @@ import type {
 import { loadHr, planOf, unitOf } from './data.js';
 import type { CoachData } from './data.js';
 import { PAST_PLANS_TOOL } from './history.js';
+import { sharedNote } from './operation.js';
 import { READ_ONLY } from './tool.js';
-import type { Tool, ToolResult } from './tool.js';
+import type { CoachContext, Tool, ToolResult } from './tool.js';
 import {
   NO_MAX_HR,
   dateText,
@@ -271,18 +272,21 @@ function listActivities(data: CoachData, args: Record<string, unknown>): ToolRes
   };
 }
 
-function causeText(cause: FitnessCause): string {
+function causeText(cause: FitnessCause, { data, grants }: CoachContext): string {
   switch (cause.kind) {
     case 'plan':
       return `plan started (${cause.planKind})`;
     case 'change':
-      return runnerText(cause.label);
+      return runnerText(
+        text.change(sharedNote(cause.note, grants), { unit: unitOf(data), today: data.today }),
+      );
     case 'raceResult':
       return 'goal race result';
   }
 }
 
-function fitness(data: CoachData): ToolResult {
+function fitness(ctx: CoachContext): ToolResult {
+  const { data } = ctx;
   const unit = unitOf(data);
   const vdot = data.doc.fitness.at(-1)?.vdot ?? planOf(data)?.profile.vdot;
   if (vdot === undefined) return { text: 'No fitness estimate in openRun yet.' };
@@ -300,7 +304,8 @@ function fitness(data: CoachData): ToolResult {
     lines.push(
       'Fitness log:',
       ...data.doc.fitness.map(
-        (e) => `${dateText(e.date, 'short')}: VDOT ${vdotText(e.vdot)} · ${causeText(e.cause)}`,
+        (e) =>
+          `${dateText(e.date, 'short')}: VDOT ${vdotText(e.vdot)} · ${causeText(e.cause, ctx)}`,
       ),
     );
   }
@@ -321,7 +326,7 @@ function fitness(data: CoachData): ToolResult {
       log: data.doc.fitness.map((e) => ({
         date: e.date,
         vdot: e.vdot,
-        cause: causeText(e.cause),
+        cause: causeText(e.cause, ctx),
       })),
       bests,
     },
@@ -482,7 +487,7 @@ export const READ_TOOLS: readonly Tool[] = [
     access: 'see',
     annotations: READ_ONLY,
     inputSchema: NO_ARGS,
-    run: ({ data }) => fitness(data),
+    run: fitness,
   },
   {
     name: 'profile',

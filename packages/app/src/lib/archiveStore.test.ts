@@ -82,7 +82,7 @@ describe('archive store', () => {
     );
     const change = {
       id: 'h1',
-      label: 'Ease off',
+      note: { kind: 'easeBackIn' as const },
       appliedAt: '2026-12-01T07:00:00.000Z',
       before: plan,
     };

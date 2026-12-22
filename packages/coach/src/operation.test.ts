@@ -7,12 +7,11 @@ import type {
   Session,
   StrengthSession,
 } from '@openrun/engine';
-import { proposalOf } from '@openrun/training';
-import type { PlanChangeBody } from '@openrun/training';
-import { planOf } from './data.js';
+import { changeNote, proposalOf } from '@openrun/training';
+import type { NoteExtra, PlanChangeBody } from '@openrun/training';
+import { DEFAULT_GRANTS, planOf } from './data.js';
 import { TODAY, raceData } from './fixtures.test-helpers.js';
-import { changedCategories, operationLabel } from './operation.js';
-import type { ChangeBody } from './operation.js';
+import { changeLabel, changedCategories, sharedNote, undoLabel } from './operation.js';
 import { text } from './text.js';
 
 const data = raceData();
@@ -65,12 +64,6 @@ const days = {
   runsPerWeek: 4,
 };
 
-const undoEntry = {
-  id: 'h1',
-  label: 'Ease back in',
-  appliedAt: '2026-12-08T10:00:00Z',
-  before: plan,
-};
 describe('changedCategories', () => {
   const strength = sessions(plan).find(
     (s): s is StrengthSession => s.kind === 'strength' && s.date > '2026-12-14',
@@ -126,9 +119,13 @@ describe('changedCategories', () => {
   });
 });
 
-describe('operationLabel', () => {
-  const label = (body: ChangeBody, unit: 'km' | 'mi' = 'km', p: Plan = plan, more = {}) =>
-    operationLabel(body, TODAY, p, unit, more);
+describe('changeLabel', () => {
+  const label = (
+    body: PlanChangeBody,
+    unit: 'km' | 'mi' = 'km',
+    p: Plan = plan,
+    extra: NoteExtra = {},
+  ) => changeLabel(changeNote(body, p, unit, extra), { unit, today: TODAY });
 
   it('names a move by session and weekday', () => {
     expect(label({ op: 'moveSession', args: { sessionId: run.id, toDate: '2026-12-19' } })).toBe(
@@ -217,8 +214,7 @@ describe('operationLabel', () => {
   });
 
   it('names a change after an activity by the activity noun', () => {
-    const activities = [{ id: 'activity-1', type: 'cycle' }];
-    const more = { activities };
+    const more = { activityType: 'cycle' } as const;
     expect(
       label(
         { op: 'shortenForActivity', args: { suggestion: activitySuggestion } },
@@ -233,8 +229,17 @@ describe('operationLabel', () => {
   });
 
   it('names an undo by the change it undoes', () => {
-    expect(
-      label({ op: 'undo', args: { entryId: 'h1' } }, 'km', plan, { history: [undoEntry] }),
-    ).toBe('Undo: "Ease back in"');
+    const context = { unit: 'km', today: TODAY } as const;
+    expect(undoLabel({ kind: 'easeBackIn' }, context)).toBe('Undo: "Ease back in"');
+    const named = { kind: 'tuneUp', date: '2027-01-02', distanceM: 5000, name: 'A "B"' } as const;
+    expect(undoLabel(named, context)).toBe('Undo: "Tune-up race: A \\"B\\", 2 Jan"');
+  });
+
+  it('leaves the activity a change was made after out without access to runs', () => {
+    const ease = { kind: 'easeAfter', type: 'cycle' } as const;
+    expect(sharedNote(ease, { ...DEFAULT_GRANTS, runs: 'none' })).toEqual({ kind: 'easeAfter' });
+    expect(sharedNote(ease, { ...DEFAULT_GRANTS, runs: 'see' })).toEqual(ease);
+    const planned = { kind: 'addActivity', type: 'hike' } as const;
+    expect(sharedNote(planned, { ...DEFAULT_GRANTS, runs: 'none' })).toEqual(planned);
   });
 });

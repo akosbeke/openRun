@@ -21,6 +21,7 @@ import {
   withCopies,
 } from '@openrun/engine';
 import type {
+  ChangeNote,
   DistanceUnit,
   HrSetting,
   IsoDate,
@@ -46,6 +47,7 @@ import { Notice } from './components/ui/Notice';
 import { loadArchive, loadArchived } from './lib/archiveStore';
 import {
   LinedStartError,
+  changeNote,
   followerStart,
   linkedRunIds,
   makeOperation,
@@ -85,7 +87,10 @@ import {
   writeStorage,
 } from './lib/storage';
 import { appConnectFlow } from './lib/sync/appSync';
+import { changeLabel } from './lib/sync/queue';
+import type { RefusedChange } from './lib/sync/queue';
 import { useSync } from './lib/sync/useSync';
+import { useText } from './lib/text';
 import { createTrainingStore, loadTrainingDocument } from './lib/trainingStore';
 import type { Saved, TrainingStore } from './lib/trainingStore';
 import { UnitContext, deviceUnit } from './lib/unit';
@@ -118,7 +123,7 @@ import { useHashRoute } from './useHashRoute';
 type Pending = {
   body: PlanChangeBody;
   proposal: Proposal;
-  label: string;
+  note: ChangeNote;
   afterApply: ((plan: Plan) => void) | undefined;
   // What the proposal was made from
   plan: Plan;
@@ -308,9 +313,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     useCallback(() => waitingRef.current, []),
   );
   const { sync, status: syncStatus } = server;
+  const text = useText();
   // The changes left behind it, as the card said when the re-check preview opened
   const [rechecking, setRechecking] = useState<number>();
-  const [refused, setRefused] = useState<readonly string[]>([]);
+  const [refused, setRefused] = useState<readonly RefusedChange[]>([]);
   const { connecting } = server;
   const connectFlow = useMemo(
     () => (onGaps: () => void) => connecting(appConnectFlow(store, __APP_VERSION__)(onGaps)),
@@ -540,10 +546,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       const taken = sync.refusals();
       if (taken.length === 0) return;
       sync.dismissRefusals();
-      const texts = taken.map(
-        ({ label, reason }) => `“${label}” couldn't be made on your server's plan: ${reason}`,
-      );
-      setRefused((shown) => [...new Set([...shown, ...texts])]);
+      setRefused((shown) => [...shown, ...taken]);
     };
     take();
     return sync.subscribe(take);
@@ -682,19 +685,20 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       : undefined;
 
   // The preview of the newest plan; an engine refusal goes back to the sheet that asked
-  const propose: Propose = (body, label, afterApply) => {
+  const propose: Propose = (body, { afterApply, note: given, ...extra } = {}) => {
     const { plan: from } = currentChain().current;
     const proposal = proposalOf(store.doc(), body, { today: localToday(new Date()) }, pendingIds);
-    setPending({ body, proposal, label, afterApply, plan: from, pendingIds });
+    const note = given ?? changeNote(body, from, unit, extra);
+    setPending({ body, proposal, note, afterApply, plan: from, pendingIds });
   };
 
   // The change runs again on the newest plan, made at the tap. One the engine refuses then shows as
   // outdated, so the runner makes it again
   const apply = (shown: Pending) => {
-    const { body, label, afterApply } = shown;
+    const { body, note, afterApply } = shown;
     const now = new Date();
     try {
-      dispatch({ ...body, entry: { id: newId(now), label } }, now);
+      dispatch({ ...body, entry: { id: newId(now), note } }, now);
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
       setPending({ ...shown, refused: true });
@@ -810,6 +814,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return deleted === 'doneExceptWatch' ? `${notice} ${WATCH_LEFT_NOTICE}` : notice;
   })();
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
+  const context = { unit, today };
   const notices = [
     ...(!loadedPlan && noPlanNotice !== undefined ? [noPlanNotice] : []),
     ...(unsaved || writeFailed ? [UNSAVED_NOTICE] : []),
@@ -821,7 +826,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       : [`Your lined-up plan couldn't be restored: ${linedDropped}`]),
     // A race result that misses Past plans has its own notice
     ...(archiveFailed && !resultNotice ? [ARCHIVE_FAILED_NOTICE] : []),
-    ...refused,
+    // Each once, as shown
+    ...new Set(
+      refused.map(
+        ({ change, reason }) =>
+          `“${changeLabel(change, text, context)}” couldn't be made on your server's plan: ${reason}`,
+      ),
+    ),
   ];
 
   const warnings = <AppNotices notices={notices} />;
@@ -873,7 +884,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             recheck={
               syncStatus?.kind === 'recheck'
                 ? {
-                    label: syncStatus.label,
+                    label: changeLabel(syncStatus.change, text, context),
                     behind: syncStatus.behind,
                     onOpen: () => setRechecking(syncStatus.behind),
                   }
@@ -1117,7 +1128,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       {pending && (
         <ChangePreview
           proposal={pending.proposal}
-          label={pending.label}
+          label={text.change(pending.note, context)}
           outdated={
             pending.refused === true || pending.plan !== plan || pending.pendingIds !== pendingIds
           }
@@ -1130,7 +1141,12 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         />
       )}
       {rechecking !== undefined && sync && (
-        <RecheckPreview sync={sync} behind={rechecking} onClose={() => setRechecking(undefined)} />
+        <RecheckPreview
+          sync={sync}
+          behind={rechecking}
+          today={today}
+          onClose={() => setRechecking(undefined)}
+        />
       )}
       {goalTimeOpen && plan && (
         <GoalTimeSheet plan={plan} propose={propose} onClose={() => setGoalTimeOpen(false)} />

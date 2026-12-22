@@ -16,6 +16,7 @@ import {
 } from '@openrun/engine';
 import type {
   ActivityRecord,
+  ChangeNote,
   DistanceUnit,
   FitnessCause,
   IsoDate,
@@ -217,12 +218,12 @@ function withRunsLogged(
   if (movedId === undefined) {
     return { after: withCurrent(chain, updatePlan(chain.current, plan), unit) };
   }
-  const label = 'Moved your run to the day you ran it';
-  const entry = { id: op.args.moveEntryId, label };
+  const note: ChangeNote = { kind: 'movedToRunDay', session: runAt(plan, movedId).nameId };
+  const entry = { id: op.args.moveEntryId, note };
   checkNewEntry(doc, chain, entry.id, 'moveEntryId');
   return {
     after: withCurrent(chain, recordChange(chain.current, plan, entry, op.at), unit),
-    cause: { kind: 'change', label, changeId: entry.id },
+    cause: { kind: 'change', note, changeId: entry.id },
   };
 }
 
@@ -382,7 +383,7 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
       checkNewEntry(doc, chain, op.entry.id, 'entry.id');
       const proposal = proposalOf(doc, op, { today: op.today }, op.waiting);
       const current = applyProposal(chain.current, proposal, op.entry, op.at);
-      const cause: FitnessCause = { kind: 'change', label: op.entry.label, changeId: op.entry.id };
+      const cause: FitnessCause = { kind: 'change', note: op.entry.note, changeId: op.entry.id };
       return written(doc, withCurrent(chain, current, unit), op.today, cause);
     }
   }

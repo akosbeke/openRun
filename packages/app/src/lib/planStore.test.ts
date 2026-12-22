@@ -103,7 +103,7 @@ describe('loadPlan', () => {
     const state = applyProposal(
       newPlanState(benchmark),
       proposalTo(benchmark, marathon),
-      { id: 'x', label: 'x' },
+      { id: 'x', note: { kind: 'easeBackIn' as const } },
       NOW.toISOString(),
     );
     const storage = memoryStorage();
@@ -127,7 +127,7 @@ describe('loadPlan', () => {
     const state = applyProposal(
       newPlanState(away),
       proposalTo(away, eased),
-      { id: 'x', label: 'x' },
+      { id: 'x', note: { kind: 'easeBackIn' as const } },
       NOW.toISOString(),
     );
     const storage = memoryStorage();
@@ -152,7 +152,7 @@ describe('loadPlan', () => {
     const state = applyProposal(
       newPlanState(benchmark),
       proposalTo(benchmark, changed),
-      { id: 'x', label: 'x' },
+      { id: 'x', note: { kind: 'easeBackIn' as const } },
       NOW.toISOString(),
     );
     const storage = memoryStorage();
@@ -165,7 +165,7 @@ describe('loadPlan', () => {
     const undone = applyProposal(
       state,
       proposalTo(changed, benchmark),
-      { id: 'y', label: 'y' },
+      { id: 'y', note: { kind: 'easeBackIn' as const } },
       NOW.toISOString(),
     );
     saveChain(storage, chainOf(undone));
@@ -265,7 +265,7 @@ describe('loadPlan', () => {
     const broken: Plan = { ...benchmark, weeks: [{ ...first, index: 99 }, ...rest] };
     const entry = (id: string, before: unknown) => ({
       id,
-      label: id,
+      note: { kind: 'easeBackIn' as const },
       appliedAt: NOW.toISOString(),
       before,
     });
@@ -299,7 +299,7 @@ describe('loadPlan', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const entry = (id: string, appliedAt: string) => ({
       id,
-      label: id,
+      note: { kind: 'easeBackIn' as const },
       appliedAt,
       before: benchmark,
     });
@@ -315,7 +315,12 @@ describe('loadPlan', () => {
 
   it('a stored plan with a tune-up loads, as plan and as a History before', () => {
     const tuned = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000, name: 'Parkrun' });
-    const entry = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before: tuned };
+    const entry = {
+      id: 'a',
+      note: { kind: 'easeBackIn' as const },
+      appliedAt: NOW.toISOString(),
+      before: tuned,
+    };
     const loaded = loadPlan(stored({ version: 1, plan: tuned, history: [entry] }));
     expect(loaded.status).toBe('ok');
     expect(loaded.status === 'ok' && loaded.current.plan).toEqual(tuned);
@@ -324,7 +329,12 @@ describe('loadPlan', () => {
 
   it('a stored plan with an activity without an effort loads, as plan and as a History before', () => {
     const hiking = withActivity(benchmark, { date: '2026-12-19', type: 'hike', minutes: 180 });
-    const entry = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before: hiking };
+    const entry = {
+      id: 'a',
+      note: { kind: 'easeBackIn' as const },
+      appliedAt: NOW.toISOString(),
+      before: hiking,
+    };
     const loaded = loadPlan(stored({ version: 1, plan: hiking, history: [entry] }));
     expect(loaded.status).toBe('ok');
     expect(loaded.status === 'ok' && loaded.current.plan).toEqual(hiking);
@@ -348,7 +358,7 @@ describe('loadPlan', () => {
   it('keeps at most 20 history entries on load, newest first', () => {
     const history = Array.from({ length: MAX_HISTORY + 2 }, (_, i) => ({
       id: `e${i}`,
-      label: `change ${i}`,
+      note: { kind: 'easeBackIn' as const },
       appliedAt: NOW.toISOString(),
       before: benchmark,
     }));
@@ -414,7 +424,12 @@ describe('a stored log', () => {
   it('a history entry with an unreadable log entry is kept without that entry', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const before = { ...benchmark, log: 'not a log' };
-    const entry = { id: 'a', label: 'a', appliedAt: NOW.toISOString(), before };
+    const entry = {
+      id: 'a',
+      note: { kind: 'easeBackIn' as const },
+      appliedAt: NOW.toISOString(),
+      before,
+    };
     const loaded = loadPlan(stored({ version: 1, plan: benchmark, history: [entry] }));
     expect(loaded.status === 'ok' && loaded.current.history).toEqual([
       { ...entry, before: benchmark },
@@ -769,7 +784,7 @@ describe('efforts of a plan from outside', () => {
 
     const entry = (id: string, before: unknown) => ({
       id,
-      label: id,
+      note: { kind: 'easeBackIn' as const },
       appliedAt: NOW.toISOString(),
       before,
     });

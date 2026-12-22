@@ -1,5 +1,5 @@
 import { isOpenEndedBase } from '@openrun/engine';
-import type { Plan, PlanRequest } from '@openrun/engine';
+import type { ChangeNote, Plan, PlanRequest } from '@openrun/engine';
 import {
   isPlan,
   isRaceResult,
@@ -14,6 +14,7 @@ import {
 import type {
   ChainState,
   HistoryEntry,
+  NoteExtra,
   OperationBody,
   PlanChangeBody,
   PlanState,
@@ -26,11 +27,10 @@ export const LEGACY_KEY = 'openrun.request';
 export const REJECTED_KEY = 'openrun.plan.rejected';
 
 // Opens the change preview, or throws the engine's refusal; afterApply runs once the change is
-// applied
+// applied. note: stored instead of the note the change makes itself
 export type Propose = (
   body: PlanChangeBody,
-  label: string,
-  afterApply?: (plan: Plan) => void,
+  options?: NoteExtra & { readonly note?: ChangeNote; readonly afterApply?: (plan: Plan) => void },
 ) => void;
 
 export type DismissArgs = Extract<OperationBody, { op: 'dismissSuggestion' }>['args'];

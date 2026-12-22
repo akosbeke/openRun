@@ -7,8 +7,6 @@ export const text = textFor('en');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const kmPer = (unit: DistanceUnit) => metresPer(unit) / 1000;
 
@@ -35,9 +33,6 @@ export const NO_MAX_HR =
 
 export const todayText = (iso: IsoDate): string =>
   `Today is ${dateText(iso, 'day')} ${iso.slice(0, 4)}.`;
-
-export const dayNameText = (iso: IsoDate): string =>
-  DAY_NAMES[new Date(`${iso}T00:00:00Z`).getUTCDay()] as string;
 
 export function dateRangeText(start: IsoDate, end: IsoDate): string {
   if (start === end) return dateText(start, 'short');
@@ -93,34 +88,6 @@ const raceDistanceText = (metres: number, unit: DistanceUnit): string =>
 export const raceDistanceLabel = (metres: number, unit: DistanceUnit): string =>
   standardRaceName(metres, unit) ?? distanceLabel(metres, unit);
 
-// The activity in a sentence: "Ease after your ride"
-const ACTIVITY_NOUNS: Record<string, string> = {
-  walk: 'walk',
-  hike: 'hike',
-  cycle: 'ride',
-  swim: 'swim',
-  row: 'row',
-  elliptical: 'elliptical session',
-  stairs: 'stair climb',
-  crossCountrySki: 'cross-country ski',
-  downhillSki: 'ski day',
-  snowboard: 'snowboard day',
-  strength: 'strength session',
-  hiit: 'HIIT session',
-  yoga: 'yoga session',
-  pilates: 'pilates session',
-  dance: 'dance session',
-  climbing: 'climbing session',
-  paddle: 'paddle',
-  teamSport: 'team sport game',
-  racketSport: 'racket sport game',
-  other: 'activity',
-};
-
-export const activityNoun = (type: string): string => ACTIVITY_NOUNS[type] ?? 'activity';
-
-export const groupedText = (n: number): string => n.toLocaleString('en-US');
-
 // A length of time as the app labels a change: "40 min", "1 h 30 min"
 export function durationText(seconds: number): string {
   const totalMinutes = Math.round(seconds / 60);
@@ -137,10 +104,11 @@ export function hoursMinutesText(minutes: number): string {
 }
 
 // A name the runner typed is quoted as data; every other name is openRun's own
+export const quotedName = <T extends { readonly name?: string }>(named: T): T =>
+  named.name === undefined ? named : { ...named, name: runnerText(named.name) };
+
 export const sessionText = (s: Session, unit: DistanceUnit): string =>
-  (s.kind === 'race' || s.kind === 'tuneUp') && s.name !== undefined
-    ? runnerText(s.name)
-    : text.sessionName(s, unit);
+  text.sessionName(s.kind === 'race' || s.kind === 'tuneUp' ? quotedName(s) : s, unit);
 
 // One planned session as a line: "Sat 21 Dec: Intervals 6 × 800 m · 9.0 km"
 export function sessionLine(s: Session, unit: DistanceUnit): string {

@@ -1,24 +1,30 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
+import type { ChangeNote } from '@openrun/engine';
 import type { HistoryEntry } from '@openrun/training';
 import { fixturePlans } from '../test/plans';
 import { History } from './History';
 
-const entry = (id: string, label: string, appliedAt: Date): HistoryEntry => ({
+const entry = (id: string, note: ChangeNote, appliedAt: Date): HistoryEntry => ({
   id,
-  label,
+  note,
   appliedAt: appliedAt.toISOString(),
   before: fixturePlans.benchmark,
 });
 
 // Newest first, as the plan state keeps it
 const history = [
-  entry('c', 'Move Long run to Sunday', new Date(2026, 11, 10, 23, 30)),
-  entry('b', 'Update race time: 10K in 48:30', new Date(2026, 11, 8, 9, 0)),
-  entry('a', 'Move Easy run to Friday', new Date(2026, 11, 2, 0, 15)),
+  entry(
+    'c',
+    { kind: 'move', session: 'long-easy', toDate: '2026-12-13' },
+    new Date(2026, 11, 10, 23, 30),
+  ),
+  entry('b', { kind: 'raceTime', distanceM: 10_000, timeS: 2910 }, new Date(2026, 11, 8, 9, 0)),
+  entry('a', { kind: 'move', session: 'easy', toDate: '2026-12-04' }, new Date(2026, 11, 2, 0, 15)),
 ];
 
-const show = (onUndo = vi.fn()) => render(<History history={history} onUndo={onUndo} />);
+const show = (onUndo = vi.fn()) =>
+  render(<History history={history} today="2026-12-11" onUndo={onUndo} />);
 
 const row = (label: string) => {
   const li = screen.getByText(label).closest('li');
@@ -39,9 +45,21 @@ describe('History', () => {
     const items = within(screen.getByRole('region', { name: 'History' })).getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([
       expect.stringContaining('Move Long run to Sunday 10 Dec'),
-      expect.stringContaining('Update race time: 10K in 48:30 8 Dec'),
+      expect.stringContaining('Update race time: 10 km in 48:30 8 Dec'),
       expect.stringContaining('Move Easy run to Friday 2 Dec'),
     ]);
+  });
+
+  it('says today for a hot day only on that day', () => {
+    const hot = entry(
+      'h',
+      { kind: 'hotDay', date: '2026-12-11', value: 72, unit: 'F' },
+      new Date(),
+    );
+    const { rerender } = render(<History history={[hot]} today="2026-12-11" onUndo={vi.fn()} />);
+    expect(screen.getByText('Hot today: 72 °F')).toBeTruthy();
+    rerender(<History history={[hot]} today="2026-12-12" onUndo={vi.fn()} />);
+    expect(screen.getByText('Hot on 11 Dec: 72 °F')).toBeTruthy();
   });
 
   it('undoing the newest change undoes it at once', () => {
@@ -65,7 +83,7 @@ describe('History', () => {
   it('keeping an older change closes the question without undoing', () => {
     const onUndo = vi.fn();
     show(onUndo);
-    const middle = row('Update race time: 10K in 48:30');
+    const middle = row('Update race time: 10 km in 48:30');
     fireEvent.click(within(middle).getByRole('button', { name: 'Undo' }));
     expect(within(middle).getByText('This also undoes 1 later change.')).toBeTruthy();
     fireEvent.click(within(middle).getByRole('button', { name: 'Keep' }));
@@ -89,7 +107,7 @@ describe('History', () => {
     show();
     for (const [label, text] of [
       ['Move Easy run to Friday', 'This also undoes 2 later changes.'],
-      ['Update race time: 10K in 48:30', 'This also undoes 1 later change.'],
+      ['Update race time: 10 km in 48:30', 'This also undoes 1 later change.'],
     ] as const) {
       fireEvent.click(within(row(label)).getByRole('button', { name: 'Undo' }));
       expect(document.activeElement).toBe(screen.getByRole('group', { name: text }));
@@ -100,7 +118,7 @@ describe('History', () => {
     render(
       <main>
         <h1>Plan</h1>
-        <History history={history} onUndo={vi.fn()} />
+        <History history={history} today="2026-12-11" onUndo={vi.fn()} />
       </main>,
     );
 
@@ -115,7 +133,7 @@ describe('History', () => {
     show();
     const undo = (label: string) =>
       fireEvent.click(within(row(label)).getByRole('button', { name: 'Undo' }));
-    undo('Update race time: 10K in 48:30');
+    undo('Update race time: 10 km in 48:30');
     undo('Move Long run to Sunday');
     expect(screen.queryByText(/^This also undoes/)).toBeNull();
   });
@@ -129,7 +147,7 @@ describe('History', () => {
   });
 
   it('an empty history renders nothing', () => {
-    const { container } = render(<History history={[]} onUndo={vi.fn()} />);
+    const { container } = render(<History history={[]} today="2026-12-11" onUndo={vi.fn()} />);
     expect(container.innerHTML).toBe('');
   });
 });

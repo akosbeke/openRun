@@ -24,7 +24,6 @@ import { shapeBars } from '@openrun/training';
 import type { ArchivedPlan } from '@openrun/training';
 import type { SessionState } from './dayState';
 import {
-  activityNoun,
   capitalized,
   formatDateRange,
   formatDistance,
@@ -106,7 +105,7 @@ type ForActivity = Extract<Reason, { code: 'MOVED_FOR_ACTIVITY' | 'SHORTENED_FOR
 
 // A run moved or shortened out of a planned activity's way says so, after its latest such change,
 // while that activity is still in the plan
-export function forActivityNote(s: RunSession, plan: Plan): string | undefined {
+export function forActivityNote(s: RunSession, plan: Plan, text: Text): string | undefined {
   const reason = s.why
     .filter(
       (r): r is ForActivity =>
@@ -120,7 +119,7 @@ export function forActivityNote(s: RunSession, plan: Plan): string | undefined {
   );
   if (!planned) return undefined;
   const how = reason.code === 'MOVED_FOR_ACTIVITY' ? 'Moved' : 'Shortened';
-  return `${how} for your ${activityNoun(type)}`;
+  return `${how} for your ${text.activityNoun(type)}`;
 }
 
 export function sessionSize(s: RunSession, unit: DistanceUnit): string {

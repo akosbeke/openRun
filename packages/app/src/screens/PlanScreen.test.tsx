@@ -164,7 +164,7 @@ describe('PlanScreen', () => {
   it('puts your plans, the history and the details after the weeks', () => {
     const entry: HistoryEntry = {
       id: 'e1',
-      label: 'Move Long run to Sunday',
+      note: { kind: 'move', session: 'long-easy', toDate: '2026-12-13' },
       appliedAt: new Date(2026, 11, 10, 12).toISOString(),
       before: benchmark,
     };

@@ -125,7 +125,7 @@ describe('readChecked', () => {
 describe('readHistory', () => {
   const entry = (id: string, before: unknown = benchmark, appliedAt = NOW) => ({
     id,
-    label: `change ${id}`,
+    note: { kind: 'easeBackIn' },
     appliedAt,
     before,
   });
@@ -138,6 +138,13 @@ describe('readHistory', () => {
       entry('c', benchmark, 'yesterday'),
     ]);
     expect(read.kept.map((e) => e.id)).toEqual(['a']);
+    expect(read.unusable).toBe(3);
+  });
+
+  it('drops an entry without a note it knows', () => {
+    const notes = [undefined, { kind: 'magic' }, { kind: 'goalTime', timeS: 1e9 }];
+    const read = readHistory([entry('a'), ...notes.map((note) => ({ ...entry('b'), note }))]);
+    expect(read.kept).toEqual([entry('a')]);
     expect(read.unusable).toBe(3);
   });
 

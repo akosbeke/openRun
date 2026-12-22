@@ -49,7 +49,12 @@ const DATA = {
     version: 1,
     plan,
     history: [
-      { id: 'h1', label: 'Moved a run', appliedAt: '2026-12-10T10:00:00.000Z', before: plan },
+      {
+        id: 'h1',
+        note: { kind: 'move', session: 'easy', toDate: '2026-12-11' },
+        appliedAt: '2026-12-10T10:00:00.000Z',
+        before: plan,
+      },
     ],
   },
   'openrun.runSummaries': [{ ...summary, ...summarize(checkRunRecord(run)) }],

@@ -1,7 +1,6 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
 import type { Plan } from '@openrun/engine';
-import { formatRaceTime } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage, goalPaceMessage } from '../lib/setup/errors';
 import { formatTime, parseTime } from '../lib/setup/time';
@@ -25,10 +24,7 @@ export const GoalTimeSheet: FC<{
 
   const submit = (goal: number | undefined) => {
     try {
-      propose(
-        { op: 'setGoalTime', args: goal === undefined ? {} : { goalTimeS: goal } },
-        goal === undefined ? 'Goal time cleared' : `Goal time: ${formatRaceTime(goal)}`,
-      );
+      propose({ op: 'setGoalTime', args: goal === undefined ? {} : { goalTimeS: goal } });
       onClose();
     } catch (e) {
       setError(engineErrorMessage(e, { goalTimeS: goalPaceMessage(unit) }));

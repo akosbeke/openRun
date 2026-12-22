@@ -4,6 +4,7 @@ import {
   MAX_REPEAT,
   RUN_NAME_IDS,
   checkActivityRecord,
+  checkChangeNote,
   checkHrSetting,
   checkRunRecord,
   daysBetween,
@@ -13,6 +14,7 @@ import {
 } from '@openrun/engine';
 import type {
   ActivitySuggestion,
+  ChangeNote,
   DistanceUnit,
   Effort,
   IsoDate,
@@ -556,10 +558,11 @@ export function parseOperation(v: unknown, serverToday: IsoDate): Operation {
     fail('engineVersion', 'is not a version');
   }
   const args = ARGS[op](object(o.args, 'args'), today);
-  let entry: { entry?: { id: string; label: string } } = {};
+  let entry: { entry?: { id: string; note: ChangeNote } } = {};
   if (PLAN_CHANGES.has(op)) {
     const e = object(o.entry, 'entry');
-    entry = { entry: { id: id(e.id, 'entry.id'), label: text(e.label, 'entry.label') } };
+    const note = engine(() => checkChangeNote(e.note, 'note'), 'note', 'entry.note');
+    entry = { entry: { id: id(e.id, 'entry.id'), note } };
   } else if (o.entry !== undefined) {
     fail('entry', 'is only for a plan change');
   }

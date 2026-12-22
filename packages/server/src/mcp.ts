@@ -10,7 +10,7 @@ import {
   type CoachData,
   type Preview,
 } from '@openrun/coach';
-import { InvalidRequestError, type TrackPoint } from '@openrun/engine';
+import { InvalidRequestError, type ChangeNote, type TrackPoint } from '@openrun/engine';
 import { InvalidDocumentError, emptyDocument, isRecord, type Operation } from '@openrun/training';
 import type { AppDeps } from './app.js';
 import { requireAssistant } from './assistants.js';
@@ -129,7 +129,7 @@ function savedChange(
   db: Database,
   assistant: { accountId: number; deviceId: number },
   previewId: string,
-): { label?: string } | undefined {
+): { note?: ChangeNote } | undefined {
   const row = db
     .prepare(
       'SELECT operation FROM operations WHERE account_id = ? AND op_id = ? AND device_id = ?',
@@ -137,7 +137,7 @@ function savedChange(
     .get(assistant.accountId, previewId, assistant.deviceId) as { operation: string } | undefined;
   if (!row) return undefined;
   const operation = JSON.parse(row.operation) as Operation;
-  return 'entry' in operation ? { label: operation.entry.label } : {};
+  return 'entry' in operation ? { note: operation.entry.note } : {};
 }
 
 /** Saves a preview through the sync path; a refusal is the tool's error text. */

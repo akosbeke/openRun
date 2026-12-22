@@ -1,8 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FC } from 'react';
+import type { IsoDate } from '@openrun/engine';
 import { localToday } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import { focusOn, focusTitle } from '../lib/pageFocus';
+import { useText } from '../lib/text';
+import { useUnit } from '../lib/unit';
 import type { HistoryEntry } from '@openrun/training';
 import { Button } from './ui/Button';
 import { Panel } from './ui/Panel';
@@ -40,10 +43,13 @@ function UndoQuestion({
 }
 
 // Undoing an entry also undoes every newer one, so an older entry asks first
-export const History: FC<{ history: readonly HistoryEntry[]; onUndo: (id: string) => void }> = ({
-  history,
-  onUndo,
-}) => {
+export const History: FC<{
+  history: readonly HistoryEntry[];
+  today: IsoDate;
+  onUndo: (id: string) => void;
+}> = ({ history, today, onUndo }) => {
+  const { change } = useText();
+  const unit = useUnit();
   const [asking, setAsking] = useState<string>();
   const undoButton = useRef<HTMLElement>(null);
   const undo = (id: string) => {
@@ -58,7 +64,7 @@ export const History: FC<{ history: readonly HistoryEntry[]; onUndo: (id: string
         {history.map((entry, i) => (
           <li key={entry.id}>
             <Row
-              title={entry.label}
+              title={change(entry.note, { unit, today })}
               sub={formatDate(localToday(new Date(entry.appliedAt)), 'short')}
               end={
                 <Button

@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { applyOperation, fingerprint, proposalOf } from '@openrun/training';
-import type { Proposal } from '@openrun/engine';
+import type { IsoDate, Proposal } from '@openrun/engine';
 import type { Operation, TrainingDocument } from '@openrun/training';
 import type { Sync } from '../lib/sync/controller';
 import { planName } from '../lib/session';
-import { isRefusal, operationLabel } from '../lib/sync/queue';
+import { changeLabel, changeOf, isRefusal } from '../lib/sync/queue';
+import { useText } from '../lib/text';
+import { useUnit } from '../lib/unit';
 import { ChangePreview, RECHECK_TEXT, behindText } from './ChangePreview';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -64,14 +66,18 @@ const FAILED = {
 export const RecheckPreview: FC<{
   sync: Pick<Sync, 'recheck' | 'applyRecheck' | 'dropRecheck'>;
   behind: number;
+  today: IsoDate;
   onClose: () => void;
-}> = ({ sync, behind, onClose }) => {
-  const [{ label, held }] = useState(() => {
+}> = ({ sync, behind, today, onClose }) => {
+  const text = useText();
+  const unit = useUnit();
+  const [{ change, held }] = useState(() => {
     const found = sync.recheck();
     if (found === undefined) throw new Error('No change waits for a recheck');
     const op = found.entry.operation;
-    return { label: operationLabel(op), held: heldOn(found.before, found.after, op) };
+    return { change: changeOf(op), held: heldOn(found.before, found.after, op) };
   });
+  const label = changeLabel(change, text, { unit, today });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 

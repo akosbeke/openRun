@@ -454,7 +454,12 @@ describe('withCurrent and dismissGoal', () => {
     });
     const next = withCurrent(
       state,
-      recordChange(state.current, changed, { id: nextId(), label: 'Fewer runs' }, AT),
+      recordChange(
+        state.current,
+        changed,
+        { id: nextId(), note: { kind: 'days', from: '2026-12-14' } },
+        AT,
+      ),
       'km',
     );
     expect(next.current.plan).toBe(changed);
@@ -468,7 +473,7 @@ describe('withCurrent and dismissGoal', () => {
     const repeated = repeatWeek(state.current.plan, 2).proposed;
     const next = withCurrent(
       state,
-      recordChange(state.current, repeated, { id: nextId(), label: 'Repeat week' }, AT),
+      recordChange(state.current, repeated, { id: nextId(), note: { kind: 'easeBackIn' } }, AT),
       'km',
     );
     const later = addDays(before.plan.request.startDate, 7);
@@ -568,7 +573,7 @@ describe("the app's unit", () => {
     const repeated = repeatWeek(state.current.plan, 2).proposed;
     const changed = withCurrent(
       state,
-      recordChange(state.current, repeated, { id: nextId(), label: 'Repeat week' }, AT),
+      recordChange(state.current, repeated, { id: nextId(), note: { kind: 'easeBackIn' } }, AT),
       'km',
     );
     const miles = withCurrent(changed, changed.current, 'mi');

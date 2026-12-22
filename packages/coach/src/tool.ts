@@ -1,4 +1,5 @@
 import { InvalidRequestError } from '@openrun/engine';
+import type { ChangeNote } from '@openrun/engine';
 import type { Access, Category, CoachData, Grants } from './data.js';
 import type { Preview, PreviewBook } from './preview.js';
 import { checkArgs } from './schema.js';
@@ -13,7 +14,7 @@ export type CoachContext = {
   previews: PreviewBook;
   apply: (p: Preview) => string;
   // For a preview id the book no longer holds: the change the host saved under it, if any
-  alreadyApplied?: (previewId: string) => { label?: string } | undefined;
+  alreadyApplied?: (previewId: string) => { note?: ChangeNote } | undefined;
   onError?: (e: unknown) => void;
 };
 

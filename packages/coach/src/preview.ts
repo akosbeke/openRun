@@ -1,5 +1,5 @@
 import { InvalidRequestError, deepEqual } from '@openrun/engine';
-import type { DistanceUnit, Proposal, Session } from '@openrun/engine';
+import type { ChangeNote, DistanceUnit, Proposal, Session } from '@openrun/engine';
 import type { ChainState, Operation, TrainingDocument } from '@openrun/training';
 import { planOf, unitOf } from './data.js';
 import type { Category, CoachData } from './data.js';
@@ -11,6 +11,7 @@ export type Preview = {
   summary: string;
   operation: Operation;
   label: string;
+  note?: ChangeNote; // none for an undo
   // The grants apply_change needs: the tool's own and what the proposal changes
   categories: readonly Category[];
   base: ChainState; // the chain the operation was made on

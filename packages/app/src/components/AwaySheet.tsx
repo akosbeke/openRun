@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FC } from 'react';
 
 import type { IsoDate, Plan, Trip } from '@openrun/engine';
-import { formatDate, formatDateRange } from '../lib/format';
+import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { SheetForm } from './SheetForm';
@@ -35,10 +35,7 @@ export const AwaySheet: FC<{
   const submit = () => {
     const trip: Trip = { start, end, running };
     try {
-      propose(
-        { op: 'goAway', args: { trip } },
-        `Going away ${formatDateRange(start, end)}${running === 'easy' ? ' · easy runs' : ''}`,
-      );
+      propose({ op: 'goAway', args: { trip } });
       onClose();
     } catch (e) {
       const first = plan.weeks[0]?.startDate;

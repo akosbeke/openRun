@@ -1,11 +1,9 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import type { IsoDate, RaceResult } from '@openrun/engine';
-import { formatRaceDistance, formatRaceTime } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import type { DraftResult } from '../lib/setup/draft';
 import { engineErrorMessage } from '../lib/setup/errors';
-import { useUnit } from '../lib/unit';
 import { MAIN, ResultFields } from '../screens/setup/steps/FitnessStep';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -21,7 +19,6 @@ export const RaceTimeSheet: FC<{
   initial?: { distanceM: number; date: IsoDate; timeS?: number };
   source?: RaceResult['source'];
 }> = ({ today, propose, onClose, initial, source }) => {
-  const unit = useUnit();
   const [result, setResult] = useState<DraftResult | undefined>(() =>
     initial?.timeS === undefined ? undefined : { ...initial, timeS: initial.timeS },
   );
@@ -33,10 +30,7 @@ export const RaceTimeSheet: FC<{
     try {
       const unchanged = distanceM === initial?.distanceM && date === initial.date;
       const raceResult = { distanceM, timeS, date, ...(source && unchanged && { source }) };
-      propose(
-        { op: 'recalibrate', args: { result: raceResult } },
-        `Update race time: ${formatRaceDistance(distanceM, unit)} in ${formatRaceTime(timeS)}`,
-      );
+      propose({ op: 'recalibrate', args: { result: raceResult } });
       onClose();
     } catch (e) {
       setError(engineErrorMessage(e, { notBefore: NO_WEEK_LEFT }));

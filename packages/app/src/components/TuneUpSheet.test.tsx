@@ -264,7 +264,7 @@ describe('TuneUpSheet', () => {
   });
 
   it('names a typed race and its limits in miles', () => {
-    const { propose } = proposing(fixturePlans.benchmark, TODAY);
+    const { propose } = proposing(fixturePlans.benchmark, TODAY, [], 'mi');
     renderInMiles(
       <TuneUpSheet
         plan={fixturePlans.benchmark}
@@ -294,7 +294,7 @@ describe('TuneUpSheet', () => {
   });
 
   it('accepts the least distance it names in miles and refuses one under 1 km', () => {
-    const { propose, proposed } = proposing(fixturePlans.benchmark, TODAY);
+    const { propose, proposed } = proposing(fixturePlans.benchmark, TODAY, [], 'mi');
     renderInMiles(
       <TuneUpSheet
         plan={fixturePlans.benchmark}

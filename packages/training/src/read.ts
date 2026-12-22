@@ -3,6 +3,7 @@ import {
   MAX_REPEAT,
   PlanInvariantError,
   RUN_NAME_IDS,
+  checkChangeNote,
   checkChain,
   checkPlan,
   isInstant,
@@ -10,7 +11,7 @@ import {
   validateRequest,
   withConditions,
 } from '@openrun/engine';
-import type { Plan, PlanRequest, RaceResult, RunNameId } from '@openrun/engine';
+import type { ChangeNote, Plan, PlanRequest, RaceResult, RunNameId } from '@openrun/engine';
 import type { ArchivedPlan } from './archive.js';
 import { MAX_HISTORY } from './plan.js';
 import type { ChainState, HistoryEntry } from './plan.js';
@@ -55,10 +56,20 @@ export const isRaceResult = (v: unknown): v is RaceResult =>
   typeof v.timeS === 'number' &&
   typeof v.date === 'string';
 
+function isNote(v: unknown): v is ChangeNote {
+  try {
+    checkChangeNote(v, 'note');
+    return true;
+  } catch (e) {
+    if (!(e instanceof InvalidRequestError)) throw e;
+    return false;
+  }
+}
+
 const isEntry = (v: unknown): v is HistoryEntry =>
   isRecord(v) &&
   typeof v.id === 'string' &&
-  typeof v.label === 'string' &&
+  isNote(v.note) &&
   typeof v.appliedAt === 'string' &&
   isInstant(v.appliedAt) &&
   isPlan(v.before);
@@ -172,7 +183,7 @@ export function readHistory(entries: readonly unknown[]): {
     if (!isEntry(e)) return [];
     const read = readChecked(e.before);
     if (!read.ok) return [];
-    const entry = { id: e.id, label: e.label, appliedAt: e.appliedAt, before: read.plan };
+    const entry = { id: e.id, note: e.note, appliedAt: e.appliedAt, before: read.plan };
     return [{ entry, dropped: read.dropped }];
   });
   const kept = usable.slice(0, MAX_HISTORY);

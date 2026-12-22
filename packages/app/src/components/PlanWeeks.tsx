@@ -130,7 +130,8 @@ function SessionDay({
   const note =
     session.kind === 'activity'
       ? activityNote(session, state)
-      : (row.note ?? (session.kind === 'run' ? forActivityNote(session, ctx.plan) : undefined));
+      : (row.note ??
+        (session.kind === 'run' ? forActivityNote(session, ctx.plan, text) : undefined));
   const said = SAID.includes(state) ? word : note;
   // As on Today, strength, an activity and a skipped run have no colour
   const colourless = session.kind === 'strength' || session.kind === 'activity';

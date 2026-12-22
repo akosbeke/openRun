@@ -184,7 +184,7 @@ describe('RaceTimeSheet', () => {
   });
 
   it('names the race in miles', () => {
-    const { propose, proposed } = proposing(fixturePlans.benchmark, TODAY);
+    const { propose, proposed } = proposing(fixturePlans.benchmark, TODAY, [], 'mi');
     renderInMiles(
       <RaceTimeSheet
         today={TODAY}

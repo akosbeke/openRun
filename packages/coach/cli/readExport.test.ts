@@ -89,7 +89,12 @@ describe('readExport', () => {
   it('skips a history item whose plan is broken and a bad past plan', () => {
     const file = example();
     file.training.history = [
-      { id: 'h1', label: 'Moved a run', appliedAt: '2026-12-01T10:00:00Z', before: {} },
+      {
+        id: 'h1',
+        note: { kind: 'easeBackIn' },
+        appliedAt: '2026-12-01T10:00:00Z',
+        before: {},
+      },
     ];
     file.pastPlans = [{ id: 'p1', plan: { weeks: 'x' }, outcome: 'completed' }];
     const { data, skipped } = readExport(file, TODAY);
@@ -99,19 +104,19 @@ describe('readExport', () => {
     expect(skipped.some((s) => s.startsWith('pastPlan p1: '))).toBe(true);
   });
 
-  it('skips a history item whose label is over 200 characters', () => {
+  it('skips a history item without a known change description', () => {
     const file = example();
     file.training.history = [
       {
         id: 'h1',
-        label: 'x'.repeat(201),
+        note: { kind: 'magic' },
         appliedAt: '2026-12-01T10:00:00Z',
         before: file.training.plan,
       },
     ];
     const { data, skipped } = readExport(file, TODAY);
     expect(historyOf(data)).toEqual([]);
-    expect(skipped).toEqual(['history h1: invalid label']);
+    expect(skipped).toEqual(['history h1: invalid note.kind']);
   });
 
   it('skips a bad race result but keeps the plan', () => {

@@ -175,7 +175,7 @@ describe('applyOperation: importRuns', () => {
     expect(current.history).toEqual([
       {
         id: 'm1',
-        label: 'Moved your run to the day you ran it',
+        note: { kind: 'movedToRunDay', session: midweek.nameId },
         appliedAt: AT,
         before: plan,
       },
@@ -196,7 +196,7 @@ describe('applyOperation: importRuns', () => {
   });
 
   it('refuses a move whose undo entry id is already in the history', () => {
-    const entry = { id: 'm1', label: 'Goal' };
+    const entry = { id: 'm1', note: { kind: 'goalTime', timeS: 3000 } as const };
     const doc = applyOperation(
       docOf(plan),
       make({ op: 'setGoalTime', args: { goalTimeS: 3000 }, entry }),
@@ -214,7 +214,7 @@ describe('applyOperation: importRuns', () => {
       make({
         op: 'recalibrate',
         args: { result },
-        entry: { id: 'm1', label: 'Update race time' },
+        entry: { id: 'm1', note: { kind: 'raceTime', distanceM: 5000, timeS: 1400 } },
       }),
     ).doc;
     const chain = chainOf(changed);
@@ -477,15 +477,15 @@ describe('applyOperation: linkRun and unlinkRun', () => {
   it('moves the session to the day of the run, with an undo entry and its fitness cause', () => {
     const doc = { ...holding(start(), run('r1', early)), fitness: [] };
     const after = applied(doc, link(midweek.id));
-    const label = 'Moved your run to the day you ran it';
+    const note = { kind: 'movedToRunDay', session: midweek.nameId };
     expect(chainOf(after).current.history).toEqual([
-      { id: 'm1', label, appliedAt: AT, before: plan },
+      { id: 'm1', note, appliedAt: AT, before: plan },
     ]);
     expect(planOf(after).log).toEqual([
       expect.objectContaining({ date: early, status: 'done', runId: 'r1' }),
     ]);
     expect(after.runs[0]?.planned?.nameId).toBe(midweek.nameId);
-    expect(after.fitness.map((e) => e.cause)).toEqual([{ kind: 'change', label, changeId: 'm1' }]);
+    expect(after.fitness.map((e) => e.cause)).toEqual([{ kind: 'change', note, changeId: 'm1' }]);
   });
 
   it('leaves a moved session on its new day after unlinking, until the move is undone', () => {
@@ -502,12 +502,12 @@ describe('applyOperation: linkRun and unlinkRun', () => {
     const goal = make({
       op: 'setGoalTime',
       args: { goalTimeS: 3000 },
-      entry: { id: 'm1', label: 'Goal' },
+      entry: { id: 'm1', note: { kind: 'goalTime', timeS: 3000 } },
     });
     const doc = applied(holding(start(), run('r1', early), run('r2', midweek.date)), goal);
     refused('moveEntryId', doc, link(midweek.id));
     const after = applied(doc, link(midweek.id, { runId: 'r2' }));
-    expect(chainOf(after).current.history.map((e) => e.label)).toEqual(['Goal']);
+    expect(chainOf(after).current.history.map((e) => e.id)).toEqual(['m1']);
   });
 
   it('attaches the run to a hand-made log, which stays when unlinked', () => {

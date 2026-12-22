@@ -9,7 +9,7 @@ import {
   daysBetween,
 } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
-import { formatDate, formatDateRange } from '../lib/format';
+import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
@@ -59,10 +59,7 @@ export const AltitudeSheet: FC<{
         window: { start, days: daysBetween(start, end) + 1 },
         metres: feet ? toM(elevation) : elevation,
       };
-      propose(
-        { op: 'atAltitude', args: { stay } },
-        `At ${grouped(elevation)} ${symbol} ${formatDateRange(start, end)}`,
-      );
+      propose({ op: 'atAltitude', args: { stay } }, { value: elevation });
       onClose();
     } catch (e) {
       setError(

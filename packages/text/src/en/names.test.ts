@@ -75,6 +75,13 @@ describe('activityName', () => {
     expect(new Set(names).size).toBe(ACTIVITY_TYPES.length);
   });
 
+  it('has a noun for every type, and one for an unknown type', () => {
+    for (const type of ACTIVITY_TYPES) expect(text.activityNoun(type).length).toBeGreaterThan(0);
+    expect(text.activityNoun('cycle')).toBe('ride');
+    expect(text.activityNoun('downhillSki')).toBe('ski day');
+    expect(text.activityNoun()).toBe('activity');
+  });
+
   it('names the common ones as Health does', () => {
     expect((['hike', 'cycle', 'crossCountrySki', 'other'] as const).map(text.activityName)).toEqual(
       ['Hike', 'Ride', 'Cross-country ski', 'Workout'],

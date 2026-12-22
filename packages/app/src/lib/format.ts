@@ -1,7 +1,6 @@
 import { FEET_PER_METRE, MILE_M, distanceMetres, metresPer } from '@openrun/engine';
 import type {
   ActivityRecord,
-  ActivityType,
   DistanceUnit,
   IsoDate,
   SessionLog,
@@ -119,36 +118,6 @@ export function formatActivityTime(seconds: number): string {
   const minutes = totalMinutes % 60;
   return hours > 0 ? `${hours} h ${pad2(minutes)}` : `${minutes} min`;
 }
-
-// The activity in a sentence: "Your 2 h ___ yesterday", "Ease after your ___"
-const ACTIVITY_NOUNS: Record<ActivityType, string> = {
-  walk: 'walk',
-  hike: 'hike',
-  cycle: 'ride',
-  swim: 'swim',
-  row: 'row',
-  elliptical: 'elliptical session',
-  stairs: 'stair climb',
-  crossCountrySki: 'cross-country ski',
-  downhillSki: 'ski day',
-  snowboard: 'snowboard day',
-  strength: 'strength session',
-  hiit: 'HIIT session',
-  yoga: 'yoga session',
-  pilates: 'pilates session',
-  dance: 'dance session',
-  climbing: 'climbing session',
-  paddle: 'paddle',
-  teamSport: 'team sport game',
-  racketSport: 'racket sport game',
-  other: 'activity',
-};
-
-export const activityNoun = (type: ActivityType): string => ACTIVITY_NOUNS[type];
-
-// "Add hike", "Remove ski day"
-export const activityLabel = (verb: 'Add' | 'Remove', type: ActivityType): string =>
-  `${verb} ${activityNoun(type)}`;
 
 // A time in whole hours and minutes: "3 h", "2 h 30 min", "50 min"
 export function formatHoursMinutes(seconds: number): string {

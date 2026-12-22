@@ -405,7 +405,11 @@ describe('the coach tools on /mcp', () => {
     const { id, move } = await previewMove();
     expect(
       await phoneSend(
-        make({ op: 'moveSession', args: move, entry: { id: 'phone-move', label: 'Move' } }),
+        make({
+          op: 'moveSession',
+          args: move,
+          entry: { id: 'phone-move', note: { kind: 'move', session: 'easy', toDate: move.toDate } },
+        }),
       ),
     ).toBe(200);
     const after = version();

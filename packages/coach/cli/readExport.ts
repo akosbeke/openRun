@@ -2,6 +2,7 @@ import {
   InvalidRequestError,
   PlanInvariantError,
   checkActivityRecord,
+  checkChangeNote,
   checkFitnessLog,
   checkHrSetting,
   checkPlan,
@@ -23,7 +24,6 @@ import type { CoachData } from '../src/data.js';
 
 const FORMAT = 'openrun-export';
 const LATEST_VERSION = 4;
-const LABEL_MAX = 200;
 const SOURCES = ['timeTrial', 'tuneUp', 'training'];
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -105,18 +105,14 @@ function readHistory(items: unknown, skip: Skip): HistoryEntry[] {
       if (
         !isRecord(item) ||
         typeof item.id !== 'string' ||
-        typeof item.label !== 'string' ||
         typeof item.appliedAt !== 'string' ||
         !isInstant(item.appliedAt)
       ) {
         throw new TypeError('not a change');
       }
-      if (item.label.length > LABEL_MAX) {
-        throw new InvalidRequestError('label', `is over ${LABEL_MAX} characters`);
-      }
       return {
         id: item.id,
-        label: item.label,
+        note: checkChangeNote(item.note, 'note'),
         appliedAt: item.appliedAt,
         before: checkedPlan(item.before),
       };

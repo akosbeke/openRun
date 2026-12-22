@@ -44,12 +44,16 @@ const doc: TrainingDocument = {
 
 const make = (body: OperationBody): Operation => makeOperation(body, { today, at }, []);
 const goalTime = (id: string, goalTimeS: number): Operation =>
-  make({ op: 'setGoalTime', args: { goalTimeS }, entry: { id, label: `Goal ${goalTimeS}` } });
+  make({
+    op: 'setGoalTime',
+    args: { goalTimeS },
+    entry: { id, note: { kind: 'goalTime', timeS: goalTimeS } },
+  });
 const badMove = (id: string): Operation =>
   make({
     op: 'moveSession',
     args: { sessionId: 'no-such-session', toDate: '2026-12-20' as IsoDate },
-    entry: { id, label: 'Move it' },
+    entry: { id, note: { kind: 'move', session: 'easy', toDate: '2026-12-20' } },
   });
 const track: TrackPoint[] = [{ t: 0, lat: 52.5, lon: 13.4 } as unknown as TrackPoint];
 const recordOf = (id: string): RunRecord => ({
@@ -289,7 +293,11 @@ describe('sync controller', () => {
       const { sync, send } = await held();
 
       expect(send).toHaveBeenCalledTimes(1);
-      expect(sync.status()).toEqual({ kind: 'recheck', label: 'Goal 3000', behind: 2 });
+      expect(sync.status()).toEqual({
+        kind: 'recheck',
+        change: { note: { kind: 'goalTime', timeS: 3000 } },
+        behind: 2,
+      });
     });
 
     it("a recheck answer catches up, so the preview has the server's plan before the change", async () => {
@@ -349,7 +357,10 @@ describe('sync controller', () => {
     await sync.syncNow();
 
     expect(sync.refusals()).toEqual([
-      { label: 'Goal 3000', reason: "Your server's plan doesn't allow it." },
+      {
+        change: { note: { kind: 'goalTime', timeS: 3000 } },
+        reason: "Your server's plan doesn't allow it.",
+      },
     ]);
     expect(fingerprint(replaced[0]?.doc ?? doc)).toBe(fingerprint(after(doc, g2)));
     expect(sentIds(send)).toEqual(['id-0', 'id-1']);
@@ -368,7 +379,9 @@ describe('sync controller', () => {
 
     await sync.syncNow();
 
-    expect(sync.refusals()).toEqual([{ label: 'Goal 3000', reason: 'There is no plan' }]);
+    expect(sync.refusals()).toEqual([
+      { change: { note: { kind: 'goalTime', timeS: 3000 } }, reason: 'There is no plan' },
+    ]);
   });
 
   it('401 deletes the key, clears the state and reports disconnected', async () => {

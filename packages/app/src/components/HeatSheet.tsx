@@ -38,9 +38,9 @@ export const HeatSheet: FC<{
   const day = session.date === today ? 'today' : `on ${formatDate(session.date, 'short')}`;
   const value = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
 
-  const run = (body: PlanChangeBody, label: string) => {
+  const run = (body: PlanChangeBody, typed?: number) => {
     try {
-      propose(body, label);
+      propose(body, typed === undefined ? {} : { value: typed });
       onClose();
     } catch (e) {
       setError(
@@ -69,7 +69,7 @@ export const HeatSheet: FC<{
                     day: { date: session.date, celsius: fahrenheit ? toC(value) : value },
                   },
                 },
-                `Hot ${day}: ${value} ${symbol}`,
+                value,
               )
             }
           >
@@ -78,9 +78,7 @@ export const HeatSheet: FC<{
           {recorded && (
             <Button
               kind="quiet"
-              onClick={() =>
-                run({ op: 'clearHotDay', args: { date: session.date } }, `Not hot ${day}`)
-              }
+              onClick={() => run({ op: 'clearHotDay', args: { date: session.date } })}
             >
               Not hot after all
             </Button>

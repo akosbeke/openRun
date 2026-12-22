@@ -292,7 +292,7 @@ describe('applyOperation: lifecycle', () => {
     const recalibrate = (id: string, timeS: number): OperationBody => ({
       op: 'recalibrate',
       args: { result: { distanceM: 5000, timeS, date: '2026-11-28', source: 'timeTrial' } },
-      entry: { id, label: 'Update race time' },
+      entry: { id, note: { kind: 'raceTime', distanceM: 5000, timeS } },
     });
     const start = (id: string, request: PlanRequest = halfRequest): OperationBody => ({
       op: 'startPlan',
@@ -331,7 +331,7 @@ describe('applyOperation: lifecycle', () => {
       const goals: OperationBody[] = Array.from({ length: MAX_HISTORY }, (_, i) => ({
         op: 'setGoalTime',
         args: { goalTimeS: 3000 + (i % 2) * 60 },
-        entry: { id: `g${i}`, label: 'Goal time' },
+        entry: { id: `g${i}`, note: { kind: 'goalTime', timeS: 3000 } },
       }));
       const { doc, refused } = sequence([
         start('p1', fixturePlans.benchmark.request),

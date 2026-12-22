@@ -5,7 +5,6 @@ import type { IsoDate, Plan, RunDays, Weekday } from '@openrun/engine';
 import { DayPicker, WEEKDAYS, toggleDay } from '../screens/setup/DayPicker';
 import { Stepper } from '../screens/setup/Stepper';
 import { changeMondays } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
 import { SheetForm } from './SheetForm';
@@ -77,10 +76,7 @@ export const DaysSheet: FC<{
   const submit = () => {
     if (days === undefined) throw new Error('Preview change needs a long run day');
     try {
-      propose(
-        { op: 'changeDays', args: { change: { from, days } } },
-        `Change running days: from ${formatDate(from, 'short')}`,
-      );
+      propose({ op: 'changeDays', args: { change: { from, days } } });
       onClose();
     } catch (e) {
       setError(engineErrorMessage(e, FIELD_MESSAGES));

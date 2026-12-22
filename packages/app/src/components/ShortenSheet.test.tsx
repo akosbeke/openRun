@@ -30,7 +30,7 @@ const KM_RUN = '2026-12-15-run-1';
 const show = (plan: Plan, id: string, render_: (ui: ReactElement) => unknown = render) => {
   const session = findSession(plan, id);
   if (session?.kind !== 'run') throw new Error(`expected a run ${id}`);
-  const sheet = proposing(plan, TODAY);
+  const sheet = proposing(plan, TODAY, [], render_ === renderInMiles ? 'mi' : 'km');
   const onClose = vi.fn();
   render_(
     <ShortenSheet

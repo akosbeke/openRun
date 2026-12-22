@@ -75,7 +75,8 @@ describe('fingerprint', () => {
       const having = (changed: Partial<Plan>): TrainingDocument => {
         const planAt = (p: typeof place) => (p === place ? { ...plan, ...changed } : plan);
         const at = '2026-12-01T08:00:00.000Z';
-        const history = [{ id: 'e1', label: 'Goal', appliedAt: at, before: planAt('history') }];
+        const note = { kind: 'easeBackIn' } as const;
+        const history = [{ id: 'e1', note, appliedAt: at, before: planAt('history') }];
         const next = { plan: planAt('next'), lined: false, id: 'p2' };
         return { ...doc, chain: { ...chain, current: { plan: planAt('current'), history }, next } };
       };

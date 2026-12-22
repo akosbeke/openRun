@@ -25,7 +25,7 @@ const show = (
 ) => {
   const session = findSession(plan, RUN);
   if (session?.kind !== 'run') throw new Error(`expected a run ${RUN}`);
-  const { propose, proposed } = proposing(plan, today);
+  const { propose, proposed } = proposing(plan, today, [], render_ === renderInMiles ? 'mi' : 'km');
   const onClose = vi.fn();
   render_(
     <HeatSheet plan={plan} session={session} today={today} propose={propose} onClose={onClose} />,
