@@ -218,7 +218,7 @@ const APP_HEADERS = [
 
 // A newer app may send an OpenRun- header this server doesn't know: allowed, so sync keeps working
 function allowedHeaders(req: Request): string {
-  const asked = String(req.headers['access-control-request-headers'] ?? '').split(',');
+  const asked = (req.headers['access-control-request-headers'] ?? '').split(',');
   const newer = asked
     .map((name) => name.trim())
     .filter((name) => /^openrun-[a-z\d-]+$/i.test(name));
