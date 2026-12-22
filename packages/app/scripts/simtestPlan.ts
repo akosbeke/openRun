@@ -7,6 +7,9 @@ import { pathToFileURL } from 'node:url';
 import { generatePlan } from '@openrun/engine';
 import type { PlanRequest } from '@openrun/engine';
 
+// openrun.format as the app writes it; without it the data would look like a test version's
+export const STORED_FORMAT = '5';
+
 // The plan createBasePlan() in AppUITests makes, as the app saves it
 export function planDocument(startDate: string): string {
   const request: PlanRequest = {
@@ -33,7 +36,7 @@ export function planDocument(startDate: string): string {
     },
   };
   return JSON.stringify({
-    version: 2,
+    version: 3,
     plan: generatePlan(request),
     history: [],
     currentId: 'simtest',
@@ -59,6 +62,7 @@ function main(folder: string | undefined, daysBack = '0'): void {
   }
   mkdirSync(folder, { recursive: true });
   const start = planStart(localDate(new Date()), Number(daysBack));
+  writeFileSync(join(folder, 'openrun.format.json'), STORED_FORMAT);
   writeFileSync(join(folder, 'openrun.plan.json'), planDocument(start));
   writeFileSync(join(folder, 'openrun.unit.json'), 'km');
 }

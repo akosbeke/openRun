@@ -6,6 +6,26 @@ between their devices. The app works without it.
 Not ready for real use before v1. The database upgrades itself when the server starts after an update.
 Back up `./data` first (see Back up): an upgrade can't be undone.
 
+Training saved by a server older than 0.2.0 can't be upgraded. The server then changes nothing and
+stops, and Compose starts it again and again. `docker compose logs server` repeats this line:
+
+```
+The training data in /data is from an earlier test version of openRun and can't be upgraded. Move the folder away and start with an empty one.
+```
+
+`/data` is `./data` on the host. Move it away and start with an empty one (on Linux, make it writable as
+under Start):
+
+```
+docker compose down
+mv data data-old
+mkdir data
+docker compose up -d --build
+```
+
+The new log prints a setup link. Create the accounts again and connect each device again. A database
+with accounts but no training upgrades as usual and keeps them.
+
 ## Start
 
 Needs Docker with Compose and BuildKit (the default in current Docker; the build reads

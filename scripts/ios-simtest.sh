@@ -249,9 +249,9 @@ check_server() {
   access_token="$(json_field access_token <<<"$answer" 2>/dev/null)" || access_token=""
   [ -n "$access_token" ] && [ "$access_token" != None ] || { echo "The server's token answer has no access_token" >&2; exit 1; }
   (umask 077 && printf 'Authorization: Bearer %s\n' "$access_token" >"$auth")
-  generation="$(curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.1.0' "$server_url/api/status" | json_field generation)" \
+  generation="$(curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.2.0' "$server_url/api/status" | json_field generation)" \
     || { echo "The server has no training for the runner" >&2; exit 1; }
-  curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.1.0' "$server_url/api/operations?generation=$generation&after=0" |
+  curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.2.0' "$server_url/api/operations?generation=$generation&after=0" |
     python3 -c '
 import json, sys
 log = json.load(sys.stdin)["operations"]

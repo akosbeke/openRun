@@ -117,6 +117,7 @@ describe('useRestore', () => {
 
   it.each([
     ['notExport', '{"format":"other"}'],
+    ['older', JSON.stringify({ ...exampleJson, version: 4 })],
     ['newer', JSON.stringify({ ...exampleJson, version: EXPORT_VERSION + 1 })],
   ])('stays idle and says why for %s', async (problem, text) => {
     const { result } = render();
@@ -138,7 +139,7 @@ describe('useRestore', () => {
     const { result } = render();
     const deep = `${'['.repeat(100_000)}${']'.repeat(100_000)}`;
     await act(() =>
-      result.current.pick(fileOf(`{"format":"openrun-export","version":1,"fitness":${deep}}`)),
+      result.current.pick(fileOf(`{"format":"openrun-export","version":5,"fitness":${deep}}`)),
     );
     expect(result.current).toMatchObject({ phase: 'idle', problem: 'failed' });
     expect(vi.mocked(console.error).mock.calls).toEqual([

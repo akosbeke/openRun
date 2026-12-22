@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { generatePlan, logSession } from '@openrun/engine';
 import type { DistanceUnit, Plan } from '@openrun/engine';
 import type { Page } from '@playwright/test';
-import { expectNoSidewaysScroll, expectStill, weekDays } from './helpers';
+import { expectNoSidewaysScroll, expectStill, storedPlan, weekDays } from './helpers';
 import { expect, test } from './test';
 
 const LONG_NAME = 'Frankfurt Mainova City Marathon and Relay Festival Race 2027';
@@ -84,11 +84,11 @@ test.describe('the Plan tab', () => {
       await page.setViewportSize({ width: 375, height: 667 });
       await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`));
       await page.addInitScript(
-        ([stored, unitText]) => {
-          localStorage.setItem('openrun.plan', stored);
-          localStorage.setItem('openrun.unit', unitText);
+        (items) => {
+          for (const [key, value] of Object.entries(items))
+            localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
         },
-        [JSON.stringify({ version: 1, plan, history: [] }), unit] as const,
+        { ...storedPlan(plan), 'openrun.unit': unit },
       );
       await page.goto('/#/plan');
       await page.getByRole('button', { name: '19 earlier weeks' }).click();
@@ -116,12 +116,11 @@ test.describe('the Plan tab', () => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`));
     await page.addInitScript(
-      ([stored, entry]) => {
-        localStorage.setItem('openrun.plan', stored);
-        localStorage.setItem('openrun.archive', JSON.stringify(['past']));
-        localStorage.setItem('openrun.archive.past', entry);
+      (items) => {
+        for (const [key, value] of Object.entries(items))
+          localStorage.setItem(key, JSON.stringify(value));
       },
-      [JSON.stringify({ version: 1, plan, history: [] }), JSON.stringify(past)] as const,
+      { ...storedPlan(plan), 'openrun.archive': ['past'], 'openrun.archive.past': past },
     );
     await page.goto('/#/past/past');
 

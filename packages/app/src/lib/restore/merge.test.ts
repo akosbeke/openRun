@@ -668,8 +668,7 @@ describe('mergeRestore: activities', () => {
     const here = fileActivity('activity-hike');
     saveActivities(storage, [{ ...here, id: 'here' }]);
     const old = fileOf((file) => {
-      file.version = 2;
-      delete file.activities;
+      file.activities = [];
     });
     expect(restore(old, storage)).toMatchObject({ activitiesAdded: 0 });
     expect(loadActivities(storage).activities.map((a) => a.id)).toEqual(['here']);
@@ -716,8 +715,7 @@ describe('mergeRestore: activities', () => {
     const storage = memoryStorage();
     storage.data.set(ACTIVITIES_KEY, '{ nope');
     const old = fileOf((file) => {
-      file.version = 2;
-      delete file.activities;
+      file.activities = [];
     });
     expect(restore(old, storage)).toMatchObject({
       activitiesAdded: 0,

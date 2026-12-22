@@ -497,7 +497,16 @@ describe('createTrainingStore', () => {
 
   it('writes a log seeded at launch when asked to save what is left', () => {
     const loaded = loadTrainingDocument(
-      memoryStorage({ [PLAN_KEY]: JSON.stringify({ version: 1, plan: race, history: [] }) }),
+      memoryStorage({
+        [PLAN_KEY]: JSON.stringify({
+          version: 3,
+          currentId: 'c1',
+          fallback: false,
+          goalDismissed: false,
+          plan: race,
+          history: [],
+        }),
+      }),
       START,
     );
     const { storage, store } = setUp(loaded.doc);

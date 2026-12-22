@@ -33,7 +33,7 @@ import { sessionSize } from './lib/session';
 import { formatDate, formatRaceTime } from './lib/format';
 import { goToHash } from './lib/navigation';
 import { FIXTURES } from './lib/planSource';
-import { LEGACY_KEY, PLAN_KEY, REJECTED_KEY, newId, saveChain } from './lib/planStore';
+import { PLAN_KEY, REJECTED_KEY, newId, saveChain } from './lib/planStore';
 import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
@@ -228,6 +228,9 @@ const storeBrokenPlan = () => {
   const broken = { ...fixturePlans.benchmark, weeks: [{ ...first, index: 99 }, ...rest] };
   saveChain(writeStorage, newChainState(broken, newId(new Date())));
 };
+
+// What a stored plan holds beside the plan and its history
+const SAVED = { version: 3, currentId: 'c1', fallback: false, goalDismissed: false };
 
 const completeDraft = (mode: SetupDraft['mode']): SetupDraft => ({
   v: 1,
@@ -874,13 +877,13 @@ describe('App', () => {
     [
       'a plan with an empty request',
       PLAN_KEY,
-      JSON.stringify({ version: 1, plan: { ...fixturePlans.benchmark, request: {} }, history: [] }),
+      JSON.stringify({ ...SAVED, plan: { ...fixturePlans.benchmark, request: {} }, history: [] }),
     ],
     [
       'a plan with a malformed session',
       PLAN_KEY,
       JSON.stringify({
-        version: 1,
+        ...SAVED,
         plan: {
           ...fixturePlans.benchmark,
           weeks: fixturePlans.benchmark.weeks.map((w) => ({ ...w, sessions: [null] })),
@@ -889,7 +892,6 @@ describe('App', () => {
       }),
     ],
     ['not an object', PLAN_KEY, 'null'],
-    ['a legacy request rejected by the engine', LEGACY_KEY, '{"kind":"race"}'],
   ])('an unreadable plan shows its notice on Today (%s)', async (_case, key, stored) => {
     localStorage.setItem(key, stored);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -969,22 +971,13 @@ describe('App', () => {
     expect(JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null')).toEqual(draft);
   });
 
-  it('migrates a legacy saved request and shows its plan', async () => {
-    localStorage.setItem(LEGACY_KEY, JSON.stringify(fixture('benchmark').request));
-    window.location.hash = '#/plan?date=2026-12-01';
-    render(<App />);
-    expect(await screen.findByRole('group', { name: 'Weeks' })).toBeTruthy();
-    expect(localStorage.getItem(LEGACY_KEY)).toBeNull();
-    expect(storedRequest()).toEqual(fixture('benchmark').request);
-  });
-
   it('reload keeps an applied change', async () => {
     const before = fixturePlans.benchmark;
     const after = fixturePlans.marathon315;
     localStorage.setItem(
       PLAN_KEY,
       JSON.stringify({
-        version: 1,
+        ...SAVED,
         plan: after,
         history: [
           { id: 'e1', note: { kind: 'easeBackIn' }, appliedAt: '2026-12-10T08:00:00.000Z', before },
@@ -1002,7 +995,7 @@ describe('App', () => {
     localStorage.setItem(
       PLAN_KEY,
       JSON.stringify({
-        version: 1,
+        ...SAVED,
         plan: after,
         history: [
           { id: 'e1', note: { kind: 'easeBackIn' }, appliedAt: '2026-12-10T08:00:00.000Z', before },

@@ -6,7 +6,7 @@ import { handleMessage, serveLine } from './protocol.js';
 
 const VERSION_KEY = 'io.modelcontextprotocol/protocolVersion';
 const INFO_KEY = 'io.modelcontextprotocol/serverInfo';
-const SERVER_INFO = { name: 'openrun-coach-test', version: '0.1.0' };
+const SERVER_INFO = { name: 'openrun-coach-test', version: '0.2.0' };
 
 const ctx = (grants: Grants = DEFAULT_GRANTS): CoachContext => ({
   data: raceData(),
@@ -255,7 +255,7 @@ describe('handleMessage', () => {
       { jsonrpc: '2.0', id: 2, method: 'server/discover', params: modern('2026-07-28') },
       { serverName: 'openrun' },
     ) as { result: { _meta: Record<string, unknown> } };
-    expect(res.result._meta[INFO_KEY]).toEqual({ name: 'openrun', version: '0.1.0' });
+    expect(res.result._meta[INFO_KEY]).toEqual({ name: 'openrun', version: '0.2.0' });
   });
 
   it('returns nothing for a notification and an invalid-request error for a non-request', () => {

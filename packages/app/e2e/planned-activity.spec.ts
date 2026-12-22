@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { generatePlan } from '@openrun/engine';
 import type { Session } from '@openrun/engine';
-import { historyEntries, tab } from './helpers';
+import { historyEntries, storedPlan, tab } from './helpers';
 import { expect, test } from './test';
 
 // The benchmark plan on the Tuesday of its first week. A hard 3 h hike on the Sunday before the
@@ -21,10 +21,10 @@ test.describe('planned activity', () => {
   test('a hike before a long run moves the long run, then is removed', async ({ page }) => {
     const plan = generatePlan(request);
     await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`));
-    await page.addInitScript(
-      (stored) => localStorage.setItem('openrun.plan', stored),
-      JSON.stringify({ version: 1, plan, history: [] }),
-    );
+    await page.addInitScript((items) => {
+      for (const [key, value] of Object.entries(items))
+        localStorage.setItem(key, JSON.stringify(value));
+    }, storedPlan(plan));
     const sessions = () =>
       page.evaluate(() => {
         const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');

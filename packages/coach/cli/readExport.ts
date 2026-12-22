@@ -23,7 +23,8 @@ import type { ArchivedPlan, ChainState, HistoryEntry, TrainingDocument } from '@
 import type { CoachData } from '../src/data.js';
 
 const FORMAT = 'openrun-export';
-const LATEST_VERSION = 4;
+const FIRST_VERSION = 5; // the ones before are from test versions
+const LATEST_VERSION = 5;
 const SOURCES = ['timeTrial', 'tuneUp', 'training'];
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -176,6 +177,9 @@ export function readExport(json: unknown, today: IsoDate): { data: CoachData; sk
   const { version } = json;
   if (!Number.isInteger(version) || (version as number) < 1) {
     throw new Error('Not a valid export version.');
+  }
+  if ((version as number) < FIRST_VERSION) {
+    throw new Error("This file is from an earlier test version of openRun and can't be read.");
   }
   if ((version as number) > LATEST_VERSION) {
     throw new Error(

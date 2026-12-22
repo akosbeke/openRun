@@ -1,0 +1,247 @@
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import exampleJson from './lib/export/example-export.json';
+import type { RestoreFile } from './lib/restore/read';
+
+const native = vi.hoisted(() => ({ on: false }));
+vi.mock('@capacitor/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@capacitor/core')>();
+  return {
+    ...actual,
+    Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on, getPlatform: () => 'ios' },
+  };
+});
+vi.mock('@openrun/capacitor-watch', () => ({
+  RunImport: { reset: vi.fn(async () => undefined) },
+  AppSettings: {
+    setTheme: vi.fn(async () => undefined),
+    setStatusBar: vi.fn(async () => undefined),
+  },
+  WatchScheduler: { status: async () => ({ supported: false, authorization: 'notDetermined' }) },
+}));
+vi.mock('./lib/sync/serverConnect', () => ({
+  ServerConnect: { deleteKey: vi.fn(async () => undefined) },
+}));
+
+// Files by path, as in the folders of the phone
+const files = vi.hoisted(() => new Map<string, string>());
+const fs = vi.hoisted(() => {
+  const missing = () => Object.assign(new Error('missing'), { code: 'OS-PLUG-FILE-0008' });
+  const under = (path: string) => [...files.keys()].filter((file) => file.startsWith(`${path}/`));
+  const read = (path: string) => {
+    const data = files.get(path);
+    if (data === undefined) throw missing();
+    return data;
+  };
+  return {
+    readFile: vi.fn(async ({ path }: { path: string }) => ({ data: read(path) })),
+    writeFile: vi.fn(
+      async ({ path, data }: { path: string; data: string }) => void files.set(path, data),
+    ),
+    deleteFile: vi.fn(async ({ path }: { path: string }) => {
+      read(path);
+      files.delete(path);
+    }),
+    rename: vi.fn(async ({ from, to }: { from: string; to: string }) => {
+      files.set(to, read(from));
+      files.delete(from);
+    }),
+    readdir: vi.fn(async ({ path }: { path: string }) => ({
+      files: under(path).map((file) => ({ name: file.slice(path.length + 1) })),
+    })),
+    mkdir: vi.fn(async () => undefined),
+    rmdir: vi.fn(async ({ path }: { path: string }) => {
+      const inside = under(path);
+      if (inside.length === 0) throw missing();
+      inside.forEach((file) => files.delete(file));
+    }),
+  };
+});
+vi.mock('@capacitor/filesystem', () => ({
+  Directory: { Library: 'LIBRARY', Cache: 'CACHE' },
+  Encoding: { UTF8: 'utf8' },
+  Filesystem: fs,
+}));
+
+const app = vi.hoisted(() => ({ rendered: vi.fn() }));
+vi.mock('./App', () => ({
+  App: () => {
+    app.rendered();
+    return <p>the app</p>;
+  },
+}));
+const restart = vi.hoisted(() => ({ restartApp: vi.fn() }));
+vi.mock('./lib/restart', () => restart);
+
+const OLD_TITLE = 'This data is from an earlier openRun';
+const NEWER_TITLE = 'This data is from a newer openRun';
+const RESET = 'Delete and set up again';
+const OLD = {
+  'openrun.plan': '{"version":2,"plan":{},"history":[]}',
+  'openrun.runSummaries': '[]',
+  'openrun.track.gone': '[]',
+  'openrun.theme': 'dark',
+};
+const FORMAT = 'openrun.format';
+const path = (key: string) => `openrun/${key}.json`;
+const seedFiles = (entries: Record<string, string>) => {
+  for (const [key, value] of Object.entries(entries)) files.set(path(key), value);
+};
+const seedWeb = (entries: Record<string, string>) => {
+  for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+};
+const web = () => ({ ...localStorage }) as Record<string, string>;
+
+// A fresh module is a fresh launch
+async function launch() {
+  document.body.innerHTML = '<div id="root"></div>';
+  vi.resetModules();
+  await act(async () => {
+    await import('./main');
+  });
+  await waitFor(() => expect(document.getElementById('root')?.textContent).not.toBe(''));
+}
+
+beforeEach(() => {
+  native.on = false;
+  files.clear();
+  vi.stubGlobal('localStorage', new Storage());
+  vi.stubGlobal('sessionStorage', new Storage());
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('a launch in a browser', () => {
+  it('marks an empty browser and opens the app', async () => {
+    await launch();
+    screen.getByText('the app');
+    expect(web()).toEqual({ [FORMAT]: '5' });
+  });
+
+  it('sweeps orphan tracks of marked data', async () => {
+    seedWeb({ ...OLD, [FORMAT]: '5' });
+    await launch();
+    screen.getByText('the app');
+    expect(web()).not.toHaveProperty('openrun.track.gone');
+  });
+
+  it('shows old data its own page, without opening the app or changing anything', async () => {
+    seedWeb(OLD);
+    await launch();
+    screen.getByRole('heading', { level: 1, name: OLD_TITLE });
+    screen.getByText(
+      "Earlier test versions saved plans in a way this version can't read. Delete the data on this device and set up again. Your runs can be read from Health again.",
+    );
+    expect(app.rendered).not.toHaveBeenCalled();
+    expect(web()).toEqual(OLD);
+  });
+
+  it('keeps old data on Cancel, and deletes it only once confirmed', async () => {
+    seedWeb({ ...OLD, 'other.app': 'x' });
+    await launch();
+    fireEvent.click(screen.getByRole('button', { name: RESET }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(web()).toEqual({ ...OLD, 'other.app': 'x' });
+
+    fireEvent.click(screen.getByRole('button', { name: RESET }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await waitFor(() => expect(restart.restartApp).toHaveBeenCalledOnce());
+    expect(web()).toEqual({ 'other.app': 'x' });
+
+    await launch();
+    screen.getByText('the app');
+    expect(web()).toEqual({ [FORMAT]: '5', 'other.app': 'x' });
+  });
+
+  it('only asks for an update when the data is newer', async () => {
+    const newer = { ...OLD, [FORMAT]: '6' };
+    seedWeb(newer);
+    await launch();
+    screen.getByRole('heading', { level: 1, name: NEWER_TITLE });
+    screen.getByText('Update openRun to open it.');
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(app.rendered).not.toHaveBeenCalled();
+    expect(web()).toEqual(newer);
+  });
+});
+
+describe('a launch on iOS', () => {
+  beforeEach(() => void (native.on = true));
+
+  it('has the format on disk before the app opens', async () => {
+    let onDisk: string | undefined;
+    app.rendered.mockImplementationOnce(() => (onDisk = files.get(path(FORMAT))));
+    await launch();
+    expect(onDisk).toBe('5');
+  });
+
+  it('leaves old files alone, tracks and shared exports too', async () => {
+    seedFiles(OLD);
+    files.set('openrun-tracks/gone.json', '[]');
+    files.set('openrun-export/openrun.json', '{}');
+    const before = new Map(files);
+    await launch();
+    screen.getByRole('heading', { level: 1, name: OLD_TITLE });
+    expect(app.rendered).not.toHaveBeenCalled();
+    expect(files).toEqual(before);
+  });
+
+  it('deletes old files at the launch after the runner confirmed, then marks the phone', async () => {
+    seedFiles(OLD);
+    files.set('openrun-tracks/gone.json', '[]');
+    await launch();
+    fireEvent.click(screen.getByRole('button', { name: RESET }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await waitFor(() => expect(restart.restartApp).toHaveBeenCalledOnce());
+
+    await launch();
+    screen.getByText('the app');
+    expect([...files]).toEqual([[path(FORMAT), '5']]);
+  });
+
+  it.each(['openrun.plan', FORMAT])(
+    'opens the app and writes no format when %s cannot be read',
+    async (failing) => {
+      seedFiles(failing === FORMAT ? { ...OLD, [FORMAT]: '5' } : OLD);
+      const before = new Map(files);
+      const read = fs.readFile.getMockImplementation();
+      if (!read) throw new Error('no read');
+      fs.readFile.mockImplementation(async (options) => {
+        if (options.path === path(failing)) throw new Error('disk error');
+        return read(options);
+      });
+      await launch();
+      fs.readFile.mockImplementation(read);
+      screen.getByText('the app');
+      expect(files).toEqual(before);
+    },
+  );
+
+  it('keeps the format through a restore that finishes at the next launch', async () => {
+    await launch();
+    const { readRestoreFile } = await import('./lib/restore/read');
+    const { runRestore } = await import('./lib/restore/run');
+    const file = readRestoreFile(JSON.stringify(exampleJson), '2026-12-16') as RestoreFile;
+    expect(await runRestore(file, new Date('2026-12-16T12:00:00'))).toBe('restored');
+
+    app.rendered.mockClear();
+    await launch();
+    expect(app.rendered).toHaveBeenCalled();
+    expect(files.get(path(FORMAT))).toBe('5');
+    expect(files.has(path('openrun.plan'))).toBe(true);
+  });
+
+  it('saves nothing when the format cannot be written', async () => {
+    fs.writeFile.mockRejectedValueOnce(new Error('disk full'));
+    await launch();
+    const { writeStorage } = await import('./lib/storage');
+    expect(writeStorage.setItem('openrun.hr', '{}')).toBe(false);
+    expect(files.size).toBe(0);
+  });
+});

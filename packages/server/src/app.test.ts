@@ -16,7 +16,7 @@ describe('the app', () => {
   it('health names the server as openRun', async () => {
     const res = await fetch(`${server.url}/health`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: 'ok', app: 'openrun', server: '0.1.0' });
+    expect(await res.json()).toEqual({ status: 'ok', app: 'openrun', server: '0.2.0' });
     expect(server.logs).toEqual([
       { method: 'GET', path: '/health', status: 200, ms: expect.any(Number) },
     ]);

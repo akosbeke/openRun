@@ -3,7 +3,7 @@ import { checkRunRecord, generatePlan, summarize } from '@openrun/engine';
 import type { RunSession } from '@openrun/engine';
 import { textFor } from '@openrun/text';
 import type { Page } from '@playwright/test';
-import { runPanel, tab } from './helpers';
+import { runPanel, storedPlan, tab } from './helpers';
 import fixture from '../src/test/fixtures/run.json' with { type: 'json' };
 import { expect, test } from './test';
 
@@ -67,7 +67,7 @@ async function seed(page: Page, location: 'outdoor' | 'indoor' = 'outdoor', date
         localStorage.setItem(key, JSON.stringify(value));
     },
     {
-      'openrun.plan': { version: 1, plan, history: [] },
+      ...storedPlan(plan),
       'openrun.runSummaries': [{ ...summary, ...summarize(checkRunRecord(record)) }],
       [`openrun.track.${run.id}`]: track,
     },

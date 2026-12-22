@@ -45,8 +45,8 @@ import {
 } from './http.js';
 import { accountToday, parseWaiting, validTimeZone } from './today.js';
 
-export const SERVER_VERSION = '0.1.0';
-export const MIN_CLIENT_VERSION = '0.1.0';
+export const SERVER_VERSION = '0.2.0';
+export const MIN_CLIENT_VERSION = '0.2.0';
 
 const PAGE_OPERATIONS = 500;
 const PAGE_BYTES = 4 * 1024 * 1024;

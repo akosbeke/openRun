@@ -85,6 +85,23 @@ describe('runWipe in a browser', () => {
   });
 });
 
+describe('runWipe and the format', () => {
+  it('leaves only the format in a browser, so what another tab saves is not called old', async () => {
+    const { runWipe } = await launch();
+    localStorage.setItem('openrun.format', '5');
+    localStorage.setItem('openrun.plan', '{}');
+    expect(await runWipe()).toBe('deleted');
+    expect({ ...localStorage }).toEqual({ 'openrun.format': '5' });
+  });
+
+  it('takes data without a format away whole', async () => {
+    const { runWipe } = await launch();
+    localStorage.setItem('openrun.plan', '{}');
+    expect(await runWipe()).toBe('deleted');
+    expect({ ...localStorage }).toEqual({});
+  });
+});
+
 describe('runWipe on iOS', () => {
   beforeEach(() => void (native.on = true));
 

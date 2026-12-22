@@ -1,13 +1,13 @@
 {
   "format": "openrun-export",
-  "version": 4,
+  "version": 5,
   "exportedAt": "2026-12-16T09:30:00.000Z",
-  "appVersion": "0.1.0",
+  "appVersion": "0.2.0",
   "settings": { "unit": "mi", "theme": "system", "heartRate": { "maxHr": 190 } },
   "training": {
     "id": "plan-race-2",
     "plan": {
-      "engineVersion": "0.1.0",
+      "engineVersion": "0.3.0",
       "request": {
         "startDate": "2026-11-23",
         "runner": {
@@ -491,7 +491,7 @@
         "note": { "kind": "move", "session": "easy", "toDate": "2026-12-11" },
         "appliedAt": "2026-12-08T18:00:00.000Z",
         "before": {
-          "engineVersion": "0.1.0",
+          "engineVersion": "0.3.0",
           "request": {
             "startDate": "2026-11-23",
             "runner": {
@@ -970,7 +970,7 @@
     "next": {
       "id": "plan-next",
       "plan": {
-        "engineVersion": "0.1.0",
+        "engineVersion": "0.3.0",
         "request": {
           "startDate": "2026-12-17",
           "runner": {
@@ -1222,7 +1222,7 @@
     {
       "id": "plan-base",
       "plan": {
-        "engineVersion": "0.1.0",
+        "engineVersion": "0.3.0",
         "request": {
           "startDate": "2026-10-26",
           "runner": {
@@ -2760,7 +2760,7 @@
     {
       "id": "plan-recovery",
       "plan": {
-        "engineVersion": "0.1.0",
+        "engineVersion": "0.3.0",
         "request": {
           "startDate": "2026-10-19",
           "runner": {
@@ -2908,7 +2908,7 @@
     {
       "id": "plan-race-1",
       "plan": {
-        "engineVersion": "0.1.0",
+        "engineVersion": "0.3.0",
         "request": {
           "startDate": "2026-09-21",
           "runner": {

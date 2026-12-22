@@ -45,6 +45,7 @@ describe('RestoreRow', () => {
 
   it.each<[RestoreProblem, string]>([
     ['notExport', "This isn't an openRun export."],
+    ['older', "This file is from an earlier test version of openRun and can't be restored."],
     ['newer', 'This file is from a newer openRun. Update the app first.'],
     ['failed', "Couldn't restore. Nothing was changed."],
     ['tooBig', "This file is too big for this browser's storage. Restore it on an iPhone."],

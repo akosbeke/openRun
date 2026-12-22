@@ -4,7 +4,6 @@ import {
   isPlan,
   isRaceResult,
   isRecord,
-  newChainState,
   readChecked,
   readHistory,
   readLined,
@@ -19,11 +18,11 @@ import type {
   PlanChangeBody,
   PlanState,
 } from '@openrun/training';
-import { generateFromJson } from './planSource';
 
 export const PLAN_KEY = 'openrun.plan';
-export const LEGACY_KEY = 'openrun.request';
 export const REJECTED_KEY = 'openrun.plan.rejected';
+// The version of the stored plan; no other one is read
+export const PLAN_VERSION = 3;
 
 // Opens the change preview, or throws the engine's refusal; afterApply runs once the change is
 // applied. note: stored instead of the note the change makes itself
@@ -98,29 +97,21 @@ function parseState(json: string): LoadedPlan {
   }
   if (
     !isRecord(parsed) ||
-    (parsed.version !== 1 && parsed.version !== 2) ||
+    parsed.version !== PLAN_VERSION ||
     !isPlan(parsed.plan) ||
-    !Array.isArray(parsed.history)
+    !Array.isArray(parsed.history) ||
+    typeof parsed.currentId !== 'string' ||
+    typeof parsed.fallback !== 'boolean' ||
+    typeof parsed.goalDismissed !== 'boolean'
   ) {
-    return invalid('not a saved plan of version 1 or 2');
-  }
-  if (
-    parsed.version === 2 &&
-    (typeof parsed.currentId !== 'string' ||
-      typeof parsed.fallback !== 'boolean' ||
-      typeof parsed.goalDismissed !== 'boolean')
-  ) {
-    return invalid('not a saved plan of version 2');
+    return invalid(`not a saved plan of version ${PLAN_VERSION}`);
   }
   const own = readChecked(parsed.plan);
   if (!own.ok) return invalid(own.message, own.request, own.where);
   const { plan } = own;
   warnLogDropped(own.dropped);
   const current: PlanState = { plan, history: usableHistory(parsed.history) };
-  if (parsed.version === 1) {
-    return { status: 'ok', ...newChainState(plan, newId(new Date())), current };
-  }
-  const currentId = parsed.currentId as string;
+  const { currentId, fallback, goalDismissed } = parsed;
   const { kind } = plan.request;
   const read = loadNext(parsed.next, plan);
   const next = read?.id === currentId ? undefined : read;
@@ -142,8 +133,8 @@ function parseState(json: string): LoadedPlan {
     status: 'ok',
     current,
     currentId,
-    fallback: (parsed.fallback as boolean) && isOpenEndedBase(plan),
-    goalDismissed: parsed.goalDismissed as boolean,
+    fallback: fallback && isOpenEndedBase(plan),
+    goalDismissed,
     ...(next && { next }),
     // A follower read back was built, so a reason it could not be is stale
     ...(!next && parsed.nextError !== undefined && { nextError: readProblem(parsed.nextError) }),
@@ -170,28 +161,17 @@ function readKept<T>(
 
 export function loadPlan(storage: PlanStorage): LoadedPlan {
   const stored = storage.getItem(PLAN_KEY);
-  if (stored !== null) {
-    const loaded = parseState(stored);
-    // Kept before setup can replace it, so an unreadable plan is never lost outright
-    if (loaded.status === 'invalid') storage.setItem(REJECTED_KEY, stored);
-    return loaded;
-  }
-  const legacy = storage.getItem(LEGACY_KEY);
-  if (legacy === null) return { status: 'none' };
-  const g = generateFromJson(legacy, 'km');
-  if (!g.ok) {
-    storage.removeItem(LEGACY_KEY);
-    return invalid(g.message, undefined, 'not a plan request');
-  }
-  const state = newChainState(g.plan, newId(new Date()));
-  if (saveChain(storage, state)) storage.removeItem(LEGACY_KEY);
-  return { status: 'ok', ...state };
+  if (stored === null) return { status: 'none' };
+  const loaded = parseState(stored);
+  // Kept before setup can replace it, so an unreadable plan is never lost outright
+  if (loaded.status === 'invalid') storage.setItem(REJECTED_KEY, stored);
+  return loaded;
 }
 
 // The current plan and its history sit at the top of the document, beside the rest of the chain
 export function saveChain(storage: Pick<PlanStorage, 'setItem'>, state: ChainState): boolean {
   const { current, ...rest } = state;
-  return storage.setItem(PLAN_KEY, JSON.stringify({ version: 2, ...current, ...rest }));
+  return storage.setItem(PLAN_KEY, JSON.stringify({ version: PLAN_VERSION, ...current, ...rest }));
 }
 
 // Not crypto.randomUUID: it is missing on a plain-HTTP address such as a self-hosted LAN server

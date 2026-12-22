@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { flushStorage, holdStorage } from '../storage';
 import type { StorageHold } from '../storage';
+import { FORMAT_KEY } from '../storedFormat';
 import { ServerConnect } from '../sync/serverConnect';
 import { DELETED_FLAG, capacitorWipeDevice } from './device';
 import { errorName, type WipeDevice } from './launch';
@@ -11,9 +12,12 @@ function logFailure(step: string, e: unknown): void {
   console.error(`Could not delete the data (${step}): ${errorName(e)}`);
 }
 
-// One synchronous run after the keys are listed, so no other code sees or saves anything halfway
+// One synchronous run after the keys are listed, so no other code sees or saves anything halfway.
+// The format stays: what another open tab still saves would look old without it
 function wipeWeb(): void {
-  const keys = Object.keys(localStorage).filter((key) => OPENRUN_KEY.test(key));
+  const keys = Object.keys(localStorage).filter(
+    (key) => OPENRUN_KEY.test(key) && key !== FORMAT_KEY,
+  );
   for (const key of keys) localStorage.removeItem(key);
   try {
     // Only so the next launch can say it is done

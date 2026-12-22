@@ -566,6 +566,8 @@ test('a failed storage start says so', async ({ page }) => {
 test('an error page ends the loading screen too', async ({ page }) => {
   await recordSplash(page, { inApp: true });
   await page.addInitScript(() => {
+    // With the format stored, only the app itself reads the plan
+    localStorage.setItem('openrun.format', '5');
     const getItem = Storage.prototype.getItem;
     Storage.prototype.getItem = function (key) {
       if (key === 'openrun.plan') throw new TypeError('broken');

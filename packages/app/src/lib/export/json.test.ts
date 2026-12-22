@@ -90,7 +90,7 @@ function setup(
     tracks: { read },
     onMissing: (m) => found.push(m),
     now,
-    appVersion: '0.1.0',
+    appVersion: '0.2.0',
   };
   return { context, found };
 }
@@ -111,7 +111,7 @@ describe('jsonChunks', () => {
     expect(doc.format).toBe(EXPORT_FORMAT);
     expect(doc.version).toBe(EXPORT_VERSION);
     expect(doc.exportedAt).toBe(now.toISOString());
-    expect(doc.appVersion).toBe('0.1.0');
+    expect(doc.appVersion).toBe('0.2.0');
     expect(Object.keys(doc)).toEqual([
       'format',
       'version',
@@ -141,8 +141,8 @@ describe('jsonChunks', () => {
     expect(doc.runs[0]).toMatchObject({ ascentM: 120, descentM: 118 });
   });
 
-  it('is version 4', () => {
-    expect(EXPORT_VERSION).toBe(4);
+  it('is version 5', () => {
+    expect(EXPORT_VERSION).toBe(5);
   });
 
   it('writes activities after the runs, one per line', async () => {

@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { checkStoredFormat } from './storedFormat';
+
+const MARKER = 'openrun.format';
+const OLD_PLAN = JSON.stringify({ version: 2, plan: {}, history: [] });
+const NEW_PLAN = JSON.stringify({ version: 3, plan: {}, history: [] });
+
+const storageOf = (entries: Record<string, string>, loaded = true) => {
+  const data = new Map(Object.entries(entries));
+  return {
+    data,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: vi.fn((key: string, value: string) => {
+      data.set(key, value);
+      return true;
+    }),
+    loaded: () => loaded,
+  };
+};
+
+function check(entries: Record<string, string>, loaded = true) {
+  const storage = storageOf(entries, loaded);
+  const format = checkStoredFormat(storage);
+  return { format, storage };
+}
+
+describe('checkStoredFormat', () => {
+  it('marks an empty phone', () => {
+    const { format, storage } = check({});
+    expect(format).toBe('ok');
+    expect([...storage.data]).toEqual([[MARKER, '5']]);
+  });
+
+  it('marks a phone that holds only preferences', () => {
+    const { format, storage } = check({
+      'openrun.unit': 'mi',
+      'openrun.theme': 'dark',
+      'openrun.welcomed': '1',
+      'openrun.watch.off': '1',
+      'openrun.watch.indoor': '[]',
+      'openrun.watch.clearPending': '1',
+    });
+    expect(format).toBe('ok');
+    expect(storage.data.get(MARKER)).toBe('5');
+  });
+
+  it.each([
+    'openrun.plan',
+    'openrun.request',
+    'openrun.archive',
+    'openrun.fitness',
+    'openrun.runSummaries',
+    'openrun.activities',
+    'openrun.sync',
+    'openrun.import',
+    'openrun.backfill',
+    'openrun.setupDraft',
+    'openrun.hr',
+    'openrun.watch.sent',
+  ])('calls a phone with only %s and no marker old, and writes nothing', (key) => {
+    const { format, storage } = check({ [key]: key === 'openrun.plan' ? OLD_PLAN : '[]' });
+    expect(format).toBe('old');
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('takes a marked phone as it is, also with a plan it cannot read', () => {
+    for (const plan of [NEW_PLAN, OLD_PLAN, 'garbage']) {
+      const { format, storage } = check({ [MARKER]: '5', 'openrun.plan': plan });
+      expect(format).toBe('ok');
+      expect(storage.setItem).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each(['4', '0', '', 'x', '5.5', '-5', 'null'])('calls training marked %j old', (marker) => {
+    const { format, storage } = check({ [MARKER]: marker, 'openrun.plan': OLD_PLAN });
+    expect(format).toBe('old');
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it('writes a damaged marker again when there is no training', () => {
+    const { format, storage } = check({ [MARKER]: '' });
+    expect(format).toBe('ok');
+    expect(storage.data.get(MARKER)).toBe('5');
+  });
+
+  it.each([undefined, '', 'x'])(
+    'never calls a plan of this version old when the marker is %j',
+    (marker) => {
+      const { format, storage } = check({
+        ...(marker !== undefined && { [MARKER]: marker }),
+        'openrun.plan': NEW_PLAN,
+        'openrun.runSummaries': '[]',
+      });
+      expect(format).toBe('ok');
+      expect(storage.data.get(MARKER)).toBe('5');
+    },
+  );
+
+  it.each([true, false])('leaves a higher marker alone (all files read: %s)', (loaded) => {
+    const { format, storage } = check({ [MARKER]: '6', 'openrun.plan': NEW_PLAN }, loaded);
+    expect(format).toBe('newer');
+    expect(storage.setItem).not.toHaveBeenCalled();
+  });
+
+  it.each([{}, { 'openrun.plan': OLD_PLAN }, { [MARKER]: '5' }])(
+    'decides nothing when a stored file could not be read: %j',
+    (entries) => {
+      const { format, storage } = check(entries, false);
+      expect(format).toBe('unreadable');
+      expect(storage.setItem).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('secureStoredFormat', () => {
+  const launch = async () => {
+    vi.resetModules();
+    return { ...(await import('./storage')), ...(await import('./storedFormat')) };
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', new Storage());
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('lets the app save once the marker is stored', async () => {
+    const app = await launch();
+    expect(app.checkStoredFormat(app.readWriteStorage)).toBe('ok');
+    await app.secureStoredFormat();
+    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(true);
+  });
+
+  it('refuses every save when the marker could not be stored', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const app = await launch();
+    const full = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(app.checkStoredFormat(app.readWriteStorage)).toBe('ok');
+    await app.secureStoredFormat();
+    full.mockRestore();
+    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(false);
+    expect(localStorage.length).toBe(0);
+  });
+});

@@ -16,6 +16,7 @@ const PLAN = 'openrun.plan';
 const UNIT = 'openrun.unit';
 const THEME = 'openrun.theme';
 const ARCHIVE = 'openrun.archive';
+const FORMAT = 'openrun.format';
 const trackKey = (id: string) => `openrun.track.${id}`;
 
 const { snapshot } = readRestoreFile(JSON.stringify(exampleJson), today) as RestoreFile;
@@ -42,6 +43,7 @@ const stored = () => ({ ...localStorage }) as Record<string, string>;
 function seed(): void {
   for (const [key, value] of documentKeys(doc)) localStorage.setItem(key, value);
   localStorage.setItem(THEME, 'dark');
+  localStorage.setItem(FORMAT, '5');
   localStorage.setItem(trackKey(runId), 'old track');
   localStorage.setItem(trackKey('gone'), 'gone track');
 }
@@ -71,6 +73,7 @@ describe('replaceAll', () => {
     expect(localStorage.getItem(PLAN)).toBeNull();
     expect(localStorage.getItem(UNIT)).toBeNull();
     expect(localStorage.getItem(THEME)).toBe('dark');
+    expect(localStorage.getItem(FORMAT)).toBe('5');
     expect(restart).toHaveBeenCalledTimes(1);
   });
 
@@ -107,6 +110,7 @@ describe('replaceAll', () => {
     await replaced;
 
     expect(commits).toHaveLength(1);
+    expect(localStorage.getItem(FORMAT)).toBe('5');
     expect(commits[0]?.set.get(SYNC_KEY)).toBe(JSON.stringify(syncState(5)));
     expect(commits[0]?.set.get(PLAN)).toBe(documentKeys(doc).get(PLAN));
     expect(localStorage.getItem(SYNC_KEY)).toBe(JSON.stringify(syncState(5)));

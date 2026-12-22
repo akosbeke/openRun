@@ -30,10 +30,14 @@ export async function startTestServer(
     trustProxy?: boolean;
     hasher?: PasswordHasher;
     fetchDocument?: FetchDocument;
+    /** Makes the database file the server finds at its start. */
+    seed?: (file: string) => void;
   } = {},
 ): Promise<TestServer> {
   const dataDir = await mkdtemp(join(tmpdir(), 'openrun-server-'));
-  const db = openDatabase(join(dataDir, 'openrun.db'));
+  const file = join(dataDir, 'openrun.db');
+  opts.seed?.(file);
+  const db = openDatabase(file);
   let now = opts.now ?? new Date();
   const logs: LogLine[] = [];
   // The address is known once the server listens; routes read the config per request.

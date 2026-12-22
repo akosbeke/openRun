@@ -21,10 +21,30 @@ import { SplashEnd } from './components/SplashEnd';
 import { clearExports } from './lib/export/saveFile';
 import { sweepTracks } from './lib/runStore';
 import { watchStatusBar } from './lib/statusBar';
-import { initStorage, readStorage, trackStore } from './lib/storage';
+import { initStorage, readStorage, readWriteStorage, trackStore } from './lib/storage';
+import { checkStoredFormat, secureStoredFormat } from './lib/storedFormat';
+import type { StoredFormat } from './lib/storedFormat';
 import { watchTextSize } from './lib/textSize';
 import { applyTheme, loadTheme } from './lib/theme';
 import { errorName } from './lib/wipe/launch';
+import type { Wiped } from './lib/wipe/launch';
+import { NewerData, OldData } from './screens/OldData';
+
+function Root({ format, wiped }: { format: StoredFormat; wiped: Wiped | undefined }) {
+  switch (format) {
+    case 'old':
+      return <OldData />;
+    case 'newer':
+      return <NewerData />;
+    case 'ok':
+    case 'unreadable':
+      return (
+        <ErrorBoundary>
+          <App wiped={wiped} />
+        </ErrorBoundary>
+      );
+  }
+}
 
 async function start() {
   const root = document.getElementById('root');
@@ -32,16 +52,19 @@ async function start() {
   const { restored, wiped } = await initStorage();
   // iOS keeps its own copy of the theme
   if (restored) applyTheme(loadTheme(readStorage));
-  await clearExports();
-  // Before the first render, so no save can write a track while the sweep runs
-  await sweepTracks(readStorage, trackStore());
+  const format = checkStoredFormat(readWriteStorage);
+  if (format === 'ok') await secureStoredFormat();
+  // Data of another version stays as it is
+  if (format === 'ok' || format === 'unreadable') {
+    await clearExports();
+    // Before the first render, so no save can write a track while the sweep runs
+    await sweepTracks(readStorage, trackStore());
+  }
   watchStatusBar();
   watchTextSize();
   createRoot(root).render(
     <StrictMode>
-      <ErrorBoundary>
-        <App wiped={wiped} />
-      </ErrorBoundary>
+      <Root format={format} wiped={wiped} />
       {/* Outside the boundary, so an error page ends the loading screen too */}
       <SplashEnd />
     </StrictMode>,

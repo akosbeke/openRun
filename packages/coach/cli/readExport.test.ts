@@ -68,10 +68,30 @@ describe('readExport', () => {
     }
   });
 
-  it('refuses a version newer than 4', () => {
-    expect(() => readExport({ ...example(), version: 5 }, TODAY)).toThrow(
-      'Export version 5 is newer than this connector reads (4).',
+  it('refuses a version newer than 5', () => {
+    expect(() => readExport({ ...example(), version: 6 }, TODAY)).toThrow(
+      'Export version 6 is newer than this connector reads (5).',
     );
+  });
+
+  it('refuses a file of a test version', () => {
+    for (const version of [1, 2, 3, 4]) {
+      expect(() => readExport({ ...example(), version }, TODAY), String(version)).toThrow(
+        'This file is from an earlier test version of openRun',
+      );
+    }
+  });
+
+  // A file that later versions must keep reading (see packages/training/src/format5.test.ts)
+  it('reads the export of the first version with format 5 with nothing skipped', () => {
+    const url = new URL('../../training/src/fixtures/format5/export.json', import.meta.url);
+    const file = JSON.parse(readFileSync(url, 'utf8'));
+    const { data, skipped } = readExport(file, '2026-12-09');
+    expect(skipped).toEqual([]);
+    expect(data.doc.chain?.current.history).toEqual(file.training.history);
+    expect(data.doc.pastPlans).toEqual(file.pastPlans);
+    expect(data.doc.fitness).toEqual(file.fitness);
+    expect(data.doc.runs).toHaveLength(file.runs.length);
   });
 
   it('skips a run with a bad distance and names it without its values', () => {
