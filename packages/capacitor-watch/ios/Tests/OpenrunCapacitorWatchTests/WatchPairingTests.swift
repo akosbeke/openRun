@@ -22,6 +22,24 @@ private final class FakeSession: PairingSession {
     }
 }
 
+// Like the real session, it is active only some time after activate() has returned
+private final class SlowSession: PairingSession {
+    var delegate: WCSessionDelegate?
+    private(set) var activationState: WCSessionActivationState = .notActivated
+    let isPaired = true
+    private let lock = NSLock()
+    private var calls = 0
+    var activations: Int { lock.withLock { calls } }
+
+    func activate() {
+        lock.withLock { calls += 1 }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.3) { [self] in
+            activationState = .activated
+            delegate?.session(.default, activationDidCompleteWith: .activated, error: nil)
+        }
+    }
+}
+
 final class WatchPairingTests: XCTestCase {
     func testSaysWhetherAWatchIsPairedOnceTheSessionIsActive() async {
         for paired in [true, false] {
@@ -37,6 +55,17 @@ final class WatchPairingTests: XCTestCase {
         session.isPaired = true
         let answer = await pairing.isPaired()
         XCTAssertEqual(answer, true)
+        XCTAssertEqual(session.activations, 1)
+    }
+
+    func testActivatesOnceForRequestsAtTheSameTime() async {
+        let session = SlowSession()
+        let pairing = WatchPairing(session: session)
+        let answers = await withTaskGroup(of: Bool?.self) { group in
+            for _ in 0..<8 { group.addTask { await pairing.isPaired() } }
+            return await group.reduce(into: []) { $0.append($1) }
+        }
+        XCTAssertEqual(answers, Array(repeating: true, count: 8))
         XCTAssertEqual(session.activations, 1)
     }
 
