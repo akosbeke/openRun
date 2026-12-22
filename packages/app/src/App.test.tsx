@@ -3031,6 +3031,57 @@ describe('App run screen', () => {
     expect(screen.queryByRole('button', { name: 'Add your treadmill speeds' })).toBeNull();
   });
 
+  const openAhead = async (run: RunRecord, plan: Plan = fixturePlans.benchmark) => {
+    saveChain(writeStorage, newChainState(plan, 'p1'));
+    storeRun(run);
+    window.location.hash = '#/?date=2026-12-12';
+    render(<App />);
+    await screen.findByRole('navigation');
+    act(() => goToHash('#/workout/2026-12-12-run-1?date=2026-12-12'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Link a run' }));
+    const sheet = screen.getByRole('dialog', { name: 'Link a run' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /^(Thu|Fri) 1\d Dec/ }));
+  };
+
+  it('links a run from a session planned later, and the page follows the session to its new day', async () => {
+    await openAhead(outdoorOn('2026-12-11'));
+    expect(window.location.hash).toBe('#/workout/2026-12-11-run-1?date=2026-12-12');
+    expect(screen.queryByText('This session is not in the current plan.')).toBeNull();
+    expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Link a run' })).toBeNull();
+    expect(logFor(storedChain().plan, '2026-12-11-run-1')).toMatchObject({ runId: 'w1' });
+    fireEvent.click(screen.getByRole('link', { name: 'Back to Today' }));
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/(\?|today)/));
+  });
+
+  it('stays on a session whose run day cannot take it, and shows its log', async () => {
+    const other = '2026-12-10-run-1';
+    const plan = logSession(
+      fixturePlans.benchmark,
+      { sessionId: other, date: '2026-12-10', status: 'done', where: 'outdoors' },
+      '2026-12-11',
+    );
+    await openAhead(outdoorOn('2026-12-10'), plan);
+    expect(window.location.hash).toBe('#/workout/2026-12-12-run-1?date=2026-12-12');
+    expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
+  });
+
+  it('offers no run linked in the plan a new one replaced on a session', async () => {
+    archivePlan(readWriteStorage, {
+      id: 'old',
+      plan: linkedPlan(),
+      history: [],
+      outcome: 'abandoned',
+      archivedAt: '2026-11-27T08:00:00.000Z',
+    });
+    storeFixture('benchmark');
+    storeRun(outdoorOn('2026-11-26'));
+    window.location.hash = `#/workout/${CRUISE}?date=2026-11-26`;
+    render(<App />);
+    expect(await screen.findByRole('button', { name: 'Log run' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Link a run' })).toBeNull();
+  });
+
   it('without a plan shows a stored run, and Delete run returns to Activity', async () => {
     storeRun(record(false));
     window.location.hash = '#/run/w1?date=2026-12-11';

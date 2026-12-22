@@ -22,6 +22,7 @@ import type {
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
+import type { RunLinkRequest } from '../components/LinkSheet';
 import { addDays, raceSession, sessionsOn } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
 import { formatRaceTime } from '../lib/format';
@@ -61,6 +62,8 @@ const props = {
   setTreadmill: vi.fn(),
   pendingTreadmill: [],
   runs: [],
+  linkedRunIds: new Set<string>(),
+  onLink: vi.fn<(link: RunLinkRequest) => string>((link) => link.sessionId),
   activities: [],
   watch: { kind: 'idle' } as WatchState,
   onTurnOn: vi.fn(),
@@ -597,6 +600,143 @@ describe('Workout logging', () => {
   });
 });
 
+describe('Workout linking a run', () => {
+  const CRUISE = '2026-11-26-run-1';
+  const AHEAD = '2026-12-12-run-1';
+  const LINK = 'Link a run';
+  const runOn = (id: string, date: IsoDate, more: Partial<RunSummary> = {}): RunSummary => ({
+    ...recorded(id),
+    date,
+    ...more,
+  });
+  const cruiseDay = runOn('w1', '2026-11-26');
+  const logged = (entry: Omit<SessionLog, 'sessionId' | 'date'>): Plan => ({
+    ...benchmark,
+    log: [{ sessionId: CRUISE, date: '2026-11-26', ...entry }],
+  });
+  const open = (more: Partial<ComponentProps<typeof Workout>> = {}) =>
+    render(
+      <Workout
+        plan={benchmark}
+        date="2026-12-01"
+        id={CRUISE}
+        {...props}
+        runs={[cruiseDay]}
+        {...more}
+      />,
+    );
+  const linkButton = () => screen.queryByRole('button', { name: LINK });
+  const openSheet = () => {
+    fireEvent.click(screen.getByRole('button', { name: LINK }));
+    return screen.getByRole('dialog', { name: LINK });
+  };
+  const rows = (sheet: HTMLElement) =>
+    within(within(sheet).getByRole('list'))
+      .getAllByRole('button')
+      .map((b) => b.textContent);
+
+  it('offers the runs of the week beside Log run, same day first, each by day, time and distance', () => {
+    open({
+      runs: [
+        runOn('w2', '2026-11-24', { distanceM: 6200, movingS: 2400 }),
+        cruiseDay,
+        runOn('w3', '2026-11-26', {
+          distanceM: 5100,
+          source: { bundleId: 'com.strava.run', app: 'Strava' },
+        }),
+        runOn('w4', '2026-12-01'),
+      ],
+    });
+    expect(screen.getByRole('button', { name: 'Log run' })).toBeTruthy();
+    expect(rows(openSheet())).toEqual([
+      'Thu 26 Nov 27:30 5.00 km',
+      'Thu 26 Nov 27:30 · Strava 5.10 km',
+      'Tue 24 Nov 40:00 6.20 km',
+    ]);
+  });
+
+  it('links the tapped run and stays on the page when the session keeps its day', () => {
+    const onLink = vi.fn((link: RunLinkRequest) => link.sessionId);
+    const go = vi.fn();
+    open({ onLink, go });
+    fireEvent.click(within(openSheet()).getByRole('button', { name: /^Thu 26 Nov/ }));
+    expect(onLink).toHaveBeenCalledExactlyOnceWith({ runId: 'w1', sessionId: CRUISE });
+    expect(go).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('follows a session the link moved, in place of this page', () => {
+    const go = vi.fn();
+    open({ onLink: () => '2026-11-27-run-1', go, runs: [runOn('w1', '2026-11-27')] });
+    fireEvent.click(within(openSheet()).getByRole('button', { name: /^Fri 27 Nov/ }));
+    expect(go).toHaveBeenCalledExactlyOnceWith(
+      { name: 'workout', id: '2026-11-27-run-1' },
+      '2026-12-01',
+      { replace: true },
+    );
+  });
+
+  it('asks for the speeds of an indoor run before it links', () => {
+    const onLink = vi.fn((link: RunLinkRequest) => link.sessionId);
+    open({ onLink, runs: [{ ...cruiseDay, location: 'indoor' }] });
+    fireEvent.click(within(openSheet()).getByRole('button', { name: /^Thu 26 Nov/ }));
+    expect(onLink).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onLink.mock.calls[0]?.[0]).toMatchObject({ runId: 'w1', treadmill: { effort: 6 } });
+  });
+
+  it('offers a run beside a log made by hand', () => {
+    open({ plan: logged({ status: 'done', where: 'outdoors' }) });
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(linkButton()).toBeTruthy();
+  });
+
+  it('offers a run on an open session still ahead, without Log run', () => {
+    open({ id: AHEAD, runs: [runOn('w1', '2026-12-11')] });
+    expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();
+    expect(rows(openSheet())).toEqual(['Fri 11 Dec 27:30 5.00 km']);
+  });
+
+  it('shows the log of a session still ahead with its run, without Edit', () => {
+    const entry = { status: 'done', where: 'outdoors', effort: 6, runId: 'w1' } as const;
+    open({
+      id: AHEAD,
+      plan: { ...benchmark, log: [{ sessionId: AHEAD, date: '2026-12-12', ...entry }] },
+      runs: [runOn('w1', '2026-12-10')],
+    });
+    expect(screen.getByText('Done · outdoors · effort 6')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
+  const waits = { planId: 'p1', date: '2026-11-26' };
+  it.each<[string, Partial<ComponentProps<typeof Workout>>]>([
+    ['no run that week', { runs: [runOn('w1', '2026-12-01')] }],
+    ['a run linked in any plan', { linkedRunIds: new Set(['w1']) }],
+    [
+      'a run that waits for its treadmill speeds',
+      {
+        pendingTreadmill: [
+          { ...waits, plannedId: 'x', sessionId: '2026-11-24-run-1', workoutId: 'w1' },
+        ],
+      },
+    ],
+    [
+      'a session that waits for its treadmill speeds',
+      {
+        pendingTreadmill: [{ ...waits, plannedId: CRUISE, sessionId: CRUISE, workoutId: 'w9' }],
+      },
+    ],
+    ['a skipped session', { plan: logged({ status: 'skipped', skipReason: 'ill' }) }],
+    ['a log with a run', { plan: logged({ status: 'done', where: 'outdoors', runId: 'w0' }) }],
+    ['a read-only plan', { readOnly: { back: '#/plan' } }],
+  ])('offers nothing for %s', (_, more) => {
+    open(more);
+    expect(screen.getByRole('region', { name: 'Steps' })).toBeTruthy();
+    expect(linkButton()).toBeNull();
+  });
+});
+
 describe('Workout for a tune-up', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -823,6 +963,77 @@ describe('Workout for a time trial', () => {
     const [proposal] = proposed.mock.calls[0] as [Proposal, string];
     const req = proposal.proposed.request;
     expect(req.kind === 'race' && req.fitness.results[0]?.source).toBe('timeTrial');
+  });
+
+  describe('with a linked run', () => {
+    const linked: Plan = {
+      ...plan,
+      log: [
+        {
+          sessionId: trial.id,
+          date: trial.date,
+          status: 'done',
+          where: 'outdoors',
+          runId: 'w1',
+        },
+      ],
+    };
+    const withBest: RunSummary = {
+      ...recorded('w1'),
+      date: trial.date,
+      hasTrack: true,
+      distanceM: 7000,
+      movingS: 2300,
+      bests: [
+        { distanceM: 1000, timeS: 270 },
+        { distanceM: 5000, timeS: 1439.7 },
+      ],
+    };
+    const openResult = (run: RunSummary, propose: Propose = vi.fn()) => {
+      render(
+        <Workout
+          plan={linked}
+          date={trial.date}
+          id={trial.id}
+          {...props}
+          today={trial.date}
+          runs={[run]}
+          linkedRunIds={new Set(['w1'])}
+          propose={propose}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
+    };
+    const time = () => screen.getByLabelText('Time') as HTMLInputElement;
+    const preview = () =>
+      screen.getByRole('button', { name: 'Preview change' }) as HTMLButtonElement;
+
+    it('opens with the best 5K of the run, ready to preview as a time trial', () => {
+      const { propose, proposed } = proposing(linked, trial.date);
+      openResult(withBest, propose);
+      expect(time().value).toBe('24:00');
+      expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe(trial.date);
+      expect(preview().disabled).toBe(false);
+      fireEvent.click(preview());
+      const [proposal] = proposed.mock.calls[0] as [Proposal, string];
+      const req = proposal.proposed.request;
+      expect(req.kind === 'race' && req.fitness.results[0]).toMatchObject({
+        distanceM: 5000,
+        timeS: 1440,
+        date: trial.date,
+        source: 'timeTrial',
+      });
+    });
+
+    it.each<[string, Partial<RunSummary>]>([
+      ['is shorter than 5 km', { bests: [{ distanceM: 1000, timeS: 270 }] }],
+      ['was indoors', { location: 'indoor' }],
+      ['is faster than a person can run', { movingS: 600 }],
+    ])('opens without a time when the run %s', (_, more) => {
+      openResult({ ...withBest, ...more });
+      expect(time().value).toBe('');
+      expect(preview().disabled).toBe(true);
+    });
   });
 });
 

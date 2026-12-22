@@ -13,15 +13,18 @@ import { Button } from './ui/Button';
 // The engine names notBefore (today) when no week after this one is left to change
 const NO_WEEK_LEFT = 'Your plan has no full week left to update.';
 
+// initial: a result with a time can be previewed at once
 export const RaceTimeSheet: FC<{
   today: IsoDate;
   propose: Propose;
   onClose: () => void;
-  initial?: { distanceM: number; date: IsoDate };
+  initial?: { distanceM: number; date: IsoDate; timeS?: number };
   source?: RaceResult['source'];
 }> = ({ today, propose, onClose, initial, source }) => {
   const unit = useUnit();
-  const [result, setResult] = useState<DraftResult>();
+  const [result, setResult] = useState<DraftResult | undefined>(() =>
+    initial?.timeS === undefined ? undefined : { ...initial, timeS: initial.timeS },
+  );
   const [error, setError] = useState<string>();
 
   const submit = () => {

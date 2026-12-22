@@ -921,6 +921,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             setTreadmill={refuse}
             pendingTreadmill={[]}
             runs={runs}
+            linkedRunIds={linkedIds}
+            onLink={refuse}
             activities={activities}
             notices={warnings}
             watch={watch}
@@ -1052,6 +1054,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             setTreadmill={setTreadmill}
             pendingTreadmill={pendingTreadmill}
             runs={runs}
+            linkedRunIds={linkedIds}
+            onLink={linkRun}
             activities={activities}
             notices={warnings}
             watch={watch}
