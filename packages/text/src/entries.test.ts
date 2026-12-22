@@ -1,0 +1,114 @@
+import { entriesOf } from './entries.js';
+import { LANGUAGES, textFor } from './text.js';
+import type { Text } from './text.js';
+
+type Offered = keyof typeof LANGUAGES;
+const languages = Object.keys(LANGUAGES) as Offered[];
+const english = entriesOf(textFor('en'));
+
+// The entries that read as in English on purpose. entry[n]: only its nth example
+const SAME_AS_ENGLISH: Record<Exclude<Offered, 'en'>, readonly [why: string, ...string[]][]> = {
+  hu: [
+    [
+      'the word is used in Hungarian as well',
+      'activityName.snowboard',
+      'activityName.hiit',
+      'activityName.pilates',
+      'phaseName.taper',
+    ],
+    [
+      'gyms use the English name',
+      'exercise.plank',
+      'exercise.dead-bug',
+      'exercise.hollow-hold',
+      'exercise.pallof-press',
+      'exercise.bird-dog',
+    ],
+    ['a name', 'data.exports.json.format', 'data.exports.csv.format', 'settings.source.licence'],
+    [
+      'the same first letter',
+      'format.month.narrow[0]',
+      'plan.overview.phaseLetter.taper',
+      'plan.overview.phaseLetter.recovery',
+    ],
+    [
+      'a unit',
+      'format.paceUnit',
+      'format.speedUnit',
+      'progress.run.splits.unit.km',
+      'settings.unit.option.km',
+      'settings.zones.unit',
+    ],
+    [
+      'only numbers and units, without a decimal',
+      'format.measure',
+      'format.pace',
+      'format.paceWithUnit',
+      'format.paceRange',
+      'format.distance[1]',
+      'format.raceDistance[0]',
+      'format.climb',
+      'format.stepGoal[0]',
+      'format.raceTime',
+      'format.raceRange',
+      'format.heartRate',
+      'format.heartRateRange',
+      'format.sets[0]',
+      'format.temperature',
+      'format.timeOfDay',
+      'format.date.day',
+      'health.history.reading.count',
+      'plan.session.size[0]',
+      'progress.run.effort',
+      'progress.run.reps.target',
+      'progress.run.splits.name[0]',
+      'progress.run.splits.change',
+      'progress.run.zones.short',
+      'progress.run.zones.share',
+      'progress.volume.title[2]',
+      'progress.volume.bar[3]',
+      'settings.zones.ranges[1]',
+      'settings.zones.ranges[2]',
+      'settings.zones.ranges[3]',
+    ],
+  ],
+};
+
+function sameAsEnglish(language: Offered): string[] {
+  return [...entriesOf(textFor(language))].flatMap(([entry, lines]) => {
+    const said = english.get(entry) ?? [];
+    const same = lines.flatMap((line, i) => (line === said[i] ? [`${entry}[${i}]`] : []));
+    return same.length === lines.length ? [entry] : same;
+  });
+}
+
+describe.each(languages)('every entry of a language: %s', (language) => {
+  const entries = [...entriesOf(textFor(language))];
+
+  it('gives text', () => {
+    const wrong = entries.filter(
+      ([, lines]) =>
+        lines.length === 0 ||
+        lines.some((l) => l.trim() === '' || /undefined|null|NaN|Infinity|\[object| {2}/.test(l)),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  it('gives as many texts as in English', () => {
+    expect(entries.map(([entry, lines]) => [entry, lines.length])).toEqual(
+      [...english].map(([entry, lines]) => [entry, lines.length]),
+    );
+  });
+});
+
+describe.each(languages.filter((l) => l !== 'en'))('beside English: %s', (language) => {
+  it('is another text, unless it is listed', () => {
+    const listed = SAME_AS_ENGLISH[language].flatMap(([, ...entries]) => entries);
+    expect(sameAsEnglish(language).sort()).toEqual(listed.sort());
+  });
+});
+
+it('refuses an entry with values and no example', () => {
+  const text = { ...textFor('en'), added: (n: number) => `${n} added` } as Text;
+  expect(() => entriesOf(text)).toThrow('No example for added');
+});
