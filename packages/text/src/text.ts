@@ -1,34 +1,27 @@
 import { changeText } from './en/changes.js';
 import { exercise } from './en/exercises.js';
-import {
-  activityName,
-  activityNoun,
-  raceName,
-  sessionName,
-  sourceName,
-  tuneUpName,
-} from './en/names.js';
+import { englishFormat } from './en/format.js';
+import { activityName, activityNoun, distanceNames, sourceName } from './en/names.js';
 import { problemText } from './en/problems.js';
 import { reasonText } from './en/reasons.js';
 import { runName } from './en/runNames.js';
 import { watchStep } from './en/watch.js';
 
-// region is for the formats of numbers and dates; nothing uses it yet
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+// region: such as "DE", for the formats of numbers and dates
 export function english(region?: string) {
+  const format = englishFormat(region);
   return {
+    ...distanceNames(format),
     activityName,
     activityNoun,
-    change: changeText,
+    change: changeText(format),
     exercise,
-    problem: problemText,
-    raceName,
-    reason: reasonText,
+    format,
+    problem: problemText(format),
+    reason: reasonText(format),
     runName,
-    sessionName,
     sourceName,
-    tuneUpName,
-    watchStep,
+    watchStep: watchStep(format),
   };
 }
 

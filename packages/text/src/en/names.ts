@@ -1,6 +1,6 @@
 import { MILE_M, distanceMetres, isAppleSource } from '@openrun/engine';
 import type { ActivityType, DistanceUnit, RunSource, Session } from '@openrun/engine';
-import { distance } from './format.js';
+import type { Format } from '../format.js';
 import { runName } from './runNames.js';
 
 type NamedRace = { readonly distanceM: number; readonly name?: string };
@@ -78,23 +78,28 @@ export const sourceName = ({ bundleId, app }: RunSource): string =>
 
 export const activityNoun = (type: ActivityType = 'other'): string => ACTIVITY_NOUNS[type];
 
-export const raceName = ({ distanceM, name }: NamedRace, unit: DistanceUnit): string =>
-  name ?? RACES.get(Math.round(distanceM)) ?? `${distance(distanceM, unit)} race`;
+// The names that can hold a distance
+export function distanceNames(f: Format) {
+  const raceName = ({ distanceM, name }: NamedRace, unit: DistanceUnit): string =>
+    name ?? RACES.get(Math.round(distanceM)) ?? `${f.distance(distanceM, unit)} race`;
 
-export const tuneUpName = ({ distanceM, name }: NamedRace, unit: DistanceUnit): string =>
-  name ?? `Tune-up ${TUNE_UPS.get(Math.round(distanceM)) ?? distance(distanceM, unit)}`;
+  const tuneUpName = ({ distanceM, name }: NamedRace, unit: DistanceUnit): string =>
+    name ?? `Tune-up ${TUNE_UPS.get(Math.round(distanceM)) ?? f.distance(distanceM, unit)}`;
 
-export function sessionName(s: Session, unit: DistanceUnit): string {
-  switch (s.kind) {
-    case 'run':
-      return runName(s.nameId);
-    case 'race':
-      return raceName(s, unit);
-    case 'tuneUp':
-      return tuneUpName(s, unit);
-    case 'strength':
-      return 'Strength';
-    case 'activity':
-      return activityName(s.type);
-  }
+  const sessionName = (s: Session, unit: DistanceUnit): string => {
+    switch (s.kind) {
+      case 'run':
+        return runName(s.nameId);
+      case 'race':
+        return raceName(s, unit);
+      case 'tuneUp':
+        return tuneUpName(s, unit);
+      case 'strength':
+        return 'Strength';
+      case 'activity':
+        return activityName(s.type);
+    }
+  };
+
+  return { raceName, tuneUpName, sessionName };
 }

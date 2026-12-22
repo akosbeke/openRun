@@ -26,4 +26,10 @@ describe('watch step names', () => {
     );
     expect(watchStep({ step: 'run', maxKph: 3600 / 370, unit: 'mi' })).toBe('Run, up to 6.0 mph');
   });
+
+  it('writes the speed as the region does', () => {
+    const german = textFor('en', 'DE').watchStep;
+    expect(german({ step: 'run', kph: 11.4, unit: 'km' })).toBe('Run 11,4 km/h');
+    expect(german({ step: 'warmup', maxKph: 9.7, unit: 'km' })).toBe('Warm-up, up to 9,7 km/h');
+  });
 });

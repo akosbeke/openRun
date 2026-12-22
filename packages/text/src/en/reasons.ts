@@ -8,6 +8,7 @@ import {
 import type {
   ActivityType,
   DistanceUnit,
+  IsoDate,
   PhaseName,
   Purpose,
   Reason,
@@ -16,7 +17,7 @@ import type {
   StrengthSession,
   StyleBasis,
 } from '@openrun/engine';
-import { dayName, grouped } from './format.js';
+import type { Format } from '../format.js';
 import { runName } from './runNames.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
@@ -96,139 +97,142 @@ function strengthLabel({ type, intensity }: StrengthKind): string {
   return `${intensity} ${STRENGTH_TEXT[type].toLowerCase()}`;
 }
 
-// 16.1 -> "16.1 km" or "10 mi"
-function distanceText(km: number, unit: DistanceUnit): string {
-  return `${Math.round((km * 10000) / metresPer(unit)) / 10} ${unit}`;
-}
+export function reasonText(f: Format) {
+  const dayName = (date: IsoDate) => f.date(date, 'dayName');
+  // 16.1 -> "16.1 km" or "10 mi"
+  const distanceText = (km: number, unit: DistanceUnit): string =>
+    f.measure(f.trimmed(Math.round((km * 10000) / metresPer(unit)) / 10, 1), unit);
 
-export function reasonText(reason: Reason, unit: DistanceUnit): string {
-  switch (reason.code) {
-    case 'PHASE_PURPOSE':
-      return PHASE_TEXT[reason.params.phase];
-    case 'SESSION_PURPOSE': {
-      const { nameId, purpose } = reason.params;
-      return `${runName(nameId)} ${PURPOSE_TEXT[purpose]}.`;
+  return (reason: Reason, unit: DistanceUnit): string => {
+    switch (reason.code) {
+      case 'PHASE_PURPOSE':
+        return PHASE_TEXT[reason.params.phase];
+      case 'SESSION_PURPOSE': {
+        const { nameId, purpose } = reason.params;
+        return `${runName(nameId)} ${PURPOSE_TEXT[purpose]}.`;
+      }
+      case 'CUTBACK_WEEK':
+        return `A lighter week after ${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks lets your body absorb the training.`;
+      case 'TIME_TRIAL_RECALIBRATE':
+        return 'A 5K time trial before the next block gives fresh fitness to update your paces.';
+      case 'TIME_TRIAL_ESTIMATED_FITNESS':
+        return 'Your paces are estimated from your level; an early 5K time trial measures them.';
+      case 'TAPER_WEEK':
+        return 'Volume drops before the race so you arrive rested.';
+      case 'RACE_DAY':
+        return 'Race day. Everything in the plan leads to this.';
+      case 'RACE_FORECAST':
+        return `Expected gain over ${reason.params.weeks} ${reason.params.weeks === 1 ? 'week' : 'weeks'} of training at your level. Paces stay on your current fitness.`;
+      case 'LEAD_IN_WEEK':
+        return 'Easy runs until the first full week of the plan starts on Monday.';
+      case 'PLAN_SHORT':
+        return `The plan has ${reason.params.weeks} weeks; ${reason.params.recommended} or more are recommended, so it builds less.`;
+      case 'RESULT_OLD':
+        return `Your result is ${reason.params.days} days old, so your paces may be off. A recent race or time trial will update them.`;
+      case 'RUN_WALK_PLAN_SUGGESTED':
+        return `Building up to continuous running takes about ${reason.params.weeksNeeded} weeks, but only ${reason.params.weeksAvailable} fit before the race. A run/walk plan first would suit you better.`;
+      case 'QUALITY_REDUCED':
+        return `Week ${reason.params.week}: instead of ${reason.params.from} hard sessions, your available days allow ${reason.params.to}, so no two hard days fall back to back.`;
+      case 'STRENGTH_DOWNGRADED':
+        return `Week ${reason.params.week}: a ${strengthLabel(reason.params.from)} session became ${strengthLabel(reason.params.to)} to protect your hard runs.`;
+      case 'STRENGTH_DROPPED':
+        return `Week ${reason.params.week}: ${STRENGTH_TEXT[reason.params.type].toLowerCase()} was left out, as no day fits it without hurting a hard run.`;
+      case 'STRENGTH_PLACEMENT':
+        return `${STRENGTH_TEXT[reason.params.type]} ${PLACEMENT_TEXT[reason.params.reason]}.`;
+      case 'INJURY_GROWTH_REDUCED':
+        return 'Weekly volume grows more slowly because of your injury history.';
+      case 'VOLUME_LIMITED_BY_RUNS':
+        return `Weekly volume stops growing at what ${reason.params.runsPerWeek} runs a week can hold without overlong easy runs. Adding a run day lets it grow further.`;
+      case 'RUNS_REDUCED':
+        return `Week ${reason.params.week} is too small for ${reason.params.from} runs of a useful length, so it has ${reason.params.to}.`;
+      case 'TIME_TRIAL_SKIPPED':
+        return `Week ${reason.params.week} is too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.`;
+      case 'AWAY_EASY':
+        return "Easy running while you're away.";
+      case 'EASING':
+        return "Easier while you're not feeling 100%. Run by feel; no pace targets.";
+      case 'RETURN':
+        return 'Building back after time off.';
+      case 'TUNE_UP':
+        return 'A tune-up race: a rehearsal and a fitness check.';
+      case 'TUNE_UP_BEFORE':
+        return 'Easy before your tune-up race.';
+      case 'TUNE_UP_AFTER':
+        return 'Recovering from your tune-up race.';
+      case 'SHORTENED':
+        return reason.params.easy
+          ? "Shorter than planned, at your request. Too short for its main set, so it's an easy run."
+          : 'Shorter than planned, at your request.';
+      case 'EASED_FOR_ACTIVITY':
+        return 'Made easy after a big activity, at your request.';
+      case 'MOVED_FOR_ACTIVITY': {
+        const { type, date } = reason.params;
+        return `Moved so it does not stack with your ${ACTIVITY_LABEL[type]} on ${dayName(date)}.`;
+      }
+      case 'SHORTENED_FOR_ACTIVITY': {
+        const { type, date } = reason.params;
+        return `Shorter than planned, so it does not stack with your ${ACTIVITY_LABEL[type]} on ${dayName(date)}.`;
+      }
+      case 'ACTIVITY_CLASH_KEPT': {
+        const { type, date } = reason.params;
+        return `Your ${ACTIVITY_LABEL[type]} on ${dayName(date)} is close to this hard run, and no move or shortening fits. Take one of them easy.`;
+      }
+      case 'ACTIVITY_NEAR_RACE': {
+        const { type, date } = reason.params;
+        return `Your ${ACTIVITY_LABEL[type]} on ${dayName(date)} is close to a race. Keep it easy.`;
+      }
+      case 'PLANNED_ACTIVITY':
+        return `A planned ${ACTIVITY_LABEL[reason.params.type]}. It does not count toward your running volume.`;
+      case 'START_VOLUME_RAISED': {
+        const { fromKm, toKm, stated } = reason.params;
+        const given = distanceText(fromKm, unit);
+        const from = stated
+          ? `the ${given} you gave`
+          : `the ${given} a week your level usually starts from`;
+        return `The plan starts at about ${distanceText(toKm, unit)} a week instead of ${from}, the least your weekly runs need at a useful easy length.`;
+      }
+      case 'QUALITY_FIT_TO_WEEK':
+        return `Week ${reason.params.week} is too small for ${reason.params.from} hard sessions, even shortened, so it has ${reason.params.to}; the rest are easy runs.`;
+      case 'RUN_WALK_WEEK':
+        return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
+      case 'STYLE_RECOMMENDED':
+        return STYLE_TEXT[reason.params.basis];
+      case 'MOVED_HARD_ADJACENT':
+        return `Hard sessions on ${dayName(reason.params.first)} and ${dayName(reason.params.second)} are now back to back.`;
+      case 'MOVED_STRENGTH_AFTER_LONG':
+        return `Leg day on ${dayName(reason.params.date)} is now the day after your long run.`;
+      case 'MOVED_STRENGTH_BEFORE_HARD':
+        return `Leg day on ${dayName(reason.params.date)} is now the day before a hard session.`;
+      case 'MOVED_RUN_UNAVAILABLE':
+        return `${dayName(reason.params.date)} is a day you said you can't run.`;
+      case 'REALIGN_LATE': {
+        const { daysOff, goal } = reason.params;
+        const advice = goal ? 'Consider a slower goal time.' : 'Expect a slower race than planned.';
+        return daysOff > REALIGN_MAX_DAYS_OFF
+          ? `After this long off, the plan may need rethinking. ${advice}`
+          : `This leaves little time before race day. ${advice}`;
+      }
+      case 'HOT_DAY': {
+        const { celsius, pct, paces } = reason.params;
+        const heat =
+          unit === 'mi'
+            ? f.temperature(Math.round((celsius * 9) / 5 + 32), 'F')
+            : f.temperature(celsius, 'C');
+        return paces
+          ? `Paces eased by ${f.trimmed(pct, 1)}% for ${heat} heat.`
+          : `Too hot for pace targets at ${heat}: run by effort and heart rate.`;
+      }
+      case 'ALTITUDE': {
+        const { metres, pct, paces, reps } = reason.params;
+        const height =
+          unit === 'mi' ? f.elevation(metres * FEET_PER_METRE, 'ft') : f.elevation(metres, 'm');
+        return paces
+          ? `Paces eased by ${f.trimmed(pct, 1)}% for ${height} altitude.${reps ? ' Short fast reps keep their speed.' : ''}`
+          : `At ${height} pace targets stop being useful: run by effort and heart rate.`;
+      }
+      default:
+        // A reason read back from a stored plan may carry a code this engine does not know
+        throw new InvalidRequestError('reason.code', 'is not a known reason code');
     }
-    case 'CUTBACK_WEEK':
-      return `A lighter week after ${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks lets your body absorb the training.`;
-    case 'TIME_TRIAL_RECALIBRATE':
-      return 'A 5K time trial before the next block gives fresh fitness to update your paces.';
-    case 'TIME_TRIAL_ESTIMATED_FITNESS':
-      return 'Your paces are estimated from your level; an early 5K time trial measures them.';
-    case 'TAPER_WEEK':
-      return 'Volume drops before the race so you arrive rested.';
-    case 'RACE_DAY':
-      return 'Race day. Everything in the plan leads to this.';
-    case 'RACE_FORECAST':
-      return `Expected gain over ${reason.params.weeks} ${reason.params.weeks === 1 ? 'week' : 'weeks'} of training at your level. Paces stay on your current fitness.`;
-    case 'LEAD_IN_WEEK':
-      return 'Easy runs until the first full week of the plan starts on Monday.';
-    case 'PLAN_SHORT':
-      return `The plan has ${reason.params.weeks} weeks; ${reason.params.recommended} or more are recommended, so it builds less.`;
-    case 'RESULT_OLD':
-      return `Your result is ${reason.params.days} days old, so your paces may be off. A recent race or time trial will update them.`;
-    case 'RUN_WALK_PLAN_SUGGESTED':
-      return `Building up to continuous running takes about ${reason.params.weeksNeeded} weeks, but only ${reason.params.weeksAvailable} fit before the race. A run/walk plan first would suit you better.`;
-    case 'QUALITY_REDUCED':
-      return `Week ${reason.params.week}: instead of ${reason.params.from} hard sessions, your available days allow ${reason.params.to}, so no two hard days fall back to back.`;
-    case 'STRENGTH_DOWNGRADED':
-      return `Week ${reason.params.week}: a ${strengthLabel(reason.params.from)} session became ${strengthLabel(reason.params.to)} to protect your hard runs.`;
-    case 'STRENGTH_DROPPED':
-      return `Week ${reason.params.week}: ${STRENGTH_TEXT[reason.params.type].toLowerCase()} was left out, as no day fits it without hurting a hard run.`;
-    case 'STRENGTH_PLACEMENT':
-      return `${STRENGTH_TEXT[reason.params.type]} ${PLACEMENT_TEXT[reason.params.reason]}.`;
-    case 'INJURY_GROWTH_REDUCED':
-      return 'Weekly volume grows more slowly because of your injury history.';
-    case 'VOLUME_LIMITED_BY_RUNS':
-      return `Weekly volume stops growing at what ${reason.params.runsPerWeek} runs a week can hold without overlong easy runs. Adding a run day lets it grow further.`;
-    case 'RUNS_REDUCED':
-      return `Week ${reason.params.week} is too small for ${reason.params.from} runs of a useful length, so it has ${reason.params.to}.`;
-    case 'TIME_TRIAL_SKIPPED':
-      return `Week ${reason.params.week} is too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.`;
-    case 'AWAY_EASY':
-      return "Easy running while you're away.";
-    case 'EASING':
-      return "Easier while you're not feeling 100%. Run by feel; no pace targets.";
-    case 'RETURN':
-      return 'Building back after time off.';
-    case 'TUNE_UP':
-      return 'A tune-up race: a rehearsal and a fitness check.';
-    case 'TUNE_UP_BEFORE':
-      return 'Easy before your tune-up race.';
-    case 'TUNE_UP_AFTER':
-      return 'Recovering from your tune-up race.';
-    case 'SHORTENED':
-      return reason.params.easy
-        ? "Shorter than planned, at your request. Too short for its main set, so it's an easy run."
-        : 'Shorter than planned, at your request.';
-    case 'EASED_FOR_ACTIVITY':
-      return 'Made easy after a big activity, at your request.';
-    case 'MOVED_FOR_ACTIVITY': {
-      const { type, date } = reason.params;
-      return `Moved so it does not stack with your ${ACTIVITY_LABEL[type]} on ${dayName(date)}.`;
-    }
-    case 'SHORTENED_FOR_ACTIVITY': {
-      const { type, date } = reason.params;
-      return `Shorter than planned, so it does not stack with your ${ACTIVITY_LABEL[type]} on ${dayName(date)}.`;
-    }
-    case 'ACTIVITY_CLASH_KEPT': {
-      const { type, date } = reason.params;
-      return `Your ${ACTIVITY_LABEL[type]} on ${dayName(date)} is close to this hard run, and no move or shortening fits. Take one of them easy.`;
-    }
-    case 'ACTIVITY_NEAR_RACE': {
-      const { type, date } = reason.params;
-      return `Your ${ACTIVITY_LABEL[type]} on ${dayName(date)} is close to a race. Keep it easy.`;
-    }
-    case 'PLANNED_ACTIVITY':
-      return `A planned ${ACTIVITY_LABEL[reason.params.type]}. It does not count toward your running volume.`;
-    case 'START_VOLUME_RAISED': {
-      const { fromKm, toKm, stated } = reason.params;
-      const given = distanceText(fromKm, unit);
-      const from = stated
-        ? `the ${given} you gave`
-        : `the ${given} a week your level usually starts from`;
-      return `The plan starts at about ${distanceText(toKm, unit)} a week instead of ${from}, the least your weekly runs need at a useful easy length.`;
-    }
-    case 'QUALITY_FIT_TO_WEEK':
-      return `Week ${reason.params.week} is too small for ${reason.params.from} hard sessions, even shortened, so it has ${reason.params.to}; the rest are easy runs.`;
-    case 'RUN_WALK_WEEK':
-      return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
-    case 'STYLE_RECOMMENDED':
-      return STYLE_TEXT[reason.params.basis];
-    case 'MOVED_HARD_ADJACENT':
-      return `Hard sessions on ${dayName(reason.params.first)} and ${dayName(reason.params.second)} are now back to back.`;
-    case 'MOVED_STRENGTH_AFTER_LONG':
-      return `Leg day on ${dayName(reason.params.date)} is now the day after your long run.`;
-    case 'MOVED_STRENGTH_BEFORE_HARD':
-      return `Leg day on ${dayName(reason.params.date)} is now the day before a hard session.`;
-    case 'MOVED_RUN_UNAVAILABLE':
-      return `${dayName(reason.params.date)} is a day you said you can't run.`;
-    case 'REALIGN_LATE': {
-      const { daysOff, goal } = reason.params;
-      const advice = goal ? 'Consider a slower goal time.' : 'Expect a slower race than planned.';
-      return daysOff > REALIGN_MAX_DAYS_OFF
-        ? `After this long off, the plan may need rethinking. ${advice}`
-        : `This leaves little time before race day. ${advice}`;
-    }
-    case 'HOT_DAY': {
-      const { celsius, pct, paces } = reason.params;
-      const heat = unit === 'mi' ? `${Math.round((celsius * 9) / 5 + 32)} °F` : `${celsius} °C`;
-      return paces
-        ? `Paces eased by ${pct}% for ${heat} heat.`
-        : `Too hot for pace targets at ${heat}: run by effort and heart rate.`;
-    }
-    case 'ALTITUDE': {
-      const { metres, pct, paces, reps } = reason.params;
-      const height =
-        unit === 'mi'
-          ? `${grouped(Math.round(metres * FEET_PER_METRE))} ft`
-          : `${grouped(metres)} m`;
-      return paces
-        ? `Paces eased by ${pct}% for ${height} altitude.${reps ? ' Short fast reps keep their speed.' : ''}`
-        : `At ${height} pace targets stop being useful: run by effort and heart rate.`;
-    }
-    default:
-      // A reason read back from a stored plan may carry a code this engine does not know
-      throw new InvalidRequestError('reason.code', 'is not a known reason code');
-  }
+  };
 }
