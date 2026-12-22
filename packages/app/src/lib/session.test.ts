@@ -6,18 +6,17 @@ import { raceSession } from './dates';
 import {
   dayEffort,
   mainPaceParts,
-  purposeText,
+  purposeOf,
   sessionBars,
   stepName,
   stepSections,
   stepTarget,
-  whyTexts,
+  otherReasons,
 } from './session';
 import type { Mode } from './session';
 import { wordsOf } from '../test/measure';
 
 const text = textFor('en');
-const explain = text.reason;
 
 const sessionsOf = (id: keyof typeof fixturePlans): Session[] =>
   fixturePlans[id].weeks.flatMap((w) => [...w.sessions]);
@@ -251,18 +250,12 @@ describe('mainPaceText', () => {
 });
 
 describe('purpose and why', () => {
-  it('keeps the purpose out of the why list', () => {
+  it('keeps the purpose out of the other reasons', () => {
     const s = findRun('benchmark', 'intervals-1000');
-    const purpose = purposeText(s, 'km', text);
-    expect(purpose).toBeTruthy();
-    expect(whyTexts(s, 'km', text).length).toBeGreaterThan(0);
-    expect(whyTexts(s, 'km', text)).not.toContain(purpose);
-  });
-
-  it('explains every non-purpose reason', () => {
-    const s = findRun('benchmark', 'intervals-1000');
-    const rest = s.why.filter((r) => r.code !== 'SESSION_PURPOSE').map((r) => explain(r, 'km'));
-    expect(whyTexts(s, 'km', text)).toEqual(rest);
+    const purpose = purposeOf(s);
+    expect(purpose?.code).toBe('SESSION_PURPOSE');
+    expect(otherReasons(s).length).toBeGreaterThan(0);
+    expect(otherReasons(s)).toEqual(s.why.filter((r) => r !== purpose));
   });
 });
 

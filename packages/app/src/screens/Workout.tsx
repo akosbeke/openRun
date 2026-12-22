@@ -52,7 +52,7 @@ import type { PendingTreadmill } from '../lib/import/importState';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { toHash } from '../lib/route';
-import { purposeText, whyTexts } from '../lib/session';
+import { otherReasons, purposeOf } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -66,8 +66,8 @@ const TextPanel = ({ title, texts }: { title: string; texts: readonly string[] }
   texts.length > 0 && (
     <Panel title={title} label={title}>
       <ul className="workout-texts">
-        {texts.map((text) => (
-          <li key={text}>{text}</li>
+        {texts.map((text, i) => (
+          <li key={i}>{text}</li>
         ))}
       </ul>
     </Panel>
@@ -77,9 +77,10 @@ const TextPanel = ({ title, texts }: { title: string; texts: readonly string[] }
 function Why({ session, hero }: { session: Session; hero: SessionHero }) {
   const unit = useUnit();
   const text = useText();
-  const texts = [purposeText(session, unit, text), ...whyTexts(session, unit, text)]
-    .filter((line) => line !== undefined)
-    .filter((line) => line !== hero.sub);
+  const purpose = purposeOf(session);
+  const texts = [...(purpose ? [purpose] : []), ...otherReasons(session)]
+    .filter((reason) => reason !== hero.reason)
+    .map((reason) => text.reason(reason, unit));
   return <TextPanel title={text.plan.session.page.why} texts={texts} />;
 }
 
@@ -377,13 +378,6 @@ type OnRaceResult = {
   raceResult?: RaceResult | undefined;
 };
 
-// A race without a name of its own is titled by its distance: "15 km race", but "Marathon" for a
-// standard one. Any other race has its length under its name, in miles as "10K" for a standard one
-export const titleHasLength = (race: RaceSession | TuneUpSession, unit: DistanceUnit): boolean =>
-  race.kind === 'race' && race.name === undefined
-    ? !RESULT_DISTANCES_M.some((m) => Math.round(m) === Math.round(race.distanceM))
-    : unit === 'km' || !RESULT_DISTANCES_M.includes(race.distanceM);
-
 // The length is a figure when the title doesn't have it
 function withDistance(
   hero: SessionHero,
@@ -391,7 +385,7 @@ function withDistance(
   unit: DistanceUnit,
   text: Text,
 ): SessionHero {
-  if (titleHasLength(race, unit)) return hero;
+  if (text.plan.session.titleHasLength(race, unit)) return hero;
   const last = hero.figures.at(-1) ?? [];
   return {
     ...hero,

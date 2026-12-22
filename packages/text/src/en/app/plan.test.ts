@@ -2,7 +2,7 @@ import type { PlanRequest, Problem } from '@openrun/engine';
 import { RUNNERS } from '../../../../engine/src/fixtures/runners.js';
 import { textFor } from '../../text.js';
 
-const { phaseName, plan } = textFor('en');
+const { plan } = textFor('en');
 const race = RUNNERS.benchmark as PlanRequest;
 const runWalk = RUNNERS.runWalkFirstTimer as PlanRequest;
 
@@ -48,9 +48,15 @@ describe('weeks', () => {
   });
 
   it('has the first letter of each phase', () => {
-    for (const [phase, name] of Object.entries(phaseName)) {
-      expect(plan.overview.phaseLetter[phase as keyof typeof phaseName]).toBe(name.charAt(0));
-    }
+    expect(plan.overview.phaseLetter).toEqual({
+      leadIn: 'L',
+      runWalk: 'R',
+      base: 'B',
+      build: 'B',
+      peak: 'P',
+      taper: 'T',
+      recovery: 'R',
+    });
   });
 
   it('says how much of a week is done', () => {

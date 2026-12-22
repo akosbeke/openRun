@@ -95,6 +95,27 @@ describe('the name and size of a session', () => {
   });
 });
 
+describe('titleHasLength', () => {
+  it.each<[string, RaceSession | TuneUpSession, km: boolean, mi: boolean]>([
+    ['10K race', race, false, false],
+    ['Half marathon, typed to the metre', { ...race, distanceM: 21_098 }, false, false],
+    ['15 km race', { ...race, distanceM: 15_000 }, true, true],
+    ['City run', { ...race, name: 'City run' }, true, false],
+    ['City run of 15 km', { ...race, name: 'City run', distanceM: 15_000 }, true, true],
+    ['tune-up 10K', { ...tuneUp, distanceM: 10_000 }, true, false],
+    ['tune-up of 15 km', { ...tuneUp, distanceM: 15_000 }, true, true],
+  ])('%s', (_name, session, km, mi) => {
+    for (const [unit, has] of [
+      ['km', km],
+      ['mi', mi],
+    ] as const) {
+      expect(words.titleHasLength(session, unit)).toBe(has);
+      const length = textFor('en').format.distance(session.distanceM, unit);
+      expect(words.title(session, unit).includes(length)).toBe(has);
+    }
+  });
+});
+
 describe('notes', () => {
   it('says what a strength session and a tune-up are', () => {
     expect(words.note(strength)).toBe('Lower body, moderate');

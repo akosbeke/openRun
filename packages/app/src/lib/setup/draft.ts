@@ -12,7 +12,7 @@ import type {
 } from '@openrun/engine';
 import type { SetupStep } from '@openrun/text';
 
-export const SETUP_STEPS: readonly SetupStep[] = [
+export const SETUP_STEPS = [
   'kind',
   'race',
   'base',
@@ -25,7 +25,7 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   'strength',
   'style',
   'preview',
-];
+] as const satisfies readonly SetupStep[];
 
 // A result before its date is known: requestToDraft drops dates so a new plan asks again
 export interface DraftResult {

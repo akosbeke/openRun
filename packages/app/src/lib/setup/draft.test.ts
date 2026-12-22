@@ -4,18 +4,26 @@ import { FIXTURES } from '../planSource';
 import { firstIncomplete } from './steps';
 import {
   IncompleteDraftError,
+  SETUP_STEPS,
   draftToRequest,
   emptyDraft,
   requestToDraft,
   resumeDraft,
 } from './draft';
 import type { SetupDraft } from './draft';
+import type { SetupStep } from '@openrun/text';
+import { expectTypeOf } from 'vitest';
 
 const fixture = (id: string): PlanRequest => {
   const f = FIXTURES.find((x) => x.id === id);
   if (!f) throw new Error(`no fixture ${id}`);
   return f.request;
 };
+
+it('lists every page of setup', () => {
+  // Fails the type check when one is missing
+  expectTypeOf<Exclude<SetupStep, (typeof SETUP_STEPS)[number]>>().toBeNever();
+});
 
 const STYLE = { volume: 'progressive', difficulty: 'challenging' } as const;
 const CALM = { volume: 'steady', difficulty: 'comfortable' } as const;

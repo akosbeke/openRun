@@ -3,6 +3,7 @@ import type {
   DistanceUnit,
   Effort,
   IsoDate,
+  RaceSession,
   Reason,
   Session,
   SessionLog,
@@ -14,7 +15,7 @@ import type { Amount, SessionState } from '../../codes.js';
 import type { Format, Measure } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import { exercise } from '../exercises.js';
-import { activityName, activityNoun, distanceNames } from '../names.js';
+import { activityName, activityNoun, distanceNames, raceNameHasLength } from '../names.js';
 import type { Shared } from './shared.js';
 
 type Unbroken = { readonly unbroken?: boolean };
@@ -182,6 +183,11 @@ export function sessionText(f: Format, plural: Plural, { skipReasonInSentence }:
       if (namedByDistance(s)) return name;
       return `${name}\n${ranM === undefined ? size(s, unit) : f.runDistance(ranM, unit)}`;
     },
+    // Whether title says how long the race is. In miles a standard race is only named: "10K"
+    titleHasLength: (race: RaceSession | TuneUpSession, unit: DistanceUnit): boolean =>
+      namedByDistance(race)
+        ? raceNameHasLength(race)
+        : f.raceDistance(race.distanceM, unit) === f.distance(race.distanceM, unit),
     // Under the name of a strength session or a tune-up race
     note: (s: Session): string | undefined => {
       if (s.kind === 'strength') return `${STRENGTH[s.type]}, ${INTENSITIES[s.intensity]}`;

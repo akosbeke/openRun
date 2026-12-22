@@ -13,7 +13,7 @@ import { vi } from 'vitest';
 import { addDays, raceSession, sessionsOn } from '../lib/dates';
 import type { DayContext } from '../lib/dayState';
 import { toHash } from '../lib/route';
-import { mainPaceParts, purposeText } from '../lib/session';
+import { mainPaceParts, purposeOf } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
 import { wordsOf } from '../test/measure';
 import { expectNoKm, renderInMiles } from '../test/miles';
@@ -93,9 +93,9 @@ describe('DayPanel on a run day', () => {
     render(<DayPanel ctx={ctx(today)} date={RUN_DAY} />);
     expect(kicker()).toBe('Threshold');
     expect(title()).toBe(`${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`);
-    expect(
-      within(panel() as HTMLElement).getByText(purposeText(cruise, 'km', text) ?? ''),
-    ).toBeTruthy();
+    const purpose = purposeOf(cruise);
+    if (!purpose) throw new Error('expected a purpose');
+    expect(within(panel() as HTMLElement).getByText(text.reason(purpose, 'km'))).toBeTruthy();
     expect(screen.getByRole('img', { name: /^Effort shape/ })).toBeTruthy();
     expect(figures()).toEqual(plannedFigures);
     expect((panel() as HTMLElement).style.background).toBe('var(--fill-4)');

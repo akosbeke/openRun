@@ -13,13 +13,11 @@ import type {
   IsoDate,
   Plan,
   Proposal,
-  RaceSession,
   RunRecord,
   RunSession,
   RunSummary,
   Session,
   SessionLog,
-  TuneUpSession,
 } from '@openrun/engine';
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
@@ -30,7 +28,7 @@ import { FIXTURES } from '../lib/planSource';
 import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
 import type { Propose } from '../lib/planStore';
-import { purposeText } from '../lib/session';
+import { purposeOf } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { proposing } from '../test/propose';
@@ -41,10 +39,15 @@ import {
   withTreadmillLogs,
   withTuneUp,
 } from '../test/plans';
-import { Workout, titleHasLength } from './Workout';
+import { Workout } from './Workout';
 
 const text = textFor('en');
 const explain = text.reason;
+const purposeText = (s: Session) => {
+  const purpose = purposeOf(s);
+  if (!purpose) throw new Error('expected a purpose');
+  return explain(purpose, 'km');
+};
 
 const { benchmark } = fixturePlans;
 const sessions: Session[] = benchmark.weeks.flatMap((w) => [...w.sessions]);
@@ -1278,7 +1281,7 @@ describe('Workout hero', () => {
     expect(inHero.getByRole('button', { name: 'More' })).toBeTruthy();
     expect(kicker()).toBe('Threshold');
     expect(title()).toBe(name);
-    expect(inHero.getByText(purposeText(cruise, 'km', text) ?? '')).toBeTruthy();
+    expect(inHero.getByText(purposeText(cruise))).toBeTruthy();
     expect(inHero.getByRole('img', { name: /^Effort shape/ })).toBeTruthy();
     expect(figures()[0]).toMatch(/^Time about \d+ min$/);
     expect(figures()[1]).toMatch(/^Pace .*\/km$/);
@@ -1301,7 +1304,7 @@ describe('Workout hero', () => {
     expect(within(hero()).queryByRole('img')).toBeNull();
     expect(figures()).toEqual([]);
     expect(hero().style.background).toBe('');
-    expect(whyItems()[0]).toBe(purposeText(cruise, 'km', text));
+    expect(whyItems()[0]).toBe(purposeText(cruise));
   });
 
   it('says a run that waits for its treadmill speeds is recorded, without a watch line', () => {
@@ -1481,35 +1484,5 @@ describe('Workout for a planned activity', () => {
     } as const;
     page({ today: DAY, activities: [logged] });
     expect(kicker()).toBe('Planned activity · done');
-  });
-});
-
-describe('titleHasLength', () => {
-  const race: RaceSession = {
-    kind: 'race',
-    id: 'r',
-    date: '2027-01-24',
-    distanceM: 10_000,
-    targetTimeS: 2980,
-    effort: 5,
-    why: [],
-  };
-  const tuneUp: TuneUpSession = { ...race, kind: 'tuneUp', goal: false };
-
-  it.each<[string, RaceSession | TuneUpSession, km: boolean, mi: boolean]>([
-    ['10K race', race, false, false],
-    ['Half marathon, typed to the metre', { ...race, distanceM: 21_098 }, false, false],
-    ['15 km race', { ...race, distanceM: 15_000 }, true, true],
-    ['City run', { ...race, name: 'City run' }, true, false],
-    ['City run of 15 km', { ...race, name: 'City run', distanceM: 15_000 }, true, true],
-    ['tune-up 10K', tuneUp, true, false],
-    ['tune-up of 15 km', { ...tuneUp, distanceM: 15_000 }, true, true],
-  ])('%s', (_name, session, km, mi) => {
-    expect([titleHasLength(session, 'km'), titleHasLength(session, 'mi')]).toEqual([km, mi]);
-    for (const unit of ['km', 'mi'] as const) {
-      const title = text.plan.session.title(session, unit);
-      const length = text.format.distance(session.distanceM, unit);
-      expect(title.includes(length)).toBe(titleHasLength(session, unit));
-    }
   });
 });

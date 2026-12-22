@@ -54,16 +54,12 @@ export function planDates(plan: Plan, text: Text, end: IsoDate = chainEnd(plan))
   return text.format.dateRange(first, end);
 }
 
-const isPurpose = (r: Reason) => r.code === 'SESSION_PURPOSE';
+export const purposeOf = (s: Session): Reason | undefined =>
+  s.why.find((r) => r.code === 'SESSION_PURPOSE');
 
-export function purposeText(s: Session, unit: DistanceUnit, text: Text): string | undefined {
-  const purpose = s.why.find(isPurpose);
-  return purpose && text.reason(purpose, unit);
-}
-
-export function whyTexts(s: Session, unit: DistanceUnit, text: Text): string[] {
-  const purpose = s.why.find(isPurpose);
-  return s.why.filter((r) => r !== purpose).map((r) => text.reason(r, unit));
+export function otherReasons(s: Session): Reason[] {
+  const purpose = purposeOf(s);
+  return s.why.filter((r) => r !== purpose);
 }
 
 // How hard a day is as a whole: a quality run counts as its hardest part, any other run as the effort

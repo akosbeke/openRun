@@ -118,6 +118,10 @@ const unbroken = (name: string): string =>
     .replace(/(\d) (?=(?:\/?(?:km|mi)|m|min|s|h|bpm|mph)\b|×)/g, '$1\u00a0')
     .replace(/× (?=\d)/g, '×\u00a0');
 
+// "15 km race" has its length, "Half marathon" does not
+export const raceNameHasLength = ({ distanceM }: NamedRace): boolean =>
+  !RACES.has(Math.round(distanceM));
+
 // The names that can hold a distance
 export function distanceNames(f: Format) {
   const raceName = ({ distanceM, name }: NamedRace, unit: DistanceUnit): string =>

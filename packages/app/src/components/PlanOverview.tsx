@@ -184,8 +184,8 @@ export function PlanOverview({
       {chart}
       <Row
         title={text.plan.session.figure.fitnessToday}
-        sub={fitnessSourceLines(plan, today, unit, text).map((line) => (
-          <span key={line} className="row-sub-line">
+        sub={fitnessSourceLines(plan, today, unit, text).map((line, i) => (
+          <span key={i} className="row-sub-line">
             {line}{' '}
           </span>
         ))}

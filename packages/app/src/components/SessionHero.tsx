@@ -5,6 +5,7 @@ import type {
   Effort,
   Profile,
   RaceSession,
+  Reason,
   RunSession,
   RunSummary,
   Session,
@@ -14,7 +15,7 @@ import type { Text } from '@openrun/text';
 import { shapeBars } from '@openrun/training';
 import { sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { dayEffort, mainPaceParts, purposeText, whyTexts } from '../lib/session';
+import { dayEffort, mainPaceParts, otherReasons, purposeOf } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -34,6 +35,8 @@ export interface SessionHero {
   mark?: 'check' | 'flag';
   title: string;
   sub?: string;
+  // The reason that sub gives, when it gives one
+  reason?: Reason;
   bars?: readonly ShapeBar[];
   figures: readonly (readonly Figure[])[];
 }
@@ -126,7 +129,7 @@ export function useSessionHero(
           figures: [],
         };
       }
-      const purpose = purposeText(session, unit, text);
+      const purpose = purposeOf(session);
       const effort = dayEffort(session, profile);
       return {
         effort,
@@ -134,7 +137,7 @@ export function useSessionHero(
           state === 'done' || state === 'waiting' ? words.state[state] : text.effortName[effort],
         ...(state === 'done' && { mark: 'check' }),
         title: words.title(session, unit, recorded?.distanceM),
-        ...(purpose !== undefined && { sub: purpose }),
+        ...(purpose && { sub: text.reason(purpose, unit), reason: purpose }),
         bars: shapeBars(session, profile),
         figures: [
           recorded
@@ -168,13 +171,13 @@ export function useSessionHero(
       };
     case 'activity': {
       const done = state === 'done';
-      const [why] = whyTexts(session, unit, text);
+      const [why] = otherReasons(session);
       return {
         kicker: done ? words.kicker.activityDone : words.kicker.activity,
         glyph: <ActivityGlyph type={session.type} size={18} />,
         ...(done && { mark: 'check' }),
         title: text.activityName(session.type),
-        ...(why !== undefined && { sub: why }),
+        ...(why && { sub: text.reason(why, unit), reason: why }),
         figures: [
           [
             {
