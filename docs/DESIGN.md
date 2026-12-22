@@ -451,9 +451,11 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
 - **Rows:**
   - "Log run" today and on a missed run, "Add your treadmill speeds" on a waiting one, "How did it
     feel?" on a done run without an effort.
+  - "Link a run", with a plus icon, when a run made on that day isn't linked yet: its distance, time and
+    app, or how many there are. Its sheet is the one of the workout page, with the runs of that day only.
   - The day's other session, such as strength after the run.
   - Apple Watch, until the run is logged or recorded: "On your Apple Watch" with a check, when it will
-    be sent, what went wrong, or "Turn on". Races are not sent.
+    be sent, what went wrong, or "Turn on". Races are not sent. No row when no Apple Watch is paired.
 - **Outside the plan:** a notice with the plan's dates and "Go to plan start".
 - **Without a plan:** the header, a notice when the last import failed, then a panel, "No plan
   yet", "What’s next?", one line on what a plan gives and **Start a plan**, which opens setup. Under
@@ -540,6 +542,10 @@ From top to bottom: header, overview, weeks, your plans, history, details.
   - Each step has a small tick in its effort colour; a harder step has a taller tick.
 - **Watch:** the same row as on Today.
 - **Why this session:** the engine's reasons, without the sentence the hero shows already.
+- **Rep paces outdoors:** the log of a run with paced reps has a switch, "Add your rep paces", when you
+  ran outdoors. On, it has a stepper per rep that starts at the planned pace, with the change from it.
+  The left button is the faster one, as a faster pace is a lower number. The paces count for the pace
+  check.
 - **Log:** "Log run" or "Add your treadmill speeds", then the log with Edit and "View run". A time
   trial also has "Add your result", which opens with the best 5K of its linked run when that was
   outdoors.
@@ -670,10 +676,12 @@ the progress line but no close button.
   - **Not now** opens a sheet, "Continue without access?", with what is missed without each, and
     **Allow access** (as Continue) or **Not now**, which asks nothing, turns the watch off and opens
     page 2.
-  - Without WorkoutKit the Watch row, the Watch ask and the Watch line of the sheet are left out.
-  - Left out only when the Watch was asked before (or there is no WorkoutKit) and Health read-back
-    was asked and not reset since (or Health is unavailable). Delete my data resets the Health
-    read-back, so page 1 shows again and its Continue turns it back on.
+  - Without a paired Apple Watch, or without WorkoutKit, the Watch row, the Watch ask and the Watch line
+    of the sheet are left out. The Health row then says that runs recorded with other apps come in
+    through Health, ready to link to your plan.
+  - Left out only when the Watch was asked before (or none is paired, or there is no WorkoutKit) and
+    Health read-back was asked and not reset since (or Health is unavailable). Delete my data resets the
+    Health read-back, so page 1 shows again and its Continue turns it back on.
 - **Page 2, "Where should your training live?":** three choices, "This phone only" (chosen first),
   "My openRun server" (the connect sheet) and "A file from before" (the restore preview), then
   Continue. "You can change this later in Settings." A round back button returns to page 1 when
@@ -771,7 +779,8 @@ from Today lands on Settings.
 
 **When the Watch is asked for:** once there is a plan, or without one once the Watch is turned on in
 Settings, a sheet explains it before iOS asks. When the Watch permission is refused, it asks only to
-read back runs, and says where to allow workouts on the Watch.
+read back runs, and says where to allow workouts on the Watch. Without a paired Apple Watch the sheet is
+"Your finished runs" and asks for Health alone.
 
 ### Plans and error pages
 

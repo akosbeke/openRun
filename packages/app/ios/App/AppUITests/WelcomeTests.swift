@@ -37,7 +37,7 @@ final class WelcomeTests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         XCTAssertFalse(springboard.alerts.firstMatch.exists, "iOS asked for a permission after Not now")
         thisPhoneOnly(app)
-        XCTAssertFalse(app.webViews.staticTexts["Runs on your Apple Watch"].exists, "The Apple Watch sheet showed")
+        XCTAssertFalse(watchSheetTitle(app).exists, "The Apple Watch sheet showed")
     }
 
     private func launchWelcome() -> XCUIApplication {

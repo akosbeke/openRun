@@ -63,7 +63,7 @@ extension XCTestCase {
     func launchWithPlan() -> XCUIApplication {
         let app = OpenRunApp.launchFresh()
         XCTAssertTrue(
-            app.webViews.staticTexts["Runs on your Apple Watch"].waitForExistence(timeout: 20),
+            watchSheetTitle(app).waitForExistence(timeout: 20),
             "The Apple Watch permission sheet did not appear; was the plan written by scripts/ios-simtest.sh?")
         return app
     }
@@ -145,9 +145,16 @@ extension XCTestCase {
         return app
     }
 
+    // The sheet that asks for the Watch and Health; without a paired Watch it asks for Health alone.
+    func watchSheetTitle(_ app: XCUIApplication) -> XCUIElement {
+        app.webViews.staticTexts.matching(
+            NSPredicate(format: "label IN %@", ["Runs on your Apple Watch", "Your finished runs"])
+        ).firstMatch
+    }
+
     // A tap while the sheet still slides in can miss "Not now", so wait for it to rest and check it closed.
     func closeWatchSheet(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let title = app.webViews.staticTexts["Runs on your Apple Watch"]
+        let title = watchSheetTitle(app)
         XCTAssertTrue(title.waitForExistence(timeout: 20), "The Apple Watch sheet did not appear", file: file, line: line)
         _ = restingY(of: title)
         app.webViews.buttons["Not now"].tap()

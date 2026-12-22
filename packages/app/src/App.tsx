@@ -237,6 +237,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // How the welcome starts; undefined while the Watch and Health permissions are read
   const [welcomeStart, setWelcomeStart] = useState<{
     watchSupported: boolean;
+    // With WorkoutKit, also when no Watch is paired
+    schedules: boolean;
     permissionsAsked: boolean;
   }>();
   const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
@@ -462,13 +464,17 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       },
     );
     void Promise.all([watchRead, healthAsked])
-      .then(([{ supported, authorization }, health]) => ({
-        watchSupported: supported,
-        permissionsAsked: (!supported || authorization !== 'notDetermined') && health,
-      }))
+      .then(([{ supported, paired, authorization }, health]) => {
+        const watchSupported = supported && paired !== false;
+        return {
+          watchSupported,
+          schedules: supported,
+          permissionsAsked: (!watchSupported || authorization !== 'notDetermined') && health,
+        };
+      })
       .catch((e: unknown) => {
         console.error(`Could not start the welcome: ${errorName(e)}`);
-        return { watchSupported: true, permissionsAsked: false };
+        return { watchSupported: true, schedules: true, permissionsAsked: false };
       })
       .then(setWelcomeStart)
       .finally(() => clearTimeout(timer));
@@ -567,15 +573,16 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   if (welcoming) {
     // Nothing until both answers are known, so page 1 does not flash before it is skipped
     if (welcomeStart === undefined) return null;
-    const { watchSupported, permissionsAsked } = welcomeStart;
+    const { watchSupported, schedules, permissionsAsked } = welcomeStart;
     return (
       <UnitContext.Provider value={unit}>
         <main className="shell">
           <Welcome
             watchSupported={watchSupported}
             permissionsAsked={permissionsAsked}
-            // As the Watch sheet's Continue: the Watch, then Health; without WorkoutKit only Health
-            onAllow={watchSupported ? () => askPermission().then(refreshHistory) : askReadBack}
+            // As the Watch sheet's Continue: the Watch if one is paired, then Health; without WorkoutKit
+            // only Health
+            onAllow={schedules ? () => askPermission().then(refreshHistory) : askReadBack}
             onNotNow={notNow}
             server={{ ...server, flow: connectFlow }}
             // On disk before Today shows, so a relaunch straight after does not welcome again
@@ -854,6 +861,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             propose={propose}
             onDismiss={dismiss}
             onLog={log}
+            counted={counted}
+            takenRunIds={takenRunIds}
+            onLink={linkRun}
             watch={watch}
             onTurnOn={turnOn}
             importSettled={importSettled}
@@ -1089,6 +1099,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       {watch.kind === 'needsPermission' && splashOver && (plan || watchTurnedOn) && (
         <WatchPermissionSheet
           watchDenied={watch.watchDenied === true}
+          noWatch={watch.noWatch === true}
           // The watch sheet asks for more than Progress needs, so it also answers Progress's ask
           onContinue={() => void askPermission().then(refreshHistory)}
           onNotNow={notNow}

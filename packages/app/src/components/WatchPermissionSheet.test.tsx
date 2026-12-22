@@ -36,6 +36,14 @@ describe('WatchPermissionSheet', () => {
     expect(screen.queryByText(/puts your next week of runs/)).toBeNull();
   });
 
+  it('asks only for finished runs without a watch', () => {
+    render(
+      <WatchPermissionSheet watchDenied={false} noWatch onContinue={vi.fn()} onNotNow={vi.fn()} />,
+    );
+    expect(screen.getByRole('heading', { name: 'Your finished runs' })).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Watch');
+  });
+
   it('declines when dismissed with Escape', () => {
     const onNotNow = vi.fn();
     render(<WatchPermissionSheet watchDenied={false} onContinue={vi.fn()} onNotNow={onNotNow} />);

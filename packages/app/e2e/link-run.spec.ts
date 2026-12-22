@@ -46,8 +46,14 @@ const run = {
   end: `${RUN_DAY}T07:28:30.000Z`,
 };
 
-async function seed(page: Page, location: 'outdoor' | 'indoor' = 'outdoor') {
-  const record = { ...run, location };
+async function seed(page: Page, location: 'outdoor' | 'indoor' = 'outdoor', date = RUN_DAY) {
+  const record = {
+    ...run,
+    location,
+    date,
+    start: `${date}T07:00:00.000Z`,
+    end: `${date}T07:28:30.000Z`,
+  };
   const { track, ...summary } = record;
   await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00+01:00`));
   // Only once, so a reload keeps what the test changed
@@ -114,6 +120,30 @@ test.describe('linking a run', () => {
     await runPanel(page).click();
     await expect(page.getByRole('button', { name: 'Log run' })).toBeVisible();
     await expect(page.getByText(/^Done/)).toHaveCount(0);
+  });
+
+  test('links a run from Today on the day it was made', async ({ page }) => {
+    await seed(page, 'outdoor', tempo.date);
+    await page.goto(`/#/today?date=${tempo.date}`);
+    await page.getByRole('button', { name: /^Link a run/ }).click();
+    const sheet = page.getByRole('dialog', { name: 'Link a run' });
+    await sheet.getByRole('list').getByRole('button').click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Link a run/ })).toHaveCount(0);
+
+    // The other app kept no reps, so their paces are given by hand
+    await runPanel(page).click();
+    await page.getByRole('button', { name: 'Edit' }).click();
+    const log = page.getByRole('dialog', { name: 'Log run' });
+    await log.getByRole('switch', { name: 'Add your rep paces' }).click();
+    const rep = log.getByRole('group', { name: 'Rep 1' });
+    await expect(rep).toContainText('/km');
+    await rep.getByLabel('Faster').click();
+    await expect(rep).toContainText('−0:0');
+    await page.screenshot({ path: test.info().outputPath('rep-paces.png') });
+    await log.getByRole('button', { name: 'Save' }).click();
+    await expect(log).toBeHidden();
+    await expect(page.getByRole('link', { name: 'View run' })).toBeVisible();
   });
 
   test('links a run from the planned session, which follows it to its day', async ({ page }) => {

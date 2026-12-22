@@ -33,7 +33,7 @@ const PARTS: readonly { part: Part; icon: IconName; title: string; text: string 
     part: 'watch',
     icon: 'watch',
     title: 'On your Apple Watch',
-    text: 'If you have one, each run waits in the Workout app with its paces. You just press start.',
+    text: 'Each run waits in the Workout app with its paces. You just press start.',
   },
   {
     part: 'health',
@@ -42,6 +42,10 @@ const PARTS: readonly { part: Part; icon: IconName; title: string; text: string 
     text: 'Finished runs come back from Health, and your plan adjusts to how they went.',
   },
 ];
+
+// Without a Watch no run comes back as the session it was planned as, so the runner links it
+const HEALTH_WITHOUT_WATCH =
+  'Runs you record with other apps come in through Health, ready to link to your plan.';
 
 type Place = 'phone' | 'server' | 'file';
 
@@ -139,7 +143,7 @@ export const Welcome: FC<Props> = ({
       <SetupFrame
         eyebrow="Welcome"
         title="How openRun works"
-        why="Three parts, and what each one needs from your iPhone."
+        why={`${watchSupported ? 'Three' : 'Two'} parts, and what each one needs from your iPhone.`}
         position={1}
         total={2}
         footer={
@@ -166,7 +170,10 @@ export const Welcome: FC<Props> = ({
                   <Icon name={icon} />
                 </span>
                 <span className="row-text">
-                  <span className="row-title">{title}</span> <span className="row-sub">{text}</span>
+                  <span className="row-title">{title}</span>{' '}
+                  <span className="row-sub">
+                    {part === 'health' && !watchSupported ? HEALTH_WITHOUT_WATCH : text}
+                  </span>
                 </span>
               </li>
             ))}
@@ -213,7 +220,10 @@ export const Welcome: FC<Props> = ({
                 adjust itself. You log runs by hand.
               </span>
             </p>
-            <p className="body">You can still create a plan, and allow both later in Settings.</p>
+            <p className="body">
+              You can still create a plan, and allow {watchSupported ? 'both' : 'it'} later in
+              Settings.
+            </p>
           </SheetForm>
         )}
       </SetupFrame>

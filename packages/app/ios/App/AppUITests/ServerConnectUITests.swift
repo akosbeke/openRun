@@ -38,7 +38,7 @@ final class ServerConnectUITests: XCTestCase {
 
         app.terminate()
         app.launch()
-        if app.webViews.staticTexts["Runs on your Apple Watch"].waitForExistence(timeout: 5) { closeWatchSheet(app) }
+        if watchSheetTitle(app).waitForExistence(timeout: 5) { closeWatchSheet(app) }
         let settings = app.webViews.links["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 20), "Today did not open after the relaunch")
         settings.tap()

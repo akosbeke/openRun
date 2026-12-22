@@ -68,6 +68,13 @@ export function useWatchSync(
   const latest = useRef({ plans, indoor, skip, unit });
   latest.current = { plans, indoor, skip, unit };
 
+  // As the last status said; without a watch there is nothing to turn off or on
+  const unpaired = useRef(false);
+  const showOff = useCallback(
+    () => setState(unpaired.current ? { kind: 'noWatch' } : { kind: 'off' }),
+    [],
+  );
+
   // Not now wins over a sync or status call that was already in flight
   const show = useCallback((next: WatchState) => {
     if (!isWatchOff()) setState(next);
@@ -78,6 +85,7 @@ export function useWatchSync(
 
   const fail = useCallback(
     (error: WatchErrorCode) => {
+      if (isWatchOff()) return;
       const last = saved.current;
       if (last !== undefined && 'error' in last && last.error === error) {
         return show({ kind: 'synced', result: last });
@@ -91,7 +99,13 @@ export function useWatchSync(
   );
 
   const apply = useCallback(
-    async ({ supported, authorization, askReadBack }: Status) => {
+    async ({ supported, paired, authorization, askReadBack }: Status) => {
+      unpaired.current = paired === false;
+      // Turning off while the status call was in flight must not fill the watch again
+      if (isWatchOff()) return showOff();
+      if (unpaired.current) {
+        return show(askReadBack ? { kind: 'needsPermission', noWatch: true } : { kind: 'noWatch' });
+      }
       if (!supported) return fail('unsupported');
       const watchDenied = authorization === 'denied' || authorization === 'restricted';
       // Asked also with the watch denied: runs are read back without it
@@ -100,15 +114,14 @@ export function useWatchSync(
       }
       if (watchDenied) return show({ kind: 'denied' });
       const { plans, indoor, skip, unit } = latest.current;
-      // Turning off while the status call was in flight must not fill the watch again
-      if (plans === undefined || isWatchOff()) return;
+      if (plans === undefined) return;
       const result = await watch.sync(plans, localToday(new Date()), indoor, skip, unit);
       if (result) {
         saved.current = result;
         show({ kind: 'synced', result });
       }
     },
-    [watch, show, fail],
+    [watch, show, showOff, fail],
   );
 
   // A rejected status or permission call is shown with its code; a sync that throws is a bug,
@@ -143,10 +156,11 @@ export function useWatchSync(
     if (native && (isWatchOff() || noPlan) && readWriteStorage.getItem(CLEAR_KEY) !== null) {
       void clearWatch();
     }
-    if (native && !isWatchOff()) {
+    // With the loop off the status only says whether a watch is paired
+    if (native) {
       void settle(async () => ({
         ...(await WatchScheduler.status()),
-        askReadBack: await askReadBack(),
+        askReadBack: !isWatchOff() && (await askReadBack()),
       }));
     }
   }, [native, settle, clearWatch]);
@@ -172,7 +186,9 @@ export function useWatchSync(
     clearFailed,
     askPermission: () =>
       settle(async () => {
-        const status = await WatchScheduler.requestAuthorization();
+        const status = unpaired.current
+          ? await WatchScheduler.status()
+          : await WatchScheduler.requestAuthorization();
         await readBack(async () => {
           await RunImport.requestAuthorization();
           await RunImport.setEnabled({ enabled: true });
@@ -182,13 +198,13 @@ export function useWatchSync(
     notNow: () => {
       readWriteStorage.setItem(OFF_KEY, '1');
       setReadBack(keepReading === true);
-      setState({ kind: 'off' });
+      showOff();
     },
     turnOff: () => {
       readWriteStorage.setItem(OFF_KEY, '1');
       readWriteStorage.setItem(CLEAR_KEY, '1');
       setReadBack(keepReading === true);
-      setState({ kind: 'off' });
+      showOff();
       void clearWatch();
     },
     turnOn: () => {

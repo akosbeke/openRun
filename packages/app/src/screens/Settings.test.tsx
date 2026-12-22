@@ -165,6 +165,18 @@ describe('Settings', () => {
     screen.getByText("Couldn't reach an Apple Watch. Check that one is paired.");
   });
 
+  it('has no switch without a paired Apple Watch', () => {
+    for (const watch of [
+      { kind: 'noWatch' },
+      { kind: 'needsPermission', noWatch: true },
+    ] as const) {
+      show({ watch });
+      expect(screen.queryByRole('switch')).toBeNull();
+      screen.getByText('No Apple Watch is paired with this iPhone.');
+      cleanup();
+    }
+  });
+
   it('says when removing workouts failed', () => {
     const failed = "Couldn't remove workouts from your watch. openRun will try again.";
     show({ watch: { kind: 'off' }, clearFailed: true });

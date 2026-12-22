@@ -16,7 +16,10 @@ export type SyncResult =
 export type WatchState =
   | { kind: 'off' }
   // watchDenied: the watch is already refused, and only reading back runs is still to be asked
-  | { kind: 'needsPermission'; watchDenied?: true }
+  // noWatch: none is paired, so only reading back runs is asked
+  | { kind: 'needsPermission'; watchDenied?: true; noWatch?: true }
+  // No Apple Watch is paired with this iPhone
+  | { kind: 'noWatch' }
   | { kind: 'denied' }
   | { kind: 'synced'; result: SyncResult }
   | { kind: 'idle' };

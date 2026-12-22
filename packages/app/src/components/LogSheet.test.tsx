@@ -118,6 +118,87 @@ describe('LogSheet', () => {
     });
   });
 
+  const addPaces = (dialog: HTMLElement) =>
+    fireEvent.click(within(dialog).getByRole('switch', { name: 'Add your rep paces' }));
+
+  it('outdoors takes a pace per rep once asked for, from the planned one', () => {
+    const { dialog, onSave } = open(CRUISE, 'outdoors');
+    addPaces(dialog);
+    const reps = rows(dialog);
+    expect(reps).toHaveLength(3);
+    const first = reps[0];
+    if (!first) throw new Error('expected a rep row');
+    expect(first.textContent).toContain('5:16 /km');
+    fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
+    expect(first.textContent).toContain('5:13 /km');
+    expect(first.textContent).toContain('−0:03');
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, CRUISE)).toEqual({
+      sessionId: CRUISE,
+      date: '2026-11-26',
+      status: 'done',
+      where: 'outdoors',
+      repKph: [11.5, 11.4, 11.4],
+    });
+  });
+
+  it('every press outdoors changes the pace shown, also at very fast paces', () => {
+    const { dialog } = open(CRUISE, 'outdoors');
+    addPaces(dialog);
+    const first = rows(dialog)[0];
+    if (!first) throw new Error('expected a rep row');
+    const pace = () => within(first).getByRole('status').textContent;
+    const seen = [pace()];
+    while (pace() !== '2:24 /km') {
+      fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
+      expect(pace()).not.toBe(seen.at(-1));
+      seen.push(pace());
+    }
+    fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
+    expect(pace()).toBe('2:24 /km');
+  });
+
+  it('leaves the rep paces out again when the switch is turned off', () => {
+    const { dialog, onSave } = open(CRUISE, 'outdoors');
+    addPaces(dialog);
+    addPaces(dialog);
+    expect(rows(dialog)).toHaveLength(0);
+    save(dialog);
+    const [plan] = onSave.mock.calls[0] ?? [];
+    expect(plan && logFor(plan, CRUISE)?.repKph).toBeUndefined();
+  });
+
+  it('saves outdoor rep paces given per mile', () => {
+    const onSave = vi.fn<(plan: Plan) => void>();
+    renderInMiles(
+      <LogSheet
+        plan={benchmark}
+        run={run(CRUISE)}
+        initialWhere="outdoors"
+        onLog={(entry) => onSave(logSession(benchmark, entry, TODAY))}
+        onClose={vi.fn()}
+      />,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Log run' });
+    addPaces(dialog);
+    const first = rows(dialog)[0];
+    if (!first) throw new Error('expected a rep row');
+    expect(first.textContent).toContain('/mi');
+    fireEvent.click(within(first).getByRole('button', { name: 'Slower' }));
+    save(dialog);
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    const [plan] = onSave.mock.calls[0] ?? [];
+    const log = plan && logFor(plan, CRUISE);
+    expect(log?.repKph).toEqual([11.3, 11.4, 11.4]);
+    expect(log?.repUnit).toBeUndefined();
+  });
+
+  it('asks for no rep paces outdoors on a run without paced reps', () => {
+    const { dialog } = open(EASY, 'outdoors');
+    expect(within(dialog).queryByRole('switch')).toBeNull();
+  });
+
   it('shows no rep rows on a run without paced reps, and saves it without an effort', () => {
     const { dialog, onSave } = open(EASY);
     expect(rows(dialog)).toHaveLength(0);
@@ -270,9 +351,9 @@ describe('LogSheet', () => {
       return { onSave, dialog: screen.getByRole('dialog', { name: 'Log run' }) };
     };
 
-    it('editing an outdoor log with recorded speeds keeps them', () => {
+    it('editing an outdoor log with recorded speeds shows and keeps them', () => {
       const { dialog, onSave } = openSeeded();
-      expect(rows(dialog)).toHaveLength(0);
+      expect(rows(dialog)).toHaveLength(3);
       pickEffort(dialog, 7);
       save(dialog);
       const [plan] = onSave.mock.calls[0] ?? [];

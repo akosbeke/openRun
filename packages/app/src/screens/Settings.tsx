@@ -24,6 +24,7 @@ import type { WatchState } from '../lib/watch/sync';
 const WATCH_TITLE = 'Workouts on your Watch';
 const WATCH_DENIED =
   "openRun isn't allowed to add workouts to your watch. Allow it in the Watch app: Apps › Workout › Connected Apps.";
+const NO_WATCH = 'No Apple Watch is paired with this iPhone.';
 const CLEAR_FAILED = "Couldn't remove workouts from your watch. openRun will try again.";
 const HEALTH_TITLE = 'Apple Health';
 const SOURCE = 'https://github.com/akosbeke/openRun';
@@ -37,11 +38,14 @@ type WatchRow = { kind: 'switch'; on: boolean } | { kind: 'refused'; reason: str
 
 function watchRow(watch: WatchState): WatchRow {
   switch (watch.kind) {
-    case 'off':
     case 'needsPermission':
+      return watch.noWatch ? { kind: 'refused', reason: NO_WATCH } : { kind: 'switch', on: false };
+    case 'off':
       return { kind: 'switch', on: false };
     case 'denied':
       return { kind: 'refused', reason: WATCH_DENIED };
+    case 'noWatch':
+      return { kind: 'refused', reason: NO_WATCH };
     case 'idle':
       return { kind: 'switch', on: true };
     case 'synced': {
