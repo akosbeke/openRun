@@ -339,6 +339,9 @@ One sheet, "Log run", logs a run and how it felt. It opens from Today and from t
   the speed of each rep, with the change from the plan beside it.
 - **Effort** from 1 to 10, as chips. It can be left out.
 - **The reason,** for a skipped run: no time, ill, injured, tired or sore, other.
+- **The speeds step:** linking an indoor run to an open session with paced reps opens this sheet with
+  only the speeds and the effort, which starts at the run's own and is needed here. Save links the run;
+  Cancel links nothing.
 
 The speeds and the effort feed the pace check. A skip can lead to a suggestion on Today.
 
@@ -538,7 +541,16 @@ From top to bottom: header, overview, weeks, your plans, history, details.
 - **Watch:** the same row as on Today.
 - **Why this session:** the engine's reasons, without the sentence the hero shows already.
 - **Log:** "Log run" or "Add your treadmill speeds", then the log with Edit and "View run". A time
-  trial also has "Add your result".
+  trial also has "Add your result", which opens with the best 5K of its linked run when that was
+  outdoors.
+  - **Link a run,** with a plus icon, under "Log run" or a done log without a run. It shows when the
+    calendar week of the session has a run that isn't linked yet, also before the session's day, but
+    not while the session waits for its treadmill speeds.
+  - Its sheet has a row per run, those of the same day first: the weekday and date, the time and the
+    app it came from (left out for Apple's own), and the distance. A tap links and closes the sheet,
+    or first opens the speeds step (section 3.4).
+  - An open session moves to the day of the run when that day can take it, and the page follows it. A
+    session logged by hand keeps its day and its log.
 - **Race and tune-up:** where today's fitness comes from (race only), why, and the result. No steps.
 - **Strength:** the checklist, then why.
 - **Past and next plans:** the same page without actions.
@@ -594,7 +606,8 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
   descent are left out when the run has none.
 - **Plan vs actual,** for a run matched to a session with paced reps: a table with each rep's pace, its
   target and the result. A rep inside its target has a check mark and "in range"; a rep outside it just
-  says "fast" or "slow", as the target is the point and not the colour.
+  says "fast" or "slow", as the target is the point and not the colour. Hidden when no rep has a speed,
+  such as for a linked run without recorded steps.
 - **Splits,** outdoors only: km or mile, pace, the change from the split before (a faster one is −) and
   heart rate. A last split that is not a full km or mile is labelled with its length.
 - **Best efforts:** the run's fastest time over each record distance it covers (1K, 1 mile, 5K, 10K,
@@ -609,8 +622,16 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
   with the average as a dashed line.
 - **Heart rate zones:** one bar in the effort colours with the time and share of each zone. Its row
   opens the zones page, or asks for your max heart rate while there are no zones.
-- **Source,** "Apple Health" or another app, and **Delete run** (a quiet button, then a sheet). The
-  sheet says the track and heart rate are removed, and that the session stays done when one is linked.
+- **Source:** "Apple Health" or another app.
+- **Link to a planned run,** a row in its own panel. It shows when the run isn't linked and its calendar
+  week has a run of the current plan that is open, or logged as done by hand without a run. Its sheet
+  has a row per session, those of the same day first: the name, the weekday and date, and the size. A tap
+  links as on the workout page, and the page takes the session's name.
+- **Unlink from {session}** takes its place on a run linked in the current plan. Its sheet, "Unlink this
+  run?", says that the session will be open again, or stays done when you logged it by hand, and that
+  the run stays in Activity. The buttons are Unlink and Cancel. The session keeps the day it moved to.
+- **Delete run:** a quiet button, then a sheet. It says the track and heart rate are removed, and that
+  the session stays done when one is linked.
 - **A track that can't be read** is said in a panel; the figures stay. Back to a run opens it at its
   full height.
 - **Zones page:** the max heart rate (a stepper, with where it comes from: your age or set by you) and
