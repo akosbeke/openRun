@@ -85,6 +85,7 @@ export {
   plannedKph,
   pruneLog,
   readableLog,
+  runById,
   runByPlannedId,
   unlinkRun,
 } from './log.js';

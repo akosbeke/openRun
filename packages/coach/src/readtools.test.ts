@@ -2,6 +2,8 @@ import {
   activityLoad,
   averagePaceS,
   bestEfforts,
+  logSession,
+  moveSession,
   plannedSnapshot,
   raceEstimates,
   resolveZones,
@@ -13,6 +15,7 @@ import type {
   FitnessEntry,
   Plan,
   RunRecord,
+  RunSession,
   StrengthSession,
   Week,
 } from '@openrun/engine';
@@ -107,6 +110,35 @@ describe('runs read tools', () => {
   it('rejects an unknown run id', () => {
     const r = call(raceData(), 'run_detail', { runId: 'nope' });
     expect(r).toMatchObject({ isError: true, text: 'runId: no run with this id' });
+  });
+
+  it('names the session of a run linked after a swap', () => {
+    const plan = planOf(raceData()) as Plan;
+    const week = plan.weeks
+      .map((w) => w.sessions.filter((s): s is RunSession => s.kind === 'run'))
+      .find(([a, b]) => a && b && a.name !== b.name);
+    const [a, b] = week as [RunSession, RunSession];
+    const swapped = moveSession(plan, a.id, b.date).proposed;
+    const sessions = swapped.weeks.flatMap((w) => w.sessions);
+    for (const { name, date } of [
+      { name: a.name, date: b.date },
+      { name: b.name, date: a.date },
+    ]) {
+      const session = sessions.find((s) => s.kind === 'run' && s.date === date) as RunSession;
+      expect(session.name).toBe(name);
+      const linked = logSession(
+        swapped,
+        { sessionId: session.id, date, status: 'done', where: 'outdoors', runId: hrRun.id },
+        date,
+      );
+      const r = call(raceData({ plan: linked, runs: [{ ...hrRun, date }] }), 'run_detail', {
+        runId: hrRun.id,
+      });
+      expect(r.data).toMatchObject({ sessionName: name });
+      expect(r.text.split('\n')).toContainEqual(
+        expect.stringMatching(new RegExp(`^Planned session: .*${name}`)),
+      );
+    }
   });
 
   it('judges a planned run against its reps and shows the log effort', () => {

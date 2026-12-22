@@ -11,7 +11,7 @@ import {
   repResults,
   resolveZones,
   runBestEfforts,
-  runByPlannedId,
+  runById,
   strengthChecklist,
   timeInZones,
   unitSplits,
@@ -159,7 +159,7 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
   const zoneSeconds = zones ? timeInZones(track, zones.limits) : undefined;
   const reps = run.planned && run.planned.reps.length > 0 ? repResults(run.planned) : [];
   const linked = linkedLog(data, run.id);
-  const planned = linked && runByPlannedId(linked.plan, linked.log.sessionId);
+  const planned = linked && runById(linked.plan, linked.log.sessionId);
   const verdict =
     linked?.log.repKph && linked.plan.request.kind !== 'runWalk'
       ? paceCheck(linked.plan, today)?.sessions.find((s) => s.sessionId === linked.log.sessionId)
