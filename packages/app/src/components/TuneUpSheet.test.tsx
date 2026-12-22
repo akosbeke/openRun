@@ -81,6 +81,16 @@ describe('TuneUpSheet', () => {
     expect(sentRace()).toEqual({ date: '2026-12-19', distanceM: 5000 });
   });
 
+  it('sends no name when the suggestion was typed back', () => {
+    show();
+    type('Date', '2026-12-19');
+    pick('5K');
+    type('Name', 'Parkrun');
+    type('Name', 'Tune-up 5K ');
+    fireEvent.click(submit());
+    expect(sentRace()).toEqual({ date: '2026-12-19', distanceM: 5000 });
+  });
+
   it('Preview change stays disabled until date and distance are valid', () => {
     show();
     expect(submit().disabled).toBe(true);

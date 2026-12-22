@@ -72,7 +72,9 @@ export const TuneUpSheet: FC<{
   const distanceM =
     choice === OTHER ? toMetres(other, unit) : presets.find((p) => p.label === choice)?.distanceM;
   const suggested = distanceM === undefined ? '' : text.tuneUpName({ distanceM }, unit);
-  const typed = typedName?.trim() || undefined;
+  const trimmed = typedName?.trim();
+  // The suggestion typed back counts as untouched
+  const typed = trimmed === suggested ? undefined : trimmed || undefined;
   const goalTimeS = goalTime.trim() === '' ? undefined : parseTime(goalTime);
   const valid = date !== '' && distanceM !== undefined && goalTimeS !== null;
 

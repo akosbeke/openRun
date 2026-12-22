@@ -58,6 +58,7 @@ const treadmill: ImportState['treadmill'] = [
   { planId: 'p1', plannedId: run.id, date: run.date, effort: 7 },
 ];
 const chain = newChainState(plan, 'p1');
+const workout = watchWorkout(run, 'outdoor', 'km');
 
 const record: RunRecord = {
   id: 'w1',
@@ -219,7 +220,7 @@ describe('useRunImport', () => {
   it('runs a pass on mount and sends the import to the store', async () => {
     localStorage.setItem(
       SENT_KEY,
-      JSON.stringify({ p1: { plannedId: 'a' }, p2: { plannedId: 'b' } }),
+      JSON.stringify({ p1: { plannedId: 'a', workout }, p2: { plannedId: 'b', workout } }),
     );
     const { result: hook } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
@@ -341,7 +342,7 @@ describe('useRunImport', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     localStorage.setItem(
       SENT_KEY,
-      JSON.stringify({ p1: { plannedId: 'a' }, p2: { plannedId: 'b' } }),
+      JSON.stringify({ p1: { plannedId: 'a', workout }, p2: { plannedId: 'b', workout } }),
     );
     plugin.markHandled.mockRejectedValue(new Error('store locked'));
     mount();

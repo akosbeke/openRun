@@ -53,9 +53,12 @@ describe('the shape guards', () => {
     },
   );
 
-  it('refuse a plan whose race name is not text', () => {
+  it('refuse a plan whose race name is blank or not text', () => {
+    expect(isPlan(withSession('race', {}))).toBe(true);
     expect(isPlan(withSession('race', { name: 'City 10K' }))).toBe(true);
-    expect(isPlan(withSession('race', { name: 3 }))).toBe(false);
+    for (const name of ['', ' ', 3, null]) {
+      expect(isPlan(withSession('race', { name }))).toBe(false);
+    }
   });
 
   it('accept a race result and refuse one without a time', () => {

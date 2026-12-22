@@ -1,4 +1,4 @@
-import { chainEnd, plannedId, watchSchedule } from '@openrun/engine';
+import { RUN_NAME_IDS, chainEnd, plannedId, watchSchedule } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, WatchWorkout } from '@openrun/engine';
 import type {
   NamedWorkout,
@@ -46,6 +46,16 @@ export function saveSyncResult(storage: Pick<PlanStorage, 'setItem'>, result: Sy
   storage.setItem(SYNC_KEY, JSON.stringify(result));
 }
 
+// An entry without a planned id cannot be matched to its session, and an unknown name code would
+// have the whole import refused
+function isUsable(e: unknown): boolean {
+  const entry = e as { plannedId?: unknown; workout?: Partial<WatchWorkout> | null } | null;
+  const nameId = entry?.workout?.nameId;
+  return (
+    typeof entry?.plannedId === 'string' && nameId !== undefined && RUN_NAME_IDS.includes(nameId)
+  );
+}
+
 // `readable` is false when a record is stored but cannot be read; `sent` is then empty
 export function readSent(storage: Storage): { sent: Sent; readable: boolean } {
   const stored = storage.getItem(SENT_KEY);
@@ -53,10 +63,7 @@ export function readSent(storage: Storage): { sent: Sent; readable: boolean } {
   try {
     const parsed: unknown = JSON.parse(stored);
     if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-      // An entry without a planned id cannot be matched to its session
-      const entries = Object.entries(parsed).filter(
-        ([, e]) => typeof (e as Partial<SentEntry> | null)?.plannedId === 'string',
-      );
+      const entries = Object.entries(parsed).filter(([, e]) => isUsable(e));
       return { sent: Object.fromEntries(entries) as Sent, readable: true };
     }
   } catch (e) {

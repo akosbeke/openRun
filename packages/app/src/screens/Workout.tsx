@@ -399,6 +399,7 @@ function RacePage({
 }: PageProps &
   OnRaceResult & { race: RaceSession | TuneUpSession; pendingIds: readonly string[] }) {
   const unit = useUnit();
+  const text = useText();
   const { plan, today, propose, readOnly } = page;
   const [open, setOpen] = useState(false);
   const ctx = { plan, today, pendingIds, goalResult: raceResult };
@@ -415,7 +416,7 @@ function RacePage({
       {goalRace && (
         <TextPanel
           title="Fitness today"
-          texts={fitnessSourceLines(plan, today, unit).map(capitalized)}
+          texts={fitnessSourceLines(plan, today, unit, text).map(capitalized)}
         />
       )}
       <Why session={race} hero={hero} />

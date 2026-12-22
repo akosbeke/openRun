@@ -28,7 +28,7 @@ const isBlock = (v: unknown) =>
 const hasName = (v: Record<string, unknown>) =>
   v.kind === 'run'
     ? RUN_NAME_IDS.includes(v.nameId as RunNameId)
-    : v.name === undefined || typeof v.name === 'string';
+    : v.name === undefined || (typeof v.name === 'string' && v.name.trim() !== '');
 
 const isSession = (v: unknown) =>
   isRecord(v) &&

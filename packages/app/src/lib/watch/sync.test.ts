@@ -135,6 +135,23 @@ describe('createWatchSync', () => {
     expect(keys).toContain('p1');
   });
 
+  it.each([undefined, 'tempo-9000', 'Easy run'])(
+    'drops a stored entry whose workout has the name code %s and keeps the others',
+    async (nameId) => {
+      const { watch, storage } = setup();
+      await watch.sync([plan], TODAY, [], [], 'km');
+      const { p0, ...others } = loadSent(storage);
+      if (!p0) throw new Error('expected a sent workout');
+      expect(Object.keys(others).length).toBeGreaterThan(0);
+      const bad = { ...p0, workout: { ...p0.workout, nameId } };
+      storage.setItem(
+        SENT_KEY,
+        JSON.stringify({ p0: bad, noWorkout: { plannedId: 'x' }, ...others }),
+      );
+      expect(loadSent(storage)).toEqual(others);
+    },
+  );
+
   it('does not send a session listed in skip', async () => {
     const { plugin, watch } = setup();
     const [skipped] = watchSchedule([plan], TODAY, [], 'km');
