@@ -33,7 +33,7 @@ final class DeleteDataTests: XCTestCase {
 
         createBasePlan(app)
         XCTAssertTrue(
-            app.webViews.staticTexts["Runs on your Apple Watch"].waitForExistence(timeout: 20),
+            watchSheetTitle(app).waitForExistence(timeout: 20),
             "Health was not asked again after the delete")
         // Not now turns the import off as well, so give a wrong one time to run first
         Thread.sleep(forTimeInterval: 5)

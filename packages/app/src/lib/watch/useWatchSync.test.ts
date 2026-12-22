@@ -172,7 +172,10 @@ describe('useWatchSync', () => {
 
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     expect(result.current.state).toEqual({ kind: 'off' });
-    expect(plugin.status).not.toHaveBeenCalled();
+    await waitFor(() => expect(plugin.status).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+    expect(result.current.state).toEqual({ kind: 'off' });
+    expect(plugin.replaceAll).not.toHaveBeenCalled();
     // The native side imports unless told otherwise
     expect(runImport.setEnabled).toHaveBeenCalledWith({ enabled: false });
     act(() => result.current.turnOn());
@@ -263,6 +266,70 @@ describe('useWatchSync', () => {
     );
     expect(plugin.requestAuthorization).not.toHaveBeenCalled();
     expect(plugin.replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('keeps no error when the status cannot be read with the loop off', async () => {
+    localStorage.setItem(OFF_KEY, '1');
+    plugin.status.mockRejectedValue(new Error('no'));
+    const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+    await waitFor(() => expect(plugin.status).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+    expect(result.current.state).toEqual({ kind: 'off' });
+    expect(localStorage.getItem(SYNC_KEY)).toBeNull();
+  });
+
+  describe('with no Apple Watch paired', () => {
+    const unpaired: WatchStatus = { ...status('notDetermined'), paired: false };
+    beforeEach(() => plugin.status.mockResolvedValue(unpaired));
+    const start = () => renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
+
+    it('sends nothing and reports no error', async () => {
+      const { result } = start();
+      await waitFor(() => expect(result.current.state).toEqual({ kind: 'noWatch' }));
+      expect(plugin.replaceAll).not.toHaveBeenCalled();
+      expect(localStorage.getItem(SYNC_KEY)).toBeNull();
+    });
+
+    it('asks only for reading back runs', async () => {
+      runImport.status.mockResolvedValue({ available: true, asked: false });
+      const { result } = start();
+      await waitFor(() =>
+        expect(result.current.state).toEqual({ kind: 'needsPermission', noWatch: true }),
+      );
+      await act(() => result.current.askPermission());
+      expect(runImport.requestAuthorization).toHaveBeenCalledTimes(1);
+      expect(plugin.requestAuthorization).not.toHaveBeenCalled();
+      expect(result.current.state).toEqual({ kind: 'noWatch' });
+    });
+
+    it('does not say the sync is off after Not now, nor at the next launch', async () => {
+      runImport.status.mockResolvedValue({ available: true, asked: false });
+      const first = start();
+      await waitFor(() => expect(first.result.current.state.kind).toBe('needsPermission'));
+      act(() => first.result.current.notNow());
+      expect(first.result.current.state).toEqual({ kind: 'noWatch' });
+      first.unmount();
+      const { result } = start();
+      await waitFor(() => expect(result.current.state).toEqual({ kind: 'noWatch' }));
+    });
+
+    it('asks for the watch once one is paired', async () => {
+      const { result } = start();
+      await waitFor(() => expect(result.current.state).toEqual({ kind: 'noWatch' }));
+      plugin.status.mockResolvedValue({ ...unpaired, paired: true });
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(result.current.state).toEqual({ kind: 'needsPermission' }));
+    });
+
+    it('offers to turn the sync on once one is paired after Not now', async () => {
+      localStorage.setItem(OFF_KEY, '1');
+      const { result } = start();
+      await waitFor(() => expect(result.current.state).toEqual({ kind: 'noWatch' }));
+      plugin.status.mockResolvedValue({ ...allowed, paired: true });
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(result.current.state).toEqual({ kind: 'off' }));
+      expect(plugin.replaceAll).not.toHaveBeenCalled();
+    });
   });
 
   it('stores the unsupported result once however often it checks', async () => {

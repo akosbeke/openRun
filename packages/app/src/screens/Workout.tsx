@@ -16,7 +16,6 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import {
-  isAppleSource,
   linkableRuns,
   logFor,
   runBestEfforts,
@@ -25,7 +24,7 @@ import {
 } from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
 import { HeatSheet } from '../components/HeatSheet';
-import { LinkSheet } from '../components/LinkSheet';
+import { LINK_RUN, LinkSheet, runLinkRows } from '../components/LinkSheet';
 import type { RunLinkRequest } from '../components/LinkSheet';
 import { LogSheet, logStart } from '../components/LogSheet';
 import { MoveSheet, moveDays } from '../components/MoveSheet';
@@ -55,7 +54,6 @@ import {
   formatDistance,
   formatLog,
   formatRaceTime,
-  formatRunDistance,
 } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
@@ -238,12 +236,6 @@ function timeTrialTime(run: RunSummary | undefined): number | undefined {
   return best && Math.round(best.timeS);
 }
 
-const LINK = 'Link a run';
-
-// Apple's own app is left out, as in the runs list
-const runDetails = ({ movingS, source }: RunSummary): string =>
-  `${formatRaceTime(movingS)}${isAppleSource(source.bundleId) ? '' : ` · ${source.app}`}`;
-
 // The distances Update race time offers
 const RESULT_DISTANCES_M = MAIN.map((o) => o.distanceM);
 
@@ -321,7 +313,9 @@ function RunPage({
               onClick={() => setOpen('log')}
             />
           )}
-          {linkable.length > 0 && <Row icon="plus" title={LINK} onClick={() => setOpen('link')} />}
+          {linkable.length > 0 && (
+            <Row icon="plus" title={LINK_RUN} onClick={() => setOpen('link')} />
+          )}
           {record && (
             <Row
               icon="activity"
@@ -349,15 +343,9 @@ function RunPage({
       )}
       {open === 'link' && (
         <LinkSheet
-          title={LINK}
+          title={LINK_RUN}
           plan={plan}
-          rows={linkable.map((r) => ({
-            session: run,
-            run: r,
-            title: `${formatDate(r.date, 'weekday')} ${formatDate(r.date, 'short')}`,
-            sub: runDetails(r),
-            value: formatRunDistance(r.distanceM, unit),
-          }))}
+          rows={runLinkRows(run, linkable, unit)}
           onLink={(link) => {
             const id = onLink(link);
             if (id !== run.id) go({ name: 'workout', id }, date, { replace: true });

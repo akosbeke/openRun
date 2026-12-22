@@ -87,9 +87,7 @@ describe('Welcome, how openRun works', () => {
     screen.getByText(
       'Pick a goal and openRun builds the weeks. No plan yet? Your runs still show up.',
     );
-    screen.getByText(
-      'If you have one, each run waits in the Workout app with its paces. You just press start.',
-    );
+    screen.getByText('Each run waits in the Workout app with its paces. You just press start.');
     screen.getByText(
       'Finished runs come back from Health, and your plan adjusts to how they went.',
     );
@@ -114,6 +112,9 @@ describe('Welcome, how openRun works', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(screen.queryByText('On your Apple Watch')).toBeNull();
     screen.getByText('iOS asks next for Health.');
+    screen.getByText(
+      'Runs you record with other apps come in through Health, ready to link to your plan.',
+    );
   });
 
   it('Continue asks, then shows the server page', async () => {

@@ -4,6 +4,8 @@ import type { WatchWorkout } from '@openrun/engine';
 export type WatchAuthorization = 'notDetermined' | 'denied' | 'restricted' | 'authorized';
 export interface WatchStatus {
   supported: boolean;
+  // Absent when the phone did not say in time
+  paired?: boolean;
   authorization: WatchAuthorization;
 }
 export interface ScheduledWorkout {

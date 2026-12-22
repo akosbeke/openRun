@@ -46,6 +46,7 @@ export const WatchStatus: FC<{
   switch (state.kind) {
     case 'idle':
     case 'needsPermission':
+    case 'noWatch':
       return null;
     case 'off':
       return (

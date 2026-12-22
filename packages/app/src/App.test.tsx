@@ -4779,6 +4779,31 @@ describe('App welcome', () => {
     expect(watchPlugin.requestAuthorization).not.toHaveBeenCalled();
   });
 
+  it('without a paired Watch asks only Health, and does not ask again over a plan', async () => {
+    onIPhone();
+    storeFixture('benchmark');
+    watchPlugin.status.mockResolvedValue({
+      supported: true,
+      paired: false,
+      authorization: 'notDetermined',
+    });
+    runImport.requestAuthorization.mockResolvedValue({
+      available: true,
+      asked: true,
+      historyAsked: false,
+    });
+    render(<App />);
+    await heading(HOW);
+    expect(screen.queryByText('On your Apple Watch')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await heading(WHERE);
+    expect(runImport.requestAuthorization).toHaveBeenCalledOnce();
+    expect(watchPlugin.requestAuthorization).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('group', { name: 'Week' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('a server connected from page 2 ends the welcome, and the next launch skips it', async () => {
     const ADDRESS = 'https://run.example.com';
     onIPhone({ watchAsked: true, healthAsked: true });

@@ -3,15 +3,18 @@ import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
 const TITLE = 'Runs on your Apple Watch';
+const NO_WATCH_TITLE = 'Your finished runs';
 
-// watchDenied: workouts on the watch are already refused, so only reading back runs is asked
+// watchDenied: workouts on the watch are already refused, so only reading back runs is asked;
+// noWatch: none is paired, so the watch is not mentioned
 export const WatchPermissionSheet: FC<{
   watchDenied: boolean;
+  noWatch?: boolean;
   onContinue: () => void;
   onNotNow: () => void;
-}> = ({ watchDenied, onContinue, onNotNow }) => (
+}> = ({ watchDenied, noWatch = false, onContinue, onNotNow }) => (
   <SheetForm
-    title={TITLE}
+    title={noWatch ? NO_WATCH_TITLE : TITLE}
     onClose={onNotNow}
     actions={
       <>
@@ -22,7 +25,12 @@ export const WatchPermissionSheet: FC<{
       </>
     }
   >
-    {watchDenied ? (
+    {noWatch ? (
+      <p className="body">
+        openRun reads the runs you finish from Apple Health, whichever app saved them there. You can
+        then link each one to your plan.
+      </p>
+    ) : watchDenied ? (
       <>
         <p className="body">openRun reads back the runs you finish to log them in your plan.</p>
         <p className="body">

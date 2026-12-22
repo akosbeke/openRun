@@ -11,16 +11,17 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "replaceAll", returnType: CAPPluginReturnPromise)
     ]
+    private let pairing = WatchPairing()
 
     @objc func status(_ call: CAPPluginCall) {
         Task {
-            Self.resolveStatus(call, await WorkoutScheduler.shared.authorizationState)
+            await self.resolveStatus(call, WorkoutScheduler.shared.authorizationState)
         }
     }
 
     @objc func requestAuthorization(_ call: CAPPluginCall) {
         Task {
-            Self.resolveStatus(call, await WorkoutScheduler.shared.requestAuthorization())
+            await self.resolveStatus(call, WorkoutScheduler.shared.requestAuthorization())
         }
     }
 
@@ -62,7 +63,7 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    private static func resolveStatus(_ call: CAPPluginCall, _ state: WorkoutScheduler.AuthorizationState) {
+    private func resolveStatus(_ call: CAPPluginCall, _ state: WorkoutScheduler.AuthorizationState) async {
         let authorization: String
         switch state {
         case .notDetermined: authorization = "notDetermined"
@@ -72,6 +73,8 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
         @unknown default:
             return call.reject("unknown workout scheduling permission state \(state.rawValue)", "notAuthorized")
         }
-        call.resolve(["supported": WorkoutScheduler.isSupported, "authorization": authorization])
+        var status: JSObject = ["supported": WorkoutScheduler.isSupported, "authorization": authorization]
+        if let paired = await pairing.isPaired() { status["paired"] = paired }
+        call.resolve(status)
     }
 }

@@ -1,15 +1,25 @@
 import { useState } from 'react';
-import { logFor } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, RunSession, Session, SessionLog } from '@openrun/engine';
+import { linkableRuns, logFor } from '@openrun/engine';
+import type {
+  DistanceUnit,
+  IsoDate,
+  Plan,
+  RunSession,
+  RunSummary,
+  Session,
+  SessionLog,
+} from '@openrun/engine';
 import { sessionsOn } from '../lib/dates';
 import { mainSession, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { capitalized, unbroken } from '../lib/format';
+import { capitalized, formatRunDistance, unbroken } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { toHash } from '../lib/route';
 import { sessionRowText } from '../lib/session';
 import { useUnit } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
+import { LINK_RUN, LinkSheet, runDetails, runLinkRows } from './LinkSheet';
+import type { OnLink } from './LinkSheet';
 import { LogSheet, logStart } from './LogSheet';
 import { WatchStatus } from './WatchStatus';
 import type { IconName } from './ui/Icon';
@@ -58,7 +68,8 @@ function SessionRow({
 
 // The rows under the day's panel. plan: the whole plan a log goes into, as ctx holds only the part
 // before a follower takes over; indoor: the ids of the sessions run on a treadmill; runIds: the
-// stored run records
+// stored run records; counted: those records without their copies; takenRunIds: the ones that can't be
+// linked
 export function DayRows({
   ctx,
   plan,
@@ -67,6 +78,9 @@ export function DayRows({
   indoor,
   runIds,
   onLog,
+  counted,
+  takenRunIds,
+  onLink,
   watch,
   onTurnOn,
 }: {
@@ -77,19 +91,41 @@ export function DayRows({
   indoor: readonly string[];
   runIds: readonly string[];
   onLog: (entry: SessionLog) => void;
+  counted: readonly RunSummary[];
+  takenRunIds: ReadonlySet<string>;
+  onLink: OnLink;
   watch: WatchState;
   onTurnOn: () => void;
 }) {
   const unit = useUnit();
-  const [logging, setLogging] = useState(false);
+  const [open, setOpen] = useState<'log' | 'link'>();
+  const close = () => setOpen(undefined);
   const sessions = sessionsOn(ctx.plan, date);
   const main = mainSession(sessions);
   const run = main?.kind === 'run' ? main : undefined;
   const log = run && logRow(run, ctx);
+  // A run of another day would move the session, so only the workout page offers it
+  const linkable =
+    run && sessionState(run, ctx) !== 'waiting'
+      ? linkableRuns(plan, run, counted, takenRunIds).filter((r) => r.date === date)
+      : [];
+  const [only, ...others] = linkable;
   return (
     <>
       <Panel>
-        {log && <Row {...log} onClick={() => setLogging(true)} />}
+        {log && <Row {...log} onClick={() => setOpen('log')} />}
+        {only && (
+          <Row
+            icon="plus"
+            title={LINK_RUN}
+            sub={
+              others.length > 0
+                ? `${linkable.length} runs on this day`
+                : `${formatRunDistance(only.distanceM, unit)} · ${runDetails(only)}`
+            }
+            onClick={() => setOpen('link')}
+          />
+        )}
         {/* A planned activity is listed with the day's activities */}
         {sessions
           .filter((s) => s !== main && s.kind !== 'activity')
@@ -100,7 +136,7 @@ export function DayRows({
           <WatchStatus state={watch} session={run} today={ctx.today} onTurnOn={onTurnOn} />
         )}
       </Panel>
-      {run && logging && (
+      {run && open === 'log' && (
         <LogSheet
           plan={plan}
           run={run}
@@ -110,7 +146,16 @@ export function DayRows({
             runIds,
           )}
           onLog={onLog}
-          onClose={() => setLogging(false)}
+          onClose={close}
+        />
+      )}
+      {run && open === 'link' && (
+        <LinkSheet
+          title={LINK_RUN}
+          plan={plan}
+          rows={runLinkRows(run, linkable, unit)}
+          onLink={onLink}
+          onClose={close}
         />
       )}
     </>

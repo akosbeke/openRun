@@ -15,6 +15,7 @@ import { ActivitySuggestion } from '../components/ActivitySuggestion';
 import { DayPanel } from '../components/DayPanel';
 import { DayRows } from '../components/DayRows';
 import { ImportFailedNotice } from '../components/ImportFailedNotice';
+import type { OnLink } from '../components/LinkSheet';
 import { MissedSuggestion } from '../components/MissedSuggestion';
 import { PaceSuggestion } from '../components/PaceSuggestion';
 import { RecheckCard } from '../components/RecheckCard';
@@ -96,6 +97,9 @@ export const Today: FC<{
   propose: Propose;
   onDismiss: (args: DismissArgs) => void;
   onLog: (entry: SessionLog) => void;
+  counted: readonly RunSummary[];
+  takenRunIds: ReadonlySet<string>;
+  onLink: OnLink;
   watch: WatchState;
   onTurnOn: () => void;
   importSettled: boolean;
@@ -121,6 +125,9 @@ export const Today: FC<{
   propose,
   onDismiss,
   onLog,
+  counted,
+  takenRunIds,
+  onLink,
   watch,
   onTurnOn,
   importSettled,
@@ -231,6 +238,9 @@ export const Today: FC<{
             indoor={indoor}
             runIds={runs.map((r) => r.id)}
             onLog={onLog}
+            counted={counted}
+            takenRunIds={takenRunIds}
+            onLink={onLink}
             watch={watch}
             onTurnOn={onTurnOn}
           />

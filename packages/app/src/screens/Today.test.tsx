@@ -57,6 +57,9 @@ const view = (date: IsoDate, over: Partial<Props> = {}) => (
     propose={vi.fn()}
     onDismiss={vi.fn()}
     onLog={vi.fn()}
+    counted={[]}
+    takenRunIds={new Set()}
+    onLink={vi.fn()}
     watch={{ kind: 'idle' }}
     onTurnOn={vi.fn()}
     importSettled
@@ -686,5 +689,59 @@ describe('Today Add an activity', () => {
     expect(
       screen.getByRole('button', { name: /^Friday 27 November, Hike 3 h, done$/ }),
     ).toBeTruthy();
+  });
+});
+
+describe('Today with a run of another app', () => {
+  const other = {
+    ...summarize(record),
+    id: 'other',
+    date: RUN_DAY,
+    distanceM: 8200,
+    movingS: 2520,
+    source: { bundleId: 'com.example.runner', app: 'Runner' },
+  };
+  const row = () => screen.queryByRole('button', { name: /^Link a run/ });
+
+  it('offers to link a run made on the day of the session', () => {
+    const onLink = vi.fn();
+    show(RUN_DAY, { counted: [other], onLink });
+    expect(row()?.textContent).toContain('8.20 km · 42:00 · Runner');
+    fireEvent.click(row() as HTMLElement);
+    const sheet = screen.getByRole('dialog', { name: 'Link a run' });
+    fireEvent.click(within(within(sheet).getByRole('list')).getByRole('button'));
+    expect(onLink).toHaveBeenCalledWith({ runId: 'other', sessionId: cruise.id });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('counts the runs when the day has more than one', () => {
+    show(RUN_DAY, { counted: [other, { ...other, id: 'second' }] });
+    expect(row()?.textContent).toContain('2 runs on this day');
+  });
+
+  it('leaves a run of another day to the workout page', () => {
+    show(RUN_DAY, { counted: [{ ...other, date: '2026-11-25' }] });
+    expect(row()).toBeNull();
+  });
+
+  it('offers no run that is linked already', () => {
+    show(RUN_DAY, { counted: [other], takenRunIds: new Set(['other']) });
+    expect(row()).toBeNull();
+  });
+
+  it('offers nothing while the session waits for its treadmill speeds', () => {
+    show(RUN_DAY, {
+      counted: [other],
+      pendingTreadmill: [
+        {
+          planId: 'p1',
+          plannedId: cruise.id,
+          sessionId: cruise.id,
+          date: RUN_DAY,
+          workoutId: 'w1',
+        },
+      ],
+    });
+    expect(row()).toBeNull();
   });
 });
