@@ -1,13 +1,6 @@
-import { metresPer } from '@openrun/engine';
-import type {
-  DistanceUnit,
-  PlannedRep,
-  RepVerdict,
-  RunNameId,
-  RunRecord,
-  Split,
-} from '@openrun/engine';
+import type { DistanceUnit, PlannedRep, RepVerdict, RunNameId, RunRecord } from '@openrun/engine';
 import type { Format } from '../../format.js';
+import { splitChange, splitName } from '../../splits.js';
 import { RUN_GONE } from '../problems.js';
 import { runName } from '../runNames.js';
 import type { PlanText } from './plan.js';
@@ -57,17 +50,8 @@ export function progressRunText(f: Format, { details, session: { figure, page } 
       unit: SPLIT_UNITS,
       pace: figure.pace,
       hr: 'HR',
-      // A split that shows as 1.00 has its number, like every full km or mile
-      name: ({ index, distanceM }: Pick<Split, 'index' | 'distanceM'>, unit: DistanceUnit) => {
-        const length = Number((distanceM / metresPer(unit)).toFixed(2));
-        return length === 1 ? String(index) : f.decimal(length, 2);
-      },
-      // The change in pace, so a faster split is −
-      change: (deltaS: number | undefined, unit: DistanceUnit): string => {
-        if (deltaS === undefined) return '';
-        const sign = deltaS > 0 ? '−' : deltaS < 0 ? '+' : '±';
-        return `${sign}${f.pace(Math.abs(deltaS), unit)}`;
-      },
+      name: splitName(f),
+      change: splitChange(f),
     },
 
     bestEfforts: {

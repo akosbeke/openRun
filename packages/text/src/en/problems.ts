@@ -1,7 +1,7 @@
-import { ceilingF, ceilingFt, floorF, floorFt, metresPer } from '@openrun/engine';
+import { ceilingF, ceilingFt, floorF, floorFt } from '@openrun/engine';
 import type { DistanceUnit, Problem, ProblemDate } from '@openrun/engine';
 import type { Format } from '../format.js';
-import { leastDistance } from '../leastDistance.js';
+import { goalPaceLimits, leastDistance, mostDistance, repSpeedLimits } from '../limits.js';
 import type { Plural } from '../plural.js';
 
 const DATES: Record<ProblemDate, string> = {
@@ -28,9 +28,8 @@ function timeSpan(days: number): string {
 
 // What a runner can do about a refused change, or why it was refused
 export function problemText(f: Format, plural: Plural) {
-  // Rounded down, to stay inside what the engine takes
   const atMost = (metres: number, unit: DistanceUnit): string =>
-    f.measure(f.trimmed(Math.floor(metres / metresPer(unit)), 0), unit);
+    f.measure(f.trimmed(mostDistance(metres, unit), 0), unit);
   const atLeast = (metres: number, unit: DistanceUnit): string =>
     f.measure(f.trimmed(leastDistance(metres, unit), 1), unit);
 
@@ -71,10 +70,8 @@ export function problemText(f: Format, plural: Plural) {
       case 'race-time-unknown':
         return "openRun can't predict a time for this race distance. Enter another distance.";
       case 'goal-pace': {
-        const perUnit = metresPer(unit) / 1000;
-        const fast = f.raceTime(Math.ceil(problem.params.fastSPerKm * perUnit));
-        const slow = f.raceTime(Math.floor(problem.params.slowSPerKm * perUnit));
-        return `Enter a goal time that gives a pace from ${fast} to ${slow} per ${unit === 'mi' ? 'mile' : 'km'}.`;
+        const { fast, slow } = goalPaceLimits(problem.params, unit);
+        return `Enter a goal time that gives a pace from ${f.raceTime(fast)} to ${f.raceTime(slow)} per ${unit === 'mi' ? 'mile' : 'km'}.`;
       }
       case 'name-too-long':
         return `The race name can have up to ${problem.params.maxChars} characters.`;
@@ -303,10 +300,8 @@ export function problemText(f: Format, plural: Plural) {
           other: `Add ${problem.params.count} speeds, one for each rep.`,
         });
       case 'rep-speed-range': {
-        const perUnit = metresPer(unit) / 1000;
-        const least = f.trimmed(Math.ceil((problem.params.minKph * 10) / perUnit) / 10, 1);
-        const most = f.trimmed(Math.floor((problem.params.maxKph * 10) / perUnit) / 10, 1);
-        return `Enter rep speeds from ${least} to ${f.measure(most, f.speedUnit(unit))}.`;
+        const { least, most } = repSpeedLimits(problem.params, unit);
+        return `Enter rep speeds from ${f.trimmed(least, 1)} to ${f.measure(f.trimmed(most, 1), f.speedUnit(unit))}.`;
       }
       case 'rep-speed-step':
         return `Rep speeds go in steps of ${f.measure(f.trimmed(problem.params.step, 1), f.speedUnit(problem.params.unit))}.`;

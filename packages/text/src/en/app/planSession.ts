@@ -3,7 +3,6 @@ import type {
   DistanceUnit,
   Effort,
   IsoDate,
-  RaceSession,
   Reason,
   Session,
   SessionLog,
@@ -14,11 +13,12 @@ import type {
 import type { Amount, SessionState } from '../../codes.js';
 import type { Format, Measure } from '../../format.js';
 import type { Plural } from '../../plural.js';
+import { namedByDistance, sessionSize, titleHasLength } from '../../sessionSize.js';
+import type { Unbroken } from '../../sessionSize.js';
 import { exercise } from '../exercises.js';
 import { activityName, activityNoun, distanceNames, raceNameHasLength } from '../names.js';
 import { INTENSITIES_IN_SENTENCE, SKIP_REASONS_IN_SENTENCE } from './fragments.js';
 
-type Unbroken = { readonly unbroken?: boolean };
 type DaySession = { readonly session: Session; readonly state: SessionState };
 // An activity from Health
 type Logged = { readonly type: ActivityType; readonly amount: Amount };
@@ -107,25 +107,7 @@ function activityNote(state: SessionState, effort: Effort | undefined): string |
 export function sessionText(f: Format, plural: Plural) {
   const { sessionName, unbrokenSessionName } = distanceNames(f);
 
-  const size = (s: Session, unit: DistanceUnit, { unbroken = false }: Unbroken = {}): string => {
-    const format = unbroken ? f.unbroken : f;
-    switch (s.kind) {
-      case 'run':
-        return s.estimatedDistanceM !== undefined
-          ? format.distance(s.estimatedDistanceM, unit)
-          : format.duration(s.estimatedDurationS);
-      case 'race':
-      case 'tuneUp':
-        return format.raceDistance(s.distanceM, unit);
-      case 'strength':
-        return format.minutes(s.minutes);
-      case 'activity':
-        return format.hoursMinutes(s.minutes * 60);
-    }
-  };
-
-  // A race the runner gave no name is named after its distance, so the distance is not repeated
-  const namedByDistance = (s: Session) => s.kind === 'race' && s.name === undefined;
+  const size = sessionSize(f);
 
   const tuneUpNote = ({ goal, targetTimeS }: TuneUpSession): string =>
     goal
@@ -177,11 +159,7 @@ export function sessionText(f: Format, plural: Plural) {
       if (namedByDistance(s)) return name;
       return `${name}\n${ranM === undefined ? size(s, unit) : f.runDistance(ranM, unit)}`;
     },
-    // Whether title says how long the race is. In miles a standard race is only named: "10K"
-    titleHasLength: (race: RaceSession | TuneUpSession, unit: DistanceUnit): boolean =>
-      namedByDistance(race)
-        ? raceNameHasLength(race)
-        : f.raceDistance(race.distanceM, unit) === f.distance(race.distanceM, unit),
+    titleHasLength: titleHasLength(f, raceNameHasLength),
     // Under the name of a strength session or a tune-up race
     note: (s: Session): string | undefined => {
       if (s.kind === 'strength')

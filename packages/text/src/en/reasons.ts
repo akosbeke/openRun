@@ -1,9 +1,7 @@
 import {
-  FEET_PER_METRE,
   InvalidRequestError,
   LOADED_WEEKS_BEFORE_CUTBACK,
   REALIGN_MAX_DAYS_OFF,
-  metresPer,
 } from '@openrun/engine';
 import type {
   DistanceUnit,
@@ -19,6 +17,7 @@ import type {
 import type { Format } from '../format.js';
 import type { List } from '../list.js';
 import type { Plural } from '../plural.js';
+import { reasonMeasures } from '../reasonMeasures.js';
 import { warningLines, weekNumbers } from '../weekWarnings.js';
 import type { WeekWarning } from '../weekWarnings.js';
 import { INTENSITIES_IN_SENTENCE } from './app/fragments.js';
@@ -99,9 +98,7 @@ const strengthLabel = ({ type, intensity }: StrengthKind): string =>
 
 export function reasonTexts(f: Format, plural: Plural, list: List) {
   const dayName = (date: IsoDate) => f.date(date, 'dayName');
-  // 16.1 -> "16.1 km" or "10 mi"
-  const distanceText = (km: number, unit: DistanceUnit): string =>
-    f.measure(f.trimmed(Math.round((km * 10000) / metresPer(unit)) / 10, 1), unit);
+  const measures = reasonMeasures(f);
 
   const hardSessions = (n: number) =>
     plural(n, { one: `${n} hard session`, other: `${n} hard sessions` });
@@ -254,11 +251,11 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
         return `A planned ${activityNoun(reason.params.type)}. It doesn't count toward your running volume.`;
       case 'START_VOLUME_RAISED': {
         const { fromKm, toKm, stated } = reason.params;
-        const given = distanceText(fromKm, unit);
+        const given = measures.distance(fromKm, unit);
         const from = stated
           ? `the ${given} you gave`
           : `the ${given} a week your level usually starts from`;
-        return `The plan starts at about ${distanceText(toKm, unit)} a week instead of ${from}, the least your weekly runs need at a useful easy length.`;
+        return `The plan starts at about ${measures.distance(toKm, unit)} a week instead of ${from}, the least your weekly runs need at a useful easy length.`;
       }
       case 'RUN_WALK_WEEK':
         return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
@@ -281,18 +278,14 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
       }
       case 'HOT_DAY': {
         const { celsius, pct, paces } = reason.params;
-        const heat =
-          unit === 'mi'
-            ? f.temperature(Math.round((celsius * 9) / 5 + 32), 'F')
-            : f.temperature(celsius, 'C');
+        const heat = measures.heat(celsius, unit);
         return paces
           ? `Paces eased by ${f.trimmed(pct, 1)}% for ${heat} heat.`
           : `Too hot for pace targets at ${heat}: run by effort and heart rate.`;
       }
       case 'ALTITUDE': {
         const { metres, pct, paces, reps } = reason.params;
-        const height =
-          unit === 'mi' ? f.elevation(metres * FEET_PER_METRE, 'ft') : f.elevation(metres, 'm');
+        const height = measures.altitude(metres, unit);
         return paces
           ? `Paces eased by ${f.trimmed(pct, 1)}% for ${height} altitude.${reps ? ' Short fast reps keep their speed.' : ''}`
           : `At ${height} pace targets stop being useful: run by effort and heart rate.`;

@@ -1,6 +1,6 @@
 import type { DistanceUnit, IsoDate, Session, SessionLog, Trip } from '@openrun/engine';
 import type { Format } from '../../format.js';
-import { leastDistance } from '../../leastDistance.js';
+import { leastDistance } from '../../limits.js';
 import type { Plural } from '../../plural.js';
 import { distanceNames } from '../names.js';
 import { NO_WEEK_LEFT } from '../problems.js';
