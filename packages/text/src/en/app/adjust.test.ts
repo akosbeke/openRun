@@ -1,6 +1,7 @@
+import { metresPer } from '@openrun/engine';
 import { textFor } from '../../text.js';
 
-const { adjust } = textFor('en');
+const { adjust, problem } = textFor('en');
 const us = textFor('en', 'US').adjust;
 const german = textFor('en', 'DE').adjust;
 
@@ -73,6 +74,20 @@ describe('shortening a run', () => {
       'Between 3,4 km and 5,5 km',
     );
   });
+
+  it.each([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])(
+    'names the same least distance in the hint and in the refusal: %i half miles',
+    (halves) => {
+      const leastM = (halves * metresPer('mi')) / 2;
+      const hint = adjust.shorten.between({ leastM, mostM: 16_000 }, 'mi');
+      const refusal = problem(
+        { code: 'shorten-min-distance', params: { metres: Math.round(leastM) } },
+        'mi',
+      );
+      expect(hint).toBe(`Between ${halves / 2} mi and 9.9 mi`);
+      expect(refusal).toBe(`Enter at least ${halves / 2} mi.`);
+    },
+  );
 
   it('gives the range by time in minutes, with the unit once', () => {
     expect(adjust.shorten.between({ leastS: 900, mostS: 3300 }, 'km')).toBe(

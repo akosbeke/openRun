@@ -1,6 +1,6 @@
 import { textFor } from '@openrun/text';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PlanInvariantError, shortenSession } from '@openrun/engine';
+import { PlanInvariantError, generatePlan, shortenSession } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
@@ -127,6 +127,21 @@ describe('ShortenSheet', () => {
     expect(screen.getByText('Between 3 km and 8 km')).toBeTruthy();
     type('Length in km', '3');
     fireEvent.click(preview());
+    expect(propose).toHaveBeenCalledOnce();
+  });
+
+  it('takes the least distance the hint gives in miles', () => {
+    // 2.5 mi is 4023.36 m, and the engine compares whole metres
+    const plan = generatePlan({ ...fixturePlans.marathon315.request, unit: 'mi' });
+    const run = plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.templateId === 'easy' && s.date >= TODAY);
+    if (!run) throw new Error('expected an easy run');
+    const { propose } = show(plan, run.id, renderInMiles);
+    expect(screen.getByText(/^Between 2\.5 mi and [\d.]+ mi$/)).toBeTruthy();
+    type('Length in miles', '2.5');
+    fireEvent.click(preview());
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(propose).toHaveBeenCalledOnce();
   });
 

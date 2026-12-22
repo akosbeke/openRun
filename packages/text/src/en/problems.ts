@@ -1,6 +1,7 @@
 import { ceilingF, ceilingFt, floorF, floorFt, metresPer } from '@openrun/engine';
 import type { DistanceUnit, Problem, ProblemDate } from '@openrun/engine';
 import type { Format } from '../format.js';
+import { leastDistance } from '../leastDistance.js';
 import type { Plural } from '../plural.js';
 
 const DATES: Record<ProblemDate, string> = {
@@ -27,11 +28,11 @@ function timeSpan(days: number): string {
 
 // What a runner can do about a refused change, or why it was refused
 export function problemText(f: Format, plural: Plural) {
-  // A least or a most in the unit, rounded to stay inside what the engine takes
+  // Rounded down, to stay inside what the engine takes
   const atMost = (metres: number, unit: DistanceUnit): string =>
     f.measure(f.trimmed(Math.floor(metres / metresPer(unit)), 0), unit);
   const atLeast = (metres: number, unit: DistanceUnit): string =>
-    f.measure(f.trimmed(Math.ceil((metres * 10) / metresPer(unit)) / 10, 1), unit);
+    f.measure(f.trimmed(leastDistance(metres, unit), 1), unit);
 
   return (problem: Problem, unit: DistanceUnit): string => {
     switch (problem.code) {

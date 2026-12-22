@@ -1,6 +1,6 @@
-import { metresPer } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Session, SessionLog, Trip } from '@openrun/engine';
 import type { Format } from '../../format.js';
+import { leastDistance } from '../../leastDistance.js';
 import type { Plural } from '../../plural.js';
 import { distanceNames } from '../names.js';
 import { NO_WEEK_LEFT } from '../problems.js';
@@ -21,9 +21,8 @@ const RUNNING: Record<Trip['running'], string> = {
 export function adjustText(f: Format, plural: Plural, plan: PlanText) {
   const { sessionName } = distanceNames(f);
 
-  // Rounded up, so the least length shown is one the engine takes
   const least = (metres: number, unit: DistanceUnit) =>
-    f.measure(f.trimmed(Math.ceil((metres / metresPer(unit)) * 10) / 10, 1), unit);
+    f.measure(f.trimmed(leastDistance(metres, unit), 1), unit);
   const distances = ({ leastM, mostM }: RangeM, unit: DistanceUnit) =>
     `${least(leastM, unit)} and ${f.distance(mostM, unit)}`;
   const times = ({ leastS, mostS }: RangeS) =>
