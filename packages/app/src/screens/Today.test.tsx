@@ -325,6 +325,11 @@ describe('Today rows under the panel', () => {
     expect(shown.logged()).toMatchObject({ sessionId: cruise.id, effort: 4, runId: 'w1' });
   });
 
+  it('does not ask how a run felt before the day of its session', () => {
+    show(RUN_DAY, { today: '2026-11-25', plan: logged({ where: 'outdoors', runId: 'w1' }) });
+    expect(screen.queryByRole('button', { name: 'How did it feel?' })).toBeNull();
+  });
+
   it('logs a run of a plan a follower cuts short', () => {
     const base = fixturePlans.baseOpenEnded;
     const req = benchmark.request;

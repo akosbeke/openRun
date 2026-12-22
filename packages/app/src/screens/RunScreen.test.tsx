@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
+  InvalidRequestError,
   hrSummary,
   logSession,
   personalRecords,
@@ -14,15 +15,19 @@ import type {
   RunRecord,
   RunSession,
   RunSummary,
+  SessionLog,
 } from '@openrun/engine';
 import { vi } from 'vitest';
 import { formatRaceTime } from '../lib/format';
+import type { OnLink } from '../components/LinkSheet';
 import { toHash } from '../lib/route';
+import { sessionSize } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { expectTableRoles } from '../test/table';
 import { RunRoute, RunScreen } from './RunScreen';
+import type { PendingTreadmill } from '../lib/import/importState';
 import type { TrackState } from '../lib/useRunTrack';
 
 const tempo = runFixture as RunRecord;
@@ -36,6 +41,14 @@ const ZONES: ResolvedZones = {
 
 const RECORDS = '#/records?date=2026-12-15';
 
+// What a page needs to link its run, for tests that don't
+const linking = {
+  pendingTreadmill: [],
+  takenRunIds: new Set<string>(),
+  onLink: vi.fn(),
+  onUnlink: vi.fn(),
+};
+
 const show = (
   run: RunRecord = tempo,
   {
@@ -44,12 +57,17 @@ const show = (
     records,
     onDelete = vi.fn(async () => undefined),
     track = { kind: 'ready', track: run.track },
+    ...links
   }: {
     zones?: ResolvedZones | null;
     plan?: Plan;
     records?: PersonalRecords<RunSummary>;
     onDelete?: () => Promise<void>;
     track?: TrackState;
+    pendingTreadmill?: PendingTreadmill[];
+    takenRunIds?: ReadonlySet<string>;
+    onLink?: OnLink;
+    onUnlink?: (runId: string) => void;
   } = {},
 ) =>
   render(
@@ -59,6 +77,8 @@ const show = (
       zones={zones ?? undefined}
       date={DATE}
       onDelete={onDelete}
+      {...linking}
+      {...links}
       {...(plan !== undefined && { plan })}
       {...(records !== undefined && { records })}
     />,
@@ -151,7 +171,7 @@ describe('RunScreen', () => {
 
   it('links back to the screen it was opened from when the run is no longer here', () => {
     history.replaceState({ index: 1, from: RECORDS }, '');
-    render(<RunRoute run={undefined} zones={ZONES} date={DATE} onDelete={vi.fn()} />);
+    render(<RunRoute run={undefined} zones={ZONES} date={DATE} onDelete={vi.fn()} {...linking} />);
     expect(screen.getByText('This run is no longer here.').closest('.panel')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to Records' }).getAttribute('href')).toBe(
       RECORDS,
@@ -194,6 +214,14 @@ describe('RunScreen', () => {
       false,
       false,
     ]);
+  });
+
+  it('hides the reps when none has a speed', () => {
+    const { planned } = tempo;
+    if (!planned) throw new Error('fixture has a snapshot');
+    const band = { minKph: 11.4, maxKph: 12 };
+    show({ ...tempo, planned: { ...planned, reps: [{ band }, { band }] } });
+    expect(screen.queryByRole('region', { name: 'Plan vs actual' })).toBeNull();
   });
 
   it('shows km splits with ± and heart rate for an outdoor run', () => {
@@ -386,6 +414,7 @@ describe('RunScreen', () => {
         zones={ZONES}
         date={DATE}
         onDelete={vi.fn()}
+        {...linking}
       />,
     );
     expect(stat('Climb')).toBe('Climb 394 ft');
@@ -479,6 +508,7 @@ describe('RunScreen', () => {
         zones={ZONES}
         date={DATE}
         onDelete={async () => undefined}
+        {...linking}
       />,
     );
     expect(screen.getByRole('heading', { name: 'Splits' })).toBeTruthy();
@@ -505,6 +535,7 @@ describe('RunScreen', () => {
         zones={ZONES}
         date={DATE}
         onDelete={vi.fn()}
+        {...linking}
       />,
     );
     expect(stat('Distance')).toBe('Distance 3.11 mi');
@@ -523,6 +554,7 @@ describe('RunScreen', () => {
         zones={ZONES}
         date={DATE}
         onDelete={vi.fn()}
+        {...linking}
       />,
     );
     expect(stat('Avg pace')).toBe('Avg pace 7:30 /mi');
@@ -539,11 +571,202 @@ describe('RunScreen', () => {
         zones={ZONES}
         date={DATE}
         onDelete={vi.fn()}
+        {...linking}
       />,
     );
     expect(within(region('Plan vs actual')).getAllByRole('row')[1]?.textContent).toBe(
       'Rep 18:038:03–8:28in range',
     );
+  });
+});
+
+describe('RunScreen linking', () => {
+  const { benchmark } = fixturePlans;
+  const CRUISE = '2026-11-26-run-1';
+  // The Thursday of a week with open runs
+  const run: RunRecord = (() => {
+    const free = structuredClone(tempo);
+    delete (free as { planned?: unknown }).planned;
+    return { ...free, id: 'w1', date: '2026-11-26' };
+  })();
+  const session = (id: string): RunSession => {
+    const s = benchmark.weeks.flatMap((w) => w.sessions).find((x) => x.id === id);
+    if (s?.kind !== 'run') throw new Error(`expected run ${id}`);
+    return s;
+  };
+  const weekRuns = benchmark.weeks
+    .flatMap((w) => w.sessions)
+    .filter((s) => s.kind === 'run' && s.date >= '2026-11-23' && s.date <= '2026-11-29');
+  const linkedTo = (over: Partial<SessionLog> = {}): Plan =>
+    logSession(
+      benchmark,
+      {
+        sessionId: CRUISE,
+        date: '2026-11-26',
+        status: 'done',
+        where: 'outdoors',
+        runId: 'w1',
+        ...over,
+      },
+      DATE,
+    );
+  const LINK = 'Link to a planned run';
+  const offer = () => screen.queryByRole('button', { name: LINK });
+  const offered = () => {
+    fireEvent.click(screen.getByRole('button', { name: LINK }));
+    const list = within(screen.getByRole('dialog', { name: LINK })).getByRole('list');
+    return within(list).getAllByRole('button');
+  };
+
+  it('offers the runs of its week, the same day first', () => {
+    show(run, { plan: benchmark });
+    const rows = offered();
+    expect(rows).toHaveLength(weekRuns.length);
+    expect(rows[0]?.textContent).toBe(
+      `${session(CRUISE).name} Thu 26 Nov ${sessionSize(session(CRUISE), 'km')}`,
+    );
+  });
+
+  it('links the run to the tapped session and closes the sheet', () => {
+    const onLink = vi.fn();
+    show(run, { plan: benchmark, onLink });
+    const [first] = offered();
+    if (!first) throw new Error('expected a session');
+    fireEvent.click(first);
+    expect(onLink).toHaveBeenCalledExactlyOnceWith({ runId: 'w1', sessionId: CRUISE });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers nothing without a plan or without a run to link to in its week', () => {
+    const { unmount } = show(run);
+    expect(offer()).toBeNull();
+    unmount();
+    show({ ...run, date: '2026-06-01' }, { plan: benchmark });
+    expect(offer()).toBeNull();
+  });
+
+  it('offers nothing for a run that is linked already', () => {
+    show(run, { plan: linkedTo() });
+    expect(offer()).toBeNull();
+  });
+
+  it('offers nothing, and nothing to unlink, for a run that is taken', () => {
+    show(run, { plan: benchmark, takenRunIds: new Set(['w1']) });
+    expect(offer()).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Unlink/ })).toBeNull();
+  });
+
+  const pending = (workoutId: string): PendingTreadmill => ({
+    planId: 'p1',
+    plannedId: CRUISE,
+    date: '2026-11-26',
+    workoutId,
+    sessionId: CRUISE,
+  });
+
+  it('leaves out a session whose own run waits for its treadmill speeds', () => {
+    show(run, { plan: benchmark, pendingTreadmill: [pending('w2')] });
+    const texts = offered().map((b) => b.textContent);
+    expect(texts).toHaveLength(weekRuns.length - 1);
+    expect(texts.some((t) => t?.includes('Thu 26 Nov'))).toBe(false);
+  });
+
+  const unlinkName = `Unlink from ${session(CRUISE).name}`;
+  const openUnlink = () => {
+    fireEvent.click(screen.getByRole('button', { name: unlinkName }));
+    return screen.getByRole('dialog', { name: 'Unlink this run?' });
+  };
+
+  it('has nothing to unlink for a run no log points at', () => {
+    show(run, { plan: benchmark });
+    expect(screen.queryByRole('button', { name: /^Unlink/ })).toBeNull();
+  });
+
+  it('unlinks after confirming, and says the session opens again', () => {
+    const onUnlink = vi.fn();
+    show(run, { plan: linkedTo(), onUnlink });
+    const sheet = openUnlink();
+    expect(
+      within(sheet).getByText(
+        `${session(CRUISE).name} will be open again. The run stays in Activity.`,
+      ),
+    ).toBeTruthy();
+    expect(onUnlink).not.toHaveBeenCalled();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Unlink' }));
+    expect(onUnlink).toHaveBeenCalledExactlyOnceWith('w1');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says the log stays when the run was attached to a log made by hand', () => {
+    show(run, { plan: linkedTo({ runAttached: true }) });
+    expect(
+      within(openUnlink()).getByText(
+        `${session(CRUISE).name} stays done, with the log you made. The run stays in Activity.`,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('keeps the link when unlinking is cancelled', () => {
+    const onUnlink = vi.fn();
+    show(run, { plan: linkedTo(), onUnlink });
+    fireEvent.click(within(openUnlink()).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onUnlink).not.toHaveBeenCalled();
+  });
+
+  it('shows why the run could not be unlinked and keeps the sheet open', () => {
+    const onUnlink = vi.fn(() => {
+      throw new InvalidRequestError('runId', 'is not linked to a session of the plan');
+    });
+    show(run, { plan: linkedTo(), onUnlink });
+    const sheet = openUnlink();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Unlink' }));
+    expect(within(sheet).getByRole('alert').textContent).toBe(
+      'This run is not linked to a session of the plan.',
+    );
+  });
+
+  // The page while the plan changes underneath, as with a sync
+  const changing = (plan: Plan) => {
+    const screenFor = (p: Plan) => (
+      <RunScreen
+        run={summarize(run)}
+        track={{ kind: 'loading' }}
+        zones={ZONES}
+        date={DATE}
+        onDelete={async () => undefined}
+        {...linking}
+        plan={p}
+      />
+    );
+    const { rerender } = render(screenFor(plan));
+    return (p: Plan) => rerender(screenFor(p));
+  };
+
+  it('closes the unlink sheet for good when the link goes away', () => {
+    const change = changing(linkedTo());
+    openUnlink();
+    change(benchmark);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    change(linkedTo());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes the unlink sheet when the run gets linked to another session', () => {
+    const other = weekRuns.find((s) => s.id !== CRUISE) as RunSession;
+    const change = changing(linkedTo());
+    openUnlink();
+    change(linkedTo({ sessionId: other.id, date: other.date }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes the link list for good when the run gets linked', () => {
+    const change = changing(benchmark);
+    offered();
+    change(linkedTo());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    change(benchmark);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 
@@ -553,15 +776,19 @@ describe('RunRoute', () => {
   const GONE = 'This run is no longer here.';
 
   // onDelete ends with finish
-  const open = (plan?: Plan) => {
+  const open = (plan?: Plan, shown: RunSummary = run) => {
     let finish: () => void = () => undefined;
     const props = {
+      ...linking,
       zones: ZONES,
       date: DATE,
       onDelete: () => new Promise<void>((resolve) => (finish = resolve)),
     };
-    const { rerender } = render(<RunRoute run={run} {...props} {...(plan && { plan })} />);
+    const { rerender, unmount } = render(
+      <RunRoute run={shown} {...props} {...(plan && { plan })} />,
+    );
     return {
+      unmount,
       confirmDelete: () => {
         fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
         fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -581,6 +808,21 @@ describe('RunRoute', () => {
     // The log no longer points at the run, but its effort stays as well
     expect(stat('Effort')).toBe('Effort 8 /10');
     expect(screen.queryByText(GONE)).toBeNull();
+  });
+
+  it('offers neither Link nor Unlink while the run is deleted', () => {
+    const { benchmark } = fixturePlans;
+    const first = benchmark.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+    for (const [plan, name] of [
+      [linkedPlan(), /^Unlink from/],
+      [benchmark, /^Link to/],
+    ] as const) {
+      const { confirmDelete, unmount } = open(plan, { ...run, date: first?.date ?? run.date });
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+      confirmDelete();
+      expect(screen.queryByRole('button', { name: /^(Unlink from|Link to)/ })).toBeNull();
+      unmount();
+    }
   });
 
   it('keeps the run shown when a second delete is confirmed after the run is gone', async () => {

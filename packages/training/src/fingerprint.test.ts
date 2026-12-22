@@ -1,3 +1,4 @@
+import type { Plan } from '@openrun/engine';
 import { emptyDocument } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { fingerprint, fnv1a64 } from './fingerprint.js';
@@ -66,6 +67,22 @@ describe('fingerprint', () => {
     };
     expect(fingerprint(other)).toBe(fingerprint(doc));
   });
+
+  it.each(['current', 'next', 'history'] as const)(
+    'ignores the engine version of the %s plan, and nothing else of it',
+    (place) => {
+      const plan = fixturePlans.benchmark;
+      const having = (changed: Partial<Plan>): TrainingDocument => {
+        const planAt = (p: typeof place) => (p === place ? { ...plan, ...changed } : plan);
+        const at = '2026-12-01T08:00:00.000Z';
+        const history = [{ id: 'e1', label: 'Goal', appliedAt: at, before: planAt('history') }];
+        const next = { plan: planAt('next'), lined: false, id: 'p2' };
+        return { ...doc, chain: { ...chain, current: { plan: planAt('current'), history }, next } };
+      };
+      expect(fingerprint(having({ engineVersion: '99.0.0' }))).toBe(fingerprint(having({})));
+      expect(fingerprint(having({ weeks: plan.weeks.slice(1) }))).not.toBe(fingerprint(having({})));
+    },
+  );
 
   it('changes when a session of the current plan moves a day', () => {
     const plan = fixturePlans.benchmark;

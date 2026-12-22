@@ -1,4 +1,6 @@
+import type { Plan } from '@openrun/engine';
 import type { TrainingDocument } from './document.js';
+import type { ChainState } from './plan.js';
 
 // JSON with every object's keys sorted and undefined fields left out, so equal values give equal text
 function canonical(v: unknown): string {
@@ -36,6 +38,20 @@ export function fnv1a64(s: string): string {
   return [h3, h2, h1, h0].map((h) => h.toString(16).padStart(4, '0')).join('');
 }
 
+// A phone and a server on different versions make the same training with another version in it
+const unversioned = (plan: Plan) => ({ ...plan, engineVersion: undefined });
+
+const hashed = ({ current, next, ...rest }: ChainState) => ({
+  ...rest,
+  current: {
+    ...current,
+    plan: unversioned(current.plan),
+    history: current.history.map((e) => ({ ...e, before: unversioned(e.before) })),
+  },
+  next: next && { ...next, plan: unversioned(next.plan) },
+});
+
 // The plan state only: runs, activities, settings and the fitness log can change in between
 // without a previewed plan change needing a re-check
-export const fingerprint = (doc: TrainingDocument): string => fnv1a64(canonical(doc.chain ?? null));
+export const fingerprint = (doc: TrainingDocument): string =>
+  fnv1a64(canonical(doc.chain ? hashed(doc.chain) : null));

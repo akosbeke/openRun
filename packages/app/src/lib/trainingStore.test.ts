@@ -293,6 +293,29 @@ describe('createTrainingStore', () => {
     ]);
   });
 
+  it('a change made while a track cannot be written leaves the plan unwritten', async () => {
+    const { storage, tracks, store } = started();
+    tracks.failing.add('w1');
+    const saving = store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+    store.dispatch(op({ op: 'dismissGoal', args: {} }));
+    expect((await saving).saved).toBe(false);
+    expect(storage.writes).toEqual([]);
+  });
+
+  it.each([RUN_SUMMARIES_KEY, IMPORT_KEY])(
+    'a change made while %s misses the disk leaves the plan unwritten',
+    async (key) => {
+      const { storage, store } = started(async (keys) => {
+        if (keys.includes(key)) throw new Error('Could not save');
+      });
+      const saving = store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+      store.dispatch(op({ op: 'dismissGoal', args: {} }));
+      await expect(saving).rejects.toThrow('Could not save');
+      expect(store.dispatch(setHr).saved).toBe(false);
+      expect(storage.writes).not.toContain(PLAN_KEY);
+    },
+  );
+
   it('a change made as a run save finishes writes the chain itself', async () => {
     const { storage, store } = started();
     let during: ReturnType<typeof store.dispatch> | undefined;
@@ -413,6 +436,63 @@ describe('createTrainingStore', () => {
     tracks.failing.clear();
     expect(store.dispatch(op({ op: 'dismissGoal', args: {} })).saved).toBe(true);
     await vi.waitFor(() => expect(tracks.files.has('r1')).toBe(false));
+  });
+
+  describe('unlinking a run that waited for its treadmill speeds', () => {
+    const { runs, sent } = importOfFirstRun();
+    const [found] = runs;
+    if (!found || sent === 'unreadable') throw new Error('expected a found run');
+    const waiting = (workoutId: string) => ({
+      planId: 'c1',
+      plannedId: `planned-${workoutId}`,
+      date: found.date,
+      workoutId,
+    });
+    const both = JSON.stringify({ fromWatch: [], treadmill: [waiting('w1'), waiting('w2')] });
+    const unlink = op({ op: 'unlinkRun', args: { runId: 'w1' } }, found.date);
+    const stored = (storage: Memory) =>
+      JSON.parse(storage.data.get(IMPORT_KEY) ?? 'null').treadmill;
+
+    it('drops it from the stored import state, before the plan', async () => {
+      const { storage, store } = started();
+      await store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+      storage.data.set(IMPORT_KEY, both);
+      storage.writes.length = 0;
+      expect(store.dispatch(unlink).saved).toBe(true);
+      expect(stored(storage)).toEqual([waiting('w2')]);
+      before(storage.writes, IMPORT_KEY, PLAN_KEY);
+    });
+
+    it('writes no import state for a run that did not wait', async () => {
+      const { storage, store } = started();
+      await store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+      storage.writes.length = 0;
+      store.dispatch(unlink);
+      expect(storage.writes).not.toContain(IMPORT_KEY);
+    });
+
+    it('is saved when it is unlinked while an import state reaches the disk', async () => {
+      let unlinkNow: (() => void) | undefined;
+      const { storage, store } = started(async (keys) => {
+        if (keys.includes(IMPORT_KEY)) unlinkNow?.();
+      });
+      await store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
+      unlinkNow = () => {
+        unlinkNow = undefined;
+        store.dispatch(unlink);
+      };
+      const args = {
+        ...importOfFirstRun(),
+        runs: [],
+        sent: {},
+        treadmill: [waiting('w1'), waiting('w2')],
+      };
+      const result = await store.dispatchRuns(runsOp({ op: 'importRuns', args }));
+      expect(result.saved).toBe(true);
+      expect(stored(storage)).toEqual([waiting('w2')]);
+      expect(store.unsavedImport()).toBeUndefined();
+      expect(JSON.parse(storage.data.get(PLAN_KEY) ?? '').plan).not.toHaveProperty('log');
+    });
   });
 
   it('writes a log seeded at launch when asked to save what is left', () => {

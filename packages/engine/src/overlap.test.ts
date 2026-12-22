@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countedRuns } from './overlap.js';
+import { countedRuns, withCopies } from './overlap.js';
 import type { RunSummary } from './types.js';
 
 type R = Pick<RunSummary, 'id' | 'start' | 'end' | 'hasTrack' | 'source' | 'distanceM'>;
@@ -74,5 +74,31 @@ describe('countedRuns', () => {
     const newer = run('n', '09:00', '09:30');
     const older = run('o', '07:00', '07:30');
     expect(countedRuns([newer, older])).toEqual([newer, older]);
+  });
+});
+
+describe('withCopies', () => {
+  const a = run('a', '07:00', '07:40');
+  const b = run('b', '07:10', '07:50');
+  const c = run('c', '07:25', '08:05');
+  const other = run('o', '09:00', '09:30');
+
+  it('adds the other copy of a run, whichever of them is counted', () => {
+    const apple = run('b', '07:00', '07:40', { source: APPLE });
+    expect(withCopies([a, apple, other], new Set(['a']))).toEqual(new Set(['a', 'b']));
+    expect(withCopies([a, apple, other], new Set(['b']))).toEqual(new Set(['a', 'b']));
+  });
+
+  it('adds every run of a chain of overlaps', () => {
+    expect(withCopies([a, b, c, other], new Set(['a']))).toEqual(new Set(['a', 'b', 'c']));
+  });
+
+  it('adds nothing to runs without a copy', () => {
+    expect(withCopies([a, other], new Set(['o']))).toEqual(new Set(['o']));
+    expect(withCopies([a, b], new Set())).toEqual(new Set());
+  });
+
+  it('keeps the id of a run that is not in the list', () => {
+    expect(withCopies([a, b], new Set(['gone']))).toEqual(new Set(['gone']));
   });
 });

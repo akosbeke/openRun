@@ -323,7 +323,7 @@
   margin-top: 0;
 }
 
-.activity .rows .row-value {
+.activity .panel .rows .row-value {
   font-size: calc(17 * var(--u));
   line-height: calc(22 * var(--u));
   font-weight: 600;

@@ -130,7 +130,7 @@ const isValid = (plan: Plan): boolean => {
 export function undoPlan(old: Plan, current: Plan, waiting: readonly string[] = []): Plan {
   const before = grownTo(lastDay(current), old);
   const altered = lastAlteredRun(before, current, waiting);
-  if (altered === undefined) return carryLogByPlan(before, current);
+  if (altered === undefined) return withConditions(carryLogByPlan(before, current));
   const tries: { day: IsoDate; monday: IsoDate }[] = [];
   const sunday = addDays(mondayOf(altered), 6);
   for (let day = altered; day <= sunday; day = addDays(day, 1)) {

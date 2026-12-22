@@ -445,6 +445,7 @@ export interface SessionLog {
   readonly repKph?: readonly number[]; // one per paced rep; required on a treadmill, optional outdoors
   readonly repUnit?: 'mi'; // the treadmill speeds were typed in mph
   readonly runId?: string; // the recorded run behind a done log
+  readonly runAttached?: true; // the run was added to a log made without it; only with runId
 }
 export interface PacedRep {
   readonly goal: StepGoal;
@@ -652,12 +653,25 @@ export interface FoundRun {
   readonly steps: readonly RecordedStep[];
   readonly effort?: number;
 }
+// A session as planned, before it moved to the day it was run
+export interface MovedFrom {
+  readonly sessionId: string;
+  readonly date: IsoDate;
+}
 export type RunImport =
   | {
       readonly kind: 'logged';
       readonly plan: Plan;
       readonly sessionId: string; // after any move
-      readonly movedFrom?: { readonly sessionId: string; readonly date: IsoDate }; // the session as planned
+      readonly movedFrom?: MovedFrom;
     }
   | { readonly kind: 'treadmill'; readonly sessionId: string; readonly date: IsoDate }
   | { readonly kind: 'skipped'; readonly reason: 'gone' | 'alreadyLogged' };
+export interface RunLink {
+  readonly plan: Plan;
+  readonly sessionId: string; // after any move
+  readonly movedFrom?: MovedFrom;
+}
+// What the runner types for a treadmill run with paced reps
+export type TreadmillEntry = Required<Pick<SessionLog, 'effort' | 'repKph'>> &
+  Pick<SessionLog, 'repUnit'>;

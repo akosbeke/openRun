@@ -85,12 +85,14 @@ export {
   plannedKph,
   pruneLog,
   readableLog,
+  runById,
   runByPlannedId,
   unlinkRun,
 } from './log.js';
 export { undoPlan } from './undo.js';
 export { watchSchedule, watchWorkout } from './watch.js';
 export { importRun } from './runimport.js';
+export { linkableRuns, linkableSessions, linkRun, needsSpeeds, unlinkLog } from './linkrun.js';
 export {
   averagePaceS,
   checkRunRecord,
@@ -153,7 +155,7 @@ export {
   PlanTooShortError,
 } from './errors.js';
 export type * from './types.js';
-export { countedRuns } from './overlap.js';
+export { countedRuns, withCopies } from './overlap.js';
 export { personalRecords, runBestEfforts } from './runrecords.js';
 export type { DistanceRecord, PersonalRecords, RecordRun, RunBestEffort } from './runrecords.js';
 export { periodVolume, shiftPeriod } from './runvolume.js';

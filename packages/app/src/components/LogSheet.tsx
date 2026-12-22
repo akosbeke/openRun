@@ -7,10 +7,18 @@ import {
   pacedReps,
   stepSpeed,
 } from '@openrun/engine';
-import type { DistanceUnit, Plan, RunSession, SessionLog, SkipReason } from '@openrun/engine';
+import type {
+  DistanceUnit,
+  IsoDate,
+  Plan,
+  RunSession,
+  SessionLog,
+  SkipReason,
+  TreadmillEntry,
+} from '@openrun/engine';
 import { formatDate, formatStepGoal, speedNumber, speedUnit } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
-import { invalidMessage } from '../lib/setup/errors';
+import { engineErrorMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -79,16 +87,17 @@ export const logStart = (
     runIds.includes(pending.workoutId) && { runId: pending.workoutId }),
 });
 
+// Both throw the engine's refusal. onLink: asks only for what linking a treadmill run needs;
+// runDate: the day of that run, which can differ from the session's
+type OnSave =
+  | { onLog: (entry: SessionLog) => void; onLink?: never; runDate?: never }
+  | { onLink: (treadmill: TreadmillEntry) => void; runDate: IsoDate; onLog?: never };
+
 export const LogSheet: FC<
-  LogStart & {
-    plan: Plan;
-    run: RunSession;
-    // Throws the engine's refusal of the entry
-    onLog: (entry: SessionLog) => void;
-    onClose: () => void;
-  }
-> = ({ plan, run, initialWhere, initialEffort, runId, onLog, onClose }) => {
+  LogStart & OnSave & { plan: Plan; run: RunSession; onClose: () => void }
+> = ({ plan, run, initialWhere, initialEffort, runId, onLog, onLink, runDate, onClose }) => {
   const unit = useUnit();
+  const day = runDate ?? run.date;
   const saved = logFor(plan, run.id);
   const linkedRunId = saved?.runId ?? runId;
   const reps = pacedReps(run, unit);
@@ -119,32 +128,42 @@ export const LogSheet: FC<
     setError(undefined);
   };
 
-  const save = () => {
+  const logEntry = (): SessionLog => {
     const base = { sessionId: run.id, date: run.date };
-    const entry: SessionLog =
-      status === 'skipped'
-        ? { ...base, status, ...(skipReason !== undefined && { skipReason }) }
-        : {
-            ...base,
-            status,
-            where,
-            ...(effort !== undefined && { effort }),
-            ...keptSpeeds,
-            ...(linkedRunId !== undefined && { runId: linkedRunId }),
-          };
+    return status === 'skipped'
+      ? { ...base, status, ...(skipReason !== undefined && { skipReason }) }
+      : {
+          ...base,
+          status,
+          where,
+          ...(effort !== undefined && { effort }),
+          ...keptSpeeds,
+          ...(linkedRunId !== undefined && { runId: linkedRunId }),
+          ...(saved?.runAttached && { runAttached: true }),
+        };
+  };
+
+  const treadmillEntry = (): TreadmillEntry => {
+    if (effort === undefined) {
+      throw new InvalidRequestError('entry.effort', 'is required for this run');
+    }
+    return { effort, ...speeds };
+  };
+
+  const save = () => {
     try {
-      onLog(entry);
+      if (onLink) onLink(treadmillEntry());
+      else onLog(logEntry());
       onClose();
     } catch (e) {
-      if (!(e instanceof InvalidRequestError)) throw e;
-      setError(FIELD_MESSAGES[e.field] ?? invalidMessage(e));
+      setError(engineErrorMessage(e, FIELD_MESSAGES));
     }
   };
 
   return (
     <SheetForm
-      title="Log run"
-      sub={`${formatDate(run.date, 'weekday')} ${formatDate(run.date, 'short')}`}
+      title={onLink ? run.name : 'Log run'}
+      sub={`${formatDate(day, 'weekday')} ${formatDate(day, 'short')}`}
       onClose={onClose}
       error={error}
       actions={
@@ -156,13 +175,15 @@ export const LogSheet: FC<
         </>
       }
     >
-      <Segmented
-        label="Outcome"
-        options={STATUSES}
-        value={status}
-        onChange={(s) => edit(() => setStatus(s))}
-      />
-      {status === 'done' && (
+      {!onLink && (
+        <Segmented
+          label="Outcome"
+          options={STATUSES}
+          value={status}
+          onChange={(s) => edit(() => setStatus(s))}
+        />
+      )}
+      {!onLink && status === 'done' && (
         <Segmented
           label="Where you ran"
           options={PLACES}

@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { logFor, logSession, pacedReps } from '@openrun/engine';
+import { PlanInvariantError, logFor, logSession, pacedReps } from '@openrun/engine';
 import type { DistanceUnit, Plan, RunSession, SessionLog } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
+import { ENGINE_BUG_MESSAGE } from '../lib/setup/errors';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { LogSheet } from './LogSheet';
@@ -413,6 +414,112 @@ describe('LogSheet', () => {
     save(dialog);
     const [plan] = onSave.mock.calls[0] ?? [];
     expect(plan && logFor(plan, CRUISE)).toMatchObject({ effort: 5, runId: 'w1' });
+  });
+
+  describe('with a run attached to a log made by hand', () => {
+    const openAttached = () => {
+      const onSave = vi.fn<(plan: Plan) => void>();
+      const attached = logSession(
+        benchmark,
+        {
+          sessionId: CRUISE,
+          date: '2026-11-26',
+          status: 'done',
+          where: 'outdoors',
+          runId: 'w1',
+          runAttached: true,
+        },
+        TODAY,
+      );
+      render(
+        <LogSheet
+          plan={attached}
+          run={run(CRUISE)}
+          initialWhere="outdoors"
+          onLog={(entry) => onSave(logSession(attached, entry, TODAY))}
+          onClose={vi.fn()}
+        />,
+      );
+      const dialog = screen.getByRole('dialog', { name: 'Log run' });
+      const savedLog = () => {
+        save(dialog);
+        const [plan] = onSave.mock.calls[0] ?? [];
+        return plan && logFor(plan, CRUISE);
+      };
+      return { dialog, savedLog };
+    };
+
+    it('re-saving keeps the run marked as attached', () => {
+      const { dialog, savedLog } = openAttached();
+      pickEffort(dialog, 5);
+      expect(savedLog()).toMatchObject({ effort: 5, runId: 'w1', runAttached: true });
+    });
+
+    it('changing it to skipped drops the run and its mark', () => {
+      const { dialog, savedLog } = openAttached();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Skipped' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Ill' }));
+      expect(savedLog()).toEqual({
+        sessionId: CRUISE,
+        date: '2026-11-26',
+        status: 'skipped',
+        skipReason: 'ill',
+      });
+    });
+  });
+
+  describe('when linking a run', () => {
+    const openLinking = (initialEffort?: number) => {
+      const onLink = vi.fn();
+      const onClose = vi.fn();
+      render(
+        <LogSheet
+          plan={benchmark}
+          run={run(CRUISE)}
+          initialWhere="treadmill"
+          {...(initialEffort !== undefined && { initialEffort })}
+          onLink={onLink}
+          runDate="2026-11-24"
+          onClose={onClose}
+        />,
+      );
+      return { onLink, onClose, dialog: screen.getByRole('dialog', { name: run(CRUISE).name }) };
+    };
+
+    it('asks only for the speeds and the effort, and gives both', () => {
+      const { dialog, onLink, onClose } = openLinking(7);
+      expect(within(dialog).queryByRole('group', { name: 'Outcome' })).toBeNull();
+      expect(within(dialog).queryByRole('group', { name: 'Where you ran' })).toBeNull();
+      const [first] = rows(dialog);
+      if (!first) throw new Error('expected a rep row');
+      fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
+      save(dialog);
+      expect(onLink).toHaveBeenCalledExactlyOnceWith({ effort: 7, repKph: [11.5, 11.4, 11.4] });
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('says the link cannot be made when the plan would break', () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { dialog, onLink, onClose } = openLinking(7);
+      onLink.mockImplementation(() => {
+        throw new PlanInvariantError('week numbering', 1, 'broken');
+      });
+      save(dialog);
+      expect(within(dialog).getByRole('alert').textContent).toBe(ENGINE_BUG_MESSAGE);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledOnce();
+      error.mockRestore();
+    });
+
+    it('asks for the effort when the run has none', () => {
+      const { dialog, onLink, onClose } = openLinking();
+      save(dialog);
+      expect(within(dialog).getByRole('alert').textContent).toBe(
+        'Effort is required for this run.',
+      );
+      expect(onLink).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    });
   });
 
   it('a skipped log carries no run id', () => {

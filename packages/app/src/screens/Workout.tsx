@@ -15,9 +15,18 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import { logFor, shortenLimits, strengthChecklist } from '@openrun/engine';
+import {
+  isAppleSource,
+  linkableRuns,
+  logFor,
+  runBestEfforts,
+  shortenLimits,
+  strengthChecklist,
+} from '@openrun/engine';
 import { BackLink } from '../components/BackLink';
 import { HeatSheet } from '../components/HeatSheet';
+import { LinkSheet } from '../components/LinkSheet';
+import type { RunLinkRequest } from '../components/LinkSheet';
 import { LogSheet, logStart } from '../components/LogSheet';
 import { MoveSheet, moveDays } from '../components/MoveSheet';
 import { RaceResultSheet } from '../components/RaceResultSheet';
@@ -46,6 +55,7 @@ import {
   formatDistance,
   formatLog,
   formatRaceTime,
+  formatRunDistance,
 } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
@@ -97,6 +107,15 @@ type Indoor = {
   setTreadmill: (sessionId: string, on: boolean) => void;
   pendingTreadmill: PendingTreadmill[];
   runs: readonly RunSummary[];
+};
+
+// counted: runs without their copies; takenRunIds: the runs linked in any plan or waiting for their
+// treadmill speeds, with their copies. onLink returns the session's id after the link, as a move to
+// the day of the run changes it, and throws the engine's refusal
+type Link = {
+  counted: readonly RunSummary[];
+  takenRunIds: ReadonlySet<string>;
+  onLink: (link: RunLinkRequest) => string;
 };
 
 // The stored activities, which make a planned one done
@@ -211,6 +230,20 @@ function Page({
 
 const TIME_TRIAL_M = 5000;
 
+// In whole seconds, as a typed time is. An indoor distance is the watch's estimate, so no result
+// comes from it
+function timeTrialTime(run: RunSummary | undefined): number | undefined {
+  if (run?.location !== 'outdoor') return undefined;
+  const best = runBestEfforts(run, []).find((e) => e.distanceM === TIME_TRIAL_M);
+  return best && Math.round(best.timeS);
+}
+
+const LINK = 'Link a run';
+
+// Apple's own app is left out, as in the runs list
+const runDetails = ({ movingS, source }: RunSummary): string =>
+  `${formatRaceTime(movingS)}${isAppleSource(source.bundleId) ? '' : ` · ${source.app}`}`;
+
 // The distances Update race time offers
 const RESULT_DISTANCES_M = MAIN.map((o) => o.distanceM);
 
@@ -225,18 +258,26 @@ function RunPage({
   setTreadmill,
   pendingTreadmill,
   runs,
+  counted,
+  takenRunIds,
+  onLink,
   watch,
   onTurnOn,
   ...page
-}: PageProps & Indoor & Watch & { run: RunSession; onLog: OnLog }) {
-  const { plan, date, today, propose, readOnly } = page;
-  const [open, setOpen] = useState<'log' | 'result'>();
+}: PageProps & Indoor & Link & Watch & { run: RunSession; onLog: OnLog }) {
+  const unit = useUnit();
+  const { plan, date, today, propose, readOnly, go } = page;
+  const [open, setOpen] = useState<'log' | 'link' | 'result'>();
   const mode: Mode = indoor.includes(run.id) ? 'treadmill' : 'outdoor';
   const pendingIds = pendingTreadmill.map((t) => t.sessionId);
   const pending = pendingTreadmill.find((t) => t.sessionId === run.id);
   const log = logFor(plan, run.id);
   const record = runs.find((r) => r.id === log?.runId);
   const hero = useSessionHero(run, { plan, today, pendingIds }, record, mode);
+  // An open session can be linked before its day, to a run made earlier in the week
+  const started = today >= run.date;
+  const linkable = readOnly || pending ? [] : linkableRuns(plan, run, counted, takenRunIds);
+  const trialTimeS = timeTrialTime(record);
   return (
     <Page {...page} session={run} hero={hero}>
       {!readOnly && (
@@ -256,27 +297,31 @@ function RunPage({
         </Panel>
       )}
       <Why session={run} hero={hero} />
-      {today >= run.date && (log || !readOnly) && (
+      {(log || (started && !readOnly) || linkable.length > 0) && (
         <Panel>
-          {log ? (
+          {log && (
             <Row
               icon={log.status === 'done' ? 'check' : 'activity'}
               title={formatLog(log)}
               end={
-                !readOnly && (
+                !readOnly &&
+                // The engine takes no log before its day, only a link does
+                started && (
                   <Button kind="quiet" onClick={() => setOpen('log')}>
                     Edit
                   </Button>
                 )
               }
             />
-          ) : (
+          )}
+          {!log && !readOnly && started && (
             <Row
               icon={pending ? 'sliders' : 'activity'}
               title={pending ? 'Add your treadmill speeds' : 'Log run'}
               onClick={() => setOpen('log')}
             />
           )}
+          {linkable.length > 0 && <Row icon="plus" title={LINK} onClick={() => setOpen('link')} />}
           {record && (
             <Row
               icon="activity"
@@ -284,7 +329,7 @@ function RunPage({
               href={toHash({ name: 'run', id: record.id }, date)}
             />
           )}
-          {!readOnly && run.templateId === 'time-trial-5k' && (
+          {!readOnly && started && run.templateId === 'time-trial-5k' && (
             <Row icon="flag" title="Add your result" onClick={() => setOpen('result')} />
           )}
         </Panel>
@@ -302,11 +347,33 @@ function RunPage({
           onClose={() => setOpen(undefined)}
         />
       )}
+      {open === 'link' && (
+        <LinkSheet
+          title={LINK}
+          plan={plan}
+          rows={linkable.map((r) => ({
+            session: run,
+            run: r,
+            title: `${formatDate(r.date, 'weekday')} ${formatDate(r.date, 'short')}`,
+            sub: runDetails(r),
+            value: formatRunDistance(r.distanceM, unit),
+          }))}
+          onLink={(link) => {
+            const id = onLink(link);
+            if (id !== run.id) go({ name: 'workout', id }, date, { replace: true });
+          }}
+          onClose={() => setOpen(undefined)}
+        />
+      )}
       {open === 'result' && (
         <RaceTimeSheet
           today={today}
           propose={propose}
-          initial={{ distanceM: TIME_TRIAL_M, date: run.date }}
+          initial={{
+            distanceM: TIME_TRIAL_M,
+            date: run.date,
+            ...(trialTimeS !== undefined && { timeS: trialTimeS }),
+          }}
           source="timeTrial"
           onClose={() => setOpen(undefined)}
         />
@@ -443,7 +510,7 @@ function ActivityPage({
 }
 
 export const Workout: FC<
-  PageProps & Indoor & Activities & Watch & OnRaceResult & { id: string; onLog: OnLog }
+  PageProps & Indoor & Link & Activities & Watch & OnRaceResult & { id: string; onLog: OnLog }
 > = ({
   id,
   onRaceResult,
@@ -453,6 +520,9 @@ export const Workout: FC<
   setTreadmill,
   pendingTreadmill,
   runs,
+  counted,
+  takenRunIds,
+  onLink,
   activities,
   watch,
   onTurnOn,
@@ -471,6 +541,9 @@ export const Workout: FC<
           setTreadmill={setTreadmill}
           pendingTreadmill={pendingTreadmill}
           runs={runs}
+          counted={counted}
+          takenRunIds={takenRunIds}
+          onLink={onLink}
           watch={watch}
           onTurnOn={onTurnOn}
         />

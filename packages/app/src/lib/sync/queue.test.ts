@@ -307,5 +307,8 @@ describe('queue rules', () => {
     expect(operationLabel(goalTime('e1', 3000))).toBe('Goal 3000');
     expect(operationLabel(runs)).toBe('Logged run');
     expect(operationLabel(make({ op: 'advance', args: {} }))).toBe('Next plan started');
+    const link = { runId: 'r1', sessionId: 's1', moveEntryId: 'm1' };
+    expect(operationLabel(make({ op: 'linkRun', args: link }))).toBe('Linked run');
+    expect(operationLabel(make({ op: 'unlinkRun', args: { runId: 'r1' } }))).toBe('Unlinked run');
   });
 });

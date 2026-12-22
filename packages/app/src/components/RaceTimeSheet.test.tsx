@@ -17,7 +17,7 @@ const TODAY = '2026-12-11';
 
 const show = (
   today = TODAY,
-  initial?: { distanceM: number; date: string },
+  initial?: { distanceM: number; date: string; timeS?: number },
   source?: 'timeTrial' | 'tuneUp',
 ) => {
   const { propose, proposed } = proposing(fixturePlans.benchmark, today);
@@ -70,6 +70,26 @@ describe('RaceTimeSheet', () => {
     type('Time', '23:40');
     press('Preview change');
     const [proposal] = propose.mock.calls[0] as [Proposal, string];
+    expect(
+      proposal.proposed.request.kind === 'race' &&
+        proposal.proposed.request.fitness.results[0]?.source,
+    ).toBe('timeTrial');
+  });
+
+  it('starts ready to preview with a time, which can still be changed', () => {
+    const { propose } = show(
+      TODAY,
+      { distanceM: 5000, date: '2026-12-06', timeS: 1420 },
+      'timeTrial',
+    );
+    expect((screen.getByLabelText('Time') as HTMLInputElement).value).toBe('23:40');
+    expect(submit().disabled).toBe(false);
+    type('Time', '');
+    expect(submit().disabled).toBe(true);
+    type('Time', '23:30');
+    press('Preview change');
+    const [proposal, label] = propose.mock.calls[0] as [Proposal, string];
+    expect(label).toBe('Update race time: 5 km in 23:30');
     expect(
       proposal.proposed.request.kind === 'race' &&
         proposal.proposed.request.fitness.results[0]?.source,

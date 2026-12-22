@@ -418,7 +418,7 @@ describe('an operation', () => {
   it('asks to update the server when its engine is newer', async () => {
     for (const operation of [
       { ...setHr(190), engineVersion: '99.0.0' },
-      { ...setHr(190), op: 'aKindFromTheFuture', engineVersion: '0.2.0' },
+      { ...setHr(190), op: 'aKindFromTheFuture', engineVersion: '99.0.0' },
     ]) {
       const res = await send(ada, { base: 0, operation });
       expect(res).toEqual({

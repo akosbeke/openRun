@@ -29,6 +29,7 @@ const ENTRY_FIELDS = [
   'repKph',
   'repUnit',
   'runId',
+  'runAttached',
 ];
 const SKIP_REASONS: readonly SkipReason[] = ['ill', 'injured', 'noTime', 'tiredOrSore', 'other'];
 
@@ -169,6 +170,8 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
       fail(`${path}.runId`, `must be a string of 1 to ${MAX_RUN_ID_LENGTH} characters`);
     runId = e.runId;
   }
+  if (e.runAttached !== undefined && (e.runAttached !== true || runId === undefined))
+    fail(`${path}.runAttached`, 'must be true, and only with a recorded run');
   if (
     status === 'done' &&
     e.repKph !== undefined &&
@@ -205,6 +208,7 @@ function validEntry(plan: Plan, v: unknown, path: string): SessionLog {
     ...(reps !== undefined && { repKph: reps }),
     ...(repUnit !== undefined && { repUnit }),
     ...(runId !== undefined && { runId }),
+    ...(e.runAttached === true && { runAttached: true }),
   };
 }
 
@@ -259,7 +263,9 @@ export function unlinkRun(plan: Plan, runId: string): Plan {
   if (!plan.log?.some((l) => l.runId === runId)) return plan;
   const log = plan.log.map((l) =>
     l.runId === runId
-      ? (Object.fromEntries(Object.entries(l).filter(([k]) => k !== 'runId')) as SessionLog)
+      ? (Object.fromEntries(
+          Object.entries(l).filter(([k]) => k !== 'runId' && k !== 'runAttached'),
+        ) as SessionLog)
       : l,
   );
   return { ...plan, log };

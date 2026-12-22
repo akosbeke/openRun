@@ -45,6 +45,8 @@ const LABELS: Record<Exclude<Operation['op'], PlanChange['op']>, string> = {
   setHr: 'Heart rate setting',
   recordRuns: 'Logged run',
   deleteRuns: 'Deleted runs',
+  linkRun: 'Linked run',
+  unlinkRun: 'Unlinked run',
   recordActivities: 'Logged activity',
   deleteActivities: 'Deleted activities',
   importRuns: 'Imported runs',

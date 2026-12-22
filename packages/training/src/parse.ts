@@ -20,6 +20,7 @@ import type {
   SkipReason,
   StepGoal,
   Style,
+  TreadmillEntry,
   WatchStep,
   WatchWorkout,
   Weekday,
@@ -197,6 +198,22 @@ function suggestion(v: unknown, path: string): ActivitySuggestion {
   };
 }
 
+const repUnit = (v: unknown, path: string) => oneOf(v, path, ['mi'] as const);
+
+function attached(v: unknown, path: string): true {
+  if (v !== true) fail(path, 'is not true');
+  return v;
+}
+
+function treadmillEntry(v: unknown, path: string): TreadmillEntry {
+  const o = object(v, path);
+  return {
+    effort: num(o.effort, `${path}.effort`),
+    repKph: list(o.repKph, `${path}.repKph`, num),
+    ...opt(o, 'repUnit', path, repUnit),
+  };
+}
+
 function sessionLog(v: unknown, path: string): SessionLog {
   const o = object(v, path);
   return {
@@ -207,8 +224,9 @@ function sessionLog(v: unknown, path: string): SessionLog {
     ...opt(o, 'where', path, (x, p) => oneOf(x, p, ['treadmill', 'outdoors'] as const)),
     ...opt(o, 'effort', path, num),
     ...opt(o, 'repKph', path, (x, p) => list(x, p, num)),
-    ...opt(o, 'repUnit', path, (x, p) => oneOf(x, p, ['mi'] as const)),
+    ...opt(o, 'repUnit', path, repUnit),
     ...opt(o, 'runId', path, id),
+    ...opt(o, 'runAttached', path, attached),
   };
 }
 
@@ -476,6 +494,13 @@ const ARGS: { [K in Operation['op']]: (a: Obj, today: IsoDate) => ArgsOf<K> } = 
     records: list(a.records, 'args.records', (x, p) => engine(() => checkRunRecord(x), 'run', p)),
   }),
   deleteRuns: (a) => ({ ids: list(a.ids, 'args.ids', id) }),
+  linkRun: (a) => ({
+    runId: id(a.runId, 'args.runId'),
+    sessionId: id(a.sessionId, 'args.sessionId'),
+    moveEntryId: id(a.moveEntryId, 'args.moveEntryId'),
+    ...opt(a, 'treadmill', 'args', treadmillEntry),
+  }),
+  unlinkRun: (a) => ({ runId: id(a.runId, 'args.runId') }),
   recordActivities: (a) => ({
     records: list(a.records, 'args.records', (x, p) =>
       engine(() => checkActivityRecord(x), 'activity', p),

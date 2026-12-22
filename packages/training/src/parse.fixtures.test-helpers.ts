@@ -189,6 +189,32 @@ const withRuns = applyOperation(
   make({ op: 'recordRuns', args: { records: [record] } }),
 ).doc;
 
+const indoorRun: RunRecord = {
+  ...record,
+  id: 'r2',
+  start: `${paced.date}T07:00:00.000Z`,
+  end: `${paced.date}T07:30:00.000Z`,
+  date: paced.date,
+  location: 'indoor',
+};
+const withIndoorRun = applyOperation(
+  doc,
+  make({ op: 'recordRuns', args: { records: [indoorRun] } }),
+).doc;
+const linkRun = make({
+  op: 'linkRun',
+  args: {
+    runId: 'r2',
+    sessionId: paced.id,
+    moveEntryId: 'm1',
+    treadmill: {
+      effort: 5,
+      repKph: pacedReps(paced, 'mi').map((r) => r.plannedKph),
+      repUnit: 'mi',
+    },
+  },
+});
+
 // One valid operation per kind, and a document it applies to
 export const parseFixtures: readonly { op: Operation; doc: TrainingDocument }[] = [
   { op: make({ op: 'moveSession', args: { sessionId: run.id, toDate }, entry }), doc },
@@ -303,5 +329,10 @@ export const parseFixtures: readonly { op: Operation; doc: TrainingDocument }[] 
   { op: make({ op: 'deleteRuns', args: { ids: ['r1'] } }), doc: withRuns },
   { op: make({ op: 'recordActivities', args: { records: [hike] } }), doc },
   { op: make({ op: 'deleteActivities', args: { ids: ['a1'] } }), doc: withRecords },
+  { op: linkRun, doc: withIndoorRun },
+  {
+    op: make({ op: 'unlinkRun', args: { runId: 'r2' } }),
+    doc: applyOperation(withIndoorRun, linkRun).doc,
+  },
   { op: make({ op: 'importRuns', args: importInput }), doc: withFirstLogged },
 ];

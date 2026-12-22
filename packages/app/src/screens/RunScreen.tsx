@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import {
   averagePaceS,
   hrSummary,
+  linkableSessions,
   repResults,
   runBestEfforts,
   timeInZones,
@@ -16,11 +17,15 @@ import type {
   RepResult,
   ResolvedZones,
   RunPlanned,
+  RunSession,
   RunSummary,
+  SessionLog,
   TrackPoint,
 } from '@openrun/engine';
 import { BackToActivity } from '../components/BackToActivity';
 import { HrChart } from '../components/HrChart';
+import { LinkSheet } from '../components/LinkSheet';
+import type { OnLink } from '../components/LinkSheet';
 import { SheetForm } from '../components/SheetForm';
 import { SplitsTable } from '../components/SplitsTable';
 import { WorkoutShape } from '../components/WorkoutShape';
@@ -31,6 +36,7 @@ import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
+import { findSession } from '../lib/dates';
 import {
   formatClimb,
   formatDate,
@@ -39,8 +45,11 @@ import {
   formatRaceTime,
   formatRunDistance,
 } from '../lib/format';
+import type { PendingTreadmill } from '../lib/import/importState';
 import { recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
+import { sessionSize } from '../lib/session';
+import { engineErrorMessage } from '../lib/setup/errors';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
 import type { TrackState } from '../lib/useRunTrack';
@@ -156,8 +165,146 @@ function BestEfforts({
   );
 }
 
+// pendingTreadmill: the treadmill runs that wait for their speeds; takenRunIds: the runs linked in
+// any plan or waiting for their speeds, with their copies
+type LinkProps = {
+  pendingTreadmill: readonly PendingTreadmill[];
+  takenRunIds: ReadonlySet<string>;
+  onLink: OnLink;
+  onUnlink: (runId: string) => void;
+};
+
 const linkedLog = (run: RunSummary, plan: Plan | undefined) =>
   plan?.log?.find((l) => l.status === 'done' && l.runId === run.id);
+
+function linkedName(plan: Plan, log: SessionLog): string {
+  const session = findSession(plan, log.sessionId);
+  if (session?.kind !== 'run') throw new Error(`No run ${log.sessionId} for its log`);
+  return session.name;
+}
+
+const LINK = 'Link to a planned run';
+
+function UnlinkRun({
+  name,
+  attached,
+  onUnlink,
+}: {
+  name: string;
+  // The log was made by hand, so it stays
+  attached: boolean;
+  // Throws the engine's refusal
+  onUnlink: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string>();
+  const close = () => {
+    setOpen(false);
+    setError(undefined);
+  };
+  const confirm = () => {
+    try {
+      onUnlink();
+      close();
+    } catch (e) {
+      setError(engineErrorMessage(e));
+    }
+  };
+  return (
+    <>
+      <Panel>
+        <Row title={`Unlink from ${name}`} onClick={() => setOpen(true)} />
+      </Panel>
+      {open && (
+        <SheetForm
+          title="Unlink this run?"
+          onClose={close}
+          error={error}
+          actions={
+            <>
+              <Button onClick={confirm}>Unlink</Button>
+              <Button kind="quiet" onClick={close}>
+                Cancel
+              </Button>
+            </>
+          }
+        >
+          <p className="body">
+            {attached
+              ? `${name} stays done, with the log you made.`
+              : `${name} will be open again.`}{' '}
+            The run stays in Activity.
+          </p>
+        </SheetForm>
+      )}
+    </>
+  );
+}
+
+function LinkRun({
+  run,
+  plan,
+  sessions,
+  onLink,
+}: {
+  run: RunSummary;
+  plan: Plan;
+  sessions: readonly RunSession[];
+  onLink: OnLink;
+}) {
+  const unit = useUnit();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Panel>
+        <Row title={LINK} onClick={() => setOpen(true)} />
+      </Panel>
+      {open && (
+        <LinkSheet
+          title={LINK}
+          plan={plan}
+          rows={sessions.map((session) => ({
+            session,
+            run,
+            title: session.name,
+            sub: `${formatDate(session.date, 'weekday')} ${formatDate(session.date, 'short')}`,
+            value: sessionSize(session, unit),
+          }))}
+          onLink={onLink}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+// Links the run to a planned one, or unlinks it; nothing without one to link to. Each part holds its
+// own sheet, which goes with it when the plan changes underneath
+function PlannedLink({
+  run,
+  plan,
+  linked,
+  pendingTreadmill,
+  takenRunIds,
+  onLink,
+  onUnlink,
+}: LinkProps & { run: RunSummary; plan: Plan; linked: SessionLog | undefined }) {
+  if (linked) {
+    return (
+      <UnlinkRun
+        key={linked.sessionId}
+        name={linkedName(plan, linked)}
+        attached={linked.runAttached === true}
+        onUnlink={() => onUnlink(run.id)}
+      />
+    );
+  }
+  if (takenRunIds.has(run.id)) return null;
+  const waiting = pendingTreadmill.map((t) => t.sessionId);
+  const sessions = linkableSessions(plan, run.date, waiting);
+  if (sessions.length === 0) return null;
+  return <LinkRun run={run} plan={plan} sessions={sessions} onLink={onLink} />;
+}
 
 // linked: a done log points at the run, and stays done once the run is gone
 function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Promise<void> }) {
@@ -200,8 +347,10 @@ export function RunScreen({
   date,
   plan,
   records,
+  deleting = false,
   onDelete,
-}: {
+  ...link
+}: LinkProps & {
   run: RunSummary;
   track: TrackState;
   zones: ResolvedZones | undefined;
@@ -209,6 +358,7 @@ export function RunScreen({
   plan?: Plan;
   // Left out while Records is still pending, so no run is called a record too soon
   records?: PersonalRecords<RunSummary>;
+  deleting?: boolean;
   // Leaves the page; a change storage refuses is shown by the app-wide notice
   onDelete: () => Promise<void>;
 }) {
@@ -257,7 +407,7 @@ export function RunScreen({
           </div>
         )}
       </Panel>
-      {planned && planned.reps.length > 0 && <Reps planned={planned} />}
+      {planned?.reps.some((r) => r.kph !== undefined) && <Reps planned={planned} />}
       {track.kind === 'unreadable' && (
         <Panel>
           <p className="activity-text">{TRACK_UNREADABLE}</p>
@@ -283,12 +433,13 @@ export function RunScreen({
       <Panel>
         <Row title="Source" value={run.source.app} />
       </Panel>
+      {plan && !deleting && <PlannedLink {...link} run={run} plan={plan} linked={linked} />}
       <DeleteRun linked={linked !== undefined} onDelete={onDelete} />
     </div>
   );
 }
 
-type RunRouteProps = Omit<ComponentProps<typeof RunScreen>, 'run' | 'track'> & {
+type RunRouteProps = Omit<ComponentProps<typeof RunScreen>, 'run' | 'track' | 'deleting'> & {
   run: RunSummary | undefined;
 };
 
@@ -312,5 +463,13 @@ export function RunRoute(props: RunRouteProps) {
       </div>
     );
   }
-  return <RunScreen {...rest} run={run} track={track} onDelete={onDelete} />;
+  return (
+    <RunScreen
+      {...rest}
+      run={run}
+      track={track}
+      deleting={deleting !== undefined}
+      onDelete={onDelete}
+    />
+  );
 }

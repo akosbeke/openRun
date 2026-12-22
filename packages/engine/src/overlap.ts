@@ -1,6 +1,7 @@
 import { isAppleSource } from './activity.js';
 import type { RunSummary } from './types.js';
 
+type TimedRun = Pick<RunSummary, 'id' | 'start' | 'end'>;
 type CountableRun = Pick<RunSummary, 'id' | 'start' | 'end' | 'hasTrack' | 'source' | 'distanceM'>;
 
 interface Span {
@@ -24,8 +25,9 @@ function compareCopies(a: CountableRun, b: CountableRun): number {
   );
 }
 
-// One run per group of overlapping copies (the same run written by two apps), in the input order.
-export function countedRuns<T extends CountableRun>(runs: readonly T[]): T[] {
+// Groups overlapping copies (the same run written by two apps): root gives the same node for every
+// copy of a run. The nodes keep the input order.
+function groupCopies<T extends TimedRun>(runs: readonly T[]) {
   const nodes = runs.map((run) => ({
     run,
     start: Date.parse(run.start),
@@ -49,7 +51,23 @@ export function countedRuns<T extends CountableRun>(runs: readonly T[]): T[] {
     }
     open.push(node);
   }
+  return { nodes, root };
+}
 
+// The ids and those of every copy of their runs
+export function withCopies(
+  runs: readonly TimedRun[],
+  ids: ReadonlySet<string>,
+): ReadonlySet<string> {
+  const { nodes, root } = groupCopies(runs);
+  const groups = new Set(nodes.filter((n) => ids.has(n.run.id)).map(root));
+  return new Set([...ids, ...nodes.filter((n) => groups.has(root(n))).map((n) => n.run.id)]);
+}
+
+// One run per group of copies, in the input order.
+export function countedRuns<T extends CountableRun>(runs: readonly T[]): T[] {
+  const { nodes, root } = groupCopies(runs);
+  type Node = (typeof nodes)[number];
   const best = new Map<Node, Node>();
   for (const node of nodes) {
     const group = root(node);

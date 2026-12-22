@@ -18,6 +18,7 @@ import {
   distanceMetres,
   personalRecords,
   resolveZones,
+  withCopies,
 } from '@openrun/engine';
 import type {
   DistanceUnit,
@@ -33,6 +34,7 @@ import { BackLink } from './components/BackLink';
 import { ChangePreview } from './components/ChangePreview';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
+import type { RunLinkRequest } from './components/LinkSheet';
 import { RecheckPreview } from './components/RecheckCard';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { AppNotices } from './components/AppNotices';
@@ -42,7 +44,13 @@ import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { Icon } from './components/ui/Icon';
 import { Notice } from './components/ui/Notice';
 import { loadArchive, loadArchived } from './lib/archiveStore';
-import { LinedStartError, followerStart, makeOperation, proposalOf } from '@openrun/training';
+import {
+  LinedStartError,
+  followerStart,
+  linkedRunIds,
+  makeOperation,
+  proposalOf,
+} from '@openrun/training';
 import type {
   ArchivedPlan,
   ChainState,
@@ -331,6 +339,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const {
     treadmill,
     pendingTreadmill,
+    forgetTreadmill,
     importFailedAt,
     importFailedActivitiesOnly,
     active: importing,
@@ -349,6 +358,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A treadmill run waiting for its speeds is done, so it is not sent to the watch again
   const pendingIds = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);
   waitingRef.current = pendingIds;
+  // The runs that can't be linked: those linked or waiting for their treadmill speeds, and every copy
+  const takenRunIds = useMemo(() => {
+    const linked = linkedRunIds({
+      ...(loadedPlan && { chain: loadedPlan }),
+      pastPlans: doc.pastPlans,
+    });
+    const waiting = pendingTreadmill.flatMap((t) => t.workoutId ?? []);
+    return withCopies(runs, new Set([...linked, ...waiting]));
+  }, [loadedPlan, doc.pastPlans, pendingTreadmill, runs]);
 
   // An operation made now; a change's entry id is made at the same instant
   const operation = <B extends OperationBody>(body: B, now = new Date()) =>
@@ -705,6 +723,19 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (outcome.kind === 'log') for (const warning of outcome.warnings) console.warn(warning);
   };
 
+  // Returns the session's id after the link, as a move to the day of the run changes it
+  const linkRun = (link: RunLinkRequest): string => {
+    const now = new Date();
+    dispatch({ op: 'linkRun', args: { ...link, moveEntryId: newId(now) } }, now);
+    const linked = currentChain().current.plan.log?.find((l) => l.runId === link.runId);
+    if (!linked) throw new Error(`No log for the linked run ${link.runId}`);
+    return linked.sessionId;
+  };
+  const unlinkRun = (runId: string) => {
+    dispatch({ op: 'unlinkRun', args: { runId } });
+    forgetTreadmill(runId);
+  };
+
   // The follower (id 'next') or a past plan, for the read-only views; a string says why it is
   // not shown
   const viewed = (
@@ -896,6 +927,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             setTreadmill={refuse}
             pendingTreadmill={[]}
             runs={runs}
+            counted={counted}
+            takenRunIds={takenRunIds}
+            onLink={refuse}
             activities={activities}
             notices={warnings}
             watch={watch}
@@ -943,6 +977,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             {...(plan && { plan })}
             {...(!recordsPending && { records })}
             onDelete={() => deleteRun(route.id)}
+            pendingTreadmill={pendingTreadmill}
+            takenRunIds={takenRunIds}
+            onLink={linkRun}
+            onUnlink={unlinkRun}
           />
         )}
         {route.name === 'zones' && (
@@ -1023,6 +1061,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             setTreadmill={setTreadmill}
             pendingTreadmill={pendingTreadmill}
             runs={runs}
+            counted={counted}
+            takenRunIds={takenRunIds}
+            onLink={linkRun}
             activities={activities}
             notices={warnings}
             watch={watch}

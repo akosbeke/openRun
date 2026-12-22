@@ -117,6 +117,14 @@ describe('checkDocument', () => {
     expect(checkDocument(parsed)).toEqual(doc);
   });
 
+  it('passes a document whose plans an older engine made', () => {
+    const text = JSON.stringify(doc).replace(/"engineVersion":"[^"]*"/g, '"engineVersion":"0.1.0"');
+    const old = JSON.parse(text) as Json;
+    expect(old.chain.current.plan.engineVersion).toBe('0.1.0');
+    expect(old.pastPlans[0].plan.engineVersion).toBe('0.1.0');
+    expect(checkDocument(old)).toEqual(old);
+  });
+
   it('passes the empty document', () => {
     expect(checkDocument(emptyDocument)).toEqual(emptyDocument);
   });

@@ -6,9 +6,12 @@ import {
   dismissPaceSuggestion,
   dismissSkipSuggestion,
   generatePlan,
+  linkRun,
   logFor,
   logSession,
   summarize,
+  unlinkLog,
+  withCopies,
   withRepKph,
 } from '@openrun/engine';
 import type {
@@ -33,13 +36,14 @@ import {
   withNext,
 } from './chain.js';
 import type { ArchivedPlan } from './archive.js';
+import { linkedRunIds } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
 import { chainOf, proposalOf } from './operation.js';
 import type { Operation } from './operation.js';
 import { applyProposal, newChainState, recordChange, undoTo, updatePlan } from './plan.js';
 import type { ChainState } from './plan.js';
-import { applyDeletions, importRuns, runAt } from './runImport.js';
+import { applyDeletions, importRuns, runAt, snapshot } from './runImport.js';
 import type { ImportOutcome } from './runImport.js';
 
 export type Outcome =
@@ -200,26 +204,40 @@ function checkNewEntry(doc: TrainingDocument, chain: ChainState, id: string, fie
   }
 }
 
-// A move in the current plan gets an undo entry; a follower the import changed is kept as it left it
+// Writes a plan with runs logged in it. A session moved to the day it was run gets an undo entry;
+// movedId is its id after the move
+function withRunsLogged(
+  doc: TrainingDocument,
+  op: Extract<Operation, { op: 'importRuns' | 'linkRun' }>,
+  plan: Plan,
+  movedId: string | undefined,
+): { after: ChainState; cause?: FitnessCause } {
+  const chain = chainOf(doc);
+  const unit = unitOf(doc);
+  if (movedId === undefined) {
+    return { after: withCurrent(chain, updatePlan(chain.current, plan), unit) };
+  }
+  const label = `Moved ${runAt(plan, movedId).name} to the day you ran it`;
+  const entry = { id: op.args.moveEntryId, label };
+  checkNewEntry(doc, chain, entry.id, 'moveEntryId');
+  return {
+    after: withCurrent(chain, recordChange(chain.current, plan, entry, op.at), unit),
+    cause: { kind: 'change', label, changeId: entry.id },
+  };
+}
+
+// A follower the import changed is kept as it left it
 function imported(
   doc: TrainingDocument,
   op: Extract<Operation, { op: 'importRuns' }>,
 ): { doc: TrainingDocument; outcome: ImportOutcome } {
   const chain = chainOf(doc);
-  const unit = unitOf(doc);
   const storedIds = new Set(doc.runs.map((r) => r.id));
   const { current, next, outcome } = importRuns(chain, op.args, op.today, storedIds);
   let after = chain;
   let cause: FitnessCause | undefined;
-  const first = outcome.moved[0];
-  if (first !== undefined) {
-    const label = `Moved ${runAt(current, first.sessionId).name} to the day you ran it`;
-    const entry = { id: op.args.moveEntryId, label };
-    checkNewEntry(doc, chain, entry.id, 'moveEntryId');
-    after = withCurrent(chain, recordChange(chain.current, current, entry, op.at), unit);
-    cause = { kind: 'change', label, changeId: entry.id };
-  } else if (current !== chain.current.plan) {
-    after = withCurrent(chain, updatePlan(chain.current, current), unit);
+  if (current !== chain.current.plan) {
+    ({ after, cause } = withRunsLogged(doc, op, current, outcome.moved[0]?.sessionId));
   }
   if (next !== undefined) after = withNext(after, next);
   const base = after === chain ? doc : written(doc, after, op.today, cause);
@@ -237,6 +255,63 @@ function logged(
   return { doc: { ...written(doc, after, op.today), runs }, outcome: { kind: 'log', warnings } };
 }
 
+// The run keeps the planned name and shape, as an imported one does
+function linked(
+  doc: TrainingDocument,
+  op: Extract<Operation, { op: 'linkRun' }>,
+): TrainingDocument {
+  const { runId, sessionId, treadmill } = op.args;
+  const { plan } = chainOf(doc).current;
+  const run = doc.runs.find((r) => r.id === runId);
+  if (run === undefined) throw new InvalidRequestError('runId', 'is not a stored run');
+  const linkedIds = linkedRunIds(doc);
+  if (linkedIds.has(runId)) {
+    throw new InvalidRequestError('runId', 'is already linked to a session');
+  }
+  if (withCopies(doc.runs, linkedIds).has(runId)) {
+    throw new InvalidRequestError('runId', 'is a copy of a run linked to a session');
+  }
+  if (op.waiting.includes(sessionId)) {
+    throw new InvalidRequestError('sessionId', 'is waiting for its treadmill speeds');
+  }
+  const link = linkRun(plan, sessionId, run, op.today, treadmill);
+  const { after, cause } = withRunsLogged(doc, op, link.plan, link.movedFrom && link.sessionId);
+  const planned = snapshot(
+    link.plan,
+    runAt(link.plan, link.sessionId),
+    logFor(link.plan, link.sessionId),
+  );
+  const withPlanned = checkRunSummary({ ...run, planned });
+  const runs = doc.runs.map((r) => (r === run ? withPlanned : r));
+  return { ...written(doc, after, op.today, cause), runs };
+}
+
+function withoutPlanned(run: RunSummary): RunSummary {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { planned, ...rest } = run;
+  return rest;
+}
+
+function unlinked(
+  doc: TrainingDocument,
+  op: Extract<Operation, { op: 'unlinkRun' }>,
+): TrainingDocument {
+  const { runId } = op.args;
+  const chain = chainOf(doc);
+  const { plan } = chain.current;
+  if (!plan.log?.some((l) => l.runId === runId)) {
+    throw new InvalidRequestError('runId', 'is not linked to a session of the plan');
+  }
+  const after = withCurrent(chain, updatePlan(chain.current, unlinkLog(plan, runId)), unitOf(doc));
+  // An imported copy got the planned name too; one another log names keeps it
+  const stillLinked = linkedRunIds({ ...doc, chain: after });
+  const copies = withCopies(doc.runs, new Set([runId]));
+  const runs = doc.runs.map((r) =>
+    copies.has(r.id) && !stillLinked.has(r.id) ? withoutPlanned(r) : r,
+  );
+  return { ...written(doc, after, op.today), runs };
+}
+
 type ChainOperation = Exclude<
   Operation,
   {
@@ -247,6 +322,8 @@ type ChainOperation = Exclude<
       | 'setHr'
       | 'recordRuns'
       | 'deleteRuns'
+      | 'linkRun'
+      | 'unlinkRun'
       | 'recordActivities'
       | 'deleteActivities'
       | 'importRuns';
@@ -331,6 +408,10 @@ export function applyOperation(
       return { doc: { ...doc, runs: withRuns(doc.runs, op.args.records) }, outcome: NONE };
     case 'deleteRuns':
       return { doc: withoutRuns(doc, op), outcome: NONE };
+    case 'linkRun':
+      return { doc: linked(doc, op), outcome: NONE };
+    case 'unlinkRun':
+      return { doc: unlinked(doc, op), outcome: NONE };
     case 'recordActivities': {
       const activities = withActivities(doc.activities, op.args.records);
       return { doc: { ...doc, activities }, outcome: NONE };
