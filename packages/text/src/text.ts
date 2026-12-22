@@ -25,6 +25,25 @@ import { problemText } from './en/problems.js';
 import { reasonTexts } from './en/reasons.js';
 import { runName } from './en/runNames.js';
 import { watchStep } from './en/watch.js';
+import { adjustText as hungarianAdjust } from './hu/app/adjust.js';
+import { dataText as hungarianData } from './hu/app/data.js';
+import { healthText as hungarianHealth } from './hu/app/health.js';
+import { planText as hungarianPlan } from './hu/app/plan.js';
+import { progressText as hungarianProgress } from './hu/app/progress.js';
+import { settingsText as hungarianSettings } from './hu/app/settings.js';
+import { setupText as hungarianSetup } from './hu/app/setup.js';
+import { sharedText as hungarianShared } from './hu/app/shared.js';
+import { SHELL as HUNGARIAN_SHELL } from './hu/app/shell.js';
+import { WATCH as HUNGARIAN_WATCH } from './hu/app/watch.js';
+import { WELCOME as HUNGARIAN_WELCOME } from './hu/app/welcome.js';
+import { changeText as hungarianChange } from './hu/changes.js';
+import { exercise as hungarianExercise } from './hu/exercises.js';
+import { hungarianFormat } from './hu/format.js';
+import * as hungarianNames from './hu/names.js';
+import { problemText as hungarianProblem } from './hu/problems.js';
+import { reasonTexts as hungarianReasons } from './hu/reasons.js';
+import { runName as hungarianRunName } from './hu/runNames.js';
+import { watchStep as hungarianWatchStep } from './hu/watch.js';
 import { listIn } from './list.js';
 import { pluralIn } from './plural.js';
 
@@ -72,7 +91,45 @@ export function english(region?: string) {
 
 export type Text = ReturnType<typeof english>;
 
-export const LANGUAGES = { en: english };
+// region: as in english
+export function hungarian(region?: string): Text {
+  const format = hungarianFormat(region);
+  const { sessionName, tuneUpName } = hungarianNames.distanceNames(format);
+  const shared = hungarianShared(format);
+  const problem = hungarianProblem(format);
+  const plan = hungarianPlan(format, shared, problem);
+  const change = hungarianChange(format);
+  return {
+    ...hungarianReasons(format),
+    activityName: hungarianNames.activityName,
+    activityNoun: hungarianNames.activityNoun,
+    adjust: hungarianAdjust(format, plan),
+    change,
+    data: hungarianData(format, shared, change, problem),
+    effortName: hungarianNames.EFFORT_NAMES,
+    exercise: hungarianExercise,
+    format,
+    health: hungarianHealth(format, plan),
+    phaseName: hungarianNames.PHASE_NAMES,
+    plan,
+    problem,
+    progress: hungarianProgress(format, plan, change),
+    runName: hungarianRunName,
+    sessionName,
+    settings: hungarianSettings(plan),
+    setup: hungarianSetup(format, listIn('hu'), shared),
+    shared,
+    shell: HUNGARIAN_SHELL,
+    sourceName: hungarianNames.sourceName,
+    stepName: hungarianNames.STEP_NAMES,
+    tuneUpName,
+    watch: HUNGARIAN_WATCH,
+    watchStep: hungarianWatchStep(format),
+    welcome: HUNGARIAN_WELCOME,
+  };
+}
+
+export const LANGUAGES = { en: english, hu: hungarian };
 
 export function textFor(language: keyof typeof LANGUAGES, region?: string): Text {
   return LANGUAGES[language](region);

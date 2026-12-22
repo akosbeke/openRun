@@ -85,8 +85,8 @@ function date(iso: IsoDate, style: DateStyle): string {
       return name('long');
     case 'weekdayDay':
       return `${at.day}., ${name('short')}`;
+    // The day in full: one letter reads thin
     case 'weekdayShort':
-      return `${monthDay('short')}, ${name('short')}`;
     case 'dayNameShort':
       return `${monthDay('short')}, ${name('long')}`;
     case 'long':

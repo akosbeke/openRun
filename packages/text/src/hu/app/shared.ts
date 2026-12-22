@@ -5,12 +5,13 @@ import type { Shared } from '../../en/app/shared.js';
 import type { Format, Measure } from '../../format.js';
 import { DISTANCE_LABELS, DISTANCE_TITLES } from '../distances.js';
 import { distanceNames } from '../names.js';
+import { ACTIVITY_TAB, ALL_ACTIVITIES, PREVIEW } from './fragments.js';
 
 const PLACE_NAMES: Record<Place, string> = {
   today: 'Ma',
   plan: 'Terv',
-  activity: 'Napló',
-  allActivities: 'Összes tevékenység',
+  activity: ACTIVITY_TAB.title,
+  allActivities: ALL_ACTIVITIES,
   records: 'Rekordok',
   fitness: 'Edzettség',
   settings: 'Beállítások',
@@ -24,7 +25,7 @@ const PLACE_NAMES: Record<Place, string> = {
 const BACK_TO: Record<Place, string> = {
   today: 'Vissza a mai naphoz',
   plan: 'Vissza a tervhez',
-  activity: 'Vissza a naplóhoz',
+  activity: `Vissza ${ACTIVITY_TAB.to}`,
   allActivities: 'Vissza az összes tevékenységhez',
   records: 'Vissza a rekordokhoz',
   fitness: 'Vissza az edzettséghez',
@@ -105,7 +106,7 @@ export function sharedText(f: Format): Shared {
     continue: 'Tovább',
     done: 'Kész',
     notNow: 'Most nem',
-    previewChange: 'Előnézet',
+    previewChange: PREVIEW,
     remove: 'Törlés',
     save: 'Mentés',
 

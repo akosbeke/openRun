@@ -1,0 +1,151 @@
+import type { ConnectProblem, SyncedChange } from '../../codes.js';
+import type { Shared } from '../../en/app/shared.js';
+import type { ChangeContext } from '../../en/changes.js';
+import type { Format } from '../../format.js';
+import type { Text } from '../../text.js';
+import { agoText } from './fragments.js';
+
+const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
+  badAddress:
+    'A címet https:// előtaggal írd be (http:// csak a localhost vagy a 127.0.0.1 címhez jó).',
+  noServer: 'Ezen a címen nem válaszolt openRun-szerver. Ellenőrizd a címet, és próbáld újra.',
+  noSignIn: 'A bejelentkezés nem fejeződött be. Próbáld újra.',
+  keyNotSaved: 'Az openRun nem tudta menteni a bejelentkezést ezen a telefonon. Próbáld újra.',
+  exportFailed: 'Az exportfájlt nem sikerült menteni, ezért semmi nem változott. Próbáld újra.',
+  notReplaced:
+    'Az ezen a telefonon lévő edzésadatokat nem sikerült lecserélni, ezért semmi nem változott.',
+  busy: 'Az openRun már csatlakozik. Várd meg, amíg befejezi.',
+  unknown: 'Nem sikerült csatlakozni. Próbáld újra.',
+  // The answers of the server
+  offline: 'A szervered nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.',
+  unauthorized: 'A szervered nem fogadta el a bejelentkezést. Csatlakozz újra.',
+  invalid: 'A szervered olyan választ küldött, amelyet az openRun nem tud értelmezni.',
+  updateApp: 'Frissítsd az openRunt, hogy csatlakozhass ehhez a szerverhez.',
+  updateServer: 'Frissítsd az openRun-szerveredet, aztán csatlakozz újra.',
+  tooLarge: 'Az edzésadataid túl nagyok ennek a szervernek.',
+  notEmpty: 'A szervereden közben megváltoztak az edzésadatok. Próbáld újra.',
+};
+
+// The runner's own server: connect, sync, disconnect, and the changes that need a choice
+export function serverText(
+  f: Format,
+  { planName }: Shared,
+  changeName: (change: SyncedChange, context: ChangeContext) => string,
+  unreadableHere: string,
+): Text['data']['server'] {
+  return {
+    note: 'Az openRun megnyitásakor és minden módosítás után szinkronizál. A téma, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
+    signedInAs: (account) => `Bejelentkezve: ${account}`,
+
+    // Settings shows a title beside the name of the row, so each is short
+    status: {
+      upToDate: 'Naprakész',
+      synced: (minutes) => `Szinkronizálva: ${agoText(minutes)}`,
+      waiting: (n) => (n === 0 ? 'Nem vár módosítás' : `${n} módosítás vár`),
+      offline: (n) =>
+        n === 0
+          ? 'A szerver nem érhető el.'
+          : 'A szerver nem érhető el. A módosításaid megvannak ezen a telefonon.',
+      checkAgain: 'A Ma lapon vár egy módosítás, amelyet újra meg kell nézned.',
+      updateServer: (n) => ({
+        title: 'Frissítsd a szervert',
+        sub:
+          n === 0
+            ? 'A szinkronizálás újraindul, amint a szervereden újabb openRun fut.'
+            : `${n} módosítás vár, amíg a szervereden nem fut újabb openRun.`,
+      }),
+      updateApp: {
+        title: 'Frissítsd az openRunt',
+        sub: 'A szerveredhez újabb app kell. A módosítások addig ezen a telefonon várnak.',
+      },
+      tooLarge: {
+        title: 'Túl nagy módosítás',
+        sub: 'Egy módosítást nem lehet szinkronizálni, mert túl nagy a szerverednek.',
+      },
+      broken: {
+        title: 'Szinkronizálási hiba',
+        sub: 'Hiba történt egy módosítás küldésekor. A módosítás ezen a telefonon marad.',
+      },
+      stopped: {
+        title: 'Szinkronizálási hiba',
+        sub: 'Hiba történt szinkronizálás közben. A módosításaid ezen a telefonon maradnak.',
+      },
+      disconnected: {
+        title: 'Leválasztva',
+        sub: 'Ennek a telefonnak a kulcsát törölték a szerveren. Az edzésadataid itt megmaradnak.',
+      },
+      choose: {
+        title: 'Választanod kell',
+        sub: 'A szervereden lévő edzésadatokat egy másik eszközön lecserélték. Döntsd el, melyikeket tartod meg.',
+      },
+    },
+    action: {
+      syncNow: 'Szinkronizálás',
+      tryAgain: 'Újrapróbálás',
+      connect: 'Csatlakozás',
+      choose: 'Választás',
+    },
+
+    connect: {
+      title: 'Csatlakozás szerverhez',
+      optional: 'Nem kötelező. Szerver nélkül minden ezen a telefonon marad.',
+      note: 'Ha saját szervert üzemeltetsz, az is tárolja az edzésadataidat, így az AI-asszisztensed és egy böngésző is használhatja őket.',
+      sub: 'A saját openRun-szervered címe.',
+      address: 'A szerver címe',
+      addressHint:
+        'Ezután a szervered saját oldalán jelentkezel be. Az openRun soha nem látja a jelszavadat.',
+      connecting: 'Csatlakozás…',
+      problem: { ...CONNECT_PROBLEMS, unreadableHere },
+      cancelFailed: 'Nem sikerült megszakítani. Próbáld újra.',
+    },
+
+    disconnect: {
+      action: 'Leválasztás',
+      disconnecting: 'Leválasztás…',
+      title: (host) => `Leválasztod ezt a szervert: ${host}?`,
+      sub: 'Az edzésadataid megmaradnak ezen a telefonon, és mostantól a módosításaidat is csak itt tároljuk. A szerver megtartja a saját másolatát.',
+      waiting: (n) =>
+        `${n} módosítás még nem jutott el a szerverre. ${n === 1 ? 'Ez csak ezen a telefonon marad meg.' : 'Ezek csak ezen a telefonon maradnak meg.'}`,
+      note: 'Ennek a telefonnak a kulcsát a szerveren, a fiókod oldalán törölheted.',
+      failed: 'Nem sikerült leválasztani. Próbáld újra.',
+    },
+
+    keepWhich: {
+      title: 'Melyik edzésadatokat tartod meg?',
+      sub: 'Ezen a telefonon és a szervereden is vannak edzésadatok. Amelyiket megtartod, az lecseréli a másikat.',
+      side: {
+        phone: { title: 'A telefonon lévőket', replaces: 'Ezek váltják fel a szerveren lévőket.' },
+        server: { title: 'A szerveren lévőket', replaces: 'Ezek váltják fel a telefonon lévőket.' },
+      },
+      has: ({ plan, race, runs }, changedMinutes) => {
+        const named = [
+          ...(plan ? [planName(plan.request, plan.unit)] : []),
+          ...(race ? [f.date(race, 'long')] : []),
+        ];
+        return [
+          ...(named.length > 0 ? [named.join(', ')] : []),
+          `${runs} futás`,
+          ...(changedMinutes === undefined ? [] : [`módosítva: ${agoText(changedMinutes)}`]),
+        ].join(' · ');
+      },
+      working: 'Folyamatban…',
+      note: 'Amelyiket nem tartod meg, azt előbb exportfájlba mentjük a megosztási menün keresztül.',
+    },
+
+    recheck: {
+      title: 'Módosítás újbóli ellenőrzése',
+      notice: (change, behind, context) => {
+        const differs = `A terved megváltozott a következő módosítás óta: „${changeName(change, context)}”. Ennek a módosításnak most más az eredménye.`;
+        return behind === 0 ? differs : `${differs} Mögötte ${behind} másik módosítás vár.`;
+      },
+      start: (request, unit) =>
+        `Ezzel új terv indul a szervereden lévő terv helyett: ${planName(request, unit)}.`,
+      notShown:
+        'A terved egy másik eszközön megváltozott, mióta ezt a módosítást megadtad. A szervereden lévő tervhez nem tudjuk megmutatni, mit változtatna.',
+      failed: {
+        apply: 'A módosítást nem sikerült végrehajtani. Próbáld újra.',
+        drop: 'A módosítást nem sikerült elvetni. Próbáld újra.',
+      },
+    },
+  };
+}

@@ -101,7 +101,7 @@ describe('Hungarian dates', () => {
     ['monthYear', '2026. december'],
     ['weekday', 'h'],
     ['weekdayDay', '21., h'],
-    ['weekdayShort', 'dec. 21., h'],
+    ['weekdayShort', 'dec. 21., hétfő'],
     ['dayName', 'hétfő'],
     ['dayNameShort', 'dec. 21., hétfő'],
   ] as const)('%s: %s', (style, expected) => {

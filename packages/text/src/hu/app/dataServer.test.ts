@@ -1,0 +1,226 @@
+import type { PlanRequest } from '@openrun/engine';
+import { RUNNERS } from '../../../../engine/src/fixtures/runners.js';
+import { textFor } from '../../text.js';
+
+const { server } = textFor('hu').data;
+const { status } = server;
+const context = { unit: 'km', today: '2026-12-16' } as const;
+const race = RUNNERS.benchmark as Extract<PlanRequest, { kind: 'race' }>;
+const named = { ...race, race: { ...race.race, name: 'Balaton Félmaraton' } };
+const base = RUNNERS.baseOpenEnded as PlanRequest;
+
+it('says what a connected server does, and whose it is', () => {
+  expect(server.note).toBe(
+    'Az openRun megnyitásakor és minden módosítás után szinkronizál. A téma, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
+  );
+  expect(server.signedInAs('Ana')).toBe('Bejelentkezve: Ana');
+});
+
+describe('the sync status', () => {
+  it.each([
+    [0, 'Szinkronizálva: az imént'],
+    [1, 'Szinkronizálva: 1 perce'],
+    [5, 'Szinkronizálva: 5 perce'],
+    [60, 'Szinkronizálva: 1 órája'],
+    [600, 'Szinkronizálva: 10 órája'],
+    [2880, 'Szinkronizálva: 2 napja'],
+  ])('synced %s minutes ago', (minutes, said) => {
+    expect(status.synced(minutes)).toBe(said);
+  });
+
+  it.each([
+    [
+      0,
+      'Nem vár módosítás',
+      'A szerver nem érhető el.',
+      'A szinkronizálás újraindul, amint a szervereden újabb openRun fut.',
+    ],
+    [
+      1,
+      '1 módosítás vár',
+      'A szerver nem érhető el. A módosításaid megvannak ezen a telefonon.',
+      '1 módosítás vár, amíg a szervereden nem fut újabb openRun.',
+    ],
+    [
+      2,
+      '2 módosítás vár',
+      'A szerver nem érhető el. A módosításaid megvannak ezen a telefonon.',
+      '2 módosítás vár, amíg a szervereden nem fut újabb openRun.',
+    ],
+  ])('%s changes', (n, waiting, offline, sub) => {
+    expect(status.waiting(n)).toBe(waiting);
+    expect(status.offline(n)).toBe(offline);
+    expect(status.updateServer(n)).toEqual({ title: 'Frissítsd a szervert', sub });
+  });
+
+  it('every other status', () => {
+    expect(status).toMatchObject({
+      upToDate: 'Naprakész',
+      checkAgain: 'A Ma lapon vár egy módosítás, amelyet újra meg kell nézned.',
+      updateApp: {
+        title: 'Frissítsd az openRunt',
+        sub: 'A szerveredhez újabb app kell. A módosítások addig ezen a telefonon várnak.',
+      },
+      tooLarge: {
+        title: 'Túl nagy módosítás',
+        sub: 'Egy módosítást nem lehet szinkronizálni, mert túl nagy a szerverednek.',
+      },
+      broken: {
+        title: 'Szinkronizálási hiba',
+        sub: 'Hiba történt egy módosítás küldésekor. A módosítás ezen a telefonon marad.',
+      },
+      stopped: {
+        title: 'Szinkronizálási hiba',
+        sub: 'Hiba történt szinkronizálás közben. A módosításaid ezen a telefonon maradnak.',
+      },
+      disconnected: {
+        title: 'Leválasztva',
+        sub: 'Ennek a telefonnak a kulcsát törölték a szerveren. Az edzésadataid itt megmaradnak.',
+      },
+      choose: {
+        title: 'Választanod kell',
+        sub: 'A szervereden lévő edzésadatokat egy másik eszközön lecserélték. Döntsd el, melyikeket tartod meg.',
+      },
+    });
+  });
+
+  it('what can be done about it', () => {
+    expect(server.action).toEqual({
+      syncNow: 'Szinkronizálás',
+      tryAgain: 'Újrapróbálás',
+      connect: 'Csatlakozás',
+      choose: 'Választás',
+    });
+  });
+});
+
+it('asks for the address of a server', () => {
+  expect(server.connect).toMatchObject({
+    title: 'Csatlakozás szerverhez',
+    optional: 'Nem kötelező. Szerver nélkül minden ezen a telefonon marad.',
+    note: 'Ha saját szervert üzemeltetsz, az is tárolja az edzésadataidat, így az AI-asszisztensed és egy böngésző is használhatja őket.',
+    sub: 'A saját openRun-szervered címe.',
+    address: 'A szerver címe',
+    addressHint:
+      'Ezután a szervered saját oldalán jelentkezel be. Az openRun soha nem látja a jelszavadat.',
+    connecting: 'Csatlakozás…',
+    cancelFailed: 'Nem sikerült megszakítani. Próbáld újra.',
+  });
+});
+
+it('says why a connect failed', () => {
+  expect(server.connect.problem).toEqual({
+    badAddress:
+      'A címet https:// előtaggal írd be (http:// csak a localhost vagy a 127.0.0.1 címhez jó).',
+    noServer: 'Ezen a címen nem válaszolt openRun-szerver. Ellenőrizd a címet, és próbáld újra.',
+    noSignIn: 'A bejelentkezés nem fejeződött be. Próbáld újra.',
+    keyNotSaved: 'Az openRun nem tudta menteni a bejelentkezést ezen a telefonon. Próbáld újra.',
+    exportFailed: 'Az exportfájlt nem sikerült menteni, ezért semmi nem változott. Próbáld újra.',
+    notReplaced:
+      'Az ezen a telefonon lévő edzésadatokat nem sikerült lecserélni, ezért semmi nem változott.',
+    busy: 'Az openRun már csatlakozik. Várd meg, amíg befejezi.',
+    unreadableHere:
+      'Néhány mentett fájlt most nem lehet beolvasni. Nyisd meg újra az openRunt, és próbáld újra.',
+    unknown: 'Nem sikerült csatlakozni. Próbáld újra.',
+    offline: 'A szervered nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.',
+    unauthorized: 'A szervered nem fogadta el a bejelentkezést. Csatlakozz újra.',
+    invalid: 'A szervered olyan választ küldött, amelyet az openRun nem tud értelmezni.',
+    updateApp: 'Frissítsd az openRunt, hogy csatlakozhass ehhez a szerverhez.',
+    updateServer: 'Frissítsd az openRun-szerveredet, aztán csatlakozz újra.',
+    tooLarge: 'Az edzésadataid túl nagyok ennek a szervernek.',
+    notEmpty: 'A szervereden közben megváltoztak az edzésadatok. Próbáld újra.',
+  });
+});
+
+it('says what a disconnect does', () => {
+  const { title, waiting, ...words } = server.disconnect;
+  expect(title('run.example.com')).toBe('Leválasztod ezt a szervert: run.example.com?');
+  expect(words).toEqual({
+    action: 'Leválasztás',
+    disconnecting: 'Leválasztás…',
+    sub: 'Az edzésadataid megmaradnak ezen a telefonon, és mostantól a módosításaidat is csak itt tároljuk. A szerver megtartja a saját másolatát.',
+    note: 'Ennek a telefonnak a kulcsát a szerveren, a fiókod oldalán törölheted.',
+    failed: 'Nem sikerült leválasztani. Próbáld újra.',
+  });
+  expect([1, 2, 10].map(waiting)).toEqual([
+    '1 módosítás még nem jutott el a szerverre. Ez csak ezen a telefonon marad meg.',
+    '2 módosítás még nem jutott el a szerverre. Ezek csak ezen a telefonon maradnak meg.',
+    '10 módosítás még nem jutott el a szerverre. Ezek csak ezen a telefonon maradnak meg.',
+  ]);
+});
+
+describe('which training to keep', () => {
+  const { has, ...words } = server.keepWhich;
+
+  it('says what keeping each side replaces', () => {
+    expect(words).toEqual({
+      title: 'Melyik edzésadatokat tartod meg?',
+      sub: 'Ezen a telefonon és a szervereden is vannak edzésadatok. Amelyiket megtartod, az lecseréli a másikat.',
+      side: {
+        phone: { title: 'A telefonon lévőket', replaces: 'Ezek váltják fel a szerveren lévőket.' },
+        server: { title: 'A szerveren lévőket', replaces: 'Ezek váltják fel a telefonon lévőket.' },
+      },
+      working: 'Folyamatban…',
+      note: 'Amelyiket nem tartod meg, azt előbb exportfájlba mentjük a megosztási menün keresztül.',
+    });
+  });
+
+  it('says what each side has', () => {
+    const plan = { request: named, unit: 'km' } as const;
+    const date = '2027-04-11';
+    expect(has({ plan, race: date, runs: 12 }, 180)).toBe(
+      'Balaton Félmaraton, 2027. ápr. 11., vasárnap · 12 futás · módosítva: 3 órája',
+    );
+    expect(has({ plan, race: date, runs: 1 }, 0)).toBe(
+      'Balaton Félmaraton, 2027. ápr. 11., vasárnap · 1 futás · módosítva: az imént',
+    );
+    expect(has({ plan: { request: base, unit: 'km' }, runs: 2 }, undefined)).toBe(
+      'Alapozó terv · 2 futás',
+    );
+    expect(has({ runs: 0 }, 5)).toBe('0 futás · módosítva: 5 perce');
+    expect(has({ runs: 0 }, undefined)).toBe('0 futás');
+  });
+});
+
+describe('a change to check again', () => {
+  const { recheck } = server;
+
+  it.each([
+    [
+      0,
+      'A terved megváltozott a következő módosítás óta: „Edzés naplózása”. Ennek a módosításnak most más az eredménye.',
+    ],
+    [
+      1,
+      'A terved megváltozott a következő módosítás óta: „Edzés naplózása”. Ennek a módosításnak most más az eredménye. Mögötte 1 másik módosítás vár.',
+    ],
+    [
+      2,
+      'A terved megváltozott a következő módosítás óta: „Edzés naplózása”. Ennek a módosításnak most más az eredménye. Mögötte 2 másik módosítás vár.',
+    ],
+  ])('names it and the %s behind it', (behind, said) => {
+    expect(recheck.title).toBe('Módosítás újbóli ellenőrzése');
+    expect(recheck.notice({ op: 'logSession' }, behind, context)).toBe(said);
+  });
+
+  it('says which plan a held start would put on the server', () => {
+    const start = (request: PlanRequest) => recheck.start(request, 'km');
+    expect(start(named)).toBe(
+      'Ezzel új terv indul a szervereden lévő terv helyett: Balaton Félmaraton.',
+    );
+    expect(start(base)).toBe('Ezzel új terv indul a szervereden lévő terv helyett: Alapozó terv.');
+    expect(start({ ...race, race: { ...race.race, distance: { customM: 8500 } } })).toBe(
+      'Ezzel új terv indul a szervereden lévő terv helyett: 8,5 km-es verseny.',
+    );
+  });
+
+  it('says that it cannot be shown, applied or dropped', () => {
+    expect(recheck.notShown).toBe(
+      'A terved egy másik eszközön megváltozott, mióta ezt a módosítást megadtad. A szervereden lévő tervhez nem tudjuk megmutatni, mit változtatna.',
+    );
+    expect(recheck.failed).toEqual({
+      apply: 'A módosítást nem sikerült végrehajtani. Próbáld újra.',
+      drop: 'A módosítást nem sikerült elvetni. Próbáld újra.',
+    });
+  });
+});
