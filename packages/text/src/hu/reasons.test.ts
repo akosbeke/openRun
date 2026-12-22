@@ -81,7 +81,7 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
   TIME_TRIAL_RECALIBRATE: [
     [
       NONE,
-      'A következő szakasz előtt egy 5 km-es felmérő futás megmutatja a friss edzettségedet, és ahhoz igazíthatod a tempóidat.',
+      'A következő szakasz előtt egy 5 km-es felmérő futás megmutatja, milyen most az edzettséged, és ahhoz igazíthatod a tempóidat.',
     ],
   ],
   TIME_TRIAL_ESTIMATED_FITNESS: [
@@ -95,11 +95,11 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
   RACE_FORECAST: [
     [
       { weeks: 1 },
-      'A becsült időd 1 hét edzés várható fejlődésével számol a te szinteden. A tempóid a mostani edzettségedhez igazodnak.',
+      'A becsült időd azzal számol, amennyit a szinteden 1 hét edzés alatt várhatóan fejlődsz. A tempóid a mostani edzettségedhez igazodnak.',
     ],
     [
       { weeks: 12 },
-      'A becsült időd 12 hét edzés várható fejlődésével számol a te szinteden. A tempóid a mostani edzettségedhez igazodnak.',
+      'A becsült időd azzal számol, amennyit a szinteden 12 hét edzés alatt várhatóan fejlődsz. A tempóid a mostani edzettségedhez igazodnak.',
     ],
   ],
   LEAD_IN_WEEK: [[NONE, 'Könnyű futások, amíg hétfőn el nem kezdődik a terv első teljes hete.']],
@@ -116,7 +116,7 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
   RESULT_OLD: [
     [
       { days: 100 },
-      'Az eredményed 100 napos, ezért a tempóid pontatlanok lehetnek. Egy friss verseny vagy felmérő futás után frissülnek.',
+      'Az eredményed 100 napos, ezért a tempóid pontatlanok lehetnek. Egy új verseny vagy felmérő futás alapján frissülnek.',
     ],
   ],
   RUN_WALK_PLAN_SUGGESTED: [
@@ -135,8 +135,12 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
       'A 7. héten 2 kemény edzés helyett csak 1 fér el a futónapjaidon úgy, hogy ne legyen két kemény nap egymás után.',
     ],
     [
+      { from: 2, to: 0, week: 5 },
+      'Az 5. héten 2 kemény edzés helyett egy sem fér el a futónapjaidon úgy, hogy ne legyen két kemény nap egymás után.',
+    ],
+    [
       { from: 1, to: 0, week: 1 },
-      'Az 1. héten 1 kemény edzés helyett egy sem fér el a futónapjaidon úgy, hogy ne legyen két kemény nap egymás után.',
+      'Az 1. héten az 1 kemény edzés sem fér el a futónapjaidon úgy, hogy ne legyen két kemény nap egymás után.',
     ],
   ],
   STRENGTH_DOWNGRADED: [
@@ -174,7 +178,7 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
     ],
     [
       { type: 'upper', reason: 'qualityDay' },
-      'Felsőtest-erősítés egy kemény futás napján, mert csak ott van neki hely.',
+      'Felsőtest-erősítés egy kemény futás napján, mert csak oda fér be.',
     ],
     [
       { type: 'full', reason: 'restDay' },
@@ -190,35 +194,35 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
   VOLUME_LIMITED_BY_RUNS: [
     [
       { runsPerWeek: 1 },
-      'A heti táv csak addig nő, amíg heti 1 futásba túl hosszú könnyű futások nélkül belefér. Még egy futónappal tovább nőhet.',
+      'Heti 1 futással egy ponton túl nem nő a heti táv, mert túl hosszúak lennének a könnyű futások. Még egy futónappal tovább nőhet.',
     ],
     [
       { runsPerWeek: 4 },
-      'A heti táv csak addig nő, amíg heti 4 futásba túl hosszú könnyű futások nélkül belefér. Még egy futónappal tovább nőhet.',
+      'Heti 4 futással egy ponton túl nem nő a heti táv, mert túl hosszúak lennének a könnyű futások. Még egy futónappal tovább nőhet.',
     ],
   ],
   RUNS_REDUCED: [
     [
       { from: 4, to: 3, week: 7 },
-      'A 7. héten kicsi a heti táv 4 értelmes hosszúságú futáshoz, ezért csak 3 lesz.',
+      'A 7. héten kevés a heti táv 4 elég hosszú futáshoz, ezért csak 3 lesz.',
     ],
   ],
   TIME_TRIAL_SKIPPED: [
     [
       { week: 5 },
-      'Az 5. héten kicsi a heti táv az 5 km-es felmérő futáshoz, ezért az kimarad a tervből. A tempóid nem változnak.',
+      'Az 5. héten kevés a heti táv az 5 km-es felmérő futáshoz, ezért az kimarad a tervből. A tempóid nem változnak.',
     ],
   ],
   START_VOLUME_RAISED: [
     [
       { fromKm: 4.5, toKm: 7.5, stated: true },
-      'A terv heti kb. 7,5 km futással indul a megadott 4,5 km helyett. Ennyi kell ahhoz, hogy minden futásod értelmes hosszúságú könnyű futás lehessen.',
-      'A terv heti kb. 4,7 mi futással indul a megadott 2,8 mi helyett. Ennyi kell ahhoz, hogy minden futásod értelmes hosszúságú könnyű futás lehessen.',
+      'A terv heti kb. 7,5 km futással indul a megadott 4,5 km helyett. Ennyi kell ahhoz, hogy egyik futásod se legyen túl rövid.',
+      'A terv heti kb. 4,7 mi futással indul a megadott 2,8 mi helyett. Ennyi kell ahhoz, hogy egyik futásod se legyen túl rövid.',
     ],
     [
       { fromKm: 8, toKm: 10, stated: false },
-      'A terv heti kb. 10 km futással indul a szinteden szokásos 8 km helyett. Ennyi kell ahhoz, hogy minden futásod értelmes hosszúságú könnyű futás lehessen.',
-      'A terv heti kb. 6,2 mi futással indul a szinteden szokásos 5 mi helyett. Ennyi kell ahhoz, hogy minden futásod értelmes hosszúságú könnyű futás lehessen.',
+      'A terv heti kb. 10 km futással indul a szinteden szokásos 8 km helyett. Ennyi kell ahhoz, hogy egyik futásod se legyen túl rövid.',
+      'A terv heti kb. 6,2 mi futással indul a szinteden szokásos 5 mi helyett. Ennyi kell ahhoz, hogy egyik futásod se legyen túl rövid.',
     ],
   ],
   QUALITY_FIT_TO_WEEK: [
@@ -266,25 +270,25 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
   MOVED_FOR_ACTIVITY: [
     [
       { type: 'hike', date: SAT },
-      'Áthelyezve a szombati túra miatt, hogy a két terhelés ne torlódjon.',
+      'Áthelyezve a szombati túra miatt, hogy a két terhelés ne kerüljön túl közel egymáshoz.',
     ],
   ],
   SHORTENED_FOR_ACTIVITY: [
     [
       { type: 'cycle', date: '2026-12-13' },
-      'Rövidebb a tervezettnél a vasárnapi kerékpározás miatt, hogy a két terhelés ne torlódjon.',
+      'Rövidebb a tervezettnél a vasárnapi kerékpározás miatt, hogy a két terhelés ne kerüljön túl közel egymáshoz.',
     ],
   ],
   ACTIVITY_CLASH_KEPT: [
     [
       { type: 'other', date: SAT },
-      'A szombati tevékenység közel van ehhez a kemény futáshoz, és a futást sem áthelyezni, sem rövidíteni nem lehet. Az egyiket vedd könnyedén.',
+      'A szombati tevékenység közel van ehhez a kemény futáshoz, és a futást sem áthelyezni, sem rövidíteni nem lehet. Az egyiket csináld könnyű intenzitással.',
     ],
   ],
   ACTIVITY_NEAR_RACE: [
     [
       { type: 'hiit', date: '2026-12-11' },
-      'A pénteki HIIT-edzés közel van egy versenyhez. Vedd könnyedén.',
+      'A pénteki HIIT-edzés közel van egy versenyhez. Ne erőltesd meg magad.',
     ],
   ],
   PLANNED_ACTIVITY: [
@@ -318,14 +322,17 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
     ],
   ],
   REALIGN_LATE: [
-    [{ daysOff: 14, goal: true }, 'Így kevés idő marad a versenyig. Gondolj egy lassabb célidőre.'],
+    [
+      { daysOff: 14, goal: true },
+      'Így kevés idő marad a versenyig. Fontolj meg egy lassabb célidőt.',
+    ],
     [
       { daysOff: 14, goal: false },
       'Így kevés idő marad a versenyig. A tervezettnél lassabb versenyre számíts.',
     ],
     [
       { daysOff: 29, goal: true },
-      'Ennyi kihagyás után érdemes lehet újragondolni a tervet. Gondolj egy lassabb célidőre.',
+      'Ennyi kihagyás után érdemes lehet újragondolni a tervet. Fontolj meg egy lassabb célidőt.',
     ],
     [
       { daysOff: 29, goal: false },
@@ -420,7 +427,7 @@ describe('Hungarian reasons', () => {
 describe('Hungarian warnings', () => {
   const skipped = (week: number): Reason => ({ code: 'TIME_TRIAL_SKIPPED', params: { week } });
   const start = (weeks: readonly number[]) =>
-    warnings(weeks.map(skipped), 'km').map((line) => line.split(' kicsi')[0]);
+    warnings(weeks.map(skipped), 'km').map((line) => line.split(' kevés')[0]);
 
   it.each([
     [[1], 'Az 1. héten'],
@@ -446,7 +453,7 @@ describe('Hungarian warnings', () => {
     expect(
       grouped((week) => ({ code: 'QUALITY_REDUCED', params: { week, from: 1, to: 0 } })),
     ).toEqual([
-      'A 2. és 3. héten hetente 1 kemény edzés helyett egy sem fér el a futónapjaidon úgy, hogy ne legyen két kemény nap egymás után.',
+      'A 2. és 3. héten hetente 1 kemény edzés sem fér el a futónapjaidon úgy, hogy ne legyen két kemény nap egymás után.',
     ]);
     expect(
       grouped((week) => ({
@@ -466,12 +473,10 @@ describe('Hungarian warnings', () => {
       'A 2. és 3. héten kimarad a törzserősítés, mert bármelyik napon egy kemény futás rovására menne.',
     ]);
     expect(grouped((week) => ({ code: 'RUNS_REDUCED', params: { week, from: 4, to: 3 } }))).toEqual(
-      [
-        'A 2. és 3. héten kicsi a heti táv 4 értelmes hosszúságú futáshoz, ezért hetente csak 3 lesz.',
-      ],
+      ['A 2. és 3. héten kevés a heti táv 4 elég hosszú futáshoz, ezért hetente csak 3 lesz.'],
     );
     expect(grouped(skipped)).toEqual([
-      'A 2. és 3. héten kicsi a heti táv az 5 km-es felmérő futáshoz, ezért az kimarad a tervből. A tempóid nem változnak.',
+      'A 2. és 3. héten kevés a heti táv az 5 km-es felmérő futáshoz, ezért az kimarad a tervből. A tempóid nem változnak.',
     ]);
     expect(
       grouped((week) => ({ code: 'QUALITY_FIT_TO_WEEK', params: { week, from: 2, to: 1 } })),
@@ -493,8 +498,8 @@ describe('Hungarian warnings', () => {
     });
     expect(warnings([plain, runs(2, 3), runs(3, 2)], 'km')).toEqual([
       'A korábbi sérüléseid miatt lassabban nő a heti táv.',
-      'A 2. héten kicsi a heti táv 4 értelmes hosszúságú futáshoz, ezért csak 3 lesz.',
-      'A 3. héten kicsi a heti táv 4 értelmes hosszúságú futáshoz, ezért csak 2 lesz.',
+      'A 2. héten kevés a heti táv 4 elég hosszú futáshoz, ezért csak 3 lesz.',
+      'A 3. héten kevés a heti táv 4 elég hosszú futáshoz, ezért csak 2 lesz.',
     ]);
   });
 });

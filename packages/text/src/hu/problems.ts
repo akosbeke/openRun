@@ -1,9 +1,8 @@
-import { ceilingF, ceilingFt, floorF, floorFt } from '@openrun/engine';
-import type { DistanceUnit, ProblemDate } from '@openrun/engine';
+import type { ProblemDate } from '@openrun/engine';
 import type { ProblemText } from '../en/problems.js';
 import type { Format } from '../format.js';
-import { goalPaceLimits, leastDistance, mostDistance, repSpeedLimits } from '../limits.js';
-import { article, withEnding } from './grammar.js';
+import { goalPaceLimits, limitTexts, repSpeedLimits } from '../limits.js';
+import { withEnding } from './grammar.js';
 
 const DATES: Record<ProblemDate, string> = {
   date: 'Ez a dátum',
@@ -31,10 +30,7 @@ function timeSpan(days: number): string {
 
 // What a runner can do about a refused change, or why it was refused
 export function problemText(f: Format): ProblemText {
-  const atMost = (metres: number, unit: DistanceUnit): string =>
-    f.measure(f.trimmed(mostDistance(metres, unit), 0), unit);
-  const atLeast = (metres: number, unit: DistanceUnit): string =>
-    f.measure(f.trimmed(leastDistance(metres, unit), 1), unit);
+  const { atMost, atLeast, heat, altitude } = limitTexts(f);
 
   return (problem, unit) => {
     switch (problem.code) {
@@ -45,7 +41,7 @@ export function problemText(f: Format): ProblemText {
         return `${DATES[problem.params.date]} érvénytelen. Válassz másikat.`;
       case 'date-year': {
         const { date, maxYear } = problem.params;
-        return `${DATES[date]} túl messze van. Válassz egy korábbit, legkésőbb ${article(maxYear)} ${maxYear}. évből.`;
+        return `${DATES[date]} túl messze van. Válassz olyat, amely legkésőbb ${withEnding(maxYear, '-ban')} van.`;
       }
       case 'date-past':
         return `${DATES[problem.params.date]} a múltban van. Válassz mai vagy későbbi dátumot.`;
@@ -59,7 +55,7 @@ export function problemText(f: Format): ProblemText {
         return `Ehhez a versenyhez legalább ${minWeeks} hét edzés kell, de a versenyig ${left}.`;
       }
       case 'plan-too-long':
-        return `A verseny túl messze van. A terv legkorábbi értelmes kezdete: ${f.date(problem.params.start, 'long')}.`;
+        return `A verseny túl messze van. A tervet legkorábban ekkor érdemes kezdeni: ${f.date(problem.params.start, 'long')}.`;
       case 'race-before-start':
         return 'A verseny dátuma a kezdés dátuma után legyen.';
       case 'recovery-before-race':
@@ -78,7 +74,7 @@ export function problemText(f: Format): ProblemText {
       case 'notes-too-long':
         return `A sérüléseidről legfeljebb ${problem.params.maxChars} karaktert írhatsz.`;
       case 'weekly-volume-max':
-        return `Legfeljebb ${atMost(problem.params.maxKm * 1000, unit)} heti távot adj meg.`;
+        return `Legfeljebb heti ${withEnding(atMost(problem.params.maxKm * 1000, unit), '-t')} adj meg.`;
       case 'longest-run-max':
         return `A leghosszabb futásod legfeljebb ${atMost(problem.params.maxKm * 1000, unit)} lehet.`;
       case 'runs-exceed-days':
@@ -115,7 +111,7 @@ export function problemText(f: Format): ProblemText {
       case 'session-past':
         return 'Ez az edzés a múltban van.';
       case 'move-after-plan':
-        return `Ez a terv ${withEnding(f.date(problem.params.until, 'short'), '-ig')} tart. Válassz egy napot addig.`;
+        return `Ez a terv ${withEnding(f.date(problem.params.until, 'short'), '-ig')} tart. Válassz egy napot a terv végéig.`;
       case 'move-race':
         return 'A versenyt nem lehet áthelyezni.';
       case 'move-tune-up':
@@ -170,16 +166,15 @@ export function problemText(f: Format): ProblemText {
       case 'ease-back-too-soon':
         return `Fokozatosan visszatérni legalább ${problem.params.days} nap kihagyás után lehet.`;
       case 'no-suggestion':
-        return 'Ez a javaslat már nem él.';
+        return 'Ez a javaslat már nem érvényes.';
 
       case 'heat-range': {
         const { minC, maxC } = problem.params;
-        return unit === 'mi'
-          ? `${f.temperature(floorF(minC), 'F')} és ${f.temperature(ceilingF(maxC), 'F')} közötti hőmérsékletet adj meg.`
-          : `${f.temperature(minC, 'C')} és ${f.temperature(maxC, 'C')} közötti hőmérsékletet adj meg.`;
+        const { least, most } = heat(minC, maxC, unit);
+        return `${least} és ${most} közötti hőmérsékletet adj meg.`;
       }
       case 'no-hot-day':
-        return 'Az a nap nincs melegnek jelölve.';
+        return 'Az a nap nincs meleg napnak jelölve.';
       case 'second-hot-day':
         // The date ends in the full stop
         return `A tervben már van egy meleg nap: ${f.date(problem.params.date, 'short')}`;
@@ -187,9 +182,8 @@ export function problemText(f: Format): ProblemText {
         return `A magaslati tartózkodás legfeljebb ${problem.params.days} nap lehet.`;
       case 'altitude-range': {
         const { minM, maxM } = problem.params;
-        return unit === 'mi'
-          ? `${f.whole(floorFt(minM))} és ${f.elevation(ceilingFt(maxM), 'ft')} közötti magasságot adj meg.`
-          : `${f.whole(minM)} és ${f.elevation(maxM, 'm')} közötti magasságot adj meg.`;
+        const { least, most } = altitude(minM, maxM, unit);
+        return `${least} és ${most} közötti magasságot adj meg.`;
       }
       case 'altitude-overlap':
         return 'Ez a tartózkodás átfedésben van egy másik magaslati tartózkodással.';
@@ -221,7 +215,7 @@ export function problemText(f: Format): ProblemText {
       case 'tune-up-on-log':
         return 'Azon a napon már futottál. Válassz másik dátumot.';
       case 'tune-up-after-hard-day':
-        return 'A naplód szerint közvetlenül előtte kemény napod volt. Válassz másik dátumot.';
+        return 'A naplód szerint az előző nap kemény volt. Válassz másik dátumot.';
       case 'tune-up-too-short':
       case 'tune-up-not-shorter':
         return `Legalább ${withEnding(atLeast(problem.params.minM, unit), '-s')}, de a versenyednél rövidebb távot válassz.`;
@@ -250,9 +244,9 @@ export function problemText(f: Format): ProblemText {
       case 'zone-limit-range':
         return `${problem.params.min} és ${problem.params.max} közötti számot adj meg.`;
       case 'zones-order':
-        return 'Minden zóna magasabban végződjön, mint az előző.';
+        return 'Minden zóna felső határa legyen magasabb, mint az előzőé.';
       case 'zones-above-max':
-        return 'A 4. zóna a maximális pulzusod alatt végződjön.';
+        return 'A 4. zóna felső határa legyen a maximális pulzusod alatt.';
 
       case 'link-no-run':
         return RUN_GONE;
@@ -276,9 +270,9 @@ export function problemText(f: Format): ProblemText {
         return 'Ez a futás nincs összekapcsolva a terved egyik edzésével sem.';
 
       case 'log-other-date':
-        return 'A futást az edzése napjára lehet naplózni.';
+        return 'Futást csak az edzése napjára lehet naplózni.';
       case 'log-after-today':
-        return 'Ez a futás még hátravan. A napjától kezdve naplózhatod.';
+        return 'Ez a futás még hátravan. Az edzés napjától naplózhatod.';
       case 'skip-reason-missing':
         return 'Válaszd ki, miért hagytad ki.';
       case 'effort-missing':
@@ -292,7 +286,7 @@ export function problemText(f: Format): ProblemText {
       case 'rep-speeds-too-many':
       case 'rep-speeds-count':
         return problem.params.count === 1
-          ? '1 sebességet adj meg, mert egy ismétlés van.'
+          ? 'Egy sebességet adj meg, mert csak egy ismétlés van.'
           : `${problem.params.count} sebességet adj meg, minden ismétléshez egyet.`;
       case 'rep-speed-range': {
         const { least, most } = repSpeedLimits(problem.params, unit);
@@ -304,9 +298,9 @@ export function problemText(f: Format): ProblemText {
       }
 
       case 'lined-start':
-        return 'Válassz holnapi vagy későbbi kezdést.';
+        return 'Válassz holnapi vagy későbbi kezdőnapot.';
       case 'undo-loses-run':
-        return 'Ezt a módosítást nem lehet visszavonni úgy, hogy ne vesszen el egy futásod, amelyet már lefutottál.';
+        return 'Ezt a módosítást nem lehet visszavonni, mert elveszne vele egy már teljesített futásod.';
       case 'change-not-found':
         return 'Ez a módosítás már nincs az előzmények között.';
     }

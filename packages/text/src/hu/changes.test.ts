@@ -92,11 +92,11 @@ const TITLES: [note: ChangeNote, km: string, mi?: string][] = [
   [{ kind: 'notHot', date: '2027-01-01' }, 'Nincs meleg jan. 1-jén'],
   [
     { kind: 'altitude', start: '2026-12-21', end: '2026-12-25', value: 1500, unit: 'm' },
-    'Magaslat: 1500 m, dec. 21–25.',
+    'Magaslati tartózkodás: 1500 m, dec. 21–25.',
   ],
   [
     { kind: 'altitude', start: '2026-12-21', end: '2026-12-25', value: 4921, unit: 'ft' },
-    'Magaslat: 4921 ft, dec. 21–25.',
+    'Magaslati tartózkodás: 4921 ft, dec. 21–25.',
   ],
   [{ kind: 'raceTime', distanceM: 10_000, timeS: 2700 }, 'Versenyidő frissítése: 10 km, 45:00'],
   [
@@ -140,6 +140,18 @@ describe('Hungarian change titles', () => {
     for (const type of ACTIVITY_TYPES) {
       expect(say({ kind: 'easeAfter', ...ON, type })).toBe(`Könnyítés ${AFTER[type]} után`);
     }
+  });
+
+  it.each<[ActivityType, string]>([
+    ['swim', 'Úszás'],
+    ['elliptical', 'Ellipszistréneres edzés'],
+    ['snowboard', 'Snowboardozás'],
+    ['hiit', 'HIIT-edzés'],
+    ['pilates', 'Pilates'],
+    ['other', 'Tevékenység'],
+  ])('adds and removes %s as "%s"', (type, title) => {
+    expect(say({ kind: 'addActivity', date: TODAY, type })).toBe(`${title} hozzáadása`);
+    expect(say({ kind: 'removeActivity', date: TODAY, type })).toBe(`${title} törlése`);
   });
 
   it('names an activity whose type is not known', () => {

@@ -1,5 +1,6 @@
-import { kphPer, metresPer } from '@openrun/engine';
+import { ceilingF, ceilingFt, floorF, floorFt, kphPer, metresPer } from '@openrun/engine';
 import type { DistanceUnit } from '@openrun/engine';
+import type { Format } from './format.js';
 
 // What the engine takes at most or at least, in the unit it is shown in. Rounded to the side that the
 // engine takes
@@ -28,4 +29,24 @@ export const repSpeedLimits = (
 ): { least: number; most: number } => ({
   least: Math.ceil((minKph * 10) / kphPer(unit)) / 10,
   most: Math.floor((maxKph * 10) / kphPer(unit)) / 10,
+});
+
+type Limits = { readonly least: string; readonly most: string };
+
+// The limits as a runner reads them
+export const limitTexts = (f: Format) => ({
+  atMost: (metres: number, unit: DistanceUnit): string =>
+    f.measure(f.trimmed(mostDistance(metres, unit), 0), unit),
+  atLeast: (metres: number, unit: DistanceUnit): string =>
+    f.measure(f.trimmed(leastDistance(metres, unit), 1), unit),
+  // "16 °C" and "50 °C"
+  heat: (minC: number, maxC: number, unit: DistanceUnit): Limits =>
+    unit === 'mi'
+      ? { least: f.temperature(floorF(minC), 'F'), most: f.temperature(ceilingF(maxC), 'F') }
+      : { least: f.temperature(minC, 'C'), most: f.temperature(maxC, 'C') },
+  // The unit once: "1,001" and "5,000 m"
+  altitude: (minM: number, maxM: number, unit: DistanceUnit): Limits =>
+    unit === 'mi'
+      ? { least: f.whole(floorFt(minM)), most: f.elevation(ceilingFt(maxM), 'ft') }
+      : { least: f.whole(minM), most: f.elevation(maxM, 'm') },
 });

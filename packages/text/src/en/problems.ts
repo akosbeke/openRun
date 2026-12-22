@@ -1,7 +1,6 @@
-import { ceilingF, ceilingFt, floorF, floorFt } from '@openrun/engine';
 import type { DistanceUnit, Problem, ProblemDate } from '@openrun/engine';
 import type { Format } from '../format.js';
-import { goalPaceLimits, leastDistance, mostDistance, repSpeedLimits } from '../limits.js';
+import { goalPaceLimits, limitTexts, repSpeedLimits } from '../limits.js';
 import type { Plural } from '../plural.js';
 
 const DATES: Record<ProblemDate, string> = {
@@ -28,10 +27,7 @@ function timeSpan(days: number): string {
 
 // What a runner can do about a refused change, or why it was refused
 export function problemText(f: Format, plural: Plural) {
-  const atMost = (metres: number, unit: DistanceUnit): string =>
-    f.measure(f.trimmed(mostDistance(metres, unit), 0), unit);
-  const atLeast = (metres: number, unit: DistanceUnit): string =>
-    f.measure(f.trimmed(leastDistance(metres, unit), 1), unit);
+  const { atMost, atLeast, heat, altitude } = limitTexts(f);
 
   return (problem: Problem, unit: DistanceUnit): string => {
     switch (problem.code) {
@@ -177,9 +173,8 @@ export function problemText(f: Format, plural: Plural) {
 
       case 'heat-range': {
         const { minC, maxC } = problem.params;
-        return unit === 'mi'
-          ? `Enter a temperature from ${f.temperature(floorF(minC), 'F')} to ${f.temperature(ceilingF(maxC), 'F')}.`
-          : `Enter a temperature from ${f.temperature(minC, 'C')} to ${f.temperature(maxC, 'C')}.`;
+        const { least, most } = heat(minC, maxC, unit);
+        return `Enter a temperature from ${least} to ${most}.`;
       }
       case 'no-hot-day':
         return "That day isn't marked as hot.";
@@ -189,9 +184,8 @@ export function problemText(f: Format, plural: Plural) {
         return `A stay can be up to ${problem.params.days} days.`;
       case 'altitude-range': {
         const { minM, maxM } = problem.params;
-        return unit === 'mi'
-          ? `Enter an elevation from ${f.whole(floorFt(minM))} to ${f.elevation(ceilingFt(maxM), 'ft')}.`
-          : `Enter an elevation from ${f.whole(minM)} to ${f.elevation(maxM, 'm')}.`;
+        const { least, most } = altitude(minM, maxM, unit);
+        return `Enter an elevation from ${least} to ${most}.`;
       }
       case 'altitude-overlap':
         return 'This stay overlaps another altitude stay.';

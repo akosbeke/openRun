@@ -67,7 +67,7 @@ const STRENGTH_IN_SENTENCE: Record<StrengthSession['type'], string> = {
 
 const PLACEMENT_TEXT: Record<StrengthPlacement, string> = {
   withHardRun: 'a kemény futás után, így a kemény nap kemény, a könnyű nap könnyű marad',
-  qualityDay: 'egy kemény futás napján, mert csak ott van neki hely',
+  qualityDay: 'egy kemény futás napján, mert csak oda fér be',
   restDay: 'pihenőnapon, távol a kemény futásoktól',
   easyDay: 'könnyű napon, távol a kemény futásoktól',
 };
@@ -115,8 +115,10 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
     switch (warning.code) {
       case 'QUALITY_REDUCED': {
         const { from, to } = warning.params;
-        const fits = to === 0 ? 'egy sem' : `csak ${to}`;
-        return `${when} ${each}${from} kemény edzés helyett ${fits} fér el a futónapjaidon úgy, hogy ne legyen két kemény nap egymás után.`;
+        let fits = `${each}${from} kemény edzés helyett ${to === 0 ? 'egy sem' : `csak ${to}`}`;
+        // Not one in place of one: "az 1 kemény edzés sem", "hetente 1 kemény edzés sem"
+        if (from === 1 && to === 0) fits = `${each || 'az '}1 kemény edzés sem`;
+        return `${when} ${fits} fér el a futónapjaidon úgy, hogy ne legyen két kemény nap egymás után.`;
       }
       case 'STRENGTH_DOWNGRADED': {
         const { from, to } = warning.params;
@@ -128,10 +130,10 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       }
       case 'RUNS_REDUCED': {
         const { from, to } = warning.params;
-        return `${when} kicsi a heti táv ${from} értelmes hosszúságú futáshoz, ezért ${each}csak ${to} lesz.`;
+        return `${when} kevés a heti táv ${from} elég hosszú futáshoz, ezért ${each}csak ${to} lesz.`;
       }
       case 'TIME_TRIAL_SKIPPED':
-        return `${when} kicsi a heti táv az 5 km-es felmérő futáshoz, ezért az kimarad a tervből. A tempóid nem változnak.`;
+        return `${when} kevés a heti táv az 5 km-es felmérő futáshoz, ezért az kimarad a tervből. A tempóid nem változnak.`;
       case 'QUALITY_FIT_TO_WEEK': {
         const { from, to } = warning.params;
         const left = to === 0 ? 'kimarad' : `${each}csak ${to} lesz, a többi könnyű futás`;
@@ -151,7 +153,7 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'CUTBACK_WEEK':
         return `A könnyített héten a szervezeted feldolgozza az előző ${LOADED_WEEKS_BEFORE_CUTBACK} terhelő hét edzéseit.`;
       case 'TIME_TRIAL_RECALIBRATE':
-        return 'A következő szakasz előtt egy 5 km-es felmérő futás megmutatja a friss edzettségedet, és ahhoz igazíthatod a tempóidat.';
+        return 'A következő szakasz előtt egy 5 km-es felmérő futás megmutatja, milyen most az edzettséged, és ahhoz igazíthatod a tempóidat.';
       case 'TIME_TRIAL_ESTIMATED_FITNESS':
         return 'A tempóid egyelőre a szinted alapján készült becslések. Egy korai 5 km-es felmérő futás megmutatja a valódiakat.';
       case 'TAPER_WEEK':
@@ -159,13 +161,13 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'RACE_DAY':
         return 'A verseny napja. A tervben minden ide vezet.';
       case 'RACE_FORECAST':
-        return `A becsült időd ${reason.params.weeks} hét edzés várható fejlődésével számol a te szinteden. A tempóid a mostani edzettségedhez igazodnak.`;
+        return `A becsült időd azzal számol, amennyit a szinteden ${reason.params.weeks} hét edzés alatt várhatóan fejlődsz. A tempóid a mostani edzettségedhez igazodnak.`;
       case 'LEAD_IN_WEEK':
         return 'Könnyű futások, amíg hétfőn el nem kezdődik a terv első teljes hete.';
       case 'PLAN_SHORT':
         return `A terv ${reason.params.weeks} hétből áll, pedig legalább ${reason.params.recommended} az ajánlott, ezért kevesebbet fejlődsz vele.`;
       case 'RESULT_OLD':
-        return `Az eredményed ${reason.params.days} napos, ezért a tempóid pontatlanok lehetnek. Egy friss verseny vagy felmérő futás után frissülnek.`;
+        return `Az eredményed ${reason.params.days} napos, ezért a tempóid pontatlanok lehetnek. Egy új verseny vagy felmérő futás alapján frissülnek.`;
       case 'RUN_WALK_PLAN_SUGGESTED': {
         const { weeksNeeded, weeksAvailable } = reason.params;
         const fits = weeksAvailable === 0 ? 'egy sem' : `csak ${weeksAvailable}`;
@@ -183,7 +185,7 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'INJURY_GROWTH_REDUCED':
         return 'A korábbi sérüléseid miatt lassabban nő a heti táv.';
       case 'VOLUME_LIMITED_BY_RUNS':
-        return `A heti táv csak addig nő, amíg heti ${reason.params.runsPerWeek} futásba túl hosszú könnyű futások nélkül belefér. Még egy futónappal tovább nőhet.`;
+        return `Heti ${reason.params.runsPerWeek} futással egy ponton túl nem nő a heti táv, mert túl hosszúak lennének a könnyű futások. Még egy futónappal tovább nőhet.`;
       case 'AWAY_EASY':
         return 'Könnyű futás, amíg távol vagy.';
       case 'EASING':
@@ -203,20 +205,20 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'EASED_FOR_ACTIVITY':
         return 'A kérésedre könnyű futás lett belőle egy megterhelő tevékenység után.';
       case 'MOVED_FOR_ACTIVITY':
-        return `Áthelyezve a ${activityOn(reason.params)} miatt, hogy a két terhelés ne torlódjon.`;
+        return `Áthelyezve a ${activityOn(reason.params)} miatt, hogy a két terhelés ne kerüljön túl közel egymáshoz.`;
       case 'SHORTENED_FOR_ACTIVITY':
-        return `Rövidebb a tervezettnél a ${activityOn(reason.params)} miatt, hogy a két terhelés ne torlódjon.`;
+        return `Rövidebb a tervezettnél a ${activityOn(reason.params)} miatt, hogy a két terhelés ne kerüljön túl közel egymáshoz.`;
       case 'ACTIVITY_CLASH_KEPT':
-        return `A ${activityOn(reason.params)} közel van ehhez a kemény futáshoz, és a futást sem áthelyezni, sem rövidíteni nem lehet. Az egyiket vedd könnyedén.`;
+        return `A ${activityOn(reason.params)} közel van ehhez a kemény futáshoz, és a futást sem áthelyezni, sem rövidíteni nem lehet. Az egyiket csináld könnyű intenzitással.`;
       case 'ACTIVITY_NEAR_RACE':
-        return `A ${activityOn(reason.params)} közel van egy versenyhez. Vedd könnyedén.`;
+        return `A ${activityOn(reason.params)} közel van egy versenyhez. Ne erőltesd meg magad.`;
       case 'PLANNED_ACTIVITY':
         return `Betervezett ${activityNoun(reason.params.type)}. A heti futott távba nem számít bele.`;
       case 'START_VOLUME_RAISED': {
         const { fromKm, toKm, stated } = reason.params;
         const given = measures.distance(fromKm, unit);
         const from = stated ? `megadott ${given}` : `szinteden szokásos ${given}`;
-        return `A terv heti kb. ${measures.distance(toKm, unit)} futással indul a ${from} helyett. Ennyi kell ahhoz, hogy minden futásod értelmes hosszúságú könnyű futás lehessen.`;
+        return `A terv heti kb. ${measures.distance(toKm, unit)} futással indul a ${from} helyett. Ennyi kell ahhoz, hogy egyik futásod se legyen túl rövid.`;
       }
       case 'RUN_WALK_WEEK':
         return `A futás-séta ${reason.params.row}. hete. Hétről hétre kicsit nő a futás aránya.`;
@@ -233,7 +235,7 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'REALIGN_LATE': {
         const { daysOff, goal } = reason.params;
         const advice = goal
-          ? 'Gondolj egy lassabb célidőre.'
+          ? 'Fontolj meg egy lassabb célidőt.'
           : 'A tervezettnél lassabb versenyre számíts.';
         return daysOff > REALIGN_MAX_DAYS_OFF
           ? `Ennyi kihagyás után érdemes lehet újragondolni a tervet. ${advice}`

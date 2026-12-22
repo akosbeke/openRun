@@ -49,7 +49,7 @@ export const STEP_NAMES: Record<Step['kind'], string> = {
   recover: 'Pihenő',
 };
 
-const ACTIVITY_NAMES: Record<ActivityType, string> = {
+export const ACTIVITY_NAMES: Record<ActivityType, string> = {
   walk: 'Séta',
   hike: 'Túra',
   cycle: 'Kerékpározás',

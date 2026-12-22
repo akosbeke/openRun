@@ -22,7 +22,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'date-year': [
     [
       { date: 'race', maxYear: 9000 },
-      'A verseny dátuma túl messze van. Válassz egy korábbit, legkésőbb a 9000. évből.',
+      'A verseny dátuma túl messze van. Válassz olyat, amely legkésőbb 9000-ben van.',
     ],
   ],
   'date-past': [
@@ -53,7 +53,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'plan-too-long': [
     [
       { start: '2027-11-01' },
-      'A verseny túl messze van. A terv legkorábbi értelmes kezdete: 2027. nov. 1., hétfő.',
+      'A verseny túl messze van. A tervet legkorábban ekkor érdemes kezdeni: 2027. nov. 1., hétfő.',
     ],
   ],
   'race-before-start': [[NONE, 'A verseny dátuma a kezdés dátuma után legyen.']],
@@ -80,11 +80,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'name-too-long': [[{ maxChars: 500 }, 'A verseny neve legfeljebb 500 karakter lehet.']],
   'notes-too-long': [[{ maxChars: 500 }, 'A sérüléseidről legfeljebb 500 karaktert írhatsz.']],
   'weekly-volume-max': [
-    [
-      { maxKm: 300 },
-      'Legfeljebb 300 km heti távot adj meg.',
-      'Legfeljebb 186 mi heti távot adj meg.',
-    ],
+    [{ maxKm: 300 }, 'Legfeljebb heti 300 km-t adj meg.', 'Legfeljebb heti 186 mi-et adj meg.'],
   ],
   'longest-run-max': [
     [
@@ -141,8 +137,8 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'session-not-in-plan': [[NONE, 'Ez az edzés már nincs a tervedben.']],
   'session-past': [[NONE, 'Ez az edzés a múltban van.']],
   'move-after-plan': [
-    [{ until: '2026-11-22' }, 'Ez a terv nov. 22-ig tart. Válassz egy napot addig.'],
-    [{ until: '2026-11-01' }, 'Ez a terv nov. 1-jéig tart. Válassz egy napot addig.'],
+    [{ until: '2026-11-22' }, 'Ez a terv nov. 22-ig tart. Válassz egy napot a terv végéig.'],
+    [{ until: '2026-11-01' }, 'Ez a terv nov. 1-jéig tart. Válassz egy napot a terv végéig.'],
   ],
   'move-race': [[NONE, 'A versenyt nem lehet áthelyezni.']],
   'move-tune-up': [[NONE, 'A felkészülési versenyt nem lehet áthelyezni.']],
@@ -190,7 +186,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'ease-back-too-soon': [
     [{ days: 7 }, 'Fokozatosan visszatérni legalább 7 nap kihagyás után lehet.'],
   ],
-  'no-suggestion': [[NONE, 'Ez a javaslat már nem él.']],
+  'no-suggestion': [[NONE, 'Ez a javaslat már nem érvényes.']],
   'heat-range': [
     [
       { minC: 16, maxC: 50 },
@@ -198,7 +194,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
       '60 °F és 122 °F közötti hőmérsékletet adj meg.',
     ],
   ],
-  'no-hot-day': [[NONE, 'Az a nap nincs melegnek jelölve.']],
+  'no-hot-day': [[NONE, 'Az a nap nincs meleg napnak jelölve.']],
   'second-hot-day': [[{ date: '2026-12-21' }, 'A tervben már van egy meleg nap: dec. 21.']],
   'stay-too-long': [[{ days: 28 }, 'A magaslati tartózkodás legfeljebb 28 nap lehet.']],
   'altitude-range': [
@@ -260,7 +256,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   ],
   'tune-up-on-log': [[NONE, 'Azon a napon már futottál. Válassz másik dátumot.']],
   'tune-up-after-hard-day': [
-    [NONE, 'A naplód szerint közvetlenül előtte kemény napod volt. Válassz másik dátumot.'],
+    [NONE, 'A naplód szerint az előző nap kemény volt. Válassz másik dátumot.'],
   ],
   'tune-up-too-short': [
     [
@@ -289,8 +285,8 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'max-hr-range': [[{ min: 100, max: 230 }, 'A maximális pulzus 100 és 230 között legyen.']],
   'rest-hr-range': [[{ min: 30, max: 100 }, 'A nyugalmi pulzus 30 és 100 között legyen.']],
   'zone-limit-range': [[{ min: 60, max: 230 }, '60 és 230 közötti számot adj meg.']],
-  'zones-order': [[NONE, 'Minden zóna magasabban végződjön, mint az előző.']],
-  'zones-above-max': [[NONE, 'A 4. zóna a maximális pulzusod alatt végződjön.']],
+  'zones-order': [[NONE, 'Minden zóna felső határa legyen magasabb, mint az előzőé.']],
+  'zones-above-max': [[NONE, 'A 4. zóna felső határa legyen a maximális pulzusod alatt.']],
   'link-no-run': [[NONE, 'Ez a futás már nincs meg.']],
   'link-run-taken': [[NONE, 'Ez a futás már össze van kapcsolva egy edzéssel.']],
   'link-run-copy': [
@@ -306,8 +302,8 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'link-speeds-not-asked': [[NONE, 'Ehhez az edzéshez nem kellenek futópados sebességek.']],
   'run-not-linked': [[NONE, 'Ez a futás nincs összekapcsolva a terved egyik edzésével sem.']],
   'log-session-gone': [[NONE, 'Ez az edzés már nincs a tervedben.']],
-  'log-other-date': [[NONE, 'A futást az edzése napjára lehet naplózni.']],
-  'log-after-today': [[NONE, 'Ez a futás még hátravan. A napjától kezdve naplózhatod.']],
+  'log-other-date': [[NONE, 'Futást csak az edzése napjára lehet naplózni.']],
+  'log-after-today': [[NONE, 'Ez a futás még hátravan. Az edzés napjától naplózhatod.']],
   'skip-reason-missing': [[NONE, 'Válaszd ki, miért hagytad ki.']],
   'effort-missing': [[NONE, 'Add meg a futás intenzitását.']],
   'effort-range': [[{ min: 1, max: 10 }, '1 és 10 közötti intenzitást válassz.']],
@@ -315,7 +311,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'rep-speeds-not-asked': [[NONE, 'Ehhez a futáshoz nem kell megadni az ismétlések sebességét.']],
   'rep-speeds-too-many': [[{ count: 3 }, '3 sebességet adj meg, minden ismétléshez egyet.']],
   'rep-speeds-count': [
-    [{ count: 1 }, '1 sebességet adj meg, mert egy ismétlés van.'],
+    [{ count: 1 }, 'Egy sebességet adj meg, mert csak egy ismétlés van.'],
     [{ count: 10 }, '10 sebességet adj meg, minden ismétléshez egyet.'],
   ],
   'rep-speed-range': [
@@ -329,11 +325,11 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [{ step: 0.1, unit: 'km' }, 'Az ismétlések sebességét 0,1 km/h-s lépésekben lehet megadni.'],
     [{ step: 0.1, unit: 'mi' }, 'Az ismétlések sebességét 0,1 mph-s lépésekben lehet megadni.'],
   ],
-  'lined-start': [[NONE, 'Válassz holnapi vagy későbbi kezdést.']],
+  'lined-start': [[NONE, 'Válassz holnapi vagy későbbi kezdőnapot.']],
   'undo-loses-run': [
     [
       NONE,
-      'Ezt a módosítást nem lehet visszavonni úgy, hogy ne vesszen el egy futásod, amelyet már lefutottál.',
+      'Ezt a módosítást nem lehet visszavonni, mert elveszne vele egy már teljesített futásod.',
     ],
   ],
   'change-not-found': [[NONE, 'Ez a módosítás már nincs az előzmények között.']],

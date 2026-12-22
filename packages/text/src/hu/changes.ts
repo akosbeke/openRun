@@ -2,16 +2,19 @@ import type { ActivityType, DistanceUnit, IsoDate } from '@openrun/engine';
 import type { ChangeText } from '../en/changes.js';
 import type { Format } from '../format.js';
 import { article, onDay, withEnding } from './grammar.js';
-import { activityNoun, distanceNames } from './names.js';
+import { ACTIVITY_NAMES, activityNoun, distanceNames } from './names.js';
 import { runName } from './runNames.js';
 
 const UNIT_WORDS: Record<DistanceUnit, string> = { km: 'kilométerben', mi: 'mérföldben' };
 
-// "Túra", "HIIT-edzés"
-function activityTitle(type: ActivityType): string {
-  const noun = activityNoun(type);
-  return `${noun.charAt(0).toUpperCase()}${noun.slice(1)}`;
-}
+// An activity at the start of "___ hozzáadása"
+const ACTIVITY_TITLES: Record<ActivityType, string> = {
+  ...ACTIVITY_NAMES,
+  elliptical: 'Ellipszistréneres edzés',
+  snowboard: 'Snowboardozás',
+  hiit: 'HIIT-edzés',
+  other: 'Tevékenység',
+};
 
 // "a túra után", "az úszás után"
 function afterActivity(type: ActivityType | undefined): string {
@@ -57,9 +60,9 @@ export function changeText(f: Format): ChangeText {
       case 'pacesFromTraining':
         return 'Tempók frissítése az edzések alapján';
       case 'addActivity':
-        return `${activityTitle(note.type)} hozzáadása`;
+        return `${ACTIVITY_TITLES[note.type]} hozzáadása`;
       case 'removeActivity':
-        return `${activityTitle(note.type)} törlése`;
+        return `${ACTIVITY_TITLES[note.type]} törlése`;
       case 'hotDay': {
         const day = note.date === today ? 'ma' : onDay(shortDate(note.date));
         return `Meleg nap ${day}: ${f.temperature(note.value, note.unit)}`;
@@ -69,7 +72,7 @@ export function changeText(f: Format): ChangeText {
           ? 'Ma nincs meleg'
           : `Nincs meleg ${onDay(shortDate(note.date))}`;
       case 'altitude':
-        return `Magaslat: ${f.elevation(note.value, note.unit)}, ${f.dateRange(note.start, note.end)}`;
+        return `Magaslati tartózkodás: ${f.elevation(note.value, note.unit)}, ${f.dateRange(note.start, note.end)}`;
       case 'raceTime':
         return `Versenyidő frissítése: ${f.raceDistance(note.distanceM, unit)}, ${f.raceTime(note.timeS)}`;
       case 'shortenAfter':
