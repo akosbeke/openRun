@@ -10,6 +10,7 @@ import type {
 import type { FitnessSource } from '../../codes.js';
 import type { Format } from '../../format.js';
 import { raceNear } from '../../namedDistances.js';
+import { speedRange } from '../../repSpeeds.js';
 import type { ChangeContext, ChangeText } from '../changes.js';
 import { DISTANCES_IN_SENTENCE } from '../distances.js';
 import { distanceNames } from '../names.js';
@@ -116,6 +117,7 @@ export function fitnessText(f: Format, change: ChangeText) {
 export function paceCheckText(f: Format) {
   const day = (date: IsoDate) => f.date(date, 'short');
   const effortText = (effort: number) => `effort ${effort}`;
+  const speeds = speedRange(f);
 
   return {
     title: 'Pace check',
@@ -139,12 +141,8 @@ export function paceCheckText(f: Format) {
       { minKph, maxKph }: PacedRep['band'],
       unit: DistanceUnit,
     ): string => {
-      const range = (from: number, to: number) => {
-        const speeds = [...new Set([from, to])].map((kph) => f.speedNumber(kph, unit));
-        return f.measure(speeds.join('–'), f.speedUnit(unit));
-      };
       const rated = effort === undefined ? 'no effort' : effortText(effort);
-      return `${day(date)}, ${rated}: ${range(slowestKph, fastestKph)} against ${range(minKph, maxKph)}`;
+      return `${day(date)}, ${rated}: ${speeds(slowestKph, fastestKph, unit)} against ${speeds(minKph, maxKph, unit)}`;
     },
   };
 }

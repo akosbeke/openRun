@@ -46,7 +46,7 @@ import type { TrackState } from '../lib/useRunTrack';
 
 function Reps({ planned }: { planned: RunPlanned }) {
   const unit = useUnit();
-  const { adjust, format, progress } = useText();
+  const { format, progress } = useText();
   const { reps } = progress.run;
   return (
     <Panel title={reps.heading} label={reps.heading}>
@@ -72,7 +72,7 @@ function Reps({ planned }: { planned: RunPlanned }) {
           {repResults(planned).map((rep, i) => (
             <tr key={i} role="row">
               <th scope="row" role="rowheader">
-                {adjust.log.rep(i + 1)}
+                {reps.name(i + 1)}
               </th>
               <td role="cell">{rep.kph === undefined ? '–' : format.pace(3600 / rep.kph, unit)}</td>
               <td className="table-faint" role="cell">

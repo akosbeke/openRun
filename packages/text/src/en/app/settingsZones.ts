@@ -1,7 +1,5 @@
-import type { ZoneLimits } from '@openrun/engine';
+import { zoneRanges } from '../../zoneRanges.js';
 import type { PlanText } from './plan.js';
-
-type FiveZones = readonly [string, string, string, string, string];
 
 const SET_BY_YOU = 'Set by you.';
 
@@ -46,13 +44,10 @@ export function zonesText({ hrZone, hrZones }: PlanText['details']) {
     // For screen readers: the field with the zone's highest heart rate
     limit: (zone: number) => `Zone ${zone} up to`,
     // The lowest zone first
-    ranges: (limits: ZoneLimits): FiveZones => [
-      `up to ${limits[0]}`,
-      `${limits[0] + 1}–${limits[1]}`,
-      `${limits[1] + 1}–${limits[2]}`,
-      `${limits[2] + 1}–${limits[3]}`,
-      `${limits[3] + 1} and up`,
-    ],
+    ranges: zoneRanges(
+      (bpm) => `up to ${bpm}`,
+      (bpm) => `${bpm} and up`,
+    ),
     limitsNote:
       'Zones follow your max heart rate. Change a limit to fit your own; changing max heart rate sets them back.',
   };

@@ -1,5 +1,6 @@
-import type { DistanceUnit, PlannedRep, RepVerdict, RunNameId, RunRecord } from '@openrun/engine';
+import type { DistanceUnit, RepVerdict, RunNameId, RunRecord } from '@openrun/engine';
 import type { Format } from '../../format.js';
+import { paceTarget } from '../../repSpeeds.js';
 import { splitChange, splitName } from '../../splits.js';
 import { RUN_GONE } from '../problems.js';
 import { runName } from '../runNames.js';
@@ -39,9 +40,9 @@ export function progressRunText(f: Format, { details, session: { figure, page } 
     reps: {
       heading: 'Plan vs actual',
       column: { rep: 'Rep', pace: figure.pace, target: 'Target', result: 'Result' },
-      // As paces, the fastest first
-      target: ({ minKph, maxKph }: PlannedRep['band'], unit: DistanceUnit) =>
-        `${f.pace(3600 / maxKph, unit)}–${f.pace(3600 / minKph, unit)}`,
+      // Under column.rep
+      name: (n: number) => `Rep ${n}`,
+      target: paceTarget(f),
       verdict: VERDICTS,
     },
 

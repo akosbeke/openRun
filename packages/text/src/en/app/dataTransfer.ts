@@ -1,6 +1,8 @@
 import type { DistanceUnit, IsoDate, PlanRequest } from '@openrun/engine';
 import type { Device, ExportNote, LostData, RestoreProblem } from '../../codes.js';
 import type { Format } from '../../format.js';
+import { lostNames } from '../../lostData.js';
+import type { LostCounts } from '../../lostData.js';
 import type { Plural } from '../../plural.js';
 import type { Shared } from './shared.js';
 
@@ -107,15 +109,7 @@ export function restoreText(
         one: `${n} run stays in Activity, but isn't logged in the plan`,
         other: `${n} runs stay in Activity, but aren't logged in the plan`,
       }),
-    // How many of each kind can't be read
-    lost: (counts: Readonly<Partial<Record<LostData, number>>>): string => {
-      const kinds = Object.keys(lost) as LostData[];
-      const names = kinds.flatMap((kind) => {
-        const n = counts[kind];
-        return n === undefined ? [] : lost[kind](n);
-      });
-      return [...new Set(names)].join(', ');
-    },
+    lost: (counts: LostCounts): string => lostNames(lost, counts),
     incomplete: 'Some data was already missing when this file was saved.',
   };
 }

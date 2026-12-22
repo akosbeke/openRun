@@ -3,6 +3,10 @@ import { textFor } from '../../text.js';
 const { run } = textFor('en').progress;
 const german = textFor('en', 'DE').progress.run;
 
+it('names a rep', () => {
+  expect(run.reps.name(3)).toBe('Rep 3');
+});
+
 it('gives the target of a rep in the unit, faster first', () => {
   const band = { minKph: 12, maxKph: 15 };
   expect(run.reps.target(band, 'km')).toBe('4:00–5:00');

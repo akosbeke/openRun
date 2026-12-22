@@ -6,6 +6,7 @@ import type {
   SkipReason,
   StrengthSession,
 } from '@openrun/engine';
+import { ago } from '../../ago.js';
 import type { NearDay } from '../../codes.js';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
@@ -49,16 +50,9 @@ export function raceInSentence(distance: Distance, unit: DistanceUnit, f: Format
   return withArticle(`${f.raceDistance(distanceMetres(distance), unit)} race`);
 }
 
-// How long ago something was, in its largest whole unit; a time still to come is just now
 export function agoText(plural: Plural, minutes: number): string {
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) {
-    return plural(minutes, { one: `${minutes} minute ago`, other: `${minutes} minutes ago` });
-  }
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
-    return plural(hours, { one: `${hours} hour ago`, other: `${hours} hours ago` });
-  }
-  const days = Math.floor(hours / 24);
-  return plural(days, { one: `${days} day ago`, other: `${days} days ago` });
+  const since = ago(minutes);
+  if (since.unit === 'now') return 'just now';
+  const { n, unit } = since;
+  return plural(n, { one: `${n} ${unit} ago`, other: `${n} ${unit}s ago` });
 }
