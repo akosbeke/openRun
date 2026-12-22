@@ -480,7 +480,7 @@ describe('a stored chain', () => {
     const fallback: ChainState = {
       ...newChainState(base, newId(new Date())),
       fallback: true,
-      nextError: { code: 'plan-too-short', params: { minimum: 4, available: 1 } },
+      nextError: { code: 'plan-too-short', params: { minWeeks: 4, availableWeeks: 1 } },
     };
     expect(roundTrip(fallback)).toEqual({ status: 'ok', ...fallback });
     const unextended: ChainState = {
@@ -524,7 +524,7 @@ describe('a stored chain', () => {
     const loaded = roundTrip({
       ...newChainState(benchmark, newId(new Date())),
       next: { plan: recovery, lined: false, id: 'b' },
-      nextError: { code: 'plan-too-short', params: { minimum: 4, available: 1 } },
+      nextError: { code: 'plan-too-short', params: { minWeeks: 4, availableWeeks: 1 } },
     });
     expect(loaded.status === 'ok' && loaded.next?.id).toBe('b');
     expect(loaded.status === 'ok' && loaded).not.toHaveProperty('nextError');

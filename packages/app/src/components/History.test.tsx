@@ -16,11 +16,15 @@ const entry = (id: string, note: ChangeNote, appliedAt: Date): HistoryEntry => (
 const history = [
   entry(
     'c',
-    { kind: 'move', session: 'long-easy', toDate: '2026-12-13' },
+    { kind: 'move', session: 'long-easy', fromDate: '2026-12-12', toDate: '2026-12-13' },
     new Date(2026, 11, 10, 23, 30),
   ),
   entry('b', { kind: 'raceTime', distanceM: 10_000, timeS: 2910 }, new Date(2026, 11, 8, 9, 0)),
-  entry('a', { kind: 'move', session: 'easy', toDate: '2026-12-04' }, new Date(2026, 11, 2, 0, 15)),
+  entry(
+    'a',
+    { kind: 'move', session: 'easy', fromDate: '2026-12-05', toDate: '2026-12-04' },
+    new Date(2026, 11, 2, 0, 15),
+  ),
 ];
 
 const show = (onUndo = vi.fn()) =>

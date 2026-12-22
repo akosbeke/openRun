@@ -45,7 +45,9 @@ export function importRun(plan: Plan, sent: SentWorkout, run: FoundRun, today: I
   if (sent.workout.location === 'indoor')
     return { kind: 'treadmill', sessionId: session.id, date: run.date };
 
-  // Neither a move (the id and date) nor the unit it was sent in changes what the runner ran
+  // Neither a move (the id and date) nor the unit it was sent in changes what the runner ran. A field
+  // added to WatchWorkout later must be left out here when the sent workout lacks it, or every run
+  // sent before the update counts as changed
   const { sessionId: sentId, date: sentDate } = sent.workout;
   const changed = !(['km', 'mi'] as const).some((unit) =>
     deepEqual(

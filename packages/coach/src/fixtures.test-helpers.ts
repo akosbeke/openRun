@@ -19,7 +19,7 @@ const request = JSON.parse(
   readFileSync(new URL('../../engine/fixtures/benchmark.json', import.meta.url), 'utf8'),
 ) as PlanRequest;
 
-const source = { bundleId: 'com.apple.health', app: 'Health' };
+const source = { bundleId: 'com.apple.health' };
 
 // Week 3 of the benchmark plan runs Mon 7 Dec to Sun 13 Dec 2026
 export const TODAY = '2026-12-09';

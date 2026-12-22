@@ -498,6 +498,17 @@ describe('suggestions and accept_suggestion', () => {
     expect(proposalOf(ctx, 'id-1')).toEqual(recalibrate(plan, suggestion.result, today, []));
   });
 
+  // The session the suggestion is about, as the change's note names it
+  const suggestedIn = (data: CoachData) => {
+    const plan = planOf(data) as Plan;
+    const suggestion = activitySuggestion(plan, data.doc.activities, {}, TODAY, []);
+    const session = plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.id === suggestion?.sessionId);
+    if (session?.kind !== 'run') throw new Error('fixture has no activity suggestion');
+    return { session: session.nameId, date: session.date };
+  };
+
   it('keep the activity out of the label and the applied operation when runs are not shared', () => {
     const data = raceData({ activities: [bigHike] });
     const ctx = context(data, { ...DEFAULT_GRANTS, runs: 'none' });
@@ -508,15 +519,16 @@ describe('suggestions and accept_suggestion', () => {
     // Neither the operation nor the activity's type
     expect(applied.data).toEqual({
       label: 'Shorten after your activity',
-      note: { kind: 'shortenAfter' },
+      note: { kind: 'shortenAfter', ...suggestedIn(data) },
     });
   });
 
   it('store the change after an activity with its type only when runs are shared', () => {
     const data = raceData({ activities: [bigHike] });
+    const after = { kind: 'shortenAfter', ...suggestedIn(data) } as const;
     for (const [grants, note] of [
-      [DEFAULT_GRANTS, { kind: 'shortenAfter', type: 'hike' }],
-      [{ ...DEFAULT_GRANTS, runs: 'none' }, { kind: 'shortenAfter' }],
+      [DEFAULT_GRANTS, { ...after, type: 'hike' }],
+      [{ ...DEFAULT_GRANTS, runs: 'none' }, after],
     ] as const) {
       const applied: Preview[] = [];
       const ctx = context(data, grants, (p) => {
@@ -528,14 +540,15 @@ describe('suggestions and accept_suggestion', () => {
       call(ctx, 'apply_change', { preview_id: 'id-1' });
       const [preview] = applied;
       if (!preview) throw new Error('apply was not called');
-      const after = applyOperation(data.doc, preview.operation).doc;
-      expect(after.chain?.current.history[0]?.note).toEqual(note);
+      const { doc } = applyOperation(data.doc, preview.operation);
+      expect(doc.chain?.current.history[0]?.note).toEqual(note);
     }
   });
 
   it('undo and a retried apply hide the activity of a change the app made', () => {
     const plan = planOf(raceData()) as Plan;
-    const note = { kind: 'easeAfter', type: 'cycle' } as const;
+    const shown = { kind: 'easeAfter', session: 'easy', date: '2026-12-10' } as const;
+    const note = { ...shown, type: 'cycle' } as const;
     const suggestion = activitySuggestion(plan, [bigHike], {}, TODAY, []);
     if (!suggestion) throw new Error('fixture has no activity suggestion');
     const data = raceData({
@@ -549,7 +562,7 @@ describe('suggestions and accept_suggestion', () => {
     expect(undo.data).not.toHaveProperty('note');
     expect(call(ctx, 'apply_change', { preview_id: 'gone' })).toEqual({
       text: 'Already applied: Ease after your activity.',
-      data: { label: 'Ease after your activity', note: { kind: 'easeAfter' } },
+      data: { label: 'Ease after your activity', note: shown },
     });
     expect(call(context(data), 'undo_change', { changeId: 'h1' }).data).toMatchObject({
       label: 'Undo: "Ease after your ride"',
@@ -656,7 +669,12 @@ describe('apply_change', () => {
   it('answers Already applied for an unknown id the host says it saved', () => {
     const ctx = context(data);
     const asked: string[] = [];
-    const note = { kind: 'move', session: 'tempo-continuous', toDate: '2026-12-11' } as const;
+    const note = {
+      kind: 'move',
+      session: 'tempo-continuous',
+      fromDate: '2026-12-09',
+      toDate: '2026-12-11',
+    } as const;
     const saved: Record<string, { note?: ChangeNote }> = {
       saved: { note },
       undo: {},

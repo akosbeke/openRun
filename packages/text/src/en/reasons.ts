@@ -4,7 +4,6 @@ import {
   LOADED_WEEKS_BEFORE_CUTBACK,
   REALIGN_MAX_DAYS_OFF,
   metresPer,
-  runNameId,
 } from '@openrun/engine';
 import type {
   ActivityType,
@@ -107,8 +106,8 @@ export function reasonText(reason: Reason, unit: DistanceUnit): string {
     case 'PHASE_PURPOSE':
       return PHASE_TEXT[reason.params.phase];
     case 'SESSION_PURPOSE': {
-      const { templateId, purpose, unit: planUnit } = reason.params;
-      return `${runName(runNameId(templateId, planUnit ?? 'km'))} ${PURPOSE_TEXT[purpose]}.`;
+      const { nameId, purpose } = reason.params;
+      return `${runName(nameId)} ${PURPOSE_TEXT[purpose]}.`;
     }
     case 'CUTBACK_WEEK':
       return `A lighter week after ${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks lets your body absorb the training.`;

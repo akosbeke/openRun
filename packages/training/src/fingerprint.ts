@@ -41,7 +41,10 @@ export function fnv1a64(s: string): string {
 // A phone and a server on different versions make the same training with another version in it
 const unversioned = (plan: Plan) => ({ ...plan, engineVersion: undefined });
 
-const hashed = ({ current, next, ...rest }: ChainState) => ({
+// Why a plan could not be made is left out: it is worked out again, and a phone and a server on
+// different versions can word it with different codes
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const hashed = ({ current, next, nextError, extendError, ...rest }: ChainState) => ({
   ...rest,
   current: {
     ...current,

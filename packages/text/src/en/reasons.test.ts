@@ -14,7 +14,7 @@ const SAMPLES: { [C in ReasonCode]: Extract<Reason, { code: C }> } = {
   PHASE_PURPOSE: { code: 'PHASE_PURPOSE', params: { phase: 'build' } },
   SESSION_PURPOSE: {
     code: 'SESSION_PURPOSE',
-    params: { templateId: 'cruise-1k', purpose: 'threshold' },
+    params: { nameId: 'cruise-1k', purpose: 'threshold' },
   },
   CUTBACK_WEEK: { code: 'CUTBACK_WEEK' },
   TIME_TRIAL_RECALIBRATE: { code: 'TIME_TRIAL_RECALIBRATE' },
@@ -214,14 +214,22 @@ describe('explain', () => {
     expect(explain(byLevel, 'mi')).toContain('the 10 mi a week your level');
   });
 
-  it("names a session by the plan's unit, whatever unit the text is in", () => {
+  it('names a session by its own name, whatever unit the text is in', () => {
     const planned: Reason = {
       code: 'SESSION_PURPOSE',
-      params: { templateId: 'cruise-1k', purpose: 'threshold', unit: 'mi' },
+      params: { nameId: 'cruise-1mi', purpose: 'threshold' },
     };
     expect(explain(planned, 'mi')).toMatch(/^Cruise miles /);
     expect(explain(planned, 'km')).toMatch(/^Cruise miles /);
     expect(explain(SAMPLES.SESSION_PURPOSE, 'mi')).toMatch(/^Cruise kilometres /);
+  });
+
+  it('calls an easy walk by its name, not a run/walk', () => {
+    const walk: Reason = {
+      code: 'SESSION_PURPOSE',
+      params: { nameId: 'easy-walk', purpose: 'aerobic' },
+    };
+    expect(explain(walk, 'km')).toMatch(/^Easy walk builds /);
   });
 
   it('words the warnings for moved sessions with weekday names', () => {

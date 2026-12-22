@@ -77,7 +77,7 @@
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                  "params": { "nameId": "easy", "purpose": "aerobic" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -108,7 +108,7 @@
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "cruise-1k", "purpose": "threshold", "unit": "mi" }
+                  "params": { "nameId": "cruise-1mi", "purpose": "threshold" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -157,7 +157,7 @@
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  "params": { "nameId": "long-easy", "purpose": "endurance" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -198,7 +198,7 @@
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                  "params": { "nameId": "easy", "purpose": "aerobic" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -229,7 +229,7 @@
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "fartlek-structured", "purpose": "vo2max" }
+                  "params": { "nameId": "fartlek-structured", "purpose": "vo2max" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -278,7 +278,7 @@
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "long-easy", "purpose": "endurance" }
+                  "params": { "nameId": "long-easy", "purpose": "endurance" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
               ],
@@ -319,7 +319,7 @@
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                  "params": { "nameId": "easy", "purpose": "aerobic" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                 { "code": "TAPER_WEEK" }
@@ -351,7 +351,7 @@
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                  "params": { "nameId": "easy", "purpose": "aerobic" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                 { "code": "TAPER_WEEK" }
@@ -384,7 +384,7 @@
               "why": [
                 {
                   "code": "SESSION_PURPOSE",
-                  "params": { "templateId": "easy", "purpose": "aerobic" }
+                  "params": { "nameId": "easy", "purpose": "aerobic" }
                 },
                 { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                 { "code": "TAPER_WEEK" }
@@ -488,7 +488,7 @@
     "history": [
       {
         "id": "change-1",
-        "note": { "kind": "move", "session": "easy", "toDate": "2026-12-11" },
+        "note": { "kind": "move", "session": "easy", "fromDate": "2026-12-10", "toDate": "2026-12-11" },
         "appliedAt": "2026-12-08T18:00:00.000Z",
         "before": {
           "engineVersion": "0.3.0",
@@ -561,7 +561,7 @@
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                      "params": { "nameId": "easy", "purpose": "aerobic" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -592,7 +592,7 @@
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "cruise-1k", "purpose": "threshold", "unit": "mi" }
+                      "params": { "nameId": "cruise-1mi", "purpose": "threshold" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -641,7 +641,7 @@
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "long-easy", "purpose": "endurance" }
+                      "params": { "nameId": "long-easy", "purpose": "endurance" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -682,7 +682,7 @@
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                      "params": { "nameId": "easy", "purpose": "aerobic" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -713,7 +713,7 @@
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "fartlek-structured", "purpose": "vo2max" }
+                      "params": { "nameId": "fartlek-structured", "purpose": "vo2max" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -762,7 +762,7 @@
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "long-easy", "purpose": "endurance" }
+                      "params": { "nameId": "long-easy", "purpose": "endurance" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                   ],
@@ -803,7 +803,7 @@
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                      "params": { "nameId": "easy", "purpose": "aerobic" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                     { "code": "TAPER_WEEK" }
@@ -835,7 +835,7 @@
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                      "params": { "nameId": "easy", "purpose": "aerobic" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                     { "code": "TAPER_WEEK" }
@@ -867,7 +867,7 @@
                   "why": [
                     {
                       "code": "SESSION_PURPOSE",
-                      "params": { "templateId": "easy", "purpose": "aerobic" }
+                      "params": { "nameId": "easy", "purpose": "aerobic" }
                     },
                     { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                     { "code": "TAPER_WEEK" }
@@ -1037,7 +1037,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "recovery-run", "purpose": "recovery" }
+                    "params": { "nameId": "recovery-run", "purpose": "recovery" }
                   },
                   { "code": "LEAD_IN_WEEK" }
                 ],
@@ -1078,7 +1078,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "recovery-run", "purpose": "recovery" }
+                    "params": { "nameId": "recovery-run", "purpose": "recovery" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
                 ],
@@ -1109,7 +1109,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
                 ],
@@ -1140,7 +1140,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
                 ],
@@ -1289,7 +1289,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1338,7 +1338,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1369,7 +1369,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1410,7 +1410,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                    "params": { "nameId": "fartlek-light", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1456,7 +1456,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1487,7 +1487,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1528,7 +1528,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                    "params": { "nameId": "hill-sprints", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1574,7 +1574,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1605,7 +1605,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1646,7 +1646,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -1696,7 +1696,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "time-trial-5k", "purpose": "test" }
+                    "params": { "nameId": "time-trial-5k", "purpose": "test" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" },
@@ -1742,7 +1742,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -1784,7 +1784,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                    "params": { "nameId": "fartlek-light", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1830,7 +1830,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1861,7 +1861,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1902,7 +1902,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                    "params": { "nameId": "hill-sprints", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1948,7 +1948,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -1979,7 +1979,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2020,7 +2020,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2069,7 +2069,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2100,7 +2100,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2141,7 +2141,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                    "params": { "nameId": "fartlek-light", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -2188,7 +2188,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "time-trial-5k", "purpose": "test" }
+                    "params": { "nameId": "time-trial-5k", "purpose": "test" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" },
@@ -2234,7 +2234,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -2276,7 +2276,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                    "params": { "nameId": "hill-sprints", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2322,7 +2322,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2353,7 +2353,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2394,7 +2394,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2443,7 +2443,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2474,7 +2474,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2515,7 +2515,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "fartlek-light", "purpose": "aerobic" }
+                    "params": { "nameId": "fartlek-light", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2561,7 +2561,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2592,7 +2592,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } }
                 ],
@@ -2633,7 +2633,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "hill-sprints", "purpose": "speed" }
+                    "params": { "nameId": "hill-sprints", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -2680,7 +2680,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "time-trial-5k", "purpose": "test" }
+                    "params": { "nameId": "time-trial-5k", "purpose": "test" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" },
@@ -2726,7 +2726,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "base" } },
                   { "code": "CUTBACK_WEEK" }
@@ -2827,7 +2827,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "recovery-run", "purpose": "recovery" }
+                    "params": { "nameId": "recovery-run", "purpose": "recovery" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
                 ],
@@ -2858,7 +2858,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy-strides", "purpose": "speed" }
+                    "params": { "nameId": "easy-strides", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "recovery" } }
                 ],
@@ -2978,7 +2978,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3009,7 +3009,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "cruise-1k", "purpose": "threshold", "unit": "mi" }
+                    "params": { "nameId": "cruise-1mi", "purpose": "threshold" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3058,7 +3058,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3099,7 +3099,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3130,7 +3130,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "fartlek-structured", "purpose": "vo2max" }
+                    "params": { "nameId": "fartlek-structured", "purpose": "vo2max" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3179,7 +3179,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "build" } }
                 ],
@@ -3220,7 +3220,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "peak" } }
                 ],
@@ -3251,7 +3251,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "tempo-continuous", "purpose": "threshold" }
+                    "params": { "nameId": "tempo-continuous", "purpose": "threshold" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "peak" } }
                 ],
@@ -3295,7 +3295,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "long-easy", "purpose": "endurance" }
+                    "params": { "nameId": "long-easy", "purpose": "endurance" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "peak" } }
                 ],
@@ -3336,7 +3336,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "sharpener", "purpose": "speed" }
+                    "params": { "nameId": "sharpener", "purpose": "speed" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                   { "code": "TAPER_WEEK" }
@@ -3386,7 +3386,7 @@
                 "why": [
                   {
                     "code": "SESSION_PURPOSE",
-                    "params": { "templateId": "easy", "purpose": "aerobic" }
+                    "params": { "nameId": "easy", "purpose": "aerobic" }
                   },
                   { "code": "PHASE_PURPOSE", "params": { "phase": "taper" } },
                   { "code": "TAPER_WEEK" }
@@ -3555,7 +3555,7 @@
   "activities": [
     {
       "id": "activity-yoga",
-      "source": { "bundleId": "com.apple.health.example", "app": "Workout" },
+      "source": { "bundleId": "com.apple.health.example" },
       "start": "2026-12-14T18:00:00.000Z",
       "end": "2026-12-14T18:45:00.000Z",
       "date": "2026-12-14",
@@ -3564,7 +3564,7 @@
     },
     {
       "id": "activity-hike",
-      "source": { "bundleId": "com.apple.health.example", "app": "Workout" },
+      "source": { "bundleId": "com.apple.health.example" },
       "start": "2026-12-13T08:00:00.000Z",
       "end": "2026-12-13T10:30:00.000Z",
       "date": "2026-12-13",

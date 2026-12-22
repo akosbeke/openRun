@@ -136,7 +136,7 @@ test.describe('Activity', () => {
     const date = isoDaysFromToday(0);
     const hike = {
       id: 'hike-1',
-      source: { bundleId: 'com.apple.health.workout', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.workout' },
       start: `${date}T00:01:00.000Z`,
       end: `${date}T00:02:00.000Z`,
       date,

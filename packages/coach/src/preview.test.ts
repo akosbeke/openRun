@@ -26,7 +26,10 @@ const toDate = ((): IsoDate => {
 })();
 const move = moveSession(plan, run.id, toDate, chainEnd(plan));
 const NOW = { today: TODAY, at: '2026-12-09T10:00:00.000Z' };
-const entry = { id: 'c1', note: { kind: 'move', session: run.nameId, toDate } as const };
+const entry = {
+  id: 'c1',
+  note: { kind: 'move', session: run.nameId, fromDate: run.date, toDate } as const,
+};
 const moveBody: PlanChangeBody = { op: 'moveSession', args: { sessionId: run.id, toDate } };
 const appliedOf = (body: PlanChangeBody, d = data): TrainingDocument =>
   applyOperation(d.doc, makeOperation({ ...body, entry }, NOW, [])).doc;

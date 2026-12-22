@@ -53,12 +53,15 @@ const badMove = (id: string): Operation =>
   make({
     op: 'moveSession',
     args: { sessionId: 'no-such-session', toDate: '2026-12-20' as IsoDate },
-    entry: { id, note: { kind: 'move', session: 'easy', toDate: '2026-12-20' } },
+    entry: {
+      id,
+      note: { kind: 'move', session: 'easy', fromDate: '2026-12-19', toDate: '2026-12-20' },
+    },
   });
 const track: TrackPoint[] = [{ t: 0, lat: 52.5, lon: 13.4 } as unknown as TrackPoint];
 const recordOf = (id: string): RunRecord => ({
   id,
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-15T09:00:00.000Z',
   end: '2026-12-15T09:25:00.000Z',
   date: '2026-12-15' as IsoDate,

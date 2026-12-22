@@ -15,19 +15,30 @@ import {
   MAX_RESULT_TIME_S,
   TUNE_UP_NAME_MAX_CHARS,
 } from './tables.js';
-import type { ActivityType, DistanceUnit, IsoDate, RunNameId, Trip } from './types.js';
+import type { ActivityType, DistanceUnit, IsoDate, RaceResult, RunNameId, Trip } from './types.js';
 import { FEET_PER_METRE } from './units.js';
-import { distanceUnit, int, num, object, oneOf } from './validate.js';
+import { RESULT_SOURCES, distanceUnit, int, num, object, oneOf } from './validate.js';
 
-// What a change to the plan was, as values: each reader words it in their language. Temperatures,
-// elevations and shortened distances keep the number and unit the runner typed
+// What a change to the plan was, as values: each reader words it in their language. Temperatures and
+// elevations are in the unit the runner typed; other distances are in metres, whatever unit they show
 export type ChangeNote =
-  | { readonly kind: 'move'; readonly session: RunNameId | 'strength'; readonly toDate: IsoDate }
+  | {
+      readonly kind: 'move';
+      readonly session: RunNameId | 'strength';
+      readonly fromDate: IsoDate;
+      readonly toDate: IsoDate;
+    }
   // The run was done on another day than planned
-  | { readonly kind: 'movedToRunDay'; readonly session: RunNameId }
+  | {
+      readonly kind: 'movedToRunDay';
+      readonly session: RunNameId;
+      readonly fromDate: IsoDate;
+      readonly toDate: IsoDate;
+    }
   | {
       readonly kind: 'shorten';
       readonly session: RunNameId;
+      readonly date: IsoDate; // the session's
       readonly target:
         { readonly metres: number; readonly unit: DistanceUnit } | { readonly seconds: number };
     }
@@ -49,7 +60,11 @@ export type ChangeNote =
   | { readonly kind: 'goalTime'; readonly timeS?: number } // no time: cleared
   | { readonly kind: 'easeBackIn' }
   | { readonly kind: 'pacesFromTraining' }
-  | { readonly kind: 'addActivity' | 'removeActivity'; readonly type: ActivityType }
+  | {
+      readonly kind: 'addActivity' | 'removeActivity';
+      readonly date: IsoDate;
+      readonly type: ActivityType;
+    }
   | {
       readonly kind: 'hotDay';
       readonly date: IsoDate;
@@ -64,15 +79,24 @@ export type ChangeNote =
       readonly value: number;
       readonly unit: 'm' | 'ft';
     }
-  | { readonly kind: 'raceTime'; readonly distanceM: number; readonly timeS: number }
-  // No type: made by an assistant without access to runs
-  | { readonly kind: 'shortenAfter' | 'easeAfter'; readonly type?: ActivityType };
+  | {
+      readonly kind: 'raceTime';
+      readonly distanceM: number;
+      readonly timeS: number;
+      readonly source?: NonNullable<RaceResult['source']>;
+    }
+  | {
+      readonly kind: 'shortenAfter' | 'easeAfter';
+      readonly session: RunNameId;
+      readonly date: IsoDate; // the session's, not the activity's
+      // The activity's; absent when made by an assistant without access to runs
+      readonly type?: ActivityType;
+    };
 
-// The fields of each kind
 const FIELDS: Record<ChangeNote['kind'], readonly string[]> = {
-  move: ['session', 'toDate'],
-  movedToRunDay: ['session'],
-  shorten: ['session', 'target'],
+  move: ['session', 'fromDate', 'toDate'],
+  movedToRunDay: ['session', 'fromDate', 'toDate'],
+  shorten: ['session', 'date', 'target'],
   easeOff: ['start', 'days'],
   goAway: ['start', 'end', 'running'],
   days: ['from'],
@@ -82,15 +106,16 @@ const FIELDS: Record<ChangeNote['kind'], readonly string[]> = {
   goalTime: ['timeS'],
   easeBackIn: [],
   pacesFromTraining: [],
-  addActivity: ['type'],
-  removeActivity: ['type'],
+  addActivity: ['date', 'type'],
+  removeActivity: ['date', 'type'],
   hotDay: ['date', 'value', 'unit'],
   notHot: ['date'],
   altitude: ['start', 'end', 'value', 'unit'],
-  raceTime: ['distanceM', 'timeS'],
-  shortenAfter: ['type'],
-  easeAfter: ['type'],
+  raceTime: ['distanceM', 'timeS', 'source'],
+  shortenAfter: ['session', 'date', 'type'],
+  easeAfter: ['session', 'date', 'type'],
 };
+// Notes are stored: a new kind raises ENGINE_VERSION, STORED_FORMAT and EXPORT_VERSION
 export const CHANGE_NOTE_KINDS = Object.keys(FIELDS) as readonly ChangeNote['kind'][];
 
 export function checkChangeNote(v: unknown, path: string): ChangeNote {
@@ -109,12 +134,17 @@ export function checkChangeNote(v: unknown, path: string): ChangeNote {
   switch (kind) {
     case 'move': {
       const session = o.session === 'strength' ? 'strength' : run();
-      return { kind, session, toDate: day('toDate') };
+      return { kind, session, fromDate: day('fromDate'), toDate: day('toDate') };
     }
     case 'movedToRunDay':
-      return { kind, session: run() };
+      return { kind, session: run(), fromDate: day('fromDate'), toDate: day('toDate') };
     case 'shorten':
-      return { kind, session: run(), target: shortenTarget(o.target, at('target')) };
+      return {
+        kind,
+        session: run(),
+        date: day('date'),
+        target: shortenTarget(o.target, at('target')),
+      };
     case 'easeOff': {
       const days = int(o.days, at('days'), EASE_MIN_DAYS, EASE_MAX_DAYS);
       return { kind, start: day('start'), days };
@@ -140,7 +170,7 @@ export function checkChangeNote(v: unknown, path: string): ChangeNote {
       return { kind };
     case 'addActivity':
     case 'removeActivity':
-      return { kind, type: activity() };
+      return { kind, date: day('date'), type: activity() };
     case 'hotDay': {
       const unit = oneOf(o.unit, at('unit'), ['C', 'F']);
       // The whole °F that round to the °C the engine takes
@@ -158,11 +188,21 @@ export function checkChangeNote(v: unknown, path: string): ChangeNote {
     }
     case 'raceTime': {
       const distanceM = num(o.distanceM, at('distanceM'), 0, MAX_RESULT_DISTANCE_M, true);
-      return { kind, distanceM, timeS: time() };
+      return {
+        kind,
+        distanceM,
+        timeS: time(),
+        ...(o.source !== undefined && { source: oneOf(o.source, at('source'), RESULT_SOURCES) }),
+      };
     }
     case 'shortenAfter':
     case 'easeAfter':
-      return { kind, ...(o.type !== undefined && { type: activity() }) };
+      return {
+        kind,
+        session: run(),
+        date: day('date'),
+        ...(o.type !== undefined && { type: activity() }),
+      };
   }
 }
 
@@ -182,9 +222,10 @@ function shortenTarget(
 }
 
 function tuneUpName(v: unknown, path: string): string {
-  if (typeof v !== 'string' || v.trim() === '' || v.length > TUNE_UP_NAME_MAX_CHARS) {
+  if (typeof v !== 'string' || v === '' || v.length > TUNE_UP_NAME_MAX_CHARS) {
     throw new InvalidRequestError(path, `must be 1 to ${TUNE_UP_NAME_MAX_CHARS} characters`);
   }
+  if (v !== v.trim()) throw new InvalidRequestError(path, 'must not start or end with a space');
   return v;
 }
 

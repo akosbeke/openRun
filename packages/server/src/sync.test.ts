@@ -140,7 +140,7 @@ function track(points: number, hr = 150): TrackPoint[] {
 function runRecord(id: string, points = 2): RunRecord {
   return {
     id,
-    source: { bundleId: 'com.apple.health', app: 'Workout' },
+    source: { bundleId: 'com.apple.health' },
     start: '2026-12-08T07:00:00.000Z',
     end: '2026-12-08T07:30:00.000Z',
     date: '2026-12-08',

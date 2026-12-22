@@ -158,10 +158,10 @@ function distance(v: unknown, path: string): Distance {
   if (typeof v === 'string') return oneOf(v, path, STANDARD_DISTANCES);
   if (typeof v === 'object' && v !== null && Object.hasOwn(v, 'customM')) {
     knownFields(v as Obj, path, ['customM']);
-    const max = MAX_CUSTOM_DISTANCE_M;
-    const customM = num((v as Obj).customM, `${path}.customM`, 0, max, true, {
+    const maxM = MAX_CUSTOM_DISTANCE_M;
+    const customM = num((v as Obj).customM, `${path}.customM`, 0, maxM, true, {
       code: 'race-distance-range',
-      params: { max },
+      params: { maxM },
     });
     return { customM };
   }
@@ -224,7 +224,7 @@ function runner(v: unknown): Runner {
   const { runsPerWeek, availableDays, longRunDay } = runDays(r, 'runner');
   const injuryHistory = bool(r.injuryHistory, 'runner.injuryHistory');
   const injuryNotes = optional(r, 'injuryNotes', 'runner', (x, p) =>
-    text(x, p, { code: 'notes-too-long', params: { max: MAX_TEXT_LENGTH } }),
+    text(x, p, { code: 'notes-too-long', params: { maxChars: MAX_TEXT_LENGTH } }),
   );
   const age = optional(r, 'age', 'runner', (x, p) => int(x, p, AGE_RANGE.min, AGE_RANGE.max));
   const maxHr = optional(r, 'maxHr', 'runner', (x, p) =>
@@ -250,20 +250,26 @@ function runner(v: unknown): Runner {
   };
 }
 
+export const RESULT_SOURCES: readonly NonNullable<RaceResult['source']>[] = [
+  'timeTrial',
+  'tuneUp',
+  'training',
+];
+
 export function raceResult(v: unknown, p: string, named?: ProblemDate): RaceResult {
   const res = object(v, p, ['distanceM', 'timeS', 'date', 'source']);
   const distanceM = num(res.distanceM, `${p}.distanceM`, 0, MAX_RESULT_DISTANCE_M, true, {
     code: 'result-distance',
-    params: { max: MAX_RESULT_DISTANCE_M },
+    params: { maxM: MAX_RESULT_DISTANCE_M },
   });
   const timeS = num(res.timeS, `${p}.timeS`, 0, MAX_RESULT_TIME_S, true, {
     code: 'result-time',
-    params: { max: MAX_RESULT_TIME_S },
+    params: { maxS: MAX_RESULT_TIME_S },
   });
   const dateStr = res.date as string;
   date(dateStr, `${p}.date`, named);
   const source = optional<NonNullable<RaceResult['source']>>(res, 'source', p, (x, q) =>
-    oneOf(x, q, ['timeTrial', 'tuneUp', 'training']),
+    oneOf(x, q, RESULT_SOURCES),
   );
   const vdot = vdotFromResult(distanceM, timeS);
   if (!(vdot >= VDOT_RANGE.min && vdot <= VDOT_RANGE.max)) {
@@ -280,13 +286,13 @@ function fitness(v: unknown): Fitness {
   const weeklyVolumeKm = optional(f, 'weeklyVolumeKm', 'fitness', (x, p) =>
     num(x, p, 0, MAX_WEEKLY_VOLUME_KM, false, {
       code: 'weekly-volume-max',
-      params: { km: MAX_WEEKLY_VOLUME_KM },
+      params: { maxKm: MAX_WEEKLY_VOLUME_KM },
     }),
   );
   const longestRunKm = optional(f, 'longestRunKm', 'fitness', (x, p) =>
     num(x, p, 0, MAX_LONGEST_RUN_KM, false, {
       code: 'longest-run-max',
-      params: { km: MAX_LONGEST_RUN_KM },
+      params: { maxKm: MAX_LONGEST_RUN_KM },
     }),
   );
   const conversionPace = optional(f, 'conversionPace', 'fitness', (x, p) =>
@@ -372,13 +378,21 @@ const KIND_FIELDS: Record<PlanRequest['kind'], readonly string[]> = {
 
 export const PLAN_KINDS: readonly PlanKind[] = ['race', 'runWalk', 'base', 'recovery'];
 
+export const GOAL_PACE_PROBLEM: Problem = {
+  code: 'goal-pace',
+  params: {
+    fastSPerKm: GOAL_PACE_RANGE_S_PER_KM.fast,
+    slowSPerKm: GOAL_PACE_RANGE_S_PER_KM.slow,
+  },
+};
+
 export function checkedGoalTimeS(goalTimeS: unknown, distanceM: number, field: string): number {
-  const problem: Problem = { code: 'goal-pace', params: GOAL_PACE_RANGE_S_PER_KM };
+  const { fast, slow } = GOAL_PACE_RANGE_S_PER_KM;
+  const problem = GOAL_PACE_PROBLEM;
   if (typeof goalTimeS !== 'number' || !Number.isInteger(goalTimeS) || goalTimeS <= 0) {
     throw new InvalidRequestError(field, 'must be a positive whole number', problem);
   }
   const pace = goalTimeS / (distanceM / 1000);
-  const { fast, slow } = GOAL_PACE_RANGE_S_PER_KM;
   if (pace < fast || pace > slow) {
     throw new InvalidRequestError(field, 'must give a pace from 2:30 to 15:00 per km', problem);
   }
@@ -422,7 +436,7 @@ export function validateRequest(req: unknown): PlanRequest {
       }
     });
     const name = optional(race, 'name', 'race', (x, p) =>
-      text(x, p, { code: 'name-too-long', params: { max: MAX_TEXT_LENGTH } }),
+      text(x, p, { code: 'name-too-long', params: { maxChars: MAX_TEXT_LENGTH } }),
     );
     const distanceValue = distance(race.distance, 'race.distance');
     const goalTimeS = optional(race, 'goalTimeS', 'race', (x, p) =>

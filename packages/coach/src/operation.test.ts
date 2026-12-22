@@ -236,10 +236,12 @@ describe('changeLabel', () => {
   });
 
   it('leaves the activity a change was made after out without access to runs', () => {
-    const ease = { kind: 'easeAfter', type: 'cycle' } as const;
-    expect(sharedNote(ease, { ...DEFAULT_GRANTS, runs: 'none' })).toEqual({ kind: 'easeAfter' });
+    const shown = { kind: 'easeAfter', session: 'easy', date: '2026-12-10' } as const;
+    const ease = { ...shown, type: 'cycle' } as const;
+    // The session and its day are in the plan, which this assistant sees
+    expect(sharedNote(ease, { ...DEFAULT_GRANTS, runs: 'none' })).toEqual(shown);
     expect(sharedNote(ease, { ...DEFAULT_GRANTS, runs: 'see' })).toEqual(ease);
-    const planned = { kind: 'addActivity', type: 'hike' } as const;
+    const planned = { kind: 'addActivity', date: '2026-12-12', type: 'hike' } as const;
     expect(sharedNote(planned, { ...DEFAULT_GRANTS, runs: 'none' })).toEqual(planned);
   });
 });

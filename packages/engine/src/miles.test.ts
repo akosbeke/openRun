@@ -6,11 +6,10 @@ import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { inHalfMiles, isWhole, runsOf, sizedMetres } from './fixtures/weeks.js';
 import { generatePlan, generateWithHorizon } from './generate.js';
-import { runNameId } from './library.js';
 import { extendPlan, recalibrate, regenerateFrom } from './operations.js';
 import { easyStepS } from './steps.js';
 import { addTuneUp } from './tuneup.js';
-import type { DistanceUnit, Plan, PlanRequest, Reason, RunSession, Week } from './types.js';
+import type { DistanceUnit, Plan, PlanRequest, Reason, Week } from './types.js';
 import { MILE_M } from './units.js';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
@@ -69,15 +68,15 @@ describe.each(Object.entries(RUNNERS))('%s in miles', (_name, req) => {
 });
 
 describe('a plan in miles', () => {
-  it('puts the unit on a session purpose only where miles rename the session', () => {
+  it('gives the purpose of a session by the name the session has', () => {
     const runs = Object.values(RUNNERS).flatMap((r) =>
-      generatePlan(inMiles(r)).weeks.flatMap(runsOf),
+      [r, inMiles(r)].flatMap((req) => generatePlan(req).weeks.flatMap(runsOf)),
     );
-    const renamed = (s: RunSession): boolean => runNameId(s.templateId, 'mi') !== s.templateId;
-    expect(runs.some(renamed)).toBe(true);
+    const names = new Set(runs.map((s) => s.nameId));
+    expect(names).toContain('cruise-1mi');
     for (const s of runs) {
-      const units = s.why.flatMap((r) => (r.code === 'SESSION_PURPOSE' ? [r.params.unit] : []));
-      expect(units, s.id).toEqual(renamed(s) ? ['mi'] : units.map(() => undefined));
+      const named = s.why.flatMap((r) => (r.code === 'SESSION_PURPOSE' ? [r.params.nameId] : []));
+      expect(named, s.id).toEqual(named.map(() => s.nameId));
     }
   });
 

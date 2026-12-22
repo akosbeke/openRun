@@ -67,7 +67,7 @@ const snapshotOf = (
 
 const walk = (id: string): ActivityRecord => ({
   id,
-  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  source: { bundleId: 'com.apple.health.test' },
   start: '2026-12-13T08:00:00.000Z',
   end: '2026-12-13T09:00:00.000Z',
   date: '2026-12-13' as IsoDate,

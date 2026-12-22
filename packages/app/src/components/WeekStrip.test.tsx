@@ -155,7 +155,7 @@ describe('WeekStrip', () => {
     );
     const logged = {
       id: 'h',
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: `${HIKE_DAY}T08:00:00.000Z`,
       end: `${HIKE_DAY}T11:00:00.000Z`,
       date: HIKE_DAY,

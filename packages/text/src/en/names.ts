@@ -1,5 +1,5 @@
-import { MILE_M, distanceMetres } from '@openrun/engine';
-import type { ActivityType, DistanceUnit, Session } from '@openrun/engine';
+import { MILE_M, distanceMetres, isAppleSource } from '@openrun/engine';
+import type { ActivityType, DistanceUnit, RunSource, Session } from '@openrun/engine';
 import { distance } from './format.js';
 import { runName } from './runNames.js';
 
@@ -71,6 +71,10 @@ const ACTIVITY_NOUNS: Record<ActivityType, string> = {
 };
 
 export const activityName = (type: ActivityType): string => ACTIVITY_NAMES[type];
+
+// The app that recorded a run or an activity, by the name the runner knows it by
+export const sourceName = ({ bundleId, app }: RunSource): string =>
+  isAppleSource(bundleId) ? 'Workout' : (app ?? bundleId);
 
 export const activityNoun = (type: ActivityType = 'other'): string => ACTIVITY_NOUNS[type];
 

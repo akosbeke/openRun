@@ -1471,7 +1471,7 @@ describe('Workout for a planned activity', () => {
   it('says done once a hike is logged that day', () => {
     const logged = {
       id: 'h',
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: `${DAY}T08:00:00.000Z`,
       end: `${DAY}T11:00:00.000Z`,
       date: DAY,

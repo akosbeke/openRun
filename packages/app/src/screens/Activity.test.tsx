@@ -102,7 +102,7 @@ describe('Activity', () => {
   it('lists runs and activities together, newest first', () => {
     const hike: ActivityRecord = {
       id: 'hike-1',
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: '2026-12-09T10:00:00.000Z',
       end: '2026-12-09T13:00:00.000Z',
       date: '2026-12-09',
@@ -156,7 +156,7 @@ describe('Activity', () => {
       activities: [
         {
           id: 'walk-1',
-          source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+          source: { bundleId: 'com.apple.health.test' },
           start: '2026-12-12T18:00:00.000Z',
           end: '2026-12-12T18:30:00.000Z',
           date: '2026-12-12',
@@ -322,7 +322,7 @@ describe('Activity', () => {
     show({
       runs: [
         copy('strava', { bundleId: 'com.strava.run', app: 'Strava' }, 10100, 2900),
-        copy('apple', { bundleId: 'com.apple.health.test', app: 'Workout' }, 10000, 3000),
+        copy('apple', { bundleId: 'com.apple.health.test' }, 10000, 3000),
       ],
     });
     expect(within(section('All time')).getByText('Runs').nextElementSibling?.textContent).toBe('1');

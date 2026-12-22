@@ -114,7 +114,7 @@ export {
   isAppleSource,
   plannedSnapshot,
   repResults,
-  sourceApp,
+  sourceOf,
   summarize,
   timeInZones,
   unitSplits,
@@ -130,7 +130,7 @@ export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export type { ExerciseId } from './strengthLibrary.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { stepDurationS } from './steps.js';
-export { validateRequest } from './validate.js';
+export { GOAL_PACE_PROBLEM, validateRequest } from './validate.js';
 export {
   ACTIVITY_METS,
   ALTITUDE_MAX_DAYS,
@@ -139,7 +139,6 @@ export {
   ALTITUDE_PACE_CUTOFF_M,
   DEFAULT_REST_HR,
   EFFORT_RANGE,
-  GOAL_PACE_RANGE_S_PER_KM,
   HEAT_MAX_C,
   HEAT_MIN_C,
   HEAT_PACE_CUTOFF_C,

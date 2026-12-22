@@ -52,12 +52,54 @@ describe('changeNote', () => {
     expect(noteOf('atAltitude', 'mi', { value: 5000 })).toMatchObject({ value: 5000, unit: 'ft' });
   });
 
-  it('names the activity a change is made after only when it is given', () => {
-    expect(noteOf('easeForActivity', 'km', { activityType: 'cycle' })).toEqual({
-      kind: 'easeAfter',
-      type: 'cycle',
-    });
-    expect(noteOf('shortenForActivity', 'km')).toEqual({ kind: 'shortenAfter' });
+  const sessionOf = ({ doc }: (typeof changes)[number], id: string) => {
+    const { plan } = chainOf(doc).current;
+    const found = plan.weeks.flatMap((w) => w.sessions).find((s) => s.id === id);
+    if (found?.kind !== 'run') throw new Error(`no run ${id}`);
+    return { session: found.nameId, date: found.date };
+  };
+
+  it('names the activity a change is made after only when it is given, and always the session', () => {
+    for (const [kind, noteKind] of [
+      ['easeForActivity', 'easeAfter'],
+      ['shortenForActivity', 'shortenAfter'],
+    ] as const) {
+      const { op } = change(kind) as { op: PlanChange & { op: typeof kind } };
+      const about = sessionOf(change(kind), op.args.suggestion.sessionId);
+      expect(noteOf(kind, 'km')).toEqual({ kind: noteKind, ...about });
+      const type = 'cycle' as const;
+      expect(noteOf(kind, 'km', { activityType: type })).toEqual({
+        kind: noteKind,
+        ...about,
+        type,
+      });
+    }
+  });
+
+  it('says which session and day a change is about', () => {
+    const shorten = change('shortenSession') as { op: PlanChange & { op: 'shortenSession' } };
+    const about = sessionOf(change('shortenSession'), shorten.op.args.sessionId);
+    expect(noteOf('shortenSession', 'km')).toMatchObject(about);
+    const move = change('moveSession') as { op: PlanChange & { op: 'moveSession' } };
+    const { date: fromDate } = sessionOf(change('moveSession'), move.op.args.sessionId);
+    expect(noteOf('moveSession', 'km')).toMatchObject({ fromDate, toDate: move.op.args.toDate });
+    const add = change('addActivity') as { op: PlanChange & { op: 'addActivity' } };
+    const { date, type } = add.op.args.activity;
+    expect(noteOf('addActivity', 'km')).toEqual({ kind: 'addActivity', date, type });
+    expect(noteOf('removeActivity', 'km')).toHaveProperty('date');
+  });
+
+  it('keeps where a race time comes from', () => {
+    const { doc } = change('recalibrate');
+    const result = { distanceM: 5000, timeS: 1400, date: '2026-12-06' } as const;
+    const note = (source?: 'timeTrial') =>
+      changeNote(
+        { op: 'recalibrate', args: { result: { ...result, ...(source && { source }) } } },
+        chainOf(doc).current.plan,
+        'km',
+      );
+    expect(note('timeTrial')).toMatchObject({ kind: 'raceTime', source: 'timeTrial' });
+    expect(note()).toEqual({ kind: 'raceTime', distanceM: 5000, timeS: 1400 });
   });
 
   it('holds a tune-up name only when the runner typed one', () => {
@@ -69,7 +111,7 @@ describe('changeNote', () => {
     const { date, distanceM } = op.args.race;
     const typed = {
       op: 'addTuneUp',
-      args: { race: { date, distanceM, name: '<b>x</b>' } },
+      args: { race: { date, distanceM, name: ' <b>x</b> ' } },
     } as const;
     const untyped = { op: 'addTuneUp', args: { race: { date, distanceM } } } as const;
     expect(changeNote(typed, plan, 'km')).toEqual({

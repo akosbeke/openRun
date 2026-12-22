@@ -400,7 +400,7 @@ describe('Today watch row', () => {
       activities: [
         {
           id: 'hike-1',
-          source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+          source: { bundleId: 'com.apple.health.test' },
           start: `${RUN_DAY}T08:00:00.000Z`,
           end: `${RUN_DAY}T11:00:00.000Z`,
           date: RUN_DAY,
@@ -545,7 +545,7 @@ describe('Today after missed runs', () => {
 
 const hike: ActivityRecord = {
   id: 'hike',
-  source: { bundleId: 'com.apple.health', app: 'Health' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-06T08:00:00Z',
   end: '2026-12-06T11:00:00Z',
   date: '2026-12-06',
@@ -680,7 +680,7 @@ describe('Today Add an activity', () => {
     );
     const hike: ActivityRecord = {
       id: 'h',
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: '2026-11-27T08:00:00.000Z',
       end: '2026-11-27T11:00:00.000Z',
       date: '2026-11-27',

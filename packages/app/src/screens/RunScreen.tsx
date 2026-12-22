@@ -437,7 +437,7 @@ export function RunScreen({
       )}
       {hr && <ZonesSection track={points} zones={zones} date={date} />}
       <Panel>
-        <Row title="Source" value={run.source.app} />
+        <Row title="Source" value={text.sourceName(run.source)} />
       </Panel>
       {plan && !deleting && <PlannedLink {...link} run={run} plan={plan} linked={linked} />}
       <DeleteRun linked={linked !== undefined} onDelete={onDelete} />

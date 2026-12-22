@@ -408,7 +408,15 @@ describe('the coach tools on /mcp', () => {
         make({
           op: 'moveSession',
           args: move,
-          entry: { id: 'phone-move', note: { kind: 'move', session: 'easy', toDate: move.toDate } },
+          entry: {
+            id: 'phone-move',
+            note: {
+              kind: 'move',
+              session: 'easy',
+              fromDate: move.sessionId.slice(0, 10),
+              toDate: move.toDate,
+            },
+          },
         }),
       ),
     ).toBe(200);

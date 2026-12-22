@@ -140,6 +140,9 @@ describe('easyWalkSession', () => {
   it('is a 30-minute walk at recovery effort', () => {
     const s = easyWalkSession({ date: '2026-12-01', slot: 1, profile: richProfile });
     expect(s.nameId).toBe('easy-walk');
+    expect(s.why).toEqual([
+      { code: 'SESSION_PURPOSE', params: { nameId: 'easy-walk', purpose: 'aerobic' } },
+    ]);
     expect(s.effort).toBe(1);
     expect(s.estimatedDurationS).toBe(1800);
     expect(s.blocks).toEqual([

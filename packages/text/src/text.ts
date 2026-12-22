@@ -1,6 +1,13 @@
 import { changeText } from './en/changes.js';
 import { exercise } from './en/exercises.js';
-import { activityName, activityNoun, raceName, sessionName, tuneUpName } from './en/names.js';
+import {
+  activityName,
+  activityNoun,
+  raceName,
+  sessionName,
+  sourceName,
+  tuneUpName,
+} from './en/names.js';
 import { problemText } from './en/problems.js';
 import { reasonText } from './en/reasons.js';
 import { runName } from './en/runNames.js';
@@ -19,6 +26,7 @@ export function english(region?: string) {
     reason: reasonText,
     runName,
     sessionName,
+    sourceName,
     tuneUpName,
     watchStep,
   };

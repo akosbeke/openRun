@@ -480,7 +480,10 @@ function ActivityPage({
         <Panel>
           <Row
             icon="trash"
-            title={change({ kind: 'removeActivity', type: session.type }, { unit, today })}
+            title={change(
+              { kind: 'removeActivity', date: session.date, type: session.type },
+              { unit, today },
+            )}
             sub="Runs moved for it stay where they are"
             onClick={() =>
               propose(

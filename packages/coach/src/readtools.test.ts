@@ -288,7 +288,12 @@ describe('fitness, profile and strength tools', () => {
   });
 
   it('keeps the activity behind a change from an assistant that may not see runs', () => {
-    const note = { kind: 'easeAfter', type: 'hike' } as const;
+    const note = {
+      kind: 'easeAfter',
+      session: 'easy',
+      date: '2026-12-10',
+      type: 'hike',
+    } as const;
     const cause = { kind: 'change', note, changeId: 'c1' } as const;
     const data = raceData({ fitness: [{ date: '2026-12-01', vdot: 47, cause }] });
     const shown = (grants: Grants) => {

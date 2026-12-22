@@ -207,7 +207,8 @@ describe('change descriptions', () => {
 
   it('words the notes no plan change makes by itself', () => {
     const on = { unit: 'km', today: TODAY } as const;
-    expect(change({ kind: 'movedToRunDay', session: 'easy' }, on)).toBe(
+    const days = { fromDate: '2026-12-11', toDate: '2026-12-10' } as const;
+    expect(change({ kind: 'movedToRunDay', session: 'easy', ...days }, on)).toBe(
       'Moved Easy run to the day you ran it',
     );
     expect(change({ kind: 'pacesFromTraining' }, on)).toBe('Update paces from training');
@@ -229,7 +230,9 @@ describe('change descriptions', () => {
       'Hot on 22 Dec: 72 °F',
     );
     const target = { metres: 8046.72, unit: 'mi' } as const;
-    expect(inKm({ kind: 'shorten', session: 'easy', target })).toBe('Shorten Easy run to 5 mi');
+    expect(inKm({ kind: 'shorten', session: 'easy', date: '2026-12-19', target })).toBe(
+      'Shorten Easy run to 5 mi',
+    );
     expect(inKm({ kind: 'tuneUp', date: '2027-01-02', distanceM: 8047 })).toBe(
       'Tune-up race: Tune-up 8 km, 2 Jan',
     );

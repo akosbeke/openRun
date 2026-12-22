@@ -113,7 +113,7 @@ describe('rebuildNext', () => {
     expect(state.next).toBeUndefined();
     expect(state.nextError).toEqual({
       code: 'plan-too-short',
-      params: { minimum: 4, available: 1 },
+      params: { minWeeks: 4, availableWeeks: 1 },
     });
     expect(state.lined).toBeDefined();
   });
@@ -323,7 +323,7 @@ describe('advance', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     for (const problem of [
       undefined,
-      { code: 'plan-too-short', params: { minimum: 4, available: 1 } } as const,
+      { code: 'plan-too-short', params: { minWeeks: 4, availableWeeks: 1 } } as const,
     ]) {
       failing(problem);
       const failed = advance(chainOf(base), today, AT, 'km').state;

@@ -164,7 +164,7 @@ describe('PlanScreen', () => {
   it('puts your plans, the history and the details after the weeks', () => {
     const entry: HistoryEntry = {
       id: 'e1',
-      note: { kind: 'move', session: 'long-easy', toDate: '2026-12-13' },
+      note: { kind: 'move', session: 'long-easy', fromDate: '2026-12-12', toDate: '2026-12-13' },
       appliedAt: new Date(2026, 11, 10, 12).toISOString(),
       before: benchmark,
     };

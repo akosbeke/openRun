@@ -14,7 +14,7 @@ const HR = { maxHr: 190 };
 
 const hike = (date: IsoDate, durationS = 3 * 3600): ActivityRecord => ({
   id: `a-${date}`,
-  source: { bundleId: 'com.apple.health', app: 'Health' },
+  source: { bundleId: 'com.apple.health' },
   start: `${date}T08:00:00Z`,
   end: `${date}T11:00:00Z`,
   date,

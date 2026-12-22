@@ -126,23 +126,27 @@ const RUN_FIELDS = [
   'planned',
 ] as const;
 
-// Apple's own apps report the device name as their source name; the runner knows them as Workout.
+// Apple's own apps report the device name as their source name, so it is not kept
 export function isAppleSource(bundleId: string): boolean {
   return bundleId.startsWith('com.apple.');
 }
 
-export function sourceApp(bundleId: string, name: string): string {
-  if (isAppleSource(bundleId)) return 'Workout';
+// The source as a record keeps it, clipped so a long one cannot lose the record
+export function sourceOf({ bundleId, name }: { bundleId: string; name: string }): RunSource {
+  const kept = { bundleId: bundleId.slice(0, MAX_SOURCE_LENGTH) };
+  if (isAppleSource(bundleId)) return kept;
   const printable = name.replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
-  return printable === '' ? bundleId : printable;
+  return { ...kept, app: (printable || bundleId).slice(0, MAX_SOURCE_LENGTH) };
 }
 
 export function checkedSource(v: unknown, path: string): RunSource {
   const s = object(v, path, ['bundleId', 'app']);
-  return {
-    bundleId: text(s.bundleId, `${path}.bundleId`, MAX_SOURCE_LENGTH),
-    app: text(s.app, `${path}.app`, MAX_SOURCE_LENGTH),
-  };
+  const bundleId = text(s.bundleId, `${path}.bundleId`, MAX_SOURCE_LENGTH);
+  if (!isAppleSource(bundleId)) {
+    return { bundleId, app: text(s.app, `${path}.app`, MAX_SOURCE_LENGTH) };
+  }
+  if (s.app !== undefined) fail(`${path}.app`, "is not for Apple's own apps");
+  return { bundleId };
 }
 
 // The fields a record and its summary share

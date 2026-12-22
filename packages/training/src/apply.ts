@@ -206,19 +206,21 @@ function checkNewEntry(doc: TrainingDocument, chain: ChainState, id: string, fie
 }
 
 // Writes a plan with runs logged in it. A session moved to the day it was run gets an undo entry;
-// movedId is its id after the move
+// moved: the session after the move, and its day before
 function withRunsLogged(
   doc: TrainingDocument,
   op: Extract<Operation, { op: 'importRuns' | 'linkRun' }>,
   plan: Plan,
-  movedId: string | undefined,
+  moved: ImportOutcome['moved'][number] | undefined,
 ): { after: ChainState; cause?: FitnessCause } {
   const chain = chainOf(doc);
   const unit = unitOf(doc);
-  if (movedId === undefined) {
+  if (moved === undefined) {
     return { after: withCurrent(chain, updatePlan(chain.current, plan), unit) };
   }
-  const note: ChangeNote = { kind: 'movedToRunDay', session: runAt(plan, movedId).nameId };
+  const { nameId, date } = runAt(plan, moved.sessionId);
+  const { fromDate } = moved;
+  const note: ChangeNote = { kind: 'movedToRunDay', session: nameId, fromDate, toDate: date };
   const entry = { id: op.args.moveEntryId, note };
   checkNewEntry(doc, chain, entry.id, 'moveEntryId');
   return {
@@ -238,7 +240,7 @@ function imported(
   let after = chain;
   let cause: FitnessCause | undefined;
   if (current !== chain.current.plan) {
-    ({ after, cause } = withRunsLogged(doc, op, current, outcome.moved[0]?.sessionId));
+    ({ after, cause } = withRunsLogged(doc, op, current, outcome.moved[0]));
   }
   if (next !== undefined) after = withNext(after, next);
   const base = after === chain ? doc : written(doc, after, op.today, cause);
@@ -283,12 +285,10 @@ function linked(
     });
   }
   const link = linkRun(plan, sessionId, run, op.today, treadmill);
-  const { after, cause } = withRunsLogged(doc, op, link.plan, link.movedFrom && link.sessionId);
-  const planned = snapshot(
-    link.plan,
-    runAt(link.plan, link.sessionId),
-    logFor(link.plan, link.sessionId),
-  );
+  const { sessionId: linkedId, movedFrom } = link;
+  const moved = movedFrom && { sessionId: linkedId, fromDate: movedFrom.date };
+  const { after, cause } = withRunsLogged(doc, op, link.plan, moved);
+  const planned = snapshot(link.plan, runAt(link.plan, linkedId), logFor(link.plan, linkedId));
   const withPlanned = checkRunSummary({ ...run, planned });
   const runs = doc.runs.map((r) => (r === run ? withPlanned : r));
   return { ...written(doc, after, op.today, cause), runs };

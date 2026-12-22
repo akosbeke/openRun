@@ -139,7 +139,7 @@ describe('applyProposal and the log', () => {
 describe('applyProposal and the activity card', () => {
   const hike = {
     id: 'a-hike',
-    source: { bundleId: 'com.apple.health', app: 'Health' },
+    source: { bundleId: 'com.apple.health' },
     start: '2026-12-06T08:00:00Z',
     end: '2026-12-06T11:00:00Z',
     date: '2026-12-06',

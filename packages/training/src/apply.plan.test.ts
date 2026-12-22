@@ -210,7 +210,7 @@ describe('applyOperation: plan changes', () => {
     const current = currentOf(after);
     expect(current.history[0]).toEqual({
       id: 'e1',
-      note: { kind: 'move', session: run.nameId, toDate },
+      note: { kind: 'move', session: run.nameId, fromDate: run.date, toDate },
       appliedAt: AT,
       before: plan,
     });
@@ -285,7 +285,10 @@ describe('applyOperation: plan changes', () => {
       make({
         op: 'moveSession',
         args: { sessionId: run.id, toDate },
-        entry: { id: 'e2', note: { kind: 'move', session: run.nameId, toDate } },
+        entry: {
+          id: 'e2',
+          note: { kind: 'move', session: run.nameId, fromDate: run.date, toDate },
+        },
       }),
     ).doc;
     expect(currentOf(second).history.map((e) => e.id)).toEqual(['e2', 'e1']);
@@ -351,7 +354,7 @@ describe('applyOperation: plan changes', () => {
     const planned = plannedSnapshot(speed, undefined);
     const base = {
       id: 'run-1',
-      source: { bundleId: 'com.apple.health', app: 'Health' },
+      source: { bundleId: 'com.apple.health' },
       start: `${speed.date}T07:00:00Z`,
       end: `${speed.date}T08:00:00Z`,
       date: speed.date,

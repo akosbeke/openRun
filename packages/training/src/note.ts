@@ -1,5 +1,12 @@
 import { FEET_PER_METRE, InvalidRequestError, windowEnd } from '@openrun/engine';
-import type { ActivityType, ChangeNote, DistanceUnit, Plan, Session } from '@openrun/engine';
+import type {
+  ActivityType,
+  ChangeNote,
+  DistanceUnit,
+  Plan,
+  RunSession,
+  Session,
+} from '@openrun/engine';
 import type { PlanChangeBody } from './operation.js';
 
 export type NoteExtra = {
@@ -19,6 +26,16 @@ function sessionOf(plan: Plan, id: string): Session {
   return found;
 }
 
+function runOf(plan: Plan, id: string, action: 'shorten' | 'ease'): RunSession {
+  const s = sessionOf(plan, id);
+  if (s.kind !== 'run')
+    throw new InvalidRequestError('sessionId', 'is not a run', {
+      code: 'only-run',
+      params: { action },
+    });
+  return s;
+}
+
 // What the history, the fitness log and the preview say about a change. unit: the runner's
 export function changeNote(
   body: PlanChangeBody,
@@ -30,19 +47,15 @@ export function changeNote(
     case 'moveSession': {
       const s = sessionOf(plan, body.args.sessionId);
       const session = s.kind === 'run' ? s.nameId : 'strength';
-      return { kind: 'move', session, toDate: body.args.toDate };
+      return { kind: 'move', session, fromDate: s.date, toDate: body.args.toDate };
     }
     case 'shortenSession': {
-      const s = sessionOf(plan, body.args.sessionId);
-      if (s.kind !== 'run')
-        throw new InvalidRequestError('sessionId', 'is not a run', {
-          code: 'only-run',
-          params: { action: 'shorten' },
-        });
+      const s = runOf(plan, body.args.sessionId, 'shorten');
       const { target } = body.args;
       return {
         kind: 'shorten',
         session: s.nameId,
+        date: s.date,
         target: 'metres' in target ? { metres: target.metres, unit } : { seconds: target.seconds },
       };
     }
@@ -62,7 +75,7 @@ export function changeNote(
       return { kind: 'unit', from: body.args.from, unit: body.args.unit };
     case 'addTuneUp': {
       const { date, distanceM, name } = body.args.race;
-      return { kind: 'tuneUp', date, distanceM, ...(name !== undefined && { name }) };
+      return { kind: 'tuneUp', date, distanceM, ...(name !== undefined && { name: name.trim() }) };
     }
     case 'setGoalTime': {
       const { goalTimeS } = body.args;
@@ -70,13 +83,15 @@ export function changeNote(
     }
     case 'easeBackIn':
       return { kind: 'easeBackIn' };
-    case 'addActivity':
-      return { kind: 'addActivity', type: body.args.activity.type };
+    case 'addActivity': {
+      const { date, type } = body.args.activity;
+      return { kind: 'addActivity', date, type };
+    }
     case 'removeActivity': {
       const s = sessionOf(plan, body.args.sessionId);
       if (s.kind !== 'activity')
         throw new InvalidRequestError('sessionId', 'is not an activity', { code: 'only-activity' });
-      return { kind: 'removeActivity', type: s.type };
+      return { kind: 'removeActivity', date: s.date, type: s.type };
     }
     case 'hotDay': {
       const { date, celsius } = body.args.day;
@@ -94,14 +109,19 @@ export function changeNote(
         : { ...stay, value: value ?? metres, unit: 'm' };
     }
     case 'recalibrate': {
-      const { distanceM, timeS } = body.args.result;
-      return { kind: 'raceTime', distanceM, timeS };
+      const { distanceM, timeS, source } = body.args.result;
+      return { kind: 'raceTime', distanceM, timeS, ...(source !== undefined && { source }) };
     }
     case 'shortenForActivity':
-    case 'easeForActivity':
+    case 'easeForActivity': {
+      const shortens = body.op === 'shortenForActivity';
+      const s = runOf(plan, body.args.suggestion.sessionId, shortens ? 'shorten' : 'ease');
       return {
-        kind: body.op === 'shortenForActivity' ? 'shortenAfter' : 'easeAfter',
+        kind: shortens ? 'shortenAfter' : 'easeAfter',
+        session: s.nameId,
+        date: s.date,
         ...(activityType !== undefined && { type: activityType }),
       };
+    }
   }
 }

@@ -137,9 +137,8 @@ export interface StrengthKind {
 export interface ReasonParams {
   readonly PHASE_PURPOSE: { readonly phase: PhaseName };
   readonly SESSION_PURPOSE: {
-    readonly templateId: TemplateId;
+    readonly nameId: RunNameId;
     readonly purpose: Purpose;
-    readonly unit?: DistanceUnit;
   };
   readonly CUTBACK_WEEK: undefined;
   readonly TIME_TRIAL_RECALIBRATE: undefined;
@@ -559,7 +558,7 @@ export interface RepResult {
 }
 export interface RunSource {
   readonly bundleId: string;
-  readonly app: string; // label shown to the runner
+  readonly app?: string; // its name; absent exactly for Apple's own apps
 }
 export interface RunRecord {
   readonly id: string;

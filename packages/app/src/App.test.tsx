@@ -356,7 +356,7 @@ describe('App', () => {
     storeFixture('benchmark');
     const record: RunRecord = {
       id: 'w1',
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: new Date(Date.parse(noonOn('2026-12-10')) - 1_800_000).toISOString(),
       end: noonOn('2026-12-10'),
       date: '2026-12-10',
@@ -410,7 +410,7 @@ describe('App', () => {
     saveChain(writeStorage, newChainState(linked, newId(new Date())));
     const stored: RunRecord = {
       id: 'w1',
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: '2026-12-10T10:00:00.000Z',
       end: '2026-12-10T10:30:00.000Z',
       date: '2026-12-10',
@@ -2643,7 +2643,7 @@ describe('App run screen', () => {
   };
   const record = (withPlanned: boolean): RunRecord => ({
     id: 'w1',
-    source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+    source: { bundleId: 'com.apple.health.test' },
     start: '2026-11-26T07:00:00.000Z',
     end: '2026-11-26T07:45:00.000Z',
     date: '2026-11-26',
@@ -3375,7 +3375,7 @@ describe('App run screen', () => {
   describe('Today after a big activity', () => {
     const gentleHike = {
       id: 'h1',
-      source: { bundleId: 'com.apple.health', app: 'Health' },
+      source: { bundleId: 'com.apple.health' },
       start: '2026-12-06T08:00:00Z',
       end: '2026-12-06T11:00:00Z',
       date: '2026-12-06',
@@ -4533,7 +4533,15 @@ describe('App sync', () => {
       {
         op: 'moveSession',
         args: { sessionId: '2026-12-31-run-1', toDate: '2027-01-02' },
-        entry: { id: 'e1', note: { kind: 'move', session: 'intervals-800', toDate: '2027-01-02' } },
+        entry: {
+          id: 'e1',
+          note: {
+            kind: 'move',
+            session: 'intervals-800',
+            fromDate: '2026-12-31',
+            toDate: '2027-01-02',
+          },
+        },
       },
       { today: '2026-12-11', at: '2026-12-11T09:00:00.000Z' },
       [],
@@ -4550,7 +4558,10 @@ describe('App sync', () => {
           {
             op: 'moveSession',
             args: { sessionId: '2027-01-02-run-1', toDate: '2027-01-01' },
-            entry: { id: 'o1', note: { kind: 'move', session: 'easy', toDate: '2027-01-01' } },
+            entry: {
+              id: 'o1',
+              note: { kind: 'move', session: 'easy', fromDate: '2027-01-02', toDate: '2027-01-01' },
+            },
           },
           { today: '2026-12-11', at: '2026-12-11T08:00:00.000Z' },
           [],

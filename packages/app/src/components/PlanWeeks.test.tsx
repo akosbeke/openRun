@@ -241,7 +241,7 @@ describe('a day', () => {
   it('shows an activity’s line on its day', () => {
     const on = (date: IsoDate, over: Partial<ActivityRecord> = {}): ActivityRecord => ({
       id: `a-${date}`,
-      source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+      source: { bundleId: 'com.apple.health.test' },
       start: `${date}T08:00:00.000Z`,
       end: `${date}T11:00:00.000Z`,
       date,
@@ -286,7 +286,7 @@ describe('a day', () => {
       activities: [
         {
           id: 'h',
-          source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+          source: { bundleId: 'com.apple.health.test' },
           start: '2026-11-27T08:00:00.000Z',
           end: '2026-11-27T11:00:00.000Z',
           date: '2026-11-27',

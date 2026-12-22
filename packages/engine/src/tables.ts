@@ -54,6 +54,7 @@ export const MAX_FITNESS_ENTRIES = 1000;
 // Sanity cap on recorded steps; no planned session comes close.
 export const MAX_RECORDED_STEPS = 200;
 // Custom race distances stop short of ultras, which the engine does not plan for.
+// Stored notes are read with this: widen, never narrow
 export const MAX_CUSTOM_DISTANCE_M = 50_000;
 export const MIN_BASE_WEEKS = 4;
 export const MAX_BASE_WEEKS = 52;
@@ -64,6 +65,7 @@ export const MAX_LONGEST_RUN_KM = 100;
 export const VDOT_RANGE = { min: 15, max: 90 } as const;
 export const MAX_CEILING_KM = 250;
 export const MAX_CONTINUOUS_MINUTES = 600;
+// Stored notes are read with these: widen, never narrow
 export const MAX_RESULT_DISTANCE_M = 100_000;
 export const MAX_RESULT_TIME_S = 172_800;
 export const MAX_TEXT_LENGTH = 500;
@@ -281,6 +283,7 @@ export const REALIGN_MAX_DAYS_OFF = 28;
 // ≈ Easing back in this many days off or more warns that race day comes too soon.
 export const REALIGN_LATE_DAYS_OFF = 14;
 // ≈ Easing off while unwell: length in days, and the share of a hard session or long run kept.
+// Stored notes are read with these: widen, never narrow
 export const EASE_MIN_DAYS = 3;
 export const EASE_MAX_DAYS = 14;
 export const EASE_HARD_FACTOR = 0.8;
@@ -298,6 +301,7 @@ export const HEAT_SLOWDOWN: readonly (readonly [celsius: number, pct: number])[]
   [32, 4.8],
 ];
 export const HEAT_PACE_CUTOFF_C = 32;
+// Stored notes are read with these: widen, never narrow
 export const HEAT_MIN_C = 16;
 export const HEAT_MAX_C = 50;
 // Altitude: J. Daniels, Daniels' Running Formula, 1998, ch. 10, pp. 193-197 (2nd ed. 2005, ch. 3
@@ -307,6 +311,7 @@ export const HEAT_MAX_C = 50;
 export const ALTITUDE_START_M = 1000;
 export const ALTITUDE_PCT_PER_1000_M = 6;
 export const ALTITUDE_PACE_CUTOFF_M = 2500;
+// Stored notes are read with these: widen, never narrow
 export const ALTITUDE_MIN_M = 1001;
 export const ALTITUDE_MAX_M = 5000;
 export const ALTITUDE_MAX_DAYS = 28;
@@ -322,6 +327,7 @@ export const SKIP_EASE_DAYS = 5;
 export const TUNE_UP_MIN_DAYS_BEFORE_RACE = 14;
 export const TUNE_UP_MIN_GAP_DAYS = 7;
 export const TUNE_UP_MIN_DISTANCE_M = 1000;
+// Stored notes are read with this: widen, never narrow
 export const TUNE_UP_NAME_MAX_CHARS = 60;
 export const TUNE_UP_SHAKEOUT_S = 1200;
 export const TUNE_UP_DAY_AFTER = { factor: 0.6, capS: 2400 } as const;
@@ -552,7 +558,8 @@ export const MAX_RUN_ID_LENGTH = 100;
 export const MAX_SOURCE_LENGTH = 100;
 // Sanity cap on one run's total ascent or descent (m)
 export const MAX_CLIMB_M = 30_000;
-// Sanity caps on one logged non-run activity: duration (s) and distance (m)
+// Sanity caps on one logged non-run activity: duration (s) and distance (m). Stored notes are read
+// with the duration: widen, never narrow
 export const MAX_ACTIVITY_S = 86_400;
 export const MAX_ACTIVITY_M = 1_000_000;
 export const MAX_ACTIVITIES_PER_DAY = 2;

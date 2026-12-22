@@ -888,7 +888,7 @@ describe('importPass', () => {
     const result = await t.pass();
     const slot = midweek.id.slice(`${midweek.date}-run-`.length);
     const movedId = `${early}-run-${slot}`;
-    expect(result.moved).toEqual([{ sessionId: movedId }]);
+    expect(result.moved).toEqual([{ sessionId: movedId, fromDate: midweek.date }]);
     expect(logFor(result.plan, movedId)).toMatchObject({ date: early, status: 'done', effort: 4 });
     expect(result.state.fromWatch).toEqual([
       { plannedId: midweek.id, workoutId: 'w1', date: early, entry: logFor(result.plan, movedId) },
@@ -1156,7 +1156,7 @@ describe('importPass run records', () => {
     expect(result.records).toEqual([
       {
         id: 'w1',
-        source: { bundleId: 'com.apple.health', app: 'Workout' },
+        source: { bundleId: 'com.apple.health' },
         start: measured.start,
         end: endOn(first.date),
         date: first.date,
@@ -1202,7 +1202,7 @@ describe('importPass run records', () => {
     expect(result.records).toEqual([
       {
         id: 'w1',
-        source: { bundleId: 'com.apple.health', app: 'Workout' },
+        source: { bundleId: 'com.apple.health' },
         start: measured.start,
         end: endOn(first.date),
         date: first.date,
@@ -1221,7 +1221,7 @@ describe('importPass run records', () => {
       source: { bundleId: 'com.apple.health.X', name: 'Ann’s Apple Watch' },
     });
     const result = await t.pass();
-    expect(result.records[0]?.source).toEqual({ bundleId: 'com.apple.health.X', app: 'Workout' });
+    expect(result.records[0]?.source).toEqual({ bundleId: 'com.apple.health.X' });
     expect(JSON.stringify(result)).not.toContain('Ann');
   });
 
@@ -1417,6 +1417,8 @@ describe('importPass run records', () => {
     const t = setup();
     t.finds({ session: first, workoutId: 'w1', effort: 11 });
     const result = await t.pass();
+    // Without the rating, which is a health value
+    expect(warn).toHaveBeenCalledWith('Dropping the effort of the run w1');
     warn.mockRestore();
     expect(logFor(result.plan, first.id)).toMatchObject({ status: 'done', runId: 'w1' });
     expect(logFor(result.plan, first.id)?.effort).toBeUndefined();

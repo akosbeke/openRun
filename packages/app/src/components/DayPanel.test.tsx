@@ -361,7 +361,7 @@ describe('DayPanel without a run', () => {
 describe('DayPanel with activities', () => {
   const hike = (date: IsoDate): ActivityRecord => ({
     id: `hike-${date}`,
-    source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+    source: { bundleId: 'com.apple.health.test' },
     start: `${date}T08:00:00.000Z`,
     end: `${date}T11:02:00.000Z`,
     date,
@@ -411,7 +411,7 @@ describe('DayPanel with a planned activity', () => {
   if (planned?.kind !== 'activity') throw new Error('expected a planned hike');
   const logged = (date: IsoDate, type: ActivityRecord['type']): ActivityRecord => ({
     id: `${type}-${date}`,
-    source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+    source: { bundleId: 'com.apple.health.test' },
     start: `${date}T08:00:00.000Z`,
     end: `${date}T11:02:00.000Z`,
     date,

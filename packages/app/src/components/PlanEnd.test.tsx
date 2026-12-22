@@ -81,7 +81,7 @@ describe('YourPlans next plan', () => {
   it('a follower that could not be built shows the reason, and the plan can be changed', () => {
     show(recovery, {
       chain: {
-        nextError: { code: 'plan-too-short', params: { minimum: 4, available: 1 } },
+        nextError: { code: 'plan-too-short', params: { minWeeks: 4, availableWeeks: 1 } },
         lined: runWalkFirstTimer.request,
       },
     });

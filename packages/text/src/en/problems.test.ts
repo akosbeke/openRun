@@ -16,7 +16,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [{ date: 'planStart', why: 'calendar' }, 'Start date not a real calendar date.'],
     [{ date: 'result', why: 'calendar' }, 'The result date not a real calendar date.'],
   ],
-  'date-year': [[{ date: 'race', max: 9000 }, 'The race date must be in 9000 or earlier.']],
+  'date-year': [[{ date: 'race', maxYear: 9000 }, 'The race date must be in 9000 or earlier.']],
   'date-past': [
     [{ date: 'start' }, 'The start date must be today or later.'],
     [{ date: 'date' }, 'Date must be today or later.'],
@@ -25,7 +25,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
 
   'plan-too-short': [
     [
-      { minimum: 4, available: 2 },
+      { minWeeks: 4, availableWeeks: 2 },
       'This race needs at least 4 weeks of training, and only 2 fit before it.',
     ],
   ],
@@ -39,7 +39,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'recovery-before-race': [[NONE, 'The race date must not be after the start date.']],
   'race-distance-range': [
     [
-      { max: 50_000 },
+      { maxM: 50_000 },
       'Race distance must be more than 0 and at most 50 km.',
       'Race distance must be more than 0 and at most 31 mi.',
     ],
@@ -47,18 +47,22 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'race-time-unknown': [[NONE, 'Race distance is too short to predict a time for.']],
   'goal-pace': [
     [
-      { fast: 150, slow: 900 },
+      { fastSPerKm: 150, slowSPerKm: 900 },
       'Goal time must give a pace from 2:30 to 15:00 per km.',
       'Goal time must give a pace from 4:02 to 24:08 per mile.',
     ],
   ],
-  'name-too-long': [[{ max: 500 }, 'Name must be at most 500 characters.']],
-  'notes-too-long': [[{ max: 500 }, 'Injury notes must be at most 500 characters.']],
+  'name-too-long': [[{ maxChars: 500 }, 'Name must be at most 500 characters.']],
+  'notes-too-long': [[{ maxChars: 500 }, 'Injury notes must be at most 500 characters.']],
   'weekly-volume-max': [
-    [{ km: 300 }, 'Weekly volume must be at most 300 km.', 'Weekly volume must be at most 186 mi.'],
+    [
+      { maxKm: 300 },
+      'Weekly volume must be at most 300 km.',
+      'Weekly volume must be at most 186 mi.',
+    ],
   ],
   'longest-run-max': [
-    [{ km: 100 }, 'Longest run must be at most 100 km.', 'Longest run must be at most 62 mi.'],
+    [{ maxKm: 100 }, 'Longest run must be at most 100 km.', 'Longest run must be at most 62 mi.'],
   ],
   'runs-exceed-days': [[NONE, 'Runs per week cannot exceed the number of available days.']],
   'race-min-runs': [[{ min: 2 }, 'Runs per week must be at least 2 for a race plan.']],
@@ -72,12 +76,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
 
   'result-distance': [
     [
-      { max: 100_000 },
+      { maxM: 100_000 },
       'Result distance must be more than 0 and at most 100 km.',
       'Result distance must be more than 0 and at most 62 mi.',
     ],
   ],
-  'result-time': [[{ max: 172_800 }, 'Time s must be greater than 0 and at most 172800.']],
+  'result-time': [[{ maxS: 172_800 }, 'Time s must be greater than 0 and at most 172800.']],
   'result-unrealistic': [[NONE, 'Result is not a realistic running result.']],
   'result-after-race': [[NONE, 'The result date must not be after the race date.']],
   'result-is-goal-race': [
@@ -130,13 +134,13 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'no-suggestion': [[NONE, 'There is no such suggestion any more.']],
 
   'heat-range': [
-    [{ min: 16, max: 50 }, 'Enter from 16 °C to 50 °C.', 'Enter from 60 °F to 122 °F.'],
+    [{ minC: 16, maxC: 50 }, 'Enter from 16 °C to 50 °C.', 'Enter from 60 °F to 122 °F.'],
   ],
   'no-hot-day': [[NONE, 'Date has no hot day.']],
   'second-hot-day': [[{ date: '2026-12-21' }, 'The plan already has a hot day on 21 Dec.']],
   'stay-too-long': [[{ days: 28 }, 'A stay can be up to 28 days.']],
   'altitude-range': [
-    [{ min: 1001, max: 5000 }, 'From 1,001 to 5,000 m.', 'From 3,283 to 16,405 ft.'],
+    [{ minM: 1001, maxM: 5000 }, 'From 1,001 to 5,000 m.', 'From 3,283 to 16,405 ft.'],
   ],
   'altitude-overlap': [[NONE, 'This stay overlaps another altitude stay.']],
 
@@ -165,14 +169,21 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'tune-up-near-another': [[{ days: 7 }, 'Pick a date at least a week from your other tune-up.']],
   'tune-up-on-log': [[NONE, 'You already ran that day. Pick another date.']],
   'tune-up-after-hard-day': [[NONE, 'Your log has a hard day right before it. Pick another date.']],
-  'tune-up-distance': [
+  'tune-up-too-short': [
     [
-      { min: 1000 },
+      { minM: 1000 },
       'Pick a distance of at least 1 km, shorter than your race.',
       'Pick a distance of at least 0.7 mi, shorter than your race.',
     ],
   ],
-  'tune-up-name': [[{ min: 1, max: 60 }, 'Give the race a name of 1 to 60 characters.']],
+  'tune-up-not-shorter': [
+    [
+      { minM: 1000, raceM: 10_000 },
+      'Pick a distance of at least 1 km, shorter than your race.',
+      'Pick a distance of at least 0.7 mi, shorter than your race.',
+    ],
+  ],
+  'tune-up-name': [[{ minChars: 1, maxChars: 60 }, 'Give the race a name of 1 to 60 characters.']],
   'tune-up-no-fitness': [[NONE, 'Your plan has no fitness to predict a race time from.']],
 
   'activity-minutes': [[{ min: 10, max: 1440 }, 'Give a time of 10 to 1440 minutes.']],
@@ -211,7 +222,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'rep-speeds-not-asked': [[NONE, 'Rep speed only a log of a pace-checked run has rep speeds.']],
   'rep-speeds-too-many': [[{ count: 3 }, 'Rep speed must have at most 3 items.']],
   'rep-speeds-count': [[{ count: 3 }, 'Rep speed must have 3 values, one per paced rep.']],
-  'rep-speed-range': [[{ min: 3, max: 25 }, 'Rep speed must be at least 3 and at most 25.']],
+  'rep-speed-range': [[{ minKph: 3, maxKph: 25 }, 'Rep speed must be at least 3 and at most 25.']],
   'rep-speed-step': [
     [{ step: 0.1, unit: 'km' }, 'Rep speed must be a multiple of 0.1.'],
     [{ step: 0.1, unit: 'mi' }, 'Rep speed must be a multiple of 0.1 mph.'],

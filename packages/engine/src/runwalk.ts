@@ -121,9 +121,7 @@ export function easyWalkSession(input: {
     purpose: template.purpose,
     quality: false,
     effort: WALK_EFFORT,
-    why: [
-      { code: 'SESSION_PURPOSE', params: { templateId: 'run-walk', purpose: template.purpose } },
-    ],
+    why: [{ code: 'SESSION_PURPOSE', params: { nameId: 'easy-walk', purpose: template.purpose } }],
     estimatedDurationS: RUN_WALK_EASY_WALK_S,
     blocks: [{ repeat: 1, steps: [step('walk', RUN_WALK_EASY_WALK_S, input.profile)] }],
   };

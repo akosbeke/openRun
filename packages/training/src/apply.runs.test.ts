@@ -138,7 +138,7 @@ function imported(
 
 const recordOf = (id: string, end: string): RunRecord => ({
   id,
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: end,
   end,
   date: end.slice(0, 10),
@@ -151,7 +151,7 @@ const recordOf = (id: string, end: string): RunRecord => ({
 
 const hike = (id: string, end: string): ActivityRecord => ({
   id,
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: end,
   end,
   date: end.slice(0, 10),
@@ -170,12 +170,17 @@ describe('applyOperation: importRuns', () => {
     const slot = midweek.id.slice(`${midweek.date}-run-`.length);
     const movedId = `${early}-run-${slot}`;
     const { current } = chainOf(after);
-    expect(outcome.moved).toEqual([{ sessionId: movedId }]);
+    expect(outcome.moved).toEqual([{ sessionId: movedId, fromDate: midweek.date }]);
     expect(logFor(current.plan, movedId)).toMatchObject({ date: early, status: 'done' });
     expect(current.history).toEqual([
       {
         id: 'm1',
-        note: { kind: 'movedToRunDay', session: midweek.nameId },
+        note: {
+          kind: 'movedToRunDay',
+          session: midweek.nameId,
+          fromDate: midweek.date,
+          toDate: early,
+        },
         appliedAt: AT,
         before: plan,
       },
@@ -477,7 +482,12 @@ describe('applyOperation: linkRun and unlinkRun', () => {
   it('moves the session to the day of the run, with an undo entry and its fitness cause', () => {
     const doc = { ...holding(start(), run('r1', early)), fitness: [] };
     const after = applied(doc, link(midweek.id));
-    const note = { kind: 'movedToRunDay', session: midweek.nameId };
+    const note = {
+      kind: 'movedToRunDay',
+      session: midweek.nameId,
+      fromDate: midweek.date,
+      toDate: early,
+    };
     expect(chainOf(after).current.history).toEqual([
       { id: 'm1', note, appliedAt: AT, before: plan },
     ]);

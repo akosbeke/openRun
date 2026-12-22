@@ -42,15 +42,15 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
       return `${DATES[date]} not a ${kind} date.`;
     }
     case 'date-year':
-      return `${DATES[problem.params.date]} must be in ${problem.params.max} or earlier.`;
+      return `${DATES[problem.params.date]} must be in ${problem.params.maxYear} or earlier.`;
     case 'date-past':
       return `${DATES[problem.params.date]} must be today or later.`;
     case 'date-outside-plan':
       return `${DATES[problem.params.date]} must fall within the plan.`;
 
     case 'plan-too-short': {
-      const { minimum, available } = problem.params;
-      return `This race needs at least ${minimum} weeks of training, and only ${available} fit before it.`;
+      const { minWeeks, availableWeeks } = problem.params;
+      return `This race needs at least ${minWeeks} weeks of training, and only ${availableWeeks} fit before it.`;
     }
     case 'plan-too-long':
       return `The race is too far away: the earliest sensible start is ${longDate(problem.params.start)}.`;
@@ -59,24 +59,24 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
     case 'recovery-before-race':
       return 'The race date must not be after the start date.';
     case 'race-distance-range':
-      return `Race distance must be more than 0 and at most ${atMost(problem.params.max, unit)}.`;
+      return `Race distance must be more than 0 and at most ${atMost(problem.params.maxM, unit)}.`;
     // The least distance depends on fitness, so it is not named
     case 'race-time-unknown':
       return 'Race distance is too short to predict a time for.';
     case 'goal-pace': {
       const perUnit = metresPer(unit) / 1000;
-      const fast = raceTime(Math.ceil(problem.params.fast * perUnit));
-      const slow = raceTime(Math.floor(problem.params.slow * perUnit));
+      const fast = raceTime(Math.ceil(problem.params.fastSPerKm * perUnit));
+      const slow = raceTime(Math.floor(problem.params.slowSPerKm * perUnit));
       return `Goal time must give a pace from ${fast} to ${slow} per ${unit === 'mi' ? 'mile' : 'km'}.`;
     }
     case 'name-too-long':
-      return `Name must be at most ${problem.params.max} characters.`;
+      return `Name must be at most ${problem.params.maxChars} characters.`;
     case 'notes-too-long':
-      return `Injury notes must be at most ${problem.params.max} characters.`;
+      return `Injury notes must be at most ${problem.params.maxChars} characters.`;
     case 'weekly-volume-max':
-      return `Weekly volume must be at most ${atMost(problem.params.km * 1000, unit)}.`;
+      return `Weekly volume must be at most ${atMost(problem.params.maxKm * 1000, unit)}.`;
     case 'longest-run-max':
-      return `Longest run must be at most ${atMost(problem.params.km * 1000, unit)}.`;
+      return `Longest run must be at most ${atMost(problem.params.maxKm * 1000, unit)}.`;
     case 'runs-exceed-days':
       return 'Runs per week cannot exceed the number of available days.';
     case 'race-min-runs':
@@ -89,9 +89,9 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
       return `Available days No legal arrangement of ${problem.params.runs} runs on the available days.`;
 
     case 'result-distance':
-      return `Result distance must be more than 0 and at most ${atMost(problem.params.max, unit)}.`;
+      return `Result distance must be more than 0 and at most ${atMost(problem.params.maxM, unit)}.`;
     case 'result-time':
-      return `Time s must be greater than 0 and at most ${problem.params.max}.`;
+      return `Time s must be greater than 0 and at most ${problem.params.maxS}.`;
     case 'result-unrealistic':
       return 'Result is not a realistic running result.';
     case 'result-after-race':
@@ -168,10 +168,10 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
       return 'There is no such suggestion any more.';
 
     case 'heat-range': {
-      const { min, max } = problem.params;
+      const { minC, maxC } = problem.params;
       return unit === 'mi'
-        ? `Enter from ${floorF(min)} °F to ${ceilingF(max)} °F.`
-        : `Enter from ${min} °C to ${max} °C.`;
+        ? `Enter from ${floorF(minC)} °F to ${ceilingF(maxC)} °F.`
+        : `Enter from ${minC} °C to ${maxC} °C.`;
     }
     case 'no-hot-day':
       return 'Date has no hot day.';
@@ -180,10 +180,10 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
     case 'stay-too-long':
       return `A stay can be up to ${problem.params.days} days.`;
     case 'altitude-range': {
-      const { min, max } = problem.params;
+      const { minM, maxM } = problem.params;
       return unit === 'mi'
-        ? `From ${grouped(floorFt(min))} to ${grouped(ceilingFt(max))} ft.`
-        : `From ${grouped(min)} to ${grouped(max)} m.`;
+        ? `From ${grouped(floorFt(minM))} to ${grouped(ceilingFt(maxM))} ft.`
+        : `From ${grouped(minM)} to ${grouped(maxM)} m.`;
     }
     case 'altitude-overlap':
       return 'This stay overlaps another altitude stay.';
@@ -218,10 +218,11 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
       return 'You already ran that day. Pick another date.';
     case 'tune-up-after-hard-day':
       return 'Your log has a hard day right before it. Pick another date.';
-    case 'tune-up-distance':
-      return `Pick a distance of at least ${atLeast(problem.params.min, unit)}, shorter than your race.`;
+    case 'tune-up-too-short':
+    case 'tune-up-not-shorter':
+      return `Pick a distance of at least ${atLeast(problem.params.minM, unit)}, shorter than your race.`;
     case 'tune-up-name':
-      return `Give the race a name of ${problem.params.min} to ${problem.params.max} characters.`;
+      return `Give the race a name of ${problem.params.minChars} to ${problem.params.maxChars} characters.`;
     case 'tune-up-no-fitness':
       return 'Your plan has no fitness to predict a race time from.';
 
@@ -291,7 +292,7 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
     case 'rep-speeds-count':
       return `Rep speed must have ${problem.params.count} values, one per paced rep.`;
     case 'rep-speed-range':
-      return `Rep speed must be at least ${problem.params.min} and at most ${problem.params.max}.`;
+      return `Rep speed must be at least ${problem.params.minKph} and at most ${problem.params.maxKph}.`;
     case 'rep-speed-step':
       return `Rep speed must be a multiple of ${problem.params.step}${problem.params.unit === 'mi' ? ' mph' : ''}.`;
 

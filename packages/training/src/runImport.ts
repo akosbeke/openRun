@@ -2,7 +2,6 @@ import {
   EFFORT_RANGE,
   HR_SAMPLE_RANGE,
   InvalidRequestError,
-  MAX_SOURCE_LENGTH,
   chainEnd,
   checkRunRecord,
   daysBetween,
@@ -14,7 +13,7 @@ import {
   plannedId,
   plannedSnapshot,
   runByPlannedId,
-  sourceApp,
+  sourceOf,
   unlinkRun,
 } from '@openrun/engine';
 import type {
@@ -104,7 +103,7 @@ type Key = 'current' | 'next';
 export type ImportOutcome = {
   readonly kind: 'import';
   // Moves in the current plan; a move in the follower has no undo, as the follower has no history
-  readonly moved: readonly { sessionId: string }[];
+  readonly moved: readonly { sessionId: string; fromDate: IsoDate }[];
   readonly imported: readonly { key: Key; sessionId: string; date: IsoDate }[];
   readonly newTreadmill: readonly { key: Key; sessionId: string; date: IsoDate }[];
   // Runs the import could not log, by workout id, with the day they were run
@@ -170,7 +169,7 @@ function normalised<T extends HistoryRun>(run: T, warn: Warn): T {
   const { effort: rating, ...rest } = run;
   const effort = effortOf(rating);
   if (rating !== undefined && effort === undefined) {
-    warn(`Dropping the effort ${rating} of the run ${run.workoutId}`);
+    warn(`Dropping the effort of the run ${run.workoutId}`);
   }
   const implausible = (p: FoundTrackPoint) => p.hr !== undefined && !inRange(p.hr, HR_SAMPLE_RANGE);
   const dropped = run.track.filter(implausible).length;
@@ -187,7 +186,7 @@ const isIn = (field: string, key: string) =>
 // The record with as much of the watch's data as the engine accepts: a record rejected for its
 // track is kept without it, one rejected for its steps or snapshot without both, one rejected
 // for its climbing without that. undefined, with a warning, when the core (id, times, distance)
-// fails. The source keeps the app's label, never the Apple source name, which is the device's name.
+// fails.
 export function recordOf(
   run: FoundRun | HistoryRun,
   date: IsoDate,
@@ -196,11 +195,7 @@ export function recordOf(
 ): RunRecord | undefined {
   const core = {
     id: run.workoutId,
-    // Clipped so a long source cannot lose the run
-    source: {
-      bundleId: run.source.bundleId.slice(0, MAX_SOURCE_LENGTH),
-      app: sourceApp(run.source.bundleId, run.source.name).slice(0, MAX_SOURCE_LENGTH),
-    },
+    source: sourceOf(run.source),
     start: run.start,
     end: run.end,
     date,
@@ -439,7 +434,9 @@ export function importRuns(
       if (!record(run, date, snapshot(plan, runAt(plan, sessionId), logOf(plan, sessionId)))) {
         plan = unlinkRun(plan, run.workoutId);
       }
-      if (result.movedFrom !== undefined && key === 'current') moved.push({ sessionId });
+      if (result.movedFrom !== undefined && key === 'current') {
+        moved.push({ sessionId, fromDate: result.movedFrom.date });
+      }
       const planned = plannedId(runAt(plan, sessionId));
       fromWatch = fromWatch.filter((f) => f.plannedId !== planned);
       fromWatch.push({

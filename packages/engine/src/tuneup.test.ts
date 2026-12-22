@@ -293,6 +293,20 @@ describe('addTuneUp', () => {
       },
     );
 
+    it('too short and not shorter than the race with a problem of its own each', () => {
+      const problem = (distanceM: number) => {
+        try {
+          add(bench, race('2026-12-26', distanceM));
+        } catch (e) {
+          return (e as InvalidRequestError).problem;
+        }
+        return undefined;
+      };
+      expect(problem(999)).toEqual({ code: 'tune-up-too-short', params: { minM: 1000 } });
+      const longest = { minM: 1000, raceM: 10_000 };
+      expect(problem(10_000)).toEqual({ code: 'tune-up-not-shorter', params: longest });
+    });
+
     it.each(['', '   ', 'x'.repeat(61), 42])('the name %j', (name) => {
       expect(field(bench, { date: '2026-12-26', distanceM: 5000, name })).toBe('race.name');
     });

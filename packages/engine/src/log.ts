@@ -145,7 +145,7 @@ function repKph(v: unknown, path: string, count: number, unit: DistanceUnit): nu
     const p = `${path}[${i}]`;
     const value = num(x, p, REP_KPH_RANGE.min, REP_KPH_RANGE.max, false, {
       code: 'rep-speed-range',
-      params: REP_KPH_RANGE,
+      params: { minKph: REP_KPH_RANGE.min, maxKph: REP_KPH_RANGE.max },
     });
     const tenths = (value / kphPer(unit)) * 10;
     if (Math.abs(tenths - Math.round(tenths)) > 1e-9) {

@@ -43,7 +43,7 @@ const entry = (id: string): ArchivedPlan => ({
 });
 const hike: ActivityRecord = {
   id: 'act-1',
-  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  source: { bundleId: 'com.apple.health.test' },
   start: '2026-12-13T08:00:00.000Z',
   end: '2026-12-13T10:00:00.000Z',
   date: '2026-12-13' as IsoDate,

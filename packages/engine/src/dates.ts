@@ -30,7 +30,7 @@ export function parseIsoDate(s: string): number {
   if (year > MAX_YEAR)
     throw new InvalidRequestError('date', `must be in ${MAX_YEAR} or earlier`, {
       code: 'date-year',
-      params: { date: 'date', max: MAX_YEAR },
+      params: { date: 'date', maxYear: MAX_YEAR },
     });
   return day;
 }

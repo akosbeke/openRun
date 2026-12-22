@@ -29,7 +29,7 @@ function weeksFrom(d: SetupDraft, startDate: IsoDate, unit: DistanceUnit): numbe
 
 const OWN: OwnMessages = {
   'plan-too-short': ({ params }) =>
-    `Too close to race day: this race needs at least ${params.minimum} weeks. Pick a later race date.`,
+    `Too close to race day: this race needs at least ${params.minWeeks} weeks. Pick a later race date.`,
   'plan-too-long': ({ params: { start } }) =>
     `Race is too far away: earliest sensible start is ${formatDate(start, 'weekday')} ${formatDate(start, 'short')}.`,
   'race-before-start': 'The race is on or before this start date. Pick a later race date.',

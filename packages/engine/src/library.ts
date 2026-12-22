@@ -450,6 +450,7 @@ const MILE_VARIANTS: Partial<Record<TemplateId, { nameId: RunNameId; params?: Te
   'intervals-1000': { nameId: 'intervals-1000m' },
 };
 
+// Names are stored: a new one raises ENGINE_VERSION, STORED_FORMAT and EXPORT_VERSION
 export const RUN_NAME_IDS: readonly RunNameId[] = [
   ...LIBRARY.map((t) => t.id),
   ...Object.values(MILE_VARIANTS).map((v) => v.nameId),
@@ -468,15 +469,10 @@ export function runNameId(templateId: TemplateId, unit: DistanceUnit): RunNameId
   return mileVariant(templateId, unit)?.nameId ?? templateId;
 }
 
-// Carries the unit only when it renames the session, so other reasons are the same in both units
 export function sessionPurpose(template: Template, unit: DistanceUnit): Reason {
   return {
     code: 'SESSION_PURPOSE',
-    params: {
-      templateId: template.id,
-      purpose: template.purpose,
-      ...(mileVariant(template.id, unit) && { unit }),
-    },
+    params: { nameId: runNameId(template.id, unit), purpose: template.purpose },
   };
 }
 

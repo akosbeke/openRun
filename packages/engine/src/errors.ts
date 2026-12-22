@@ -33,7 +33,7 @@ export class PlanTooShortError extends EngineError {
   ) {
     super(`Plan needs at least ${minimumWeeks} weeks, only ${weeksAvailable} available`, {
       code: 'plan-too-short',
-      params: { minimum: minimumWeeks, available: weeksAvailable },
+      params: { minWeeks: minimumWeeks, availableWeeks: weeksAvailable },
     });
   }
 }

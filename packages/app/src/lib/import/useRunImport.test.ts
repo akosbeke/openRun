@@ -62,7 +62,7 @@ const workout = watchWorkout(run, 'outdoor', 'km');
 
 const record: RunRecord = {
   id: 'w1',
-  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  source: { bundleId: 'com.apple.health.test' },
   start: '2026-11-16T10:00:00.000Z',
   end: '2026-11-16T10:30:00.000Z',
   date: run.date,
@@ -100,7 +100,7 @@ const notice = {
 
 const outcome = (over: Partial<ImportOutcome> = {}): ImportOutcome => ({
   kind: 'import',
-  moved: [{ sessionId: run.id }],
+  moved: [{ sessionId: run.id, fromDate: run.date }],
   imported: [],
   newTreadmill: [],
   unlogged: [],

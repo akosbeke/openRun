@@ -27,7 +27,7 @@ const track: TrackPoint[] = [
 ];
 const record: RunRecord = {
   id: 'server-run',
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-15T09:00:00.000Z',
   end: '2026-12-15T09:25:00.000Z',
   date: '2026-12-15' as IsoDate,

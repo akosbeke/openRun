@@ -38,8 +38,11 @@ export const changeLabel = (note: ChangeNote, context: ChangeContext): string =>
 export const undoLabel = (note: ChangeNote, context: ChangeContext): string =>
   `Undo: ${runnerText(text.change(note, context))}`;
 
-// The activity a change was made after is runs data; the app puts its type in the note
-export const sharedNote = (note: ChangeNote, grants: Grants): ChangeNote =>
-  grants.runs === 'none' && (note.kind === 'shortenAfter' || note.kind === 'easeAfter')
-    ? { kind: note.kind }
-    : note;
+// The activity a change was made after is runs data; the app puts its type in the note. The session
+// and its day are the plan's
+export function sharedNote(note: ChangeNote, grants: Grants): ChangeNote {
+  if (grants.runs !== 'none' || (note.kind !== 'shortenAfter' && note.kind !== 'easeAfter')) {
+    return note;
+  }
+  return { kind: note.kind, session: note.session, date: note.date };
+}

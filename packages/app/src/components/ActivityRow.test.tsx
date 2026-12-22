@@ -6,7 +6,7 @@ import { ActivityRow } from './ActivityRow';
 
 const hike: ActivityRecord = {
   id: 'hike-1',
-  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  source: { bundleId: 'com.apple.health.test' },
   start: '2026-12-13T08:00:00.000Z',
   end: '2026-12-13T11:02:00.000Z',
   date: '2026-12-13',
@@ -19,7 +19,7 @@ const hike: ActivityRecord = {
 };
 const yoga: ActivityRecord = {
   id: 'yoga-1',
-  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  source: { bundleId: 'com.apple.health.test' },
   start: '2026-12-16T18:00:00.000Z',
   end: '2026-12-16T18:30:00.000Z',
   date: '2026-12-16',

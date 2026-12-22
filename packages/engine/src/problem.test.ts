@@ -18,7 +18,7 @@ describe('problemOf', () => {
   it('gives the weeks and the start of a plan of the wrong length', () => {
     expect(problemOf(new PlanTooShortError(3, 8))).toEqual({
       code: 'plan-too-short',
-      params: { minimum: 8, available: 3 },
+      params: { minWeeks: 8, availableWeeks: 3 },
     });
     expect(problemOf(new PlanTooLongError('2027-01-04'))).toEqual({
       code: 'plan-too-long',
@@ -41,7 +41,7 @@ describe('readProblem', () => {
     { code: 'move-race' },
     { code: 'date-past', params: { date: 'start' } },
     { code: 'plan-too-long', params: { start: '2027-01-04' } },
-    { code: 'heat-range', params: { min: 16, max: 50 } },
+    { code: 'heat-range', params: { minC: 16, maxC: 50 } },
     { code: 'rep-speed-step', params: { step: 0.1, unit: 'mi' } },
   ])('takes $code as it was stored', (problem) => {
     expect(readProblem(JSON.parse(JSON.stringify(problem)))).toEqual(problem);
@@ -64,7 +64,7 @@ describe('readProblem', () => {
     ['a name every object has', { code: 'constructor' }],
     ['a code that is not a text', { code: ['general'] }],
     ['missing values', { code: 'date-past' }],
-    ['a missing value', { code: 'heat-range', params: { min: 16 } }],
+    ['a missing value', { code: 'heat-range', params: { minC: 16 } }],
     ['a value it does not know', { code: 'date-past', params: { date: 'birthday' } }],
     ['a number as text', { code: 'trip-too-long', params: { days: '28' } }],
     ['a day that does not exist', { code: 'plan-too-long', params: { start: '2027-02-30' } }],

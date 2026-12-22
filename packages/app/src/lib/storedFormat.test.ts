@@ -77,6 +77,14 @@ describe('checkStoredFormat', () => {
     expect(storage.setItem).not.toHaveBeenCalled();
   });
 
+  it.each(['5', '6', '9'])('opens data marked %s in a later app, and marks it again', (marker) => {
+    const storage = storageOf({ [MARKER]: marker, 'openrun.plan': NEW_PLAN });
+    expect(checkStoredFormat(storage, 9)).toBe('ok');
+    expect(storage.data.get(MARKER)).toBe('9');
+    const old = storageOf({ [MARKER]: '4', 'openrun.plan': NEW_PLAN });
+    expect(checkStoredFormat(old, 9)).toBe('old');
+  });
+
   it('writes a damaged marker again when there is no training', () => {
     const { format, storage } = check({ [MARKER]: '' });
     expect(format).toBe('ok');

@@ -5,7 +5,7 @@ import type { RunSummary } from './types.js';
 type R = Pick<RunSummary, 'id' | 'start' | 'end' | 'hasTrack' | 'source' | 'distanceM'>;
 
 const STRAVA = { bundleId: 'com.strava.stravaride', app: 'Strava' };
-const APPLE = { bundleId: 'com.apple.health.ABC', app: 'Workout' };
+const APPLE = { bundleId: 'com.apple.health.ABC' };
 
 function run(id: string, from: string, to: string, over: Partial<R> = {}): R {
   return {

@@ -28,7 +28,14 @@ export function isStepLabel(v: unknown): v is StepLabel {
   if (!STEP_CODES.includes(step as StepCode)) return false;
   const speeds = [kph, maxKph].filter((s) => s !== undefined);
   if (speeds.length === 0) return unit === undefined;
-  return speeds.length === 1 && Number.isFinite(speeds[0]) && (unit === 'km' || unit === 'mi');
+  const [speed] = speeds;
+  return (
+    speeds.length === 1 &&
+    typeof speed === 'number' &&
+    Number.isFinite(speed) &&
+    speed > 0 &&
+    (unit === 'km' || unit === 'mi')
+  );
 }
 
 function fail(message: string): never {

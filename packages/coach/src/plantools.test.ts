@@ -424,7 +424,12 @@ describe('plan read tools', () => {
         },
         {
           id: 'h2',
-          note: { kind: 'move' as const, session: 'easy' as const, toDate: '2026-12-11' },
+          note: {
+            kind: 'move' as const,
+            session: 'easy' as const,
+            fromDate: '2026-12-10',
+            toDate: '2026-12-11',
+          },
           appliedAt: '2026-12-09T09:00:00Z',
           before: planOf(data) as Plan,
         },
@@ -440,7 +445,8 @@ describe('plan read tools', () => {
     });
 
     it('names the activity a change was made after only with access to runs', () => {
-      const note = { kind: 'easeAfter' as const, type: 'cycle' as const };
+      const planned = { kind: 'easeAfter', session: 'easy', date: '2026-12-10' } as const;
+      const note = { ...planned, type: 'cycle' } as const;
       const at = '2026-12-08T09:00:00Z';
       const history = [{ id: 'h1', note, appliedAt: at, before: planOf(raceData()) as Plan }];
       const shared = call(raceData({ history }), 'recent_changes');
@@ -463,7 +469,7 @@ describe('plan read tools', () => {
           {
             id: 'h1',
             label: 'Ease after your activity',
-            note: { kind: 'easeAfter' },
+            note: planned,
             appliedAt: at,
           },
         ],

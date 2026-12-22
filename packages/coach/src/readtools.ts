@@ -104,7 +104,7 @@ function runLine(run: RunSummary, data: CoachData): string {
   return [
     `${dateText(run.date, 'day')}: ${distanceText(run.distanceM, unit)} in ${timeText(run.movingS)}`,
     pace === undefined ? undefined : `at ${paceText(pace, unit)}`,
-    runnerText(run.source.app),
+    runnerText(text.sourceName(run.source)),
     run.planned && runnerText(text.runName(run.planned.nameId)),
   ]
     .filter((x) => x !== undefined)
@@ -123,7 +123,7 @@ function listRuns(data: CoachData, args: Record<string, unknown>): ToolResult {
         distanceM: r.distanceM,
         movingS: r.movingS,
         averagePaceSPerKm: averagePaceS(r, unitOf(data)) ?? null,
-        source: r.source.app,
+        source: text.sourceName(r.source),
         sessionName: r.planned ? text.runName(r.planned.nameId) : null,
       })),
     },
@@ -216,7 +216,7 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
       movingS: run.movingS,
       elapsedS: run.elapsedS,
       averagePaceSPerKm: pace ?? null,
-      source: run.source.app,
+      source: text.sourceName(run.source),
       sessionName: nameId === undefined ? null : text.runName(nameId),
       ascentM: run.ascentM ?? null,
       descentM: run.descentM ?? null,

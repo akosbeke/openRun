@@ -7,7 +7,7 @@ import {
   unitSplits,
   plannedSnapshot,
   repResults,
-  sourceApp,
+  sourceOf,
   summarize,
   timeInZones,
   withRepKph,
@@ -22,7 +22,7 @@ import type { RunPlanned, RunRecord, RunSession, SessionLog, TrackPoint } from '
 
 const record: RunRecord = {
   id: 'run-1',
-  source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+  source: { bundleId: 'com.apple.health.test' },
   start: '2026-12-13T08:00:00.000Z',
   end: '2026-12-13T08:31:00.000Z',
   date: '2026-12-13',
@@ -562,30 +562,37 @@ describe('averagePaceS', () => {
 });
 
 describe('run source', () => {
-  it("labels Apple's Workout app as Workout, never the device name", () => {
-    expect(sourceApp('com.apple.health.8C1F0E2A', 'Ann’s Apple Watch')).toBe('Workout');
-    expect(sourceApp('com.apple.Fitness', 'iPhone')).toBe('Workout');
+  const appOf = (bundleId: string, name: string) => sourceOf({ bundleId, name }).app;
+
+  it("keeps no name for Apple's own apps, whose name is the device's", () => {
+    const bundleId = 'com.apple.health.8C1F0E2A';
+    expect(sourceOf({ bundleId, name: 'Ann’s Apple Watch' })).toEqual({ bundleId });
   });
 
-  it('labels other apps by their name', () => {
-    expect(sourceApp('com.runna.app', 'Runna')).toBe('Runna');
-    expect(sourceApp('com.example', '')).toBe('com.example');
+  it('keeps the name of other apps', () => {
+    expect(appOf('com.runna.app', 'Runna')).toBe('Runna');
+    expect(appOf('com.example', '')).toBe('com.example');
   });
 
   it('removes control and bidi characters from app names', () => {
-    expect(sourceApp('com.x', 'Run\u202Ena')).toBe('Runna');
-    expect(sourceApp('com.x', ' Runna\u0000 ')).toBe('Runna');
+    expect(appOf('com.x', 'Run\u202Ena')).toBe('Runna');
+    expect(appOf('com.x', ' Runna\u0000 ')).toBe('Runna');
   });
 
   it('falls back to the bundle id when nothing printable is left', () => {
-    expect(sourceApp('com.x', '\u202E\u200B')).toBe('com.x');
+    expect(appOf('com.x', '\u202E\u200B')).toBe('com.x');
   });
 
   it('accepts a run record with its source app', () => {
-    expect(checkRunRecord(record).source).toEqual({
-      bundleId: 'com.apple.health.test',
-      app: 'Workout',
-    });
+    const app = { bundleId: 'com.runna.app', app: 'Runna' };
+    expect(checkRunRecord({ ...record, source: app }).source).toEqual(app);
+    expect(checkRunRecord(record).source).toEqual({ bundleId: 'com.apple.health.test' });
+  });
+
+  it("needs the name of an app, and refuses one for Apple's own apps", () => {
+    expect(field(check({ source: { bundleId: 'com.runna.app' } }))).toBe('run.source.app');
+    const apple = { bundleId: 'com.apple.health', app: 'Workout' };
+    expect(field(check({ source: apple }))).toBe('run.source.app');
   });
 
   it('rejects a source without a bundle id', () => {

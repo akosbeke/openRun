@@ -23,7 +23,7 @@ const reasons = (week: number): { [C in Reason['code']]: Extract<Reason, { code:
   PHASE_PURPOSE: { code: 'PHASE_PURPOSE', params: { phase: 'build' } },
   SESSION_PURPOSE: {
     code: 'SESSION_PURPOSE',
-    params: { templateId: 'cruise-1k', purpose: 'threshold' },
+    params: { nameId: 'cruise-1k', purpose: 'threshold' },
   },
   CUTBACK_WEEK: { code: 'CUTBACK_WEEK' },
   TIME_TRIAL_RECALIBRATE: { code: 'TIME_TRIAL_RECALIBRATE' },

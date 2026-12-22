@@ -16,7 +16,7 @@ const apply = (doc: TrainingDocument, body: OperationBody, today: IsoDate): Trai
 
 const runOf = (id: string, end: string): RunRecord => ({
   id,
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: `${end.slice(0, 10)}T06:30:00.000Z`,
   end,
   date: end.slice(0, 10),
@@ -33,7 +33,7 @@ const runOf = (id: string, end: string): RunRecord => ({
 
 const hikeOf = (id: string, end: string): ActivityRecord => ({
   id,
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: `${end.slice(0, 10)}T09:00:00.000Z`,
   end,
   date: end.slice(0, 10),
@@ -131,7 +131,7 @@ describe('checkDocument', () => {
 
   it('keeps a reason no plan could be made, and reads one it does not know as general', () => {
     const d = copy();
-    const known = { code: 'plan-too-short', params: { minimum: 4, available: 1 } };
+    const known = { code: 'plan-too-short', params: { minWeeks: 4, availableWeeks: 1 } };
     d.chain.nextError = known;
     d.chain.extendError = { code: 'too-windy' };
     expect(checkDocument(d).chain).toMatchObject({

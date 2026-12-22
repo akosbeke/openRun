@@ -48,7 +48,7 @@ const DATA = {
   ...storedPlan(plan, [
     {
       id: 'h1',
-      note: { kind: 'move', session: 'easy', toDate: '2026-12-11' },
+      note: { kind: 'move', session: 'easy', fromDate: '2026-12-10', toDate: '2026-12-11' },
       appliedAt: '2026-12-10T10:00:00.000Z',
       before: plan,
     },

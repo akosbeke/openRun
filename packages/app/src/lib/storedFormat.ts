@@ -18,6 +18,8 @@ import { errorName } from './wipe/launch';
 // The format of everything stored on this device
 export const FORMAT_KEY = 'openrun.format';
 export const STORED_FORMAT = 5;
+// Data from this format on is read by every later version, and only earlier data is old
+const FIRST_STORED_FORMAT = 5;
 const FIRST_ENGINE = '0.3.0'; // the first engine whose plans have this format
 
 const TRAINING_KEYS = [
@@ -68,21 +70,28 @@ function hasNewPlan(storage: Reader): boolean {
   return isNewPlan(path.reduce(field, parsed(storage, SYNC_KEY)));
 }
 
-// Only looks: checkStoredFormat also writes a missing format
-export function readStoredFormat(storage: Reader): StoredFormat | 'unmarked' {
+// Only looks: checkStoredFormat also writes the format where it is missing or an earlier one
+export function readStoredFormat(
+  storage: Reader,
+  current = STORED_FORMAT,
+): StoredFormat | 'unmarked' {
   const stored = storage.getItem(FORMAT_KEY);
   const format = stored !== null && /^\d+$/.test(stored) ? Number(stored) : undefined;
-  if (format !== undefined && format > STORED_FORMAT) return 'newer';
+  if (format !== undefined && format > current) return 'newer';
   if (!storage.loaded()) return 'unreadable';
-  if (format === STORED_FORMAT) return 'ok';
+  if (format === current) return 'ok';
+  if (format !== undefined && format >= FIRST_STORED_FORMAT) return 'unmarked';
   const hasTraining = TRAINING_KEYS.some((key) => storage.getItem(key) !== null);
   return hasTraining && (format !== undefined || !hasNewPlan(storage)) ? 'old' : 'unmarked';
 }
 
-export function checkStoredFormat(storage: Reader & Pick<PlanStorage, 'setItem'>): StoredFormat {
-  const format = readStoredFormat(storage);
+export function checkStoredFormat(
+  storage: Reader & Pick<PlanStorage, 'setItem'>,
+  current = STORED_FORMAT,
+): StoredFormat {
+  const format = readStoredFormat(storage, current);
   if (format !== 'unmarked') return format;
-  storage.setItem(FORMAT_KEY, String(STORED_FORMAT));
+  storage.setItem(FORMAT_KEY, String(current));
   return 'ok';
 }
 

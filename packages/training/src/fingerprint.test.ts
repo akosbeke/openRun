@@ -85,6 +85,15 @@ describe('fingerprint', () => {
     },
   );
 
+  // Two versions can give one fault different codes; the plans are the same
+  it('ignores why a plan could not be made', () => {
+    const having = (more: Partial<ChainState>) =>
+      fingerprint({ ...doc, chain: { ...chain, ...more } });
+    expect(having({ nextError: { code: 'general' } })).toBe(fingerprint(doc));
+    expect(having({ extendError: { code: 'no-paces' } })).toBe(fingerprint(doc));
+    expect(having({ goalDismissed: true })).not.toBe(fingerprint(doc));
+  });
+
   it('changes when a session of the current plan moves a day', () => {
     const plan = fixturePlans.benchmark;
     const [week, ...rest] = plan.weeks;

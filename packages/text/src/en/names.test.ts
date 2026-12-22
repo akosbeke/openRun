@@ -88,3 +88,10 @@ describe('activityName', () => {
     );
   });
 });
+
+describe('sourceName', () => {
+  it("calls Apple's own apps Workout, and other apps by their name", () => {
+    expect(text.sourceName({ bundleId: 'com.apple.health.8C1F0E2A' })).toBe('Workout');
+    expect(text.sourceName({ bundleId: 'com.runna.app', app: 'Runna' })).toBe('Runna');
+  });
+});

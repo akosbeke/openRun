@@ -46,7 +46,7 @@ function checkedName(v: unknown): string {
     throw new InvalidRequestError(
       'race.name',
       `must be 1 to ${TUNE_UP_NAME_MAX_CHARS} characters`,
-      { code: 'tune-up-name', params: { min: 1, max: TUNE_UP_NAME_MAX_CHARS } },
+      { code: 'tune-up-name', params: { minChars: 1, maxChars: TUNE_UP_NAME_MAX_CHARS } },
     );
   }
   return name;
@@ -114,13 +114,13 @@ function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
     throw new InvalidRequestError(
       'race.distanceM',
       `must be at least ${TUNE_UP_MIN_DISTANCE_M} m`,
-      { code: 'tune-up-distance', params: { min: TUNE_UP_MIN_DISTANCE_M } },
+      { code: 'tune-up-too-short', params: { minM: TUNE_UP_MIN_DISTANCE_M } },
     );
   }
   if (distanceM >= mainRace.distanceM) {
     throw new InvalidRequestError('race.distanceM', 'must be shorter than the race', {
-      code: 'tune-up-distance',
-      params: { min: TUNE_UP_MIN_DISTANCE_M },
+      code: 'tune-up-not-shorter',
+      params: { minM: TUNE_UP_MIN_DISTANCE_M, raceM: mainRace.distanceM },
     });
   }
   const name = race.name === undefined ? undefined : checkedName(race.name);

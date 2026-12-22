@@ -240,6 +240,8 @@ describe('isStepLabel', () => {
     { step: 'run', kph: Number.NaN, unit: 'km' },
     { step: 'run', maxKph: Infinity, unit: 'km' },
     { step: 'run', kph: '11.7', unit: 'km' },
+    { step: 'run', kph: 0, unit: 'km' },
+    { step: 'run', maxKph: -9, unit: 'km' },
   ])('refuses %o', (label) => {
     expect(isStepLabel(label)).toBe(false);
   });

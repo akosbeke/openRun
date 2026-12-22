@@ -27,7 +27,7 @@ export type Chain = Pick<ChainState, 'next' | 'nextError' | 'extendError' | 'lin
 
 const OWN: OwnMessages = {
   'plan-too-short': ({ params }) =>
-    `Plan needs at least ${params.minimum} weeks, only ${params.available} available`,
+    `Plan needs at least ${params.minWeeks} weeks, only ${params.availableWeeks} available`,
   'plan-too-long': ({ params }) =>
     `Race is too far away; latest sensible start date is ${params.start}`,
 };

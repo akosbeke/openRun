@@ -141,7 +141,7 @@ describe('volumeLabel', () => {
 });
 
 describe('runName', () => {
-  const apple = { bundleId: 'com.apple.health.X', app: 'Workout' };
+  const apple = { bundleId: 'com.apple.health.X' };
   const runna = { bundleId: 'com.runna.app', app: 'Runna' };
   const planned = { nameId: 'tempo-split' as const, where: 'outdoors' as const, reps: [] };
 

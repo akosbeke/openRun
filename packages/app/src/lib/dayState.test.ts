@@ -117,7 +117,7 @@ describe('sessionState of a planned activity', () => {
           plan: hiked,
           activities: logged.map(({ date, type }) => ({
             id: `${type}-${date}`,
-            source: { bundleId: 'com.apple.health.test', app: 'Workout' },
+            source: { bundleId: 'com.apple.health.test' },
             start: `${date}T08:00:00.000Z`,
             end: `${date}T11:00:00.000Z`,
             date,

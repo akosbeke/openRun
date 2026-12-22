@@ -97,7 +97,7 @@ const linedRequest: PlanRequest = {
 
 const record: RunRecord = {
   id: 'r1',
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-08T07:00:00.000Z',
   end: '2026-12-08T07:30:00.000Z',
   date: '2026-12-08',
@@ -112,7 +112,7 @@ const record: RunRecord = {
 };
 const hike: ActivityRecord = {
   id: 'a1',
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-08T09:00:00.000Z',
   end: '2026-12-08T10:00:00.000Z',
   date: '2026-12-08',

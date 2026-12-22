@@ -17,7 +17,7 @@ const entry: QueueEntry = { id: 'op-1', base: 2, operation, expect: 'abc' };
 
 const runRecord: Omit<RunRecord, 'track'> = {
   id: 'r1',
-  source: { bundleId: 'com.apple.health', app: 'Health' },
+  source: { bundleId: 'com.apple.health' },
   start: '2026-12-16T07:00:00.000Z',
   end: '2026-12-16T07:30:00.000Z',
   date: '2026-12-16' as IsoDate,

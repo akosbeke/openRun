@@ -116,7 +116,7 @@ const before = (writes: readonly string[], a: string, b: string) => {
 
 const runRecord = (id: string, end: string): RunRecord => ({
   id,
-  source: { bundleId: 'com.apple.health', app: 'Workout' },
+  source: { bundleId: 'com.apple.health' },
   start: end,
   end,
   date: end.slice(0, 10),
@@ -546,7 +546,7 @@ describe('createTrainingStore', () => {
     const { storage, store } = started();
     const hike = {
       id: 'a1',
-      source: { bundleId: 'com.apple.health', app: 'Workout' },
+      source: { bundleId: 'com.apple.health' },
       start: '2026-12-01T08:00:00.000Z',
       end: '2026-12-01T09:00:00.000Z',
       date: '2026-12-01',

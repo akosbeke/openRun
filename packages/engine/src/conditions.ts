@@ -282,7 +282,7 @@ export function hotDay(plan: Plan, day: HotDay, today: IsoDate): Proposal {
   const date = inPlan(plan, checked.date, 'day.date', today);
   const celsius = int(checked.celsius, 'day.celsius', HEAT_MIN_C, HEAT_MAX_C, {
     code: 'heat-range',
-    params: { min: HEAT_MIN_C, max: HEAT_MAX_C },
+    params: { minC: HEAT_MIN_C, maxC: HEAT_MAX_C },
   });
   const records = (plan.adjustments ?? []).filter((r) => !(r.kind === 'heat' && r.date === date));
   return checkedProposal(plan, withRecords(plan, [...records, { kind: 'heat', date, celsius }]));
@@ -311,7 +311,7 @@ export function atAltitude(plan: Plan, stay: AltitudeStay, today: IsoDate): Prop
   });
   const metres = int(checked.metres, 'stay.metres', ALTITUDE_MIN_M, ALTITUDE_MAX_M, {
     code: 'altitude-range',
-    params: { min: ALTITUDE_MIN_M, max: ALTITUDE_MAX_M },
+    params: { minM: ALTITUDE_MIN_M, maxM: ALTITUDE_MAX_M },
   });
   const record: PlanRecord = { kind: 'altitude', window: { start, days }, metres };
   const end = windowEnd(record.window);
