@@ -1382,12 +1382,12 @@ type Next = [cause: string, sentence: string, date: string];
 const NEXT: Next[] = [
   [
     'too close',
-    "Your next plan couldn't be built: Plan needs at least 4 weeks, only 1 available",
+    "Your next plan couldn't be built: Too close to race day: this race needs at least 4 weeks. Pick a later race date.",
     '2027-02-07',
   ],
   [
     'too far away',
-    "Your next plan couldn't be built: Race is too far away; latest sensible start date is 2028-07-31",
+    "Your next plan couldn't be built: Race is too far away: earliest sensible start is Mon 31 Jul.",
     '2028-12-03',
   ],
 ];

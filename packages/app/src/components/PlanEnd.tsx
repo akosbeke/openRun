@@ -8,7 +8,6 @@ import type { ArchiveList } from '../lib/archiveStore';
 import { toHash } from '../lib/route';
 import { OUTCOME_NAMES, planDates } from '../lib/session';
 import { wordProblem } from '../lib/problemMessage';
-import type { OwnMessages } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { Button } from './ui/Button';
@@ -16,13 +15,6 @@ import { Panel } from './ui/Panel';
 import { Row } from './ui/Row';
 
 export type Chain = Pick<ChainState, 'next' | 'nextError' | 'extendError' | 'lined'>;
-
-const OWN: OwnMessages = {
-  'plan-too-short': ({ params }) =>
-    `Plan needs at least ${params.minWeeks} weeks, only ${params.availableWeeks} available`,
-  'plan-too-long': ({ params }) =>
-    `Race is too far away; latest sensible start date is ${params.start}`,
-};
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   const headingId = useId();
@@ -70,8 +62,10 @@ function NextPlan({
 }) {
   const unit = useUnit();
   const text = useText();
+  const { 'plan-too-short': tooShort, 'plan-too-long': tooLong } = text.setup.startProblem;
+  const own = { 'plan-too-short': tooShort, 'plan-too-long': tooLong };
   const because = (problem: Problem) =>
-    problem.code === 'general' ? '.' : `: ${wordProblem(problem, text, unit, OWN)}`;
+    problem.code === 'general' ? '.' : `: ${wordProblem(problem, text, unit, own)}`;
   // Behind a race plan the lined-up plan is not built yet; it starts after the recovery
   const waiting = next?.lined ? undefined : lined;
   return (
