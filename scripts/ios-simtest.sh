@@ -4,6 +4,9 @@
 # reinstalled App that already holds a plan, except in the tests of setup; then its file checks
 # run. HealthSeeder is built and installed first. ServerConnectUITests gets an openRun server in
 # Docker on a fresh data folder (port SIMTEST_SERVER_PORT, default 18081), stopped on exit.
+# The tests are shared between SIMTEST_SIMULATORS simulators (default 2): the booted iPhone and
+# copies of it named "openRun simtest N", which are created once and shut down after the run.
+# A failed test doesn't stop the others; the run then ends with a list of them and exit status 1.
 # Needs Node 24 and a booted iPhone simulator; Docker too for ServerConnectUITests.
 set -euo pipefail
 
@@ -12,7 +15,8 @@ ios="$root/packages/app/ios"
 dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
-classes=(SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests ServerConnectUITests WelcomeTests)
+# ServerConnectUITests is the longest, so it comes first
+classes=(ServerConnectUITests SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests WelcomeTests)
 tests_dir="$ios/App/AppUITests"
 
 for file in "$tests_dir"/*Tests.swift; do
@@ -34,6 +38,7 @@ if [ "$node_major" != "24" ]; then
   exit 1
 fi
 
+copy_name="openRun simtest"
 udid="$(xcrun simctl list devices booted | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' || true)"
 if [ -z "$udid" ]; then
   echo "No booted iPhone simulator; boot one first (xcrun simctl boot <name>)" >&2
@@ -62,12 +67,58 @@ if [ ${#tests[@]} -eq 0 ]; then
 fi
 [ ${#tests[@]} -gt 0 ] || { echo "No tests found" >&2; exit 1; }
 
+simulators="${SIMTEST_SIMULATORS:-2}"
+case "$simulators" in
+  [1-9]) ;;
+  *) echo "SIMTEST_SIMULATORS must be 1 to 9, got: $simulators" >&2; exit 1 ;;
+esac
+[ "$simulators" -le ${#tests[@]} ] || simulators=${#tests[@]}
+
 needs_server=false
 case " ${tests[*]} " in *" ServerConnectUITests/"*) needs_server=true ;; esac
 if $needs_server && ! docker info >/dev/null 2>&1; then
   echo "ServerConnectUITests needs Docker running" >&2
   exit 1
 fi
+
+# The udid of copy N of the booted simulator, and "new" if it was just created. Same model and iOS,
+# with a paired Watch if that one has one, as the Watch sheet shows only then.
+copy_udid() {
+  python3 - "$udid" "$copy_name $1" <<'PY'
+import json, subprocess, sys
+source, name = sys.argv[1:]
+def simctl(*args):
+    return subprocess.run(["xcrun", "simctl", *args], check=True, capture_output=True, text=True).stdout.strip()
+listed = json.loads(simctl("list", "--json"))
+devices = [(runtime, d) for runtime, ds in listed["devices"].items() for d in ds if d["isAvailable"]]
+runtime, model = next((r, d["deviceTypeIdentifier"]) for r, d in devices if d["udid"] == source)
+udid = next((d["udid"] for r, d in devices if (r, d["name"], d["deviceTypeIdentifier"]) == (runtime, name, model)), None)
+new = udid is None
+udid = udid or simctl("create", name, model, runtime)
+watches = {p["phone"]["udid"]: p["watch"]["udid"] for p in listed["pairs"].values()}
+if source in watches and udid not in watches:
+    runtime, watch = next((r, d) for r, d in devices if d["udid"] == watches[source])
+    simctl("pair", simctl("create", name + " Watch", watch["deviceTypeIdentifier"], runtime), udid)
+print(udid, "new" if new else "")
+PY
+}
+
+udids=("$udid")
+shut_down_copies() {
+  for copy in "${udids[@]:1}"; do xcrun simctl shutdown "$copy" 2>/dev/null || true; done
+}
+trap shut_down_copies EXIT
+
+# Before the build, which gives them time to settle: a simulator uses a lot of the Mac after it starts
+created=false
+for ((number = 2; number <= simulators; number++)); do
+  copy="$(copy_udid "$number")"
+  case "$copy" in *new) created=true ;; esac
+  copy="${copy%% *}"
+  udids+=("$copy")
+  echo "Starting $copy_name $number"
+  xcrun simctl bootstatus "$copy" -b >/dev/null
+done
 
 cd "$root"
 npm run ios:sync
@@ -79,12 +130,14 @@ xcodebuild build -project "$ios/App/App.xcodeproj" -scheme HealthSeeder \
 # The seeder is installed over itself only when its build changed, so its Health authorization persists.
 seeder_path="$dd/Build/Products/Debug-iphonesimulator/HealthSeeder.app"
 seeder_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$seeder_path/Info.plist")"
-seeder_stamp="$dd/seeder-$udid.cksum"
 seeder_sum="$(find "$seeder_path" -type f -exec cksum {} + | sort | cksum)"
-if ! xcrun simctl get_app_container "$udid" "$seeder_id" >/dev/null 2>&1 || [ "$(cat "$seeder_stamp" 2>/dev/null)" != "$seeder_sum" ]; then
-  xcrun simctl install "$udid" "$seeder_path"
-  echo "$seeder_sum" > "$seeder_stamp"
-fi
+install_seeder() {
+  local seeder_stamp="$dd/seeder-$udid.cksum"
+  if ! xcrun simctl get_app_container "$udid" "$seeder_id" >/dev/null 2>&1 || [ "$(cat "$seeder_stamp" 2>/dev/null)" != "$seeder_sum" ]; then
+    xcrun simctl install "$udid" "$seeder_path"
+    echo "$seeder_sum" > "$seeder_stamp"
+  fi
+}
 
 app_path="$dd/Build/Products/Debug-iphonesimulator/App.app"
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app_path/Info.plist")"
@@ -260,35 +313,86 @@ sys.exit(0 if len(skips) == 1 else "The server should hold one skipped log, foun
 '
 }
 
-# Each step warns instead of failing, so the exit status stays the test's
-cleanup() {
-  clear_seed
-  stop_server
-}
-trap cleanup EXIT
-if $needs_server; then start_server; fi
+xctestrun="$(ls -t "$dd"/Build/Products/AppUITests_*.xctestrun | head -1)"
 
-for test in "${tests[@]}"; do
-  name="${test/\//-}"
+run_test() {
+  local test="$1" name="$2" bundle="$ios/build/simtest/$stamp-$2.xcresult" status=0 summary counts
   xcrun simctl uninstall "$udid" "$bundle_id" 2>/dev/null || true
   xcrun simctl install "$udid" "$app_path"
   if ! starts_without_plan "$test"; then write_plan "$test"; fi
-  bundle="$ios/build/simtest/$stamp-$name.xcresult"
-  status=0
-  xcodebuild test-without-building -project "$ios/App/App.xcodeproj" -scheme AppUITests \
-    -destination "id=$udid" -derivedDataPath "$dd" \
+  # Without the project, whose build folder only one xcodebuild at a time can use
+  xcodebuild test-without-building -xctestrun "$xctestrun" \
+    -destination "id=$udid" -derivedDataPath "$ios/build/dd-$udid" \
     -only-testing:"AppUITests/$test" -resultBundlePath "$bundle" \
     -collect-test-diagnostics never || status=$?
   xcrun xcresulttool export attachments --path "$bundle" --output-path "$out/$name" || true
   [ -f "$out/$name/manifest.json" ] && name_screenshots "$out/$name" || true
-  if [ "$status" -ne 0 ]; then
-    echo "Screenshots: $out" >&2
-    exit "$status"
-  fi
+  [ "$status" -eq 0 ] || exit "$status"
   summary="$(xcrun xcresulttool get test-results summary --path "$bundle")"
   counts="$(python3 -c 'import json, sys; s = json.load(sys.stdin); print(s["totalTestCount"], s["passedTests"], s["failedTests"], s["skippedTests"])' <<< "$summary")"
   [ "$counts" = "1 1 0 0" ] || { echo "Expected 1 passed test in $test, got total/passed/failed/skipped: $counts" >&2; exit 1; }
   check_files "$test"
-done
+}
 
-echo "Screenshots: $out"
+# One simulator: takes the next test nobody has taken until none is left. A test's output goes to
+# its log, and its result to $results.
+run_tests_on() {
+  local number="$1" i test name status began
+  udid="${udids[$((number - 1))]}"
+  trap clear_seed EXIT
+  install_seeder
+  for i in "${!tests[@]}"; do
+    mkdir "$results/$i" 2>/dev/null || continue
+    test="${tests[$i]}"
+    name="${test/\//-}"
+    began=$SECONDS
+    # Not in an if or with ||: that would switch set -e off inside
+    set +e
+    (set -e; run_test "$test" "$name") >"$out/$name.log" 2>&1
+    status=$?
+    set -e
+    echo "$status" >"$results/$i/status"
+    [ "$status" -eq 0 ] && echo "passed  $test ($((SECONDS - began)) s, simulator $number)" \
+      || echo "FAILED  $test ($((SECONDS - began)) s, simulator $number), see $out/$name.log"
+  done
+}
+
+results="$(mktemp -d)"
+workers=()
+# Each step warns instead of failing, so the exit status stays the tests'
+cleanup() {
+  [ ${#workers[@]} -eq 0 ] || kill "${workers[@]}" 2>/dev/null || true
+  wait
+  shut_down_copies
+  stop_server
+  rm -rf "$results"
+}
+trap cleanup EXIT
+if $needs_server; then start_server; fi
+
+if $created; then
+  echo "New simulators: waiting 5 minutes, once, as iOS sets itself up and no app opens in time"
+  sleep 300
+fi
+
+echo "Running ${#tests[@]} tests on $simulators simulators"
+for ((number = 1; number <= simulators; number++)); do
+  run_tests_on "$number" &
+  workers+=($!)
+done
+# A simulator that can't be used leaves its tests to the others, but still fails the run
+broken=0
+for worker in "${workers[@]}"; do wait "$worker" || broken=$((broken + 1)); done
+workers=()
+
+failed=()
+for i in "${!tests[@]}"; do
+  [ "$(cat "$results/$i/status" 2>/dev/null)" = 0 ] || failed+=("${tests[$i]}")
+done
+echo "Logs and screenshots: $out"
+if [ ${#failed[@]} -gt 0 ] || [ "$broken" -gt 0 ]; then
+  echo "${#failed[@]} of ${#tests[@]} tests did not pass: ${failed[*]:-}" >&2
+  [ "$broken" -eq 0 ] || echo "$broken of $simulators simulators stopped early" >&2
+  exit 1
+fi
+echo "All ${#tests[@]} tests passed"
