@@ -1,17 +1,20 @@
 import { easeOff, goAway } from './adjust.js';
 import { checkPlan } from './checks.js';
+import { atAltitude } from './conditions.js';
 import { addDays, mondayOf } from './dates.js';
 import { changeDays } from './days.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
+import { linkRun, unlinkLog } from './linkrun.js';
 import { countsForPaceCheck, logSession, pacedReps } from './log.js';
 import { addActivity } from './plannedactivity.js';
 import { extendPlan, lastDay, moveSession, plannedId } from './operations.js';
 import { runDaysOn, styleOn, unitOn } from './records.js';
 import { changeStyle } from './restyle.js';
 import { changeUnit } from './reunit.js';
+import { shortenLimits, shortenSession } from './shorten.js';
 import { addTuneUp } from './tuneup.js';
 import type { IsoDate, Plan, PlanRequest, Proposal, RunSession, Session, Week } from './types.js';
 import { undoPlan } from './undo.js';
@@ -259,6 +262,22 @@ describe('undoing', () => {
       }
     }
     expect(tried).toBeGreaterThan(0);
+  });
+
+  it('gives an unlinked run the paces for the altitude of its day', () => {
+    const s = runsOf(bench).filter(countsForPaceCheck)[4] as RunSession;
+    const recorded = { id: 'R1', date: s.date, location: 'outdoor' } as const;
+    const { plan: linked } = linkRun(bench, s.id, recorded, s.date);
+    const stay = { window: { start: s.date, days: 7 }, metres: 2000 };
+    const high = atAltitude(linked, stay, s.date).proposed;
+    const later = runsOf(high).find((r) => r.date > s.date) as RunSession;
+    const limits = shortenLimits(high, later.id, s.date);
+    if (!limits) throw new Error('expected a run to shorten');
+    const target = { seconds: Math.round((limits.minS + limits.currentS) / 2) };
+    const shorter = shortenSession(high, later.id, target, s.date).proposed;
+    const undone = undoPlan(high, unlinkLog(shorter, 'R1'));
+    expect(() => checkPlan(undone)).not.toThrow();
+    expect(undone).toEqual(atAltitude(bench, stay, s.date).proposed);
   });
 
   it('a unit change keeps miles for the weeks that stay and km from the next Monday', () => {
