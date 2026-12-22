@@ -25,11 +25,10 @@ import { afterEach, beforeEach, vi } from 'vitest';
 import type { RunLinkRequest } from '../components/LinkSheet';
 import { addDays, raceSession, sessionsOn } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
-import { formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
 import type { WatchState } from '../lib/watch/sync';
 import type { Propose } from '../lib/planStore';
-import { purposeText, sessionSize, strengthItemText } from '../lib/session';
+import { purposeOf } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { proposing } from '../test/propose';
@@ -44,6 +43,11 @@ import { Workout } from './Workout';
 
 const text = textFor('en');
 const explain = text.reason;
+const purposeText = (s: Session) => {
+  const purpose = purposeOf(s);
+  if (!purpose) throw new Error('expected a purpose');
+  return explain(purpose, 'km');
+};
 
 const { benchmark } = fixturePlans;
 const sessions: Session[] = benchmark.weeks.flatMap((w) => [...w.sessions]);
@@ -265,7 +269,7 @@ describe('Workout', () => {
   it('says an unknown session is not in the plan and links to Today', () => {
     show('does-not-exist', '2026-12-03');
     expect(
-      screen.getByRole('heading', { level: 1, name: 'This session is not in the current plan.' }),
+      screen.getByRole('heading', { level: 1, name: "This session isn't in the current plan." }),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe(
       toHash({ name: 'today' }, '2026-12-03'),
@@ -277,7 +281,7 @@ describe('Workout', () => {
     if (!s || s.kind !== 'strength') throw new Error('expected a strength session');
     show(s.id);
     for (const item of strengthChecklist(benchmark, s.id)) {
-      expect(screen.getByText(strengthItemText(item, text))).toBeTruthy();
+      expect(screen.getByText(text.plan.session.strengthItem(item))).toBeTruthy();
     }
     expect(screen.getByText('Warm up: 5 min easy cardio and leg swings.')).toBeTruthy();
     expect(within(hero()).getByText(`${s.minutes} min, ${s.intensity}`)).toBeTruthy();
@@ -293,7 +297,7 @@ describe('Workout', () => {
     expect(kicker()).toBe('Race');
     expect(screen.getByText('Sun 24 Jan 2027')).toBeTruthy();
     expect(figures()).toContain('Distance 10 km');
-    expect(screen.getByText(formatRaceTime(race.targetTimeS))).toBeTruthy();
+    expect(screen.getByText(text.format.raceTime(race.targetTimeS))).toBeTruthy();
     expect(whyItems()).toEqual(race.why.map((r) => explain(r, 'km')));
   });
 
@@ -866,7 +870,7 @@ describe('Workout for the goal race', () => {
         raceResult={{ distanceM: race.distanceM, timeS: 2970, date: race.date }}
       />,
     );
-    expect(screen.getByText(`Your result: ${formatRaceTime(2970)}`)).toBeTruthy();
+    expect(screen.getByText(`Your result: ${text.format.raceTime(2970)}`)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Edit result' }));
     const sheet = screen.getByRole('dialog', { name: 'Your race result' });
@@ -1056,7 +1060,7 @@ describe('Workout watch status', () => {
       />,
     );
     expect(
-      screen.getByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+      screen.getByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps.'),
     ).toBeTruthy();
   });
 
@@ -1075,7 +1079,7 @@ describe('Workout watch status', () => {
       />,
     );
     expect(
-      screen.queryByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+      screen.queryByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps.'),
     ).toBeNull();
   });
 
@@ -1161,7 +1165,7 @@ describe('Workout read-only', () => {
       />,
     );
     expect(
-      screen.queryByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+      screen.queryByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps.'),
     ).toBeNull();
     expect(moveButton()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();
@@ -1194,7 +1198,7 @@ describe('Workout read-only', () => {
       />,
     );
     expect(
-      screen.getByRole('heading', { level: 1, name: 'This session is not in this plan.' }),
+      screen.getByRole('heading', { level: 1, name: "This session isn't in this plan." }),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back' }).getAttribute('href')).toBe(back);
   });
@@ -1250,7 +1254,7 @@ describe('Workout hero', () => {
   const CRUISE = '2026-11-26-run-1';
   const cruise = sessions.find((s): s is RunSession => s.id === CRUISE);
   if (!cruise) throw new Error('expected the cruise session');
-  const name = `${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km')}`;
+  const name = `${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`;
   const open = (over: Partial<ComponentProps<typeof Workout>> = {}) =>
     render(
       <Workout
@@ -1277,7 +1281,7 @@ describe('Workout hero', () => {
     expect(inHero.getByRole('button', { name: 'More' })).toBeTruthy();
     expect(kicker()).toBe('Threshold');
     expect(title()).toBe(name);
-    expect(inHero.getByText(purposeText(cruise, 'km', text) ?? '')).toBeTruthy();
+    expect(inHero.getByText(purposeText(cruise))).toBeTruthy();
     expect(inHero.getByRole('img', { name: /^Effort shape/ })).toBeTruthy();
     expect(figures()[0]).toMatch(/^Time about \d+ min$/);
     expect(figures()[1]).toMatch(/^Pace .*\/km$/);
@@ -1300,7 +1304,7 @@ describe('Workout hero', () => {
     expect(within(hero()).queryByRole('img')).toBeNull();
     expect(figures()).toEqual([]);
     expect(hero().style.background).toBe('');
-    expect(whyItems()[0]).toBe(purposeText(cruise, 'km', text));
+    expect(whyItems()[0]).toBe(purposeText(cruise));
   });
 
   it('says a run that waits for its treadmill speeds is recorded, without a watch line', () => {

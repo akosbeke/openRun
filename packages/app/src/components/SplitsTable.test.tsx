@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { MILE_M, unitSplits } from '@openrun/engine';
 import type { TrackPoint } from '@openrun/engine';
 import { expectNoKm, renderInMiles } from '../test/miles';
+import { renderInRegion } from '../test/region';
 import { SplitsTable } from './SplitsTable';
 
 // Two miles, the second 48 s faster, and a bit
@@ -26,6 +27,11 @@ describe('SplitsTable', () => {
     const uneven = times.map((t, i) => ({ t, d: i * MILE_M }));
     renderInMiles(<SplitsTable splits={unitSplits(uneven, 'mi')} />);
     expect(rows().slice(1)).toEqual(['17:30–', '27:47+0:17–', '37:21−0:26–']);
+  });
+
+  it('writes the length of the last bit as the region does', () => {
+    renderInRegion('DE', <SplitsTable splits={unitSplits(track, 'km')} />);
+    expect(rows().at(-1)).toMatch(/^0,38/);
   });
 
   it('numbers full km and shows their pace per km', () => {

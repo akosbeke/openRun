@@ -585,6 +585,30 @@ describe('shortenLimits', () => {
     },
   );
 
+  // The plan at the easy pace that makes this many half miles the shortest run
+  const withLeastHalfMiles = (halves: number): Plan => {
+    // A little less than the half miles, as the least length is rounded up to one
+    const km = ((halves - 0.5) * MILE_M) / 2 / 1000;
+    const conversionPace = MIN_EASY_RUN_S[4] / km;
+    return { ...milePlan, profile: { ...milePlan.profile, conversionPace } };
+  };
+
+  it.each([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])(
+    'gives a shortest distance that is taken, exact or in whole metres: %i half miles',
+    (halves) => {
+      const plan = withLeastHalfMiles(halves);
+      const run = first(plan, 'long-easy', today);
+      const minM = shortenLimits(plan, run.id, today)?.minM ?? Number.NaN;
+      expect(minM).toBeCloseTo((halves * MILE_M) / 2, 6);
+      for (const target of [minM, Math.round(minM)]) {
+        expect(() => shortenSession(plan, run.id, { metres: target }, today)).not.toThrow();
+      }
+      expect(() => shortenSession(plan, run.id, { metres: Math.round(minM) - 1 }, today)).toThrow(
+        `must be at least ${Math.round(minM)} metres`,
+      );
+    },
+  );
+
   it('is undefined for a session that cannot be shortened', () => {
     const sessions = distancePlan.weeks.flatMap((w) => w.sessions);
     const race = sessions.find((s) => s.kind === 'race');

@@ -133,7 +133,7 @@ test.describe('navigation', () => {
   test('deep link to the preview with empty storage lands on the kind step', async ({ page }) => {
     await page.goto('/#/setup/preview');
     await expectStep(page, 'kind');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('What’s next?');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText("What's next?");
   });
 
   test('deep link to a later step with a partial draft lands on the first incomplete step', async ({
@@ -298,15 +298,16 @@ test.describe('fitness step', () => {
     await week(page);
     await expectStep(page, 'fitness');
     const hints = page.locator('p').and(page.getByRole('status'));
-    await expect(hints).toHaveText(['', '']);
-    const room = await hints.first().evaluate((hint) => {
-      const { parentElement: parent, nextElementSibling: next } = hint;
-      const before = parent?.offsetHeight ?? 0;
-      next?.remove();
-      hint.remove();
-      return before - (parent?.offsetHeight ?? 0);
+    // For the time, the date, the weekly volume and the longest run
+    await expect(hints).toHaveText(['', '', '', '']);
+    const [before, after] = await hints.evaluateAll((all) => {
+      const parents = all.map((hint) => hint.parentElement);
+      const heights = () => parents.map((parent) => parent?.offsetHeight);
+      const withHints = heights();
+      all.forEach((hint) => hint.remove());
+      return [withHints, heights()];
     });
-    expect(room).toBe(0);
+    expect(before).toEqual(after);
   });
 });
 

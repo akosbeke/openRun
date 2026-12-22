@@ -10,7 +10,6 @@ import {
 } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
-import { formatDate } from '../lib/format';
 import { openPlace } from '../lib/navigation';
 import { toHash } from '../lib/route';
 import { fixturePlans, withTreadmillLogs } from '../test/plans';
@@ -90,7 +89,7 @@ describe('PaceInsights', () => {
     if (!check) throw new Error('expected a pace check');
     show(benchmark, '2026-12-11');
     expect(screen.getByRole('status').textContent).toBe(
-      `No paced runs since ${formatDate(check.sinceDate, 'short')}`,
+      `No paced runs since ${text.format.date(check.sinceDate, 'short')}`,
     );
     expect(screen.queryByText(/^Since /)).toBeNull();
   });
@@ -101,7 +100,7 @@ describe('PaceInsights', () => {
     if (!check) throw new Error('expected a pace check');
     show(plan, today);
     const status = screen.getByRole('status');
-    const since = screen.getByText(`Since ${formatDate(check.sinceDate, 'short')}`);
+    const since = screen.getByText(`Since ${text.format.date(check.sinceDate, 'short')}`);
     expect(status.nextElementSibling).toBe(since);
     expect(panelOf(status)).not.toBeNull();
   });
@@ -178,14 +177,14 @@ describe('PaceInsights', () => {
     expect(longTab.getAttribute('aria-pressed')).toBe('false');
     expect(columns()).toHaveLength(1);
     const speedColumn = columns()[0] as HTMLElement;
-    expect(within(speedColumn).getByText(formatDate(speed.date, 'short'))).toBeTruthy();
+    expect(within(speedColumn).getByText(text.format.date(speed.date, 'short'))).toBeTruthy();
     expect(within(speedColumn).getByText('effort 7')).toBeTruthy();
 
     fireEvent.click(longTab);
     expect(longTab.getAttribute('aria-pressed')).toBe('true');
     expect(columns()).toHaveLength(1);
     const longColumn = columns()[0] as HTMLElement;
-    expect(within(longColumn).getByText(formatDate(long.date, 'short'))).toBeTruthy();
+    expect(within(longColumn).getByText(text.format.date(long.date, 'short'))).toBeTruthy();
     expect(within(longColumn).getByText('effort 4')).toBeTruthy();
   });
 
@@ -196,7 +195,7 @@ describe('PaceInsights', () => {
     show(plan, today);
     const dates = check.sessions
       .filter((s) => s.kind === 'speed')
-      .map((s) => formatDate(s.date, 'short'));
+      .map((s) => text.format.date(s.date, 'short'));
     expect(columns().map((c) => within(c).getByText(/^\d+ \w+$/).textContent)).toEqual(dates);
   });
 
@@ -239,7 +238,7 @@ describe('PaceInsights', () => {
     expect(columns()).toHaveLength(0);
     const item = screen.getByRole('listitem');
     expect(item.textContent).toContain('no rep paces recorded');
-    expect(item.textContent).toContain(formatDate(run.date, 'short'));
+    expect(item.textContent).toContain(text.format.date(run.date, 'short'));
     expect(item.textContent).toContain(text.runName(run.nameId));
   });
 
@@ -254,7 +253,7 @@ describe('PaceInsights', () => {
     show(plan, run.date);
     const column = columns()[0] as HTMLElement;
     expect(column.getAttribute('aria-label')).toMatch(
-      new RegExp(`^${formatDate(run.date, 'short')}, no effort: .* km/h against `),
+      new RegExp(`^${text.format.date(run.date, 'short')}, no effort: .* km/h against `),
     );
     expect(within(column).queryByText(/effort/)).toBeNull();
   });

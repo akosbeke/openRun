@@ -3,6 +3,7 @@ import type { FC } from 'react';
 import {
   InvalidRequestError,
   countsForPaceCheck,
+  kphPer,
   logFor,
   pacedReps,
   stepSpeed,
@@ -16,15 +17,7 @@ import type {
   SkipReason,
   TreadmillEntry,
 } from '@openrun/engine';
-import {
-  formatDate,
-  formatPace,
-  formatPaceWithUnit,
-  formatRaceTime,
-  formatStepGoal,
-  speedNumber,
-  speedUnit,
-} from '../lib/format';
+import type { Format } from '@openrun/text';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
@@ -36,52 +29,48 @@ import { SwitchRow } from './ui/Switch';
 
 type Where = NonNullable<SessionLog['where']>;
 
-const STATUSES: { value: SessionLog['status']; label: string }[] = [
-  { value: 'done', label: 'Done' },
-  { value: 'skipped', label: 'Skipped' },
-];
+const STATUSES: readonly SessionLog['status'][] = ['done', 'skipped'];
 
-const PLACES: { value: Where; label: string }[] = [
-  { value: 'treadmill', label: 'Treadmill' },
-  { value: 'outdoors', label: 'Outdoors' },
-];
+const PLACES: readonly Where[] = ['treadmill', 'outdoors'];
 
-const REASONS: { reason: SkipReason; label: string }[] = [
-  { reason: 'noTime', label: 'No time' },
-  { reason: 'ill', label: 'Ill' },
-  { reason: 'injured', label: 'Injured' },
-  { reason: 'tiredOrSore', label: 'Tired or sore' },
-  { reason: 'other', label: 'Other' },
-];
+const REASONS: readonly SkipReason[] = ['noTime', 'ill', 'injured', 'tiredOrSore', 'other'];
 
 const EFFORTS = Array.from({ length: 10 }, (_, i) => i + 1);
 
 // Between the speeds as shown, so it always matches them
-function delta(kph: number, planned: number, unit: DistanceUnit): string | undefined {
-  const change = Number(speedNumber(kph, unit)) - Number(speedNumber(planned, unit));
-  const size = Math.abs(change).toFixed(1);
-  if (size === '0.0') return undefined;
-  return `${change > 0 ? '+' : '−'}${size}`;
+function delta(
+  kph: number,
+  planned: number,
+  unit: DistanceUnit,
+  format: Format,
+): string | undefined {
+  const shown = (v: number) => Number((v / kphPer(unit)).toFixed(1));
+  const change = Number((shown(kph) - shown(planned)).toFixed(1));
+  if (change === 0) return undefined;
+  return `${change > 0 ? '+' : '−'}${format.decimal(Math.abs(change), 1)}`;
 }
 
-const secondsOf = (pace: string): number => {
-  const [min, sec] = pace.split(':').map(Number);
-  return (min ?? 0) * 60 + (sec ?? 0);
-};
+// The seconds of the pace as shown
+const shownPaceS = (kph: number, unit: DistanceUnit) => Math.round((3600 / kph) * kphPer(unit));
 
 // As delta, between the paces as shown
-function paceDelta(kph: number, planned: number, unit: DistanceUnit): string | undefined {
-  const shown = (v: number) => secondsOf(formatPace(3600 / v, unit));
-  const change = shown(kph) - shown(planned);
+function paceDelta(
+  kph: number,
+  planned: number,
+  unit: DistanceUnit,
+  format: Format,
+): string | undefined {
+  const change = shownPaceS(kph, unit) - shownPaceS(planned, unit);
   if (change === 0) return undefined;
-  return `${change > 0 ? '+' : '−'}${formatRaceTime(Math.abs(change))}`;
+  return `${change > 0 ? '+' : '−'}${format.raceTime(Math.abs(change))}`;
 }
 
 // By 0.1 km/h, or by more until the pace shown changes, as fast paces are closer than a second
 function stepShownPace(kph: number, tenths: number, unit: DistanceUnit): number {
   const next = stepSpeed(kph, tenths, 'km');
-  const shown = (v: number) => formatPace(3600 / v, unit);
-  return next === kph || shown(next) !== shown(kph) ? next : stepShownPace(next, tenths, unit);
+  return next === kph || shownPaceS(next, unit) !== shownPaceS(kph, unit)
+    ? next
+    : stepShownPace(next, tenths, unit);
 }
 
 // Rep speeds with the unit they were typed in, as a log stores them
@@ -124,6 +113,8 @@ export const LogSheet: FC<
 > = ({ plan, run, initialWhere, initialEffort, runId, onLog, onLink, runDate, onClose }) => {
   const unit = useUnit();
   const text = useText();
+  const words = text.adjust.log;
+  const { figure, logRun, state } = text.plan.session;
   const day = runDate ?? run.date;
   const saved = logFor(plan, run.id);
   const linkedRunId = saved?.runId ?? runId;
@@ -193,39 +184,39 @@ export const LogSheet: FC<
 
   return (
     <SheetForm
-      title={onLink ? text.runName(run.nameId) : 'Log run'}
-      sub={`${formatDate(day, 'weekday')} ${formatDate(day, 'short')}`}
+      title={onLink ? text.runName(run.nameId) : logRun}
+      sub={text.format.date(day, 'weekdayShort')}
       onClose={onClose}
       error={error}
       actions={
         <>
-          <Button onClick={save}>Save</Button>
+          <Button onClick={save}>{text.shared.save}</Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {text.shared.cancel}
           </Button>
         </>
       }
     >
       {!onLink && (
         <Segmented
-          label="Outcome"
-          options={STATUSES}
+          label={words.outcome}
+          options={STATUSES.map((value) => ({ value, label: state[value] }))}
           value={status}
           onChange={(s) => edit(() => setStatus(s))}
         />
       )}
       {!onLink && status === 'done' && (
         <Segmented
-          label="Where you ran"
-          options={PLACES}
+          label={words.where}
+          options={PLACES.map((value) => ({ value, label: words.ranAt[value] }))}
           value={where}
           onChange={(w) => edit(() => setWhere(w))}
         />
       )}
       {hasReps && outdoors && (
         <SwitchRow
-          title="Add your rep paces"
-          sub="They count for your pace suggestions."
+          title={words.addPaces}
+          sub={words.addPacesHint}
           on={withPaces}
           onChange={() => edit(() => setWithPaces((on) => !on))}
         />
@@ -237,7 +228,7 @@ export const LogSheet: FC<
             const planned = outdoors ? plannedOutdoors[i] : rep.plannedKph;
             if (kph === undefined || planned === undefined)
               throw new Error(`No speed for rep ${i + 1}`);
-            const change = (outdoors ? paceDelta : delta)(kph, planned, unit);
+            const change = (outdoors ? paceDelta : delta)(kph, planned, unit, text.format);
             // On the treadmill every rep moves to the app unit's grid, as a log has one unit for its
             // speeds
             const set = (tenths: number) =>
@@ -257,24 +248,27 @@ export const LogSheet: FC<
             const minusTenths = outdoors ? 1 : -1;
             return (
               <li key={i}>
-                <div className="log-rep" role="group" aria-label={`Rep ${i + 1}`}>
-                  <span className="log-rep-goal">{formatStepGoal(rep.goal, unit)}</span>
+                <div className="log-rep" role="group" aria-label={words.rep(i + 1)}>
+                  <span className="log-rep-goal">{text.format.stepGoal(rep.goal, unit)}</span>
                   <div className="stepper">
                     <button
                       type="button"
-                      aria-label={outdoors ? 'Faster' : 'Slower'}
+                      aria-label={outdoors ? words.faster : words.slower}
                       onClick={() => set(minusTenths)}
                     >
                       −
                     </button>
                     <output className="stepper-value log-rep-speed">
                       {outdoors
-                        ? formatPaceWithUnit(3600 / kph, unit)
-                        : `${speedNumber(kph, unit)} ${speedUnit(unit)}`}
+                        ? text.format.paceWithUnit(3600 / kph, unit)
+                        : text.format.measure(
+                            text.format.speedNumber(kph, unit),
+                            text.format.speedUnit(unit),
+                          )}
                     </output>
                     <button
                       type="button"
-                      aria-label={outdoors ? 'Slower' : 'Faster'}
+                      aria-label={outdoors ? words.slower : words.faster}
                       onClick={() => set(-minusTenths)}
                     >
                       +
@@ -289,8 +283,8 @@ export const LogSheet: FC<
       )}
       {status === 'done' ? (
         <div className="setup-field">
-          <p className="setup-label">Effort</p>
-          <div className="log-choices log-effort" role="group" aria-label="Effort">
+          <p className="setup-label">{figure.effort}</p>
+          <div className="log-choices log-effort" role="group" aria-label={figure.effort}>
             {EFFORTS.map((n) => (
               <button
                 key={n}
@@ -305,16 +299,16 @@ export const LogSheet: FC<
         </div>
       ) : (
         <div className="setup-field">
-          <p className="setup-label">Reason</p>
-          <div className="log-choices" role="group" aria-label="Reason">
-            {REASONS.map((r) => (
+          <p className="setup-label">{words.reason}</p>
+          <div className="log-choices" role="group" aria-label={words.reason}>
+            {REASONS.map((reason) => (
               <button
-                key={r.reason}
+                key={reason}
                 type="button"
-                aria-pressed={skipReason === r.reason}
-                onClick={() => edit(() => setSkipReason(r.reason))}
+                aria-pressed={skipReason === reason}
+                onClick={() => edit(() => setSkipReason(reason))}
               >
-                {r.label}
+                {text.shared.skipReasonTitle[reason]}
               </button>
             ))}
           </div>

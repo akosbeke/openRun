@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { proposing } from '../test/propose';
 import { fixturePlans } from '../test/plans';
+import { renderInRegion } from '../test/region';
 import { AltitudeSheet } from './AltitudeSheet';
 
 vi.mock('@openrun/engine', async (importOriginal) => {
@@ -33,6 +34,11 @@ const stay = (from: string, to: string, elevation: string) => {
 };
 
 describe('AltitudeSheet', () => {
+  it('writes the height without paces in the numbers of the region', () => {
+    show(benchmark, (ui) => renderInRegion('DE', ui));
+    expect(screen.getByText(/^Above 2\.500 m the run goes by effort/)).toBeTruthy();
+  });
+
   it('proposes the stay with its length in days and says so in the preview title', () => {
     const { propose, onClose } = show();
     expect(screen.getByRole('heading', { name: 'At altitude' })).toBeTruthy();
@@ -79,7 +85,7 @@ describe('AltitudeSheet', () => {
     show();
     stay('2026-12-14', '2026-12-20', '900');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('From 1,001 to 5,000 m.');
+    expect(screen.getByRole('alert').textContent).toBe('Enter an elevation from 1,001 to 5,000 m.');
   });
 
   it('gives the range in whole feet that map inside it for a miles runner', () => {
@@ -87,7 +93,9 @@ describe('AltitudeSheet', () => {
     stay('2026-12-14', '2026-12-20', '900');
     fireEvent.click(preview());
     // m = round(ft / 3.28084): 3,283 ft rounds to 1,001 m and 16,405 ft to 5,000 m
-    expect(screen.getByRole('alert').textContent).toBe('From 3,283 to 16,405 ft.');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Enter an elevation from 3,283 to 16,405 ft.',
+    );
   });
 
   it('asks for a start from today on', () => {

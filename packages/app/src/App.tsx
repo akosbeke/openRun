@@ -39,6 +39,7 @@ import type { RunLinkRequest } from './components/LinkSheet';
 import { RecheckPreview } from './components/RecheckCard';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { AppNotices } from './components/AppNotices';
+import type { AppNotice } from './components/AppNotices';
 import { TabBar } from './components/TabBar';
 import type { ProgressView } from './components/VolumeSection';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
@@ -73,7 +74,6 @@ import type { DismissArgs, Propose } from './lib/planStore';
 import { parseHash, toHash } from './lib/route';
 import type { Route } from './lib/route';
 import { applyTheme, loadTheme } from './lib/theme';
-import { planName } from './lib/session';
 import { useSplashOver } from './lib/splash';
 import { requestToDraft } from './lib/setup/draft';
 import { saveDraft } from './lib/setup/storage';
@@ -89,7 +89,6 @@ import {
 } from './lib/storage';
 import { retryStoredFormat } from './lib/storedFormat';
 import { appConnectFlow } from './lib/sync/appSync';
-import { changeLabel, refusalText } from './lib/sync/queue';
 import type { RefusedChange } from './lib/sync/queue';
 import { useSync } from './lib/sync/useSync';
 import { useText } from './lib/text';
@@ -134,24 +133,8 @@ type Pending = {
   refused?: true;
 };
 
-const INVALID_NOTICE = "Your saved plan couldn't be read. Start a new plan when you're ready.";
-const WIPE_FAILED_NOTICE = "Couldn't finish deleting your data. Reopen openRun to try again.";
 // How long the welcome waits for the Watch and Health permissions before it shows page 1
 const WELCOME_READ_LIMIT_MS = 10_000;
-const WATCH_LEFT_NOTICE =
-  'Workouts may still be on your Watch. openRun will keep trying to remove them.';
-const UNSAVED_NOTICE =
-  "Couldn't save on this device. This change will be lost when you close the app.";
-const BLOCKED_NOTICE =
-  "openRun can't save on this device right now. Changes will be lost when you close it. Free up some space, then come back.";
-const CHANGED_NOTICE =
-  "openRun was changed in another tab. Reload to see it. Changes made here can't be saved.";
-const UNREADABLE_NOTICE =
-  "Some of your saved data couldn't be read. Nothing is deleted, and changes won't be saved. Close openRun and open it again.";
-const LOG_UNSAVED_NOTICE =
-  "Your fitness history couldn't be saved. It will be rebuilt from your plan.";
-const RESULT_UNARCHIVED_NOTICE =
-  "Your result is saved on your plan but couldn't be added to Past plans.";
 // The plan id of the follower in a past workout route
 const NEXT = 'next';
 
@@ -162,6 +145,8 @@ const needsPlan = (route: Route): boolean =>
   route.name === 'next' ||
   route.name === 'plans' ||
   (route.name === 'pastWorkout' && route.plan === NEXT);
+
+const notice = (code: AppNotice['code'], text: string): AppNotice => ({ code, text });
 
 // A read-only view never calls what changes a plan
 const refuse = () => {
@@ -182,17 +167,15 @@ function viewedId(route: Route): string | undefined {
   }
 }
 
-const ARCHIVE_FAILED_NOTICE =
-  "Your finished plan couldn't be saved under Past plans. Free up space on this device or reopen the app to try again.";
-
 // After a delete that could not be finished nothing may be shown, read from Health or planned: what
 // is left is deleted at the next launch, and nothing can be saved until then
 export function App({ wiped }: { wiped?: Wiped | undefined }) {
+  const { deleteFailed } = useText().data.notice;
   if (wiped === 'failed') {
     return (
       <main className="shell">
         <div className="plan">
-          <Notice role="status" text={<h1>{WIPE_FAILED_NOTICE}</h1>} />
+          <Notice role="status" text={<h1>{deleteFailed}</h1>} />
         </div>
       </main>
     );
@@ -218,7 +201,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A stored file could not be read, so what is shown is not all there is and no plan is set up
   const [unreadable] = useState(() => !readStorage.loaded());
   // The format could not be saved at launch, and nothing is saved before it
-  const [blocked, setBlocked] = useState(() => (savingBlocked() ? BLOCKED_NOTICE : undefined));
+  const [blocked, setBlocked] = useState<'blocked' | 'changed' | undefined>(() =>
+    savingBlocked() ? 'blocked' : undefined,
+  );
   // The log is not on disk after a save attempt
   const [logUnsaved, setLogUnsaved] = useState(!loaded.fitnessWritable);
   const [pending, setPending] = useState<Pending>();
@@ -327,6 +312,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   );
   const { sync, status: syncStatus } = server;
   const text = useText();
+  const words = text.data.notice;
   // The changes left behind it, as the card said when the re-check preview opened
   const [rechecking, setRechecking] = useState<number>();
   const [refused, setRefused] = useState<readonly RefusedChange[]>([]);
@@ -514,7 +500,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       if (document.visibilityState !== 'visible') return;
       const result = await retryStoredFormat();
       if (result !== 'saved') {
-        setBlocked(result === 'changed' ? CHANGED_NOTICE : BLOCKED_NOTICE);
+        setBlocked(result);
         return;
       }
       try {
@@ -803,17 +789,17 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (id === NEXT) {
       const next = loadedPlan?.next;
       return next
-        ? { id: next.id, plan: next.plan, title: planName(next.plan.request, unit) }
-        : 'No plan follows this one yet.';
+        ? { id: next.id, plan: next.plan, title: text.shared.planName(next.plan.request, unit) }
+        : text.plan.next.missing;
     }
     const loaded = loadArchived(readStorage, id);
-    if (loaded.kind === 'missing') return 'This plan is not in Past plans.';
-    if (loaded.kind === 'unreadable') return "This plan couldn't be read.";
+    if (loaded.kind === 'missing') return text.plan.past.missing;
+    if (loaded.kind === 'unreadable') return text.plan.past.notRead;
     const { entry } = loaded;
     return {
       id: entry.id,
       plan: entry.plan,
-      title: planName(entry.plan.request, unit),
+      title: text.shared.planName(entry.plan.request, unit),
       outcome: entry.outcome,
       archivedOn: localToday(new Date(entry.archivedAt)),
       ...(entry.end !== undefined && { end: entry.end }),
@@ -829,7 +815,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         <BackLink
           className="button button-primary"
           href={toHash({ name: 'plan' }, date)}
-          label="Plan"
+          label={text.shared.place.plan}
         />
       </Notice>
     </div>
@@ -850,41 +836,36 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // What every page says without a plan: the delete before this launch, or a plan that could not
   // be read
   const noPlanNotice = ((): string | undefined => {
-    if (!deleted) return loaded.invalid ? INVALID_NOTICE : undefined;
-    const device = Capacitor.isNativePlatform() ? 'iPhone' : 'browser';
-    const notice = `Your data is deleted from this ${device}.`;
-    return deleted === 'doneExceptWatch' ? `${notice} ${WATCH_LEFT_NOTICE}` : notice;
+    if (!deleted) return loaded.invalid ? words.planUnreadable : undefined;
+    return words.deleted(native ? 'iPhone' : 'browser', deleted === 'doneExceptWatch');
   })();
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
   const context = { unit, today };
   const saves = !unreadable && blocked === undefined;
-  const notices = [
-    ...(unreadable ? [UNREADABLE_NOTICE] : []),
-    ...(blocked !== undefined ? [blocked] : []),
-    ...(!unreadable && !loadedPlan && noPlanNotice !== undefined ? [noPlanNotice] : []),
+  const notices: AppNotice[] = [
+    ...(unreadable ? [notice('unreadable', words.unreadable)] : []),
+    ...(blocked !== undefined ? [notice('notSaving', words.notSaving[blocked])] : []),
+    ...(!unreadable && !loadedPlan && noPlanNotice !== undefined
+      ? [notice('noPlan', noPlanNotice)]
+      : []),
     // The notices above say that nothing is saved
-    ...(!saves ? [] : unsaved || writeFailed ? [UNSAVED_NOTICE] : []),
+    ...(!saves ? [] : unsaved || writeFailed ? [notice('unsaved', words.unsaved)] : []),
     // The plan and archive notices already cover a change whose plan was not saved
     ...(saves && logUnsaved && !(unsaved || writeFailed || archiveFailed)
-      ? [LOG_UNSAVED_NOTICE]
+      ? [notice('logUnsaved', words.logUnsaved)]
       : []),
-    ...(saves && resultNotice ? [RESULT_UNARCHIVED_NOTICE] : []),
+    ...(saves && resultNotice ? [notice('resultUnarchived', words.resultUnarchived)] : []),
     ...(linedDropped === undefined
       ? []
-      : [
-          linedDropped.code === 'general'
-            ? "Your lined-up plan couldn't be restored."
-            : `Your lined-up plan couldn't be restored: ${text.problem(linedDropped, unit)}`,
-        ]),
+      : [notice('nextNotRestored', text.plan.next.notRestored(linedDropped, unit))]),
     // A race result that misses Past plans has its own notice
-    ...(saves && archiveFailed && !resultNotice ? [ARCHIVE_FAILED_NOTICE] : []),
-    // Each once, as shown
-    ...new Set(
-      refused.map(
-        ({ change, reason }) =>
-          `“${changeLabel(change, text, context)}” couldn't be made on your server's plan: ${refusalText(reason, text, unit)}`,
-      ),
-    ),
+    ...(saves && archiveFailed && !resultNotice
+      ? [notice('archiveFailed', words.archiveFailed)]
+      : []),
+    // Each text once. The list only grows, so a notice keeps its place
+    ...[
+      ...new Set(refused.map(({ change, reason }) => words.refused(change, reason, context))),
+    ].map((shown, i) => notice(`refused-${i}`, shown)),
   ];
 
   const warnings = <AppNotices notices={notices} />;
@@ -936,7 +917,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             recheck={
               syncStatus?.kind === 'recheck'
                 ? {
-                    label: changeLabel(syncStatus.change, text, context),
+                    change: syncStatus.change,
                     behind: syncStatus.behind,
                     onOpen: () => setRechecking(syncStatus.behind),
                   }
@@ -1110,7 +1091,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         {route.name === 'plans' && plan && (
           <Picker
             back={
-              <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)} label="Plan">
+              <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>
                 <Icon name="back" />
               </BackLink>
             }

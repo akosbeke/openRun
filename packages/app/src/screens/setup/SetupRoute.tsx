@@ -6,7 +6,7 @@ import { replaceHash } from '../../lib/navigation';
 import { parseHash, setupHash } from '../../lib/route';
 import { localToday } from '../../lib/dates';
 import { resumeDraft } from '../../lib/setup/draft';
-import type { SetupStep } from '../../lib/setup/draft';
+import type { SetupStep } from '@openrun/text';
 import { loadDraft } from '../../lib/setup/storage';
 import { canOpen, firstIncomplete } from '../../lib/setup/steps';
 import { readStorage } from '../../lib/storage';

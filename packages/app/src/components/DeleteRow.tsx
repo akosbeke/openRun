@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useSheetExport } from '../lib/export/useSheetExport';
 import type { Exporter } from '../lib/export/useSheetExport';
 import { readStorage } from '../lib/storage';
+import { useText } from '../lib/text';
 import type { useWipe } from '../lib/wipe/useWipe';
 import { DeleteSheet } from './DeleteSheet';
 import { useReturnFocus } from './RestoreRow';
@@ -46,12 +47,13 @@ export function DeleteRow({
   host: string | undefined; // the connected server
 }): ReactNode {
   const open = wipe.phase !== 'closed';
+  const { title } = useText().data.remove;
   const button = useReturnFocus(open);
   return (
     <>
       <Row
         ref={button}
-        title="Delete my data"
+        title={title}
         disabled={disabled || wipe.phase === 'deleting'}
         onClick={wipe.open}
       />

@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import type { IsoDate, RaceResult } from '@openrun/engine';
-import { formatRaceDistance } from '../lib/format';
 import type { DraftResult } from '../lib/setup/draft';
 import { useProblemMessage } from '../lib/problemMessage';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ResultFields } from '../screens/setup/steps/FitnessStep';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
-
-const TITLE = 'Your race result';
 
 // The goal race's result, at its distance; onSave throws an engine error the runner can fix.
 // timeS: the time saved before, to edit
@@ -21,6 +19,7 @@ export const RaceResultSheet: FC<{
   onClose: () => void;
 }> = ({ distanceM, date, timeS, onSave, onClose }) => {
   const unit = useUnit();
+  const { adjust, format, shared } = useText();
   const [result, setResult] = useState<DraftResult>();
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
@@ -37,24 +36,24 @@ export const RaceResultSheet: FC<{
 
   return (
     <SheetForm
-      title={TITLE}
+      title={adjust.raceResult}
       onClose={onClose}
       error={error}
       actions={
         <>
           <Button disabled={result === undefined} onClick={submit}>
-            Save
+            {shared.save}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }
     >
       <div className="setup-fields">
         <ResultFields
-          name="Result"
-          options={[{ label: formatRaceDistance(distanceM, unit), distanceM }]}
+          form="result"
+          options={[{ label: format.raceDistance(distanceM, unit), distanceM }]}
           value={{ distanceM, date, ...(timeS !== undefined && { timeS }) }}
           onChange={(r) => {
             setResult(r);

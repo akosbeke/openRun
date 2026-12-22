@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import type { Text } from '@openrun/text';
+import type { ExportNote, Text } from '@openrun/text';
 import { localToday } from '../dates';
 import { readStorage, trackStore } from '../storage';
 import { useText } from '../text';
@@ -11,7 +11,6 @@ import { saveFile } from './saveFile';
 import type { ExportFile } from './saveFile';
 
 export type ExportKind = 'json' | 'csv';
-export type ExportNote = 'gaps' | 'failed';
 
 type ExportState = {
   readonly busy: ExportKind | undefined;

@@ -10,6 +10,7 @@ import type {
   SessionLog,
 } from '@openrun/engine';
 import { chainEnd, chainPart, logFor } from '@openrun/engine';
+import type { SyncedChange } from '@openrun/text';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { ActivitySuggestion } from '../components/ActivitySuggestion';
 import { DayPanel } from '../components/DayPanel';
@@ -30,38 +31,36 @@ import { ScreenHeader } from '../components/ui/ScreenHeader';
 import { sessionsOn } from '../lib/dates';
 import { dayTitle, isOutside, mainSession, shownRange } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { formatDate } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import type { DismissArgs, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 
 type Goal = { onPick: () => void; onDismiss: () => void };
 type AddRaceResult = { distanceM: number; date: IsoDate; onSave: (result: RaceResult) => void };
-type Recheck = { label: string; behind: number; onOpen: () => void };
-
-const GOAL_TITLE = 'Pick your next goal';
+type Recheck = { change: SyncedChange; behind: number; onOpen: () => void };
 
 function GoalCard({ onPick, onDismiss }: Goal) {
+  const { plan, shared } = useText();
   return (
-    <Notice label={GOAL_TITLE} text={GOAL_TITLE}>
-      <Button onClick={onPick}>Set up next plan</Button>
+    <Notice label={plan.today.pickGoal} text={plan.today.pickGoal}>
+      <Button onClick={onPick}>{plan.next.setUp}</Button>
       <Button kind="quiet" onClick={onDismiss}>
-        Not now
+        {shared.notNow}
       </Button>
     </Notice>
   );
 }
 
-const RESULT_TITLE = 'Add your race result';
-
 function RaceResultCard({ distanceM, date, onSave }: AddRaceResult) {
+  const { addRaceResult } = useText().plan.today;
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Notice label={RESULT_TITLE}>
-        <Button onClick={() => setOpen(true)}>{RESULT_TITLE}</Button>
+      <Notice label={addRaceResult}>
+        <Button onClick={() => setOpen(true)}>{addRaceResult}</Button>
       </Notice>
       {open && (
         <RaceResultSheet
@@ -149,6 +148,7 @@ export const Today: FC<{
     activities,
   };
   const { start, end } = shownRange(ctx);
+  const text = useText();
   const week = useRef<WeekHandle>(null);
   const [adding, setAdding] = useState(false);
   const goTo = (d: IsoDate) => go({ name: 'today' }, d);
@@ -157,25 +157,29 @@ export const Today: FC<{
   return (
     <div className="today">
       <ScreenHeader
-        title={dayTitle(date, today)}
-        sub={formatDate(date, 'full')}
+        title={dayTitle(date, today, text)}
+        sub={text.format.date(date, 'full')}
         aside={
           date !== today && (
             // The button leaves with the press, so the focus goes to the day
             <Button kind="quiet" onClick={() => week.current?.pickAndFocus(today)}>
-              Today
+              {text.shared.nearDayTitle.today}
             </Button>
           )
         }
         action={
-          <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
+          <IconButton
+            icon="profile"
+            label={text.shared.place.settings}
+            href={toHash({ name: 'settings' }, date)}
+          />
         }
       />
       <WeekStrip ref={week} ctx={ctx} date={date} onPick={goTo} />
       {importFailedAt !== undefined && (
         <ImportFailedNotice at={importFailedAt} activitiesOnly={importFailedActivitiesOnly} />
       )}
-      {recheck && <RecheckCard {...recheck} />}
+      {recheck && <RecheckCard {...recheck} today={today} />}
       <PaceSuggestion
         plan={plan}
         today={today}
@@ -209,10 +213,8 @@ export const Today: FC<{
       {goal && <GoalCard {...goal} />}
       {raceResult && <RaceResultCard {...raceResult} />}
       {isOutside(date, ctx) ? (
-        <Notice
-          text={`Outside this plan (${formatDate(start, 'long')} – ${formatDate(end, 'long')}).`}
-        >
-          <Button onClick={() => goTo(start)}>Go to plan start</Button>
+        <Notice text={text.plan.today.outsidePlan(start, end)}>
+          <Button onClick={() => goTo(start)}>{text.plan.today.goToStart}</Button>
         </Notice>
       ) : (
         <>
@@ -224,7 +226,7 @@ export const Today: FC<{
               date >= today && (
                 <button type="button" className="add-activity" onClick={() => setAdding(true)}>
                   <Icon name="plus" size={20} />
-                  Add an activity
+                  {text.plan.today.addActivity}
                 </button>
               )
             }

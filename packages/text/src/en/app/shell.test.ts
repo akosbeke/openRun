@@ -1,0 +1,12 @@
+import { textFor } from '../../text.js';
+
+const { shell } = textFor('en');
+
+it('words the page shown in place of a broken one', () => {
+  expect(shell.error).toEqual({
+    title: 'Something went wrong',
+    body: "openRun can't show this page. Close it and open it again. If that doesn't help, resetting deletes the saved plan on this device.",
+    reset: 'Reset saved plan',
+    notReset: "Couldn't reset. Nothing was changed. Close openRun and open it again.",
+  });
+});

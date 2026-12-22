@@ -5,7 +5,6 @@ import { FIXTURES } from './planSource';
 import { fixturePlans, withRunLoggedFrom } from '../test/plans';
 import {
   addDays,
-  ago,
   changeMondays,
   defaultDate,
   findSession,
@@ -14,11 +13,12 @@ import {
   nextMonday,
   nextRunAfter,
   planRange,
-  raceCountdown,
   raceSession,
   sessionsOn,
   weekEnd,
   weekOn,
+  minutesSince,
+  nearDay,
 } from './dates';
 
 const { benchmark, marathon315, baseOpenEnded } = fixturePlans;
@@ -157,24 +157,15 @@ describe('mid-week lead-in week', () => {
   });
 });
 
-describe('raceCountdown', () => {
-  const RACE = '2027-03-14';
-  it('counts whole weeks and leftover days before the race', () => {
-    expect(raceCountdown('2026-12-20', RACE)).toEqual({ label: 'Race in', value: '12 weeks' });
-    expect(raceCountdown('2027-03-05', RACE)).toEqual({
-      label: 'Race in',
-      value: '1 week 2 days',
-    });
-    expect(raceCountdown('2027-03-06', RACE).value).toBe('1 week 1 day');
-    expect(raceCountdown('2027-03-09', RACE).value).toBe('5 days');
-    expect(raceCountdown('2027-03-13', RACE).value).toBe('1 day');
-  });
-  it('says today on the race date', () => {
-    expect(raceCountdown(RACE, RACE)).toEqual({ label: 'Race', value: 'Today' });
-  });
-  it('counts days since a past race', () => {
-    expect(raceCountdown('2027-03-15', RACE)).toEqual({ label: 'Race was', value: '1 day ago' });
-    expect(raceCountdown('2027-03-24', RACE).value).toBe('10 days ago');
+describe('nearDay', () => {
+  it.each([
+    ['2026-12-30', undefined],
+    ['2026-12-31', 'yesterday'],
+    ['2027-01-01', 'today'],
+    ['2027-01-02', 'tomorrow'],
+    ['2027-01-03', undefined],
+  ])('%s from the first of January is %s', (date, near) => {
+    expect(nearDay(date, '2027-01-01')).toBe(near);
   });
 });
 
@@ -209,18 +200,18 @@ describe('changeMondays', () => {
   });
 });
 
-describe('ago', () => {
+describe('minutesSince', () => {
   const now = new Date('2026-12-16T12:00:00Z');
   it.each([
-    ['2026-12-16T11:59:30Z', 'just now'],
-    ['2026-12-16T11:59:00Z', '1 minute ago'],
-    ['2026-12-16T11:58:00Z', '2 minutes ago'],
-    ['2026-12-16T11:00:00Z', '1 hour ago'],
-    ['2026-12-16T07:00:00Z', '5 hours ago'],
-    ['2026-12-15T12:00:00Z', '1 day ago'],
-    ['2026-12-01T12:00:00Z', '15 days ago'],
-    ['2026-12-16T12:05:00Z', 'just now'],
-  ])('%s is %s', (at, text) => {
-    expect(ago(at, now)).toBe(text);
+    ['2026-12-16T11:59:30Z', 0],
+    ['2026-12-16T11:59:00Z', 1],
+    ['2026-12-16T11:58:00Z', 2],
+    ['2026-12-16T11:00:00Z', 60],
+    ['2026-12-16T07:00:00Z', 300],
+    ['2026-12-15T12:00:00Z', 1440],
+    ['2026-12-01T12:00:00Z', 21_600],
+    ['2026-12-16T12:05:00Z', -5],
+  ])('%s is %i minutes ago', (at, minutes) => {
+    expect(minutesSince(at, now)).toBe(minutes);
   });
 });

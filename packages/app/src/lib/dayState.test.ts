@@ -4,8 +4,6 @@ import type { IsoDate, Plan, RaceResult, RunSession, Session } from '@openrun/en
 import { describe, expect, it } from 'vitest';
 import { fixturePlans, withActivity, withTuneUp } from '../test/plans';
 import { addDays, planRange } from './dates';
-import { formatDate } from './format';
-import { sessionSize } from './session';
 import {
   barHeight,
   barLook,
@@ -173,20 +171,20 @@ describe('sessionSeconds', () => {
 
 describe('dayTitle', () => {
   it('names today, yesterday, tomorrow and otherwise the weekday', () => {
-    expect(dayTitle('2026-11-26', '2026-11-26')).toBe('Today');
-    expect(dayTitle('2026-11-25', '2026-11-26')).toBe('Yesterday');
-    expect(dayTitle('2026-11-27', '2026-11-26')).toBe('Tomorrow');
-    expect(dayTitle('2026-11-28', '2026-11-26')).toBe('Saturday');
+    expect(dayTitle('2026-11-26', '2026-11-26', text)).toBe('Today');
+    expect(dayTitle('2026-11-25', '2026-11-26', text)).toBe('Yesterday');
+    expect(dayTitle('2026-11-27', '2026-11-26', text)).toBe('Tomorrow');
+    expect(dayTitle('2026-11-28', '2026-11-26', text)).toBe('Saturday');
   });
 });
 
 describe('restLine', () => {
-  const rest = (s: Session, today: IsoDate) => restLine(addDays(s.date, 1), ctx(today));
+  const rest = (s: Session, today: IsoDate) => restLine(addDays(s.date, 1), ctx(today), text);
 
   it('says the hard day pays off after a done run of effort 4 or 5', () => {
     const p = logged(plan, hardRun, 'done');
     const day = addDays(hardRun.date, 1);
-    expect(restLine(day, ctx(day, { plan: p }))).toBe(
+    expect(restLine(day, ctx(day, { plan: p }), text)).toBe(
       'Yesterday was hard. Today is when it pays off.',
     );
   });
@@ -199,7 +197,7 @@ describe('restLine', () => {
 
   it('says it after a tune-up', () => {
     const day = addDays(tuneUp.date, 1);
-    expect(restLine(day, ctx(day, { plan: tuned }))).toBe(
+    expect(restLine(day, ctx(day, { plan: tuned }), text)).toBe(
       'Yesterday was hard. Today is when it pays off.',
     );
   });
@@ -207,37 +205,37 @@ describe('restLine', () => {
   it('says nothing planned after an easy run', () => {
     const p = logged(plan, run, 'done');
     const day = addDays(run.date, 1);
-    expect(restLine(day, ctx(day, { plan: p }))).toBe('Nothing planned today.');
+    expect(restLine(day, ctx(day, { plan: p }), text)).toBe('Nothing planned today.');
   });
 
   it('says nothing planned after a done easy run with strides', () => {
     const base = fixturePlans.baseOpenEnded;
     const strides = runOf(base, 'easy-strides');
     const day = addDays(strides.date, 1);
-    expect(restLine(day, ctx(day, { plan: logged(base, strides, 'done') }))).toBe(
+    expect(restLine(day, ctx(day, { plan: logged(base, strides, 'done') }), text)).toBe(
       'Nothing planned today.',
     );
   });
 
   it('says nothing planned after a missed hard run', () => {
     const day = addDays(hardRun.date, 1);
-    expect(restLine(day, ctx(day))).toBe('Nothing planned today.');
+    expect(restLine(day, ctx(day), text)).toBe('Nothing planned today.');
   });
 
   it('says nothing planned after nothing', () => {
-    expect(restLine('2020-01-02', ctx('2020-01-02'))).toBe('Nothing planned today.');
+    expect(restLine('2020-01-02', ctx('2020-01-02'), text)).toBe('Nothing planned today.');
   });
 
   it('says nothing planned for a past day, even after a hard one', () => {
     const p = logged(plan, hardRun, 'done');
     const day = addDays(hardRun.date, 1);
-    expect(restLine(day, ctx(addDays(day, 1), { plan: p }))).toBe('Nothing planned.');
+    expect(restLine(day, ctx(addDays(day, 1), { plan: p }), text)).toBe('Nothing planned.');
   });
 
   it('says nothing planned for a day after today', () => {
     const p = logged(plan, hardRun, 'done');
     const day = addDays(hardRun.date, 1);
-    expect(restLine(day, ctx(hardRun.date, { plan: p }))).toBe('Nothing planned.');
+    expect(restLine(day, ctx(hardRun.date, { plan: p }), text)).toBe('Nothing planned.');
   });
 });
 
@@ -246,7 +244,7 @@ describe('dayLabel', () => {
     const p = logged(plan, run, 'done');
     const label = dayLabel(run.date, [run], ctx(run.date, { plan: p }), 'km', text);
     expect(label).toBe(
-      `${formatDate(run.date, 'full')}, ${text.runName(run.nameId)} ${sessionSize(run, 'km')}, done`,
+      `${text.format.date(run.date, 'full')}, ${text.runName(run.nameId)} ${text.plan.session.size(run, 'km')}, done`,
     );
   });
 
@@ -261,7 +259,7 @@ describe('dayLabel', () => {
       text,
     );
     expect(label).toBe(
-      `${formatDate(run.date, 'full')}, ${text.runName(run.nameId)} ${sessionSize(run, 'km')}, done, Strength ${strength.minutes} min`,
+      `${text.format.date(run.date, 'full')}, ${text.runName(run.nameId)} ${text.plan.session.size(run, 'km')}, done, Strength ${strength.minutes} min`,
     );
   });
 
@@ -270,7 +268,7 @@ describe('dayLabel', () => {
     const day = [hike];
     expect(mainSession(day)).toBe(hike);
     expect(dayLabel(HIKE_DAY, day, c, 'km', text)).toBe(
-      `${formatDate(HIKE_DAY, 'full')}, Hike 3 h, planned`,
+      `${text.format.date(HIKE_DAY, 'full')}, Hike 3 h, planned`,
     );
   });
 
@@ -291,7 +289,7 @@ describe('dayLabel', () => {
     const { start, end } = planRange(plan);
     for (const date of [addDays(start, -1), addDays(end, 1)]) {
       expect(dayLabel(date, [], ctx(start), 'km', text)).toBe(
-        `${formatDate(date, 'full')}, outside this plan`,
+        `${text.format.date(date, 'full')}, outside this plan`,
       );
     }
     for (const date of [start, end]) {

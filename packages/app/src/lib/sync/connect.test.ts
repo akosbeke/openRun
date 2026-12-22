@@ -234,7 +234,7 @@ describe('signing in', () => {
         Promise.resolve({ url: 'openrun://connected?code=c&state=other' }) as Promise<never>,
     });
     const result = await connect(address, deps);
-    expect(result.kind).toBe('failed');
+    expect(result).toEqual({ kind: 'failed', problem: 'noSignIn' });
     expect(client.token).not.toHaveBeenCalled();
     expect(plugin.setKey).not.toHaveBeenCalled();
   });
@@ -263,16 +263,48 @@ describe('signing in', () => {
     const result = await connect(address, deps);
     expect(result).toEqual({
       kind: 'failed',
-      message: 'No openRun server answered at this address. Check it and try again.',
+      problem: 'noServer',
     });
     expect(plugin.signIn).not.toHaveBeenCalled();
+  });
+
+  it('says what stopped it before any training is read', async () => {
+    const bad = setup({});
+    expect(await connect('run.example', bad.deps)).toEqual({
+      kind: 'failed',
+      problem: 'badAddress',
+    });
+    expect(bad.client.probe).not.toHaveBeenCalled();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const closed = setup({ signIn: () => Promise.reject(new Error('no window')) });
+    expect(await connect(address, closed.deps)).toEqual({ kind: 'failed', problem: 'noSignIn' });
+    const locked = setup({});
+    locked.plugin.setKey.mockRejectedValueOnce(new Error('keychain'));
+    expect(await connect(address, locked.deps)).toEqual({ kind: 'failed', problem: 'keyNotSaved' });
+    expect(locked.client.status).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it.each(['offline', 'unauthorized', 'invalid', 'updateServer', 'tooLarge', 'notEmpty'] as const)(
+    'passes on that the upload ended with %s',
+    async (status) => {
+      const { client, deps } = setup({ phone: phoneDoc });
+      client.upload.mockResolvedValueOnce({ status });
+      expect(await connect(address, deps)).toEqual({ kind: 'failed', problem: status });
+    },
+  );
+
+  it('passes on that this app is too old to read the server’s training', async () => {
+    const { client, deps } = setup({});
+    client.document.mockResolvedValueOnce({ status: 'updateApp' });
+    expect(await connect(address, deps)).toEqual({ kind: 'failed', problem: 'updateApp' });
   });
 
   it('a refused code fails in plain words and saves no key', async () => {
     const { client, plugin, deps } = setup({});
     client.token.mockResolvedValue('refused');
     const result = await connect(address, deps);
-    expect(result.kind).toBe('failed');
+    expect(result).toEqual({ kind: 'failed', problem: 'noSignIn' });
     expect(JSON.stringify(result)).not.toMatch(/Error/);
     expect(plugin.setKey).not.toHaveBeenCalled();
   });
@@ -414,7 +446,7 @@ describe('one connect at a time', () => {
     const firstConnect = connect(address, deps);
     await vi.waitFor(() => expect(plugin.signIn).toHaveBeenCalledTimes(1));
     const second = await connect('https://other.example.com', deps);
-    expect(second.kind).toBe('failed');
+    expect(second).toEqual({ kind: 'failed', problem: 'busy' });
     expect(client.probe).toHaveBeenCalledTimes(1);
     expect(plugin.signIn).toHaveBeenCalledTimes(1);
     finishSignIn({ url: 'openrun://connected?code=the-code&state=state-1' });
@@ -431,8 +463,8 @@ describe('one connect at a time', () => {
     );
     const firstChoice = finishChoice('phone', deps);
     await vi.waitFor(() => expect(deps.exportServer).toHaveBeenCalledTimes(1));
-    expect((await finishChoice('server', deps)).kind).toBe('failed');
-    expect((await connect(address, deps)).kind).toBe('failed');
+    expect(await finishChoice('server', deps)).toEqual({ kind: 'failed', problem: 'busy' });
+    expect(await connect(address, deps)).toEqual({ kind: 'failed', problem: 'busy' });
     expect(deps.exportPhone).not.toHaveBeenCalled();
     finishExport(true);
     expect((await firstChoice).kind).toBe('connected');
@@ -486,7 +518,7 @@ describe('failures while finishing the choice', () => {
     await connect(address, deps);
     deps.exportServer.mockRejectedValueOnce(new Error('disk full'));
     const result = await finishChoice('phone', deps);
-    expect(result.kind).toBe('failed');
+    expect(result).toEqual({ kind: 'failed', problem: 'exportFailed' });
     expect(client.clear).not.toHaveBeenCalled();
     expect(client.upload).not.toHaveBeenCalled();
   });
@@ -495,7 +527,7 @@ describe('failures while finishing the choice', () => {
     const { replaceAll, deps } = setup({ phone: phoneDoc, server });
     await connect(address, deps);
     deps.exportPhone.mockRejectedValueOnce(new Error('disk full'));
-    expect((await finishChoice('server', deps)).kind).toBe('failed');
+    expect(await finishChoice('server', deps)).toEqual({ kind: 'failed', problem: 'exportFailed' });
     expect(replaceAll).not.toHaveBeenCalled();
   });
 
@@ -505,7 +537,7 @@ describe('failures while finishing the choice', () => {
     client.upload.mockResolvedValueOnce({ status: 'offline' });
     expect(await finishChoice('phone', deps)).toEqual({
       kind: 'failed',
-      message: 'Your server could not be reached. Check your connection and try again.',
+      problem: 'offline',
     });
     expect(stored(storage)).toBeNull();
     expect(replaceAll).not.toHaveBeenCalled();
@@ -519,7 +551,7 @@ describe('failures while finishing the choice', () => {
     client.status.mockResolvedValueOnce({ status: 'updateServer' });
     expect(await connect(address, deps)).toEqual({
       kind: 'failed',
-      message: 'Update your openRun server, then connect again.',
+      problem: 'updateServer',
     });
     expect(client.upload).not.toHaveBeenCalled();
     expect(replaceAll).not.toHaveBeenCalled();
@@ -530,7 +562,7 @@ describe('failures while finishing the choice', () => {
     const { client, deps } = setup({ phone: phoneDoc, server });
     await connect(address, deps);
     client.track.mockResolvedValueOnce({ status: 'offline' });
-    expect((await finishChoice('phone', deps)).kind).toBe('failed');
+    expect(await finishChoice('phone', deps)).toEqual({ kind: 'failed', problem: 'offline' });
     expect(deps.exportServer).not.toHaveBeenCalled();
     expect(client.clear).not.toHaveBeenCalled();
   });
@@ -541,7 +573,7 @@ describe('failures while finishing the choice', () => {
     replaceAll.mockRejectedValueOnce(new Error('disk full'));
     expect(await finishChoice('server', deps)).toEqual({
       kind: 'failed',
-      message: 'The training on this phone could not be replaced, so nothing was changed.',
+      problem: 'notReplaced',
     });
   });
 });
@@ -555,7 +587,7 @@ describe('while stored files cannot be read', () => {
   };
   const refused = {
     kind: 'failed',
-    message: "Some stored files can't be read right now. Reopen openRun and try again.",
+    problem: 'unreadableHere',
   };
 
   it('connects to no server', async () => {

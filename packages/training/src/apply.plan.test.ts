@@ -504,7 +504,7 @@ describe('proposalOf', () => {
     const e = refusal(doc, { op: 'recalibrate', args: { result: { ...raceResult, date } } });
     expect(e).toMatchObject({
       field: 'result',
-      message: 'is the goal race; enter it in the app, where it starts your recovery',
+      message: 'is the goal race; enter it in the app',
     });
   });
 });

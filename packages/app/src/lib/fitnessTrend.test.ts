@@ -2,20 +2,14 @@ import { textFor } from '@openrun/text';
 import { describe, expect, it } from 'vitest';
 import { vdotFromResult } from '@openrun/engine';
 import type { FitnessEntry } from '@openrun/engine';
-import {
-  basisLine,
-  causeTitle,
-  tenKChange,
-  trendPath,
-  trendPoints,
-  trendTicks,
-} from './fitnessTrend';
+import { tenKChange, trendPath, trendPoints, trendTicks } from './fitnessTrend';
 
-const entry = (date: string, tenKS: number, extra: Partial<FitnessEntry> = {}): FitnessEntry => ({
+const text = textFor('en');
+
+const entry = (date: string, tenKS: number): FitnessEntry => ({
   date,
   vdot: vdotFromResult(10000, tenKS),
   cause: { kind: 'plan', planKind: 'race' },
-  ...extra,
 });
 
 const log = [entry('2026-09-22', 3300), entry('2026-11-14', 3171), entry('2026-12-01', 3121)];
@@ -118,64 +112,21 @@ describe('trendPath', () => {
 
 describe('tenKChange', () => {
   it('says how much faster the 10K got since the first entry', () => {
-    expect(tenKChange([entry('2026-09-22', 3300), entry('2026-12-01', 3121)])).toBe(
+    expect(tenKChange([entry('2026-09-22', 3300), entry('2026-12-01', 3121)], text)).toBe(
       '10K 2:59 faster since 22 Sep',
     );
   });
 
   it('says how much slower the 10K got', () => {
-    expect(tenKChange([entry('2026-09-22', 3121), entry('2026-12-01', 3300)])).toBe(
+    expect(tenKChange([entry('2026-09-22', 3121), entry('2026-12-01', 3300)], text)).toBe(
       '10K 2:59 slower since 22 Sep',
     );
   });
 
   it('says nothing for one entry or an unchanged time', () => {
-    expect(tenKChange([entry('2026-09-22', 3300)])).toBeUndefined();
-    expect(tenKChange([entry('2026-09-22', 3300), entry('2026-12-01', 3300)])).toBeUndefined();
-  });
-});
-
-describe('causeTitle', () => {
-  const title = (cause: FitnessEntry['cause'], today = '2026-12-15') =>
-    causeTitle(entry('2026-09-22', 3300, { cause }), textFor('en'), { unit: 'km', today });
-
-  it('names each cause', () => {
-    expect(title({ kind: 'plan', planKind: 'recovery' })).toBe('Recovery started');
-    expect(title({ kind: 'plan', planKind: 'base' })).toBe('Plan started');
-    expect(title({ kind: 'change', note: { kind: 'pacesFromTraining' }, changeId: 'c1' })).toBe(
-      'Update paces from training',
-    );
-    expect(title({ kind: 'raceResult' })).toBe('Race result');
-  });
-});
-
-describe('basisLine', () => {
-  const basis = { distanceM: 10000, timeS: 3171, date: '2026-11-14' };
-
-  it('says the level was estimated when there is no basis', () => {
-    expect(basisLine(entry('2026-09-22', 3300), 'km')).toBe('Estimated from your level');
-  });
-
-  it('names the source of the basis', () => {
+    expect(tenKChange([entry('2026-09-22', 3300)], text)).toBeUndefined();
     expect(
-      basisLine(entry('2026-11-14', 3171, { basis: { ...basis, source: 'timeTrial' } }), 'km'),
-    ).toBe('Time trial: 10K in 52:51');
-    expect(
-      basisLine(entry('2026-11-14', 3171, { basis: { ...basis, source: 'tuneUp' } }), 'km'),
-    ).toBe('Race: 10K in 52:51');
-    expect(
-      basisLine(entry('2026-11-14', 3171, { basis: { ...basis, source: 'training' } }), 'km'),
-    ).toBe('From your training: 10K in 52:51');
-    expect(
-      basisLine(
-        entry('2026-09-22', 3300, { basis: { ...basis, timeS: 3300, distanceM: 10000 } }),
-        'km',
-      ),
-    ).toBe('10K in 55:00, entered by you');
-  });
-
-  it('gives an unnamed distance in the unit', () => {
-    const custom = entry('2026-11-14', 3171, { basis: { ...basis, distanceM: 8046.72 } });
-    expect(basisLine(custom, 'mi')).toBe('5 mi in 52:51, entered by you');
+      tenKChange([entry('2026-09-22', 3300), entry('2026-12-01', 3300)], text),
+    ).toBeUndefined();
   });
 });

@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { PlanInvariantError, generatePlan } from '@openrun/engine';
 import type { Reason } from '@openrun/engine';
@@ -8,6 +9,8 @@ import type { SetupDraft } from '../../../lib/setup/draft';
 import { toKm } from '../../../lib/unit';
 import { expectNoKm } from '../../../test/miles';
 import { isDisabled, renderStep } from '../../../test/setupFlow';
+
+const text = textFor('en');
 
 const engine = vi.hoisted(() => ({
   fail: undefined as Error | undefined,
@@ -75,6 +78,19 @@ describe('PreviewStep', () => {
     );
   });
 
+  it('writes the dates and lengths as the region does', () => {
+    renderStep('preview', draft, { region: 'US' });
+    expect(screen.getByText(/^Nov 23 – Jan 24 · /)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^10K on Sun, Jan 24, flat/ })).toBeTruthy();
+    cleanup();
+    renderStep(
+      'preview',
+      { ...draft, race: { ...draft.race, distance: { customM: 12_500 } } },
+      { region: 'DE' },
+    );
+    expect(screen.getByRole('heading', { level: 1, name: '12,5 km race' })).toBeTruthy();
+  });
+
   it('creates no plan on the second click of a double one, which was for Continue', () => {
     const { onCreate } = renderStep('preview', draft);
     fireEvent.click(createButton(), { detail: 2 });
@@ -87,10 +103,10 @@ describe('PreviewStep', () => {
     renderStep('preview', draft);
     const list = screen.getByRole('list', { name: 'Built from' });
     expect(list.closest('.panel')?.contains(heading('Built from'))).toBe(true);
-    const facts = builtFrom(draft, 'km');
+    const facts = builtFrom(draft, 'km', text);
     expect(within(list).getAllByRole('link')).toHaveLength(facts.length);
-    for (const { step, text } of facts) {
-      const link = within(list).getByRole('link', { name: text });
+    for (const { step, text: fact } of facts) {
+      const link = within(list).getByRole('link', { name: fact });
       expect(link.getAttribute('href')).toBe(`#/setup/${step}`);
     }
   });
@@ -143,7 +159,7 @@ describe('PreviewStep', () => {
       'runs per week',
       { week: { ...draft.week, runsPerWeek: 5 } },
       '#/setup/week',
-      /^Runs per week cannot exceed the number of available days\.$/,
+      /^You have more runs a week than days to run\. Add a day or run less often\.$/,
     ],
     [
       'result date',
@@ -154,19 +170,19 @@ describe('PreviewStep', () => {
         },
       },
       '#/setup/fitness',
-      /^The result date must not be after the race date\.$/,
+      /^The result can't be from after your race day\.$/,
     ],
     [
       'too short plan',
       { race: { ...draft.race, date: '2026-12-06' } },
       '#/setup/start',
-      /^This race needs at least \d+ weeks of training, and only \d+ fit before it\.$/,
+      /^This race needs at least \d+ weeks of training, and only \d+ fits? before it\.$/,
     ],
     [
       'too long plan',
       { race: { ...draft.race, date: '2028-01-02' } },
       '#/setup/start',
-      /^The race is too far away: the earliest sensible start is \w{3} \d+ \w{3} \d{4}\.$/,
+      /^The race is too far away\. The earliest start that makes sense is \w{3} \d+ \w{3} \d{4}\.$/,
     ],
   ] as const)(
     'explains an engine error about the %s in a plain sentence and links to the step that fixes it',
@@ -290,7 +306,7 @@ describe('PreviewStep', () => {
   it('gives the goal pace range per mile in miles', () => {
     renderStep('preview', { ...draft, race: { ...draft.race, goalTimeS: 600 } }, { unit: 'mi' });
     expect(screen.getByRole('alert').textContent).toContain(
-      'Goal time must give a pace from 4:02 to 24:08 per mile.',
+      'Enter a goal time that gives a pace from 4:02 to 24:08 per mile.',
     );
     expectNoKm();
   });
@@ -309,12 +325,12 @@ describe('PreviewStep', () => {
   });
 
   it.each([
-    ['km', withVolume, 300, 'Weekly volume must be at most 300 km.'],
-    ['mi', withVolume, 186, 'Weekly volume must be at most 186 mi.'],
-    ['km', withLongest, 100, 'Longest run must be at most 100 km.'],
-    ['mi', withLongest, 62, 'Longest run must be at most 62 mi.'],
-    ['km', withCustom, 50, 'Race distance must be more than 0 and at most 50 km.'],
-    ['mi', withCustom, 31, 'Race distance must be more than 0 and at most 31 mi.'],
+    ['km', withVolume, 300, 'Enter a weekly distance of up to 300 km.'],
+    ['mi', withVolume, 186, 'Enter a weekly distance of up to 186 mi.'],
+    ['km', withLongest, 100, 'Enter a longest run of up to 100 km.'],
+    ['mi', withLongest, 62, 'Enter a longest run of up to 62 mi.'],
+    ['km', withCustom, 50, 'Enter a race distance of up to 50 km.'],
+    ['mi', withCustom, 31, 'Enter a race distance of up to 31 mi.'],
   ] as const)('in %s accepts the limit it names (%#)', (unit, withKm, limit, message) => {
     renderStep('preview', withKm(toKm(limit, unit)), { unit });
     expect(screen.queryByRole('alert')).toBeNull();
@@ -327,7 +343,7 @@ describe('PreviewStep', () => {
     renderStep('preview', withCustom(0.1), { unit: 'mi' });
     expect(
       within(screen.getByRole('alert')).getByText(
-        'Race distance is too short to predict a time for.',
+        "openRun can't predict a time for this race distance. Enter another distance.",
       ),
     ).toBeTruthy();
   });

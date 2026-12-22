@@ -3,6 +3,7 @@ import { InvalidRequestError, paceCheck, recalibrate } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import type { DismissArgs, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
 
@@ -27,12 +28,12 @@ export const PaceSuggestion: FC<{
   propose: Propose;
   onDismiss: (args: DismissArgs) => void;
 }> = ({ plan, today, pendingIds, date, propose, onDismiss }) => {
+  const { adjust, shared } = useText();
+  const words = adjust.suggestion.pace;
   const suggestion = suggested(plan, today, pendingIds);
   if (!suggestion) return null;
-  const feel = suggestion.direction === 'up' ? 'easier' : 'harder';
-  const text = `Your last sessions look ${feel} than planned. Update paces to VDOT ${suggestion.toVdot.toFixed(1)}?`;
   return (
-    <Notice label="Pace suggestion" text={text}>
+    <Notice label={words.title} text={words.summary(suggestion.direction, suggestion.toVdot)}>
       <Button
         onClick={() =>
           propose(
@@ -41,13 +42,13 @@ export const PaceSuggestion: FC<{
           )
         }
       >
-        Review
+        {words.review}
       </Button>
       <Button kind="quiet" onClick={() => onDismiss({ kind: 'pace' })}>
-        Not now
+        {shared.notNow}
       </Button>
       <Button kind="quiet" href={toHash({ name: 'insights' }, date)}>
-        Why
+        {words.why}
       </Button>
     </Notice>
   );

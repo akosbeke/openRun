@@ -1,35 +1,29 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import type { Distance, StandardDistance } from '@openrun/engine';
+import { STANDARD_DISTANCES } from '@openrun/engine';
+import type { Distance } from '@openrun/engine';
 import { Hint } from '../../../components/ui/Hint';
 import { isValidIsoDate } from '../../../lib/dates';
 import type { SetupDraft } from '../../../lib/setup/draft';
-import { formatTime, parseTime } from '../../../lib/setup/time';
+import { parseTime } from '../../../lib/setup/time';
+import { useText } from '../../../lib/text';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { DistanceField } from '../DistanceField';
+import { OptionalLabel } from '../OptionalLabel';
 import { setAnswer } from '../StepProps';
 import type { StepProps } from '../StepProps';
 
 type Race = NonNullable<SetupDraft['race']>;
 type CustomDistance = Exclude<Distance, string>;
 
-const DISTANCES: readonly { id: StandardDistance; label: string }[] = [
-  { id: '5k', label: '5K' },
-  { id: '10k', label: '10K' },
-  { id: 'half', label: 'Half' },
-  { id: 'marathon', label: 'Marathon' },
-];
-
-const COURSES: readonly { id: NonNullable<Race['elevation']>; label: string }[] = [
-  { id: 'flat', label: 'Flat' },
-  { id: 'rolling', label: 'Rolling' },
-  { id: 'hilly', label: 'Hilly' },
-];
+const COURSES: readonly NonNullable<Race['elevation']>[] = ['flat', 'rolling', 'hilly'];
 
 const customFromKm = (km: number | undefined): CustomDistance | undefined =>
   km !== undefined && km > 0 ? { customM: Math.round(km * 1000) } : undefined;
 
 export const RaceStep: FC<StepProps> = ({ draft, update }) => {
+  const { format, setup, shared } = useText();
+  const words = setup.race;
   const race: Race = draft.race ?? {};
   const stored = race.distance;
   const [custom, setCustom] = useState(typeof stored === 'object');
@@ -38,7 +32,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
     typeof stored === 'object' ? stored : undefined,
   );
   const [goal, setGoal] = useState(
-    race.goalTimeS === undefined || race.goalTimeS === null ? '' : formatTime(race.goalTimeS),
+    race.goalTimeS === undefined || race.goalTimeS === null ? '' : format.raceTime(race.goalTimeS),
   );
   const hintId = useId();
   const set = <K extends keyof Race>(key: K, value: Race[K] | undefined) =>
@@ -47,9 +41,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
   return (
     <div className="setup-fields">
       <label className="setup-field">
-        <span className="setup-label">
-          Name <span className="setup-optional">(optional)</span>
-        </span>
+        <OptionalLabel value={words.name} />
         <input
           className="setup-input"
           type="text"
@@ -58,7 +50,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
         />
       </label>
       <label className="setup-field">
-        <span className="setup-label">Date</span>
+        <span className="setup-label">{words.date}</span>
         <input
           className="setup-input setup-input-num"
           type="date"
@@ -66,12 +58,12 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
           onChange={(e) => set('date', isValidIsoDate(e.target.value) ? e.target.value : undefined)}
         />
       </label>
-      <ChoiceGroup label="Distance" columns={5}>
-        {DISTANCES.map(({ id, label }) => (
+      <ChoiceGroup label={words.distance} columns={5}>
+        {STANDARD_DISTANCES.map((id) => (
           <ChoiceRow
             key={id}
             variant="chip"
-            label={label}
+            label={shared.distanceLabel[id]}
             selected={!custom && stored === id}
             onSelect={() => {
               setCustom(false);
@@ -81,7 +73,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
         ))}
         <ChoiceRow
           variant="chip"
-          label="Custom"
+          label={words.customDistance}
           selected={custom}
           onSelect={() => {
             setCustom(true);
@@ -91,9 +83,8 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
       </ChoiceGroup>
       {custom && (
         <DistanceField
-          label={{ km: 'Distance in km', mi: 'Distance in miles' }}
+          label={words.distanceIn}
           km={customDistance && customDistance.customM / 1000}
-          step="0.1"
           onChange={(km) => {
             const distance = customFromKm(km);
             setCustomDistance(distance);
@@ -101,12 +92,12 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
           }}
         />
       )}
-      <ChoiceGroup label="Course" columns={3}>
-        {COURSES.map(({ id, label }) => (
+      <ChoiceGroup label={words.course} columns={3}>
+        {COURSES.map((id) => (
           <ChoiceRow
             key={id}
             variant="chip"
-            label={label}
+            label={words.courseOption[id]}
             selected={race.elevation === id}
             onSelect={() => set('elevation', id)}
           />
@@ -114,9 +105,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
       </ChoiceGroup>
       <div className="setup-field">
         <label className="setup-field">
-          <span className="setup-label">
-            Goal time <span className="setup-optional">(optional)</span>
-          </span>
+          <OptionalLabel value={words.goalTime} />
           <input
             className="setup-input setup-input-num"
             type="text"
@@ -133,9 +122,9 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
           />
         </label>
         <span id={hintId} className="setup-hint">
-          Your target for race day. Paces don't change.
+          {shared.goalTimeHint}
         </span>
-        <Hint>{race.goalTimeS === null && 'Write the time as 22:30 or 1:05:00.'}</Hint>
+        <Hint>{race.goalTimeS === null && shared.raceTimeHint}</Hint>
       </div>
     </div>
   );

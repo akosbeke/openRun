@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Capacitor } from '@capacitor/core';
 import type { ComponentProps, FC } from 'react';
 import { periodVolume } from '@openrun/engine';
 import type {
@@ -20,32 +21,30 @@ import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import type { ProgressView } from '../components/VolumeSection';
-import { formatDate } from '../lib/format';
-import { formatHours, formatVolume, monthLine } from '../lib/progressText';
+import { monthLine } from '../lib/progressText';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 
 // The rest is on the page of all activities
 const RECENT = 5;
 
-const UNREADABLE_NOTICE = "Your saved runs couldn't be read, so new runs aren't being saved.";
-
 function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate }) {
   const unit = useUnit();
+  const { format, progress } = useText();
   const total = useMemo(() => periodVolume(runs, 'all', today, today), [runs, today]);
-  const first = total.start;
   return (
-    <Panel title="All time" label="All time">
+    <Panel title={progress.allTime} label={progress.allTime}>
       <Figures
         columns={3}
         figures={[
-          { label: 'Runs', value: String(total.runs) },
-          { label: 'Distance', value: `${formatVolume(total.distanceM, unit)} ${unit}` },
-          { label: 'Time', value: `${formatHours(total.movingS)} h` },
+          { label: progress.figure.runs, value: [{ text: String(total.runs), num: true }] },
+          { label: progress.figure.distance, value: format.volumeParts(total.distanceM, unit) },
+          { label: progress.figure.time, value: format.totalTimeParts(total.movingS) },
         ]}
       />
       <p className="activity-note">
-        {`Since ${formatDate(first, 'short')} ${first.slice(0, 4)}, every run in Apple Health.`}
+        {progress.since(total.start, Capacitor.getPlatform() === 'ios')}
       </p>
     </Panel>
   );
@@ -81,28 +80,25 @@ export const Activity: FC<{
   recordsPending,
 }) => {
   const unit = useUnit();
+  const text = useText();
+  const { progress } = text;
   const hasRuns = counted.length > 0;
   const past = useMemo(() => pastRows(counted, activities, date), [counted, activities, date]);
   return (
     <div className="activity">
       <ScreenHeader
-        title="Activity"
-        sub={monthLine(counted, today, unit)}
+        title={text.shared.place.activity}
+        sub={monthLine(counted, today, unit, text)}
         action={
-          <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
+          <IconButton
+            icon="profile"
+            label={text.shared.place.settings}
+            href={toHash({ name: 'settings' }, date)}
+          />
         }
       />
-      {!indexReadable && <Notice role="status" text={UNREADABLE_NOTICE} />}
-      {dropped > 0 && (
-        <Notice
-          role="status"
-          text={
-            dropped === 1
-              ? "1 saved run couldn't be read."
-              : `${dropped} saved runs couldn't be read.`
-          }
-        />
-      )}
+      {!indexReadable && <Notice role="status" text={progress.unreadable} />}
+      {dropped > 0 && <Notice role="status" text={progress.dropped(dropped)} />}
       {history && <HealthHistoryCard {...history} />}
       {hasRuns && <VolumeSection runs={counted} view={view} today={today} onView={onView} />}
       {hasRuns && (
@@ -112,15 +108,15 @@ export const Activity: FC<{
       {hasRuns && <AllTime runs={counted} today={today} />}
       {runs.length === 0 && indexReadable && dropped === 0 && (
         <Panel>
-          <p className="activity-text">No runs yet.</p>
+          <p className="activity-text">{progress.noRuns}</p>
         </Panel>
       )}
       {past.length > 0 && (
-        <Panel title="Recent" label="Recent">
+        <Panel title={progress.recent} label={progress.recent}>
           <ul className="past-run-list">{past.slice(0, RECENT).map((item) => item.row)}</ul>
           {past.length > RECENT && (
             <div className="see-all">
-              <Row title="See all activities" href={toHash({ name: 'activities' }, date)} />
+              <Row title={progress.seeAll} href={toHash({ name: 'activities' }, date)} />
             </div>
           )}
         </Panel>

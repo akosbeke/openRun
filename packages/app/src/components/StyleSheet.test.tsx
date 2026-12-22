@@ -131,7 +131,7 @@ describe('StyleSheet', () => {
       value: { field: 'change', message: 'changes nothing to the plan' },
     });
     expect(screen.getByRole('alert').textContent).toBe(
-      'This change does not affect the weeks left in your plan.',
+      "This change doesn't affect the weeks left in your plan.",
     );
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
@@ -150,7 +150,7 @@ describe('StyleSheet', () => {
     fireEvent.click(row('Difficulty', 'Balanced'));
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(
-      'A repeated week in your plan cannot change its style.',
+      "Your plan has a repeated week, so its style can't be changed.",
     );
   });
 

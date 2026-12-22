@@ -1,29 +1,31 @@
 import type { FC } from 'react';
-import { raceEstimates } from '@openrun/engine';
+import { STANDARD_DISTANCES, raceEstimates } from '@openrun/engine';
 import type { FitnessEntry, IsoDate } from '@openrun/engine';
-import { formatRaceTime } from '../lib/format';
 import { tenKChange, trendLabel, trendPath, trendPoints } from '../lib/fitnessTrend';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 import { Figures } from './ui/Figures';
 import { Panel } from './ui/Panel';
 
-const LABELS = ['5K', '10K', 'Half', 'Marathon'] as const;
-
-export const RaceEstimates: FC<{ entry: FitnessEntry }> = ({ entry }) => (
-  <Figures
-    columns={2}
-    figures={raceEstimates(entry.vdot).map((e, i) => {
-      const label = LABELS[i];
-      if (label === undefined) throw new Error(`No label for race estimate ${i}`);
-      return { label, value: formatRaceTime(e.timeS) };
-    })}
-  />
-);
+export const RaceEstimates: FC<{ entry: FitnessEntry }> = ({ entry }) => {
+  const { format, shared } = useText();
+  return (
+    <Figures
+      columns={2}
+      figures={raceEstimates(entry.vdot).map((e, i) => {
+        const distance = STANDARD_DISTANCES[i];
+        if (distance === undefined) throw new Error(`No name for race estimate ${i}`);
+        return { label: shared.distanceLabel[distance], value: format.raceTimeParts(e.timeS) };
+      })}
+    />
+  );
+};
 
 const WIDTH = 94;
 const HEIGHT = 22;
 
 function Sparkline({ log, today }: { log: readonly FitnessEntry[]; today: IsoDate }) {
+  const text = useText();
   const points = trendPoints(log, today, WIDTH, HEIGHT);
   return (
     <svg
@@ -32,7 +34,7 @@ function Sparkline({ log, today }: { log: readonly FitnessEntry[]; today: IsoDat
       height="28"
       viewBox="0 0 96 28"
       role="img"
-      aria-label={trendLabel(log)}
+      aria-label={trendLabel(log, text)}
     >
       <g transform="translate(1 3)">
         <path d={trendPath(points, WIDTH)} />
@@ -49,13 +51,14 @@ export const FitnessSummary: FC<{
   date: IsoDate;
   today: IsoDate;
 }> = ({ log, date, today }) => {
+  const text = useText();
   const last = log[log.length - 1];
   if (!last) return null;
-  const change = tenKChange(log);
+  const change = tenKChange(log, text);
   return (
     <Panel
-      title="If you raced today"
-      label="If you raced today"
+      title={text.progress.fitness.ifRacedToday}
+      label={text.progress.fitness.ifRacedToday}
       href={toHash({ name: 'fitness' }, date)}
     >
       <RaceEstimates entry={last} />

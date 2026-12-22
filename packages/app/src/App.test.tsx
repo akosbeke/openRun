@@ -29,8 +29,6 @@ import {
 } from '@openrun/training';
 import type { HistoryEntry, Operation } from '@openrun/training';
 import { addDays, findSession, raceSession } from './lib/dates';
-import { sessionSize } from './lib/session';
-import { formatDate, formatRaceTime } from './lib/format';
 import { goToHash } from './lib/navigation';
 import { FIXTURES } from './lib/planSource';
 import { PLAN_KEY, REJECTED_KEY, newId, saveChain } from './lib/planStore';
@@ -704,7 +702,9 @@ describe('App', () => {
     localStorage.setItem(IMPORT_FAILED_KEY, JSON.stringify({ at: '2026-12-11T09:30:00.000Z' }));
     window.location.hash = '#/today?date=2026-12-11';
     render(<App />);
-    expect(await screen.findByText(/^Runs couldn't be imported \(last tried/)).toBeTruthy();
+    expect(
+      await screen.findByText(/^Your runs couldn't be imported\. The last try was at /),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start a plan' })).toBeTruthy();
   });
 
@@ -1111,7 +1111,7 @@ describe('App', () => {
       expect(heading()).toBe('Today');
       expect(window.location.hash).toBe('#/today?date=2027-01-25');
       expect(storedRequest()?.kind).toBe('recovery');
-      expect(screen.queryByText(/^Outside this plan/)).toBeNull();
+      expect(screen.queryByText(/^This day is outside this plan/)).toBeNull();
     });
   });
 
@@ -1476,7 +1476,7 @@ describe('App', () => {
     window.location.hash = '#/past/nope';
     const { unmount } = render(<App />);
     const missing = screen
-      .getByRole('heading', { level: 1, name: 'This plan is not in Past plans.' })
+      .getByRole('heading', { level: 1, name: "This plan isn't in Past plans." })
       .closest('section');
     expect(missing?.className).toBe('panel notice');
     const link = within(missing ?? document.body).getByRole('link', { name: 'Plan' });
@@ -1523,7 +1523,7 @@ describe('App', () => {
     window.location.hash = '#/today';
     render(<App />);
     expect(screen.getByRole('status').textContent).toBe(
-      "Your lined-up plan couldn't be restored: Start date not a real calendar date.",
+      "Your lined-up plan couldn't be restored. The start date isn't valid. Pick another one.",
     );
   });
 
@@ -1705,7 +1705,7 @@ describe('App', () => {
     window.location.hash = '#/workout/nope?date=2027-02-30';
     render(<App />);
     expect(
-      screen.getByRole('heading', { level: 1, name: 'This session is not in the current plan.' }),
+      screen.getByRole('heading', { level: 1, name: "This session isn't in the current plan." }),
     ).toBeTruthy();
     const page = within(screen.getByRole('main'));
     expect(page.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe(
@@ -1838,7 +1838,7 @@ describe('App', () => {
     storeDraft(draft);
     window.location.hash = '#/setup/start';
     render(<App />);
-    expect(await screen.findByText(formatDate(start, 'long'))).toBeTruthy();
+    expect(await screen.findByText(text.format.date(start, 'long'))).toBeTruthy();
     window.location.hash = '#/setup/preview';
     fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -1947,7 +1947,7 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: `${text.runName(run.nameId)}\n${sessionSize(run, 'km')}`,
+        name: `${text.runName(run.nameId)}\n${text.plan.session.size(run, 'km')}`,
       }),
     ).toBeTruthy();
   });
@@ -2059,7 +2059,7 @@ describe('App', () => {
     });
     const past = await screen.findByRole('region', { name: 'Past plans' });
     const [row] = within(past).getAllByRole('link');
-    expect(row?.textContent).toContain(`Race ${formatRaceTime(2970)}`);
+    expect(row?.textContent).toContain(`Race ${text.format.raceTime(2970)}`);
   });
 
   const RESULT_UNARCHIVED =
@@ -3067,7 +3067,7 @@ describe('App run screen', () => {
   it('links a run from a session planned later, and the page follows the session to its new day', async () => {
     await openAhead(outdoorOn('2026-12-11'));
     expect(window.location.hash).toBe('#/workout/2026-12-11-run-1?date=2026-12-12');
-    expect(screen.queryByText('This session is not in the current plan.')).toBeNull();
+    expect(screen.queryByText("This session isn't in the current plan.")).toBeNull();
     expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Link a run' })).toBeNull();
     expect(logFor(storedChain().plan, '2026-12-11-run-1')).toMatchObject({ runId: 'w1' });
@@ -3604,7 +3604,7 @@ describe('fitness log', () => {
 describe('App Health history', () => {
   const ASK = 'See your past runs';
   const READING = 'Reading your runs from Apple Health';
-  const NONE_FOUND = /^No runs found in Apple Health/;
+  const NONE_FOUND = /^No runs were found in Apple Health/;
   const FAILED = "Some past runs couldn't be read. openRun tries again next time you open it.";
 
   // Native with the watch allowed and an import pass that changes nothing
@@ -4158,7 +4158,7 @@ describe('App tab bar and warnings', () => {
     const RESULT_UNARCHIVED =
       "Your result is saved on your plan but couldn't be added to Past plans.";
     const LINED_DROPPED =
-      "Your lined-up plan couldn't be restored: Start date not a real calendar date.";
+      "Your lined-up plan couldn't be restored. The start date isn't valid. Pick another one.";
     const warnings = () => screen.queryAllByRole('status').map((n) => n.textContent);
     const silence = () => vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
@@ -4517,7 +4517,7 @@ describe('App sync', () => {
     await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
     pickMiles();
     const text =
-      "“Distance unit” couldn't be made on your server's plan: Something went wrong, so it was undone on this phone.";
+      "“Distance unit” couldn't be made on your server's plan. Something went wrong, so it was undone on this phone.";
     await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
     // Shown once: another sync and a re-render keep one notice
     act(() => {
@@ -4526,6 +4526,75 @@ describe('App sync', () => {
     await waitFor(() => expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2));
     expect(screen.getAllByText(text)).toHaveLength(1);
     expect(localStorage.getItem(UNIT_KEY)).toBe('km');
+  });
+
+  describe('several refused changes', () => {
+    // Easy runs moved to another day, waiting to be sent
+    const waitingMoves = (moves: readonly { from: string; to: string }[]) => {
+      const queue = moves.map(({ from, to }, i) => ({
+        id: `q${i}`,
+        base: 3,
+        operation: makeOperation(
+          {
+            op: 'moveSession',
+            args: { sessionId: `${from}-run-1`, toDate: to },
+            entry: {
+              id: `e${i}`,
+              note: { kind: 'move', session: 'easy', fromDate: from, toDate: to },
+            },
+          },
+          { today: '2026-12-11', at: '2026-12-11T09:00:00.000Z' },
+          [],
+        ),
+        expect: 'seen',
+      }));
+      const state: SyncState = {
+        connection: { address: ADDRESS, account: 'runner', generation: 'gen-1' },
+        confirmed: { version: 3, doc: confirmedDoc() },
+        queue,
+      };
+      localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+      answer = (call) =>
+        call.method === 'GET'
+          ? { status: 200, body: { operations: [], more: false } }
+          : {
+              status: 422,
+              body: {
+                status: 'refused',
+                error: {
+                  name: 'InvalidRequestError',
+                  message: 'x',
+                  problem: { code: 'too-windy' },
+                },
+              },
+            };
+    };
+    const refusedTexts = () =>
+      screen.queryAllByText(/couldn't be made on your server's plan/).map((n) => n.textContent);
+    const refusedMove = (day: string) =>
+      `“Move Easy run to ${day}” couldn't be made on your server's plan. Something went wrong, so it was undone on this phone.`;
+
+    it('show one notice when they read the same', async () => {
+      // Wednesday in two different weeks
+      waitingMoves([
+        { from: '2026-12-15', to: '2026-12-16' },
+        { from: '2026-12-22', to: '2026-12-23' },
+      ]);
+      openSettings();
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      await waitFor(() => expect(storedSync().queue).toEqual([]));
+      expect(refusedTexts()).toEqual([refusedMove('Wednesday')]);
+    });
+
+    it('show a notice each when they read differently', async () => {
+      waitingMoves([
+        { from: '2026-12-15', to: '2026-12-16' },
+        { from: '2026-12-22', to: '2026-12-25' },
+      ]);
+      openSettings();
+      await waitFor(() => expect(refusedTexts()).toHaveLength(2));
+      expect(refusedTexts()).toEqual([refusedMove('Wednesday'), refusedMove('Friday')]);
+    });
   });
 
   describe('a change waiting for a re-check', () => {
@@ -4587,7 +4656,9 @@ describe('App sync', () => {
         return found;
       });
       expect(
-        within(shown).getByText('“Move 800 m intervals to Saturday” works out differently now.'),
+        within(shown).getByText(
+          'Your plan has changed since “Move 800 m intervals to Saturday”, so this change has another result now.',
+        ),
       ).toBeTruthy();
       fireEvent.click(within(shown).getByRole('button', { name: 'Check a change again' }));
       return screen.getByRole('dialog');

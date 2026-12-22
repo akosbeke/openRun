@@ -4,7 +4,6 @@ import { ACTIVITY_TYPES } from '@openrun/engine';
 import type { ActivityType, Effort, IsoDate } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
-import type { OwnMessages } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -12,18 +11,9 @@ import { Segmented } from './ui/Segmented';
 
 type Choice = 'easy' | 'moderate' | 'hard';
 
-const EFFORTS: { value: Choice; label: string }[] = [
-  { value: 'easy', label: 'Easy' },
-  { value: 'moderate', label: 'Moderate' },
-  { value: 'hard', label: 'Hard' },
-];
+const CHOICES: readonly Choice[] = ['easy', 'moderate', 'hard'];
 
 const EFFORT_OF: Record<Choice, Effort> = { easy: 2, moderate: 3, hard: 5 };
-
-const OWN: OwnMessages = {
-  'date-past': 'Pick a date from today on.',
-  'date-outside-plan': 'Pick a date inside your plan.',
-};
 
 // date: the day it opens on, else none is picked; until: the plan's last day before its follower
 // takes over
@@ -34,7 +24,9 @@ export const ActivitySheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ today, date: initial = '', until, propose, onClose }) => {
-  const { activityName } = useText();
+  const { activityName, adjust, plan, shared } = useText();
+  const words = adjust.activity;
+  const { activityEffort, figure } = plan.session;
   const types = [...ACTIVITY_TYPES].sort((a, b) => activityName(a).localeCompare(activityName(b)));
   const [type, setType] = useState<ActivityType>('hike');
   const [date, setDate] = useState(initial);
@@ -56,7 +48,7 @@ export const ActivitySheet: FC<{
   const submit = () => {
     // The plan's days after `until` are hidden behind its follower's
     if (date > until) {
-      setError('Pick a date inside your plan.');
+      setError(adjust.dateProblem['date-outside-plan']);
       return;
     }
     try {
@@ -69,29 +61,29 @@ export const ActivitySheet: FC<{
       propose({ op: 'addActivity', args: { activity } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, OWN));
+      setError(problemMessage(e, adjust.dateProblem));
     }
   };
 
   return (
     <SheetForm
-      title="Add an activity"
+      title={adjust.option.activity.title}
       onClose={onClose}
       error={error}
       actions={
         <>
           <Button disabled={!valid} onClick={submit}>
-            Preview change
+            {shared.previewChange}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }
     >
       <div className="setup-fields">
         <label className="setup-field">
-          <span className="setup-label">Activity</span>
+          <span className="setup-label">{words.type}</span>
           <select
             className="setup-input"
             value={type}
@@ -105,7 +97,7 @@ export const ActivitySheet: FC<{
           </select>
         </label>
         <label className="setup-field">
-          <span className="setup-label">Date</span>
+          <span className="setup-label">{adjust.date}</span>
           <input
             className="setup-input setup-input-num"
             type="date"
@@ -116,7 +108,7 @@ export const ActivitySheet: FC<{
           />
         </label>
         <label className="setup-field">
-          <span className="setup-label">Time in minutes</span>
+          <span className="setup-label">{words.minutes}</span>
           <input
             className="setup-input setup-input-num"
             type="text"
@@ -128,22 +120,22 @@ export const ActivitySheet: FC<{
         </label>
         <div className="setup-field">
           <span className="setup-label" aria-hidden="true">
-            Effort
+            {figure.effort}
           </span>
           <Segmented
-            label="Effort"
-            options={EFFORTS}
+            label={figure.effort}
+            options={CHOICES.map((value) => ({
+              value,
+              label: activityEffort[EFFORT_OF[value]],
+            }))}
             value={effort}
             onChange={changed(setEffort)}
             optional
           />
-          <span className="setup-hint">Optional. Hard means you’ll feel it the next day.</span>
+          <span className="setup-hint">{words.effortHint}</span>
         </div>
       </div>
-      <p className="sheet-note">
-        A long or hard run next to it moves to another day or gets shorter. You see the change
-        first.
-      </p>
+      <p className="sheet-note">{words.note}</p>
     </SheetForm>
   );
 };

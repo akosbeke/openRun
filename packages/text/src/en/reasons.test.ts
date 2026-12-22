@@ -134,15 +134,35 @@ describe('explain', () => {
 
   it('has a text for each new activity reason', () => {
     expect(explain(SAMPLES.MOVED_FOR_ACTIVITY, 'km')).toBe(
-      'Moved so it does not stack with your hike on Saturday.',
+      "Moved so it doesn't stack with your hike on Saturday.",
     );
     expect(explain(SAMPLES.SHORTENED_FOR_ACTIVITY, 'km')).toBe(
-      'Shorter than planned, so it does not stack with your hike on Saturday.',
+      "Shorter than planned, so it doesn't stack with your hike on Saturday.",
     );
     expect(explain(SAMPLES.ACTIVITY_CLASH_KEPT, 'km')).toContain('hike on Saturday');
     expect(explain(SAMPLES.ACTIVITY_NEAR_RACE, 'km')).toContain('close to a race');
     expect(explain(SAMPLES.PLANNED_ACTIVITY, 'km')).toBe(
-      'A planned hike. It does not count toward your running volume.',
+      "A planned hike. It doesn't count toward your running volume.",
+    );
+  });
+
+  it('has the activity by the same noun as the rest of the app', () => {
+    expect(explain({ code: 'PLANNED_ACTIVITY', params: { type: 'stairs' } }, 'km')).toBe(
+      "A planned stair climb. It doesn't count toward your running volume.",
+    );
+  });
+
+  it('counts one of something in the singular, and none in a word', () => {
+    const suggested = (weeksAvailable: number) =>
+      explain(
+        { code: 'RUN_WALK_PLAN_SUGGESTED', params: { weeksNeeded: 8, weeksAvailable } },
+        'km',
+      );
+    expect(suggested(2)).toContain('but only 2 fit before the race');
+    expect(suggested(1)).toContain('but only 1 fits before the race');
+    expect(suggested(0)).toContain('but none fit before the race');
+    expect(explain({ code: 'VOLUME_LIMITED_BY_RUNS', params: { runsPerWeek: 1 } }, 'km')).toContain(
+      'what 1 run a week can hold without',
     );
   });
 
@@ -285,6 +305,25 @@ describe('explain', () => {
       params: {
         ...SAMPLES.STRENGTH_DOWNGRADED.params,
         from: { type: 'legs', intensity: 'light' },
+      },
+    } as unknown as Reason;
+    expect(() => explain(odd, 'km')).toThrow(InvalidRequestError);
+  });
+
+  it('throws a typed error on a dropped session of an unknown strength type', () => {
+    const odd = {
+      code: 'STRENGTH_DROPPED',
+      params: { ...SAMPLES.STRENGTH_DROPPED.params, type: 'legs' },
+    } as unknown as Reason;
+    expect(() => explain(odd, 'km')).toThrow(InvalidRequestError);
+  });
+
+  it('throws a typed error on an unknown strength intensity', () => {
+    const odd = {
+      code: 'STRENGTH_DOWNGRADED',
+      params: {
+        ...SAMPLES.STRENGTH_DOWNGRADED.params,
+        from: { type: 'lower', intensity: 'brutal' },
       },
     } as unknown as Reason;
     expect(() => explain(odd, 'km')).toThrow(InvalidRequestError);

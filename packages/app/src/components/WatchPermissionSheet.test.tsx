@@ -41,6 +41,11 @@ describe('WatchPermissionSheet', () => {
       <WatchPermissionSheet watchDenied={false} noWatch onContinue={vi.fn()} onNotNow={vi.fn()} />,
     );
     expect(screen.getByRole('heading', { name: 'Your finished runs' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        'openRun reads the runs you finish from Apple Health, whichever app saved them there. You can then link each one to your plan.',
+      ),
+    ).toBeTruthy();
     expect(document.body.textContent).not.toContain('Watch');
   });
 

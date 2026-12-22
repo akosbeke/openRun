@@ -43,10 +43,10 @@ function fakePlugin(replaceAll?: ReplaceAll) {
   };
 }
 
-function setup(replaceAll?: ReplaceAll) {
+function setup(replaceAll?: ReplaceAll, words = text) {
   const plugin = fakePlugin(replaceAll);
   const storage = memoryStorage();
-  const watch = createWatchSync({ plugin, storage, now: () => NOW, text: () => text });
+  const watch = createWatchSync({ plugin, storage, now: () => NOW, text: () => words });
   const stored = (key: string): unknown => JSON.parse(storage.getItem(key) ?? 'null');
   return { plugin, watch, stored, storage };
 }
@@ -153,6 +153,19 @@ describe('the workout the plugin receives', () => {
     const { plugin, watch } = setup();
     await watch.sync([everyStepPlan], TODAY, indoor, [], unit);
     expect(sentWorkouts(plugin, 0)).toStrictEqual([expected]);
+  });
+});
+
+describe('a region with another decimal sign', () => {
+  it('changes the names on the watch, not the workouts recorded as sent', async () => {
+    const ie = setup();
+    const de = setup(undefined, textFor('en', 'DE'));
+    for (const { watch } of [ie, de])
+      await watch.sync([everyStepPlan], TODAY, ['every-step'], [], 'km');
+    const [sent] = sentWorkouts(de.plugin, 0);
+    expect(sent?.warmup?.name).toBe('Warm-up, up to 9,7 km/h');
+    expect(sent?.blocks[0]?.steps[0]?.name).toBe('Run 11,7 km/h');
+    expect(de.stored(SENT_KEY)).toEqual(ie.stored(SENT_KEY));
   });
 });
 

@@ -136,7 +136,7 @@ describe('UnitSheet', () => {
     });
     press('Preview change');
     expect(screen.getByRole('alert').textContent).toBe(
-      'This change does not affect the weeks left in your plan.',
+      "This change doesn't affect the weeks left in your plan.",
     );
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();

@@ -5,6 +5,7 @@ import type {
   Effort,
   Profile,
   RaceSession,
+  Reason,
   RunSession,
   RunSummary,
   Session,
@@ -14,27 +15,7 @@ import type { Text } from '@openrun/text';
 import { shapeBars } from '@openrun/training';
 import { sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import {
-  SKIP_WORDS,
-  capitalized,
-  formatAbout,
-  formatHoursMinutes,
-  formatPaceWithUnit,
-  formatRaceRange,
-  formatRaceTime,
-  formatRunDistance,
-} from '../lib/format';
-import {
-  ACTIVITY_EFFORT_WORDS,
-  EFFORT_NAMES,
-  STRENGTH_WORDS,
-  dayEffort,
-  mainPaceText,
-  purposeText,
-  sessionRowText,
-  tuneUpTarget,
-  whyTexts,
-} from '../lib/session';
+import { dayEffort, mainPaceParts, otherReasons, purposeOf } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -54,20 +35,10 @@ export interface SessionHero {
   mark?: 'check' | 'flag';
   title: string;
   sub?: string;
+  // The reason that sub gives, when it gives one
+  reason?: Reason;
   bars?: readonly ShapeBar[];
   figures: readonly (readonly Figure[])[];
-}
-
-// A race the runner gave no name is named after its distance, so the distance is not repeated
-export function nameAndSize(
-  session: Session,
-  unit: DistanceUnit,
-  separator: string,
-  text: Text,
-): string {
-  const { name, size } = sessionRowText(session, unit, text);
-  const unnamed = session.kind === 'race' && session.name === undefined;
-  return unnamed ? name : `${name}${separator}${size}`;
 }
 
 function plannedFigures(
@@ -75,37 +46,59 @@ function plannedFigures(
   profile: Profile,
   mode: Mode,
   unit: DistanceUnit,
+  text: Text,
 ): Figure[] {
-  const pace = mainPaceText(run, profile, mode, unit);
+  const { figure } = text.plan.session;
+  const pace = mainPaceParts(run, profile, mode, unit, text);
   return [
-    { label: 'Time', value: formatAbout(run.estimatedDurationS) },
-    ...(pace === undefined ? [] : [{ label: 'Pace', value: pace }]),
+    { label: figure.time, value: text.format.aboutParts(run.estimatedDurationS) },
+    ...(pace === undefined ? [] : [{ label: figure.pace, value: pace }]),
   ];
 }
 
-function recordedFigures(run: RunSummary, track: TrackState, unit: DistanceUnit): Figure[] {
+function recordedFigures(
+  run: RunSummary,
+  track: TrackState,
+  unit: DistanceUnit,
+  text: Text,
+): Figure[] {
+  const { figure } = text.plan.session;
   const pace = averagePaceS(run, unit);
   const hr = track.kind === 'ready' ? hrSummary(track.track)?.avg : undefined;
   return [
-    { label: 'Time', value: formatRaceTime(run.movingS) },
-    ...(pace === undefined ? [] : [{ label: 'Pace', value: formatPaceWithUnit(pace, unit) }]),
-    ...(hr === undefined ? [] : [{ label: 'Heart rate', value: `${hr} bpm` }]),
+    { label: figure.time, value: text.format.raceTimeParts(run.movingS) },
+    ...(pace === undefined
+      ? []
+      : [{ label: figure.pace, value: text.format.paceWithUnitParts(pace, unit) }]),
+    ...(hr === undefined
+      ? []
+      : [{ label: figure.heartRate, value: text.format.heartRateParts(hr) }]),
   ];
 }
 
 // In two rows, as the three figures don't fit beside each other on a small phone
-const raceFigures = ({ goalTimeS, forecast, targetTimeS }: RaceSession): Figure[][] => [
+const raceFigures = (
+  { goalTimeS, forecast, targetTimeS }: RaceSession,
+  {
+    format,
+    plan: {
+      session: { figure },
+    },
+  }: Text,
+): Figure[][] => [
   [
-    ...(goalTimeS === undefined ? [] : [{ label: 'Goal', value: formatRaceTime(goalTimeS) }]),
-    { label: 'Fitness today', value: formatRaceTime(targetTimeS) },
+    ...(goalTimeS === undefined
+      ? []
+      : [{ label: figure.goal, value: format.raceTimeParts(goalTimeS) }]),
+    { label: figure.fitnessToday, value: format.raceTimeParts(targetTimeS) },
   ],
   ...(forecast === undefined
     ? []
     : [
         [
           {
-            label: 'Estimated finish',
-            value: formatRaceRange(forecast.fastS, forecast.slowS),
+            label: figure.estimatedFinish,
+            value: format.raceRangeParts(forecast.fastS, forecast.slowS),
           },
         ],
       ]),
@@ -120,78 +113,85 @@ export function useSessionHero(
 ): SessionHero {
   const unit = useUnit();
   const text = useText();
+  const words = text.plan.session;
   const state = sessionState(session, ctx);
   const recorded = session.kind === 'run' && state === 'done' ? run : undefined;
   const track = useRunTrack(recorded);
   const { profile } = ctx.plan;
   switch (session.kind) {
     case 'run': {
-      const { name, size } = sessionRowText(session, unit, text);
       if (state === 'skipped') {
         const reason = logFor(ctx.plan, session.id)?.skipReason;
         return {
-          kicker: 'Skipped',
-          title: `${name}\n${size}`,
-          ...(reason !== undefined && { sub: capitalized(SKIP_WORDS[reason]) }),
+          kicker: words.state.skipped,
+          title: words.title(session, unit),
+          ...(reason !== undefined && { sub: text.shared.skipReasonTitle[reason] }),
           figures: [],
         };
       }
-      const purpose = purposeText(session, unit, text);
+      const purpose = purposeOf(session);
       const effort = dayEffort(session, profile);
-      const ran = state === 'done' || state === 'waiting';
-      const word = state === 'done' ? 'Done' : 'Recorded';
       return {
         effort,
-        kicker: ran ? word : EFFORT_NAMES[effort],
+        kicker:
+          state === 'done' || state === 'waiting' ? words.state[state] : text.effortName[effort],
         ...(state === 'done' && { mark: 'check' }),
-        title: `${name}\n${recorded ? formatRunDistance(recorded.distanceM, unit) : size}`,
-        ...(purpose !== undefined && { sub: purpose }),
+        title: words.title(session, unit, recorded?.distanceM),
+        ...(purpose && { sub: text.reason(purpose, unit), reason: purpose }),
         bars: shapeBars(session, profile),
         figures: [
           recorded
-            ? recordedFigures(recorded, track, unit)
-            : plannedFigures(session, profile, mode, unit),
+            ? recordedFigures(recorded, track, unit, text)
+            : plannedFigures(session, profile, mode, unit, text),
         ],
       };
     }
     case 'race':
       return {
         effort: session.effort,
-        kicker: session.date === ctx.today ? 'Race day' : 'Race',
+        kicker: session.date === ctx.today ? words.kicker.raceDay : words.kicker.race,
         mark: 'flag',
-        title: nameAndSize(session, unit, '\n', text),
-        figures: raceFigures(session),
+        title: words.title(session, unit),
+        figures: raceFigures(session, text),
       };
     case 'tuneUp':
       return {
         effort: session.effort,
-        kicker: 'Tune-up',
+        kicker: words.kicker.tuneUp,
         mark: 'flag',
-        title: nameAndSize(session, unit, '\n', text),
-        figures: [[{ value: tuneUpTarget(session) }]],
+        title: words.title(session, unit),
+        figures: [[{ value: words.tuneUpTarget(session) }]],
       };
     case 'strength':
       return {
-        kicker: 'Strength',
-        title: capitalized(STRENGTH_WORDS[session.type]),
-        sub: `${session.minutes} min, ${session.intensity}`,
+        kicker: words.kicker.strength,
+        title: words.strengthTitle[session.type],
+        sub: words.strengthLength(session),
         figures: [],
       };
     case 'activity': {
       const done = state === 'done';
-      const [why] = whyTexts(session, unit, text);
+      const [why] = otherReasons(session);
       return {
-        kicker: done ? 'Planned activity · done' : 'Planned activity',
+        kicker: done ? words.kicker.activityDone : words.kicker.activity,
         glyph: <ActivityGlyph type={session.type} size={18} />,
         ...(done && { mark: 'check' }),
         title: text.activityName(session.type),
-        ...(why !== undefined && { sub: why }),
+        ...(why && { sub: text.reason(why, unit), reason: why }),
         figures: [
           [
-            { label: 'Time', value: formatHoursMinutes(session.minutes * 60) },
+            {
+              label: words.figure.time,
+              value: text.format.hoursMinutesParts(session.minutes * 60),
+            },
             ...(session.effort === undefined
               ? []
-              : [{ label: 'Effort', value: capitalized(ACTIVITY_EFFORT_WORDS[session.effort]) }]),
+              : [
+                  {
+                    label: words.figure.effort,
+                    value: [{ text: words.activityEffort[session.effort], num: false }],
+                  },
+                ]),
           ],
         ],
       };

@@ -6,6 +6,7 @@ import { useProblemMessage } from '../lib/problemMessage';
 import { Stepper } from '../screens/setup/Stepper';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
+import { useText } from '../lib/text';
 
 export const EaseSheet: FC<{
   today: IsoDate;
@@ -15,6 +16,7 @@ export const EaseSheet: FC<{
 }> = ({ today, initial, propose, onClose }) => {
   const [start, setStart] = useState<string>(initial?.start ?? today);
   const [days, setDays] = useState(initial?.days ?? 5);
+  const { adjust, shared } = useText();
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
 
@@ -29,23 +31,23 @@ export const EaseSheet: FC<{
 
   return (
     <SheetForm
-      title="Not feeling 100%"
+      title={adjust.option.ease.title}
       onClose={onClose}
       error={error}
       actions={
         <>
           <Button disabled={start === ''} onClick={submit}>
-            Preview change
+            {shared.previewChange}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }
     >
       <div className="setup-fields">
         <label className="setup-field">
-          <span className="setup-label">Starting</span>
+          <span className="setup-label">{adjust.starting}</span>
           <input
             className="setup-input setup-input-num"
             type="date"
@@ -58,19 +60,19 @@ export const EaseSheet: FC<{
           />
         </label>
         <Stepper
-          label="For"
+          label={adjust.ease.length}
           value={days}
           min={3}
           max={14}
-          decreaseLabel="Fewer days"
-          increaseLabel="More days"
+          decreaseLabel={adjust.ease.fewerDays}
+          increaseLabel={adjust.ease.moreDays}
           onChange={(n) => {
             setDays(n);
             setError(undefined);
           }}
         />
       </div>
-      <p className="setup-hint">If you're ill, take a full break instead: use Going away.</p>
+      <p className="setup-hint">{adjust.ease.illHint}</p>
     </SheetForm>
   );
 };

@@ -1,7 +1,7 @@
-import type { Reason } from '@openrun/engine';
-import { textFor } from '@openrun/text';
-import { fixturePlans } from '../test/plans';
-import { warningTexts } from './warnings';
+import { generatePlan, withUnit } from '@openrun/engine';
+import type { PlanRequest, Reason } from '@openrun/engine';
+import { RUNNERS } from '../../../engine/src/fixtures/runners.js';
+import { textFor } from '../text.js';
 
 const text = textFor('en');
 const explain = text.reason;
@@ -93,22 +93,65 @@ const reasons = (week: number): { [C in Reason['code']]: Extract<Reason, { code:
   ALTITUDE: { code: 'ALTITUDE', params: { metres: 2000, pct: 6, paces: true, reps: true } },
 });
 
-describe('warningTexts', () => {
+// What every example plan says, taken before the sentences for several weeks moved to the text package
+const LINES: Record<string, readonly string[]> = {
+  benchmark: [
+    'Weekly volume stops growing at what 4 runs a week can hold without overlong easy runs. Adding a run day lets it grow further.',
+    'Week 9: a light lower-body strength session became light core strength to protect your hard runs.',
+  ],
+  runWalkFirstTimer: [],
+  beginner5k: [
+    'Week 6 is too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.',
+    'Weeks 6 and 9 are too small for 1 hard session, even shortened, so they have none.',
+  ],
+  half205Hilly: [
+    'Weekly volume stops growing at what 3 runs a week can hold without overlong easy runs. Adding a run day lets it grow further.',
+    'Week 14 is too small for 3 runs of a useful length, so it has 2.',
+    'Week 14: instead of 1 hard session, your available days allow none, so no two hard days fall back to back.',
+    'Week 14: a light lower-body strength session became light core strength to protect your hard runs.',
+  ],
+  marathon315: [
+    'Weekly volume stops growing at what 6 runs a week can hold without overlong easy runs. Adding a run day lets it grow further.',
+    'Week 18 is too small for 5 runs of a useful length, so it has 2.',
+    'Week 18: instead of 1 hard session, your available days allow none, so no two hard days fall back to back.',
+    'Weeks 4, 8, 12, 14 and 16–18: a light lower-body strength session became light core strength to protect your hard runs.',
+    'Weeks 6 and 10: a moderate lower-body strength session became moderate core strength to protect your hard runs.',
+  ],
+  firstMarathonInjury: [
+    'Weekly volume grows more slowly because of your injury history.',
+    'Week 16 is too small for 3 runs of a useful length, so it has 2.',
+    'Weeks 2, 3 and 5–16 are too small for 1 hard session, even shortened, so they have none.',
+    'Weeks 4 and 16: a light lower-body strength session became light core strength to protect your hard runs.',
+  ],
+  baseOpenEnded: [],
+  recoveryAfterMarathon: [],
+};
+
+describe('the warnings of the example plans', () => {
+  it.each(
+    Object.entries(RUNNERS).flatMap(([id, request]) =>
+      (['km', 'mi'] as const).map((unit) => ({ id, unit, request })),
+    ),
+  )('$id in $unit', ({ id, unit, request }) => {
+    const { warnings } = generatePlan(withUnit(request as PlanRequest, unit));
+    expect(text.warnings(warnings, unit)).toEqual(LINES[id]);
+  });
+});
+
+describe('warnings', () => {
   it('lists weeks of a repeating warning in one line', () => {
-    const texts = warningTexts(
+    const texts = text.warnings(
       [4, 8, 12, 14, 16, 17, 18].map((w) => downgraded(w, 'light')),
       'km',
-      text,
     );
     expect(texts).toHaveLength(1);
     expect(texts[0]).toMatch(/^Weeks 4, 8, 12, 14 and 16–18: a light lower-body/);
   });
 
   it('keeps warnings that differ apart', () => {
-    const texts = warningTexts(
+    const texts = text.warnings(
       [downgraded(6, 'moderate'), downgraded(4, 'light'), downgraded(10, 'moderate')],
       'km',
-      text,
     );
     expect(texts).toHaveLength(2);
     expect(texts[0]).toMatch(/^Weeks 6 and 10: a moderate/);
@@ -116,42 +159,43 @@ describe('warningTexts', () => {
   });
 
   it('joins two weeks in a row with and, three or more with a dash', () => {
-    expect(warningTexts([downgraded(4, 'light'), downgraded(5, 'light')], 'km', text)[0]).toMatch(
+    expect(text.warnings([downgraded(4, 'light'), downgraded(5, 'light')], 'km')[0]).toMatch(
       /^Weeks 4 and 5: /,
     );
     expect(
-      warningTexts(
+      text.warnings(
         [4, 5, 6].map((w) => downgraded(w, 'light')),
         'km',
-        text,
       )[0],
     ).toMatch(/^Weeks 4–6: /);
     expect(
-      warningTexts(
+      text.warnings(
         [4, 5, 9].map((w) => downgraded(w, 'light')),
         'km',
-        text,
       )[0],
     ).toMatch(/^Weeks 4, 5 and 9: /);
   });
 
+  it('puts no comma before the last week in the US either', () => {
+    const weeks = [4, 5, 9].map((w) => downgraded(w, 'light'));
+    expect(textFor('en', 'US').warnings(weeks, 'mi')[0]).toMatch(/^Weeks 4, 5 and 9: /);
+  });
+
   it('sorts weeks, counts a week once and accepts week 0', () => {
-    const texts = warningTexts(
+    const texts = text.warnings(
       [3, 0, 1, 3].map((w) => downgraded(w, 'light')),
       'km',
-      text,
     );
     expect(texts).toHaveLength(1);
     expect(texts[0]).toMatch(/^Weeks 0, 1 and 3: /);
   });
 
-  // A new code, or a new text that starts with its week, has to be added here: plural in warnings.ts
-  // knows only these sentences
+  // A new code whose sentence names its week has to be added here and to WEEK_WARNINGS in weekWarnings.ts
   it('turns every sentence about one week into one about several', () => {
     const [second, third] = [reasons(2), reasons(3)];
     const grouped = Object.values(second)
       .filter((reason) => /^Weeks? \d/.test(explain(reason, 'km')))
-      .map(({ code }) => [code, warningTexts([second[code], third[code]], 'km', text)]);
+      .map(({ code }) => [code, text.warnings([second[code], third[code]], 'km')]);
     expect(Object.fromEntries(grouped)).toEqual({
       QUALITY_REDUCED: [
         'Weeks 2 and 3: instead of 2 hard sessions, your available days allow 1, so no two hard days fall back to back.',
@@ -167,14 +211,14 @@ describe('warningTexts', () => {
         'Weeks 2 and 3 are too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.',
       ],
       QUALITY_FIT_TO_WEEK: [
-        'Weeks 2 and 3 are too small for 1 hard sessions, even shortened, so they have 0; the rest are easy runs.',
+        'Weeks 2 and 3 are too small for 1 hard session, even shortened, so they have none.',
       ],
     });
   });
 
   it('writes a single week and a warning without a week as explain does', () => {
     const plain: Reason = { code: 'INJURY_GROWTH_REDUCED' };
-    expect(warningTexts([fit(2), plain], 'km', text)).toEqual([
+    expect(text.warnings([fit(2), plain], 'km')).toEqual([
       explain(fit(2), 'km'),
       explain(plain, 'km'),
     ]);
@@ -183,31 +227,14 @@ describe('warningTexts', () => {
   it('does not group a warning with a week whose text has no week', () => {
     const away: Reason = { code: 'AWAY_EASY', params: { week: 2 } };
     const other: Reason = { code: 'AWAY_EASY', params: { week: 3 } };
-    expect(warningTexts([away, other], 'km', text)).toEqual([
-      explain(away, 'km'),
-      explain(other, 'km'),
-    ]);
+    expect(text.warnings([away, other], 'km')).toEqual([explain(away, 'km'), explain(other, 'km')]);
   });
 
   it('puts a group where its first warning stood', () => {
     const plain: Reason = { code: 'INJURY_GROWTH_REDUCED' };
-    const texts = warningTexts([plain, fit(2), downgraded(1, 'light'), fit(3)], 'km', text);
+    const texts = text.warnings([plain, fit(2), downgraded(1, 'light'), fit(3)], 'km');
     expect(texts[0]).toBe(explain(plain, 'km'));
     expect(texts[1]).toMatch(/^Weeks 2 and 3 are too small/);
     expect(texts[2]).toMatch(/^Week 1: /);
   });
-
-  it.each(Object.entries(fixturePlans))(
-    'leaves no two texts equal apart from their week in %s',
-    (_id, plan) => {
-      const texts = warningTexts(plan.warnings, 'km', text);
-      const stripped = texts.map((t) =>
-        t
-          .replace(/^Weeks? [\d,–and ]+?(?=:| are | is )/, '')
-          .replace(/^ are /, ' is ')
-          .replace('so they have', 'so it has'),
-      );
-      expect(new Set(stripped).size).toBe(stripped.length);
-    },
-  );
 });

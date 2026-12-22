@@ -2,7 +2,7 @@ import { isChangingPage } from './pageTransition';
 import { parseHash } from './route';
 import { followSheets, isSheetOpen } from './sheets';
 import type { Route } from './route';
-import type { SetupStep } from './setup/draft';
+import type { Place as NamedPlace, SetupStep } from '@openrun/text';
 
 export type NavKind = 'push' | 'pop' | 'tab' | 'replace';
 
@@ -89,24 +89,24 @@ export function scrollToTop() {
   window.scrollTo({ top: 0, behavior: still ? 'instant' : 'smooth' });
 }
 
-const PLACE_NAMES: Partial<Record<Route['name'], string>> = {
-  today: 'Today',
-  plan: 'Plan',
-  activity: 'Activity',
-  activities: 'All activities',
-  records: 'Records',
-  fitness: 'Fitness',
-  settings: 'Settings',
-  settingsServer: 'Your server',
-  settingsData: 'Your data',
-  run: 'Run',
-  workout: 'Workout',
-  pastWorkout: 'Workout',
-  past: 'Past plan',
+const PLACES: Partial<Record<Route['name'], NamedPlace>> = {
+  today: 'today',
+  plan: 'plan',
+  activity: 'activity',
+  activities: 'allActivities',
+  records: 'records',
+  fitness: 'fitness',
+  settings: 'settings',
+  settingsServer: 'server',
+  settingsData: 'data',
+  run: 'run',
+  workout: 'workout',
+  pastWorkout: 'workout',
+  past: 'pastPlan',
 };
 
 // undefined for a screen Back does not name
-export const placeName = (route: Route): string | undefined => PLACE_NAMES[route.name];
+export const placeOf = (route: Route): NamedPlace | undefined => PLACES[route.name];
 
 function readEntry(): Entry | undefined {
   const state: unknown = window.history.state;

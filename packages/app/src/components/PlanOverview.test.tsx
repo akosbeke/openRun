@@ -1,12 +1,14 @@
+import { textFor } from '@openrun/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { generatePlan, logSession } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { vi } from 'vitest';
 import { raceSession } from '../lib/dates';
-import { formatDistance, formatDuration, formatRaceRange, formatRaceTime } from '../lib/format';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { PlanOverview } from './PlanOverview';
+
+const text = textFor('en');
 
 const { benchmark, beginner5k, marathon315, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
 const TODAY = '2026-12-11';
@@ -50,7 +52,9 @@ describe('PlanOverview', () => {
     const { forecast } = raceOf(plan);
     render(overview(plan, { today: TODAY }));
     expect(figure('Race in')).toBe('Race in 6 weeks 2 days');
-    expect(figure('Estimated finish')).toContain(formatRaceRange(forecast.fastS, forecast.slowS));
+    expect(figure('Estimated finish')).toContain(
+      text.format.raceRange(forecast.fastS, forecast.slowS),
+    );
     expect(figure('Your goal')).toContain('50:00');
   });
 
@@ -72,7 +76,7 @@ describe('PlanOverview', () => {
     render(overview(benchmark, { today: TODAY, fitnessHref: '#/insights' }));
     const link = screen.getByRole('link', { name: /^Fitness today/ });
     expect(link.getAttribute('href')).toBe('#/insights');
-    expect(link.textContent).toContain(formatRaceTime(raceOf(benchmark).targetTimeS));
+    expect(link.textContent).toContain(text.format.raceTime(raceOf(benchmark).targetTimeS));
     expect(link.textContent).toContain('from the 10K time you entered, 15 Nov');
   });
 
@@ -91,7 +95,7 @@ describe('PlanOverview', () => {
     render(overview(benchmark, { current: 3, onWeek }));
     expect(weekButtons().map((b) => b.getAttribute('aria-label'))).toEqual(
       benchmark.weeks.map(
-        (w) => `Week ${w.index}, ${formatDistance(w.plannedDistanceM ?? NaN, 'km')}`,
+        (w) => `Week ${w.index}, ${text.format.distance(w.plannedDistanceM ?? NaN, 'km')}`,
       ),
     );
     const week3 = screen.getByRole('button', { name: /^Week 3,/ });
@@ -108,7 +112,7 @@ describe('PlanOverview', () => {
       .map((w) => w.getAttribute('aria-label'));
     expect(names).toEqual([
       ...benchmark.weeks.map(
-        (w) => `Week ${w.index}, ${formatDistance(w.plannedDistanceM ?? NaN, 'km')}`,
+        (w) => `Week ${w.index}, ${text.format.distance(w.plannedDistanceM ?? NaN, 'km')}`,
       ),
       'Race',
     ]);
@@ -117,7 +121,9 @@ describe('PlanOverview', () => {
   it('names the weeks by duration when one has no distance', () => {
     render(overview(runWalkFirstTimer));
     expect(weekButtons().map((b) => b.getAttribute('aria-label'))).toEqual(
-      runWalkFirstTimer.weeks.map((w) => `Week ${w.index}, ${formatDuration(w.plannedDurationS)}`),
+      runWalkFirstTimer.weeks.map(
+        (w) => `Week ${w.index}, ${text.format.duration(w.plannedDurationS)}`,
+      ),
     );
   });
 

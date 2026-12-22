@@ -10,11 +10,9 @@ import {
   unitSplits,
 } from '@openrun/engine';
 import type {
-  DistanceUnit,
   IsoDate,
   PersonalRecords,
   Plan,
-  RepResult,
   ResolvedZones,
   RunPlanned,
   RunNameId,
@@ -38,53 +36,35 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { findSession } from '../lib/dates';
-import {
-  formatClimb,
-  formatDate,
-  formatPace,
-  formatPaceWithUnit,
-  formatRaceTime,
-  formatRunDistance,
-} from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
-import { recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
-import { sessionSize } from '../lib/session';
 import { useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
 import type { TrackState } from '../lib/useRunTrack';
 
-const TRACK_UNREADABLE = "This run's details couldn't be read.";
-
-const VERDICT_TEXT: Record<NonNullable<RepResult['verdict']>, string> = {
-  inBand: 'in range',
-  fast: 'fast',
-  slow: 'slow',
-};
-
-const paceOf = (kph: number, unit: DistanceUnit) => formatPace(3600 / kph, unit);
-
 function Reps({ planned }: { planned: RunPlanned }) {
   const unit = useUnit();
+  const { adjust, format, progress } = useText();
+  const { reps } = progress.run;
   return (
-    <Panel title="Plan vs actual" label="Plan vs actual">
+    <Panel title={reps.heading} label={reps.heading}>
       {/* The roles stay when the styles lay its rows out in two lines, for large text */}
       <table className="table table-dense rep-table" role="table">
         <thead role="rowgroup">
           <tr role="row">
             <th scope="col" role="columnheader">
-              Rep
+              {reps.column.rep}
             </th>
             <th scope="col" role="columnheader">
-              Pace
+              {reps.column.pace}
             </th>
             <th scope="col" role="columnheader">
-              Target
+              {reps.column.target}
             </th>
             <th scope="col" role="columnheader">
-              <span className="visually-hidden">Result</span>
+              <span className="visually-hidden">{reps.column.result}</span>
             </th>
           </tr>
         </thead>
@@ -92,11 +72,11 @@ function Reps({ planned }: { planned: RunPlanned }) {
           {repResults(planned).map((rep, i) => (
             <tr key={i} role="row">
               <th scope="row" role="rowheader">
-                Rep {i + 1}
+                {adjust.log.rep(i + 1)}
               </th>
-              <td role="cell">{rep.kph === undefined ? '–' : paceOf(rep.kph, unit)}</td>
+              <td role="cell">{rep.kph === undefined ? '–' : format.pace(3600 / rep.kph, unit)}</td>
               <td className="table-faint" role="cell">
-                {paceOf(rep.band.maxKph, unit)}–{paceOf(rep.band.minKph, unit)}
+                {reps.target(rep.band, unit)}
               </td>
               <td role="cell">
                 {rep.verdict === 'inBand' && (
@@ -104,7 +84,7 @@ function Reps({ planned }: { planned: RunPlanned }) {
                     <Icon name="check" size={16} />
                   </span>
                 )}
-                {rep.verdict !== undefined && VERDICT_TEXT[rep.verdict]}
+                {rep.verdict !== undefined && reps.verdict[rep.verdict]}
               </td>
             </tr>
           ))}
@@ -123,13 +103,11 @@ function ZonesSection({
   zones: ResolvedZones | undefined;
   date: IsoDate;
 }) {
+  const { zones: words } = useText().progress.run;
   return (
-    <Panel title="Heart rate zones" label="Heart rate zones">
+    <Panel title={words.heading} label={words.heading}>
       {zones && <ZoneBar seconds={timeInZones(track, zones.limits)} />}
-      <Row
-        title={zones ? 'Edit zones' : 'Set your max heart rate'}
-        href={toHash({ name: 'zones' }, date)}
-      />
+      <Row title={zones ? words.edit : words.setUp} href={toHash({ name: 'zones' }, date)} />
     </Panel>
   );
 }
@@ -143,26 +121,24 @@ function BestEfforts({
   track: readonly TrackPoint[];
   records: PersonalRecords<RunSummary> | undefined;
 }) {
+  const { format, progress } = useText();
+  const { bestEfforts } = progress.run;
   const efforts = runBestEfforts(run, track, records);
   if (efforts.length === 0) return null;
   return (
-    <Panel title="Best efforts" label="Best efforts">
+    <Panel title={bestEfforts.heading} label={bestEfforts.heading}>
       <ul className="rows">
         {efforts.map(({ distanceM, timeS, record }) => (
           <li key={distanceM}>
             <Row
-              title={recordName(distanceM)}
-              {...(record && { sub: 'Your record' })}
-              value={formatRaceTime(timeS)}
+              title={progress.records.distance(distanceM)}
+              {...(record && { sub: bestEfforts.record })}
+              value={format.raceTime(timeS)}
             />
           </li>
         ))}
       </ul>
-      {run.location === 'indoor' && (
-        <p className="activity-note">
-          From your watch&apos;s distance, so these don&apos;t count as records.
-        </p>
-      )}
+      {run.location === 'indoor' && <p className="activity-note">{bestEfforts.indoorNote}</p>}
     </Panel>
   );
 }
@@ -185,20 +161,20 @@ function linkedNameId(plan: Plan, log: SessionLog): RunNameId {
   return session.nameId;
 }
 
-const LINK = 'Link to a planned run';
-
 function UnlinkRun({
-  name,
+  planned,
   attached,
   onUnlink,
 }: {
-  name: string;
+  planned: RunNameId;
   // The log was made by hand, so it stays
   attached: boolean;
   // Throws the engine's refusal
   onUnlink: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const { progress, shared } = useText();
+  const { unlink } = progress.run;
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const close = () => {
@@ -216,28 +192,23 @@ function UnlinkRun({
   return (
     <>
       <Panel>
-        <Row title={`Unlink from ${name}`} onClick={() => setOpen(true)} />
+        <Row title={unlink.from(planned)} onClick={() => setOpen(true)} />
       </Panel>
       {open && (
         <SheetForm
-          title="Unlink this run?"
+          title={unlink.title}
           onClose={close}
           error={error}
           actions={
             <>
-              <Button onClick={confirm}>Unlink</Button>
+              <Button onClick={confirm}>{unlink.confirm}</Button>
               <Button kind="quiet" onClick={close}>
-                Cancel
+                {shared.cancel}
               </Button>
             </>
           }
         >
-          <p className="body">
-            {attached
-              ? `${name} stays done, with the log you made.`
-              : `${name} will be open again.`}{' '}
-            The run stays in Activity.
-          </p>
+          <p className="body">{unlink.body(planned, attached)}</p>
         </SheetForm>
       )}
     </>
@@ -261,18 +232,18 @@ function LinkRun({
   return (
     <>
       <Panel>
-        <Row title={LINK} onClick={() => setOpen(true)} />
+        <Row title={text.progress.run.link} onClick={() => setOpen(true)} />
       </Panel>
       {open && (
         <LinkSheet
-          title={LINK}
+          title={text.progress.run.link}
           plan={plan}
           rows={sessions.map((session) => ({
             session,
             run,
             title: text.runName(session.nameId),
-            sub: `${formatDate(session.date, 'weekday')} ${formatDate(session.date, 'short')}`,
-            value: sessionSize(session, unit),
+            sub: text.format.date(session.date, 'weekdayShort'),
+            value: text.plan.session.size(session, unit),
           }))}
           onLink={onLink}
           onClose={() => setOpen(false)}
@@ -293,12 +264,11 @@ function PlannedLink({
   onLink,
   onUnlink,
 }: LinkProps & { run: RunSummary; plan: Plan; linked: SessionLog | undefined }) {
-  const text = useText();
   if (linked) {
     return (
       <UnlinkRun
         key={linked.sessionId}
-        name={text.runName(linkedNameId(plan, linked))}
+        planned={linkedNameId(plan, linked)}
         attached={linked.runAttached === true}
         onUnlink={() => onUnlink(run.id)}
       />
@@ -313,6 +283,8 @@ function PlannedLink({
 
 // linked: a done log points at the run, and stays done once the run is gone
 function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Promise<void> }) {
+  const { progress, shared } = useText();
+  const words = progress.run.delete;
   const [open, setOpen] = useState(false);
   const confirm = async () => {
     setOpen(false);
@@ -321,24 +293,22 @@ function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Prom
   return (
     <div>
       <Button kind="quiet" onClick={() => setOpen(true)}>
-        Delete run
+        {words.open}
       </Button>
       {open && (
         <SheetForm
-          title="Delete this run?"
+          title={words.title}
           onClose={() => setOpen(false)}
           actions={
             <>
-              <Button onClick={() => void confirm()}>Delete</Button>
+              <Button onClick={() => void confirm()}>{words.confirm}</Button>
               <Button kind="quiet" onClick={() => setOpen(false)}>
-                Cancel
+                {shared.cancel}
               </Button>
             </>
           }
         >
-          <p className="body">
-            Its track and heart rate are removed.{linked && ' The session stays done.'}
-          </p>
+          <p className="body">{words.body(linked)}</p>
         </SheetForm>
       )}
     </div>
@@ -369,6 +339,7 @@ export function RunScreen({
 }) {
   const unit = useUnit();
   const text = useText();
+  const { run: words } = text.progress;
   const { planned } = run;
   const pace = averagePaceS(run, unit);
   const points = track.kind === 'ready' ? track.track : [];
@@ -381,34 +352,47 @@ export function RunScreen({
     <div className="activity">
       <PageHeader
         back={<BackToActivity date={date} />}
-        title={planned ? text.runName(planned.nameId) : 'Run'}
-        sub={`${formatDate(run.date, 'weekday')} ${formatDate(run.date, 'short')} · ${
-          run.location === 'outdoor' ? 'Outdoor' : 'Indoor'
-        }`}
+        title={planned ? text.runName(planned.nameId) : text.shared.unplannedRun}
+        sub={`${text.format.date(run.date, 'weekdayShort')} · ${words.location[run.location]}`}
       />
       <Panel>
         <Figures
           columns={3}
           figures={[
-            { label: 'Distance', value: formatRunDistance(run.distanceM, unit) },
-            { label: 'Time', value: formatRaceTime(run.movingS) },
             {
-              label: 'Avg pace',
-              value: pace === undefined ? '–' : formatPaceWithUnit(pace, unit),
+              label: words.figure.distance,
+              value: text.format.runDistanceParts(run.distanceM, unit),
             },
-            ...(hr ? [{ label: 'Avg HR', value: `${hr.avg} bpm` }] : []),
-            ...(effort === undefined ? [] : [{ label: 'Effort', value: `${effort} /10` }]),
+            { label: words.figure.time, value: text.format.raceTimeParts(run.movingS) },
+            {
+              label: words.figure.averagePace,
+              value:
+                pace === undefined
+                  ? [{ text: '–', num: true }]
+                  : text.format.paceWithUnitParts(pace, unit),
+            },
+            ...(hr
+              ? [{ label: words.figure.averageHr, value: text.format.heartRateParts(hr.avg) }]
+              : []),
+            ...(effort === undefined
+              ? []
+              : [{ label: words.figure.effort, value: words.effort(effort) }]),
             ...(run.ascentM === undefined
               ? []
-              : [{ label: 'Climb', value: formatClimb(run.ascentM, unit) }]),
+              : [{ label: words.figure.climb, value: text.format.climbParts(run.ascentM, unit) }]),
             ...(run.descentM === undefined
               ? []
-              : [{ label: 'Descent', value: formatClimb(run.descentM, unit) }]),
+              : [
+                  {
+                    label: words.figure.descent,
+                    value: text.format.climbParts(run.descentM, unit),
+                  },
+                ]),
           ]}
         />
         {planned?.shape && (
           <div className="planned-shape">
-            <p className="figure-label">Planned</p>
+            <p className="figure-label">{words.planned}</p>
             <WorkoutShape bars={planned.shape} size="panel" />
           </div>
         )}
@@ -416,17 +400,17 @@ export function RunScreen({
       {planned?.reps.some((r) => r.kph !== undefined) && <Reps planned={planned} />}
       {track.kind === 'unreadable' && (
         <Panel>
-          <p className="activity-text">{TRACK_UNREADABLE}</p>
+          <p className="activity-text">{words.trackUnreadable}</p>
         </Panel>
       )}
       {splits.length > 0 && (
-        <Panel title="Splits" label="Splits">
+        <Panel title={words.splits.heading} label={words.splits.heading}>
           <SplitsTable splits={splits} />
         </Panel>
       )}
       <BestEfforts run={run} track={points} records={records} />
       {hr && (
-        <Panel title="Heart rate" label="Heart rate">
+        <Panel title={words.heartRate.heading} label={words.heartRate.heading}>
           <HrChart
             track={points}
             over={run.location === 'outdoor' ? 'distance' : 'time'}
@@ -437,7 +421,7 @@ export function RunScreen({
       )}
       {hr && <ZonesSection track={points} zones={zones} date={date} />}
       <Panel>
-        <Row title="Source" value={text.sourceName(run.source)} />
+        <Row title={words.source} value={text.sourceName(run.source)} />
       </Panel>
       {plan && !deleting && <PlannedLink {...link} run={run} plan={plan} linked={linked} />}
       <DeleteRun linked={linked !== undefined} onDelete={onDelete} />
@@ -452,6 +436,7 @@ type RunRouteProps = Omit<ComponentProps<typeof RunScreen>, 'run' | 'track' | 'd
 export function RunRoute(props: RunRouteProps) {
   // What the page showed when a delete began: the run and its log's effort are gone before the page
   // changes
+  const { progress, shared } = useText();
   const [deleting, setDeleting] = useState<RunRouteProps>();
   const { run, ...rest } = deleting ?? props;
   const track = useRunTrack(run);
@@ -462,9 +447,9 @@ export function RunRoute(props: RunRouteProps) {
   if (run === undefined) {
     return (
       <div className="activity">
-        <PageHeader back={<BackToActivity date={rest.date} />} title="Run" />
+        <PageHeader back={<BackToActivity date={rest.date} />} title={shared.place.run} />
         <Panel>
-          <p className="activity-text">This run is no longer here.</p>
+          <p className="activity-text">{progress.run.missing}</p>
         </Panel>
       </div>
     );

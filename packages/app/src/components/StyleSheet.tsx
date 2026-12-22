@@ -6,17 +6,12 @@ import { ChoiceGroup, ChoiceRow } from '../screens/setup/ChoiceRow';
 import { DIFFICULTIES, VOLUMES } from '../screens/setup/styleOptions';
 import { changeMondays } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
-import { MONDAY_MESSAGES, useProblemMessage } from '../lib/problemMessage';
-import type { OwnMessages } from '../lib/problemMessage';
+import { replanMessages, useProblemMessage } from '../lib/problemMessage';
+import { useText } from '../lib/text';
+import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
 import { Button } from './ui/Button';
-
-const OWN: OwnMessages = {
-  ...MONDAY_MESSAGES,
-  // The sheet keeps Preview off for an unchanged style, so the plan changed under it
-  'changes-nothing': 'This change does not affect the weeks left in your plan.',
-};
 
 const sameStyle = (a: Style, b: Style) => a.volume === b.volume && a.difficulty === b.difficulty;
 
@@ -30,6 +25,8 @@ export const StyleSheet: FC<{
   const mondays = changeMondays(plan, today, pendingIds);
   const [picked, setPicked] = useState<IsoDate>();
   const [edited, setEdited] = useState<Style>();
+  const unit = useUnit();
+  const text = useText();
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   // A run imported while the sheet is open can take the picked Monday away
@@ -38,15 +35,15 @@ export const StyleSheet: FC<{
   if (from === undefined) {
     return (
       <SheetForm
-        title="Volume and difficulty"
+        title={text.adjust.option.style.title}
         onClose={onClose}
         actions={
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {text.shared.cancel}
           </Button>
         }
       >
-        <p className="setup-hint">Your plan has no full week left to change.</p>
+        <p className="setup-hint">{text.adjust.noWeekLeft}</p>
       </SheetForm>
     );
   }
@@ -63,22 +60,22 @@ export const StyleSheet: FC<{
       propose({ op: 'changeStyle', args: { change: { from, style } } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, OWN));
+      setError(problemMessage(e, replanMessages(text, unit)));
     }
   };
 
   return (
     <SheetForm
-      title="Volume and difficulty"
+      title={text.adjust.option.style.title}
       onClose={onClose}
       error={error}
       actions={
         <>
           <Button disabled={sameStyle(style, styleOn(plan, from))} onClick={submit}>
-            Preview change
+            {text.shared.previewChange}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {text.shared.cancel}
           </Button>
         </>
       }
@@ -93,23 +90,21 @@ export const StyleSheet: FC<{
             edit(undefined);
           }}
         />
-        <ChoiceGroup label="Weekly distance">
-          {VOLUMES.map(({ value, label, detail }) => (
+        <ChoiceGroup label={text.shared.style.volume}>
+          {VOLUMES.map((value) => (
             <ChoiceRow
               key={value}
-              label={label}
-              detail={detail}
+              {...text.shared.style.volumeOption[value]}
               selected={style.volume === value}
               onSelect={() => edit({ ...style, volume: value })}
             />
           ))}
         </ChoiceGroup>
-        <ChoiceGroup label="Difficulty">
-          {DIFFICULTIES.map(({ value, label, detail }) => (
+        <ChoiceGroup label={text.shared.style.difficulty}>
+          {DIFFICULTIES.map((value) => (
             <ChoiceRow
               key={value}
-              label={label}
-              detail={detail}
+              {...text.shared.style.difficultyOption[value]}
               selected={style.difficulty === value}
               onSelect={() => edit({ ...style, difficulty: value })}
             />

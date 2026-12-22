@@ -8,7 +8,7 @@ describe('setupMessage', () => {
       code: 'long-run-day',
     });
     expect(setupMessage(e, textFor('en'), 'km')).toBe(
-      'The long run day must be one of the available days.',
+      'Your long run has to be on one of the days you can run.',
     );
   });
 

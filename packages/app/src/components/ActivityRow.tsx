@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ActivityRecord, ActivityType } from '@openrun/engine';
-import { activityDistance, formatActivityTime, activityClimb, formatDate } from '../lib/format';
+import { activityDistance, climbText } from '../lib/format';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { IconSvg } from './ui/Icon';
@@ -118,12 +118,12 @@ export function ActivityRow({
   const unit = useUnit();
   const text = useText();
   const { type, date, durationS, avgHr, ascentM } = activity;
-  const distance = activityDistance(activity.distanceM, unit);
-  const time = formatActivityTime(durationS);
-  const climb = activityClimb(ascentM, unit);
+  const distance = activityDistance(activity.distanceM, unit, text);
+  const time = text.format.activityTime(durationS);
+  const climb = climbText(ascentM, unit, text);
   const extra = [
-    climb === undefined ? undefined : `${climb} climb`,
-    avgHr === undefined ? undefined : `${Math.round(avgHr)} bpm`,
+    climb,
+    avgHr === undefined ? undefined : text.format.heartRate(Math.round(avgHr)),
   ].filter(Boolean);
   return (
     <li>
@@ -133,9 +133,7 @@ export function ActivityRow({
         </span>
         <span className="past-run-main">
           <span className="past-run-name">{text.activityName(type)}</span>
-          {dated && (
-            <span className="past-run-date">{`${formatDate(date, 'weekday')} ${formatDate(date, 'short')}`}</span>
-          )}
+          {dated && <span className="past-run-date">{text.format.date(date, 'weekdayShort')}</span>}
           {extra.length > 0 && <span className="past-run-date">{extra.join(' · ')}</span>}
         </span>
         <span className="past-run-stats">

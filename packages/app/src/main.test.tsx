@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { use } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import exampleJson from './lib/export/example-export.json';
 import type { RestoreFile } from './lib/restore/read';
@@ -11,9 +12,11 @@ vi.mock('@capacitor/core', async (importOriginal) => {
     Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on, getPlatform: () => 'ios' },
   };
 });
+const region = vi.hoisted(() => vi.fn(async (): Promise<{ region?: string }> => ({})));
 vi.mock('@openrun/capacitor-watch', () => ({
   RunImport: { reset: vi.fn(async () => undefined) },
   AppSettings: {
+    region,
     setTheme: vi.fn(async () => undefined),
     setStatusBar: vi.fn(async () => undefined),
   },
@@ -64,12 +67,20 @@ vi.mock('@capacitor/filesystem', () => ({
 }));
 
 const app = vi.hoisted(() => ({ rendered: vi.fn() }));
-vi.mock('./App', () => ({
-  App: () => {
-    app.rendered();
-    return <p>the app</p>;
-  },
-}));
+// One module for all launches, so App below reads the context main sets
+vi.mock(
+  './lib/text',
+  async (importOriginal) => await importOriginal<typeof import('./lib/text')>(),
+);
+vi.mock('./App', async () => {
+  const { TextContext } = await import('./lib/text');
+  return {
+    App: () => {
+      app.rendered(use(TextContext).format.distance(5200, 'km'));
+      return <p>the app</p>;
+    },
+  };
+});
 const restart = vi.hoisted(() => ({ restartApp: vi.fn() }));
 vi.mock('./lib/restart', () => restart);
 
@@ -121,6 +132,18 @@ describe('a launch in a browser', () => {
     await launch();
     screen.getByText('the app');
     expect(web()).toEqual({ [FORMAT]: '5' });
+  });
+
+  it.each([
+    ['en-DE', '5,2 km'],
+    ['en-IE', '5.2 km'],
+    ['hu', '5.2 km'],
+  ])('formats numbers by the region of %s from the first render on', async (language, distance) => {
+    const spy = vi.spyOn(navigator, 'language', 'get').mockReturnValue(language);
+    await launch();
+    expect(app.rendered.mock.calls[0]).toEqual([distance]);
+    expect(region).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 
   it('sweeps orphan tracks of marked data', async () => {
@@ -193,6 +216,27 @@ describe('a launch in a browser', () => {
 
 describe('a launch on iOS', () => {
   beforeEach(() => void (native.on = true));
+
+  it('formats numbers by the region of the phone from the first render on', async () => {
+    region.mockResolvedValueOnce({ region: 'DE' });
+    await launch();
+    expect(app.rendered.mock.calls[0]).toEqual(['5,2 km']);
+  });
+
+  it('opens without a region that does not answer, and stays so when it does', async () => {
+    let arrive: (r: { region: string }) => void = () => undefined;
+    region.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+    await launch();
+    screen.getByText('the app');
+    await act(async () => arrive({ region: 'DE' }));
+    expect(new Set(app.rendered.mock.calls.flat())).toEqual(new Set(['5.2 km']));
+  });
+
+  it('opens without a region when the phone cannot tell it', async () => {
+    region.mockRejectedValueOnce(new Error('nope'));
+    await launch();
+    expect(app.rendered.mock.calls[0]).toEqual(['5.2 km']);
+  });
 
   it('has the format on disk before the app opens', async () => {
     let onDisk: string | undefined;

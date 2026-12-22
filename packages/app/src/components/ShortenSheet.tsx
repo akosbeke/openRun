@@ -1,23 +1,14 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
 import { metresPer, shortenLimits } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, RunSession, ShortenTarget } from '@openrun/engine';
-import { distanceNumber, formatDistance } from '../lib/format';
+import type { IsoDate, Plan, RunSession, ShortenTarget } from '@openrun/engine';
+import { parseDecimal } from '../lib/decimalInput';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
-
-// Rounded up, so the least length shown is one the engine takes
-const leastDistance = (metres: number, unit: DistanceUnit): string =>
-  `${Math.ceil((metres / metresPer(unit)) * 10) / 10} ${unit}`;
-
-// A comma too, as many keyboards give only that for decimals
-const parseLength = (text: string): number => {
-  const trimmed = text.trim();
-  return /^\d+([.,]\d+)?$/.test(trimmed) ? Number(trimmed.replace(',', '.')) : NaN;
-};
 
 export const ShortenSheet: FC<{
   plan: Plan;
@@ -27,6 +18,8 @@ export const ShortenSheet: FC<{
   onClose: () => void;
 }> = ({ plan, session, today, propose, onClose }) => {
   const unit = useUnit();
+  const { adjust, format, shared } = useText();
+  const words = adjust.shorten;
   // As the sheet opened: a run logged meanwhile gets the engine's refusal on Preview
   const [{ minS, currentS, minM, currentM }] = useState(() => {
     const limits = shortenLimits(plan, session.id, today);
@@ -36,20 +29,16 @@ export const ShortenSheet: FC<{
   // A plan by distance gives its runs in the unit, when the run has a distance
   const metres =
     plan.profile.planBy === 'distance' && minM !== undefined && currentM !== undefined
-      ? { min: minM, current: currentM }
+      ? { leastM: minM, mostM: currentM }
       : undefined;
   const [text, setText] = useState(
-    metres ? distanceNumber(metres.current, unit) : String(Math.round(currentS / 60)),
+    metres ? format.distanceNumber(metres.mostM, unit) : String(Math.round(currentS / 60)),
   );
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const hintId = useId();
 
-  const range = metres
-    ? `${leastDistance(metres.min, unit)} and ${formatDistance(metres.current, unit)}`
-    : `${Math.ceil(minS / 60)} and ${Math.round(currentS / 60)} min`;
-
-  const value = parseLength(text);
+  const value = parseDecimal(text) ?? NaN;
   const valid = value > 0;
 
   const submit = () => {
@@ -60,30 +49,33 @@ export const ShortenSheet: FC<{
       propose({ op: 'shortenSession', args: { sessionId: session.id, target } });
       onClose();
     } catch (e) {
-      const enter = `Enter between ${range}.`;
-      const own = {
-        'shorten-not-positive': enter,
-        'shorten-no-distance': enter,
-        'shorten-not-shorter': enter,
-        'shorten-min-distance': enter,
-        'shorten-min-run-walk': enter,
-      };
-      setError(problemMessage(e, metres ? own : {}));
+      const enter = metres && words.enterBetween(metres, unit);
+      const own =
+        enter === undefined
+          ? {}
+          : {
+              'shorten-not-positive': enter,
+              'shorten-no-distance': enter,
+              'shorten-not-shorter': enter,
+              'shorten-min-distance': enter,
+              'shorten-min-run-walk': enter,
+            };
+      setError(problemMessage(e, own));
     }
   };
 
   return (
     <SheetForm
-      title="Shorten"
+      title={adjust.sessionOption.shorten.title}
       onClose={onClose}
       error={error}
       actions={
         <>
           <Button disabled={!valid} onClick={submit}>
-            Preview
+            {adjust.preview}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }
@@ -91,9 +83,7 @@ export const ShortenSheet: FC<{
       <div className="setup-fields">
         <div className="setup-field">
           <label className="setup-field">
-            <span className="setup-label">
-              {metres ? `Length in ${unit === 'mi' ? 'miles' : 'km'}` : 'Length in minutes'}
-            </span>
+            <span className="setup-label">{metres ? words.length[unit] : words.minutes}</span>
             <input
               className="setup-input setup-input-num"
               type="text"
@@ -107,7 +97,7 @@ export const ShortenSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            Between {range}
+            {words.between(metres ?? { leastS: minS, mostS: currentS }, unit)}
           </span>
         </div>
       </div>

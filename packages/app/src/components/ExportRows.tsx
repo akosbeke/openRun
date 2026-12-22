@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { useExport } from '../lib/export/useExport';
 import type { ExportKind } from '../lib/export/useExport';
-import { EXPORT_NOTES, useSheetExport } from '../lib/export/useSheetExport';
+import { useSheetExport } from '../lib/export/useSheetExport';
 import type { Exporter } from '../lib/export/useSheetExport';
 import type { RestoreSummary } from '../lib/restore/merge';
 import { useRestore } from '../lib/restore/useRestore';
+import { useText } from '../lib/text';
 import { useWipe } from '../lib/wipe/useWipe';
 import { DeleteRow } from './DeleteRow';
-import { RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
+import { RestoreRow, StatusNotes, exportNote, restoreNote } from './RestoreRow';
 import { RestoreSheet } from './RestoreSheet';
 import { Group } from './ui/Group';
 import { Icon } from './ui/Icon';
@@ -15,31 +16,23 @@ import { Row } from './ui/Row';
 
 type Restore = ReturnType<typeof useRestore>;
 
-type ExportOption = { kind: ExportKind; title: string; format?: string };
-
-const SETTINGS_EXPORTS: readonly ExportOption[] = [
-  { kind: 'json', title: 'Export everything', format: 'JSON' },
-  { kind: 'csv', title: 'Export runs', format: 'CSV' },
-];
-
-const RESTORE_BUSY: Partial<Record<Restore['phase'], string>> = {
-  reading: 'Reading…',
-  restoring: 'Restoring…',
-};
+const EXPORTS: readonly ExportKind[] = ['json', 'csv'];
 
 function ExportRow({
-  option: { kind, title, format },
+  kind,
   exporter,
   disabled,
 }: {
-  option: ExportOption;
+  kind: ExportKind;
   exporter: Exporter;
   disabled: boolean;
 }): ReactNode {
+  const words = useText().data.exports;
+  const { title, format } = words[kind];
   return (
     <Row
       title={title}
-      value={exporter.busy === kind ? 'Preparing…' : format}
+      value={exporter.busy === kind ? words.preparing : format}
       end={
         !disabled && (
           <span className="row-share">
@@ -83,25 +76,28 @@ export function ExportRows({
   version: string;
   serverAddress?: string | undefined;
 }): ReactNode {
+  const text = useText();
+  const { exports, restore: words } = text.data;
   const exporter = useExport(version);
   const restore = useRestore();
   const wipe = useWipe();
   const exporting = exporter.busy !== undefined;
-  const restoring = restore.phase !== 'idle';
+  const { phase } = restore;
+  const restoring = phase !== 'idle';
   const disabled = exporting || restoring || wipe.phase === 'deleting';
   // A sheet shows the note of its own export
   const sheetOpen = restore.summary !== undefined || wipe.phase !== 'closed';
   return (
     <div>
-      <Group note="The files include your heart rate and training history. They go only where you save them.">
-        {SETTINGS_EXPORTS.map((option) => (
-          <ExportRow key={option.kind} option={option} exporter={exporter} disabled={disabled} />
+      <Group note={exports.note}>
+        {EXPORTS.map((kind) => (
+          <ExportRow key={kind} kind={kind} exporter={exporter} disabled={disabled} />
         ))}
         <RestoreRow
           pick={(file) => void restore.pick(file)}
           disabled={disabled}
           open={restore.summary !== undefined}
-          busy={RESTORE_BUSY[restore.phase]}
+          busy={phase === 'reading' || phase === 'restoring' ? words[phase] : undefined}
           connected={serverAddress !== undefined}
         />
         <DeleteRow
@@ -113,8 +109,8 @@ export function ExportRows({
       </Group>
       <StatusNotes
         notes={[
-          restoreNote(restore.problem),
-          !sheetOpen && exporter.note ? EXPORT_NOTES[exporter.note] : undefined,
+          restoreNote(restore.problem, text),
+          exportNote(sheetOpen ? undefined : exporter.note, text),
         ]}
       />
       {restore.summary && (

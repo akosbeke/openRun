@@ -9,13 +9,12 @@ import type {
 import { nextRunAfter, sessionsOn } from '../lib/dates';
 import { dayTitle, mainSession, restLine, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { unbroken } from '../lib/format';
 import { toHash } from '../lib/route';
-import { activityNote, dayEffort, sessionRowText } from '../lib/session';
+import { dayEffort } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph, ActivityRow } from './ActivityRow';
-import { HeroBody, nameAndSize, useSessionHero } from './SessionHero';
+import { HeroBody, useSessionHero } from './SessionHero';
 import { EffortPanel, fillProps } from './ui/EffortPanel';
 import { Icon } from './ui/Icon';
 import { Panel } from './ui/Panel';
@@ -50,8 +49,10 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
   return (
     <a {...fillProps('next-run', dayEffort(next, ctx.plan.profile))} href={workoutHref(next, date)}>
       <span className="next-run-text">
-        <span className="next-run-day">{dayTitle(next.date, ctx.today)}</span>{' '}
-        <span className="next-run-name">{unbroken(nameAndSize(next, unit, ', ', text))}</span>
+        <span className="next-run-day">{dayTitle(next.date, ctx.today, text)}</span>{' '}
+        <span className="next-run-name">
+          {text.plan.session.nameAndSize(next, unit, { unbroken: true })}
+        </span>
       </span>
       <Icon name="chevron" />
     </a>
@@ -62,10 +63,9 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
 function PlannedRow({ ctx, session }: { ctx: DayContext; session: ActivitySession }) {
   const unit = useUnit();
   const text = useText();
-  const { name, size } = sessionRowText(session, unit, text);
   const state = sessionState(session, ctx);
   const done = state === 'done';
-  const note = activityNote(session, state);
+  const note = text.plan.session.activityNote(state, session.effort);
   return (
     <li>
       <a
@@ -76,11 +76,11 @@ function PlannedRow({ ctx, session }: { ctx: DayContext; session: ActivitySessio
           <ActivityGlyph type={session.type} />
         </span>
         <span className="past-run-main">
-          <span className="past-run-name">{name}</span>{' '}
+          <span className="past-run-name">{text.sessionName(session, unit)}</span>{' '}
           {note !== undefined && <span className="past-run-date">{note}</span>}
         </span>{' '}
         <span className="past-run-stats">
-          <span className="past-run-distance">{size}</span>
+          <span className="past-run-distance">{text.plan.session.size(session, unit)}</span>
         </span>
         <span className={done ? 'plan-day-mark plan-day-done' : 'plan-day-mark'}>
           <Icon name={done ? 'check' : 'chevron'} size={18} />
@@ -99,9 +99,10 @@ function Activities({
   planned: readonly ActivitySession[];
   logged: readonly ActivityRecord[];
 }) {
+  const { activities } = useText().plan.today;
   if (planned.length === 0 && logged.length === 0) return null;
   return (
-    <Panel label="Activities">
+    <Panel label={activities}>
       <ul className="past-run-list">
         {planned.map((s) => (
           <PlannedRow key={s.id} ctx={ctx} session={s} />
@@ -127,6 +128,7 @@ export function DayPanel({
   run?: RunSummary | undefined;
   add?: ReactNode;
 }) {
+  const text = useText();
   const sessions = sessionsOn(ctx.plan, date);
   const main = mainSession(sessions);
   const own = (
@@ -143,7 +145,7 @@ export function DayPanel({
       {main ? (
         <SessionPanel ctx={ctx} date={date} session={main} run={run} />
       ) : (
-        <EffortPanel icon="rest" title="Rest" sub={restLine(date, ctx)} />
+        <EffortPanel icon="rest" title={text.plan.rest.title} sub={restLine(date, ctx, text)} />
       )}
       {own}
       {add}

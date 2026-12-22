@@ -9,6 +9,7 @@ import type { ConnectFlow } from '../lib/sync/appSync';
 import type { SyncState } from '../lib/sync/types';
 import { WELCOME_KEY } from '../lib/welcome';
 import { Welcome } from './Welcome';
+import { planNamed } from '../test/plans';
 
 // A restore that worked holds the storage until the restart, as the real one does
 let hold: StorageHold | undefined;
@@ -146,10 +147,10 @@ describe('Welcome, how openRun works', () => {
     click('Not now');
     sheet().getByRole('heading', { name: 'Continue without access?' });
     expect(sheet().getByText('Without the Watch,').closest('p')?.textContent).toBe(
-      'Without the Watch, your workouts don’t reach your Apple Watch.',
+      "Without the Watch, your workouts don't reach your Apple Watch.",
     );
     expect(sheet().getByText('Without Health,').closest('p')?.textContent).toBe(
-      'Without Health, finished runs don’t come back, so your plan can’t adjust itself. You log runs by hand.',
+      "Without Health, finished runs don't come back, so your plan can't adjust itself. You log runs by hand.",
     );
     sheet().getByText('You can still create a plan, and allow both later in Settings.');
     expect(onNotNow).not.toHaveBeenCalled();
@@ -269,7 +270,7 @@ describe('Welcome, where your training lives', () => {
 
   it('runs on both sides: asks which to keep, and the kept side ends the welcome', async () => {
     const { flow, server, onDone } = show();
-    const summary = { plan: '10K plan', runs: 2, training: true };
+    const summary = { plan: planNamed('10K plan'), runs: 2, training: true };
     flow.connect.mockResolvedValue({ kind: 'choose', phone: summary, server: summary });
     flow.finishChoice.mockResolvedValue({ kind: 'connected', state: connectedState });
     await connectWith(flow);

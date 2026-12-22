@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { IsoDate } from '@openrun/engine';
 import {
@@ -10,12 +11,12 @@ import {
 } from '@openrun/training';
 import type { Operation, PlanChangeBody, TrainingDocument } from '@openrun/training';
 import { vi } from 'vitest';
-import { formatDate } from '../lib/format';
-import { planName } from '../lib/session';
 import type { Sync } from '../lib/sync/controller';
 import type { QueueEntry } from '../lib/sync/types';
 import { fixturePlans } from '../test/plans';
 import { RecheckCard, RecheckPreview, heldOn } from './RecheckCard';
+
+const text = textFor('en');
 
 vi.mock('../lib/haptics', () => ({ tapHaptic: vi.fn() }));
 
@@ -71,12 +72,20 @@ const button = (name: string) => screen.queryByRole('button', { name });
 
 describe('RecheckCard', () => {
   it.each([
-    [2, '“Move it” works out differently now. 2 changes wait behind it.'],
-    [1, '“Move it” works out differently now. 1 change waits behind it.'],
-    [0, '“Move it” works out differently now.'],
+    [
+      2,
+      'Your plan has changed since “Logged session”, so this change has another result now. 2 changes wait behind it.',
+    ],
+    [
+      1,
+      'Your plan has changed since “Logged session”, so this change has another result now. 1 change waits behind it.',
+    ],
+    [0, 'Your plan has changed since “Logged session”, so this change has another result now.'],
   ])('names the change and the %i waiting behind it', (behind, text) => {
     const onOpen = vi.fn();
-    render(<RecheckCard label="Move it" behind={behind} onOpen={onOpen} />);
+    render(
+      <RecheckCard change={{ op: 'logSession' }} behind={behind} today={today} onOpen={onOpen} />,
+    );
     const card = screen.getByRole('region', { name: 'Check a change again' });
     expect(within(card).getByText(text)).toBeTruthy();
     fireEvent.click(within(card).getByRole('button', { name: 'Check a change again' }));
@@ -91,7 +100,7 @@ describe('RecheckPreview', () => {
     const rows = screen.getAllByRole('listitem');
     expect(rows.map((row) => row.querySelector('.preview-date')?.textContent)).toEqual(
       expected.diff.days.map(
-        (d) => `${formatDate(d.date, 'weekday')} ${formatDate(d.date, 'day')}`,
+        (d) => `${text.format.date(d.date, 'weekday')} ${text.format.date(d.date, 'day')}`,
       ),
     );
     // On the phone's plan Saturday's easy run would come to Thursday; on the server's it is gone
@@ -142,24 +151,35 @@ describe('RecheckPreview', () => {
     expect(drop.onClose).toHaveBeenCalledOnce();
   });
 
-  it('turns Apply and Drop it off while the call runs, and stays open with the error after a failure', async () => {
-    const sync = fakeSync();
-    let fail: (e: Error) => void = () => undefined;
-    sync.applyRecheck.mockReturnValue(new Promise<void>((_, reject) => (fail = reject)));
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { onClose } = showPreview(sync);
+  it.each([
+    [
+      'Apply',
+      'applyRecheck',
+      "Couldn't apply the change. Try again.",
+      'Could not apply the change again',
+    ],
+    ['Drop it', 'dropRecheck', "Couldn't drop the change. Try again.", 'Could not drop the change'],
+  ] as const)(
+    '%s turns both buttons off while the call runs, and stays open with the error after a failure',
+    async (name, call, shown, logged) => {
+      const sync = fakeSync();
+      let fail: (e: Error) => void = () => undefined;
+      sync[call].mockReturnValue(new Promise<void>((_, reject) => (fail = reject)));
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const { onClose } = showPreview(sync);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
-    expect((button('Apply') as HTMLButtonElement).disabled).toBe(true);
-    expect((button('Drop it') as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect((button('Apply') as HTMLButtonElement).disabled).toBe(true);
+      expect((button('Drop it') as HTMLButtonElement).disabled).toBe(true);
 
-    await act(async () => fail(new Error('disk full')));
-    expect(screen.getByRole('alert').textContent).toBe("Couldn't apply the change. Try again.");
-    expect((button('Apply') as HTMLButtonElement).disabled).toBe(false);
-    expect(onClose).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledWith('Could not apply the change again', 'Error');
-    error.mockRestore();
-  });
+      await act(async () => fail(new Error('disk full')));
+      expect(screen.getByRole('alert').textContent).toBe(shown);
+      expect((button(name) as HTMLButtonElement).disabled).toBe(false);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledWith(logged, 'Error');
+      error.mockRestore();
+    },
+  );
 
   it.each(['apply', 'drop'] as const)(
     'closes after a failed %s once the choice was recorded, leaving the error to Settings',
@@ -201,7 +221,7 @@ describe('RecheckPreview', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        `This starts ${planName(fixturePlans.benchmark.request, 'km')} in place of the plan on your server.`,
+        'This starts a new plan for a 10 km race in place of the plan on your server.',
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));

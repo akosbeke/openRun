@@ -1,39 +1,34 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import type { DistanceUnit } from '@openrun/engine';
+import { DistanceInput } from '../../components/DistanceInput';
+import { parseDecimal } from '../../lib/decimalInput';
+import { useText } from '../../lib/text';
 import { fromKm, toKm, useUnit } from '../../lib/unit';
 
 type Props = {
   label: Record<DistanceUnit, string>;
   km: number | undefined;
-  step: string;
   onChange: (km: number | undefined) => void;
 };
 
-// Km to the metre, so a stored custom race distance shows in full
-const shown = (km: number, unit: DistanceUnit) =>
-  unit === 'km' ? Math.round(km * 1000) / 1000 : fromKm(km, unit);
-
-const UnitField: FC<Props & { unit: DistanceUnit }> = ({ label, km, step, onChange, unit }) => {
-  const [text, setText] = useState(km === undefined ? '' : String(shown(km, unit)));
+const UnitField: FC<Props & { unit: DistanceUnit }> = ({ label, km, onChange, unit }) => {
+  const { format } = useText();
+  // Km to the metre, so a stored custom race distance shows in full
+  const [text, setText] = useState(() => {
+    if (km === undefined) return '';
+    return unit === 'km' ? format.trimmed(km, 3) : format.trimmed(fromKm(km, unit), 2);
+  });
   return (
-    <label className="setup-field">
-      <span className="setup-label">{label[unit]}</span>
-      <input
-        className="setup-input setup-input-num"
-        type="number"
-        inputMode="decimal"
-        min="0"
-        step={step}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          const value = Number(e.target.value);
-          const valid = e.target.value.trim() !== '' && Number.isFinite(value) && value >= 0;
-          onChange(valid ? toKm(value, unit) : undefined);
-        }}
-      />
-    </label>
+    <DistanceInput
+      label={label[unit]}
+      value={text}
+      onChange={(typed) => {
+        setText(typed);
+        const value = parseDecimal(typed);
+        onChange(value === undefined ? undefined : toKm(value, unit));
+      }}
+    />
   );
 };
 

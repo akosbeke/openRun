@@ -1,3 +1,5 @@
+import { textFor } from '@openrun/text';
+import type { Measure } from '@openrun/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, vi } from 'vitest';
@@ -410,7 +412,8 @@ describe('Panel', () => {
 });
 
 describe('Figures', () => {
-  const figure = (label: string, value: string) => {
+  const { format } = textFor('en');
+  const figure = (label: string, value: Measure) => {
     const { container } = render(<Figures figures={[{ label, value }]} />);
     const texts = (selector: string) =>
       [...container.querySelectorAll(selector)].map((el) => el.textContent);
@@ -423,7 +426,7 @@ describe('Figures', () => {
   };
 
   it('sets the numbers apart from the units, and the qualifier beside the label', () => {
-    expect(figure('Time', 'about 1 h 05 min')).toEqual({
+    expect(figure('Time', format.aboutParts(3900))).toEqual({
       label: ['Time about'],
       value: ['1 h 05 min'],
       nums: ['1', '05'],
@@ -431,13 +434,26 @@ describe('Figures', () => {
     });
   });
 
+  it('keeps the words after a number in the value', () => {
+    const { label, value } = figure('Verseny', [
+      { text: '12', num: true },
+      { text: 'hét múlva', num: false },
+    ]);
+    expect([label, value]).toEqual([['Verseny'], ['12 hét múlva']]);
+  });
+
   it('keeps every word of a longer qualifier', () => {
-    const { label, value } = figure('Pace', 'no faster than 5:27 /km');
+    const { label, value } = figure('Pace', format.paceCeilingParts(327, 'km'));
     expect([label, value]).toEqual([['Pace no faster than'], ['5:27 /km']]);
   });
 
   it('has only its label when the value starts with a number', () => {
-    const { label, value } = figure('Distance', '10 km');
+    const { label, value } = figure('Distance', format.distanceParts(10_000, 'km'));
     expect([label, value]).toEqual([['Distance'], ['10 km']]);
+  });
+
+  it('shows a value without a number as it is', () => {
+    const { label, value } = figure('Race', [{ text: 'Today', num: false }]);
+    expect([label, value]).toEqual([['Race'], ['Today']]);
   });
 });

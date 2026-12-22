@@ -6,10 +6,11 @@ import { readStorage } from '../lib/storage';
 import type { SyncState } from '../lib/sync/types';
 import { ServerGroup } from './ServerGroup';
 import type { ServerSync } from './ServerGroup';
+import { planNamed } from '../test/plans';
 
 const connection = { address: 'https://run.example.com', account: 'Ana', generation: 'gen-1' };
-const phone = { plan: '10K plan', runs: 12, training: true };
-const server = { plan: 'Half marathon', runs: 3, training: true };
+const phone = { plan: planNamed('10K plan'), runs: 12, training: true };
+const server = { plan: planNamed('Half marathon'), runs: 3, training: true };
 const connectedState = { connection } as SyncState;
 
 function show(status: SyncStatus | undefined, waiting = 0) {
@@ -95,6 +96,21 @@ describe('ServerGroup, not connected', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(flow.abandonChoice).toHaveBeenCalledOnce();
     expect(props.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('both have training: a failed Cancel says so', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { flow } = show(undefined);
+    flow.connect.mockResolvedValue({ kind: 'choose', phone, server });
+    flow.abandonChoice.mockRejectedValueOnce(new Error('keychain'));
+    fireEvent.click(group().getByRole('button', { name: /Connect a server/ }));
+    fireEvent.change(sheet().getByLabelText('Server address'), {
+      target: { value: 'https://run.example.com' },
+    });
+    fireEvent.click(sheet().getByRole('button', { name: 'Continue' }));
+    await screen.findByRole('heading', { name: 'Which training to keep?' });
+    fireEvent.click(sheet().getByRole('button', { name: 'Cancel' }));
+    await sheet().findByText("Couldn't cancel. Try again.");
   });
 
   it('both have training: the picked side finishes the connect', async () => {

@@ -6,7 +6,7 @@ import type {
   ScheduledWorkout,
   WatchSchedulerPlugin,
 } from '@openrun/capacitor-watch';
-import type { Text } from '@openrun/text';
+import type { Text, WatchErrorCode } from '@openrun/text';
 import { IMPORT_KEEP_DAYS } from '@openrun/training';
 import type { PlanStorage } from '../planStore';
 import { addDays, findSession } from '../dates';
@@ -17,7 +17,6 @@ export const SENT_KEY = 'openrun.watch.sent';
 // Set while the watch still has to be emptied after turning off or a delete
 export const CLEAR_KEY = 'openrun.watch.clearPending';
 
-export type WatchErrorCode = 'unsupported' | 'notAuthorized' | 'invalidWorkout' | 'failed';
 export type SyncResult =
   { at: string; sessionIds: string[] } | { at: string; error: WatchErrorCode };
 export type WatchState =

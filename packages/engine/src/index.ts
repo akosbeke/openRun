@@ -12,8 +12,9 @@ export {
 } from './chain.js';
 export { CHANGE_NOTE_KINDS, checkChangeNote } from './changenote.js';
 export type { ChangeNote } from './changenote.js';
-export { daysBetween, isInstant, weekdayOf, windowEnd } from './dates.js';
+export { WEEKDAYS, daysBetween, isInstant, weekdayOf, windowEnd } from './dates.js';
 export { RUN_NAME_IDS, runNameId } from './library.js';
+export { STANDARD_DISTANCES } from './phases.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { fitnessBasis } from './profile.js';
@@ -130,7 +131,7 @@ export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
 export type { ExerciseId } from './strengthLibrary.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { stepDurationS } from './steps.js';
-export { GOAL_PACE_PROBLEM, validateRequest } from './validate.js';
+export { validateRequest } from './validate.js';
 export {
   ACTIVITY_METS,
   ALTITUDE_MAX_DAYS,
@@ -158,6 +159,7 @@ export {
   RECORD_DISTANCES_M,
   REST_HR_RANGE,
   STRENGTH_MINUTES,
+  TRIP_MAX_DAYS,
   WATCH_DAYS,
   ZONE_LIMIT_RANGE,
 } from './tables.js';

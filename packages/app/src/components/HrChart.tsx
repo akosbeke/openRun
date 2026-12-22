@@ -1,4 +1,5 @@
 import type { TrackPoint } from '@openrun/engine';
+import { useText } from '../lib/text';
 import { Figures } from './ui/Figures';
 
 const W = 350;
@@ -17,6 +18,8 @@ export function HrChart({
   avg: number;
   max: number;
 }) {
+  const { format, progress } = useText();
+  const { heartRate } = progress.run;
   const points = track.flatMap((p) =>
     p.hr === undefined ? [] : [{ x: over === 'distance' ? p.d : p.t, hr: p.hr }],
   );
@@ -31,8 +34,8 @@ export function HrChart({
       <Figures
         columns={2}
         figures={[
-          { label: 'Avg', value: `${avg} bpm` },
-          { label: 'Max', value: `${max} bpm` },
+          { label: heartRate.average, value: format.heartRateParts(avg) },
+          { label: heartRate.max, value: format.heartRateParts(max) },
         ]}
       />
       <svg
@@ -40,7 +43,7 @@ export function HrChart({
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`Heart rate over ${over}, average ${avg} bpm, max ${max} bpm`}
+        aria-label={heartRate.chart(over, avg, max)}
       >
         <line className="hr-chart-avg" x1={0} x2={W} y1={yOf(avg)} y2={yOf(avg)} />
         <polyline className="hr-chart-line" points={line} />

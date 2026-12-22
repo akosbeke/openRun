@@ -9,7 +9,6 @@ import exampleJson from '../export/example-export.json';
 import type { SendAnswer } from './client';
 import {
   applyLog,
-  changeLabel,
   changeOf,
   enqueue,
   nextToSend,
@@ -313,7 +312,7 @@ describe('queue rules', () => {
 
   it('a plan change is worded from its note, any other by a plain label', () => {
     const label = (op: Operation) =>
-      changeLabel(changeOf(op), textFor('en'), { unit: 'km', today });
+      textFor('en').data.changeName(changeOf(op), { unit: 'km', today });
     expect(label(goalTime('e1', 3000))).toBe('Goal time: 50:00');
     expect(label(runs)).toBe('Logged run');
     expect(label(make({ op: 'advance', args: {} }))).toBe('Next plan started');

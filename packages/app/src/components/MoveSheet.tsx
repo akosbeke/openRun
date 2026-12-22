@@ -3,7 +3,6 @@ import type { FC } from 'react';
 import { logFor } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
 import { addDays, weekEnd } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
@@ -77,17 +76,20 @@ export const MoveSheet: FC<{
   };
 
   return (
-    <SheetForm title="Move to another day" onClose={onClose} error={error} actions={null}>
+    <SheetForm
+      title={text.adjust.sessionOption.move.title}
+      onClose={onClose}
+      error={error}
+      actions={null}
+    >
       <ul className="rows">
         {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => {
-          const names = week.sessions
-            .filter((s) => s.date === date)
-            .map((s) => text.sessionName(s, unit));
+          const sessions = week.sessions.filter((s) => s.date === date);
           return (
             <li key={date}>
               <Row
-                title={`${formatDate(date, 'dayName')} ${formatDate(date, 'short')}`}
-                sub={names.length > 0 ? names.join(', ') : 'Rest'}
+                title={text.format.date(date, 'dayNameShort')}
+                sub={text.adjust.move.day(sessions, unit)}
                 disabled={!days.includes(date)}
                 onClick={() => move(date)}
               />

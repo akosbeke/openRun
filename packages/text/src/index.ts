@@ -1,3 +1,27 @@
-export { english, textFor } from './text.js';
+export { textFor } from './text.js';
 export type { Text } from './text.js';
+export type {
+  Amount,
+  ConnectProblem,
+  ExportNote,
+  FitnessSource,
+  LostData,
+  NamedDistance,
+  NearDay,
+  Place,
+  RefusalReason,
+  RestoreProblem,
+  ResultForm,
+  SessionState,
+  SetupStep,
+  StartChoice,
+  StepGroup,
+  SyncedChange,
+  TrainingPlace,
+  WatchErrorCode,
+  WatchRefusal,
+  WatchRunStatus,
+} from './codes.js';
 export type { ChangeContext } from './en/changes.js';
+export type { Format, Measure, Measures } from './format.js';
+export type { Rich } from './rich.js';

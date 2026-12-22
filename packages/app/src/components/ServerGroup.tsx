@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ago } from '../lib/dates';
-import { EXPORT_NOTES } from '../lib/export/useSheetExport';
+import type { Text } from '@openrun/text';
+import { minutesSince } from '../lib/dates';
 import type { ConnectFlow } from '../lib/sync/appSync';
 import type { ConnectResult } from '../lib/sync/connect';
 import type { Sync, SyncStatus } from '../lib/sync/controller';
 import type { Summary, SyncState } from '../lib/sync/types';
 import { readStorage } from '../lib/storage';
-import { ConnectSheet, FAILED } from './ConnectSheet';
+import { ConnectSheet } from './ConnectSheet';
 import type { Connected } from './ConnectSheet';
 import { DisconnectSheet } from './DisconnectSheet';
 import { KeepWhichSheet } from './KeepWhichSheet';
-import { StatusNotes, restoreNote } from './RestoreRow';
+import { StatusNotes, exportNote, restoreNote } from './RestoreRow';
 import { Button } from './ui/Button';
 import { Group } from './ui/Group';
 import { Row } from './ui/Row';
+import { useText } from '../lib/text';
 
 export type ServerSync = {
   sync: Pick<Sync, 'connection' | 'syncNow' | 'waiting' | 'retire'> | undefined;
@@ -39,95 +40,45 @@ type Open =
   | { kind: 'choose'; phone: Summary; server: Summary; connected: boolean }
   | { kind: 'disconnect' };
 
-const changes = (n: number) => (n === 0 ? 'No changes' : `${n} ${n === 1 ? 'change' : 'changes'}`);
-
-export function statusRow(status: SyncStatus, now: Date): StatusRow {
+export function statusRow(status: SyncStatus, now: Date, { data }: Text): StatusRow {
+  const words = data.server.status;
   switch (status.kind) {
     case 'upToDate':
       return {
-        title: 'Up to date',
-        ...(status.at !== undefined && { sub: `Synced ${ago(status.at, now)}` }),
+        title: words.upToDate,
+        ...(status.at !== undefined && { sub: words.synced(minutesSince(status.at, now)) }),
         tone: 'good',
         action: 'syncNow',
       };
-    case 'waiting':
+    case 'waiting': {
+      const title = words.waiting(status.count);
       return status.offline
-        ? {
-            title: `${changes(status.count)} waiting`,
-            sub:
-              status.count === 0
-                ? "Can't reach the server."
-                : "Can't reach the server. Your changes are safe on this phone.",
-            tone: 'warn',
-            action: 'tryAgain',
-          }
-        : { title: `${changes(status.count)} waiting`, tone: 'warn', action: 'syncNow' };
+        ? { title, sub: words.offline(status.count), tone: 'warn', action: 'tryAgain' }
+        : { title, tone: 'warn', action: 'syncNow' };
+    }
     case 'recheck':
-      return {
-        title: `${changes(status.behind + 1)} waiting`,
-        sub: 'Check a change again on Today.',
-        tone: 'warn',
-      };
+      return { title: words.waiting(status.behind + 1), sub: words.checkAgain, tone: 'warn' };
     case 'updateServer':
-      return {
-        title: 'Update your openRun server',
-        sub:
-          status.count === 0
-            ? 'Syncing starts again once your server runs a newer openRun.'
-            : `${changes(status.count)} ${status.count === 1 ? 'waits' : 'wait'} until your server runs a newer openRun.`,
-        tone: 'warn',
-        action: 'tryAgain',
-      };
+      return { ...words.updateServer(status.count), tone: 'warn', action: 'tryAgain' };
     case 'updateApp':
-      return {
-        title: 'Update openRun',
-        sub: 'Your server needs a newer app. Changes wait on this phone.',
-        tone: 'warn',
-      };
     case 'tooLarge':
-      return { title: "Can't sync a change", sub: "It's too large for your server.", tone: 'warn' };
+      return { ...words[status.kind], tone: 'warn' };
     case 'broken':
-      return {
-        title: "Can't sync",
-        sub: 'Something went wrong sending a change. It stays on this phone.',
-        tone: 'warn',
-        action: 'tryAgain',
-      };
     case 'stopped':
-      return {
-        title: "Can't sync",
-        sub: 'Something went wrong syncing. Your changes stay on this phone.',
-        tone: 'warn',
-        action: 'tryAgain',
-      };
+      return { ...words[status.kind], tone: 'warn', action: 'tryAgain' };
     case 'disconnected':
-      return {
-        title: 'Disconnected',
-        sub: "This phone's key was removed on the server. Your training stays here.",
-        tone: 'off',
-        action: 'connect',
-      };
+      return { ...words.disconnected, tone: 'off', action: 'connect' };
     case 'choose':
-      return {
-        title: 'Which training to keep?',
-        sub: "Your server's training was replaced on another device.",
-        tone: 'warn',
-        action: 'choose',
-      };
+      return { ...words.choose, tone: 'warn', action: 'choose' };
   }
 }
-
-const ACTION_LABELS = {
-  syncNow: 'Sync now',
-  tryAgain: 'Try again',
-  connect: 'Connect',
-  choose: 'Choose',
-} as const;
 
 const hostOf = (address: string) => new URL(address).host;
 
 // iPhone only. An unreadable sync state leaves sync off, so it shows as not connected
 export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
+  const text = useText();
+  const words = text.data.server;
   const { sync, status } = server;
   const [open, setOpen] = useState<Open>();
   const [gaps, setGaps] = useState(false);
@@ -187,7 +138,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
 
   const address = status?.kind === 'disconnected' ? status.address : sync?.connection()?.address;
   const account = sync?.connection()?.account;
-  const row = status && statusRow(status, new Date());
+  const row = status && statusRow(status, new Date(), text);
 
   const action = row?.action;
   const act = (action: NonNullable<StatusRow['action']>) => {
@@ -211,19 +162,19 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
   return (
     <div>
       {row === undefined || address === undefined ? (
-        <Group note="A server you run keeps your training, so your AI assistant and a browser can use it too.">
+        <Group note={words.connect.note}>
           <Row
-            title="Connect a server"
-            sub="Optional. Without one, everything stays on this phone."
+            title={words.connect.title}
+            sub={words.connect.optional}
             disabled={unreadable}
             onClick={() => setOpen({ kind: 'connect' })}
           />
         </Group>
       ) : (
-        <Group note="Syncs when openRun opens and after each change. Theme, text size and Watch settings stay on this phone.">
+        <Group note={words.note}>
           <Row
             title={hostOf(address)}
-            {...(account !== undefined && { sub: `Signed in as ${account}` })}
+            {...(account !== undefined && { sub: words.signedInAs(account) })}
           />
           <Row
             title={row.title}
@@ -237,16 +188,18 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
                     disabled={unreadable && (action === 'connect' || action === 'choose')}
                     onClick={() => act(action)}
                   >
-                    {ACTION_LABELS[action]}
+                    {words.action[action]}
                   </Button>
                 )}
               </>
             }
           />
-          <Row title="Disconnect" onClick={() => setOpen({ kind: 'disconnect' })} />
+          <Row title={words.disconnect.action} onClick={() => setOpen({ kind: 'disconnect' })} />
         </Group>
       )}
-      <StatusNotes notes={[restoreNote(undefined), gaps ? EXPORT_NOTES.gaps : undefined]} />
+      <StatusNotes
+        notes={[restoreNote(undefined, text), exportNote(gaps ? 'gaps' : undefined, text)]}
+      />
       {open?.kind === 'connect' && (
         <ConnectSheet
           {...(open.address !== undefined && { address: open.address })}
@@ -265,7 +218,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
             await (open.connected ? server.disconnect() : flow.abandonChoice());
             close();
           }}
-          cancelFailed={open.connected ? "Couldn't disconnect. Try again." : FAILED}
+          cancelFailed={open.connected ? words.disconnect.failed : words.connect.cancelFailed}
           {...(open.connected && { onClose: close })}
         />
       )}

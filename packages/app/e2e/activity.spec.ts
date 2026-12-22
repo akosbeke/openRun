@@ -193,7 +193,7 @@ test.describe('Activity', () => {
     await expect(panel.getByRole('listitem')).toHaveCount(3);
     await expect(panel.getByText('Your record')).toHaveCount(0);
     await expect(
-      panel.getByText("From your watch's distance, so these don't count as records."),
+      panel.getByText("The distance comes from your watch, so these don't count as records."),
     ).toBeVisible();
   });
 

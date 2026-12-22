@@ -93,7 +93,9 @@ describe('EaseSheet', () => {
     const { propose } = show();
     fireEvent.change(screen.getByLabelText('Starting'), { target: { value: '2027-03-01' } });
     press('Preview change');
-    expect(screen.getByRole('alert').textContent).toBe('The start date must fall within the plan.');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'The start date is outside your plan. Pick a date inside it.',
+    );
     expect(propose).not.toHaveBeenCalled();
   });
 

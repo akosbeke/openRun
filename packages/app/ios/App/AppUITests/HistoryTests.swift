@@ -18,7 +18,7 @@ final class HistoryTests: XCTestCase {
         backToActivity(app)
 
         openRecordsWithTenK(app)
-        XCTAssertTrue(web.staticTexts["No run this long yet"].exists, "The half marathon row should have no run yet")
+        XCTAssertTrue(web.staticTexts["No run this long yet."].exists, "The half marathon row should have no run yet")
         screenshot("history-old-run-record")
     }
 

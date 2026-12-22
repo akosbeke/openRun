@@ -11,10 +11,8 @@ import {
 import type {
   Block,
   DistanceUnit,
-  Effort,
   HrZone,
   Plan,
-  PhaseName,
   PlanRequest,
   ResolvedZones,
   RunSteps,
@@ -47,24 +45,6 @@ import {
 } from './text.js';
 
 const NO_PLAN = 'No plan in openRun yet.';
-
-const PHASE_NAMES: Record<PhaseName, string> = {
-  leadIn: 'Lead-in',
-  runWalk: 'Run/walk',
-  base: 'Base',
-  build: 'Build',
-  peak: 'Peak',
-  taper: 'Taper',
-  recovery: 'Recovery',
-};
-
-const EFFORT_NAMES: Record<Effort, string> = {
-  1: 'Recovery',
-  2: 'Easy',
-  3: 'Steady',
-  4: 'Threshold',
-  5: 'Hard',
-};
 
 const KIND_NAMES: Record<Exclude<PlanRequest['kind'], 'race'>, string> = {
   runWalk: 'Run/walk plan',
@@ -150,7 +130,7 @@ function overview(data: CoachData): ToolResult {
   const lines = [todayText(today), `Goal: ${goal.text}`];
   if (week) {
     lines.push(
-      `Now: ${PHASE_NAMES[week.phase]} phase, week ${week.index} of ${lastWeek(plan)}${week.isCutback ? ' (cutback week)' : ''}`,
+      `Now: ${text.phaseName[week.phase]} phase, week ${week.index} of ${lastWeek(plan)}${week.isCutback ? ' (cutback week)' : ''}`,
     );
   } else {
     const first = plan.weeks[0];
@@ -291,7 +271,7 @@ function weekDetail(data: CoachData, args: Record<string, unknown>): ToolResult 
     durationText(week.plannedDurationS),
   ].join(', ');
   const lines = [
-    `Week ${index} of ${lastWeek(plan)}: ${dateRangeText(week.startDate, weekEnd(week))}, ${PHASE_NAMES[week.phase]} phase${week.isCutback ? ', cutback week' : ''}`,
+    `Week ${index} of ${lastWeek(plan)}: ${dateRangeText(week.startDate, weekEnd(week))}, ${text.phaseName[week.phase]} phase${week.isCutback ? ', cutback week' : ''}`,
     `Planned: ${size}`,
     ...notes.map((n) => `Note: ${n}`),
     ...week.sessions.map(
@@ -337,8 +317,6 @@ function stepGoalText(step: Step, unit: DistanceUnit): string {
   }
 }
 
-const STEP_NAMES: Record<Step['kind'], string> = { run: 'Run', walk: 'Walk', recover: 'Recover' };
-
 // A step's target without the treadmill speed: pace range, pace ceiling, HR zone or effort
 export function targetText(
   { pace, paceCeiling, hrZone, effort }: Step['target'],
@@ -348,7 +326,7 @@ export function targetText(
   if (pace) return paceRangeText(pace, unit);
   if (paceCeiling !== undefined) return `up to ${paceText(paceCeiling, unit)}`;
   if (hrZone !== undefined) return zoneText(hrZone, zones);
-  return EFFORT_NAMES[effort];
+  return text.effortName[effort];
 }
 
 function stepData(step: Step, unit: DistanceUnit, zones: ResolvedZones | undefined) {
@@ -358,7 +336,7 @@ function stepData(step: Step, unit: DistanceUnit, zones: ResolvedZones | undefin
     : targetText(step.target, unit, zones);
   const goal = stepGoalText(step, unit);
   return {
-    text: `${STEP_NAMES[step.kind]} ${goal}, ${target}`,
+    text: `${text.stepName[step.kind]} ${goal}, ${target}`,
     data: {
       kind: step.kind,
       goal: step.goal,

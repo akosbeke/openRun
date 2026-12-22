@@ -12,10 +12,10 @@ import type {
 import { vi } from 'vitest';
 import { addDays, raceSession, sessionsOn } from '../lib/dates';
 import type { DayContext } from '../lib/dayState';
-import { formatRaceRange, formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
-import { mainPaceText, purposeText, sessionSize } from '../lib/session';
+import { mainPaceParts, purposeOf } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
+import { wordsOf } from '../test/measure';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { customRacePlan, fixturePlans, withActivity, withTuneUp } from '../test/plans';
 import { ActivityGlyph } from './ActivityRow';
@@ -76,7 +76,7 @@ const expectLinkTo = (id: string, date: IsoDate) => {
 };
 const plannedFigures = [
   'Time about 38 min',
-  `Pace ${mainPaceText(cruise, benchmark.profile, 'outdoor', 'km')}`,
+  `Pace ${wordsOf(mainPaceParts(cruise, benchmark.profile, 'outdoor', 'km', text))}`,
 ];
 
 describe('DayPanel on a run day', () => {
@@ -92,10 +92,10 @@ describe('DayPanel on a run day', () => {
   ])('shows a run %s in its effort with the planned figures', (_state, today) => {
     render(<DayPanel ctx={ctx(today)} date={RUN_DAY} />);
     expect(kicker()).toBe('Threshold');
-    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km')}`);
-    expect(
-      within(panel() as HTMLElement).getByText(purposeText(cruise, 'km', text) ?? ''),
-    ).toBeTruthy();
+    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`);
+    const purpose = purposeOf(cruise);
+    if (!purpose) throw new Error('expected a purpose');
+    expect(within(panel() as HTMLElement).getByText(text.reason(purpose, 'km'))).toBeTruthy();
     expect(screen.getByRole('img', { name: /^Effort shape/ })).toBeTruthy();
     expect(figures()).toEqual(plannedFigures);
     expect((panel() as HTMLElement).style.background).toBe('var(--fill-4)');
@@ -133,7 +133,7 @@ describe('DayPanel on a run day', () => {
     render(<DayPanel ctx={ctx(RUN_DAY, { plan: logged({ where: 'outdoors' }) })} date={RUN_DAY} />);
     expect(kicker()).toBe('Done');
     expect(icon()).toBe(iconOf('check'));
-    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km')}`);
+    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`);
     expect(figures()).toEqual(plannedFigures);
     expectLinkTo(cruise.id, RUN_DAY);
   });
@@ -142,7 +142,7 @@ describe('DayPanel on a run day', () => {
     render(<DayPanel ctx={ctx('2026-12-01', { pendingIds: [cruise.id] })} date={RUN_DAY} />);
     expect(kicker()).toBe('Recorded');
     expect(icon()).toBe(iconOf('chevron'));
-    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km')}`);
+    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`);
     expect(figures()).toEqual(plannedFigures);
     expectLinkTo(cruise.id, RUN_DAY);
   });
@@ -151,7 +151,7 @@ describe('DayPanel on a run day', () => {
     const plan = logged({ status: 'skipped', skipReason: 'tiredOrSore' });
     render(<DayPanel ctx={ctx(RUN_DAY, { plan })} date={RUN_DAY} />);
     expect(kicker()).toBe('Skipped');
-    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km')}`);
+    expect(title()).toBe(`${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`);
     expect(screen.getByText('Tired or sore')).toBeTruthy();
     expect(figures()).toEqual([]);
     expect(screen.queryByRole('img')).toBeNull();
@@ -237,8 +237,8 @@ describe('DayPanel on a race day', () => {
     expect(kicker()).toBe('Race day');
     expect(title()).toBe('Spring 10K\n10 km');
     expect(figureRows()).toEqual([
-      ['Goal 50:00', `Fitness today ${formatRaceTime(race.targetTimeS)}`],
-      [`Estimated finish ${formatRaceRange(race.forecast.fastS, race.forecast.slowS)}`],
+      ['Goal 50:00', `Fitness today ${text.format.raceTime(race.targetTimeS)}`],
+      [`Estimated finish ${text.format.raceRange(race.forecast.fastS, race.forecast.slowS)}`],
     ]);
     expect(screen.queryByRole('img')).toBeNull();
     expectLinkTo(race.id, race.date);
@@ -299,7 +299,7 @@ describe('DayPanel on a race day', () => {
     render(<DayPanel ctx={ctx('2026-11-28', { plan })} date="2026-11-28" />);
     expect(kicker()).toBe('Tune-up');
     expect(title()).toBe('Parkrun\n5 km');
-    expect(figures()).toEqual([`Predicted ${formatRaceTime(tuneUp.targetTimeS)}`]);
+    expect(figures()).toEqual([`Predicted ${text.format.raceTime(tuneUp.targetTimeS)}`]);
     expect(screen.queryByRole('img')).toBeNull();
     expectLinkTo(tuneUp.id, '2026-11-28');
   });

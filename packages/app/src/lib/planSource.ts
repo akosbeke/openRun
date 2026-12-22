@@ -6,7 +6,7 @@ import {
   withUnit,
 } from '@openrun/engine';
 import type { Distance, DistanceUnit, Plan, PlanRequest } from '@openrun/engine';
-import { formatDate, formatDistance } from './format';
+import type { Text } from '@openrun/text';
 
 const IDS = [
   'benchmark',
@@ -27,17 +27,16 @@ export type Generated = ({ ok: true } & Loaded) | { ok: false; message: string }
 
 const DISTANCE_LABELS = { '5k': '5K', '10k': '10K', half: 'Half', marathon: 'Marathon' } as const;
 
-function distanceLabel(d: Distance, unit: DistanceUnit): string {
-  return typeof d === 'string' ? DISTANCE_LABELS[d] : formatDistance(d.customM, unit);
+function distanceLabel(d: Distance, unit: DistanceUnit, text: Text): string {
+  return typeof d === 'string' ? DISTANCE_LABELS[d] : text.format.distance(d.customM, unit);
 }
 
-export function describeRequest(r: PlanRequest, unit: DistanceUnit): string {
+export function describeRequest(r: PlanRequest, unit: DistanceUnit, text: Text): string {
   const level = `level ${r.runner.level}`;
   switch (r.kind) {
     case 'race': {
       const { date, distance } = r.race;
-      const year = date.slice(0, 4);
-      return `Race · ${distanceLabel(distance, unit)} · ${formatDate(date, 'short')} ${year} · ${level}`;
+      return `Race · ${distanceLabel(distance, unit, text)} · ${text.format.date(date, 'shortYear')} · ${level}`;
     }
     case 'runWalk':
       return `Run/walk · ${level}`;
@@ -46,7 +45,7 @@ export function describeRequest(r: PlanRequest, unit: DistanceUnit): string {
       return `Base · ${length} · ${level}`;
     }
     case 'recovery':
-      return `Recovery · after ${distanceLabel(r.recoveringFrom.distance, unit).toLowerCase()} · ${level}`;
+      return `Recovery · after ${distanceLabel(r.recoveringFrom.distance, unit, text).toLowerCase()} · ${level}`;
   }
 }
 

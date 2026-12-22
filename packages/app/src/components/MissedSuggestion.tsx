@@ -1,8 +1,8 @@
 import type { FC } from 'react';
 import { missedSuggestion } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
-import { formatDate } from '../lib/format';
 import type { DismissArgs, Propose } from '../lib/planStore';
+import { useText } from '../lib/text';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
 
@@ -14,29 +14,27 @@ export const MissedSuggestion: FC<{
   onDismiss: (args: DismissArgs) => void;
   goTo: (date: IsoDate) => void;
 }> = ({ plan, today, pendingIds, propose, onDismiss, goTo }) => {
+  const { adjust, shared } = useText();
+  const words = adjust.suggestion.missed;
   const suggestion = missedSuggestion(plan, today, pendingIds);
   if (!suggestion) return null;
-  const { missed, since, fullWeek } = suggestion;
+  const { since } = suggestion;
   return (
     <Notice
-      label="Missed runs"
+      label={words.title}
       text={
         <>
-          <p>
-            {fullWeek
-              ? 'You’ve missed a week of runs.'
-              : `You’ve missed ${missed} runs since ${formatDate(since, 'weekday')} ${formatDate(since, 'short')}.`}
-          </p>
-          <p>Ease back in?</p>
+          <p>{words.summary(suggestion)}</p>
+          <p>{words.question}</p>
         </>
       }
     >
-      <Button onClick={() => propose({ op: 'easeBackIn', args: {} })}>Ease back in</Button>
+      <Button onClick={() => propose({ op: 'easeBackIn', args: {} })}>{words.ease}</Button>
       <Button kind="quiet" onClick={() => goTo(since)}>
-        I ran them
+        {words.ranThem}
       </Button>
       <Button kind="quiet" onClick={() => onDismiss({ kind: 'missed' })}>
-        Not now
+        {shared.notNow}
       </Button>
     </Notice>
   );

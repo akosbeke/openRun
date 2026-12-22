@@ -11,7 +11,6 @@ import {
   sessionState,
 } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { formatDate } from '../lib/format';
 import { focusOn } from '../lib/pageFocus';
 import { dayEffort } from '../lib/session';
 import { useText } from '../lib/text';
@@ -84,7 +83,7 @@ function WeekPage({
     <div
       className="week-page"
       inert={!shown}
-      {...(shown && { role: 'group', 'aria-label': 'Week' })}
+      {...(shown && { role: 'group', 'aria-label': text.plan.today.week })}
     >
       {week.map(({ day, sessions }) => (
         <button
@@ -101,7 +100,7 @@ function WeekPage({
           {sessions.map((s) => (
             <Bar key={s.id} session={s} longest={longest} ctx={ctx} />
           ))}
-          <span className="week-number">{formatDate(day, 'day')}</span>
+          <span className="week-number">{text.format.date(day, 'day')}</span>
         </button>
       ))}
     </div>
@@ -121,6 +120,7 @@ export function WeekStrip({
   date: IsoDate;
   onPick: (date: IsoDate) => void;
 }) {
+  const { today: words } = useText().plan;
   const monday = mondayOf(date);
   const scroller = useRef<HTMLDivElement>(null);
   const settling = useRef<number>(undefined);
@@ -185,7 +185,11 @@ export function WeekStrip({
 
   return (
     <div className="week">
-      <IconButton icon="back" label="Previous week" onClick={() => onPick(addDays(date, -7))} />
+      <IconButton
+        icon="back"
+        label={words.previousWeek}
+        onClick={() => onPick(addDays(date, -7))}
+      />
       <div
         ref={scroller}
         className="week-pages"
@@ -209,7 +213,7 @@ export function WeekStrip({
           );
         })}
       </div>
-      <IconButton icon="chevron" label="Next week" onClick={() => onPick(addDays(date, 7))} />
+      <IconButton icon="chevron" label={words.nextWeek} onClick={() => onPick(addDays(date, 7))} />
     </div>
   );
 }

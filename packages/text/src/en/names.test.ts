@@ -2,8 +2,10 @@ import { ACTIVITY_TYPES, generatePlan } from '@openrun/engine';
 import type { Session } from '@openrun/engine';
 import { benchmarkRequest } from '../../../engine/src/fixtures/requests.js';
 import { textFor } from '../text.js';
+import { distanceNames } from './names.js';
 
 const text = textFor('en');
+const { raceName, unbrokenSessionName } = distanceNames(text.format);
 
 const sessions = generatePlan(benchmarkRequest()).weeks.flatMap((w) => w.sessions);
 const sessionOf = (kind: Session['kind']): Session => {
@@ -19,19 +21,19 @@ describe('race names', () => {
     [21_097.5, 'Half marathon'],
     [42_195, 'Marathon'],
   ])('names a race of %d m the same in both units', (distanceM, name) => {
-    expect(text.raceName({ distanceM }, 'km')).toBe(name);
-    expect(text.raceName({ distanceM }, 'mi')).toBe(name);
+    expect(raceName({ distanceM }, 'km')).toBe(name);
+    expect(raceName({ distanceM }, 'mi')).toBe(name);
   });
 
   it('names a race of another length by its distance, with a decimal only when needed', () => {
-    expect(text.raceName({ distanceM: 15_000 }, 'km')).toBe('15 km race');
-    expect(text.raceName({ distanceM: 15_000 }, 'mi')).toBe('9.3 mi race');
-    expect(text.raceName({ distanceM: 21_082 }, 'km')).toBe('21.1 km race');
-    expect(text.raceName({ distanceM: 32_186.88 }, 'mi')).toBe('20 mi race');
+    expect(raceName({ distanceM: 15_000 }, 'km')).toBe('15 km race');
+    expect(raceName({ distanceM: 15_000 }, 'mi')).toBe('9.3 mi race');
+    expect(raceName({ distanceM: 21_082 }, 'km')).toBe('21.1 km race');
+    expect(raceName({ distanceM: 32_186.88 }, 'mi')).toBe('20 mi race');
   });
 
   it('keeps a typed name', () => {
-    expect(text.raceName({ distanceM: 15_000, name: 'City 15K' }, 'mi')).toBe('City 15K');
+    expect(raceName({ distanceM: 15_000, name: 'City 15K' }, 'mi')).toBe('City 15K');
   });
 });
 
@@ -93,5 +95,27 @@ describe('sourceName', () => {
   it("calls Apple's own apps Workout, and other apps by their name", () => {
     expect(text.sourceName({ bundleId: 'com.apple.health.8C1F0E2A' })).toBe('Workout');
     expect(text.sourceName({ bundleId: 'com.runna.app', app: 'Runna' })).toBe('Runna');
+  });
+});
+
+describe('unbroken session names', () => {
+  const run = sessionOf('run');
+  const race = sessionOf('race');
+  if (run.kind !== 'run' || race.kind !== 'race') throw new Error('expected a run and a race');
+  const kept = (words: string) => words.replaceAll('_', '\u00a0');
+
+  it('keeps the numbers of a run name with their units', () => {
+    expect(unbrokenSessionName({ ...run, nameId: 'reps-200' }, 'km')).toBe(kept('200_m reps'));
+    expect(unbrokenSessionName({ ...run, nameId: 'cruise-2k' }, 'km')).toBe(kept('Cruise 2_km'));
+    expect(unbrokenSessionName({ ...run, nameId: 'easy' }, 'km')).toBe('Easy run');
+  });
+
+  it.each([
+    ['Park 15 km race', 'Park 15_km race'],
+    ['Relay 4 × 5 km', 'Relay 4_×_5_km'],
+    ['Track 3 × 40 s', 'Track 3_×_40_s'],
+    ['Spring 10K 3 months', 'Spring 10K 3 months'],
+  ])('keeps the numbers of the typed name "%s" with their units', (name, unbroken) => {
+    expect(unbrokenSessionName({ ...race, name }, 'km')).toBe(kept(unbroken));
   });
 });

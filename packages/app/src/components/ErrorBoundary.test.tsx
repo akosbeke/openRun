@@ -3,6 +3,7 @@ import { afterEach, vi } from 'vitest';
 import { PLAN_KEY } from '../lib/planStore';
 import { FORMAT_KEY } from '../lib/storedFormat';
 import { DRAFT_KEY } from '../lib/setup/storage';
+import { DEFAULT_TEXT, TextContext, useText } from '../lib/text';
 import { ErrorBoundary } from './ErrorBoundary';
 
 function Broken(): never {
@@ -36,6 +37,50 @@ describe('ErrorBoundary', () => {
     expect(screen.getByRole('button', { name: 'Reset saved plan' }).className).toBe(
       'button button-primary',
     );
+  });
+
+  it.each([
+    ['the text of the app', { title: 'Valami elromlott' }, 'Valami elromlott'],
+    ['English when the app has no text', undefined, 'Something went wrong'],
+  ])('shows %s', (_, error, heading) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const text = error && {
+      ...DEFAULT_TEXT,
+      shell: { ...DEFAULT_TEXT.shell, error: { ...DEFAULT_TEXT.shell.error, ...error } },
+    };
+    render(
+      <TextContext.Provider value={text as typeof DEFAULT_TEXT}>
+        <ErrorBoundary>
+          <Broken />
+        </ErrorBoundary>
+      </TextContext.Provider>,
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(heading);
+    expect(screen.getByRole('button', { name: 'Reset saved plan' })).toBeTruthy();
+  });
+
+  it('shows its sentence when an entry of the text is what broke', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const Week = () => <p>{useText().plan.week.title(3)}</p>;
+    const title = (): never => {
+      throw new Error('no words for this');
+    };
+    const { plan } = DEFAULT_TEXT;
+    render(
+      <TextContext.Provider
+        value={{ ...DEFAULT_TEXT, plan: { ...plan, week: { ...plan.week, title } } }}
+      >
+        <ErrorBoundary>
+          <Week />
+        </ErrorBoundary>
+      </TextContext.Provider>,
+    );
+    expect(
+      screen.getByText(
+        "openRun can't show this page. Close it and open it again. If that doesn't help, resetting deletes the saved plan on this device.",
+      ),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain('no words for this');
   });
 
   it('removes the saved plan and the setup draft and reloads when reset', async () => {

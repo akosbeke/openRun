@@ -1,12 +1,10 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { GOAL_PACE_PROBLEM } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
-import { formatTime, parseTime } from '../lib/setup/time';
-import { useUnit } from '../lib/unit';
+import { parseTime } from '../lib/setup/time';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { Hint } from './ui/Hint';
@@ -16,10 +14,9 @@ export const GoalTimeSheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ plan, propose, onClose }) => {
-  const unit = useUnit();
+  const { adjust, format, shared } = useText();
   const current = plan.request.kind === 'race' ? plan.request.race.goalTimeS : undefined;
-  const [text, setText] = useState(current === undefined ? '' : formatTime(current));
-  const words = useText();
+  const [text, setText] = useState(current === undefined ? '' : format.raceTime(current));
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const hintId = useId();
@@ -31,13 +28,13 @@ export const GoalTimeSheet: FC<{
       propose({ op: 'setGoalTime', args: goal === undefined ? {} : { goalTimeS: goal } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, { 'no-goal-time': words.problem(GOAL_PACE_PROBLEM, unit) }));
+      setError(problemMessage(e));
     }
   };
 
   return (
     <SheetForm
-      title="Goal time"
+      title={adjust.option.goalTime.title}
       onClose={onClose}
       error={error}
       actions={
@@ -46,15 +43,15 @@ export const GoalTimeSheet: FC<{
             disabled={goalTimeS === undefined || goalTimeS === null}
             onClick={() => submit(goalTimeS ?? undefined)}
           >
-            Preview change
+            {shared.previewChange}
           </Button>
           {current !== undefined && (
             <Button kind="quiet" onClick={() => submit(undefined)}>
-              Clear goal
+              {adjust.goalTime.clear}
             </Button>
           )}
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }
@@ -62,7 +59,7 @@ export const GoalTimeSheet: FC<{
       <div className="setup-fields">
         <div className="setup-field">
           <label className="setup-field">
-            <span className="setup-label">Time</span>
+            <span className="setup-label">{adjust.goalTime.time}</span>
             <input
               className="setup-input setup-input-num"
               type="text"
@@ -76,9 +73,9 @@ export const GoalTimeSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            Your target for race day. Paces don't change.
+            {shared.goalTimeHint}
           </span>
-          <Hint>{goalTimeS === null && 'Write the time as 22:30 or 1:05:00.'}</Hint>
+          <Hint>{goalTimeS === null && shared.raceTimeHint}</Hint>
         </div>
       </div>
     </SheetForm>

@@ -1,4 +1,4 @@
-import { doneDays } from '@openrun/engine';
+import { daysBetween, doneDays } from '@openrun/engine';
 import type {
   IsoDate,
   Plan,
@@ -8,6 +8,7 @@ import type {
   TuneUpSession,
   Week,
 } from '@openrun/engine';
+import type { NearDay } from '@openrun/text';
 
 const DAY_MS = 86_400_000;
 
@@ -47,29 +48,18 @@ export function changeMondays(
     .filter((monday) => !done.some((date) => date >= monday));
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// Whole minutes since an ISO instant
+export const minutesSince = (at: string, now: Date): number =>
+  Math.floor((now.getTime() - Date.parse(at)) / 60_000);
 
-// How long ago an ISO instant was, in its largest whole unit; a time ahead of now is just now
-export function ago(at: string, now: Date): string {
-  const minutes = Math.floor((now.getTime() - Date.parse(at)) / 60_000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${plural(hours, 'hour')} ago`;
-  return `${plural(Math.floor(hours / 24), 'day')} ago`;
-}
+const NEAR_DAYS: Readonly<Record<number, NearDay>> = {
+  [-1]: 'yesterday',
+  0: 'today',
+  1: 'tomorrow',
+};
 
-export function raceCountdown(from: IsoDate, to: IsoDate): { label: string; value: string } {
-  const days = Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
-  if (days === 0) return { label: 'Race', value: 'Today' };
-  if (days < 0) return { label: 'Race was', value: `${plural(-days, 'day')} ago` };
-  const weeks = Math.floor(days / 7);
-  const rest = days % 7;
-  const value = [weeks > 0 && plural(weeks, 'week'), rest > 0 && plural(rest, 'day')]
-    .filter(Boolean)
-    .join(' ');
-  return { label: 'Race in', value };
-}
+export const nearDay = (date: IsoDate, today: IsoDate): NearDay | undefined =>
+  NEAR_DAYS[daysBetween(today, date)];
 
 export function localToday(now: Date): IsoDate {
   const pad = (n: number, w: number) => String(n).padStart(w, '0');

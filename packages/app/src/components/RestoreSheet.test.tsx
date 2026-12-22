@@ -142,10 +142,10 @@ describe('RestoreSheet', () => {
 
   it('says the activity list here is replaced, or can not be read when none come', () => {
     show(summary({ activitiesAdded: 3, activitiesUnreadableHere: true }));
-    expect(line('Activities')).toBe("the list here can't be read and is replaced · 3 added");
+    expect(line('Activities')).toBe("The list here can't be read and is replaced · 3 added");
     cleanup();
     show(summary({ activitiesUnreadableHere: true }));
-    expect(line('Activities')).toBe("the list here can't be read");
+    expect(line('Activities')).toBe("The list here can't be read");
   });
 
   it('names activities that cannot be read', () => {

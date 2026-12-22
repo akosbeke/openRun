@@ -1,7 +1,9 @@
 import type { ComponentProps } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { render, screen, within } from '@testing-library/react';
 import { countedRuns, personalRecords, summarize, vdotFromResult } from '@openrun/engine';
 import type { ActivityRecord, FitnessEntry, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
+import { vi } from 'vitest';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { Activity } from './Activity';
@@ -224,7 +226,7 @@ describe('Activity', () => {
   it.each([
     [{ kind: 'ask', onAsk: () => undefined }, 'See your past runs'],
     [{ kind: 'reading', read: 1, total: 2 }, 'Reading your runs from Apple Health'],
-    [{ kind: 'noneFound' }, /No runs found in Apple Health/],
+    [{ kind: 'noneFound' }, /No runs were found in Apple Health/],
     [{ kind: 'failed' }, /Some past runs couldn't be read/],
   ] as const)('shows the %o card above the runs', (history, text) => {
     show({ runs: [tempo], fitness, history });
@@ -303,7 +305,15 @@ describe('Activity', () => {
       ['Time', '146:20 h'],
     ]);
     expect(allTime.querySelector('.figures-3')).not.toBeNull();
-    expect(within(allTime).getByText('Since 3 Mar 2024, every run in Apple Health.')).toBeTruthy();
+    expect(within(allTime).getByText('This counts every run since 3 Mar 2024.')).toBeTruthy();
+  });
+
+  it('says on an iPhone that the runs come from Apple Health', () => {
+    vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios');
+    show({ runs: [runOn('2024-03-03')] });
+    expect(
+      screen.getByText('This counts every run in Apple Health since 3 Mar 2024.'),
+    ).toBeTruthy();
   });
 
   it('counts two copies of one run once', () => {

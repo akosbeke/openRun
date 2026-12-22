@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyDraft } from './draft';
+import { firstIncomplete } from './steps';
 import { DRAFT_KEY, clearDraft, loadDraft, saveDraft } from './storage';
 
 const storeOf = (value: string | null) => ({ getItem: () => value });
@@ -32,6 +33,13 @@ describe('loadDraft', () => {
   });
   it('reads a next-plan draft', () => {
     expect(loadDraft(storeOf('{ "v": 1, "mode": "next" }'))).toEqual(emptyDraft('next'));
+  });
+  it('reads a complete draft as it was stored before texts moved out of the app', () => {
+    const stored =
+      '{"v":1,"mode":"new","kind":"race","race":{"date":"2027-01-24","distance":{"customM":15000},"elevation":"hilly","name":"Park 15"},"you":{"level":4,"injuryHistory":false},"week":{"runsPerWeek":3,"availableDays":["mon","wed","sat"],"longRunDay":"sat"},"fitness":{"result":"none","weeklyVolumeKm":20,"longestRunKm":8},"startDate":"2026-11-23","strength":{"mode":"checklist","sessionsPerWeek":1,"availableDays":["tue"],"legDay":"separate","focus":"overall","minutes":30,"equipment":"dumbbells"},"style":{"volume":"progressive","difficulty":"balanced"}}';
+    const draft = loadDraft(storeOf(stored));
+    expect(draft).toEqual(JSON.parse(stored));
+    expect(draft && firstIncomplete(draft)).toBe('preview');
   });
   it('reads back what saveDraft wrote', () => {
     const data = new Map<string, string>();

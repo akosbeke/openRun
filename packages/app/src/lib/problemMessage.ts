@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { EngineError, problemOf } from '@openrun/engine';
-import type { DistanceUnit, Problem, ProblemCode } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, Problem, ProblemCode } from '@openrun/engine';
 import type { Text } from '@openrun/text';
 import { describeError } from '@openrun/training';
 import { useText } from './text';
@@ -11,7 +11,7 @@ export type OwnMessages = {
   readonly [C in ProblemCode]?: string | ((problem: Extract<Problem, { code: C }>) => string);
 };
 
-export function wordProblem(
+function wordProblem(
   problem: Problem,
   text: Text,
   unit: DistanceUnit,
@@ -21,15 +21,28 @@ export function wordProblem(
   return (typeof mine === 'function' ? mine(problem) : mine) ?? text.problem(problem, unit);
 }
 
-const FROM = 'Pick a Monday inside your plan, from today on.';
-
 // For a sheet that changes the plan from a Monday on
-export const MONDAY_MESSAGES: OwnMessages = {
-  'bad-date': FROM,
-  'date-year': FROM,
-  'date-past': FROM,
-  'date-outside-plan': FROM,
-};
+export const mondayMessages = ({ shared: { pickMonday } }: Text): OwnMessages => ({
+  'bad-date': pickMonday,
+  'date-year': pickMonday,
+  'date-past': pickMonday,
+  'date-outside-plan': pickMonday,
+});
+
+// For a sheet that plans the weeks again from a Monday on. Nothing changes when the plan changed
+// under the sheet, or when a week holds only a race
+export const replanMessages = (text: Text, unit: DistanceUnit): OwnMessages => ({
+  ...mondayMessages(text),
+  'changes-nothing': text.problem({ code: 'no-effect' }, unit),
+});
+
+// Why time away or at altitude can't start on a date: before today, or outside the plan
+export function startMessage(plan: Plan, start: IsoDate, today: IsoDate, { adjust }: Text): string {
+  const words = adjust.startProblem;
+  const first = plan.weeks[0]?.startDate;
+  if (start < today) return words.past;
+  return first !== undefined && start < first ? words.beforePlan(first) : words.afterPlan;
+}
 
 // What to log for an engine error without a problem, which is a fault the runner can't fix. Not its
 // message, which can hold values of the plan or of the runner's health

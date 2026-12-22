@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import type { IsoDate, Plan, PlanDiff, Proposal, Session } from '@openrun/engine';
+import type { Plan, PlanDiff, Proposal, Session } from '@openrun/engine';
 import { weekOn } from '../lib/dates';
-import { formatDate } from '../lib/format';
 import { tapHaptic } from '../lib/haptics';
-import { sessionBars, sessionRowText } from '../lib/session';
+import { sessionBars } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph } from './ActivityRow';
@@ -16,9 +15,6 @@ type Day = PlanDiff['days'][number];
 type WeekGroup = { index: number; days: Day[] };
 
 const SHOWN_WEEKS = 2;
-
-export const RECHECK_TEXT =
-  'Your plan changed on another device since you made this. This is what it does now.';
 
 function groupByWeek(proposal: Proposal): WeekGroup[] {
   const groups: WeekGroup[] = [];
@@ -32,13 +28,6 @@ function groupByWeek(proposal: Proposal): WeekGroup[] {
   return groups;
 }
 
-function weeksText(groups: readonly WeekGroup[]): string | undefined {
-  const first = groups[0];
-  const last = groups[groups.length - 1];
-  if (!first || !last) return undefined;
-  return first === last ? `Week ${first.index}` : `Weeks ${first.index}–${last.index}`;
-}
-
 function Side({
   sessions,
   plan,
@@ -49,11 +38,11 @@ function Side({
   side: 'before' | 'after';
 }) {
   const unit = useUnit();
-  const text = useText();
+  const words = useText().adjust.proposal;
+  const names = words.names(sessions, unit);
   if (sessions.length === 0) {
-    return <span className={`preview-side preview-${side} preview-name`}>Rest</span>;
+    return <span className={`preview-side preview-${side} preview-name`}>{names}</span>;
   }
-  const texts = sessions.map((s) => sessionRowText(s, unit, text));
   return (
     <span className={`preview-side preview-${side}`}>
       {sessions.map((s) =>
@@ -63,32 +52,26 @@ function Side({
           <WorkoutShape key={s.id} bars={sessionBars(s, plan.profile)} size="micro" />
         ),
       )}
-      <span className="preview-name">{texts.map((t) => t.name).join(' + ')}</span>
-      <span className="preview-size">{texts.map((t) => t.size).join(' · ')}</span>
+      <span className="preview-name">{names}</span>
+      <span className="preview-size">{words.sizes(sessions, unit)}</span>
     </span>
   );
 }
 
 function DayRow({ day, plan }: { day: Day; plan: Plan }) {
+  const { adjust, format } = useText();
   return (
     <li className="preview-row">
-      <span className="preview-date">{dayText(day.date)}</span>
+      <span className="preview-date">{format.date(day.date, 'weekdayDay')}</span>
       <Side sessions={day.before} plan={plan} side="before" />
       <span className="preview-arrow" aria-hidden="true">
         →
       </span>
-      <span className="visually-hidden">becomes</span>
+      <span className="visually-hidden">{adjust.proposal.becomes}</span>
       <Side sessions={day.after} plan={plan} side="after" />
     </li>
   );
 }
-
-const dayText = (date: IsoDate) => `${formatDate(date, 'weekday')} ${formatDate(date, 'day')}`;
-
-export const behindText = (n: number) =>
-  n === 1
-    ? '1 change made after it waits until you choose. Dropping it keeps that change.'
-    : `${n} changes made after it wait until you choose. Dropping it keeps them.`;
 
 // A queued change the server worked out differently: the proposal is on the server's plan, and the
 // runner applies or drops it. behind: the changes queued after it; busy: while the call runs
@@ -111,35 +94,37 @@ export const ChangePreview: FC<{
 }> = ({ proposal, label, outdated = false, onApply, onCancel, onChangeGoalTime, recheck }) => {
   const unit = useUnit();
   const text = useText();
+  const words = text.adjust.proposal;
   const [expanded, setExpanded] = useState(false);
   const groups = groupByWeek(proposal);
   const shown = expanded ? groups : groups.slice(0, SHOWN_WEEKS);
   const hidden = groups.length - shown.length;
   const { proposed } = proposal;
-  const weeks = weeksText(groups);
+  const first = groups[0];
+  const last = groups[groups.length - 1];
   const empty = groups.length === 0;
 
   return (
-    <Sheet title="Proposed change" onClose={recheck?.busy ? undefined : onCancel}>
+    <Sheet title={words.title} onClose={recheck?.busy ? undefined : onCancel}>
       <div className="sheet-form">
         <header>
           <h2 className="sheet-title">{label}</h2>
-          {weeks !== undefined && <p className="sheet-sub">{weeks}</p>}
+          {first && last && <p className="sheet-sub">{words.weeks(first.index, last.index)}</p>}
         </header>
-        {recheck && <p className="preview-warnings">{RECHECK_TEXT}</p>}
+        {recheck && <p className="preview-warnings">{words.recheck.why}</p>}
         {empty ? (
           <>
-            <p className="body">Nothing changes.</p>
-            {recheck && (
-              <p className="body">It no longer changes anything, so dropping it loses nothing.</p>
-            )}
+            <p className="body">{words.nothing}</p>
+            {recheck && <p className="body">{words.recheck.nothing}</p>}
           </>
         ) : (
           <div>
             {shown.map((group) => (
               <section key={group.index}>
-                {groups.length > 1 && <h3 className="preview-week-heading">Week {group.index}</h3>}
-                <ul aria-label={`Week ${group.index} changes`}>
+                {groups.length > 1 && (
+                  <h3 className="preview-week-heading">{text.plan.week.title(group.index)}</h3>
+                )}
+                <ul aria-label={words.changesInWeek(group.index)}>
                   {group.days.map((day) => (
                     <DayRow key={day.date} day={day} plan={proposed} />
                   ))}
@@ -148,27 +133,27 @@ export const ChangePreview: FC<{
             ))}
             {hidden > 0 && (
               <Button kind="quiet" onClick={() => setExpanded(true)}>
-                {hidden} more {hidden === 1 ? 'week' : 'weeks'} changed
+                {words.moreWeeks(hidden)}
               </Button>
             )}
           </div>
         )}
         {proposal.warnings.length > 0 && (
-          <div className="preview-warnings" role="group" aria-label="Warnings">
+          <div className="preview-warnings" role="group" aria-label={text.plan.details.warnings}>
             {proposal.warnings.map((w, i) => (
               <p key={i}>{text.reason(w, unit)}</p>
             ))}
             {onChangeGoalTime &&
               proposal.warnings.some((w) => w.code === 'REALIGN_LATE' && w.params.goal) && (
                 <Button kind="quiet" onClick={onChangeGoalTime}>
-                  Change goal time
+                  {words.changeGoalTime}
                 </Button>
               )}
           </div>
         )}
         {outdated && (
           <p role="alert" className="sheet-message">
-            Your runs or your plan changed while this was open. Close it and make the change again.
+            {words.outdated}
           </p>
         )}
         {recheck?.error !== undefined && (
@@ -185,23 +170,23 @@ export const ChangePreview: FC<{
                 onApply();
               }}
             >
-              Apply
+              {words.apply}
             </Button>
           )}
           {recheck ? (
             <Button kind="quiet" disabled={recheck.busy} onClick={recheck.onDrop}>
-              Drop it
+              {words.recheck.drop}
             </Button>
           ) : (
             <Button kind="quiet" onClick={onCancel}>
-              {outdated ? 'Close' : 'Cancel'}
+              {outdated ? text.shared.close : text.shared.cancel}
             </Button>
           )}
         </div>
         {recheck !== undefined && recheck.behind > 0 && (
-          <p className="sheet-note">{behindText(recheck.behind)}</p>
+          <p className="sheet-note">{words.recheck.behind(recheck.behind)}</p>
         )}
-        <p className="sheet-note">Applied changes go to Plan › History, where you can undo them.</p>
+        <p className="sheet-note">{words.historyNote}</p>
       </div>
     </Sheet>
   );

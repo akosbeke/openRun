@@ -1,11 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { generatePlan, moveSession, recalibrate } from '@openrun/engine';
 import { textFor } from '@openrun/text';
-import type { Proposal, Reason } from '@openrun/engine';
+import type { Proposal, Reason, Session } from '@openrun/engine';
 import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
-import { sessionRowText } from '../lib/session';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { customRacePlan, fixturePlans } from '../test/plans';
 import { ChangePreview } from './ChangePreview';
@@ -16,6 +15,11 @@ const explain = text.reason;
 const tapHaptic = vi.hoisted(() => vi.fn());
 vi.mock('../lib/haptics', () => ({ tapHaptic }));
 afterEach(() => tapHaptic.mockReset());
+
+const rowText = (s: Session) => ({
+  name: text.sessionName(s, 'km'),
+  size: text.plan.session.size(s, 'km'),
+});
 
 const { benchmark } = fixturePlans;
 
@@ -67,11 +71,11 @@ describe('ChangePreview', () => {
     const thuRow = rows()[0];
     if (!thuRow) throw new Error('expected a row');
     expect(within(thuRow).getByText('Thu 31')).toBeTruthy();
-    const [intervals, legs] = thu.before.map((s) => sessionRowText(s, 'km', text));
+    const [intervals, legs] = thu.before.map(rowText);
     if (!intervals || !legs) throw new Error('expected a run and a strength session');
     expect(within(thuRow).getByText(`${intervals.name} + ${legs.name}`)).toBeTruthy();
     expect(within(thuRow).getByText(`${intervals.size} · ${legs.size}`)).toBeTruthy();
-    const easy = thu.after.map((s) => sessionRowText(s, 'km', text));
+    const easy = thu.after.map(rowText);
     expect(within(thuRow).getByText(easy.map((t) => t.name).join(' + '))).toBeTruthy();
     expect(within(rows()[1] as HTMLElement).getByText('Sat 2')).toBeTruthy();
   });

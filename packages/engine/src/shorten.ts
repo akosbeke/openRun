@@ -134,12 +134,12 @@ function goalOf(plan: Plan, week: Week, run: RunSession, target: ShortenTarget):
     }
     const min = least.m;
     if (min === undefined) throw new Error(`run ${run.id} has a distance but the plan no paces`);
-    const metres = Math.ceil(min);
+    // Estimates are whole metres, while a distance in miles is not
+    const metres = Math.round(min);
     return {
-      // Estimates are whole metres, while a distance in miles is not
       limit: Math.round(t.metres),
       current: run.estimatedDistanceM,
-      min,
+      min: metres,
       least: {
         message: `must be at least ${metres} metres`,
         problem: { code: 'shorten-min-distance', params: { metres } },

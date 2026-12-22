@@ -2,24 +2,14 @@ import { useId, useState } from 'react';
 import type { FC } from 'react';
 import { ALTITUDE_PACE_CUTOFF_M, FEET_PER_METRE, ceilingFt, daysBetween } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
-import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
-import { useProblemMessage } from '../lib/problemMessage';
+import { startMessage, useProblemMessage } from '../lib/problemMessage';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
 const toM = (ft: number) => Math.round(ft / FEET_PER_METRE);
-const grouped = (n: number) => n.toLocaleString('en-US');
-
-// Why the engine turned the start date down: before today, or outside the plan
-function startMessage(plan: Plan, start: IsoDate, today: IsoDate): string {
-  const first = plan.weeks[0]?.startDate;
-  if (start < today) return 'Pick a start date from today on.';
-  if (first !== undefined && start < first)
-    return `Your plan starts on ${formatDate(first, 'short')}.`;
-  return 'Your plan ends before that date.';
-}
 
 export const AltitudeSheet: FC<{
   plan: Plan;
@@ -27,6 +17,8 @@ export const AltitudeSheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ plan, today, propose, onClose }) => {
+  const words = useText();
+  const { adjust, shared } = words;
   const feet = useUnit() === 'mi';
   const symbol = feet ? 'ft' : 'm';
   const [start, setStart] = useState('');
@@ -49,7 +41,7 @@ export const AltitudeSheet: FC<{
       propose({ op: 'atAltitude', args: { stay } }, { value: elevation });
       onClose();
     } catch (e) {
-      const atStart = startMessage(plan, start, today);
+      const atStart = startMessage(plan, start, today, words);
       setError(
         problemMessage(e, {
           'bad-date': atStart,
@@ -79,26 +71,26 @@ export const AltitudeSheet: FC<{
 
   return (
     <SheetForm
-      title="At altitude"
+      title={adjust.option.altitude.title}
       onClose={onClose}
       error={error}
       actions={
         <>
           <Button disabled={!valid} onClick={submit}>
-            Preview
+            {adjust.preview}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }
     >
       <div className="setup-fields">
-        {dateField('From', start, today, setStart)}
-        {dateField('To', end, start || today, setEnd)}
+        {dateField(adjust.from, start, today, setStart)}
+        {dateField(adjust.to, end, start || today, setEnd)}
         <div className="setup-field">
           <label className="setup-field">
-            <span className="setup-label">Elevation in {symbol}</span>
+            <span className="setup-label">{adjust.altitude.elevation[symbol]}</span>
             <input
               className="setup-input setup-input-num"
               type="text"
@@ -112,7 +104,7 @@ export const AltitudeSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            Above {grouped(noPaces)} {symbol} the run goes by effort and heart rate.
+            {adjust.altitude.hint(noPaces, symbol)}
           </span>
         </div>
       </div>

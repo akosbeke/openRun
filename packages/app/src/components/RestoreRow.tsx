@@ -1,36 +1,39 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import type { ExportNote, RestoreProblem, Text } from '@openrun/text';
 import { focusOn } from '../lib/pageFocus';
-import type { RestoreProblem } from '../lib/restore/useRestore';
-import { UNREADABLE_HERE, readStorage } from '../lib/storage';
+import { readStorage } from '../lib/storage';
+import { useText } from '../lib/text';
 import { Row } from './ui/Row';
 
-const NOTES: Record<RestoreProblem, string> = {
-  notExport: "This isn't an openRun export.",
-  older: "This file is from an earlier test version of openRun and can't be restored.",
-  newer: 'This file is from a newer openRun. Update the app first.',
-  failed: "Couldn't restore. Nothing was changed.",
-  tooBig: "This file is too big for this browser's storage. Restore it on an iPhone.",
-  unreadableHere: UNREADABLE_HERE,
+// code: which note it is, whatever its words
+type StatusNote = { readonly code: RestoreProblem | ExportNote; readonly text: string };
+
+export const restoreNote = (
+  problem: RestoreProblem | undefined,
+  { data }: Text,
+): StatusNote | undefined => {
+  const code = problem ?? (readStorage.loaded() ? undefined : 'unreadableHere');
+  return code && { code, text: data.restore.problem[code] };
 };
 
-export const restoreNote = (problem: RestoreProblem | undefined): string | undefined =>
-  problem === undefined && !readStorage.loaded() ? NOTES.unreadableHere : problem && NOTES[problem];
+export const exportNote = (code: ExportNote | undefined, { data }: Text): StatusNote | undefined =>
+  code && { code, text: data.exports.problem[code] };
 
 // The container stays mounted and empty, so a screen reader announces a note when it is filled. A
 // note that follows an action can fill off screen, so it is scrolled to
-export function StatusNotes({ notes }: { notes: readonly (string | undefined)[] }): ReactNode {
+export function StatusNotes({ notes }: { notes: readonly (StatusNote | undefined)[] }): ReactNode {
   const container = useRef<HTMLDivElement>(null);
-  const text = notes.filter(Boolean).join(' ');
-  const lastText = useRef(text);
+  const codes = notes.flatMap((note) => note?.code ?? []).join(' ');
+  const lastCodes = useRef(codes);
   useEffect(() => {
-    if (text !== '' && text !== lastText.current)
+    if (codes !== '' && codes !== lastCodes.current)
       container.current?.scrollIntoView({ block: 'nearest' });
-    lastText.current = text;
-  }, [text]);
+    lastCodes.current = codes;
+  }, [codes]);
   return (
     <div ref={container} className="status-notes" role="status">
-      {notes.map((note) => note && <p key={note}>{note}</p>)}
+      {notes.map((note, i) => note && <p key={i}>{note.text}</p>)}
     </div>
   );
 }
@@ -61,6 +64,7 @@ export function RestoreRow({
   busy: string | undefined;
   connected: boolean; // a restore would be undone by the server
 }): ReactNode {
+  const words = useText().data.restore;
   const button = useReturnFocus(open);
   const input = useRef<HTMLInputElement>(null);
   const off = disabled || connected || !readStorage.loaded();
@@ -69,8 +73,8 @@ export function RestoreRow({
     <>
       <Row
         ref={button}
-        title="Restore from a file"
-        sub={connected ? 'Disconnect from your server to restore from a file.' : undefined}
+        title={words.title}
+        sub={connected ? words.disconnectFirst : undefined}
         value={busy}
         disabled={off}
         onClick={() => input.current?.click()}
@@ -79,7 +83,7 @@ export function RestoreRow({
         ref={input}
         type="file"
         accept="application/json,.json"
-        aria-label="Restore from a file"
+        aria-label={words.title}
         hidden
         disabled={off}
         onChange={(e) => {

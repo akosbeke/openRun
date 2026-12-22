@@ -7,8 +7,8 @@ import { Button, IconButton } from '../components/ui/Button';
 import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
-import { formatDate } from '../lib/format';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 
 // What Today shows without a plan. date is the day in the address; the runs shown are always
 // those of today
@@ -22,6 +22,11 @@ export const TodayNoPlan: FC<{
   importFailedActivitiesOnly?: boolean;
   onStart: (() => void) | undefined; // none: whether there is a plan could not be read
 }> = ({ date, today, runs, activities, importFailedAt, importFailedActivitiesOnly, onStart }) => {
+  const {
+    format,
+    plan: { none, today: words },
+    shared,
+  } = useText();
   const done = [
     ...runs
       .filter((run) => run.date === today)
@@ -33,32 +38,34 @@ export const TodayNoPlan: FC<{
   return (
     <div className="today">
       <ScreenHeader
-        title="Today"
-        sub={formatDate(today, 'full')}
+        title={shared.nearDayTitle.today}
+        sub={format.date(today, 'full')}
         action={
-          <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
+          <IconButton
+            icon="profile"
+            label={shared.place.settings}
+            href={toHash({ name: 'settings' }, date)}
+          />
         }
       />
       {importFailedAt !== undefined && (
         <ImportFailedNotice at={importFailedAt} activitiesOnly={importFailedActivitiesOnly} />
       )}
       {onStart && (
-        <section className="effort-panel" aria-label="No plan yet">
+        <section className="effort-panel" aria-label={none.kicker}>
           <div className="hero-kicker">
-            No plan yet
+            {none.kicker}
             <Icon name="plan" />
           </div>
           <div className="hero-text">
-            <h2 className="hero-title hero-title-small">What’s next?</h2>
-            <p className="hero-sub">
-              A race, a base, or getting back into it. openRun builds the weeks around your days.
-            </p>
+            <h2 className="hero-title hero-title-small">{none.title}</h2>
+            <p className="hero-sub">{none.onToday}</p>
           </div>
-          <Button onClick={onStart}>Start a plan</Button>
+          <Button onClick={onStart}>{none.start}</Button>
         </section>
       )}
       {done.length > 0 && (
-        <Group label="Done today">
+        <Group label={words.doneToday}>
           <ul className="past-run-list">{done.map((item) => item.row)}</ul>
         </Group>
       )}

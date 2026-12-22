@@ -9,7 +9,7 @@ describe('HealthHistoryCard', () => {
     expect(screen.getByRole('heading', { name: 'See your past runs' })).toBeTruthy();
     expect(
       screen.getByText(
-        'openRun reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone.',
+        'openRun reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server.',
       ),
     ).toBeTruthy();
     const button = screen.getByRole('button', { name: 'Read my runs' });
@@ -57,7 +57,7 @@ describe('HealthHistoryCard', () => {
     expect(screen.getByRole('status').className).toContain('notice');
     expect(
       screen.getByText(
-        "No runs found in Apple Health. If you didn't allow openRun to read workouts, turn it on in Settings under Health, Data Access & Devices.",
+        "No runs were found in Apple Health. If you didn't allow openRun to read workouts, turn it on in iOS Settings › Apps › Health › Data Access & Devices › openRun.",
       ),
     ).toBeTruthy();
   });

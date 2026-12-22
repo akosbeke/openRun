@@ -1,8 +1,9 @@
 import { Component } from 'react';
-import type { ReactNode } from 'react';
+import type { ContextType, ReactNode } from 'react';
 import { PLAN_KEY } from '../lib/planStore';
 import { clearDraft } from '../lib/setup/storage';
 import { flushStorage, writeStorage } from '../lib/storage';
+import { DEFAULT_TEXT, TextContext } from '../lib/text';
 import { errorName } from '../lib/wipe/launch';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
@@ -22,15 +23,12 @@ async function resetSavedPlan(): Promise<boolean> {
   return true;
 }
 
-const TEXT =
-  "openRun can't show this page. Close it and open it again. If that doesn't help, resetting deletes the saved plan on this device.";
-
-const NOT_RESET = "Couldn't reset. Nothing was changed. Close openRun and open it again.";
-
 // React logs the error itself, so none of it is shown
 type State = { failed: boolean; notReset: boolean };
 
 export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
+  static override contextType = TextContext;
+  declare context: ContextType<typeof TextContext> | undefined;
   override state: State = { failed: false, notReset: false };
 
   static getDerivedStateFromError(): Partial<State> {
@@ -43,14 +41,16 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   override render() {
     if (!this.state.failed) return this.props.children;
+    // Whatever broke, this page has its words
+    const words = (this.context ?? DEFAULT_TEXT).shell.error;
     return (
       <main className="shell">
         <div className="plan">
-          <h1 className="page-title">Something went wrong</h1>
-          <Notice text={TEXT}>
-            <Button onClick={() => void this.reset()}>Reset saved plan</Button>
+          <h1 className="page-title">{words.title}</h1>
+          <Notice text={words.body}>
+            <Button onClick={() => void this.reset()}>{words.reset}</Button>
           </Notice>
-          {this.state.notReset && <Notice text={NOT_RESET} role="alert" />}
+          {this.state.notReset && <Notice text={words.notReset} role="alert" />}
         </div>
       </main>
     );

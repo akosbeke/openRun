@@ -151,7 +151,7 @@ describe('Settings', () => {
       show({ watch });
       expect(screen.queryByRole('switch')).toBeNull();
       screen.getByText(
-        "openRun isn't allowed to add workouts to your watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
+        "openRun isn't allowed to add workouts to your Watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
       );
       cleanup();
     }
@@ -178,7 +178,7 @@ describe('Settings', () => {
   });
 
   it('says when removing workouts failed', () => {
-    const failed = "Couldn't remove workouts from your watch. openRun will try again.";
+    const failed = "Couldn't remove workouts from your Watch. openRun will try again.";
     show({ watch: { kind: 'off' }, clearFailed: true });
     screen.getByRole('switch', { name: 'Workouts on your Watch', description: failed });
     cleanup();
@@ -283,7 +283,7 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Your plan is still in km Change' }));
     fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
     expect(screen.getByRole('alert').textContent).toBe(
-      'A repeated week in your plan cannot change its units.',
+      "Your plan has a repeated week, so its units can't be changed.",
     );
     expect(proposed).not.toHaveBeenCalled();
   });

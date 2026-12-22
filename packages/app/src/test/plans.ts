@@ -93,3 +93,10 @@ export const repeatedWeekPlan = (): Plan => {
   const plan = repeatWeek(fixturePlans.runWalkFirstTimer, 2).proposed;
   return { ...plan, profile: { ...plan.profile, planBy: 'distance' } };
 };
+
+// The plan of a training summary, for a race with this name
+export const planNamed = (name: string) => {
+  const { request } = fixturePlans.benchmark;
+  if (request.kind !== 'race') throw new Error('The benchmark is a race plan');
+  return { request: { ...request, race: { ...request.race, name } }, unit: 'km' as const };
+};

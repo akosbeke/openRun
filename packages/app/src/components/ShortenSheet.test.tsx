@@ -1,6 +1,6 @@
 import { textFor } from '@openrun/text';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PlanInvariantError, shortenSession } from '@openrun/engine';
+import { PlanInvariantError, generatePlan, shortenSession } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
@@ -8,6 +8,7 @@ import { proposing } from '../test/propose';
 import { findSession } from '../lib/dates';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans, milesPlan } from '../test/plans';
+import { renderInRegion } from '../test/region';
 import { ShortenSheet } from './ShortenSheet';
 
 const text = textFor('en');
@@ -42,6 +43,24 @@ const show = (plan: Plan, id: string, render_: (ui: ReactElement) => unknown = r
     />,
   );
   return { session, propose: sheet.proposed, onClose };
+};
+
+// With numbers as in Germany
+const opened = (plan: Plan, id: string) => {
+  const session = findSession(plan, id);
+  if (session?.kind !== 'run') throw new Error(`expected a run ${id}`);
+  const propose = vi.fn();
+  renderInRegion(
+    'DE',
+    <ShortenSheet
+      plan={plan}
+      session={session}
+      today={TODAY}
+      propose={propose}
+      onClose={() => undefined}
+    />,
+  );
+  return { propose };
 };
 
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
@@ -83,6 +102,17 @@ describe('ShortenSheet', () => {
     );
   });
 
+  it('opens with the length in the numbers of the region, which goes back as it is', () => {
+    const { propose } = opened(fixturePlans.benchmark, KM_RUN);
+    expect(input('Length in km').value).toBe('5,5');
+    expect(screen.getByText(/^Between [\d,]+ km and 5,5 km$/)).toBeTruthy();
+    fireEvent.click(preview());
+    expect(propose).toHaveBeenCalledWith({
+      op: 'shortenSession',
+      args: { sessionId: KM_RUN, target: { metres: 5500 } },
+    });
+  });
+
   it('takes a decimal comma', () => {
     const { session, propose } = show(fixturePlans.benchmark, KM_RUN);
     type('Length in km', '3,5');
@@ -100,6 +130,21 @@ describe('ShortenSheet', () => {
     expect(propose).toHaveBeenCalledOnce();
   });
 
+  it('takes the least distance the hint gives in miles', () => {
+    // 2.5 mi is 4023.36 m, and the engine compares whole metres
+    const plan = generatePlan({ ...fixturePlans.marathon315.request, unit: 'mi' });
+    const run = plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.templateId === 'easy' && s.date >= TODAY);
+    if (!run) throw new Error('expected an easy run');
+    const { propose } = show(plan, run.id, renderInMiles);
+    expect(screen.getByText(/^Between 2\.5 mi and [\d.]+ mi$/)).toBeTruthy();
+    type('Length in miles', '2.5');
+    fireEvent.click(preview());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(propose).toHaveBeenCalledOnce();
+  });
+
   it('gives the range in the unit for a distance below the shortest, and proposes nothing', () => {
     const { propose } = show(milesPlan(), MILES_RUN, renderInMiles);
     type('Length in miles', '1.5');
@@ -113,7 +158,7 @@ describe('ShortenSheet', () => {
     const { propose, onClose } = show(TIMED, TIMED_RUN);
     type('Length in minutes', '10');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('Target must be at least 15 minutes.');
+    expect(screen.getByRole('alert').textContent).toBe('Enter at least 15 minutes.');
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

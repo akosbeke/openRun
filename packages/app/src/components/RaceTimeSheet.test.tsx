@@ -145,7 +145,9 @@ describe('RaceTimeSheet', () => {
     press('5K');
     type('Time', '10:00');
     press('Preview change');
-    expect(screen.getByRole('alert').textContent).toBe('Result is not a realistic running result.');
+    expect(screen.getByRole('alert').textContent).toBe(
+      "openRun can't work out paces from this distance and time. Check them both.",
+    );
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -158,7 +160,7 @@ describe('RaceTimeSheet', () => {
     type('Date', '2027-01-10');
     press('Preview change');
     expect(screen.getByRole('alert').textContent).toBe(
-      'Your plan has no full week left to update.',
+      'Your plan has no full week left to change.',
     );
     expect(propose).not.toHaveBeenCalled();
   });

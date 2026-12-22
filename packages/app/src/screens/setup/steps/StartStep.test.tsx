@@ -72,6 +72,9 @@ describe('StartStep', () => {
     expect(screen.getByRole('link', { name: /race date/i }).getAttribute('href')).toBe(
       '#/setup/race',
     );
+    expect(screen.getByRole('status').innerHTML).toBe(
+      'No start date fits this race. <a href="#/setup/race">Change the race date</a>',
+    );
   });
 
   it('offers the earliest sensible start when the race is too far away', () => {
@@ -113,6 +116,6 @@ describe('StartStep', () => {
   it('gives a limit in miles', () => {
     const fitness = { result: 'none', weeklyVolumeKm: 400 } as const;
     renderStep('start', { ...answers, fitness }, { unit: 'mi' });
-    expect(row(/^Today/).textContent).toContain('Weekly volume must be at most 186 mi.');
+    expect(row(/^Today/).textContent).toContain('Enter a weekly distance of up to 186 mi.');
   });
 });

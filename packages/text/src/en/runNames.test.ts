@@ -1,7 +1,7 @@
 import { InvalidRequestError, RUN_NAME_IDS, runNameId } from '@openrun/engine';
 import type { RunNameId } from '@openrun/engine';
 import { textFor } from '../text.js';
-import { RUN_NAMES } from './runNames.js';
+import { RUN_NAMES, runNameInSentence } from './runNames.js';
 
 const text = textFor('en');
 
@@ -52,6 +52,23 @@ describe('session names', () => {
 
   it.each(['tempo-9000', 'toString'])('refuses the unknown id %s', (id) => {
     expect(() => text.runName(id as RunNameId)).toThrow(InvalidRequestError);
+  });
+
+  it.each([
+    ['threshold-speed', 'threshold and speed run'],
+    ['long-fast-finish', 'long run with a fast finish'],
+    ['reps-200', '200 m reps'],
+    ['easy', 'easy run'],
+  ] as const)('names %s inside a sentence', (id, name) => {
+    expect(runNameInSentence(id)).toBe(name);
+  });
+
+  it('has no comma in a name inside a sentence', () => {
+    for (const id of RUN_NAME_IDS) expect(runNameInSentence(id)).not.toContain(',');
+  });
+
+  it.each(['tempo-9000', 'toString'])('refuses the unknown id %s inside a sentence', (id) => {
+    expect(() => runNameInSentence(id as RunNameId)).toThrow(InvalidRequestError);
   });
 
   it('uses no borrowed session names', () => {

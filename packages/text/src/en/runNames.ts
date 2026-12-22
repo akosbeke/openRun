@@ -43,3 +43,18 @@ export function runName(id: RunNameId): string {
   }
   return RUN_NAMES[id];
 }
+
+export const lowerFirst = (name: string): string =>
+  `${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+
+// The names with a comma, which would break the sentence around them
+const IN_SENTENCE: Partial<Record<RunNameId, string>> = {
+  'threshold-speed': 'threshold and speed run',
+  'long-fast-finish': 'long run with a fast finish',
+};
+
+// "Add the effort for your ___"
+export const runNameInSentence = (id: RunNameId): string => {
+  const name = lowerFirst(runName(id));
+  return IN_SENTENCE[id] ?? name;
+};

@@ -48,12 +48,12 @@ describe('WatchStatus', () => {
 
   it('says a run beyond the window goes to the watch in the week before', () => {
     show(synced({ at: AT, sessionIds: [] }), beyond);
-    expect(screen.getByText('Goes to your watch in the week before')).toBeTruthy();
+    expect(screen.getByText('Goes to your Watch in the week before')).toBeTruthy();
   });
 
   it('asks to open openRun for a run in the window that was not sent', () => {
     show(synced({ at: AT, sessionIds: [] }));
-    expect(screen.getByText('Open openRun to send it to your watch')).toBeTruthy();
+    expect(screen.getByText('Open openRun to send it to your Watch.')).toBeTruthy();
   });
 
   it('offers to turn sync on when it is off', () => {
@@ -66,14 +66,14 @@ describe('WatchStatus', () => {
   it('points to the Watch app when access is denied', () => {
     show({ kind: 'denied' });
     expect(
-      screen.getByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+      screen.getByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps.'),
     ).toBeTruthy();
   });
 
   it('shows the denied line for a notAuthorized error', () => {
     show(synced({ at: AT, error: 'notAuthorized' }));
     expect(
-      screen.getByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps'),
+      screen.getByText('Allow openRun in the Watch app: Apps › Workout › Connected Apps.'),
     ).toBeTruthy();
   });
 
@@ -87,7 +87,9 @@ describe('WatchStatus', () => {
   it.each(['invalidWorkout', 'failed'] as const)('shows the generic line for %s', (error) => {
     show(synced({ at: AT, error }));
     expect(
-      screen.getByText("Couldn't send to your watch. It will try again when you open openRun."),
+      screen.getByText(
+        "Couldn't send to your Watch. openRun will try again the next time you open it.",
+      ),
     ).toBeTruthy();
   });
 

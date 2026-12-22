@@ -1,10 +1,13 @@
 import { watchSchedule } from '@openrun/engine';
 import type { DistanceUnit, WatchWorkout } from '@openrun/engine';
 import { textFor } from '@openrun/text';
+import { createElement } from 'react';
+import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { WatchStatus } from '@openrun/capacitor-watch';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { addDays } from '../dates';
+import { TextContext } from '../text';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
 import { CLEAR_KEY, SYNC_KEY, nativeWorkout } from './sync';
 import { OFF_KEY, useWatchSync } from './useWatchSync';
@@ -76,6 +79,18 @@ describe('useWatchSync', () => {
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(result.current.state.kind).toBe('synced'));
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the steps in the numbers of the region', async () => {
+    const treadmill = fixturePlans.benchmark.weeks.flatMap((w) => w.sessions.map((s) => s.id));
+    const { result } = renderHook(() => useWatchSync(plans, treadmill, NONE, false, 'km'), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(TextContext.Provider, { value: textFor('en', 'DE') }, children),
+    });
+    await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+    const sent = JSON.stringify(plugin.replaceAll.mock.calls);
+    expect(sent).toMatch(/\d,\d km\/h/);
+    expect(sent).not.toMatch(/\d\.\d km\/h/);
   });
 
   it('asks for permission first and syncs once it is granted', async () => {

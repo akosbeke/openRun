@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
+import { renderInRegion } from '../test/region';
 import { TuneUpSheet } from './TuneUpSheet';
 
 // An engine bug cannot be reached with a valid plan, so the operation is made to throw one
@@ -15,10 +16,12 @@ vi.mock('@openrun/engine', async (importOriginal) => {
 
 const TODAY = '2026-12-11';
 
-const show = (plan: Plan = fixturePlans.benchmark) => {
+const show = (plan: Plan = fixturePlans.benchmark, region?: string) => {
   const { propose, proposed } = proposing(plan, TODAY);
   const onClose = vi.fn();
-  render(<TuneUpSheet plan={plan} today={TODAY} propose={propose} onClose={onClose} />);
+  const sheet = <TuneUpSheet plan={plan} today={TODAY} propose={propose} onClose={onClose} />;
+  if (region === undefined) render(sheet);
+  else renderInRegion(region, sheet);
   return { propose: proposed, onClose };
 };
 
@@ -91,6 +94,29 @@ describe('TuneUpSheet', () => {
     expect(sentRace()).toEqual({ date: '2026-12-19', distanceM: 5000 });
   });
 
+  it('shows and names another distance in the numbers of the region', () => {
+    show(fixturePlans.benchmark, 'DE');
+    pick('Other');
+    expect(screen.getByPlaceholderText('7,5')).toBeTruthy();
+    for (const typed of ['6,2', '6.2']) {
+      type('Other distance in km', typed);
+      expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Tune-up 6,2 km');
+    }
+  });
+
+  it('says how to write another distance once a field it cannot read is left', () => {
+    show(fixturePlans.benchmark, 'DE');
+    pick('Other');
+    const field = screen.getByLabelText('Other distance in km');
+    const hint = screen.getAllByRole('status')[0];
+    type('Other distance in km', '7,');
+    expect(hint?.textContent).toBe('');
+    fireEvent.blur(field);
+    expect(hint?.textContent).toBe('Write the distance as 5 or 7,5.');
+    type('Other distance in km', ',5');
+    expect(hint?.textContent).toBe('');
+  });
+
   it('Preview change stays disabled until date and distance are valid', () => {
     show();
     expect(submit().disabled).toBe(true);
@@ -109,14 +135,15 @@ describe('TuneUpSheet', () => {
     type('Date', '');
     expect(submit().disabled).toBe(true);
     type('Date', '2026-12-19');
-    const hint = screen.getByRole('status');
+    const [, hint] = screen.getAllByRole('status');
+    if (!hint) throw new Error('expected the hint of the goal time');
     expect(hint.textContent).toBe('');
     type('Goal time', 'fast');
     expect(submit().disabled).toBe(true);
     expect(hint.textContent).toBe('Write the time as 22:30 or 1:05:00.');
     type('Goal time', '22:30');
     expect(hint.textContent).toBe('');
-    expect(screen.getByRole('status')).toBe(hint);
+    expect(screen.getAllByRole('status')[1]).toBe(hint);
   });
 
   it('proposes addTuneUp with the label "Tune-up race: Parkrun 5K, 14 Dec"', () => {
@@ -233,7 +260,7 @@ describe('TuneUpSheet', () => {
     type('Goal time', '5:00');
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(
-      'Goal time must give a pace from 2:30 to 15:00 per km.',
+      'Enter a goal time that gives a pace from 2:30 to 15:00 per km.',
     );
   });
 
@@ -288,7 +315,7 @@ describe('TuneUpSheet', () => {
     type('Goal time', '5:00');
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(
-      'Goal time must give a pace from 4:02 to 24:08 per mile.',
+      'Enter a goal time that gives a pace from 4:02 to 24:08 per mile.',
     );
     expectNoKm();
   });

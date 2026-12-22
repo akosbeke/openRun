@@ -162,7 +162,7 @@ describe('Today', () => {
     const { rerender } = render(view(RUN_DAY));
     expect(card()).toBeNull();
     const onOpen = vi.fn();
-    rerender(view(RUN_DAY, { recheck: { label: 'Move it', behind: 1, onOpen } }));
+    rerender(view(RUN_DAY, { recheck: { change: { op: 'logSession' }, behind: 1, onOpen } }));
     expect(card()).toBeTruthy();
     // Above the day
     expect(isAfter(dayPanel(), card() as Node)).toBe(true);
@@ -174,7 +174,9 @@ describe('Today', () => {
 
   it('says when the date is outside the plan and jumps to its start', () => {
     const { go } = show('2026-11-01');
-    expect(screen.getByText('Outside this plan (Mon 23 Nov 2026 – Sun 24 Jan 2027).')).toBeTruthy();
+    expect(
+      screen.getByText('This day is outside this plan (Mon 23 Nov 2026 – Sun 24 Jan 2027).'),
+    ).toBeTruthy();
     expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Go to plan start' }));
     expect(go).toHaveBeenLastCalledWith({ name: 'today' }, '2026-11-23');
@@ -391,7 +393,7 @@ describe('Today rows under the panel', () => {
 });
 
 describe('Today watch row', () => {
-  const DENIED = 'Allow openRun in the Watch app: Apps › Workout › Connected Apps';
+  const DENIED = 'Allow openRun in the Watch app: Apps › Workout › Connected Apps.';
   const denied: WatchState = { kind: 'denied' };
 
   it('comes with the strength row under the day’s activities', () => {
@@ -474,7 +476,7 @@ describe('Today notices', () => {
     const { plan, today } = withTreadmillLogs(benchmark, [4, 4, 6]);
     show(today, { plan, importFailedAt: at, importFailedActivitiesOnly: true });
     expect(screen.getByRole('status').textContent).toBe(
-      `Activities couldn't be imported (last tried ${time})`,
+      `Your activities couldn't be imported. The last try was at ${time}.`,
     );
   });
 
@@ -484,7 +486,7 @@ describe('Today notices', () => {
     const week = screen.getByRole('group', { name: 'Week' });
     const failed = screen.getByRole('status');
     const pace = screen.getByRole('region', { name: 'Pace suggestion' });
-    expect(failed.textContent).toBe(`Runs couldn't be imported (last tried ${time})`);
+    expect(failed.textContent).toBe(`Your runs couldn't be imported. The last try was at ${time}.`);
     expect(within(pace).getByText(/^Your last sessions look easier than planned\./)).toBeTruthy();
     expect(isAfter(failed, week)).toBe(true);
     expect(isAfter(pace, failed)).toBe(true);
@@ -530,7 +532,7 @@ describe('Today after missed runs', () => {
   it('I ran them opens the day of the first missed run', () => {
     const { go } = show('2026-12-02');
     const card = screen.getByRole('region', { name: 'Missed runs' });
-    expect(within(card).getByText('You’ve missed 6 runs since Mon 23 Nov.')).toBeTruthy();
+    expect(within(card).getByText("You've missed 6 runs since Mon 23 Nov.")).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'I ran them' }));
     expect(go).toHaveBeenCalledWith({ name: 'today' }, '2026-11-23');
   });
@@ -630,7 +632,9 @@ describe('Today on an open-ended base with a follower', () => {
       race: { ...req.race, date: '2027-05-02' },
     });
     show('2027-01-07', { plan: base, next, today: '2027-01-05' });
-    expect(screen.getByText(/^Outside this plan \(.+ – Tue 5 Jan 2027\)\.$/)).toBeTruthy();
+    expect(
+      screen.getByText(/^This day is outside this plan \(.+ – Tue 5 Jan 2027\)\.$/),
+    ).toBeTruthy();
   });
 });
 

@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
+import { renderInRegion } from '../test/region';
 import { LogSheet } from './LogSheet';
 
 const text = textFor('en');
@@ -28,10 +29,12 @@ const open = (
   id: string,
   initialWhere: 'treadmill' | 'outdoors' = 'treadmill',
   today: string = TODAY,
+  region = 'IE',
 ) => {
   const onSave = vi.fn<(plan: Plan) => void>();
   const onClose = vi.fn();
-  render(
+  renderInRegion(
+    region,
     <LogSheet
       plan={benchmark}
       run={run(id)}
@@ -63,6 +66,15 @@ describe('LogSheet', () => {
     const { dialog } = open(EASY);
     within(dialog).getByRole('heading', { level: 2, name: 'Log run' });
     within(dialog).getByText('Tue 1 Dec');
+  });
+
+  it('shows speeds and their change in the numbers of the region', () => {
+    const { dialog } = open(CRUISE, 'treadmill', TODAY, 'DE');
+    const [first] = rows(dialog);
+    if (!first) throw new Error('expected a rep row');
+    fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
+    expect(first.textContent).toContain('11,5 km/h');
+    expect(first.textContent).toContain('+0,1');
   });
 
   it('treadmill rows start at the planned speed and step by 0.1', () => {
@@ -218,7 +230,7 @@ describe('LogSheet', () => {
     const { dialog, onSave } = open(CRUISE);
     save(dialog);
     expect(onSave).not.toHaveBeenCalled();
-    expect(within(dialog).getByRole('alert').textContent).toBe('Effort is required for this run.');
+    expect(within(dialog).getByRole('alert').textContent).toBe('Add your effort for this run.');
   });
 
   it('marks the chosen effort as pressed', () => {
@@ -274,7 +286,7 @@ describe('LogSheet', () => {
     save(dialog);
     expect(onSave).not.toHaveBeenCalled();
     expect(within(dialog).getByRole('alert').textContent).toBe(
-      'The run date must be today or earlier.',
+      'This run is still to come. You can log it from its day on.',
     );
   });
 
@@ -603,9 +615,7 @@ describe('LogSheet', () => {
     it('asks for the effort when the run has none', () => {
       const { dialog, onLink, onClose } = openLinking();
       save(dialog);
-      expect(within(dialog).getByRole('alert').textContent).toBe(
-        'Effort is required for this run.',
-      );
+      expect(within(dialog).getByRole('alert').textContent).toBe('Add your effort for this run.');
       expect(onLink).not.toHaveBeenCalled();
       expect(onClose).not.toHaveBeenCalled();
     });

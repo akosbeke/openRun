@@ -161,7 +161,9 @@ describe('Zones', () => {
     show({}, { health: null });
     expect(screen.getByLabelText('Birth date')).toBeTruthy();
     expect(screen.getByLabelText('Max heart rate')).toBeTruthy();
-    expect(screen.getByText(/Stays on this phone/)).toBeTruthy();
+    expect(
+      screen.getByText(/It stays on this device, or on your own server if you connect one/),
+    ).toBeTruthy();
   });
 
   it('saves a typed birth date, which fills in max HR and zones', () => {

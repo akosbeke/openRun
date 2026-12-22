@@ -1,19 +1,10 @@
 import type { FC } from 'react';
 import { activitySuggestion } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, LoadHr, Plan } from '@openrun/engine';
-import { formatHoursMinutes } from '../lib/format';
 import type { DismissArgs, Propose } from '../lib/planStore';
 import { useText } from '../lib/text';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
-
-const COMPARISON_WORDS = {
-  harder: 'harder than',
-  aboutAs: 'about as hard as',
-  nearly: 'nearly as hard as',
-};
-
-const RUN_WORDS = { long: 'long run', quality: 'workout' };
 
 export const ActivitySuggestion: FC<{
   plan: Plan;
@@ -24,20 +15,18 @@ export const ActivitySuggestion: FC<{
   propose: Propose;
   onDismiss: (args: DismissArgs) => void;
 }> = ({ plan, activities, hr, today, pendingIds, propose, onDismiss }) => {
-  const { activityNoun } = useText();
+  const { adjust, shared } = useText();
+  const words = adjust.suggestion.activity;
   const suggestion = activitySuggestion(plan, activities, hr, today, pendingIds);
   const activity = suggestion && activities.find((a) => a.id === suggestion.activityId);
   if (!suggestion || !activity) return null;
-  const name = activityNoun(activity.type);
   return (
     <Notice
-      label="Big activity"
+      label={words.title}
       text={
         <>
-          <p>
-            {`Your ${formatHoursMinutes(activity.durationS)} ${name} ${suggestion.when} was ${COMPARISON_WORDS[suggestion.comparison]} your ${RUN_WORDS[suggestion.run]} ${suggestion.runDay}.`}
-          </p>
-          <p>Go easier on it?</p>
+          <p>{words.summary(activity, suggestion)}</p>
+          <p>{words.question}</p>
         </>
       }
     >
@@ -50,7 +39,7 @@ export const ActivitySuggestion: FC<{
             )
           }
         >
-          Shorten it
+          {words.shorten}
         </Button>
       )}
       {suggestion.canEase && (
@@ -62,14 +51,14 @@ export const ActivitySuggestion: FC<{
             )
           }
         >
-          Make it easy
+          {words.ease}
         </Button>
       )}
       <Button
         kind="quiet"
         onClick={() => onDismiss({ kind: 'activity', sessionId: suggestion.sessionId })}
       >
-        Not now
+        {shared.notNow}
       </Button>
     </Notice>
   );

@@ -19,10 +19,8 @@ import type {
   SessionLog,
 } from '@openrun/engine';
 import { vi } from 'vitest';
-import { formatRaceTime } from '../lib/format';
 import type { OnLink } from '../components/LinkSheet';
 import { toHash } from '../lib/route';
-import { sessionSize } from '../lib/session';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
@@ -286,7 +284,7 @@ describe('RunScreen', () => {
       '5K',
     ]);
     expect(rows.map((r) => r.querySelector('.row-value')?.textContent)).toEqual(
-      bests.map((b) => formatRaceTime(b.timeS)),
+      bests.map((b) => text.format.raceTime(b.timeS)),
     );
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings.indexOf('Best efforts')).toBe(headings.indexOf('Splits') + 1);
@@ -329,7 +327,9 @@ describe('RunScreen', () => {
     ).toEqual(['1K', '1 mile', '5K']);
     expect(within(bests).queryByText('Your record')).toBeNull();
     expect(
-      within(bests).getByText("From your watch's distance, so these don't count as records."),
+      within(bests).getByText(
+        "The distance comes from your watch, so these don't count as records.",
+      ),
     ).toBeTruthy();
   });
 
@@ -626,7 +626,7 @@ describe('RunScreen linking', () => {
     const rows = offered();
     expect(rows).toHaveLength(weekRuns.length);
     expect(rows[0]?.textContent).toBe(
-      `${text.runName(session(CRUISE).nameId)} Thu 26 Nov ${sessionSize(session(CRUISE), 'km')}`,
+      `${text.runName(session(CRUISE).nameId)} Thu 26 Nov ${text.plan.session.size(session(CRUISE), 'km')}`,
     );
   });
 
@@ -727,7 +727,7 @@ describe('RunScreen linking', () => {
     const sheet = openUnlink();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Unlink' }));
     expect(within(sheet).getByRole('alert').textContent).toBe(
-      'This run is not linked to a session of the plan.',
+      "This run isn't linked to a session of your plan.",
     );
   });
 

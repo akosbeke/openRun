@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RestoreProblem } from '../lib/restore/useRestore';
+import { textFor } from '@openrun/text';
+import type { RestoreProblem } from '@openrun/text';
 import { readStorage } from '../lib/storage';
 import { RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
 
 const pick = vi.fn();
+const FIRST = { code: 'failed', text: 'First' } as const;
 const draw = (disabled = false, busy?: string, open = false) =>
   render(<RestoreRow pick={pick} disabled={disabled} busy={busy} open={open} connected={false} />);
 const input = () => screen.getByLabelText('Restore from a file') as HTMLInputElement;
@@ -51,29 +53,30 @@ describe('RestoreRow', () => {
     ['tooBig', "This file is too big for this browser's storage. Restore it on an iPhone."],
     ['unreadableHere', "Some stored files can't be read right now. Reopen openRun and try again."],
   ])('says %s', (problem, text) => {
-    expect(restoreNote(problem)).toBe(text);
+    expect(restoreNote(problem, textFor('en'))).toEqual({ code: problem, text });
   });
 
   it('says nothing without a problem when stored files can be read', () => {
-    expect(restoreNote(undefined)).toBeUndefined();
+    expect(restoreNote(undefined, textFor('en'))).toBeUndefined();
   });
 
   it('keeps its status container mounted while empty, so a note is announced when it is filled', () => {
     const { rerender } = render(<StatusNotes notes={[undefined]} />);
     const status = screen.getByRole('status');
     expect(status.textContent).toBe('');
-    rerender(<StatusNotes notes={['First', undefined, 'Second']} />);
+    rerender(<StatusNotes notes={[FIRST, undefined, { code: 'gaps', text: 'Second' }]} />);
     expect(screen.getByRole('status')).toBe(status);
     expect(status.textContent).toBe('FirstSecond');
   });
 
   it('scrolls to a note that fills later, not to one that stands there from the start', () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockReturnValue(undefined);
-    const { rerender } = render(<StatusNotes notes={['First']} />);
-    rerender(<StatusNotes notes={['First']} />);
+    const { rerender } = render(<StatusNotes notes={[FIRST]} />);
+    rerender(<StatusNotes notes={[FIRST]} />);
     rerender(<StatusNotes notes={[undefined]} />);
     expect(scroll).not.toHaveBeenCalled();
-    rerender(<StatusNotes notes={['First']} />);
+    rerender(<StatusNotes notes={[FIRST]} />);
+    rerender(<StatusNotes notes={[{ ...FIRST, text: 'In another language' }]} />);
     expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest' });
     expect(scroll.mock.contexts[0]).toBe(screen.getByRole('status'));
   });
@@ -108,7 +111,7 @@ describe('RestoreRow', () => {
     expect(
       (screen.getByRole('button', { name: 'Restore from a file' }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    expect(restoreNote(undefined)).toBe(
+    expect(restoreNote(undefined, textFor('en'))?.text).toBe(
       "Some stored files can't be read right now. Reopen openRun and try again.",
     );
   });

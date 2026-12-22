@@ -24,6 +24,20 @@ describe('FitnessStep', () => {
     expect(isDisabled(continueButton())).toBe(false);
   });
 
+  it('stores no distance it cannot read, and says so instead of taking it as empty', () => {
+    const { draft } = renderStep('fitness', { kind: 'race' });
+    fireEvent.click(screen.getByRole('button', { name: /^No recent time/ }));
+    type('Longest run, km', '14');
+    type('Weekly km, last 4 wks', '38,5');
+    expect(draft().fitness?.weeklyVolumeKm).toBe(38.5);
+    expect(isDisabled(continueButton())).toBe(false);
+    type('Weekly km, last 4 wks', '38,');
+    expect(draft().fitness?.weeklyVolumeKm).toBeUndefined();
+    expect(isDisabled(continueButton())).toBe(true);
+    fireEvent.blur(input('Weekly km, last 4 wks'));
+    expect(screen.getByText('Write the distance as 5 or 7.5.')).toBeTruthy();
+  });
+
   it('stores a result only once distance, a valid time and a past date are set', () => {
     const { draft } = renderStep('fitness', {
       kind: 'race',

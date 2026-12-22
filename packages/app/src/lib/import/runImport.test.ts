@@ -632,7 +632,7 @@ describe('importPass', () => {
       {
         id: `run-${first.id}`,
         title: 'How did it feel?',
-        body: `Add the effort for ${text.runName(first.nameId)}.`,
+        body: 'Add the effort for your cruise kilometres.',
         route: `#/workout/${encodeURIComponent(first.id)}?date=${first.date}`,
       },
     ]);
@@ -660,7 +660,7 @@ describe('importPass', () => {
       {
         id: `run-${first.id}`,
         title: 'Log your treadmill run',
-        body: `Add the speeds you ran for ${text.runName(first.nameId)}.`,
+        body: 'Add the speeds you ran for your cruise kilometres.',
         route: `#/workout/${encodeURIComponent(first.id)}?date=${first.date}`,
       },
     ]);

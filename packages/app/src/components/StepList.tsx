@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import type { Block, RunSession, Step } from '@openrun/engine';
-import { splitMeasure, unbroken } from '../lib/format';
-import { EFFORT_NAMES, stepGoal, stepName, stepSections, stepTarget } from '../lib/session';
+import { goesByEffort, stepGoalParts, stepName, stepSections, stepTarget } from '../lib/session';
 import type { Mode } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { Measure } from './Measure';
 
@@ -16,31 +16,32 @@ function StepRow({
   mode,
 }: StepProps & { step: Step; heading?: string | undefined }) {
   const unit = useUnit();
+  const text = useText();
   const { effort } = step.target;
-  const target = stepTarget(step, mode, unit);
+  const name = stepName(step, mode, text);
+  const target = stepTarget(step, mode, unit, text, text.format.unbroken);
   return (
     <div className="step">
       <span
         className="step-tick"
         style={{ height: 6 + effort * 4, background: `var(--effort-${effort})` }}
       >
-        {target !== EFFORT_NAMES[effort] && (
-          <span className="visually-hidden">{EFFORT_NAMES[effort]}</span>
-        )}
+        {!goesByEffort(step) && <span className="visually-hidden">{text.effortName[effort]}</span>}
       </span>
       <div className="step-name">
-        {heading === undefined ? stepName(step, mode) : <h2>{heading}</h2>}{' '}
+        {heading === undefined ? name : <h2>{heading}</h2>}{' '}
         <span className="step-goal">
-          {heading !== undefined && step.kind !== 'run' && `${stepName(step, mode)} `}
-          <Measure parts={splitMeasure(stepGoal(step, session, unit)).parts} />
+          {heading !== undefined && step.kind !== 'run' && `${name} `}
+          <Measure parts={stepGoalParts(step, session, unit, text)} />
         </span>
       </div>
-      <span className="step-target">{unbroken(target)}</span>
+      <span className="step-target">{target}</span>
     </div>
   );
 }
 
 function StepBlock({ block, ...props }: StepProps & { block: Block }) {
+  const { times } = useText().plan.session;
   const timesId = useId();
   const steps = (
     <ul>
@@ -54,7 +55,7 @@ function StepBlock({ block, ...props }: StepProps & { block: Block }) {
   return block.repeat > 1 ? (
     <div className="step-block" role="group" aria-labelledby={timesId}>
       <p id={timesId} className="step-times">
-        {block.repeat} times
+        {times(block.repeat)}
       </p>
       {steps}
     </div>
@@ -63,12 +64,13 @@ function StepBlock({ block, ...props }: StepProps & { block: Block }) {
   );
 }
 
-export const StepList = ({ session, mode }: StepProps) =>
-  stepSections(session).map(({ title, blocks }) => (
-    <section key={title} className="step-section">
-      {title === 'Main' ? (
+export const StepList = ({ session, mode }: StepProps) => {
+  const { shared } = useText();
+  return stepSections(session).map(({ group, blocks }) => (
+    <section key={group} className="step-section">
+      {group === 'main' ? (
         <>
-          <h2 className="visually-hidden">{title}</h2>
+          <h2 className="visually-hidden">{shared.stepGroup[group]}</h2>
           {blocks.map((block, i) => (
             <StepBlock key={i} block={block} session={session} mode={mode} />
           ))}
@@ -77,8 +79,15 @@ export const StepList = ({ session, mode }: StepProps) =>
         blocks
           .flatMap((block) => block.steps)
           .map((step, i) => (
-            <StepRow key={i} step={step} heading={title} session={session} mode={mode} />
+            <StepRow
+              key={i}
+              step={step}
+              heading={shared.stepGroup[group]}
+              session={session}
+              mode={mode}
+            />
           ))
       )}
     </section>
   ));
+};

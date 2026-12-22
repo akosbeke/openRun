@@ -1,6 +1,5 @@
 import { EngineError } from '@openrun/engine';
-import type { ChangeNote, DistanceUnit, Problem } from '@openrun/engine';
-import type { ChangeContext, Text } from '@openrun/text';
+import type { RefusalReason, SyncedChange } from '@openrun/text';
 import {
   MissingUnitError,
   NoGoalRaceError,
@@ -9,7 +8,7 @@ import {
   fingerprint,
   needsExpect,
 } from '@openrun/training';
-import type { Operation, PlanChange, TrainingDocument } from '@openrun/training';
+import type { Operation, TrainingDocument } from '@openrun/training';
 import type { LogPage, SendAnswer } from './client';
 import type { Hold, QueueEntry, SyncState } from './types';
 
@@ -22,23 +21,7 @@ export type Step = {
   readonly refused?: RefusedChange;
 };
 
-// A change as kept until it is shown: a plan change by its note, any other by its operation
-export type SyncedChange =
-  { readonly note: ChangeNote } | { readonly op: Exclude<Operation['op'], PlanChange['op']> };
-
-// notAllowed: the server refused it without a problem to name; noLongerFits: dropped while
-// rebuilding on a newer plan, before it was sent
-type RefusalReason = Problem | 'notAllowed' | 'noLongerFits';
-
 export type RefusedChange = { readonly change: SyncedChange; readonly reason: RefusalReason };
-
-export function refusalText(reason: RefusalReason, text: Text, unit: DistanceUnit): string {
-  if (reason === 'notAllowed') return "Your server's plan doesn't allow it.";
-  if (reason === 'noLongerFits') return 'It no longer fits your plan as it is now.';
-  // The sentence of the text says that the plan is unchanged, but this change was made here
-  if (reason.code === 'general') return 'Something went wrong, so it was undone on this phone.';
-  return text.problem(reason, unit);
-}
 
 // The same test as the server's (packages/server/src/sync.ts): what the engine refuses, not a bug
 export const isRefusal = (e: unknown): e is Error =>
@@ -47,33 +30,9 @@ export const isRefusal = (e: unknown): e is Error =>
   e instanceof NoGoalRaceError ||
   e instanceof MissingUnitError;
 
-const LABELS: Record<Extract<SyncedChange, { op: unknown }>['op'], string> = {
-  undo: 'Undo',
-  dismissSuggestion: 'Dismissed suggestion',
-  logSession: 'Logged session',
-  startPlan: 'New plan',
-  lineUp: 'Next plan',
-  removeLined: 'Removed next plan',
-  dismissGoal: 'Dismissed goal',
-  setRaceResult: 'Race result',
-  advance: 'Next plan started',
-  setUnit: 'Distance unit',
-  setHr: 'Heart rate setting',
-  recordRuns: 'Logged run',
-  deleteRuns: 'Deleted runs',
-  linkRun: 'Linked run',
-  unlinkRun: 'Unlinked run',
-  recordActivities: 'Logged activity',
-  deleteActivities: 'Deleted activities',
-  importRuns: 'Imported runs',
-};
-
+// A change as kept until it is shown: a plan change by its note, any other by its operation
 export const changeOf = (op: Operation): SyncedChange =>
   'entry' in op ? { note: op.entry.note } : { op: op.op };
-
-// A plan change reads as in the change preview and Plan › History
-export const changeLabel = (change: SyncedChange, text: Text, context: ChangeContext): string =>
-  'note' in change ? text.change(change.note, context) : LABELS[change.op];
 
 export function enqueue(
   state: SyncState,

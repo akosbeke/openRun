@@ -15,15 +15,18 @@ import './styles/activity.css';
 import './styles/motion.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { textFor } from '@openrun/text';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SplashEnd } from './components/SplashEnd';
 import { clearExports } from './lib/export/saveFile';
+import { readRegion } from './lib/region';
 import { sweepTracks } from './lib/runStore';
 import { watchStatusBar } from './lib/statusBar';
 import { initStorage, readStorage, readWriteStorage, trackStore } from './lib/storage';
 import { checkStoredFormat, secureStoredFormat } from './lib/storedFormat';
 import type { StoredFormat } from './lib/storedFormat';
+import { LANGUAGE, TextContext } from './lib/text';
 import { watchTextSize } from './lib/textSize';
 import { applyTheme, loadTheme } from './lib/theme';
 import { errorName } from './lib/wipe/launch';
@@ -49,6 +52,9 @@ function Root({ format, wiped }: { format: StoredFormat; wiped: Wiped | undefine
 async function start() {
   const root = document.getElementById('root');
   if (!root) throw new Error('Missing #root element');
+  // Read while the storage opens. One that comes later is left out until the next launch, so no
+  // number changes on screen
+  const region = readRegion();
   const { restored, wiped } = await initStorage();
   // iOS keeps its own copy of the theme
   if (restored) applyTheme(loadTheme(readStorage));
@@ -64,7 +70,9 @@ async function start() {
   watchTextSize();
   createRoot(root).render(
     <StrictMode>
-      <Root format={format} wiped={wiped} />
+      <TextContext.Provider value={textFor(LANGUAGE, region())}>
+        <Root format={format} wiped={wiped} />
+      </TextContext.Provider>
       {/* Outside the boundary, so an error page ends the loading screen too */}
       <SplashEnd />
     </StrictMode>,

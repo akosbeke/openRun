@@ -1,14 +1,16 @@
+import { textFor } from '@openrun/text';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { followOn, generatePlan, logSession } from '@openrun/engine';
 import type { Plan, Reason, RunSession } from '@openrun/engine';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
 import type { ArchivedPlan } from '@openrun/training';
-import { formatDistance, formatRaceTime } from '../lib/format';
 import { toHash } from '../lib/route';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans, raceChain } from '../test/plans';
 import { PlanDetails, YourPlans } from './PlanEnd';
+
+const text = textFor('en');
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
 const { race, recovery } = raceChain();
@@ -87,16 +89,25 @@ describe('YourPlans next plan', () => {
     });
     const next = within(region('Next plan'));
     expect(next.getByRole('status').textContent).toBe(
-      "Your next plan couldn't be built: Plan needs at least 4 weeks, only 1 available",
+      "Your next plan couldn't be built. This race needs at least 4 weeks of training, and only 1 fits before it.",
     );
     expect(next.getByText(/^Run\/walk plan, starts /)).toBeTruthy();
     expect(next.queryByRole('link')).toBeNull();
     expect(next.getByRole('button', { name: 'Change' })).toBeTruthy();
   });
 
+  it('a race too far away for a follower names the earliest start', () => {
+    show(recovery, {
+      chain: { nextError: { code: 'plan-too-long', params: { start: '2026-12-21' } } },
+    });
+    expect(screen.getByRole('status').textContent).toBe(
+      "Your next plan couldn't be built. The race is too far away. The earliest start that makes sense is Mon 21 Dec 2026.",
+    );
+  });
+
   it('a base that could not be extended says so', () => {
     show(baseOpenEnded, { chain: { extendError: { code: 'no-layout', params: { runs: 4 } } } });
-    expect(screen.getByRole('status').textContent).toMatch(/^Your plan couldn't be extended: ./);
+    expect(screen.getByRole('status').textContent).toMatch(/^Your plan couldn't be extended\. ./);
   });
 
   it('a reason the app has no words for is left out', () => {
@@ -168,7 +179,7 @@ describe('YourPlans past plans', () => {
     const [abandoned, completed] = rows;
     expect(abandoned?.textContent).toMatch(/^Recovery plan .* · Abandoned · /);
     expect(completed?.textContent?.trim()).toBe(
-      `10 km race 23 Nov–24 Jan · Completed · 19 km of ${formatDistance(plannedM, 'km')} · Race ${formatRaceTime(2980)}`,
+      `10 km race 23 Nov–24 Jan · Completed · 19 km of ${text.format.distance(plannedM, 'km')} · Race ${text.format.raceTime(2980)}`,
     );
   });
 
