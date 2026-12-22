@@ -5,12 +5,10 @@ import {
   REALIGN_MAX_DAYS_OFF,
   metresPer,
   runNameId,
-  weekdayOf,
 } from '@openrun/engine';
 import type {
   ActivityType,
   DistanceUnit,
-  IsoDate,
   PhaseName,
   Purpose,
   Reason,
@@ -19,6 +17,7 @@ import type {
   StrengthSession,
   StyleBasis,
 } from '@openrun/engine';
+import { dayName, grouped } from './format.js';
 import { runName } from './runNames.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
@@ -67,16 +66,6 @@ const STYLE_TEXT: Record<StyleBasis, string> = {
   experienced: 'You have a solid running base, so volume grows steadily with more hard sessions.',
 };
 
-const WEEKDAY_NAME = {
-  mon: 'Monday',
-  tue: 'Tuesday',
-  wed: 'Wednesday',
-  thu: 'Thursday',
-  fri: 'Friday',
-  sat: 'Saturday',
-  sun: 'Sunday',
-} as const;
-
 const ACTIVITY_LABEL: Record<ActivityType, string> = {
   walk: 'walk',
   hike: 'hike',
@@ -99,8 +88,6 @@ const ACTIVITY_LABEL: Record<ActivityType, string> = {
   racketSport: 'racket sport session',
   other: 'activity',
 };
-
-const dayName = (date: IsoDate): string => WEEKDAY_NAME[weekdayOf(date)];
 
 // { type: 'lower', intensity: 'moderate' } -> "moderate lower-body strength"
 function strengthLabel({ type, intensity }: StrengthKind): string {
@@ -235,8 +222,8 @@ export function reasonText(reason: Reason, unit: DistanceUnit): string {
       const { metres, pct, paces, reps } = reason.params;
       const height =
         unit === 'mi'
-          ? `${Math.round(metres * FEET_PER_METRE).toLocaleString('en-US')} ft`
-          : `${metres.toLocaleString('en-US')} m`;
+          ? `${grouped(Math.round(metres * FEET_PER_METRE))} ft`
+          : `${grouped(metres)} m`;
       return paces
         ? `Paces eased by ${pct}% for ${height} altitude.${reps ? ' Short fast reps keep their speed.' : ''}`
         : `At ${height} pace targets stop being useful: run by effort and heart rate.`;

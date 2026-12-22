@@ -30,7 +30,7 @@ import type {
 import { loadHr, planOf, unitOf } from './data.js';
 import type { CoachData } from './data.js';
 import { PAST_PLANS_TOOL } from './history.js';
-import { sharedNote } from './operation.js';
+import { contextOf, sharedNote } from './operation.js';
 import { READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import {
@@ -277,9 +277,7 @@ function causeText(cause: FitnessCause, { data, grants }: CoachContext): string 
     case 'plan':
       return `plan started (${cause.planKind})`;
     case 'change':
-      return runnerText(
-        text.change(sharedNote(cause.note, grants), { unit: unitOf(data), today: data.today }),
-      );
+      return runnerText(text.change(sharedNote(cause.note, grants), contextOf(data)));
     case 'raceResult':
       return 'goal race result';
   }

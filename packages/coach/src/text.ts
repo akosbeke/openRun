@@ -107,7 +107,7 @@ export function hoursMinutesText(minutes: number): string {
 export const quotedName = <T extends { readonly name?: string }>(named: T): T =>
   named.name === undefined ? named : { ...named, name: runnerText(named.name) };
 
-export const sessionText = (s: Session, unit: DistanceUnit): string =>
+const sessionText = (s: Session, unit: DistanceUnit): string =>
   text.sessionName(s.kind === 'race' || s.kind === 'tuneUp' ? quotedName(s) : s, unit);
 
 // One planned session as a line: "Sat 21 Dec: Intervals 6 × 800 m · 9.0 km"

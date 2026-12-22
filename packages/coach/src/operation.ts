@@ -2,7 +2,8 @@ import { InvalidRequestError, deepEqual } from '@openrun/engine';
 import type { ChangeNote, Proposal } from '@openrun/engine';
 import type { ChangeContext } from '@openrun/text';
 import type { HistoryEntry, OperationBody, PlanChangeBody } from '@openrun/training';
-import type { Category, Grants } from './data.js';
+import { unitOf } from './data.js';
+import type { Category, CoachData, Grants } from './data.js';
 import { quotedName, runnerText, text } from './text.js';
 
 // What a coach tool asks for: a plan change, or undoing one
@@ -24,6 +25,11 @@ export function changedCategories(proposal: Proposal): Category[] {
   ]);
   return [...new Set(changed.map((s): Category => (s.kind === 'strength' ? 'strength' : 'plan')))];
 }
+
+export const contextOf = (data: CoachData): ChangeContext => ({
+  unit: unitOf(data),
+  today: data.today,
+});
 
 // The words the app puts on a change, with a name the runner typed quoted as data
 export const changeLabel = (note: ChangeNote, context: ChangeContext): string =>

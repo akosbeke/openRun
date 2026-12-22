@@ -39,6 +39,7 @@ import type { Category, CoachData, Grants } from './data.js';
 import {
   changeLabel,
   changedCategories,
+  contextOf,
   historyEntry,
   sharedNote,
   undoLabel,
@@ -107,8 +108,7 @@ function previewChange(
   const categories = [...new Set([...own, ...changedCategories(proposal)])];
   const denied = deniedCategory(categories, grants);
   if (denied) return notAllowed(denied);
-  const unit = unitOf(data);
-  const context = { unit, today };
+  const context = contextOf(data);
   const id = previews.newId();
   let label: string;
   let shown: { note?: ChangeNote } = {};
@@ -118,7 +118,7 @@ function previewChange(
     label = undoLabel(sharedNote(note, grants), context);
     operation = makeOperation(body, now, waiting);
   } else {
-    const note = given ?? changeNote(body, plan, unit, extra);
+    const note = given ?? changeNote(body, plan, context.unit, extra);
     label = changeLabel(note, context);
     shown = { note };
     operation = makeOperation({ ...body, entry: { id, note } }, now, waiting);
@@ -339,11 +339,11 @@ function acceptSuggestion(
         throw new InvalidRequestError('choice', `${choice} is not offered for this activity`);
       }
       const op = choice === 'shorten' ? 'shortenForActivity' : 'easeForActivity';
-      // The activity's type is runs data
       return previewChange(
         ctx,
         plan,
         { op, args: { suggestion } },
+        // The activity's type is runs data
         ctx.grants.runs === 'none' ? {} : { activityType: activity.type },
       );
     }
@@ -370,8 +370,7 @@ function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResu
   if (saved) {
     if (saved.note === undefined) return { text: 'Already applied.' };
     const note = sharedNote(saved.note, ctx.grants);
-    const { data } = ctx;
-    const label = changeLabel(note, { unit: unitOf(data), today: data.today });
+    const label = changeLabel(note, contextOf(ctx.data));
     return { text: `Already applied: ${label}.`, data: { label, note } };
   }
   const preview = ctx.previews.take(id, ctx.data.doc.chain, ctx.now);
@@ -379,8 +378,7 @@ function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResu
   if (denied) return notAllowed(denied);
   const { note, operation } = preview;
   // Worded again, as the day can have changed since the preview
-  const context = { unit: unitOf(ctx.data), today: ctx.data.today };
-  const label = note === undefined ? preview.label : changeLabel(note, context);
+  const label = note === undefined ? preview.label : changeLabel(note, contextOf(ctx.data));
   const named = { label, ...(note !== undefined && { note }) };
   // An activity suggestion holds how hard the activity was, which is runs data
   const hidden =
