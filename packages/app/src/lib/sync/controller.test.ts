@@ -453,6 +453,54 @@ describe('sync controller', () => {
     expect(stored(storage)).toBeNull();
   });
 
+  describe('a server that is too old', () => {
+    const old = { status: 'updateServer' } as const;
+    const g1 = goalTime('e1', 3000);
+    const serverDoc = after(doc, runsOf('r1'), goalTime('o1', 2900));
+    const got = () => Promise.resolve({ generation: 'gen-1', version: 5, doc: serverDoc });
+    const download = () => Promise.resolve({ status: 'download' } as const);
+
+    it.each<[string, Partial<Client>]>([
+      ['sending', { send: () => Promise.resolve(old) }],
+      ['catching up', { operations: () => Promise.resolve(old) }],
+      ['downloading', { operations: download, document: () => Promise.resolve(old) }],
+      [
+        'downloading a track',
+        { operations: download, document: got, track: () => Promise.resolve(old) },
+      ],
+    ])('found while %s asks to update it and keeps the changes', async (_, client) => {
+      const { sync, storage, replaceAll } = setup(withQueue(g1), client);
+      await sync.syncNow();
+      expect(sync.status()).toEqual({ kind: 'updateServer', count: 1 });
+      expect(stored(storage)?.queue.map((e) => e.id)).toEqual(['id-0']);
+      expect(replaceAll).not.toHaveBeenCalled();
+    });
+
+    it('syncs again once it is updated', async () => {
+      const operations = vi
+        .fn<Client['operations']>()
+        .mockResolvedValueOnce(old)
+        .mockReturnValue(page([]));
+      const send = vi.fn<Client['send']>(() => Promise.resolve(applied(4, after(doc, g1))));
+      const { sync } = setup(withQueue(g1), { operations, send });
+      await sync.syncNow();
+      expect(send).not.toHaveBeenCalled();
+      await sync.syncNow();
+      expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+
+    it('out of reach after that reads as offline', async () => {
+      const operations = vi
+        .fn<Client['operations']>()
+        .mockResolvedValueOnce(old)
+        .mockResolvedValue({ status: 'offline' });
+      const { sync } = setup(withQueue(g1), { operations });
+      await sync.syncNow();
+      await sync.syncNow();
+      expect(sync.status()).toEqual({ kind: 'waiting', count: 1, offline: true });
+    });
+  });
+
   it("a sync state that can't be saved stays in memory and is saved on the next change", async () => {
     const send = vi.fn<Client['send']>(() => Promise.resolve({ status: 'offline' }));
     const { sync, storage, change } = setup(empty, { send });

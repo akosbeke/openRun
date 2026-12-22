@@ -57,7 +57,8 @@ const NOT_REPLACED = 'The training on this phone could not be replaced, so nothi
 
 const failed = (message: string): ConnectResult => ({ kind: 'failed', message });
 
-type Problem = 'offline' | 'unauthorized' | 'invalid' | 'updateApp' | 'tooLarge' | 'notEmpty';
+type Problem =
+  'offline' | 'unauthorized' | 'invalid' | 'updateApp' | 'updateServer' | 'tooLarge' | 'notEmpty';
 
 // Plain words for each of the client's answers, never the answer's name
 const MESSAGES: Record<Problem, string> = {
@@ -65,6 +66,7 @@ const MESSAGES: Record<Problem, string> = {
   unauthorized: 'Your server did not accept the sign-in. Connect again.',
   invalid: 'Your server sent an answer openRun cannot read.',
   updateApp: 'Update openRun to connect to this server.',
+  updateServer: 'Update your openRun server, then connect again.',
   tooLarge: 'Your training is too large for this server.',
   notEmpty: 'The training on your server changed meanwhile. Try again.',
 };
