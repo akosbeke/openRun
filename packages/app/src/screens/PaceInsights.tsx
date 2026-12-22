@@ -14,26 +14,12 @@ import { useText } from '../lib/text';
 
 type Kind = PaceSession['kind'];
 
-const STATUS: Record<Exclude<PaceCheck['status'], 'noData'>, string> = {
-  onTarget: 'On target',
-  runningFast: 'Running fast',
-  struggling: 'Struggling',
-};
-
-const KINDS: readonly { value: Kind; label: string }[] = [
-  { value: 'speed', label: 'Speed' },
-  { value: 'long', label: 'Long' },
-];
-
-const NOT_COUNTED: Record<NonNullable<PaceSession['conditions']>, string> = {
-  heat: 'Hot day: not counted',
-  altitude: 'At altitude: not counted',
-  both: 'Heat and altitude: not counted',
-};
+const KINDS: readonly Kind[] = ['speed', 'long'];
 
 function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
   const paced = sessions.filter(hasPaceData);
   const text = useText();
+  const { paceCheck: words } = text.progress;
   const unpaced = sessions.filter((s) => !hasPaceData(s));
   const conditioned = sessions.filter(
     (s): s is PaceSession & { conditions: NonNullable<PaceSession['conditions']> } =>
@@ -41,26 +27,23 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
   );
   return (
     <Panel>
-      {sessions.length === 0 && <p className="plan-text">None logged yet.</p>}
+      {sessions.length === 0 && <p className="plan-text">{words.noneLogged}</p>}
       {paced.length > 0 && (
         <>
-          <p className="pace-note">Shaded: target band. Higher is faster.</p>
+          <p className="pace-note">{words.legend}</p>
           <PaceChart sessions={paced} />
         </>
       )}
       {conditioned.map(({ sessionId, date, conditions }) => (
         <p key={sessionId} className="pace-note">
-          {text.format.date(date, 'short')} · {NOT_COUNTED[conditions]}
+          {words.notCounted(date, conditions)}
         </p>
       ))}
       {unpaced.length > 0 && (
         <ul className="rows">
           {unpaced.map((s) => (
             <li key={s.sessionId}>
-              <Row
-                title={text.runName(s.nameId)}
-                sub={`${text.format.date(s.date, 'short')} · no rep paces recorded`}
-              />
+              <Row title={text.runName(s.nameId)} sub={words.noPaces(s.date)} />
             </li>
           ))}
         </ul>
@@ -70,18 +53,22 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
 }
 
 function Check({ check }: { check: PaceCheck }) {
-  const { format } = useText();
+  const { paceCheck: words } = useText().progress;
   const [kind, setKind] = useState<Kind>('speed');
-  const since = format.date(check.sinceDate, 'short');
   return (
     <>
       <Panel>
         <p role="status" className="pace-status">
-          {check.status === 'noData' ? `No paced runs since ${since}` : STATUS[check.status]}
+          {check.status === 'noData' ? words.noData(check.sinceDate) : words.status[check.status]}
         </p>
-        {check.status !== 'noData' && <p className="pace-note">Since {since}</p>}
+        {check.status !== 'noData' && <p className="pace-note">{words.since(check.sinceDate)}</p>}
       </Panel>
-      <Segmented label="Sessions" options={KINDS} value={kind} onChange={setKind} />
+      <Segmented
+        label={words.sessions}
+        options={KINDS.map((k) => ({ value: k, label: words.kind[k] }))}
+        value={kind}
+        onChange={setKind}
+      />
       <Sessions key={kind} sessions={check.sessions.filter((s) => s.kind === kind)} />
     </>
   );
@@ -92,6 +79,7 @@ export const PaceInsights: FC<{ plan: Plan; date: IsoDate; today: IsoDate }> = (
   date,
   today,
 }) => {
+  const { paceCheck: words } = useText().progress;
   const check = paceCheck(plan, today);
   return (
     <div className="plan">
@@ -101,13 +89,13 @@ export const PaceInsights: FC<{ plan: Plan; date: IsoDate; today: IsoDate }> = (
             <Icon name="back" />
           </BackLink>
         }
-        title="Pace check"
+        title={words.title}
       />
       {check ? (
         <Check check={check} />
       ) : (
         <Panel>
-          <p className="plan-text">This plan sets paces by effort, so it has no pace check.</p>
+          <p className="plan-text">{words.byEffort}</p>
         </Panel>
       )}
     </div>

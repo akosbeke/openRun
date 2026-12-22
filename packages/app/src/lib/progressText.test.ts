@@ -1,15 +1,7 @@
 import { textFor } from '@openrun/text';
 import { RECORD_DISTANCES_M, periodVolume } from '@openrun/engine';
 import type { VolumePeriod, VolumeRun } from '@openrun/engine';
-import {
-  bucketLabel,
-  monthLine,
-  periodTitle,
-  recordDate,
-  recordName,
-  runName,
-  volumeLabel,
-} from './progressText';
+import { bucketLabel, monthLine, runName, volumeLabel } from './progressText';
 
 const text = textFor('en');
 
@@ -22,13 +14,17 @@ const run = (date: VolumeRun['date'], km: number): VolumeRun => ({
 const volume = (runs: VolumeRun[], period: VolumePeriod, anchor: VolumeRun['date']) =>
   periodVolume(runs, period, anchor, '2026-12-15');
 
-describe('periodTitle', () => {
+describe('the title of a period', () => {
   it('names the week, month, year and all time', () => {
-    expect(periodTitle('week', volume([], 'week', '2026-12-10'), text)).toBe('7–13 Dec');
-    expect(periodTitle('week', volume([], 'week', '2026-12-30'), text)).toBe('28 Dec–3 Jan');
-    expect(periodTitle('month', volume([], 'month', '2026-12-10'), text)).toBe('December 2026');
-    expect(periodTitle('year', volume([], 'year', '2026-12-10'), text)).toBe('2026');
-    expect(periodTitle('all', volume([], 'all', '2026-12-10'), text)).toBe('All time');
+    expect(text.progress.volume.title('week', volume([], 'week', '2026-12-10'))).toBe('7–13 Dec');
+    expect(text.progress.volume.title('week', volume([], 'week', '2026-12-30'))).toBe(
+      '28 Dec–3 Jan',
+    );
+    expect(text.progress.volume.title('month', volume([], 'month', '2026-12-10'))).toBe(
+      'December 2026',
+    );
+    expect(text.progress.volume.title('year', volume([], 'year', '2026-12-10'))).toBe('2026');
+    expect(text.progress.volume.title('all', volume([], 'all', '2026-12-10'))).toBe('All time');
   });
 });
 
@@ -131,9 +127,9 @@ describe('runName', () => {
   });
 });
 
-describe('recordName', () => {
+describe('the name of a record', () => {
   it('names each record distance', () => {
-    expect(RECORD_DISTANCES_M.map((m) => recordName(m, text))).toEqual([
+    expect(RECORD_DISTANCES_M.map((m) => text.progress.records.distance(m))).toEqual([
       '1K',
       '1 mile',
       '5K',
@@ -144,16 +140,16 @@ describe('recordName', () => {
   });
 
   it('rejects a distance that is not a record distance', () => {
-    expect(() => recordName(3000, text)).toThrow();
+    expect(() => text.progress.records.distance(3000)).toThrow();
   });
 });
 
-describe('recordDate', () => {
+describe('the date of a record', () => {
   it('leaves the year off in the current year', () => {
-    expect(recordDate('2026-11-14', '2026-12-15', text)).toBe('14 Nov');
+    expect(text.progress.records.date('2026-11-14', '2026-12-15')).toBe('14 Nov');
   });
 
   it('adds the year for an earlier year', () => {
-    expect(recordDate('2024-11-14', '2026-12-15', text)).toBe('14 Nov 2024');
+    expect(text.progress.records.date('2024-11-14', '2026-12-15')).toBe('14 Nov 2024');
   });
 });

@@ -1,53 +1,41 @@
-import { distanceMetres, fitnessBasis } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, RaceResult } from '@openrun/engine';
-import type { Text } from '@openrun/text';
-import { RACE_DISTANCES } from './distances';
+import { fitnessBasis } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
+import type { FitnessSource, Text } from '@openrun/text';
 
-export function distanceName(metres: number, unit: DistanceUnit, text: Text): string {
-  const race = RACE_DISTANCES.find((d) => Math.abs(distanceMetres(d) - metres) < 50);
-  return race ? text.shared.distanceInSentence[race] : text.format.distance(metres, unit);
-}
-
-function sourceLine(
-  plan: Plan,
-  result: RaceResult | undefined,
-  unit: DistanceUnit,
-  text: Text,
-  from: 'from' | 'From',
-): string {
-  if (plan.profile.vdotEstimated || !result) return `${from} your level`;
-  const date = text.format.date(result.date, 'short');
-  if (result.source === 'timeTrial') return `${from} your time trial, ${date}`;
-  if (result.source === 'training') return `${from} your training, ${date}`;
-  if (result.source === 'tuneUp') {
-    const tuneUp = plan.weeks
-      .flatMap((w) => w.sessions)
-      .find((s) => s.kind === 'tuneUp' && s.date === result.date);
-    const name =
-      tuneUp?.kind === 'tuneUp'
-        ? text.tuneUpName(tuneUp, unit)
-        : distanceName(result.distanceM, unit, text);
-    return `${from} your ${name}, ${date}`;
+function fitnessSource(plan: Plan): FitnessSource {
+  const result = fitnessBasis(plan.request);
+  if (plan.profile.vdotEstimated || !result) return { from: 'level' };
+  const { source } = result;
+  if (source === undefined) return { from: 'entered', race: result };
+  switch (source) {
+    case 'tuneUp': {
+      const tuneUp = plan.weeks
+        .flatMap((w) => w.sessions)
+        .find((s) => s.kind === 'tuneUp' && s.date === result.date);
+      return tuneUp?.kind === 'tuneUp'
+        ? { from: 'tuneUp', race: tuneUp, inPlan: true }
+        : { from: 'tuneUp', race: result, inPlan: false };
+    }
+    case 'timeTrial':
+    case 'training':
+      return { from: source, date: result.date };
   }
-  return `${from} the ${distanceName(result.distanceM, unit, text)} time you entered, ${date}`;
 }
 
-// Says where "Fitness today" comes from, and whether a coming time trial will check it. from: how the
-// first line starts, in the middle of a sentence or as its own
+// Says where "Fitness today" comes from, and whether a coming time trial will check it. use: how the
+// first line is read
 export function fitnessSourceLines(
   plan: Plan,
   today: IsoDate,
   unit: DistanceUnit,
   text: Text,
-  from: 'from' | 'From' = 'from',
+  use: 'ownLine' | 'inSentence' = 'inSentence',
 ): string[] {
-  const result = fitnessBasis(plan.request);
-  const first = sourceLine(plan, result, unit, text, from);
-  if (result?.source) return [first];
+  const { fitness } = text.progress;
+  const first = fitness.source(fitnessSource(plan), use, unit);
+  if (fitnessBasis(plan.request)?.source) return [first];
   const trial = plan.weeks
     .flatMap((w) => w.sessions)
     .find((s) => s.kind === 'run' && s.templateId === 'time-trial-5k' && s.date >= today);
-  return trial
-    ? [first, `Time trial on ${text.format.date(trial.date, 'short')} will check it`]
-    : [first];
+  return trial ? [first, fitness.timeTrialCheck(trial.date)] : [first];
 }

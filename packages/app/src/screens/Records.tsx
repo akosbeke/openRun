@@ -4,7 +4,7 @@ import { BackToActivity } from '../components/BackToActivity';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
-import { recordDate, recordName, runName } from '../lib/progressText';
+import { runName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -19,16 +19,19 @@ export const Records: FC<{
 }> = ({ records, pending, date, today }) => {
   const unit = useUnit();
   const text = useText();
+  const { records: words } = text.progress;
   const rows = [
     ...records.distances.map(({ distanceM, best }) => ({
-      name: recordName(distanceM, text),
-      none: 'No run this long yet',
+      key: distanceM,
+      name: words.distance(distanceM),
+      none: words.noDistance,
       value: best ? text.format.raceTime(best.timeS) : NONE,
       run: best?.run,
     })),
     {
-      name: 'Longest run',
-      none: 'No runs yet',
+      key: 'longest',
+      name: words.longest,
+      none: words.noLongest,
       value: records.longest ? text.format.volume(records.longest.distanceM, unit) : NONE,
       run: records.longest,
     },
@@ -36,25 +39,20 @@ export const Records: FC<{
   return (
     <div className="activity">
       <PageHeader back={<BackToActivity date={date} />} title={text.shared.place.records} />
-      <p className="activity-note">
-        Your fastest time over each distance, found inside any outdoor run, from openRun or another
-        app.
-      </p>
+      <p className="activity-note">{words.note}</p>
       {pending ? (
         <Panel>
-          <p className="activity-text">Records show once every run has been read.</p>
+          <p className="activity-text">{words.pending}</p>
         </Panel>
       ) : (
         <>
           <Panel>
             <ul className="rows">
-              {rows.map(({ name, none, value, run }) => (
-                <li key={name}>
+              {rows.map(({ key, name, none, value, run }) => (
+                <li key={key}>
                   <Row
                     title={name}
-                    sub={
-                      run ? `${runName(run, text)} · ${recordDate(run.date, today, text)}` : none
-                    }
+                    sub={run ? `${runName(run, text)} · ${words.date(run.date, today)}` : none}
                     value={value}
                     {...(run
                       ? { href: toHash({ name: 'run', id: run.id }, date) }
@@ -64,9 +62,7 @@ export const Records: FC<{
               ))}
             </ul>
           </Panel>
-          <p className="activity-note">
-            Treadmill runs don&apos;t count: their distance comes from your wrist.
-          </p>
+          <p className="activity-note">{words.treadmillNote}</p>
         </>
       )}
     </div>

@@ -1,4 +1,4 @@
-import type { StandardDistance } from '@openrun/engine';
+import type { IsoDate, StandardDistance } from '@openrun/engine';
 
 // What the app has words for and the engine has no type for
 
@@ -50,3 +50,15 @@ export type SessionState =
 
 // How much of a week or an activity there is
 export type Amount = { readonly metres: number } | { readonly seconds: number };
+
+type DatedRace = { readonly distanceM: number; readonly date: IsoDate };
+// What today's fitness is based on. inPlan: the plan still has the tune-up race, so it has a name
+export type FitnessSource =
+  | { readonly from: 'level' }
+  | { readonly from: 'timeTrial' | 'training'; readonly date: IsoDate }
+  | {
+      readonly from: 'tuneUp';
+      readonly race: DatedRace & { readonly name?: string };
+      readonly inPlan: boolean;
+    }
+  | { readonly from: 'entered'; readonly race: DatedRace };

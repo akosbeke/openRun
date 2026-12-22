@@ -2,14 +2,7 @@ import { textFor } from '@openrun/text';
 import { describe, expect, it } from 'vitest';
 import { vdotFromResult } from '@openrun/engine';
 import type { FitnessEntry } from '@openrun/engine';
-import {
-  basisLine,
-  causeTitle,
-  tenKChange,
-  trendPath,
-  trendPoints,
-  trendTicks,
-} from './fitnessTrend';
+import { tenKChange, trendPath, trendPoints, trendTicks } from './fitnessTrend';
 
 const text = textFor('en');
 
@@ -139,9 +132,9 @@ describe('tenKChange', () => {
   });
 });
 
-describe('causeTitle', () => {
+describe('the cause of a change', () => {
   const title = (cause: FitnessEntry['cause'], today = '2026-12-15') =>
-    causeTitle(entry('2026-09-22', 3300, { cause }), textFor('en'), { unit: 'km', today });
+    text.progress.fitness.cause(cause, { unit: 'km', today });
 
   it('names each cause', () => {
     expect(title({ kind: 'plan', planKind: 'recovery' })).toBe('Recovery started');
@@ -153,38 +146,44 @@ describe('causeTitle', () => {
   });
 });
 
-describe('basisLine', () => {
+describe('the result behind an entry', () => {
   const basis = { distanceM: 10000, timeS: 3171, date: '2026-11-14' };
 
   it('says the level was estimated when there is no basis', () => {
-    expect(basisLine(entry('2026-09-22', 3300), 'km', text)).toBe('Estimated from your level');
+    expect(text.progress.fitness.basis(entry('2026-09-22', 3300).basis, 'km')).toBe(
+      'Estimated from your level',
+    );
   });
 
   it('names the source of the basis', () => {
     expect(
-      basisLine(
-        entry('2026-11-14', 3171, { basis: { ...basis, source: 'timeTrial' } }),
+      text.progress.fitness.basis(
+        entry('2026-11-14', 3171, { basis: { ...basis, source: 'timeTrial' } }).basis,
         'km',
-        text,
       ),
     ).toBe('Time trial: 10K in 52:51');
     expect(
-      basisLine(entry('2026-11-14', 3171, { basis: { ...basis, source: 'tuneUp' } }), 'km', text),
+      text.progress.fitness.basis(
+        entry('2026-11-14', 3171, { basis: { ...basis, source: 'tuneUp' } }).basis,
+        'km',
+      ),
     ).toBe('Race: 10K in 52:51');
     expect(
-      basisLine(entry('2026-11-14', 3171, { basis: { ...basis, source: 'training' } }), 'km', text),
+      text.progress.fitness.basis(
+        entry('2026-11-14', 3171, { basis: { ...basis, source: 'training' } }).basis,
+        'km',
+      ),
     ).toBe('From your training: 10K in 52:51');
     expect(
-      basisLine(
-        entry('2026-09-22', 3300, { basis: { ...basis, timeS: 3300, distanceM: 10000 } }),
+      text.progress.fitness.basis(
+        entry('2026-09-22', 3300, { basis: { ...basis, timeS: 3300, distanceM: 10000 } }).basis,
         'km',
-        text,
       ),
     ).toBe('10K in 55:00, entered by you');
   });
 
   it('gives an unnamed distance in the unit', () => {
     const custom = entry('2026-11-14', 3171, { basis: { ...basis, distanceM: 8046.72 } });
-    expect(basisLine(custom, 'mi', text)).toBe('5 mi in 52:51, entered by you');
+    expect(text.progress.fitness.basis(custom.basis, 'mi')).toBe('5 mi in 52:51, entered by you');
   });
 });

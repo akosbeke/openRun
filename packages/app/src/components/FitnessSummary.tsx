@@ -58,8 +58,8 @@ export const FitnessSummary: FC<{
   const change = tenKChange(log, text);
   return (
     <Panel
-      title="If you raced today"
-      label="If you raced today"
+      title={text.progress.fitness.ifRacedToday}
+      label={text.progress.fitness.ifRacedToday}
       href={toHash({ name: 'fitness' }, date)}
     >
       <RaceEstimates entry={last} />

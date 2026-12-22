@@ -6,8 +6,6 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import {
-  basisLine,
-  causeTitle,
   tenKChange,
   tenKEstimate,
   trendLabel,
@@ -53,7 +51,7 @@ function Chart({ log, today }: { log: readonly FitnessEntry[]; today: IsoDate })
         {text.shared.nearDayTitle.today}
       </text>
       <text className="fitness-chart-text" x="0" y="186">
-        Faster is higher
+        {text.progress.fitness.fasterIsHigher}
       </text>
     </svg>
   );
@@ -68,6 +66,7 @@ export const Fitness: FC<{
 }> = ({ log, date, today, rebuilt = false }) => {
   const unit = useUnit();
   const text = useText();
+  const { fitness } = text.progress;
   const last = log[log.length - 1];
   const change = tenKChange(log, text);
   return (
@@ -75,30 +74,22 @@ export const Fitness: FC<{
       <PageHeader back={<BackToActivity date={date} />} title={text.shared.place.fitness} />
       {last ? (
         <>
-          <Panel title="If you raced today" label="If you raced today">
+          <Panel title={fitness.ifRacedToday} label={fitness.ifRacedToday}>
             <RaceEstimates entry={last} />
-            <p className="activity-note">
-              From the fitness your plan&apos;s paces use. Effort and weather on the day still
-              decide the real time.
-            </p>
+            <p className="activity-note">{fitness.note}</p>
           </Panel>
-          <Panel title="Estimated 10K" label="Estimated 10K">
+          <Panel title={fitness.estimated} label={fitness.estimated}>
             {change && <p className="activity-note">{change}</p>}
             <Chart log={log} today={today} />
           </Panel>
-          <Panel title="What changed it" label="What changed it">
-            {rebuilt && (
-              <p className="activity-note">
-                Your earlier fitness history couldn&apos;t be read, so it was rebuilt from your
-                plans.
-              </p>
-            )}
+          <Panel title={fitness.whatChanged} label={fitness.whatChanged}>
+            {rebuilt && <p className="activity-note">{fitness.rebuilt}</p>}
             <ul className="rows">
               {[...log].reverse().map((e, i) => (
                 <li key={i}>
                   <Row
-                    title={causeTitle(e, text, { unit, today })}
-                    sub={`${text.format.date(e.date, 'short')} · ${basisLine(e, unit, text)}`}
+                    title={fitness.cause(e.cause, { unit, today })}
+                    sub={`${text.format.date(e.date, 'short')} · ${fitness.basis(e.basis, unit)}`}
                     value={tenKEstimate(e, text)}
                   />
                 </li>
@@ -108,7 +99,7 @@ export const Fitness: FC<{
         </>
       ) : (
         <Panel>
-          <p className="activity-text">Your fitness shows here once you have a plan with paces.</p>
+          <p className="activity-text">{fitness.none}</p>
         </Panel>
       )}
     </div>

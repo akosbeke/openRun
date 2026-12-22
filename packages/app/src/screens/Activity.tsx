@@ -28,26 +28,21 @@ import { useUnit } from '../lib/unit';
 // The rest is on the page of all activities
 const RECENT = 5;
 
-const UNREADABLE_NOTICE = "Your saved runs couldn't be read, so new runs aren't being saved.";
-
 function AllTime({ runs, today }: { runs: readonly RunSummary[]; today: IsoDate }) {
   const unit = useUnit();
-  const text = useText();
+  const { format, progress } = useText();
   const total = useMemo(() => periodVolume(runs, 'all', today, today), [runs, today]);
-  const first = total.start;
   return (
-    <Panel title="All time" label="All time">
+    <Panel title={progress.allTime} label={progress.allTime}>
       <Figures
         columns={3}
         figures={[
-          { label: 'Runs', value: [{ text: String(total.runs), num: true }] },
-          { label: 'Distance', value: text.format.volumeParts(total.distanceM, unit) },
-          { label: 'Time', value: text.format.totalTimeParts(total.movingS) },
+          { label: progress.figure.runs, value: [{ text: String(total.runs), num: true }] },
+          { label: progress.figure.distance, value: format.volumeParts(total.distanceM, unit) },
+          { label: progress.figure.time, value: format.totalTimeParts(total.movingS) },
         ]}
       />
-      <p className="activity-note">
-        {`Since ${text.format.date(first, 'shortYear')}, every run in Apple Health.`}
-      </p>
+      <p className="activity-note">{progress.since(total.start)}</p>
     </Panel>
   );
 }
@@ -83,6 +78,7 @@ export const Activity: FC<{
 }) => {
   const unit = useUnit();
   const text = useText();
+  const { progress } = text;
   const hasRuns = counted.length > 0;
   const past = useMemo(() => pastRows(counted, activities, date), [counted, activities, date]);
   return (
@@ -98,17 +94,8 @@ export const Activity: FC<{
           />
         }
       />
-      {!indexReadable && <Notice role="status" text={UNREADABLE_NOTICE} />}
-      {dropped > 0 && (
-        <Notice
-          role="status"
-          text={
-            dropped === 1
-              ? "1 saved run couldn't be read."
-              : `${dropped} saved runs couldn't be read.`
-          }
-        />
-      )}
+      {!indexReadable && <Notice role="status" text={progress.unreadable} />}
+      {dropped > 0 && <Notice role="status" text={progress.dropped(dropped)} />}
       {history && <HealthHistoryCard {...history} />}
       {hasRuns && <VolumeSection runs={counted} view={view} today={today} onView={onView} />}
       {hasRuns && (
@@ -118,15 +105,15 @@ export const Activity: FC<{
       {hasRuns && <AllTime runs={counted} today={today} />}
       {runs.length === 0 && indexReadable && dropped === 0 && (
         <Panel>
-          <p className="activity-text">No runs yet.</p>
+          <p className="activity-text">{progress.noRuns}</p>
         </Panel>
       )}
       {past.length > 0 && (
-        <Panel title="Recent" label="Recent">
+        <Panel title={progress.recent} label={progress.recent}>
           <ul className="past-run-list">{past.slice(0, RECENT).map((item) => item.row)}</ul>
           {past.length > RECENT && (
             <div className="see-all">
-              <Row title="See all activities" href={toHash({ name: 'activities' }, date)} />
+              <Row title={progress.seeAll} href={toHash({ name: 'activities' }, date)} />
             </div>
           )}
         </Panel>

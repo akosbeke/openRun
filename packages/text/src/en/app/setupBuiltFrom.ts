@@ -7,20 +7,18 @@ import type {
   PlanRequest,
   RaceResult,
   Runner,
-  StandardDistance,
   StrengthPrefs,
   Style,
   Weekday,
 } from '@openrun/engine';
 import type { Format } from '../../format.js';
+import { RACES } from '../../namedDistances.js';
 import type { Plural } from '../../plural.js';
 import { DISTANCES_IN_SENTENCE } from '../distances.js';
 
 type Race = Extract<PlanRequest, { kind: 'race' }>['race'];
 type Base = Extract<PlanRequest, { kind: 'base' }>['base'];
 type Recovery = Extract<PlanRequest, { kind: 'recovery' }>['recoveringFrom'];
-
-const RACES: readonly StandardDistance[] = ['5k', '10k', 'half', 'marathon'];
 
 const COURSE: Record<Race['elevation'], string> = {
   flat: 'flat course',

@@ -1,7 +1,6 @@
 import { daysBetween, distanceMetres, predictRaceTimeS } from '@openrun/engine';
-import type { DistanceUnit, FitnessEntry, IsoDate } from '@openrun/engine';
-import type { ChangeContext, Text } from '@openrun/text';
-import { distanceName } from './raceStats';
+import type { FitnessEntry, IsoDate } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 
 export interface TrendPoint {
   readonly x: number;
@@ -72,40 +71,11 @@ export function tenKChange(log: readonly FitnessEntry[], text: Text): string | u
   const last = log[log.length - 1];
   if (!first || !last) return undefined;
   const delta = Math.round(tenKTime(first)) - Math.round(tenKTime(last));
-  if (delta === 0) return undefined;
-  return `10K ${text.format.raceTime(Math.abs(delta))} ${delta > 0 ? 'faster' : 'slower'} since ${text.format.date(first.date, 'short')}`;
+  return delta === 0 ? undefined : text.progress.fitness.tenKChange(delta, first.date);
 }
 
-export function causeTitle(entry: FitnessEntry, text: Text, context: ChangeContext): string {
-  switch (entry.cause.kind) {
-    case 'plan':
-      return entry.cause.planKind === 'recovery' ? 'Recovery started' : 'Plan started';
-    case 'change':
-      return text.change(entry.cause.note, context);
-    case 'raceResult':
-      return 'Race result';
-  }
-}
-
-const SOURCE_PREFIX = {
-  timeTrial: 'Time trial: ',
-  tuneUp: 'Race: ',
-  training: 'From your training: ',
-} as const;
-
-export function basisLine(entry: FitnessEntry, unit: DistanceUnit, text: Text): string {
-  const { basis } = entry;
-  if (!basis) return 'Estimated from your level';
-  const result = `${distanceName(basis.distanceM, unit, text)} in ${text.format.raceTime(basis.timeS)}`;
-  return basis.source ? `${SOURCE_PREFIX[basis.source]}${result}` : `${result}, entered by you`;
-}
-
-export function trendLabel(log: readonly FitnessEntry[], text: Text): string {
-  const steps = log.map(
-    (e) => `${text.format.raceTime(tenKTime(e))} on ${text.format.date(e.date, 'short')}`,
-  );
-  return `Estimated 10K: ${steps.join(', ')}`;
-}
+export const trendLabel = (log: readonly FitnessEntry[], text: Text): string =>
+  text.progress.fitness.trend(log.map((e) => ({ timeS: tenKTime(e), date: e.date })));
 
 export const tenKEstimate = (entry: FitnessEntry, text: Text): string =>
   text.format.raceTime(tenKTime(entry));

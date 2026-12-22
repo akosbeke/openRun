@@ -30,20 +30,15 @@ const effortLevel = (rpe: number) => Math.min(5, Math.max(1, Math.ceil(rpe / 2))
 
 function Column({ session, x }: { session: Paced; x: number }) {
   const unit = useUnit();
-  const { format } = useText();
-  const speed = (kph: number) => format.speedNumber(kph, unit);
-  const withUnit = (speeds: string) => format.measure(speeds, format.speedUnit(unit));
+  const { format, progress } = useText();
+  const words = progress.paceCheck;
   const { fastestKph, slowestKph, bands } = session.reps;
   const minKph = Math.min(...bands.map((b) => b.minKph));
   const maxKph = Math.max(...bands.map((b) => b.maxKph));
   const cx = x + COLUMN_W / 2;
   const { effort } = session;
   const fill = effort === undefined ? 'var(--ink-2)' : `var(--effort-${effortLevel(effort)})`;
-  const effortText = effort === undefined ? 'no effort' : `effort ${effort}`;
-  const date = format.date(session.date, 'short');
-  const speeds =
-    fastestKph === slowestKph ? speed(fastestKph) : `${speed(slowestKph)}–${speed(fastestKph)}`;
-  const label = `${date}, ${effortText}: ${withUnit(speeds)} against ${withUnit(`${speed(minKph)}–${speed(maxKph)}`)}`;
+  const label = words.session({ ...session, fastestKph, slowestKph }, { minKph, maxKph }, unit);
   const top = yOf(fastestKph, minKph, maxKph);
   const bottom = yOf(slowestKph, minKph, maxKph);
   return (
@@ -62,11 +57,11 @@ function Column({ session, x }: { session: Paced; x: number }) {
         />
       )}
       <text className="pace-chart-text" x={cx} y={PAD + PLOT_H + 20} textAnchor="middle">
-        {date}
+        {format.date(session.date, 'short')}
       </text>
       {effort !== undefined && (
         <text className="pace-chart-text" x={cx} y={PAD + PLOT_H + 36} textAnchor="middle">
-          {effortText}
+          {words.effort(effort)}
         </text>
       )}
     </g>
@@ -74,6 +69,7 @@ function Column({ session, x }: { session: Paced; x: number }) {
 }
 
 export function PaceChart({ sessions }: { sessions: readonly Paced[] }) {
+  const { paceCheck: words } = useText().progress;
   const width = sessions.length * COLUMN_W;
   const scroller = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
@@ -95,7 +91,7 @@ export function PaceChart({ sessions }: { sessions: readonly Paced[] }) {
       className="pace-chart"
       ref={scroller}
       role="group"
-      aria-label="Rep speeds against the target band"
+      aria-label={words.chart}
       tabIndex={scrolls ? 0 : undefined}
     >
       <svg width={width} height={2 * PAD + PLOT_H + LABELS_H} role="presentation">

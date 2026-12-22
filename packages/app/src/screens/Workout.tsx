@@ -430,7 +430,7 @@ function RacePage({
       {goalRace && (
         <TextPanel
           title={words.figure.fitnessToday}
-          texts={fitnessSourceLines(plan, today, unit, text, 'From')}
+          texts={fitnessSourceLines(plan, today, unit, text, 'ownLine')}
         />
       )}
       <Why session={race} hero={hero} />

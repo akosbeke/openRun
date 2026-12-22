@@ -1,6 +1,5 @@
 import type { FC } from 'react';
 import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
-import { recordDate, recordName } from '../lib/progressText';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -19,17 +18,20 @@ interface Props {
 export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => {
   const unit = useUnit();
   const text = useText();
+  const { records: words } = text.progress;
   const rows = [
     ...SHOWN_DISTANCES_M.map((distanceM) => {
       const best = records.distances.find((d) => d.distanceM === distanceM)?.best;
       return {
-        name: recordName(distanceM, text),
+        key: distanceM,
+        name: words.distance(distanceM),
         value: best ? text.format.raceTime(best.timeS) : NONE,
         run: best?.run,
       };
     }),
     {
-      name: 'Longest run',
+      key: 'longest',
+      name: words.longest,
       value: records.longest ? text.format.unbroken.volume(records.longest.distanceM, unit) : NONE,
       run: records.longest,
     },
@@ -41,15 +43,15 @@ export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => 
       href={toHash({ name: 'records' }, date)}
     >
       {pending ? (
-        <p className="activity-text">Records show once every run has been read.</p>
+        <p className="activity-text">{words.pending}</p>
       ) : (
         <table className="table">
           <tbody>
             {rows.map((r) => (
-              <tr key={r.name}>
+              <tr key={r.key}>
                 <th scope="row">{r.name}</th>
                 <td className={r.run ? undefined : 'table-faint'}>{r.value}</td>
-                <td className="table-faint">{r.run ? recordDate(r.run.date, today, text) : ''}</td>
+                <td className="table-faint">{r.run ? words.date(r.run.date, today) : ''}</td>
               </tr>
             ))}
           </tbody>

@@ -65,3 +65,5 @@ export function changeText(f: Format) {
     }
   };
 }
+
+export type ChangeText = ReturnType<typeof changeText>;

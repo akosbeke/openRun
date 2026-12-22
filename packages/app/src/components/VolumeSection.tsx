@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { FC } from 'react';
 import { periodVolume, shiftPeriod } from '@openrun/engine';
 import type { IsoDate, VolumePeriod, VolumeRun } from '@openrun/engine';
-import { bucketLabel, periodTitle, volumeLabel } from '../lib/progressText';
+import { bucketLabel, volumeLabel } from '../lib/progressText';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { IconButton } from './ui/Button';
@@ -15,12 +15,7 @@ export interface ProgressView {
   readonly anchor: IsoDate;
 }
 
-const PERIODS: readonly { value: VolumePeriod; label: string }[] = [
-  { value: 'week', label: 'Week' },
-  { value: 'month', label: 'Month' },
-  { value: 'year', label: 'Year' },
-  { value: 'all', label: 'All' },
-];
+const PERIODS: readonly VolumePeriod[] = ['week', 'month', 'year', 'all'];
 
 const MAX_BAR = 68;
 const MIN_BAR = 5;
@@ -39,6 +34,7 @@ interface Props {
 export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
   const unit = useUnit();
   const text = useText();
+  const { figure, volume: words } = text.progress;
   const { period, anchor } = view;
   const volume = useMemo(
     () => periodVolume(runs, period, anchor, today),
@@ -77,25 +73,25 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
   return (
     <>
       <Segmented
-        label="Period"
-        options={PERIODS}
+        label={words.period}
+        options={PERIODS.map((p) => ({ value: p, label: words.periodOption[p] }))}
         value={period}
         onChange={(next) => onView({ period: next, anchor })}
       />
-      <Panel label="Volume">
+      <Panel label={words.heading}>
         <div className="volume-stepper">
-          {period !== 'all' && stepper(period, 'back', 'Previous period', -1, !canGoBack)}
+          {period !== 'all' && stepper(period, 'back', words.previous, -1, !canGoBack)}
           <span className="volume-title" aria-live="polite">
-            {periodTitle(period, volume, text)}
+            {words.title(period, volume)}
           </span>
-          {period !== 'all' && stepper(period, 'chevron', 'Next period', 1, !canGoForward)}
+          {period !== 'all' && stepper(period, 'chevron', words.next, 1, !canGoForward)}
         </div>
         <Figures
           columns={3}
           figures={[
-            { label: 'Distance', value: text.format.volumeParts(volume.distanceM, unit) },
-            { label: 'Time', value: text.format.totalTimeParts(volume.movingS) },
-            { label: 'Runs', value: [{ text: String(volume.runs), num: true }] },
+            { label: figure.distance, value: text.format.volumeParts(volume.distanceM, unit) },
+            { label: figure.time, value: text.format.totalTimeParts(volume.movingS) },
+            { label: figure.runs, value: [{ text: String(volume.runs), num: true }] },
           ]}
         />
         <div className={dense ? 'volume-chart-wrap volume-dense' : 'volume-chart-wrap'}>
