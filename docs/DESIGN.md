@@ -340,8 +340,8 @@ One sheet, "Log run", logs a run and how it felt. It opens from Today and from t
 - **Effort** from 1 to 10, as chips. It can be left out.
 - **The reason,** for a skipped run: no time, ill, injured, tired or sore, other.
 - **The speeds step:** linking an indoor run to an open session with paced reps opens this sheet with
-  only the speeds and the effort, which starts at the run's own and is needed here. Save links the run;
-  Cancel links nothing.
+  only the speeds and the effort, which starts at the run's own and is needed here. Its title is the
+  session's name, with the day of the run under it. Save links the run; Cancel links nothing.
 
 The speeds and the effort feed the pace check. A skip can lead to a suggestion on Today.
 

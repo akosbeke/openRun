@@ -9,6 +9,7 @@ import {
 } from '@openrun/engine';
 import type {
   DistanceUnit,
+  IsoDate,
   Plan,
   RunSession,
   SessionLog,
@@ -86,15 +87,17 @@ export const logStart = (
     runIds.includes(pending.workoutId) && { runId: pending.workoutId }),
 });
 
-// Both throw the engine's refusal. onLink: asks only for what linking a treadmill run needs
+// Both throw the engine's refusal. onLink: asks only for what linking a treadmill run needs;
+// runDate: the day of that run, which can differ from the session's
 type OnSave =
-  | { onLog: (entry: SessionLog) => void; onLink?: never }
-  | { onLink: (treadmill: TreadmillEntry) => void; onLog?: never };
+  | { onLog: (entry: SessionLog) => void; onLink?: never; runDate?: never }
+  | { onLink: (treadmill: TreadmillEntry) => void; runDate: IsoDate; onLog?: never };
 
 export const LogSheet: FC<
   LogStart & OnSave & { plan: Plan; run: RunSession; onClose: () => void }
-> = ({ plan, run, initialWhere, initialEffort, runId, onLog, onLink, onClose }) => {
+> = ({ plan, run, initialWhere, initialEffort, runId, onLog, onLink, runDate, onClose }) => {
   const unit = useUnit();
+  const day = runDate ?? run.date;
   const saved = logFor(plan, run.id);
   const linkedRunId = saved?.runId ?? runId;
   const reps = pacedReps(run, unit);
@@ -159,8 +162,8 @@ export const LogSheet: FC<
 
   return (
     <SheetForm
-      title="Log run"
-      sub={`${formatDate(run.date, 'weekday')} ${formatDate(run.date, 'short')}`}
+      title={onLink ? run.name : 'Log run'}
+      sub={`${formatDate(day, 'weekday')} ${formatDate(day, 'short')}`}
       onClose={onClose}
       error={error}
       actions={

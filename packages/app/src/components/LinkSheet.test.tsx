@@ -40,7 +40,7 @@ const open = (run: RunSummary, onLink: OnLink = vi.fn(), plan: Plan = benchmark)
 
 const sheet = () => screen.getByRole('dialog', { name: 'Link to a planned run' });
 const pick = (name: string) => fireEvent.click(within(sheet()).getByRole('button', { name }));
-const speedsSheet = () => screen.getByRole('dialog', { name: 'Log run' });
+const speedsSheet = () => screen.getByRole('dialog', { name: session(CRUISE).name });
 const press = (name: string) =>
   fireEvent.click(within(speedsSheet()).getByRole('button', { name }));
 
@@ -90,6 +90,13 @@ describe('LinkSheet', () => {
         },
       });
       expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('names the session and the day of the run while it asks for the speeds', () => {
+      open({ ...indoor, date: '2026-11-24' });
+      pick('Cruise Thu 26 Nov 8 km');
+      within(speedsSheet()).getByRole('heading', { level: 2, name: session(CRUISE).name });
+      within(speedsSheet()).getByText('Tue 24 Nov');
     });
 
     it('links nothing when the speeds are cancelled', () => {

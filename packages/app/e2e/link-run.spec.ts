@@ -82,6 +82,8 @@ test.describe('linking a run', () => {
 
     await page.getByRole('button', { name: 'Link to a planned run' }).click();
     const sheet = page.getByRole('dialog', { name: 'Link to a planned run' });
+    // The sizes look as in the session page's sheet, not as the figures of an activity page
+    await expect(sheet.locator('.row-value').first()).toHaveCSS('font-weight', '400');
     await sheet.getByRole('button', { name: /^Easy run/ }).click();
     await expect(sheet).toBeHidden();
     await expect(heading(page, 'Easy run')).toBeVisible();
@@ -148,11 +150,12 @@ test.describe('linking a run', () => {
         .getByRole('dialog', { name: 'Link to a planned run' })
         .getByRole('button', { name: new RegExp(`^${tempo.name}`) })
         .click();
-    const speeds = page.getByRole('dialog', { name: 'Log run' });
+    const speeds = page.getByRole('dialog', { name: tempo.name });
 
     // Cancel links nothing
     await link.click();
     await pick();
+    await expect(speeds.getByText('Fri 11 Dec')).toBeVisible();
     await speeds.getByRole('button', { name: 'Cancel' }).click();
     await expect(speeds).toBeHidden();
     await expect(link).toBeVisible();

@@ -479,10 +479,11 @@ describe('LogSheet', () => {
           initialWhere="treadmill"
           {...(initialEffort !== undefined && { initialEffort })}
           onLink={onLink}
+          runDate="2026-11-24"
           onClose={onClose}
         />,
       );
-      return { onLink, onClose, dialog: screen.getByRole('dialog', { name: 'Log run' }) };
+      return { onLink, onClose, dialog: screen.getByRole('dialog', { name: run(CRUISE).name }) };
     };
 
     it('asks only for the speeds and the effort, and gives both', () => {

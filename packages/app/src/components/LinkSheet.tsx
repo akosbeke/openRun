@@ -38,6 +38,7 @@ export const LinkSheet: FC<{
       <LogSheet
         plan={plan}
         run={session}
+        runDate={run.date}
         initialWhere="treadmill"
         {...(run.effort !== undefined && { initialEffort: run.effort })}
         onLink={(treadmill) => onLink({ runId: run.id, sessionId: session.id, treadmill })}
