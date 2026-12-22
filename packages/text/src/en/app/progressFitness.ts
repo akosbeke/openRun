@@ -9,7 +9,7 @@ import type {
 } from '@openrun/engine';
 import type { FitnessSource } from '../../codes.js';
 import type { Format } from '../../format.js';
-import { raceNear } from '../../namedDistances.js';
+import { nameOrDistance } from '../../namedDistances.js';
 import { speedRange } from '../../repSpeeds.js';
 import type { ChangeContext, ChangeText } from '../changes.js';
 import { DISTANCES_IN_SENTENCE } from '../distances.js';
@@ -38,10 +38,7 @@ type PacedSession = Pick<PaceSession, 'date' | 'effort'> & {
 export function fitnessText(f: Format, change: ChangeText) {
   const { tuneUpName } = distanceNames(f);
   const day = (date: IsoDate) => f.date(date, 'short');
-  const distance = (metres: number, unit: DistanceUnit): string => {
-    const race = raceNear(metres);
-    return race ? DISTANCES_IN_SENTENCE[race] : f.distance(metres, unit);
-  };
+  const distance = nameOrDistance(f, DISTANCES_IN_SENTENCE);
 
   return {
     ifRacedToday: 'If you raced today',

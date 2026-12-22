@@ -38,13 +38,13 @@ it('says what each permission is for', () => {
     workoutsAndRuns: {
       title: 'Futások az Apple Watchodon',
       body: [
-        'Az openRun az Apple Watchodra küldi a következő hét futásait, az ismétlésekhez tempójelzéssel, és visszaolvassa a befejezett futásaidat, hogy naplózza őket.',
+        'Az openRun az Apple Watchodra küldi a következő hét futásait, az ismétlésekhez tempójelzéssel, és beolvassa a befejezett futásaidat, hogy naplózza őket.',
       ],
     },
     watchDenied: {
       title: 'Futások az Apple Watchodon',
       body: [
-        'Az openRun visszaolvassa a befejezett futásaidat, hogy naplózza őket a tervedben.',
+        'Az openRun beolvassa a befejezett futásaidat, hogy naplózza őket a tervedben.',
         'Az edzések az órádon kikapcsolva maradnak. Engedélyezd őket a Watch appban: Appok › Edzés › Összekapcsolt appok.',
       ],
     },

@@ -2,6 +2,7 @@ import type { LostData, RestoreProblem } from '../../codes.js';
 import type { Shared } from '../../en/app/shared.js';
 import type { Format } from '../../format.js';
 import { lostNames } from '../../lostData.js';
+import { planLine } from '../../restoredPlan.js';
 import type { Text } from '../../text.js';
 import { ACTIVITY_TAB } from './fragments.js';
 
@@ -53,10 +54,7 @@ const LOST: Record<LostData, (n: number) => string> = {
 };
 
 export function restoreText(f: Format, { planName }: Shared, unreadableHere: string): RestoreText {
-  const plan: RestoreText['plan'] = ({ request, end }, unit) => {
-    const name = planName(request, unit);
-    return end === undefined ? name : `${name} · ${f.date(end, 'long')}`;
-  };
+  const plan = planLine(f, planName);
   const added = (n: number) => `${n} hozzáadva`;
 
   return {
@@ -74,10 +72,11 @@ export function restoreText(f: Format, { planName }: Shared, unreadableHere: str
       runs: 'Futások',
       activities: 'Tevékenységek',
       unlogged: 'A fájl mentése után',
-      lost: 'Nem lehet beolvasni',
+      lost: 'Nem olvasható be',
     },
     plan,
-    toPastPlans: (line, unit) => `A korábbi tervek közé kerül: ${plan(line, unit)}`,
+    toPastPlans: (line, unit) =>
+      `Az itteni terved a korábbi tervek közé kerül: ${plan(line, unit)}`,
     noPlan: (why, planHere) => {
       const what =
         why === 'none'
@@ -93,7 +92,8 @@ export function restoreText(f: Format, { planName }: Shared, unreadableHere: str
         ? `Az itteni listát nem lehet beolvasni, ezért lecseréljük · ${added(n)}`
         : 'Az itteni listát nem lehet beolvasni';
     },
-    unlogged: (n) => `${n} futás megmarad ${ACTIVITY_TAB.in}, de a tervben nem lesz teljesítve`,
+    unlogged: (n) =>
+      `${n} futás megmarad ${ACTIVITY_TAB.in}, de a visszaállított tervben nem lesz teljesítettként jelölve`,
     lost: (counts) => lostNames(LOST, counts),
     incomplete: 'Néhány adat már akkor hiányzott, amikor ez a fájl készült.',
   };
@@ -106,13 +106,13 @@ export const removeText: Text['data']['remove'] = {
   unreadable:
     'Néhány adatodat nem sikerült beolvasni, de még megvannak. Mielőtt törlöd őket, zárd be az openRunt, és nyisd meg újra.',
   from: {
-    iPhone: 'Törlődik erről az iPhone-ról',
-    browser: 'Törlődik ebből a böngészőből',
+    iPhone: 'Törlődnek erről az iPhone-ról',
+    browser: 'Törlődnek ebből a böngészőből',
   },
   what: 'A terveid, a futásaid, az edzettségi előzményeid és a beállításaid',
-  fromWatch: 'Törlődik az órádról',
+  fromWatch: 'Törlődnek az órádról',
   watchWhat: 'Az openRun által beütemezett edzések',
-  kept: 'Nem törlődik',
+  kept: 'Nem törlődnek',
   keptWhat: {
     iPhone:
       'Az Egészség appban lévő futások, az exportált fájljaid és az iPhone biztonsági mentései',

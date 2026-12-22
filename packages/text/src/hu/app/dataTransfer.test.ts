@@ -46,7 +46,7 @@ describe('restore', () => {
         runs: 'Futások',
         activities: 'Tevékenységek',
         unlogged: 'A fájl mentése után',
-        lost: 'Nem lehet beolvasni',
+        lost: 'Nem olvasható be',
       },
       incomplete: 'Néhány adat már akkor hiányzott, amikor ez a fájl készült.',
     });
@@ -58,10 +58,10 @@ describe('restore', () => {
     expect(restore.plan(dated, 'km')).toBe('Balaton Félmaraton · 2027. máj. 2., vasárnap');
     expect(restore.plan({ request: named }, 'km')).toBe('Balaton Félmaraton');
     expect(restore.toPastPlans(dated, 'km')).toBe(
-      'A korábbi tervek közé kerül: Balaton Félmaraton · 2027. máj. 2., vasárnap',
+      'Az itteni terved a korábbi tervek közé kerül: Balaton Félmaraton · 2027. máj. 2., vasárnap',
     );
     expect(restore.toPastPlans({ request: named }, 'km')).toBe(
-      'A korábbi tervek közé kerül: Balaton Félmaraton',
+      'Az itteni terved a korábbi tervek közé kerül: Balaton Félmaraton',
     );
   });
 
@@ -101,8 +101,8 @@ describe('restore', () => {
 
   it('counts runs without a log', () => {
     expect([1, 2].map(restore.unlogged)).toEqual([
-      '1 futás megmarad a naplóban, de a tervben nem lesz teljesítve',
-      '2 futás megmarad a naplóban, de a tervben nem lesz teljesítve',
+      '1 futás megmarad a naplóban, de a visszaállított tervben nem lesz teljesítettként jelölve',
+      '2 futás megmarad a naplóban, de a visszaállított tervben nem lesz teljesítettként jelölve',
     ]);
   });
 
@@ -147,13 +147,13 @@ it('says what a delete takes and what stays', () => {
     unreadable:
       'Néhány adatodat nem sikerült beolvasni, de még megvannak. Mielőtt törlöd őket, zárd be az openRunt, és nyisd meg újra.',
     from: {
-      iPhone: 'Törlődik erről az iPhone-ról',
-      browser: 'Törlődik ebből a böngészőből',
+      iPhone: 'Törlődnek erről az iPhone-ról',
+      browser: 'Törlődnek ebből a böngészőből',
     },
     what: 'A terveid, a futásaid, az edzettségi előzményeid és a beállításaid',
-    fromWatch: 'Törlődik az órádról',
+    fromWatch: 'Törlődnek az órádról',
     watchWhat: 'Az openRun által beütemezett edzések',
-    kept: 'Nem törlődik',
+    kept: 'Nem törlődnek',
     keptWhat: {
       iPhone:
         'Az Egészség appban lévő futások, az exportált fájljaid és az iPhone biztonsági mentései',

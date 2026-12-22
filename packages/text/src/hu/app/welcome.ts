@@ -1,13 +1,13 @@
 import type { Text } from '../../text.js';
 
-const WHAT_EACH_NEEDS = 'és hogy melyikhez mi kell az iPhone-odról.';
+const WHAT_EACH_NEEDS = 'Itt látod, melyikhez mire van szükség az iPhone-odon.';
 
 // The first launch, iPhone only
 export const WELCOME: Text['welcome'] = {
   how: {
     eyebrow: 'Üdvözlünk',
     title: 'Így működik az openRun',
-    why: (watch) => `${watch ? 'Három' : 'Két'} rész, ${WHAT_EACH_NEEDS}`,
+    why: (watch) => `${watch ? 'Három' : 'Két'} részből áll. ${WHAT_EACH_NEEDS}`,
     part: {
       plan: {
         title: 'A terved',
@@ -41,7 +41,7 @@ export const WELCOME: Text['welcome'] = {
     ],
     health: [
       { mark: 'strong', text: 'Az Egészség nélkül' },
-      ' a befejezett futásaid nem érkeznek vissza, ezért a terved nem tud magától igazodni. A futásokat kézzel naplózod.',
+      ' a befejezett futásaid nem érkeznek vissza, ezért a terved nem tud magától igazodni. A futásokat kézzel kell naplóznod.',
     ],
     later: (watch) =>
       watch
@@ -64,7 +64,7 @@ export const WELCOME: Text['welcome'] = {
         detail: 'Csatlakozz a szerveredhez, hogy az edzésadataid szinkronban maradjanak.',
       },
       file: {
-        label: 'Van egy korábbi fájlom',
+        label: 'Visszaállítás fájlból',
         detail: 'Állítsd vissza egy másik telefon openRun-exportját.',
       },
     },

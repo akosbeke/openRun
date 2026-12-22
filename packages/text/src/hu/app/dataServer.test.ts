@@ -127,7 +127,7 @@ it('says why a connect failed', () => {
     invalid: 'A szervered olyan választ küldött, amelyet az openRun nem tud értelmezni.',
     updateApp: 'Frissítsd az openRunt, hogy csatlakozhass ehhez a szerverhez.',
     updateServer: 'Frissítsd az openRun-szerveredet, aztán csatlakozz újra.',
-    tooLarge: 'Az edzésadataid túl nagyok ennek a szervernek.',
+    tooLarge: 'Túl sok az edzésadatod ehhez a szerverhez.',
     notEmpty: 'A szervereden közben megváltoztak az edzésadatok. Próbáld újra.',
   });
 });
@@ -155,10 +155,10 @@ describe('which training to keep', () => {
   it('says what keeping each side replaces', () => {
     expect(words).toEqual({
       title: 'Melyik edzésadatokat tartod meg?',
-      sub: 'Ezen a telefonon és a szervereden is vannak edzésadatok. Amelyiket megtartod, az lecseréli a másikat.',
+      sub: 'Ezen a telefonon és a szervereden is vannak edzésadatok. Amelyiket megtartod, az felülírja a másikat.',
       side: {
-        phone: { title: 'A telefonon lévőket', replaces: 'Ezek váltják fel a szerveren lévőket.' },
-        server: { title: 'A szerveren lévőket', replaces: 'Ezek váltják fel a telefonon lévőket.' },
+        phone: { title: 'A telefonon lévőket', replaces: 'Ezek felülírják a szerveren lévőket.' },
+        server: { title: 'A szerveren lévőket', replaces: 'Ezek felülírják a telefonon lévőket.' },
       },
       working: 'Folyamatban…',
       note: 'Amelyiket nem tartod meg, azt előbb exportfájlba mentjük a megosztási menün keresztül.',
@@ -199,18 +199,20 @@ describe('a change to check again', () => {
       'A terved megváltozott a következő módosítás óta: „Edzés naplózása”. Ennek a módosításnak most más az eredménye. Mögötte 2 másik módosítás vár.',
     ],
   ])('names it and the %s behind it', (behind, said) => {
-    expect(recheck.title).toBe('Módosítás újbóli ellenőrzése');
+    expect(recheck.title).toBe('Módosítás ellenőrzése');
     expect(recheck.notice({ op: 'logSession' }, behind, context)).toBe(said);
   });
 
   it('says which plan a held start would put on the server', () => {
     const start = (request: PlanRequest) => recheck.start(request, 'km');
     expect(start(named)).toBe(
-      'Ezzel új terv indul a szervereden lévő terv helyett: Balaton Félmaraton.',
+      'Ezzel új terv indul: Balaton Félmaraton. Ez a szervereden lévő terv helyébe lép.',
     );
-    expect(start(base)).toBe('Ezzel új terv indul a szervereden lévő terv helyett: Alapozó terv.');
+    expect(start(base)).toBe(
+      'Ezzel új terv indul: Alapozó terv. Ez a szervereden lévő terv helyébe lép.',
+    );
     expect(start({ ...race, race: { ...race.race, distance: { customM: 8500 } } })).toBe(
-      'Ezzel új terv indul a szervereden lévő terv helyett: 8,5 km-es verseny.',
+      'Ezzel új terv indul: 8,5 km-es verseny. Ez a szervereden lévő terv helyébe lép.',
     );
   });
 

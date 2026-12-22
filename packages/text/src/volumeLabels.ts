@@ -36,3 +36,9 @@ export const volumeLabels = (f: Format, allTime: string) => ({
     }
   },
 });
+
+// The date of a record, with its year when that is not today's
+export const recordDate =
+  (f: Format) =>
+  (date: IsoDate, today: IsoDate): string =>
+    f.date(date, yearOf(date) === yearOf(today) ? 'short' : 'shortYear');

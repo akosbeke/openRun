@@ -87,7 +87,7 @@ it('asks about time away, at altitude and not at 100%', () => {
     runningQuestion: 'Futsz majd, amíg távol vagy?',
     running: { none: 'Nem, szünetet tartok', easy: 'Igen, csak könnyű futások' },
   });
-  expect(adjust.altitude.elevation).toEqual({ m: 'Magasság, m', ft: 'Magasság, láb' });
+  expect(adjust.altitude.elevation).toEqual({ m: 'Magasság méterben', ft: 'Magasság lábban' });
   expect(adjust.altitude.hint(2500, 'm')).toBe(
     '2500 m felett nincs céltempó, ott intenzitás és pulzus alapján futsz.',
   );
@@ -274,7 +274,7 @@ it('asks about a run to log', () => {
     outcome: 'Teljesítetted?',
     where: 'Hol futottál?',
     ranAt: { treadmill: 'Futópadon', outdoors: 'Szabadban' },
-    addPaces: 'Az ismétlések tempója is',
+    addPaces: 'Ismétlések tempójának megadása',
     addPacesHint: 'A tempójavaslatok ezeket is figyelembe veszik.',
     faster: 'Gyorsabb',
     slower: 'Lassabb',

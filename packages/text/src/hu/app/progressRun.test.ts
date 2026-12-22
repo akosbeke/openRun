@@ -11,8 +11,8 @@ it('has the labels of the page', () => {
       averagePace: 'Átlagtempó',
       averageHr: 'Átlagpulzus',
       effort: 'Intenzitás',
-      climb: 'Emelkedés',
-      descent: 'Ereszkedés',
+      climb: 'Szintemelkedés',
+      descent: 'Szintcsökkenés',
     },
     planned: 'Tervezett',
     trackUnreadable: 'A futás részletes adatait nem sikerült beolvasni.',
@@ -31,7 +31,7 @@ it('has the labels of the page', () => {
     },
     bestEfforts: {
       heading: 'Legjobb idők',
-      record: 'Egyéni rekord',
+      record: 'Egyéni csúcs',
       indoorNote: 'A távot az órád becsülte, ezért ezek nem számítanak rekordnak.',
     },
     heartRate: { heading: 'Pulzus', average: 'Átlag', max: 'Max.' },
@@ -95,7 +95,7 @@ it('says what unlinking does', () => {
     'Könnyű futás: az edzés teljesítve marad a saját bejegyzéseddel. A futás megmarad a naplóban.',
   );
   expect(run.unlink.body('easy', false)).toBe(
-    'Könnyű futás: az edzés már nem lesz teljesítve. A futás megmarad a naplóban.',
+    'Könnyű futás: az edzés újra teljesítésre vár. A futás megmarad a naplóban.',
   );
 });
 

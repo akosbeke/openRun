@@ -1,7 +1,7 @@
 import type { PlanText } from '../../en/app/plan.js';
 import type { Text } from '../../text.js';
 import { zoneRanges } from '../../zoneRanges.js';
-import { article, withEnding } from '../grammar.js';
+import { capitalArticle, withEnding } from '../grammar.js';
 
 // The page of the heart rate zones
 export function zonesText({ hrZone, hrZones }: PlanText['details']): Text['settings']['zones'] {
@@ -16,7 +16,7 @@ export function zonesText({ hrZone, hrZones }: PlanText['details']): Text['setti
       'A zónákat a maximális pulzusodból számoljuk. Add meg a születési dátumodat, és az openRun megbecsüli, vagy írd be, ha tudod.',
     birthDate: 'Születési dátum',
     or: 'vagy',
-    use: 'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ezen az eszközön marad, vagy a saját szervereden, ha csatlakozol egyhez.',
+    use: 'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat ezen az eszközön marad, vagy a saját szervereden, ha csatlakozol egyhez.',
 
     maxHr: {
       label: 'Maximális pulzus',
@@ -40,7 +40,7 @@ export function zonesText({ hrZone, hrZones }: PlanText['details']): Text['setti
     table: 'Zónák',
     column: { zone: 'Zóna', range: 'Tartomány', upTo: 'Felső határ' },
     name: hrZone,
-    limit: (zone) => `${article(zone) === 'az' ? 'Az' : 'A'} ${hrZone(zone)} felső határa`,
+    limit: (zone) => `${capitalArticle(zone)} ${hrZone(zone)} felső határa`,
     ranges: zoneRanges(
       (bpm) => withEnding(bpm, '-ig'),
       (bpm) => withEnding(bpm, '-tól'),

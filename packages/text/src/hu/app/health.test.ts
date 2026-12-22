@@ -11,18 +11,18 @@ it('explains the access to Health', () => {
       'Az openRun az Egészség appból olvassa be a befejezett futásaidat, hogy naplózza őket a tervedben.',
     pastRuns: 'A korábbi futásaidat is beolvassa a naplóhoz.',
     whereToChange:
-      'Az iOS nem árulja el az appoknak, hogy engedélyezted-e. Itt nézheted meg vagy módosíthatod: Beállítások › Appok › Egészség › Adatelérés és eszközök › openRun.',
+      'Az iOS nem árulja el az appoknak, hogy engedélyezted-e. Itt nézheted meg vagy módosíthatod: iOS Beállítások › Appok › Egészség › Adatelérés és eszközök › openRun.',
   });
 });
 
 it('asks for past runs, and says when there are none or they failed', () => {
   expect(health.history.ask).toEqual({
     title: 'Nézd meg a korábbi futásaidat',
-    body: 'Az openRun az Egészség app összes futását beolvassa, bármelyik appból és bármilyen régről, hogy megmutassa az összesítéseidet és a rekordjaidat. Csak az edzéseket, a távot és a pulzust olvassa be, és ezek ezen a telefonon vagy a saját szervereden maradnak.',
+    body: 'Az openRun az Egészség app összes futását beolvassa, bármelyik app rögzítette őket, és bármilyen régiek is, hogy megmutassa az összesítéseidet és a rekordjaidat. Csak az edzéseket, a távot és a pulzust olvassa be, és ezek ezen a telefonon vagy a saját szervereden maradnak.',
     action: 'Futásaim beolvasása',
   });
   expect(health.history.noneFound).toBe(
-    'Nem találtunk futást az Egészség appban. Ha nem engedélyezted, hogy az openRun beolvassa az edzéseket, itt kapcsolhatod be: Beállítások › Appok › Egészség › Adatelérés és eszközök › openRun.',
+    'Nem találtunk futást az Egészség appban. Ha nem engedélyezted, hogy az openRun beolvassa az edzéseket, itt kapcsolhatod be: iOS Beállítások › Appok › Egészség › Adatelérés és eszközök › openRun.',
   );
   expect(health.history.failed).toBe(
     'Néhány korábbi futást nem sikerült beolvasni. Az openRun a következő megnyitáskor újra megpróbálja.',

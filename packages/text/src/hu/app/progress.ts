@@ -4,7 +4,7 @@ import type { ChangeText } from '../../en/changes.js';
 import type { Format } from '../../format.js';
 import { recordDistance } from '../../namedDistances.js';
 import type { Text } from '../../text.js';
-import { monthName, volumeLabels, yearOf } from '../../volumeLabels.js';
+import { monthName, recordDate, volumeLabels, yearOf } from '../../volumeLabels.js';
 import { DISTANCE_TITLES } from '../distances.js';
 import { onDay, withEnding } from '../grammar.js';
 import { ALL_ACTIVITIES } from './fragments.js';
@@ -60,8 +60,8 @@ export function progressText(f: Format, plan: PlanText, change: ChangeText): Tex
     since: (date, fromHealth) => {
       const from = withEnding(f.date(date, 'shortYear'), '-tól');
       return fromHealth
-        ? `Az Egészség app összes futása beleszámít ${from}.`
-        : `Az összes futásod beleszámít ${from}.`;
+        ? `${from} az Egészség app minden futása beleszámít.`
+        : `${from} minden futásod beleszámít.`;
     },
     figure: {
       runs: 'Futások',
@@ -97,7 +97,7 @@ export function progressText(f: Format, plan: PlanText, change: ChangeText): Tex
       distance: (metres) => DISTANCE_TITLES[recordDistance(metres)],
       noDistance: 'Ilyen hosszú futásod még nincs.',
       longest: 'Leghosszabb futás',
-      date: (date, today) => f.date(date, yearOf(date) === yearOf(today) ? 'short' : 'shortYear'),
+      date: recordDate(f),
     },
   };
 }

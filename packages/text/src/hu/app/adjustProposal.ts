@@ -1,7 +1,7 @@
 import type { PlanText } from '../../en/app/plan.js';
 import type { Format } from '../../format.js';
 import type { Text } from '../../text.js';
-import { article } from '../grammar.js';
+import { capitalArticle } from '../grammar.js';
 import { distanceNames } from '../names.js';
 
 // The preview of a change to the plan
@@ -13,7 +13,7 @@ export function proposalText(
   return {
     title: 'Javasolt módosítás',
     weeks: (first, last) => (first === last ? week.title(first) : `${first}–${last}. hét`),
-    changesInWeek: (index) => `${article(index) === 'az' ? 'Az' : 'A'} ${index}. hét változásai`,
+    changesInWeek: (index) => `${capitalArticle(index)} ${index}. hét változásai`,
     moreWeeks: (n) => `Még ${n} hét változik`,
 
     names: (sessions, unit) =>

@@ -38,11 +38,9 @@ it('adds up a month in miles', () => {
 
 it('says since when all time counts', () => {
   expect(progress.since('2024-05-01', true)).toBe(
-    'Az Egészség app összes futása beleszámít 2024. máj. 1-jétől.',
+    '2024. máj. 1-jétől az Egészség app minden futása beleszámít.',
   );
-  expect(progress.since('2024-08-20', false)).toBe(
-    'Az összes futásod beleszámít 2024. aug. 20-ától.',
-  );
+  expect(progress.since('2024-08-20', false)).toBe('2024. aug. 20-ától minden futásod beleszámít.');
 });
 
 it('has the labels of Activity', () => {

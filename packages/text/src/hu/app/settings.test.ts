@@ -43,7 +43,7 @@ describe('heart rate zones', () => {
         'A zónákat a maximális pulzusodból számoljuk. Add meg a születési dátumodat, és az openRun megbecsüli, vagy írd be, ha tudod.',
       birthDate: 'Születési dátum',
       or: 'vagy',
-      use: 'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ezen az eszközön marad, vagy a saját szervereden, ha csatlakozol egyhez.',
+      use: 'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat ezen az eszközön marad, vagy a saját szervereden, ha csatlakozol egyhez.',
       maxHr: {
         label: 'Maximális pulzus',
         lower: 'Maximális pulzus csökkentése',

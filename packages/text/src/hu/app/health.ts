@@ -7,7 +7,7 @@ import { ACTIVITY_TAB } from './fragments.js';
 const PACES = 'Új tempójavaslat';
 
 // The way iOS names it
-const HEALTH_ACCESS = 'Beállítások › Appok › Egészség › Adatelérés és eszközök › openRun';
+const HEALTH_ACCESS = 'iOS Beállítások › Appok › Egészség › Adatelérés és eszközök › openRun';
 
 const FILLS_IN = 'A futások folyamatosan jelennek meg, közben használhatod az openRunt.';
 
@@ -27,7 +27,7 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
     history: {
       ask: {
         title: 'Nézd meg a korábbi futásaidat',
-        body: 'Az openRun az Egészség app összes futását beolvassa, bármelyik appból és bármilyen régről, hogy megmutassa az összesítéseidet és a rekordjaidat. Csak az edzéseket, a távot és a pulzust olvassa be, és ezek ezen a telefonon vagy a saját szervereden maradnak.',
+        body: 'Az openRun az Egészség app összes futását beolvassa, bármelyik app rögzítette őket, és bármilyen régiek is, hogy megmutassa az összesítéseidet és a rekordjaidat. Csak az edzéseket, a távot és a pulzust olvassa be, és ezek ezen a telefonon vagy a saját szervereden maradnak.',
         action: 'Futásaim beolvasása',
       },
       reading: {

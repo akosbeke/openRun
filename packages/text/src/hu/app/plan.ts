@@ -3,7 +3,7 @@ import type { PlanText } from '../../en/app/plan.js';
 import type { Shared } from '../../en/app/shared.js';
 import type { ProblemText } from '../../en/problems.js';
 import type { Format } from '../../format.js';
-import { article, withEnding } from '../grammar.js';
+import { capitalArticle, withEnding } from '../grammar.js';
 import { PHASE_NAMES } from '../names.js';
 import { sessionText } from './planSession.js';
 
@@ -105,7 +105,7 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
 
     week: {
       title: (index) => `${index}. hét`,
-      days: (index) => `${article(index) === 'az' ? 'Az' : 'A'} ${index}. hét napjai`,
+      days: (index) => `${capitalArticle(index)} ${index}. hét napjai`,
       distanceDone,
       timeDone: (doneS, plannedS) => `${f.duration(doneS)} / ${f.duration(plannedS)}`,
       cutback: 'Könnyített hét',

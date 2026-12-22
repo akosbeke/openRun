@@ -1,4 +1,4 @@
-import { article, onDay, withEnding } from './grammar.js';
+import { article, capitalArticle, onDay, withEnding } from './grammar.js';
 import type { Ending } from './grammar.js';
 
 // By how each number is read, written out by hand: 0 to 100, 1000 and 1500
@@ -45,6 +45,10 @@ const table = (text: string) => text.trim().split(/\s+/);
 const all = (ending: Ending) => NUMBERS.map((n) => withEnding(n, ending));
 
 describe('the article', () => {
+  it('has a capital at the start of a sentence', () => {
+    expect(['1. hét', '2. hét', 5].map(capitalArticle)).toEqual(['Az', 'A', 'Az']);
+  });
+
   it('goes by how a number is read', () => {
     expect(NUMBERS.filter((n) => article(n) === 'az')).toEqual(WITH_AZ);
   });

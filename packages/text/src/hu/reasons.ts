@@ -21,7 +21,7 @@ import { warningLines, weekNumbers } from '../weekWarnings.js';
 import type { WeekWarning } from '../weekWarnings.js';
 import { strengthWordFor } from '../wordFor.js';
 import { INTENSITIES_IN_SENTENCE } from './app/fragments.js';
-import { article, onDay, withEnding } from './grammar.js';
+import { article, capitalArticle, onDay, withEnding } from './grammar.js';
 import { activityNoun } from './names.js';
 import { runName } from './runNames.js';
 
@@ -97,7 +97,7 @@ const listed = listIn('hu');
 // "Az 1. héten", "A 4., 5. és 9–11. héten"
 function inWeeks(weeks: readonly number[]): string {
   const named = weekNumbers(weeks, (items) => listed(items.map((item) => `${item}.`)));
-  return `${article(named) === 'az' ? 'Az' : 'A'} ${named} héten`;
+  return `${capitalArticle(named)} ${named} héten`;
 }
 
 export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {

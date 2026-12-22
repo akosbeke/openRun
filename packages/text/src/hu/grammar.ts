@@ -259,3 +259,7 @@ export function article(what: number | string): 'a' | 'az' {
   const vowel = digits.startsWith('5') || (digits.startsWith('1') && digits.length % 3 === 1);
   return vowel ? 'az' : 'a';
 }
+
+// At the start of a sentence: "Az 1. hét"
+export const capitalArticle = (what: number | string): 'A' | 'Az' =>
+  article(what) === 'az' ? 'Az' : 'A';

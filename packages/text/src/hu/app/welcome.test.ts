@@ -30,8 +30,8 @@ it('explains how openRun works', () => {
 it('explains the parts with and without a Watch', () => {
   const { how } = welcome;
   expect([how.why(true), how.why(false)]).toEqual([
-    'Három rész, és hogy melyikhez mi kell az iPhone-odról.',
-    'Két rész, és hogy melyikhez mi kell az iPhone-odról.',
+    'Három részből áll. Itt látod, melyikhez mire van szükség az iPhone-odon.',
+    'Két részből áll. Itt látod, melyikhez mire van szükség az iPhone-odon.',
   ]);
   expect([how.asksNext(true), how.asksNext(false)]).toEqual([
     'Az iOS most engedélyt kér: először az Apple Watchhoz, aztán az Egészséghez.',
@@ -49,7 +49,7 @@ it('says what is missing without access, the first words in bold', () => {
   ]);
   expect(without.health).toEqual([
     { mark: 'strong', text: 'Az Egészség nélkül' },
-    ' a befejezett futásaid nem érkeznek vissza, ezért a terved nem tud magától igazodni. A futásokat kézzel naplózod.',
+    ' a befejezett futásaid nem érkeznek vissza, ezért a terved nem tud magától igazodni. A futásokat kézzel kell naplóznod.',
   ]);
   expect([without.later(true), without.later(false)]).toEqual([
     'Így is létrehozhatsz tervet, és később mindkettőt engedélyezheted a Beállításokban.',
@@ -73,7 +73,7 @@ it('asks where the training is kept', () => {
         detail: 'Csatlakozz a szerveredhez, hogy az edzésadataid szinkronban maradjanak.',
       },
       file: {
-        label: 'Van egy korábbi fájlom',
+        label: 'Visszaállítás fájlból',
         detail: 'Állítsd vissza egy másik telefon openRun-exportját.',
       },
     },

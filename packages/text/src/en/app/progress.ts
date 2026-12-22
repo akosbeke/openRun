@@ -2,7 +2,7 @@ import type { DistanceUnit, IsoDate, VolumeBucket, VolumePeriod } from '@openrun
 import type { Format } from '../../format.js';
 import { recordDistance } from '../../namedDistances.js';
 import type { Plural } from '../../plural.js';
-import { monthName, volumeLabels, yearOf } from '../../volumeLabels.js';
+import { monthName, recordDate, volumeLabels, yearOf } from '../../volumeLabels.js';
 import type { Span } from '../../volumeLabels.js';
 import type { ChangeText } from '../changes.js';
 import { DISTANCE_TITLES } from '../distances.js';
@@ -112,9 +112,7 @@ export function progressText(f: Format, plural: Plural, plan: PlanText, change: 
       distance: (metres: number): string => DISTANCE_TITLES[recordDistance(metres)],
       noDistance: 'No run this long yet.',
       longest: 'Longest run',
-      // With its year when that is not today's
-      date: (date: IsoDate, today: IsoDate) =>
-        f.date(date, yearOf(date) === yearOf(today) ? 'short' : 'shortYear'),
+      date: recordDate(f),
     },
   };
 }

@@ -1,13 +1,12 @@
-import type { DistanceUnit, IsoDate, PlanRequest } from '@openrun/engine';
+import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import type { Device, ExportNote, LostData, RestoreProblem } from '../../codes.js';
 import type { Format } from '../../format.js';
 import { lostNames } from '../../lostData.js';
 import type { LostCounts } from '../../lostData.js';
 import type { Plural } from '../../plural.js';
+import { planLine } from '../../restoredPlan.js';
+import type { PlanLine } from '../../restoredPlan.js';
 import type { Shared } from './shared.js';
-
-// end: none for a plan with an open end
-type PlanLine = { readonly request: PlanRequest; readonly end?: IsoDate };
 
 const EXPORT_NOTES: Record<ExportNote, string> = {
   gaps: "Some data couldn't be read and isn't in the file.",
@@ -39,10 +38,7 @@ export function restoreText(
   { planName }: Shared,
   unreadableHere: string,
 ) {
-  const plan = ({ request, end }: PlanLine, unit: DistanceUnit): string => {
-    const name = planName(request, unit);
-    return end === undefined ? name : `${name} · ${f.date(end, 'long')}`;
-  };
+  const plan = planLine(f, planName);
 
   const aRaceResult = () => 'a race result';
   // In the order they are listed

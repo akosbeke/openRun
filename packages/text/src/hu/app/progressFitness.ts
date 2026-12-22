@@ -2,7 +2,7 @@ import type { DistanceUnit, IsoDate, PaceCheck, PaceSession } from '@openrun/eng
 import type { FitnessSource } from '../../codes.js';
 import type { ChangeText } from '../../en/changes.js';
 import type { Format } from '../../format.js';
-import { raceNear } from '../../namedDistances.js';
+import { nameOrDistance } from '../../namedDistances.js';
 import { speedRange } from '../../repSpeeds.js';
 import type { Text } from '../../text.js';
 import { DISTANCES_IN_SENTENCE } from '../distances.js';
@@ -25,16 +25,13 @@ const NOT_COUNTED: Record<NonNullable<PaceSession['conditions']>, string> = {
   both: 'Meleg és magaslat: nem számít bele',
 };
 
-const ESTIMATED = 'Becsült 10 km';
+const ESTIMATED = 'Becsült 10 km-es idő';
 
 // The page of the estimated race times, and where today's fitness comes from
 export function fitnessText(f: Format, change: ChangeText): Text['progress']['fitness'] {
   const { tuneUpName } = distanceNames(f);
   const day = (date: IsoDate) => f.date(date, 'short');
-  const distance = (metres: number, unit: DistanceUnit): string => {
-    const race = raceNear(metres);
-    return race ? DISTANCES_IN_SENTENCE[race] : f.distance(metres, unit);
-  };
+  const distance = nameOrDistance(f, DISTANCES_IN_SENTENCE);
 
   // As it goes on in a sentence
   const basedOn = (source: FitnessSource, unit: DistanceUnit): string => {
@@ -59,13 +56,13 @@ export function fitnessText(f: Format, change: ChangeText): Text['progress']['fi
 
   return {
     ifRacedToday: 'Ha ma versenyeznél',
-    note: 'Az időket ugyanabból az edzettségből számoljuk, mint a terved tempóit. A valódi időd attól is függ, mennyit adsz bele aznap, és milyen az idő.',
+    note: 'Az időket ugyanabból az edzettségből számoljuk, mint a terved tempóit. A valódi időd attól is függ, mennyit adsz bele aznap, és milyen az időjárás.',
     estimated: ESTIMATED,
-    fasterIsHigher: 'Feljebb: gyorsabb',
+    fasterIsHigher: 'Minél feljebb, annál gyorsabb',
     whatChanged: 'Mitől változott?',
     rebuilt:
       'A korábbi edzettségi előzményeidet nem sikerült beolvasni, ezért a terveid alapján újra kiszámoltuk őket.',
-    none: 'Itt látod majd az edzettségedet, ha lesz egy terved tempókkal.',
+    none: 'Itt látod majd az edzettségedet, ha lesz céltempós terved.',
 
     source: (source, use, unit) => {
       const text = basedOn(source, unit);
@@ -75,8 +72,8 @@ export function fitnessText(f: Format, change: ChangeText): Text['progress']['fi
 
     tenKChange: (fasterS, since) =>
       fasterS > 0
-        ? `10 km-en ${f.raceTime(fasterS)} javulás ${day(since)} óta`
-        : `10 km-en ${f.raceTime(-fasterS)} romlás ${day(since)} óta`,
+        ? `${f.raceTime(fasterS)} javulás 10 km-en ${day(since)} óta`
+        : `${f.raceTime(-fasterS)} romlás 10 km-en ${day(since)} óta`,
     trend: (steps) =>
       `${ESTIMATED}: ${steps.map((s) => `${f.raceTime(s.timeS)} (${day(s.date)})`).join(', ')}`,
 
@@ -121,7 +118,7 @@ export function paceCheckText(f: Format): Text['progress']['paceCheck'] {
     sessions: 'Edzések',
     kind: SESSION_KINDS,
     noneLogged: 'Még nincs naplózott edzés.',
-    legend: 'A színes sáv a céltartomány. Feljebb: gyorsabb.',
+    legend: 'A színes sáv a céltartomány. Minél feljebb, annál gyorsabb.',
     notCounted: (date, conditions) => `${day(date)} · ${NOT_COUNTED[conditions]}`,
     noPaces: (date) => `${day(date)} · nincs megadva az ismétlések tempója`,
 

@@ -60,28 +60,28 @@ describe('where the fitness comes from', () => {
 });
 
 it('says how the 10K changed', () => {
-  expect(fitness.tenKChange(179, '2026-09-22')).toBe('10 km-en 2:59 javulás szept. 22. óta');
-  expect(fitness.tenKChange(-179, '2026-09-22')).toBe('10 km-en 2:59 romlás szept. 22. óta');
+  expect(fitness.tenKChange(179, '2026-09-22')).toBe('2:59 javulás 10 km-en szept. 22. óta');
+  expect(fitness.tenKChange(-179, '2026-09-22')).toBe('2:59 romlás 10 km-en szept. 22. óta');
 });
 
 it('has the texts of the page', () => {
   expect(fitness).toMatchObject({
     ifRacedToday: 'Ha ma versenyeznél',
-    note: 'Az időket ugyanabból az edzettségből számoljuk, mint a terved tempóit. A valódi időd attól is függ, mennyit adsz bele aznap, és milyen az idő.',
-    estimated: 'Becsült 10 km',
-    fasterIsHigher: 'Feljebb: gyorsabb',
+    note: 'Az időket ugyanabból az edzettségből számoljuk, mint a terved tempóit. A valódi időd attól is függ, mennyit adsz bele aznap, és milyen az időjárás.',
+    estimated: 'Becsült 10 km-es idő',
+    fasterIsHigher: 'Minél feljebb, annál gyorsabb',
     whatChanged: 'Mitől változott?',
     rebuilt:
       'A korábbi edzettségi előzményeidet nem sikerült beolvasni, ezért a terveid alapján újra kiszámoltuk őket.',
-    none: 'Itt látod majd az edzettségedet, ha lesz egy terved tempókkal.',
+    none: 'Itt látod majd az edzettségedet, ha lesz céltempós terved.',
   });
 });
 
 it('describes the trend', () => {
   const first = { timeS: 3300, date: '2026-09-22' };
-  expect(fitness.trend([first])).toBe('Becsült 10 km: 55:00 (szept. 22.)');
+  expect(fitness.trend([first])).toBe('Becsült 10 km-es idő: 55:00 (szept. 22.)');
   expect(fitness.trend([first, { timeS: 3121, date: '2026-12-01' }])).toBe(
-    'Becsült 10 km: 55:00 (szept. 22.), 52:01 (dec. 1.)',
+    'Becsült 10 km-es idő: 55:00 (szept. 22.), 52:01 (dec. 1.)',
   );
 });
 
@@ -127,7 +127,7 @@ describe('the pace check', () => {
       sessions: 'Edzések',
       kind: { speed: 'Gyorsasági', long: 'Hosszú' },
       noneLogged: 'Még nincs naplózott edzés.',
-      legend: 'A színes sáv a céltartomány. Feljebb: gyorsabb.',
+      legend: 'A színes sáv a céltartomány. Minél feljebb, annál gyorsabb.',
       chart: 'Az ismétlések sebessége a céltartományhoz képest',
     });
   });

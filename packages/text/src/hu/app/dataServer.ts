@@ -22,7 +22,7 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   invalid: 'A szervered olyan választ küldött, amelyet az openRun nem tud értelmezni.',
   updateApp: 'Frissítsd az openRunt, hogy csatlakozhass ehhez a szerverhez.',
   updateServer: 'Frissítsd az openRun-szerveredet, aztán csatlakozz újra.',
-  tooLarge: 'Az edzésadataid túl nagyok ennek a szervernek.',
+  tooLarge: 'Túl sok az edzésadatod ehhez a szerverhez.',
   notEmpty: 'A szervereden közben megváltoztak az edzésadatok. Próbáld újra.',
 };
 
@@ -112,10 +112,10 @@ export function serverText(
 
     keepWhich: {
       title: 'Melyik edzésadatokat tartod meg?',
-      sub: 'Ezen a telefonon és a szervereden is vannak edzésadatok. Amelyiket megtartod, az lecseréli a másikat.',
+      sub: 'Ezen a telefonon és a szervereden is vannak edzésadatok. Amelyiket megtartod, az felülírja a másikat.',
       side: {
-        phone: { title: 'A telefonon lévőket', replaces: 'Ezek váltják fel a szerveren lévőket.' },
-        server: { title: 'A szerveren lévőket', replaces: 'Ezek váltják fel a telefonon lévőket.' },
+        phone: { title: 'A telefonon lévőket', replaces: 'Ezek felülírják a szerveren lévőket.' },
+        server: { title: 'A szerveren lévőket', replaces: 'Ezek felülírják a telefonon lévőket.' },
       },
       has: ({ plan, race, runs }, changedMinutes) => {
         const named = [
@@ -133,13 +133,13 @@ export function serverText(
     },
 
     recheck: {
-      title: 'Módosítás újbóli ellenőrzése',
+      title: 'Módosítás ellenőrzése',
       notice: (change, behind, context) => {
         const differs = `A terved megváltozott a következő módosítás óta: „${changeName(change, context)}”. Ennek a módosításnak most más az eredménye.`;
         return behind === 0 ? differs : `${differs} Mögötte ${behind} másik módosítás vár.`;
       },
       start: (request, unit) =>
-        `Ezzel új terv indul a szervereden lévő terv helyett: ${planName(request, unit)}.`,
+        `Ezzel új terv indul: ${planName(request, unit)}. Ez a szervereden lévő terv helyébe lép.`,
       notShown:
         'A terved egy másik eszközön megváltozott, mióta ezt a módosítást megadtad. A szervereden lévő tervhez nem tudjuk megmutatni, mit változtatna.',
       failed: {

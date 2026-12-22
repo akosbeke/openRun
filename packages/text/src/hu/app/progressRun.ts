@@ -29,8 +29,8 @@ export function progressRunText(
       averagePace: 'Átlagtempó',
       averageHr: 'Átlagpulzus',
       effort: figure.effort,
-      climb: 'Emelkedés',
-      descent: 'Ereszkedés',
+      climb: 'Szintemelkedés',
+      descent: 'Szintcsökkenés',
     },
     effort: (effort) => f.measureParts(String(effort), '/10'),
     planned: 'Tervezett',
@@ -57,7 +57,7 @@ export function progressRunText(
 
     bestEfforts: {
       heading: 'Legjobb idők',
-      record: 'Egyéni rekord',
+      record: 'Egyéni csúcs',
       indoorNote: 'A távot az órád becsülte, ezért ezek nem számítanak rekordnak.',
     },
 
@@ -85,7 +85,7 @@ export function progressRunText(
       body: (planned, ownLog) =>
         ownLog
           ? `${runName(planned)}: az edzés teljesítve marad a saját bejegyzéseddel. ${staysInActivity}`
-          : `${runName(planned)}: az edzés már nem lesz teljesítve. ${staysInActivity}`,
+          : `${runName(planned)}: az edzés újra teljesítésre vár. ${staysInActivity}`,
       confirm: 'Megszüntetés',
     },
 

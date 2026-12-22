@@ -38,13 +38,13 @@ export const WATCH: Text['watch'] = {
     workoutsAndRuns: {
       title: RUNS_ON_WATCH,
       body: [
-        'Az openRun az Apple Watchodra küldi a következő hét futásait, az ismétlésekhez tempójelzéssel, és visszaolvassa a befejezett futásaidat, hogy naplózza őket.',
+        'Az openRun az Apple Watchodra küldi a következő hét futásait, az ismétlésekhez tempójelzéssel, és beolvassa a befejezett futásaidat, hogy naplózza őket.',
       ],
     },
     watchDenied: {
       title: RUNS_ON_WATCH,
       body: [
-        'Az openRun visszaolvassa a befejezett futásaidat, hogy naplózza őket a tervedben.',
+        'Az openRun beolvassa a befejezett futásaidat, hogy naplózza őket a tervedben.',
         `Az edzések az órádon kikapcsolva maradnak. Engedélyezd őket a Watch appban: ${WORKOUT_ACCESS}.`,
       ],
     },

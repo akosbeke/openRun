@@ -102,7 +102,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
     },
 
     altitude: {
-      elevation: { m: 'Magasság, m', ft: 'Magasság, láb' },
+      elevation: { m: 'Magasság méterben', ft: 'Magasság lábban' },
       hint: (noPacesAbove, unit) =>
         `${f.elevation(noPacesAbove, unit)} felett nincs céltempó, ott intenzitás és pulzus alapján futsz.`,
     },
@@ -169,7 +169,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
       outcome: 'Teljesítetted?',
       where: 'Hol futottál?',
       ranAt: { treadmill: plan.session.page.where.treadmill, outdoors: 'Szabadban' },
-      addPaces: 'Az ismétlések tempója is',
+      addPaces: 'Ismétlések tempójának megadása',
       addPacesHint: 'A tempójavaslatok ezeket is figyelembe veszik.',
       rep: (n) => `${n}. ismétlés`,
       faster: 'Gyorsabb',
