@@ -27,22 +27,9 @@ ol {
   padding: 0;
 }
 
-/* Long Hungarian words break at a syllable when they don't fit on the line; controls and figures stay
-   whole */
-:is(
-  h1,
-  h2,
-  h3,
-  p,
-  .choice-text,
-  .notice-text,
-  .past-run-name,
-  .plan-day-text,
-  .plan-text,
-  .preview-side,
-  .row-text,
-  .next-run-text
-):lang(hu) {
+/* Names of openRun's own, in narrow rows and titles: a long Hungarian word breaks at a syllable. Not on
+   what the runner typed, nor on sentences */
+.own-words:lang(hu) {
   hyphens: auto;
   -webkit-hyphenate-limit-before: 4;
   -webkit-hyphenate-limit-after: 4;

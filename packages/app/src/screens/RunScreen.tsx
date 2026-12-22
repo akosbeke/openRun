@@ -352,6 +352,7 @@ export function RunScreen({
       <PageHeader
         back={<BackToActivity date={date} />}
         title={planned ? text.runName(planned.nameId) : text.shared.unplannedRun}
+        ownWords
         sub={`${text.format.date(run.date, 'weekdayShort')} · ${words.location[run.location]}`}
       />
       <Panel>

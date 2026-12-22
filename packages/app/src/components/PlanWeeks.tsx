@@ -20,6 +20,7 @@ import { activitySize, sized } from '../lib/format';
 import { keepHere, keptHere } from '../lib/navigation';
 import { toHash } from '../lib/route';
 import { changedForActivity, dayEffort, sessionBars } from '../lib/session';
+import { nameClass } from '../lib/ownWords';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph } from './ActivityRow';
@@ -131,7 +132,9 @@ function SessionDay({
         />
       )}
       <span className="plan-day-text">
-        <span className="plan-day-name">{text.sessionName(session, unit)}</span>
+        <span className={nameClass('plan-day-name', session)}>
+          {text.sessionName(session, unit)}
+        </span>
         {said !== undefined && <span className="plan-day-note">{said}</span>}
         <ActivityLines activities={activities} />
       </span>

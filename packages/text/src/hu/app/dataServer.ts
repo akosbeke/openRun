@@ -34,7 +34,7 @@ export function serverText(
   unreadableHere: string,
 ): Text['data']['server'] {
   return {
-    note: 'Az openRun megnyitásakor és minden módosítás után szinkronizál. A téma, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
+    note: 'Az openRun megnyitásakor és minden módosítás után szinkronizál. A téma, a nyelv, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
     signedInAs: (account) => `Bejelentkezve: ${account}`,
 
     // Settings shows a title beside the name of the row, so each is short

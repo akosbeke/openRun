@@ -11,7 +11,7 @@ const base = RUNNERS.baseOpenEnded as PlanRequest;
 
 it('says what a connected server does, and whose it is', () => {
   expect(server.note).toBe(
-    'Az openRun megnyitásakor és minden módosítás után szinkronizál. A téma, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
+    'Az openRun megnyitásakor és minden módosítás után szinkronizál. A téma, a nyelv, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
   );
   expect(server.signedInAs('Ana')).toBe('Bejelentkezve: Ana');
 });

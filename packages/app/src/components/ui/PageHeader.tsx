@@ -1,20 +1,25 @@
 import type { ReactNode } from 'react';
+import { OWN_WORDS } from '../../lib/ownWords';
 
 export const PageHeader = ({
   back,
   title,
+  ownWords = false,
   sub,
   action,
 }: {
   back: ReactNode;
   title?: string;
+  ownWords?: boolean; // the title is openRun's own, nothing the runner typed
   sub?: string;
   action?: ReactNode;
 }) => (
   <header className={title === undefined ? 'page-header page-header-untitled' : 'page-header'}>
     {back}
     <div className="page-header-text">
-      {title !== undefined && <h1 className="page-title">{title}</h1>}
+      {title !== undefined && (
+        <h1 className={ownWords ? `page-title ${OWN_WORDS}` : 'page-title'}>{title}</h1>
+      )}
       {sub !== undefined && <p className="page-sub">{sub}</p>}
     </div>
     {action}

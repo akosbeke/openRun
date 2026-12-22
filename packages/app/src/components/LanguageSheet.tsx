@@ -20,6 +20,7 @@ export function LanguageSheet({
 }) {
   const { settings, shared } = useText();
   const { label, sameAs } = settings.language;
+  const device = languageOf('device');
   return (
     <SheetForm
       title={label}
@@ -33,7 +34,7 @@ export function LanguageSheet({
       <ChoiceGroup label={label} hideLabel>
         <ChoiceRow
           label={sameAs[native ? 'iPhone' : 'browser']}
-          detail={LANGUAGE_NAMES[languageOf('device')]}
+          detail={<span lang={device}>{LANGUAGE_NAMES[device]}</span>}
           selected={choice === 'device'}
           onSelect={() => onChange('device')}
         />

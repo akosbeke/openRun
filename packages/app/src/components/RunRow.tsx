@@ -2,6 +2,7 @@ import { averagePaceS, isAppleSource } from '@openrun/engine';
 import type { IsoDate, RunSummary } from '@openrun/engine';
 import { climbText } from '../lib/format';
 import { toHash } from '../lib/route';
+import { OWN_WORDS } from '../lib/ownWords';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { WorkoutShape } from './WorkoutShape';
@@ -16,7 +17,7 @@ export function RunRow({ run, date }: { run: RunSummary; date: IsoDate }) {
       <a className="past-run-row" href={toHash({ name: 'run', id: run.id }, date)}>
         <WorkoutShape bars={run.planned?.shape ?? 'unplanned'} size="row" />
         <span className="past-run-main">
-          <span className="past-run-name">
+          <span className={`past-run-name ${OWN_WORDS}`}>
             {run.planned ? text.runName(run.planned.nameId) : text.shared.unplannedRun}
           </span>
           <span className="past-run-date">

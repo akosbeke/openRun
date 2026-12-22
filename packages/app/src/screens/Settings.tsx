@@ -257,11 +257,15 @@ export function Settings({
         />
         <Row
           title={words.language.label}
-          sub={language === 'device' ? LANGUAGE_NAMES[spoken] : undefined}
+          sub={
+            language === 'device' ? <span lang={spoken}>{LANGUAGE_NAMES[spoken]}</span> : undefined
+          }
           value={
-            language === 'device'
-              ? words.language.sameAs[native ? 'iPhone' : 'browser']
-              : LANGUAGE_NAMES[language]
+            language === 'device' ? (
+              words.language.sameAs[native ? 'iPhone' : 'browser']
+            ) : (
+              <span lang={language}>{LANGUAGE_NAMES[language]}</span>
+            )
           }
           onClick={() => setLanguageOpen(true)}
         />

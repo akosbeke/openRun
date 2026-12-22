@@ -144,7 +144,7 @@ describe('ServerGroup, connected', () => {
     expect(props.sync?.syncNow).toHaveBeenCalledOnce();
     group().getByRole('button', { name: 'Disconnect' });
     group().getByText(
-      'Syncs when openRun opens and after each change. Theme, text size and Watch settings stay on this phone.',
+      'Syncs when openRun opens and after each change. Theme, language, text size and Watch settings stay on this phone.',
     );
   });
 

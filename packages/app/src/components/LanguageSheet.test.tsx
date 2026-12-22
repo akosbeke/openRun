@@ -30,8 +30,10 @@ it.each([
 );
 
 it('says each name in its own language to a screen reader', () => {
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['hu-HU']);
   const { sheet } = show(false);
-  expect(sheet.getByText('Magyar').closest('[lang]')?.getAttribute('lang')).toBe('hu');
+  const names = sheet.getAllByText('Magyar');
+  expect(names.map((n) => n.closest('[lang]')?.getAttribute('lang'))).toEqual(['hu', 'hu']);
 });
 
 it('gives the choice and stays open until Done', () => {

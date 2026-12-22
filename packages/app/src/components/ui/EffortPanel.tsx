@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Effort } from '@openrun/engine';
+import { OWN_WORDS } from '../../lib/ownWords';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 
@@ -50,6 +51,7 @@ export function HeroHead({
   glyph,
   icon,
   title,
+  ownWords = false,
   sub,
   page = false,
 }: {
@@ -57,6 +59,7 @@ export function HeroHead({
   glyph?: ReactNode;
   icon?: IconName | undefined;
   title: string;
+  ownWords?: boolean; // the title is openRun's own, nothing the runner typed
   sub?: string | undefined;
   page?: boolean;
 }) {
@@ -74,7 +77,7 @@ export function HeroHead({
         {icon !== undefined && <Icon name={icon} />}
       </div>
       <div className="hero-text">
-        <Title className="hero-title" ref={titleRef}>
+        <Title className={ownWords ? `hero-title ${OWN_WORDS}` : 'hero-title'} ref={titleRef}>
           {title}
         </Title>
         {sub !== undefined && <p className="hero-sub">{sub}</p>}
@@ -91,6 +94,7 @@ export function EffortPanel({
   glyph,
   icon,
   title,
+  ownWords = false,
   sub,
   href,
   session,
@@ -101,6 +105,7 @@ export function EffortPanel({
   glyph?: ReactNode;
   icon: IconName;
   title: string;
+  ownWords?: boolean;
   sub?: string;
   href?: string;
   session?: string;
@@ -109,7 +114,14 @@ export function EffortPanel({
   const fill = fillProps('effort-panel', effort);
   const content = (
     <>
-      <HeroHead kicker={kicker} glyph={glyph} icon={icon} title={title} sub={sub} />
+      <HeroHead
+        kicker={kicker}
+        glyph={glyph}
+        icon={icon}
+        title={title}
+        ownWords={ownWords}
+        sub={sub}
+      />
       {children}
     </>
   );

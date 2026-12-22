@@ -7,7 +7,7 @@ export const ChoiceRow: FC<{
   label: string;
   // Of the label, when it is not that of the app
   lang?: string;
-  detail?: string | undefined;
+  detail?: ReactNode;
   tag?: string | undefined;
   selected: boolean;
   disabled?: boolean;

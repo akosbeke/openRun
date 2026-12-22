@@ -90,7 +90,8 @@ describe('Settings', () => {
     [true, 'hu', 'Language Magyar'],
   ] as const)('shows the language (iPhone: %s, chosen: %s)', (native, language, row) => {
     show({ native, language });
-    expect(screen.getByRole('button', { name: row })).toBeTruthy();
+    const own = within(screen.getByRole('button', { name: row })).getByText(/English|Magyar/);
+    expect(own.closest('[lang]')?.getAttribute('lang')).toBe(language === 'hu' ? 'hu' : 'en');
   });
 
   it('opens the languages, beside the theme', () => {

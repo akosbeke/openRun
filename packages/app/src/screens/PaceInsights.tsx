@@ -43,7 +43,7 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
         <ul className="rows">
           {unpaced.map((s) => (
             <li key={s.sessionId}>
-              <Row title={text.runName(s.nameId)} sub={words.noPaces(s.date)} />
+              <Row title={text.runName(s.nameId)} ownWords sub={words.noPaces(s.date)} />
             </li>
           ))}
         </ul>

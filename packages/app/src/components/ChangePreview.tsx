@@ -4,6 +4,7 @@ import type { Plan, PlanDiff, Proposal, Session } from '@openrun/engine';
 import { weekOn } from '../lib/dates';
 import { tapHaptic } from '../lib/haptics';
 import { sessionBars } from '../lib/session';
+import { nameClass } from '../lib/ownWords';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph } from './ActivityRow';
@@ -41,7 +42,7 @@ function Side({
   const words = useText().adjust.proposal;
   const names = words.names(sessions, unit);
   if (sessions.length === 0) {
-    return <span className={`preview-side preview-${side} preview-name`}>{names}</span>;
+    return <span className={nameClass(`preview-side preview-${side} preview-name`)}>{names}</span>;
   }
   return (
     <span className={`preview-side preview-${side}`}>
@@ -52,7 +53,7 @@ function Side({
           <WorkoutShape key={s.id} bars={sessionBars(s, plan.profile)} size="micro" />
         ),
       )}
-      <span className="preview-name">{names}</span>
+      <span className={nameClass('preview-name', ...sessions)}>{names}</span>
       <span className="preview-size">{words.sizes(sessions, unit)}</span>
     </span>
   );
