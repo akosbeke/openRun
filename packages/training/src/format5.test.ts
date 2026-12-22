@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync, readdirSync } from 'node:fs';
 import { CHANGE_NOTE_KINDS, PROBLEM_CODES, RUN_NAME_IDS, readProblem } from '@openrun/engine';
-import type { Plan, PlanKind, PlanRecord, Problem } from '@openrun/engine';
+import type { Plan, PlanKind, PlanRecord, Problem, Reason, ReasonCode } from '@openrun/engine';
 import { checkDocument } from './check.js';
 import type { Operation } from './operation.js';
 import { OPERATION_KINDS, parseOperation } from './parse.js';
@@ -32,6 +32,52 @@ const DISMISSALS: Kinds<keyof Plan & `${string}Dismissed`> = {
   missedDismissed: true,
   activityDismissed: true,
 };
+const REASON_CODES: Kinds<ReasonCode> = {
+  PHASE_PURPOSE: true,
+  SESSION_PURPOSE: true,
+  CUTBACK_WEEK: true,
+  TIME_TRIAL_RECALIBRATE: true,
+  TIME_TRIAL_ESTIMATED_FITNESS: true,
+  TAPER_WEEK: true,
+  RACE_DAY: true,
+  RACE_FORECAST: true,
+  LEAD_IN_WEEK: true,
+  PLAN_SHORT: true,
+  RESULT_OLD: true,
+  RUN_WALK_PLAN_SUGGESTED: true,
+  QUALITY_REDUCED: true,
+  STRENGTH_DOWNGRADED: true,
+  STRENGTH_DROPPED: true,
+  STRENGTH_PLACEMENT: true,
+  INJURY_GROWTH_REDUCED: true,
+  RUN_WALK_WEEK: true,
+  VOLUME_LIMITED_BY_RUNS: true,
+  RUNS_REDUCED: true,
+  TIME_TRIAL_SKIPPED: true,
+  AWAY_EASY: true,
+  EASING: true,
+  RETURN: true,
+  TUNE_UP: true,
+  TUNE_UP_BEFORE: true,
+  TUNE_UP_AFTER: true,
+  SHORTENED: true,
+  EASED_FOR_ACTIVITY: true,
+  MOVED_FOR_ACTIVITY: true,
+  SHORTENED_FOR_ACTIVITY: true,
+  ACTIVITY_CLASH_KEPT: true,
+  ACTIVITY_NEAR_RACE: true,
+  PLANNED_ACTIVITY: true,
+  MOVED_HARD_ADJACENT: true,
+  MOVED_STRENGTH_AFTER_LONG: true,
+  MOVED_STRENGTH_BEFORE_HARD: true,
+  MOVED_RUN_UNAVAILABLE: true,
+  START_VOLUME_RAISED: true,
+  QUALITY_FIT_TO_WEEK: true,
+  STYLE_RECOMMENDED: true,
+  REALIGN_LATE: true,
+  HOT_DAY: true,
+  ALTITUDE: true,
+};
 
 // Every object in the files; a phone keeps its values as JSON in texts
 function* objectsIn(v: unknown): Generator<Record<string, unknown>> {
@@ -44,8 +90,10 @@ function* objectsIn(v: unknown): Generator<Record<string, unknown>> {
 }
 
 describe('data saved in format 5', () => {
-  it('reads a server document without a loss', () => {
-    const document = golden('document.json');
+  // document-warnings.json holds the codes this version shows with a change or a choice and never
+  // stores itself, put in the warnings of a small plan by hand
+  it.each(['document.json', 'document-warnings.json'])('reads %s without a loss', (name) => {
+    const document = golden(name);
     expect(checkDocument(document)).toEqual(document);
   });
 
@@ -83,10 +131,42 @@ describe('the files of format 5 together', () => {
     ['kind of change', CHANGE_NOTE_KINDS, () => valuesOf('kind', recordsIn('note'))],
     ['kind of operation', OPERATION_KINDS, () => valuesOf('op')],
     ['code of a problem', PROBLEM_CODES, () => valuesOf('code')],
+    ['code of a reason', Object.keys(REASON_CODES), reasonCodes],
     ['dismissal', Object.keys(DISMISSALS), () => new Set(objects.flatMap((o) => Object.keys(o)))],
   ])('hold every %s', (_, kinds, found) => {
     expect(missing(kinds, found())).toEqual([]);
   });
+
+  it('hold every optional field that a phone can carry', () => {
+    const logs = listed('log');
+    const chains = objects.filter((o) => 'currentId' in o);
+    const sessions = listed('sessions');
+    const holds = (from: readonly Record<string, unknown>[], key: string) =>
+      from.some((o) => o[key] !== undefined);
+    expect({
+      raceId: holds(chains, 'raceId'),
+      raceResult: holds(chains, 'raceResult'),
+      extendError: holds(chains, 'extendError'),
+      runAttached: holds(logs, 'runAttached'),
+      movedFrom: holds(sessions, 'movedFrom'),
+      treadmillMph: logs.some(
+        (l) => l.where === 'treadmill' && l.repUnit === 'mi' && Array.isArray(l.repKph),
+      ),
+    }).toEqual({
+      raceId: true,
+      raceResult: true,
+      extendError: true,
+      runAttached: true,
+      movedFrom: true,
+      treadmillMph: true,
+    });
+  });
+
+  // Only where a plan stores them: `code` alone is also the key of a problem
+  function reasonCodes() {
+    const reasons = [...listed('why'), ...listed('warnings')] as unknown as Reason[];
+    return new Set(reasons.map((r) => r.code));
+  }
 
   function recordsIn(key: string) {
     return objects.flatMap((o) => (isRecord(o[key]) ? [o[key]] : []));
