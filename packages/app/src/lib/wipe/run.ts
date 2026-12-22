@@ -70,8 +70,12 @@ async function markDevice(): Promise<void> {
   }
 }
 
-// After 'deleted' the storage stays on hold, so the app must restart: iOS deletes at the next launch
-export async function runWipe(): Promise<'deleted' | 'failed'> {
+// After 'deleted' and 'changed' the storage stays on hold, so the app must restart: iOS deletes at
+// the next launch. isAsked: read just before the delete; false when the stored data is no longer
+// what the runner was asked about, and then nothing is deleted
+export async function runWipe(
+  isAsked: () => boolean = () => true,
+): Promise<'deleted' | 'changed' | 'failed'> {
   let hold: StorageHold;
   try {
     hold = holdStorage();
@@ -80,6 +84,7 @@ export async function runWipe(): Promise<'deleted' | 'failed'> {
     return 'failed';
   }
   try {
+    if (!isAsked()) return 'changed';
     if (Capacitor.isNativePlatform()) {
       await deleteDeviceKey();
       await markDevice();

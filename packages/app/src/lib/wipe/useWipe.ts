@@ -4,7 +4,11 @@ import { runWipe } from './run';
 
 type WipePhase = 'closed' | 'open' | 'deleting';
 
-export function useWipe(restart: () => void = restartApp): {
+// isAsked: see runWipe
+export function useWipe({
+  restart = restartApp,
+  isAsked,
+}: { restart?: () => void; isAsked?: () => boolean } = {}): {
   readonly phase: WipePhase;
   readonly failed: boolean; // the last try, until the sheet is opened again
   open(): void;
@@ -25,8 +29,8 @@ export function useWipe(restart: () => void = restartApp): {
   async function confirm(): Promise<void> {
     if (latest.current !== 'open') return;
     update('deleting');
-    if ((await runWipe()) === 'deleted') restart();
-    else update('open', true);
+    if ((await runWipe(isAsked)) === 'failed') update('open', true);
+    else restart();
   }
 
   return {

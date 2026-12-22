@@ -135,7 +135,7 @@ describe('a launch in a browser', () => {
     await launch();
     screen.getByRole('heading', { level: 1, name: OLD_TITLE });
     screen.getByText(
-      "Earlier test versions saved plans in a way this version can't read. Delete the data on this device and set up again. Your runs can be read from Health again.",
+      "Earlier test versions saved plans in a way this version can't read. Delete the data on this device and set up again.",
     );
     expect(app.rendered).not.toHaveBeenCalled();
     expect(web()).toEqual(OLD);
@@ -157,6 +157,26 @@ describe('a launch in a browser', () => {
     await launch();
     screen.getByText('the app');
     expect(web()).toEqual({ [FORMAT]: '5', 'other.app': 'x' });
+  });
+
+  it('reloads instead of deleting when another tab replaced the old data meanwhile', async () => {
+    seedWeb(OLD);
+    await launch();
+    fireEvent.click(screen.getByRole('button', { name: RESET }));
+    // The other tab deleted it, set up again and trained
+    localStorage.clear();
+    const trained = {
+      [FORMAT]: '5',
+      'openrun.plan': '{"version":3,"plan":{},"history":[]}',
+      'openrun.runSummaries': '[{"id":"new"}]',
+      'openrun.track.new': '[]',
+    };
+    seedWeb(trained);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await waitFor(() => expect(restart.restartApp).toHaveBeenCalledOnce());
+    expect(web()).toEqual(trained);
+    // Nor does the next launch say that something was deleted
+    expect(sessionStorage.length).toBe(0);
   });
 
   it('only asks for an update when the data is newer', async () => {
@@ -188,6 +208,7 @@ describe('a launch on iOS', () => {
     const before = new Map(files);
     await launch();
     screen.getByRole('heading', { level: 1, name: OLD_TITLE });
+    screen.getByText(/set up again\. Your runs can be read from Health again\.$/);
     expect(app.rendered).not.toHaveBeenCalled();
     expect(files).toEqual(before);
   });

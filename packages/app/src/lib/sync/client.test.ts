@@ -30,18 +30,23 @@ const runRecord: Omit<RunRecord, 'track'> = {
 type Seen = { url: string; init: RequestInit };
 
 function first(seen: Seen[]): Seen {
-  const [one] = seen;
+  const one = seen.find((s) => !s.url.endsWith('/health'));
   if (!one) throw new Error('no request was made');
   return one;
 }
 
+// What /health answers, which the client asks for the server's version before its first request
+const health = (server: string | undefined = '0.2.0') =>
+  new Response(JSON.stringify({ status: 'ok', app: 'openrun', server }));
+
 const bodyOf = (seen: Seen[]): unknown => JSON.parse(first(seen).init.body as string);
 
-function setup(answer: (() => Response) | Error) {
+function setup(answer: (() => Response) | Error, healthAnswer = () => health()) {
   const seen: Seen[] = [];
   const fetchFake = ((url: string, init: RequestInit) => {
     seen.push({ url, init });
     if (answer instanceof Error) return Promise.reject(answer);
+    if (url.endsWith('/health')) return Promise.resolve(healthAnswer());
     return Promise.resolve(answer());
   }) as unknown as typeof fetch;
   const client = createClient({
@@ -212,6 +217,7 @@ describe('requests', () => {
       key: () => Promise.resolve('secret-key'),
       fetch: ((url: string, init: RequestInit) => {
         seen.push({ url, init });
+        if (url.endsWith('/health')) return Promise.resolve(health());
         return Promise.resolve(new Response('{}', { status: 404 }));
       }) as unknown as typeof fetch,
       version: '0.1.0',
@@ -231,6 +237,7 @@ describe('requests', () => {
       key: () => Promise.resolve('secret-key'),
       fetch: ((url: string, init: RequestInit) => {
         seen.push({ url, init });
+        if (url.endsWith('/health')) return Promise.resolve(health());
         return Promise.resolve(new Response('{}', { status: 404 }));
       }) as unknown as typeof fetch,
       version: '0.1.0',
@@ -253,7 +260,13 @@ describe('requests', () => {
     await client.document();
     await client.probe('https://run.example.com');
     await client.token('code', 'verifier');
-    expect(seen.map((s) => s.init.redirect)).toEqual(['error', 'error', 'error']);
+    expect(seen.map((s) => new URL(s.url).pathname)).toEqual([
+      '/health',
+      '/api/document',
+      '/health',
+      '/api/token',
+    ]);
+    expect(new Set(seen.map((s) => s.init.redirect))).toEqual(new Set(['error']));
   });
 });
 
@@ -392,16 +405,66 @@ describe('token', () => {
   });
 });
 
+describe('a server too old for this format', () => {
+  it.each(['0.1.0', '0.1.12', undefined])('is refused on every route: %s', async (server) => {
+    const { client, seen } = setup(reply(200, {}), () => health(server ?? 'none'));
+    const refused = { status: 'updateServer' };
+    expect(await client.status()).toEqual(refused);
+    expect(await client.send(entry, 'gen-1')).toEqual(refused);
+    expect(await client.operations('gen-1', 0)).toEqual(refused);
+    expect(await client.document()).toEqual(refused);
+    expect(await client.track('r1')).toEqual(refused);
+    expect(await client.upload(emptyDocument, new Map())).toEqual(refused);
+    expect(await client.clear()).toBe('updateServer');
+    expect(new Set(seen.map((s) => s.url))).toEqual(new Set(['https://run.example.com/health']));
+  });
+
+  it.each(['0.2.0', '0.10.0', '1.0.0', '0.3.0-beta.1'])(
+    '%s is new enough, and is asked once',
+    async (server) => {
+      const { client, seen } = setup(reply(404, { status: 'empty' }), () => health(server));
+      expect(await client.document()).toEqual({ status: 'empty' });
+      expect(await client.document()).toEqual({ status: 'empty' });
+      expect(seen.map((s) => new URL(s.url).pathname)).toEqual([
+        '/health',
+        '/api/document',
+        '/api/document',
+      ]);
+    },
+  );
+
+  it('is asked again until it has been updated', async () => {
+    let server = '0.1.0';
+    const { client } = setup(reply(404, { status: 'empty' }), () => health(server));
+    expect(await client.document()).toEqual({ status: 'updateServer' });
+    server = '0.2.0';
+    expect(await client.document()).toEqual({ status: 'empty' });
+  });
+
+  it.each([
+    ['a gateway error', reply(502, {})],
+    ['another page', () => new Response('<html>')],
+  ])('is not concluded from %s, which reads as offline', async (_, answer) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { client, seen } = setup(reply(200, {}), answer);
+    expect(await client.document()).toEqual({ status: 'offline' });
+    expect(seen).toHaveLength(1);
+    warn.mockRestore();
+  });
+});
+
 describe('probe', () => {
+  const probing = (answer: () => Response) => setup(answer, answer).client;
+
   it('says openrun only for app: openrun', async () => {
-    const ok = setup(reply(200, { status: 'ok', app: 'openrun', server: '0.1.0' })).client;
-    const other = setup(reply(200, { status: 'ok' })).client;
+    const ok = probing(reply(200, { status: 'ok', app: 'openrun', server: '0.1.0' }));
+    const other = probing(reply(200, { status: 'ok' }));
     expect(await ok.probe('https://run.example.com')).toBe('openrun');
     expect(await other.probe('https://run.example.com')).toBe('other');
   });
 
   it('says offline for a 5xx answer', async () => {
-    const { client } = setup(reply(502, { app: 'openrun' }));
+    const client = probing(reply(502, { app: 'openrun' }));
     expect(await client.probe('https://run.example.com')).toBe('offline');
   });
 
@@ -414,7 +477,7 @@ describe('probe', () => {
 
   it('says other for an answer that is not JSON, and logs the error name', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { client } = setup(() => new Response('<html>', { status: 200 }));
+    const client = probing(() => new Response('<html>', { status: 200 }));
     expect(await client.probe('https://x.example.com')).toBe('other');
     expect(warn).toHaveBeenCalledWith(expect.any(String), 'SyntaxError');
     warn.mockRestore();
@@ -426,7 +489,7 @@ describe('a request without an answer', () => {
   const STATUS = 'https://run.example.com/api/status';
   const blocked = () => Promise.reject(new TypeError('blocked'));
   const answer = (code: number, body: unknown) => () => Promise.resolve(reply(code, body)());
-  const healthy = answer(200, { status: 'ok', app: 'openrun', server: '0.1.0' });
+  const healthy = answer(200, { status: 'ok', app: 'openrun', server: '0.2.0' });
   // As fetch does: without a signal that has fired, it goes on waiting
   const late = (init: RequestInit) =>
     init.signal?.aborted
@@ -434,6 +497,8 @@ describe('a request without an answer', () => {
       : new Promise<Response>(() => undefined);
 
   type Answer = (init: RequestInit) => Promise<Response>;
+  // The version check before the request gets its answer; `then` is what the checks after it get
+  const once = (then: Answer) => vi.fn<Answer>(then).mockImplementationOnce(healthy);
 
   function failing(checks: { health: Answer; status: Answer }) {
     const seen: Seen[] = [];
@@ -465,12 +530,13 @@ describe('a request without an answer', () => {
     expect(await client.send(entry, 'gen-1')).toEqual({ status: 'updateServer' });
     // The change itself is sent once
     expect(seen.map((s) => s.url)).toEqual([
+      HEALTH,
       'https://run.example.com/api/operations',
       HEALTH,
       STATUS,
       HEALTH,
     ]);
-    const [sent, health, status] = seen.map(
+    const [, sent, health, status] = seen.map(
       (s) => (s.init.headers ?? {}) as Record<string, string>,
     );
     expect(health).toEqual({});
@@ -480,7 +546,7 @@ describe('a request without an answer', () => {
   });
 
   it('says offline when the connection is lost between the checks', async () => {
-    const health = vi.fn<Answer>(blocked).mockImplementationOnce(healthy);
+    const health = once(blocked).mockImplementationOnce(healthy);
     const { client } = failing({ health, status: blocked });
     expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
   });
@@ -509,13 +575,13 @@ describe('a request without an answer', () => {
     ['another app', answer(200, { status: 'ok' })],
     ['a gateway error', answer(502, {})],
   ])('says offline when the health check gets %s, without a second check', async (_, health) => {
-    const { client, seen } = failing({ health, status: blocked });
+    const { client, seen } = failing({ health: once(health), status: blocked });
     expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
     expect(seen.map((s) => s.url)).not.toContain(STATUS);
   });
 
   it.each([
-    ['health', { health: late, status: blocked }],
+    ['health', { health: once(late), status: blocked }],
     ['status', { health: healthy, status: late }],
   ])('says offline when the %s check takes longer than 5 seconds', async (_, checks) => {
     const timeout = vi

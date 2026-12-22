@@ -91,10 +91,10 @@ const FIELDS: Record<ChangeNote['kind'], readonly string[]> = {
   shortenAfter: ['type'],
   easeAfter: ['type'],
 };
-const KINDS = Object.keys(FIELDS) as ChangeNote['kind'][];
+export const CHANGE_NOTE_KINDS = Object.keys(FIELDS) as readonly ChangeNote['kind'][];
 
 export function checkChangeNote(v: unknown, path: string): ChangeNote {
-  const kind = oneOf(object(v, path).kind, `${path}.kind`, KINDS);
+  const kind = oneOf(object(v, path).kind, `${path}.kind`, CHANGE_NOTE_KINDS);
   const o = object(v, path, ['kind', ...FIELDS[kind]]);
   const at = (field: string) => `${path}.${field}`;
   const day = (field: string) => isoDate(o[field], at(field));

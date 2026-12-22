@@ -298,6 +298,8 @@ const CHECKS: {
   'change-not-found': null,
 };
 
+export const PROBLEM_CODES = Object.keys(CHECKS) as readonly ProblemCode[];
+
 const GENERAL: Problem = { code: 'general' };
 
 export const problemOf = (e: Error): Problem =>

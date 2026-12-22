@@ -26,7 +26,7 @@ import type { TrackStore } from '../trackStore';
 import { createTrainingStore, loadTrainingDocument } from '../trainingStore';
 import type { RunsOperation, TrainingStore } from '../trainingStore';
 import { createClient } from './client';
-import { connect, finishChoice } from './connect';
+import { connect, finishChoice, resumeChoice } from './connect';
 import type { ConnectDeps, ConnectResult } from './connect';
 import { createSync } from './controller';
 import type { Sync, SyncDeps } from './controller';
@@ -98,6 +98,10 @@ type Phone = {
   tracks: TrackStore;
   key: string | undefined;
   offline: boolean;
+  // What /health says of the server when it is not this build
+  oldServer?: string | undefined;
+  // The requests to the API, by method and path
+  requests: string[];
   // Answers to sent changes the server handled that are lost on the way back
   lose: number;
   store: TrainingStore;
@@ -120,7 +124,7 @@ afterEach(async () => {
 });
 
 const clientOf = (
-  phone: Pick<Phone, 'offline'> & Partial<Pick<Phone, 'lose'>>,
+  phone: Pick<Phone, 'offline'> & Partial<Pick<Phone, 'lose' | 'oldServer' | 'requests'>>,
   key: () => string | undefined,
 ) =>
   createClient({
@@ -128,6 +132,11 @@ const clientOf = (
     key: async () => key(),
     async fetch(input, init) {
       if (phone.offline) throw new TypeError('offline');
+      const { pathname } = new URL(String(input));
+      if (pathname === '/health' && phone.oldServer !== undefined) {
+        return new Response(JSON.stringify({ app: 'openrun', server: phone.oldServer }));
+      }
+      if (pathname !== '/health') phone.requests?.push(`${init?.method} ${pathname}`);
       const response = await fetch(input, init);
       const sent = init?.method === 'POST' && String(input).endsWith('/api/operations');
       if (sent && phone.lose !== undefined && phone.lose > 0) {
@@ -158,6 +167,7 @@ async function newPhone(
     tracks: webTrackStore({ ...storage, keys: () => [...entries.keys()] }),
     key: undefined,
     offline: false,
+    requests: [],
     lose: 0,
     sync: undefined,
     restarts: 0,
@@ -329,6 +339,50 @@ describe('sync against the real server', () => {
   beforeEach(() => {
     exports.phone = 0;
     exports.server = 0;
+  });
+
+  it('connects to no server that is too old, and sends it no training', async () => {
+    const phone = await newPhone(example, exampleTracks);
+    phone.oldServer = '0.1.0';
+    const before = new Map(phone.entries);
+    expect(await connect(server.url, connectDeps(phone))).toEqual({
+      kind: 'failed',
+      message: 'Update your openRun server, then connect again.',
+    });
+    expect(phone.requests).toEqual(['POST /api/token']);
+    expect(phone.entries).toEqual(before);
+
+    phone.oldServer = undefined;
+    await connectPhone(phone);
+    await expectSame(phone);
+  });
+
+  it('a connected phone keeps its changes until a server that is too old is updated', async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    launch(phone);
+    phone.oldServer = '0.1.0';
+    phone.requests.length = 0;
+    await phone.sync?.syncNow();
+    await change(phone, goalTime(3000));
+    await phone.sync?.syncNow();
+    expect(phone.sync?.status()).toEqual({ kind: 'updateServer', count: 1 });
+    expect(phone.requests).toEqual([]);
+
+    phone.oldServer = undefined;
+    await phone.sync?.syncNow();
+    expect(phone.sync?.status()).toMatchObject({ kind: 'upToDate' });
+    await expectSame(phone);
+  });
+
+  it('a choice while connected replaces nothing on a server that is too old', async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    const connection = phone.sync.connection();
+    if (connection === undefined) throw new Error('not connected');
+    await resumeChoice(connection, connectDeps(phone));
+    phone.oldServer = '0.1.0';
+    phone.requests.length = 0;
+    expect(await finishChoice('phone', connectDeps(phone))).toMatchObject({ kind: 'failed' });
+    expect(phone.requests).toEqual([]);
   });
 
   it("an empty account takes the phone's training", async () => {

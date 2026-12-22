@@ -4285,6 +4285,10 @@ describe('App sync', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string, init: RequestInit) => {
+        // The version check before the first request
+        if (input === `${ADDRESS}/health`) {
+          return new Response(JSON.stringify({ app: 'openrun', server: '0.2.0' }));
+        }
         const call: Call = {
           method: init.method ?? 'GET',
           path: input.slice(ADDRESS.length),

@@ -3,6 +3,8 @@ import type { FC, ReactNode } from 'react';
 import { DeleteSheet } from '../components/DeleteSheet';
 import { Button } from '../components/ui/Button';
 import { Notice } from '../components/ui/Notice';
+import { readStorage } from '../lib/storage';
+import { readStoredFormat } from '../lib/storedFormat';
 import { useWipe } from '../lib/wipe/useWipe';
 
 const Page: FC<{ title: string; text: string; action?: ReactNode; children?: ReactNode }> = ({
@@ -20,19 +22,27 @@ const Page: FC<{ title: string; text: string; action?: ReactNode; children?: Rea
   </main>
 );
 
+// Read from the browser's storage itself: another tab may have deleted the old data and trained on.
+// On iOS nothing else writes the files while this page is up, so there it is always still old
+const isStillOld = () => readStoredFormat(readStorage) === 'old';
+
+const TEXT =
+  "Earlier test versions saved plans in a way this version can't read. Delete the data on this device and set up again.";
+
 // Shown in place of the app, which would misread the data. Nothing is deleted before the runner
 // confirms
 export const OldData: FC = () => {
-  const wipe = useWipe();
+  const wipe = useWipe({ isAsked: isStillOld });
+  const native = Capacitor.isNativePlatform();
   return (
     <Page
       title="This data is from an earlier openRun"
-      text="Earlier test versions saved plans in a way this version can't read. Delete the data on this device and set up again. Your runs can be read from Health again."
+      text={native ? `${TEXT} Your runs can be read from Health again.` : TEXT}
       action={<Button onClick={wipe.open}>Delete and set up again</Button>}
     >
       {wipe.phase !== 'closed' && (
         <DeleteSheet
-          native={Capacitor.isNativePlatform()}
+          native={native}
           host={undefined}
           canExport={false}
           exporting={false}

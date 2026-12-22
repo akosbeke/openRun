@@ -10,7 +10,7 @@ export {
   followerStartDate,
   isOpenEndedBase,
 } from './chain.js';
-export { checkChangeNote } from './changenote.js';
+export { CHANGE_NOTE_KINDS, checkChangeNote } from './changenote.js';
 export type { ChangeNote } from './changenote.js';
 export { daysBetween, isInstant, weekdayOf, windowEnd } from './dates.js';
 export { RUN_NAME_IDS, runNameId } from './library.js';
@@ -171,7 +171,7 @@ export {
   PlanTooShortError,
   UnknownFieldError,
 } from './errors.js';
-export { problemOf, readProblem } from './problem.js';
+export { PROBLEM_CODES, problemOf, readProblem } from './problem.js';
 export type { Problem, ProblemCode, ProblemDate } from './problem.js';
 export type * from './types.js';
 export { countedRuns, withCopies } from './overlap.js';

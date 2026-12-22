@@ -96,6 +96,44 @@ describe('checkStoredFormat', () => {
     },
   );
 
+  const planBy = (engineVersion: unknown) => ({ engineVersion, weeks: [] });
+  const archive = (...versions: unknown[]) => ({
+    'openrun.archive': JSON.stringify(versions.map((_, i) => `p${i}`)),
+    ...Object.fromEntries(
+      versions.map((v, i) => [`openrun.archive.p${i}`, JSON.stringify({ plan: planBy(v) })]),
+    ),
+    'openrun.runSummaries': '[]',
+  });
+  const synced = (v: unknown) => ({
+    'openrun.sync': JSON.stringify({
+      confirmed: { version: 1, doc: { chain: { current: { plan: planBy(v) } } } },
+    }),
+  });
+
+  it.each([
+    ['a past plan of engine 0.3.0', archive('0.3.0')],
+    ['a past plan of a later engine', archive('0.2.0', '0.10.1')],
+    ['a synced plan of engine 0.3.0', synced('0.3.0')],
+  ])('never calls data with %s old when the marker is lost', (_, entries) => {
+    for (const marker of [{}, { [MARKER]: 'x' }]) {
+      const { format, storage } = check({ ...marker, ...entries });
+      expect(format).toBe('ok');
+      expect(storage.data.get(MARKER)).toBe('5');
+    }
+    expect(check({ [MARKER]: '4', ...entries }).format).toBe('old');
+  });
+
+  it.each([
+    ['past plans of older engines', archive('0.2.0', '0.1.9')],
+    ['a past plan without an engine', archive(undefined)],
+    ['a synced plan of an older engine', synced('0.2.0')],
+    ['an archive that is not a list', { 'openrun.archive': '{}' }],
+    ['a past plan that is missing', { 'openrun.archive': '["gone"]' }],
+    ['garbage', { 'openrun.archive': 'x', 'openrun.sync': 'null' }],
+  ])('calls data with %s old', (_, entries) => {
+    expect(check(entries).format).toBe('old');
+  });
+
   it.each([true, false])('leaves a higher marker alone (all files read: %s)', (loaded) => {
     const { format, storage } = check({ [MARKER]: '6', 'openrun.plan': NEW_PLAN }, loaded);
     expect(format).toBe('newer');

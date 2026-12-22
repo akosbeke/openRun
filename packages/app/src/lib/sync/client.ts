@@ -8,6 +8,7 @@ import {
   parseOperation,
 } from '@openrun/training';
 import type { Operation, TrainingDocument } from '@openrun/training';
+import { isAtLeast } from '../version';
 import type { QueueEntry } from './types';
 
 type Failure = 'unauthorized' | 'offline' | 'invalid' | 'updateApp' | 'updateServer';
@@ -94,6 +95,10 @@ const MAX_WAITING = 100;
 
 const CHECK_TIMEOUT_MS = 5000;
 
+// An older server words its training in the format of the test versions: it refuses this app's, or
+// stores it where the updated server cannot read it
+const MIN_SERVER_VERSION = '0.2.0';
+
 // Only the error's name: its message may carry the address, the key or a body
 const trace = (what: string, e: unknown): void =>
   console.warn(what, e instanceof Error ? e.name : typeof e);
@@ -174,6 +179,17 @@ export function createClient(opts: ClientOptions): Client {
     }
   }
 
+  // Asked before the first request, until it is new enough: no training reaches an older server
+  let newEnough = false;
+  async function serverProblem(): Promise<'offline' | 'updateServer' | undefined> {
+    if (newEnough) return undefined;
+    const health = await readHealth(opts.address);
+    // Another page in between, such as a sign-in to a network, is no answer of the server
+    if (typeof health === 'string') return 'offline';
+    newEnough = isAtLeast(health.server, MIN_SERVER_VERSION);
+    return newEnough ? undefined : 'updateServer';
+  }
+
   async function call(
     method: string,
     path: string,
@@ -187,6 +203,8 @@ export function createClient(opts: ClientOptions): Client {
       headers['OpenRun-Time-Zone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (opts.waiting) headers['OpenRun-Waiting'] = opts.waiting().slice(-MAX_WAITING).join(',');
     }
+    const problem = await serverProblem();
+    if (problem !== undefined) return problem;
     const body = init.body === undefined ? undefined : JSON.stringify(init.body);
     let response: Response;
     try {
@@ -412,6 +430,14 @@ export function createClient(opts: ClientOptions): Client {
     address: string,
     signal?: AbortSignal,
   ): Promise<'openrun' | 'other' | 'offline'> {
+    const health = await readHealth(address, signal);
+    return typeof health === 'string' ? health : 'openrun';
+  }
+
+  async function readHealth(
+    address: string,
+    signal?: AbortSignal,
+  ): Promise<{ server: unknown } | 'other' | 'offline'> {
     let response: Response;
     try {
       response = await doFetch(`${address}/health`, { method: 'GET', ...(signal && { signal }) });
@@ -422,7 +448,7 @@ export function createClient(opts: ClientOptions): Client {
     if (response.status >= 500) return 'offline';
     try {
       const body: unknown = await response.json();
-      return isRecord(body) && body.app === 'openrun' ? 'openrun' : 'other';
+      return isRecord(body) && body.app === 'openrun' ? { server: body.server } : 'other';
     } catch (e) {
       trace('The server’s answer is not JSON', e);
       return 'other';
