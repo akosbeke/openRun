@@ -86,10 +86,10 @@ describe('KeepWhichSheet', () => {
 
   it('shows why it failed', async () => {
     show({
-      choose: vi.fn(() => Promise.resolve<ConnectResult>({ kind: 'failed', message: 'It broke.' })),
+      choose: vi.fn(() => Promise.resolve<ConnectResult>({ kind: 'failed', problem: 'busy' })),
     });
     fireEvent.click(choice(/This phone's/));
-    await screen.findByText('It broke.');
+    await screen.findByText('openRun is already connecting. Wait for it to finish.');
   });
 
   it('Cancel is off while a choice runs', async () => {

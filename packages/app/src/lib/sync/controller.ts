@@ -1,4 +1,5 @@
 import type { RunRecord, TrackPoint } from '@openrun/engine';
+import type { SyncedChange } from '@openrun/text';
 import { applyOperation, fingerprint } from '@openrun/training';
 import type { Operation, TrainingDocument } from '@openrun/training';
 import type { PlanStorage } from '../planStore';
@@ -15,7 +16,7 @@ import {
   rebuild,
   resolveRecheck,
 } from './queue';
-import type { RefusedChange, Step, SyncedChange } from './queue';
+import type { RefusedChange, Step } from './queue';
 import { clearSyncState, saveSyncState } from './state';
 import type { Connection, QueueEntry, SyncState, Summary } from './types';
 

@@ -1,11 +1,12 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
+import type { ConnectProblem } from '@openrun/text';
 import type { ConnectResult } from '../lib/sync/connect';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { useText } from '../lib/text';
 
-export const FAILED = "Couldn't connect. Try again.";
+const SCHEME = 'https://';
 
 export type Connected = Extract<ConnectResult, { kind: 'connected' | 'choose' }>;
 
@@ -17,10 +18,11 @@ export const ConnectSheet: FC<{
   onResult: (result: Connected) => void;
   onClose: () => void;
 }> = ({ address = '', connect, onResult, onClose }) => {
-  const [text, setText] = useState(address);
-  const { shared } = useText();
+  const [typed, setTyped] = useState(address);
+  const { data, shared } = useText();
+  const words = data.server.connect;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<ConnectProblem>();
   const noteId = useId();
 
   const submit = async () => {
@@ -28,30 +30,30 @@ export const ConnectSheet: FC<{
     setError(undefined);
     let result: ConnectResult;
     try {
-      result = await connect(text.trim());
+      result = await connect(typed.trim());
     } catch (e) {
       // The name only: a message can carry the key
       console.error('The connect failed', e instanceof Error ? e.name : typeof e);
-      result = { kind: 'failed', message: FAILED };
+      result = { kind: 'failed', problem: 'unknown' };
     }
     if (result.kind === 'connected' || result.kind === 'choose') {
       onResult(result);
       return;
     }
     setBusy(false);
-    if (result.kind === 'failed') setError(result.message);
+    if (result.kind === 'failed') setError(result.problem);
   };
 
   return (
     <SheetForm
-      title="Connect a server"
-      sub="The address of your own openRun server."
+      title={words.title}
+      sub={words.sub}
       onClose={busy ? undefined : onClose}
-      error={error}
+      error={error && words.problem[error]}
       actions={
         <>
-          <Button disabled={busy || text.trim() === ''} onClick={() => void submit()}>
-            {busy ? 'Connecting…' : shared.continue}
+          <Button disabled={busy || typed.trim() === ''} onClick={() => void submit()}>
+            {busy ? words.connecting : shared.continue}
           </Button>
           <Button kind="quiet" disabled={busy} onClick={onClose}>
             {shared.cancel}
@@ -62,7 +64,7 @@ export const ConnectSheet: FC<{
       <div className="setup-fields">
         <div className="setup-field">
           <label className="setup-field">
-            <span className="setup-label">Server address</span>
+            <span className="setup-label">{words.address}</span>
             <input
               className="setup-input"
               type="url"
@@ -70,18 +72,18 @@ export const ConnectSheet: FC<{
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="https://"
+              placeholder={SCHEME}
               aria-describedby={noteId}
               disabled={busy}
-              value={text}
+              value={typed}
               onChange={(e) => {
-                setText(e.target.value);
+                setTyped(e.target.value);
                 setError(undefined);
               }}
             />
           </label>
           <span id={noteId} className="setup-hint">
-            You sign in on your server&apos;s own page next. openRun never sees your password.
+            {words.addressHint}
           </span>
         </div>
       </div>

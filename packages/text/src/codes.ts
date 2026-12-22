@@ -1,4 +1,4 @@
-import type { IsoDate, StandardDistance } from '@openrun/engine';
+import type { ChangeNote, IsoDate, Problem, StandardDistance } from '@openrun/engine';
 
 // What the app has words for and the engine has no type for
 
@@ -62,3 +62,79 @@ export type FitnessSource =
       readonly inPlan: boolean;
     }
   | { readonly from: 'entered'; readonly race: DatedRace };
+
+// What the app runs on
+export type Device = 'iPhone' | 'browser';
+
+// Why the connect to the runner's own server failed; unknown: an error with no reason of its own
+export type ConnectProblem =
+  | 'badAddress'
+  | 'noServer'
+  | 'noSignIn'
+  | 'keyNotSaved'
+  | 'exportFailed'
+  | 'notReplaced'
+  | 'busy'
+  | 'unreadableHere'
+  | 'unknown'
+  | 'offline'
+  | 'unauthorized'
+  | 'invalid'
+  | 'updateApp'
+  | 'updateServer'
+  | 'tooLarge'
+  | 'notEmpty';
+
+// An operation sent to the server that has no change note
+export type SyncedOperation =
+  | 'undo'
+  | 'dismissSuggestion'
+  | 'logSession'
+  | 'startPlan'
+  | 'lineUp'
+  | 'removeLined'
+  | 'dismissGoal'
+  | 'setRaceResult'
+  | 'advance'
+  | 'setUnit'
+  | 'setHr'
+  | 'recordRuns'
+  | 'deleteRuns'
+  | 'linkRun'
+  | 'unlinkRun'
+  | 'recordActivities'
+  | 'deleteActivities'
+  | 'importRuns';
+
+export type SyncedChange = { readonly note: ChangeNote } | { readonly op: SyncedOperation };
+
+// notAllowed: the server refused it without a problem to name; noLongerFits: dropped while
+// rebuilding on a newer plan, before it was sent
+export type RefusalReason = Problem | 'notAllowed' | 'noLongerFits';
+
+// gaps: some data is not in the file
+export type ExportNote = 'gaps' | 'failed';
+
+// older, newer: than the files this version reads
+export type RestoreProblem =
+  'notExport' | 'older' | 'newer' | 'unreadableHere' | 'failed' | 'tooBig';
+
+// What a file to restore holds that can't be read. The plan is not among them: it has its own line
+export type LostData =
+  | 'run'
+  | 'activity'
+  | 'track'
+  | 'pastPlan'
+  | 'history'
+  | 'log'
+  | 'nextPlan'
+  | 'linedUp'
+  | 'raceResult'
+  | 'racePlanId'
+  | 'fitness'
+  | 'unit'
+  | 'theme'
+  | 'heartRate'
+  | 'runs'
+  | 'activities'
+  | 'pastPlans';

@@ -1,21 +1,18 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import type { RestoreProblem, Text } from '@openrun/text';
 import { focusOn } from '../lib/pageFocus';
-import type { RestoreProblem } from '../lib/restore/useRestore';
-import { UNREADABLE_HERE, readStorage } from '../lib/storage';
+import { readStorage } from '../lib/storage';
+import { useText } from '../lib/text';
 import { Row } from './ui/Row';
 
-const NOTES: Record<RestoreProblem, string> = {
-  notExport: "This isn't an openRun export.",
-  older: "This file is from an earlier test version of openRun and can't be restored.",
-  newer: 'This file is from a newer openRun. Update the app first.',
-  failed: "Couldn't restore. Nothing was changed.",
-  tooBig: "This file is too big for this browser's storage. Restore it on an iPhone.",
-  unreadableHere: UNREADABLE_HERE,
+export const restoreNote = (
+  problem: RestoreProblem | undefined,
+  { data }: Text,
+): string | undefined => {
+  if (problem !== undefined) return data.restore.problem[problem];
+  return readStorage.loaded() ? undefined : data.restore.problem.unreadableHere;
 };
-
-export const restoreNote = (problem: RestoreProblem | undefined): string | undefined =>
-  problem === undefined && !readStorage.loaded() ? NOTES.unreadableHere : problem && NOTES[problem];
 
 // The container stays mounted and empty, so a screen reader announces a note when it is filled. A
 // note that follows an action can fill off screen, so it is scrolled to
@@ -30,7 +27,7 @@ export function StatusNotes({ notes }: { notes: readonly (string | undefined)[] 
   }, [text]);
   return (
     <div ref={container} className="status-notes" role="status">
-      {notes.map((note) => note && <p key={note}>{note}</p>)}
+      {notes.map((note, i) => note && <p key={i}>{note}</p>)}
     </div>
   );
 }
@@ -61,6 +58,7 @@ export function RestoreRow({
   busy: string | undefined;
   connected: boolean; // a restore would be undone by the server
 }): ReactNode {
+  const words = useText().data.restore;
   const button = useReturnFocus(open);
   const input = useRef<HTMLInputElement>(null);
   const off = disabled || connected || !readStorage.loaded();
@@ -69,8 +67,8 @@ export function RestoreRow({
     <>
       <Row
         ref={button}
-        title="Restore from a file"
-        sub={connected ? 'Disconnect from your server to restore from a file.' : undefined}
+        title={words.title}
+        sub={connected ? words.disconnectFirst : undefined}
         value={busy}
         disabled={off}
         onClick={() => input.current?.click()}
@@ -79,7 +77,7 @@ export function RestoreRow({
         ref={input}
         type="file"
         accept="application/json,.json"
-        aria-label="Restore from a file"
+        aria-label={words.title}
         hidden
         disabled={off}
         onChange={(e) => {

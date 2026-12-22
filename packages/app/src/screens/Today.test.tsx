@@ -162,7 +162,7 @@ describe('Today', () => {
     const { rerender } = render(view(RUN_DAY));
     expect(card()).toBeNull();
     const onOpen = vi.fn();
-    rerender(view(RUN_DAY, { recheck: { label: 'Move it', behind: 1, onOpen } }));
+    rerender(view(RUN_DAY, { recheck: { change: { op: 'logSession' }, behind: 1, onOpen } }));
     expect(card()).toBeTruthy();
     // Above the day
     expect(isAfter(dayPanel(), card() as Node)).toBe(true);

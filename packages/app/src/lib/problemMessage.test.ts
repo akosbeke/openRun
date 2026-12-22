@@ -55,8 +55,6 @@ describe('useProblemMessage', () => {
 // Every file that reads a `.message`, with what happens to it. Only the developer view shows an
 // engine's
 const READS_A_MESSAGE: Record<string, string> = {
-  '../components/ConnectSheet.tsx': 'a result of connecting, in our words',
-  '../components/KeepWhichSheet.tsx': 'a result of connecting, in our words',
   '../screens/setup/steps/PreviewStep.tsx': 'made by setupMessage',
   '../screens/setup/steps/StartStep.tsx': 'made by setupMessage',
   '../screens/Picker.tsx': 'the developer view',

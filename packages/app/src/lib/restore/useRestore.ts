@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import type { RestoreProblem } from '@openrun/text';
 import { localToday } from '../dates';
 import { restartApp } from '../restart';
 import { readStorage } from '../storage';
 import type { RestoreSummary } from './merge';
 import { readRestoreFile } from './read';
-import type { Refusal, RestoreFile } from './read';
+import type { RestoreFile } from './read';
 import { previewRestore, runRestore } from './run';
-
-export type RestoreProblem = Refusal | 'unreadableHere' | 'failed' | 'tooBig';
 
 type RestoreState =
   | { readonly phase: 'idle'; readonly problem?: RestoreProblem }

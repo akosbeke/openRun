@@ -1,8 +1,8 @@
 import type { TrackPoint } from '@openrun/engine';
+import type { ConnectProblem } from '@openrun/text';
 import type { TrainingDocument } from '@openrun/training';
 import type { PlanStorage } from '../planStore';
 import { loadTrack } from '../runStore';
-import { UNREADABLE_HERE } from '../storage';
 import type { TrackStore } from '../trackStore';
 import type { TrainingStore } from '../trainingStore';
 import { checkAddress } from './client';
@@ -18,7 +18,7 @@ export type ConnectResult =
   | { kind: 'connected'; state: SyncState }
   | { kind: 'choose'; phone: Summary; server: Summary }
   | { kind: 'cancelled' }
-  | { kind: 'failed'; message: string };
+  | { kind: 'failed'; problem: ConnectProblem };
 
 export type ConnectDeps = {
   // key: the bearer every call carries; without one, only probe and token work
@@ -47,31 +47,7 @@ const CANCELLED = 'cancelled';
 // No source of the model name yet; the server shows it in the account's device list
 const DEVICE_NAME = 'iPhone';
 
-const NO_SERVER = 'No openRun server answered at this address. Check it and try again.';
-const BAD_ADDRESS =
-  'Enter the address starting with https:// (http:// only for localhost or 127.0.0.1).';
-const NO_SIGN_IN = 'The sign-in did not finish. Try again.';
-const KEY_NOT_SAVED = 'openRun could not save the sign-in on this phone. Try again.';
-const EXPORT_FAILED = 'The export file could not be saved, so nothing was changed. Try again.';
-const BUSY = 'openRun is already connecting. Wait for it to finish.';
-const NOT_REPLACED = 'The training on this phone could not be replaced, so nothing was changed.';
-
-const failed = (message: string): ConnectResult => ({ kind: 'failed', message });
-
-type Problem =
-  'offline' | 'unauthorized' | 'invalid' | 'updateApp' | 'updateServer' | 'tooLarge' | 'notEmpty';
-
-// Plain words for each of the client's answers, never the answer's name
-const MESSAGES: Record<Problem, string> = {
-  offline: 'Your server could not be reached. Check your connection and try again.',
-  unauthorized: 'Your server did not accept the sign-in. Connect again.',
-  invalid: 'Your server sent an answer openRun cannot read.',
-  updateApp: 'Update openRun to connect to this server.',
-  updateServer: 'Update your openRun server, then connect again.',
-  tooLarge: 'Your training is too large for this server.',
-  notEmpty: 'The training on your server changed meanwhile. Try again.',
-};
-const failedWith = (status: Problem): ConnectResult => failed(MESSAGES[status]);
+const failed = (problem: ConnectProblem): ConnectResult => ({ kind: 'failed', problem });
 
 export function firstConnectCase(
   phoneHasTraining: boolean,
@@ -150,7 +126,7 @@ async function phoneTracks(deps: ConnectDeps, doc: TrainingDocument) {
 async function serverTracks(
   client: Client,
   doc: TrainingDocument,
-): Promise<Map<string, TrackPoint[]> | { status: Problem }> {
+): Promise<Map<string, TrackPoint[]> | { status: ConnectProblem }> {
   const tracks = new Map<string, TrackPoint[]>();
   for (const run of doc.runs) {
     if (!run.hasTrack) continue;
@@ -178,11 +154,11 @@ const stateOf = (
 async function upload(s: Session, deps: ConnectDeps, clear: boolean): Promise<ConnectResult> {
   if (clear) {
     const cleared = await s.client.clear();
-    if (cleared !== 'cleared') return failedWith(cleared);
+    if (cleared !== 'cleared') return failed(cleared);
   }
   const doc = deps.store.doc();
   const done = await s.client.upload(doc, await phoneTracks(deps, doc));
-  if ('status' in done) return failedWith(done.status);
+  if ('status' in done) return failed(done.status);
   const state = stateOf(s, deps, done.generation, 0, doc);
   // A failed save keeps the state in memory, as the controller does; its next change saves it whole
   if (!saveSyncState(deps.storage, state)) console.warn('Could not save the sync state');
@@ -192,13 +168,13 @@ async function upload(s: Session, deps: ConnectDeps, clear: boolean): Promise<Co
 
 async function download(s: Session, deps: ConnectDeps, got: Download): Promise<ConnectResult> {
   const tracks = await serverTracks(s.client, got.doc);
-  if ('status' in tracks) return failedWith(tracks.status);
+  if ('status' in tracks) return failed(tracks.status);
   const state = stateOf(s, deps, got.generation, got.version, got.doc);
   try {
     await deps.replaceAll(got.doc, tracks, () => state);
   } catch (e) {
     console.error('Could not replace the training from the server', nameOf(e));
-    return failed(NOT_REPLACED);
+    return failed('notReplaced');
   }
   pending = undefined;
   return { kind: 'connected', state };
@@ -206,7 +182,7 @@ async function download(s: Session, deps: ConnectDeps, got: Download): Promise<C
 
 async function first(s: Session, deps: ConnectDeps): Promise<ConnectResult> {
   const got = await s.client.document();
-  if ('status' in got && got.status !== 'empty') return failedWith(got.status);
+  if ('status' in got && got.status !== 'empty') return failed(got.status);
   if ('status' in got) return upload(s, deps, false);
   const phone = deps.store.doc();
   switch (firstConnectCase(hasTraining(phone), hasTraining(got.doc))) {
@@ -232,8 +208,8 @@ async function alone(
   deps: ConnectDeps,
   flow: () => Promise<ConnectResult>,
 ): Promise<ConnectResult> {
-  if (!deps.storage.loaded()) return failed(UNREADABLE_HERE);
-  if (running) return failed(BUSY);
+  if (!deps.storage.loaded()) return failed('unreadableHere');
+  if (running) return failed('busy');
   running = true;
   try {
     return await flow();
@@ -248,9 +224,9 @@ export const connect = (address: string, deps: ConnectDeps): Promise<ConnectResu
 async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectResult> {
   pending = undefined;
   const origin = checkAddress(address);
-  if (origin === undefined) return failed(BAD_ADDRESS);
+  if (origin === undefined) return failed('badAddress');
   const client = deps.client(origin);
-  if ((await client.probe(origin)) !== 'openrun') return failed(NO_SERVER);
+  if ((await client.probe(origin)) !== 'openrun') return failed('noServer');
 
   const sent = deps.newId();
   const { verifier, challenge } = await pkce();
@@ -263,24 +239,24 @@ async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectR
   } catch (e) {
     if ((e as { code?: unknown } | undefined)?.code === CANCELLED) return { kind: 'cancelled' };
     console.error('The sign-in sheet failed', nameOf(e));
-    return failed(NO_SIGN_IN);
+    return failed('noSignIn');
   }
   const read = readCallback(callback, sent);
-  if (read === 'refused') return failed(NO_SIGN_IN);
+  if (read === 'refused') return failed('noSignIn');
 
   const key = await client.token(read.code, verifier);
-  if (key === 'refused') return failed(NO_SIGN_IN);
-  if (key === 'offline') return failedWith('offline');
+  if (key === 'refused') return failed('noSignIn');
+  if (key === 'offline') return failed('offline');
   try {
     await deps.plugin.setKey({ key });
   } catch (e) {
     console.error('Could not save the device key', nameOf(e));
-    return failed(KEY_NOT_SAVED);
+    return failed('keyNotSaved');
   }
 
   const keyed = deps.client(origin, key);
   const status = await keyed.status();
-  if ('status' in status) return failedWith(status.status);
+  if ('status' in status) return failed(status.status);
   const { account, updatedAt } = status;
   return first(
     { address: origin, account, key, client: keyed, ...(updatedAt !== undefined && { updatedAt }) },
@@ -313,7 +289,7 @@ async function finishOnce(keep: 'phone' | 'server', deps: ConnectDeps): Promise<
   if (pending === undefined) throw new Error('No connect is waiting for a choice');
   const s: Session = { ...pending, client: deps.client(pending.address, pending.key) };
   const got = await s.client.document();
-  if ('status' in got && got.status !== 'empty') return failedWith(got.status);
+  if ('status' in got && got.status !== 'empty') return failed(got.status);
   // Cleared on another device meanwhile: only the phone has training
   if ('status' in got) return upload(s, deps, false);
 
@@ -323,7 +299,7 @@ async function finishOnce(keep: 'phone' | 'server', deps: ConnectDeps): Promise<
     return download(s, deps, got);
   }
   const tracks = await serverTracks(s.client, got.doc);
-  if ('status' in tracks) return failedWith(tracks.status);
+  if ('status' in tracks) return failed(tracks.status);
   const saved = await exported(() => deps.exportServer(got.doc, tracks));
   if (saved !== true) return saved;
   return upload(s, deps, true);
@@ -334,6 +310,6 @@ async function exported(save: () => Promise<boolean>): Promise<true | ConnectRes
     return (await save()) ? true : { kind: 'cancelled' };
   } catch (e) {
     console.error('The export before connecting failed', nameOf(e));
-    return failed(EXPORT_FAILED);
+    return failed('exportFailed');
   }
 }

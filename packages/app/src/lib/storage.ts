@@ -59,10 +59,6 @@ export function onStorageWriteError(listener: (e: unknown) => void): () => void 
   return fileStorage?.onWriteError(listener) ?? (() => undefined);
 }
 
-// While `readStorage.loaded()` is false nothing here may be replaced or uploaded as if it were whole
-export const UNREADABLE_HERE =
-  "Some stored files can't be read right now. Reopen openRun and try again.";
-
 // Resolves once every change (or only those of the given keys) is on disk; web storage writes
 // synchronously
 export function flushStorage(keys?: readonly string[]): Promise<void> {
@@ -74,7 +70,8 @@ export const isStorageDenied = (e: unknown) =>
   e instanceof DOMException && (e.name === 'SecurityError' || e.name === 'QuotaExceededError');
 
 export const readStorage = {
-  // False when a stored file could not be read at launch
+  // False when a stored file could not be read at launch. Then nothing here may be replaced or
+  // uploaded as if it were whole
   loaded: () => fileStorage?.loaded() ?? true,
   getItem(key: string): string | null {
     if (fileStorage) return fileStorage.getItem(key);

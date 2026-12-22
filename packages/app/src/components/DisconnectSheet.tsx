@@ -4,11 +4,6 @@ import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { useText } from '../lib/text';
 
-const waitingText = (n: number) =>
-  n === 1
-    ? "1 change hasn't reached the server. It stays on this phone only."
-    : `${n} changes haven't reached the server. They stay on this phone only.`;
-
 export const DisconnectSheet: FC<{
   host: string;
   // Changes not on the server yet
@@ -16,7 +11,8 @@ export const DisconnectSheet: FC<{
   onDisconnect: () => Promise<void>;
   onCancel: () => void;
 }> = ({ host, waiting, onDisconnect, onCancel }) => {
-  const { shared } = useText();
+  const { data, shared } = useText();
+  const words = data.server.disconnect;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -34,14 +30,14 @@ export const DisconnectSheet: FC<{
 
   return (
     <SheetForm
-      title={`Disconnect from ${host}?`}
-      sub="Your training stays on this phone, and changes stay here from now on. The server keeps its copy."
+      title={words.title(host)}
+      sub={words.sub}
       onClose={busy ? undefined : onCancel}
-      error={failed ? "Couldn't disconnect. Try again." : undefined}
+      error={failed ? words.failed : undefined}
       actions={
         <>
           <Button disabled={busy} onClick={() => void disconnect()}>
-            {busy ? 'Disconnecting…' : 'Disconnect'}
+            {busy ? words.disconnecting : words.action}
           </Button>
           <Button kind="quiet" disabled={busy} onClick={onCancel}>
             {shared.cancel}
@@ -49,10 +45,8 @@ export const DisconnectSheet: FC<{
         </>
       }
     >
-      {waiting > 0 && <p className="setup-hint">{waitingText(waiting)}</p>}
-      <p className="sheet-note">
-        To remove this phone&apos;s key from the server, use your account page there.
-      </p>
+      {waiting > 0 && <p className="setup-hint">{words.waiting(waiting)}</p>}
+      <p className="sheet-note">{words.note}</p>
     </SheetForm>
   );
 };

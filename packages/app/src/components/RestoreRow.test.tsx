@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RestoreProblem } from '../lib/restore/useRestore';
+import { textFor } from '@openrun/text';
+import type { RestoreProblem } from '@openrun/text';
 import { readStorage } from '../lib/storage';
 import { RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
 
@@ -51,11 +52,11 @@ describe('RestoreRow', () => {
     ['tooBig', "This file is too big for this browser's storage. Restore it on an iPhone."],
     ['unreadableHere', "Some stored files can't be read right now. Reopen openRun and try again."],
   ])('says %s', (problem, text) => {
-    expect(restoreNote(problem)).toBe(text);
+    expect(restoreNote(problem, textFor('en'))).toBe(text);
   });
 
   it('says nothing without a problem when stored files can be read', () => {
-    expect(restoreNote(undefined)).toBeUndefined();
+    expect(restoreNote(undefined, textFor('en'))).toBeUndefined();
   });
 
   it('keeps its status container mounted while empty, so a note is announced when it is filled', () => {
@@ -108,7 +109,7 @@ describe('RestoreRow', () => {
     expect(
       (screen.getByRole('button', { name: 'Restore from a file' }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    expect(restoreNote(undefined)).toBe(
+    expect(restoreNote(undefined, textFor('en'))).toBe(
       "Some stored files can't be read right now. Reopen openRun and try again.",
     );
   });

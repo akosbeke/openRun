@@ -347,7 +347,7 @@ describe('sync against the real server', () => {
     const before = new Map(phone.entries);
     expect(await connect(server.url, connectDeps(phone))).toEqual({
       kind: 'failed',
-      message: 'Update your openRun server, then connect again.',
+      problem: 'updateServer',
     });
     expect(phone.requests).toEqual(['POST /api/token']);
     expect(phone.entries).toEqual(before);

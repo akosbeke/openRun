@@ -1,0 +1,174 @@
+import type { DistanceUnit, IsoDate, PlanRequest } from '@openrun/engine';
+import type { ConnectProblem, SyncedChange } from '../../codes.js';
+import type { Format } from '../../format.js';
+import type { Plural } from '../../plural.js';
+import type { ChangeContext } from '../changes.js';
+import type { Shared } from './shared.js';
+
+// One side's training
+type Side = {
+  readonly plan?: { readonly request: PlanRequest; readonly unit: DistanceUnit };
+  readonly race?: IsoDate;
+  readonly runs: number;
+};
+
+const WHICH_TO_KEEP = 'Which training to keep?';
+
+const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
+  badAddress: 'Enter the address starting with https:// (http:// only for localhost or 127.0.0.1).',
+  noServer: 'No openRun server answered at this address. Check it and try again.',
+  noSignIn: 'The sign-in did not finish. Try again.',
+  keyNotSaved: 'openRun could not save the sign-in on this phone. Try again.',
+  exportFailed: 'The export file could not be saved, so nothing was changed. Try again.',
+  notReplaced: 'The training on this phone could not be replaced, so nothing was changed.',
+  busy: 'openRun is already connecting. Wait for it to finish.',
+  unknown: "Couldn't connect. Try again.",
+  // The answers of the server
+  offline: 'Your server could not be reached. Check your connection and try again.',
+  unauthorized: 'Your server did not accept the sign-in. Connect again.',
+  invalid: 'Your server sent an answer openRun cannot read.',
+  updateApp: 'Update openRun to connect to this server.',
+  updateServer: 'Update your openRun server, then connect again.',
+  tooLarge: 'Your training is too large for this server.',
+  notEmpty: 'The training on your server changed meanwhile. Try again.',
+};
+
+// The runner's own server: connect, sync, disconnect, and the changes that need a choice
+export function serverText(
+  f: Format,
+  plural: Plural,
+  { ago, planName }: Shared,
+  changeName: (change: SyncedChange, context: ChangeContext) => string,
+  unreadableHere: string,
+) {
+  return {
+    note: 'Syncs when openRun opens and after each change. Theme, text size and Watch settings stay on this phone.',
+    signedInAs: (account: string) => `Signed in as ${account}`,
+
+    status: {
+      upToDate: 'Up to date',
+      // minutes: since then
+      synced: (minutes: number) => `Synced ${ago(minutes)}`,
+      waiting: (n: number): string =>
+        n === 0
+          ? 'No changes waiting'
+          : plural(n, { one: `${n} change waiting`, other: `${n} changes waiting` }),
+      // n: the changes waiting
+      offline: (n: number): string =>
+        n === 0
+          ? "Can't reach the server."
+          : "Can't reach the server. Your changes are safe on this phone.",
+      checkAgain: 'Check a change again on Today.',
+      updateServer: (n: number): { title: string; sub: string } => ({
+        title: 'Update your openRun server',
+        sub:
+          n === 0
+            ? 'Syncing starts again once your server runs a newer openRun.'
+            : plural(n, {
+                one: `${n} change waits until your server runs a newer openRun.`,
+                other: `${n} changes wait until your server runs a newer openRun.`,
+              }),
+      }),
+      updateApp: {
+        title: 'Update openRun',
+        sub: 'Your server needs a newer app. Changes wait on this phone.',
+      },
+      tooLarge: { title: "Can't sync a change", sub: "It's too large for your server." },
+      broken: {
+        title: "Can't sync",
+        sub: 'Something went wrong sending a change. It stays on this phone.',
+      },
+      stopped: {
+        title: "Can't sync",
+        sub: 'Something went wrong syncing. Your changes stay on this phone.',
+      },
+      disconnected: {
+        title: 'Disconnected',
+        sub: "This phone's key was removed on the server. Your training stays here.",
+      },
+      choose: {
+        title: WHICH_TO_KEEP,
+        sub: "Your server's training was replaced on another device.",
+      },
+    },
+    // What the runner can do about the status
+    action: {
+      syncNow: 'Sync now',
+      tryAgain: 'Try again',
+      connect: 'Connect',
+      choose: 'Choose',
+    },
+
+    connect: {
+      title: 'Connect a server',
+      optional: 'Optional. Without one, everything stays on this phone.',
+      note: 'A server you run keeps your training, so your AI assistant and a browser can use it too.',
+      sub: 'The address of your own openRun server.',
+      address: 'Server address',
+      addressHint: "You sign in on your server's own page next. openRun never sees your password.",
+      connecting: 'Connecting…',
+      problem: { ...CONNECT_PROBLEMS, unreadableHere },
+    },
+
+    disconnect: {
+      action: 'Disconnect',
+      disconnecting: 'Disconnecting…',
+      title: (host: string) => `Disconnect from ${host}?`,
+      sub: 'Your training stays on this phone, and changes stay here from now on. The server keeps its copy.',
+      // n: the changes not on the server yet
+      waiting: (n: number) =>
+        plural(n, {
+          one: `${n} change hasn't reached the server. It stays on this phone only.`,
+          other: `${n} changes haven't reached the server. They stay on this phone only.`,
+        }),
+      note: "To remove this phone's key from the server, use your account page there.",
+      failed: "Couldn't disconnect. Try again.",
+    },
+
+    keepWhich: {
+      title: WHICH_TO_KEEP,
+      sub: 'This phone and your server both have training. One replaces the other.',
+      side: {
+        phone: { title: "This phone's", replaces: "Replaces what's on the server." },
+        server: { title: "The server's", replaces: "Replaces what's on this phone." },
+      },
+      // changedMinutes: since its last change, when that is known
+      has: ({ plan, race, runs }: Side, changedMinutes: number | undefined): string => {
+        const named = [
+          ...(plan ? [planName(plan.request, plan.unit)] : []),
+          ...(race ? [f.date(race, 'long')] : []),
+        ];
+        return [
+          ...(named.length > 0 ? [named.join(', ')] : []),
+          plural(runs, { one: `${runs} run`, other: `${runs} runs` }),
+          ...(changedMinutes === undefined ? [] : [`changed ${ago(changedMinutes)}`]),
+        ].join(' · ');
+      },
+      working: 'Working…',
+      note: "The one you don't keep is saved as an export file first, through the share sheet.",
+    },
+
+    // A change that the server's plan makes different. text.adjust.proposal.recheck: in its preview
+    recheck: {
+      title: 'Check a change again',
+      // behind: the changes made after it
+      notice: (change: SyncedChange, behind: number, context: ChangeContext): string => {
+        const differs = `“${changeName(change, context)}” works out differently now.`;
+        if (behind === 0) return differs;
+        return plural(behind, {
+          one: `${differs} ${behind} change waits behind it.`,
+          other: `${differs} ${behind} changes wait behind it.`,
+        });
+      },
+      // Applying the change would start this plan
+      start: (request: PlanRequest, unit: DistanceUnit) =>
+        `This starts ${planName(request, unit)} in place of the plan on your server.`,
+      notShown:
+        "Your plan changed on another device since you made this. This change can't be shown on your server's plan.",
+      failed: {
+        apply: "Couldn't apply the change. Try again.",
+        drop: "Couldn't drop the change. Try again.",
+      },
+    },
+  };
+}

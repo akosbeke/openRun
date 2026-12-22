@@ -72,12 +72,14 @@ const button = (name: string) => screen.queryByRole('button', { name });
 
 describe('RecheckCard', () => {
   it.each([
-    [2, '“Move it” works out differently now. 2 changes wait behind it.'],
-    [1, '“Move it” works out differently now. 1 change waits behind it.'],
-    [0, '“Move it” works out differently now.'],
+    [2, '“Logged session” works out differently now. 2 changes wait behind it.'],
+    [1, '“Logged session” works out differently now. 1 change waits behind it.'],
+    [0, '“Logged session” works out differently now.'],
   ])('names the change and the %i waiting behind it', (behind, text) => {
     const onOpen = vi.fn();
-    render(<RecheckCard label="Move it" behind={behind} onOpen={onOpen} />);
+    render(
+      <RecheckCard change={{ op: 'logSession' }} behind={behind} today={today} onOpen={onOpen} />,
+    );
     const card = screen.getByRole('region', { name: 'Check a change again' });
     expect(within(card).getByText(text)).toBeTruthy();
     fireEvent.click(within(card).getByRole('button', { name: 'Check a change again' }));

@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import type { FC } from 'react';
-import { ConnectSheet, FAILED } from '../components/ConnectSheet';
+import { ConnectSheet } from '../components/ConnectSheet';
 import type { Connected } from '../components/ConnectSheet';
 import { RestorePreview } from '../components/ExportRows';
 import { KeepWhichSheet } from '../components/KeepWhichSheet';
@@ -12,7 +12,6 @@ import { Icon } from '../components/ui/Icon';
 import type { IconName } from '../components/ui/Icon';
 import { Panel } from '../components/ui/Panel';
 import { useExport } from '../lib/export/useExport';
-import { EXPORT_NOTES } from '../lib/export/useSheetExport';
 import { onFirstClick } from '../lib/navigation';
 import { useRestore } from '../lib/restore/useRestore';
 import { writeStorage } from '../lib/storage';
@@ -113,7 +112,8 @@ export const Welcome: FC<Props> = ({
   };
   const file = useRef<HTMLInputElement>(null);
   const name = useId();
-  const { shared } = useText();
+  const text = useText();
+  const { shared } = text;
   const close = () => setOpen(undefined);
 
   const allow = async () => {
@@ -275,7 +275,12 @@ export const Welcome: FC<Props> = ({
             if (picked) void restore.pick(picked);
           }}
         />
-        <StatusNotes notes={[restoreNote(restore.problem), gaps ? EXPORT_NOTES.gaps : undefined]} />
+        <StatusNotes
+          notes={[
+            restoreNote(restore.problem, text),
+            gaps ? text.data.exports.problem.gaps : undefined,
+          ]}
+        />
       </div>
       {open?.kind === 'connect' && (
         <ConnectSheet connect={flow.connect} onResult={signedIn} onClose={close} />
@@ -290,7 +295,7 @@ export const Welcome: FC<Props> = ({
             await flow.abandonChoice();
             close();
           }}
-          cancelFailed={FAILED}
+          cancelFailed={text.data.server.connect.problem.unknown}
         />
       )}
       {restore.summary && (

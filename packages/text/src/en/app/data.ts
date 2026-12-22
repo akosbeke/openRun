@@ -1,15 +1,111 @@
-import type { DistanceUnit, PlanRequest } from '@openrun/engine';
+import type { Device, RefusalReason, SyncedChange, SyncedOperation } from '../../codes.js';
+import type { Format } from '../../format.js';
+import type { Plural } from '../../plural.js';
+import type { ChangeContext, ChangeText } from '../changes.js';
+import type { ProblemText } from '../problems.js';
+import { serverText } from './dataServer.js';
+import { exportText, removeText, restoreText } from './dataTransfer.js';
 import type { Shared } from './shared.js';
 
-// The runner's data: their server, export and restore
-export function dataText({ ago, planName }: Shared) {
+const OPERATIONS: Record<SyncedOperation, string> = {
+  undo: 'Undo',
+  dismissSuggestion: 'Dismissed suggestion',
+  logSession: 'Logged session',
+  startPlan: 'New plan',
+  lineUp: 'Next plan',
+  removeLined: 'Removed next plan',
+  dismissGoal: 'Dismissed goal',
+  setRaceResult: 'Race result',
+  advance: 'Next plan started',
+  setUnit: 'Distance unit',
+  setHr: 'Heart rate setting',
+  recordRuns: 'Logged run',
+  deleteRuns: 'Deleted runs',
+  linkRun: 'Linked run',
+  unlinkRun: 'Unlinked run',
+  recordActivities: 'Logged activity',
+  deleteActivities: 'Deleted activities',
+  importRuns: 'Imported runs',
+};
+
+const DELETED: Record<Device, string> = {
+  iPhone: 'Your data is deleted from this iPhone.',
+  browser: 'Your data is deleted from this browser.',
+};
+
+// A connect and a restore need everything stored here
+const UNREADABLE_HERE = "Some stored files can't be read right now. Reopen openRun and try again.";
+
+const OLD_DATA =
+  "Earlier test versions saved plans in a way this version can't read. Delete the data on this device and set up again.";
+
+// The runner's data: their server, export, restore and delete, and what could not be read or saved
+export function dataText(
+  f: Format,
+  plural: Plural,
+  shared: Shared,
+  change: ChangeText,
+  problem: ProblemText,
+) {
+  // The title of a change that is sent to the server
+  const changeName = (made: SyncedChange, context: ChangeContext): string =>
+    'note' in made ? change(made.note, context) : OPERATIONS[made.op];
+
+  const refusal = (reason: RefusalReason, context: ChangeContext): string => {
+    if (reason === 'notAllowed') return "Your server's plan doesn't allow it.";
+    if (reason === 'noLongerFits') return 'It no longer fits your plan as it is now.';
+    // The sentence of problem says that the plan is unchanged, but this change was made here
+    if (reason.code === 'general') return 'Something went wrong, so it was undone on this phone.';
+    return problem(reason, context.unit);
+  };
+
   return {
-    // minutes: since then
-    lastSynced: (minutes: number) => `Synced ${ago(minutes)}`,
-    // In a line of facts about one side's training
-    lastChanged: (minutes: number) => `changed ${ago(minutes)}`,
-    // Applying a held change would start this plan
-    recheckStart: (request: PlanRequest, unit: DistanceUnit) =>
-      `This starts ${planName(request, unit)} in place of the plan on your server.`,
+    changeName,
+    server: serverText(f, plural, shared, changeName, UNREADABLE_HERE),
+    exports: exportText,
+    restore: restoreText(f, plural, shared, UNREADABLE_HERE),
+    remove: removeText,
+
+    // The app-wide warnings
+    notice: {
+      planUnreadable: "Your saved plan couldn't be read. Start a new plan when you're ready.",
+      unreadable:
+        "Some of your saved data couldn't be read. Nothing is deleted, and changes won't be saved. Close openRun and open it again.",
+      // Nothing is saved: there is no room, or another tab saved meanwhile
+      notSaving: {
+        blocked:
+          "openRun can't save on this device right now. Changes will be lost when you close it. Free up some space, then come back.",
+        changed:
+          "openRun was changed in another tab. Reload to see it. Changes made here can't be saved.",
+      },
+      unsaved: "Couldn't save on this device. This change will be lost when you close the app.",
+      logUnsaved: "Your fitness history couldn't be saved. It will be rebuilt from your plan.",
+      archiveFailed:
+        "Your finished plan couldn't be saved under Past plans. Free up space on this device or reopen the app to try again.",
+      resultUnarchived: "Your result is saved on your plan but couldn't be added to Past plans.",
+      deleteFailed: "Couldn't finish deleting your data. Reopen openRun to try again.",
+      // watchLeft: workouts may still be on the Watch
+      deleted: (device: Device, watchLeft: boolean): string =>
+        watchLeft
+          ? `${DELETED[device]} Workouts may still be on your Watch. openRun will keep trying to remove them.`
+          : DELETED[device],
+      // A change made here that is not on the server's plan
+      refused: (made: SyncedChange, reason: RefusalReason, context: ChangeContext) =>
+        `“${changeName(made, context)}” couldn't be made on your server's plan: ${refusal(reason, context)}`,
+    },
+
+    // The page in place of the app when another version stored the data
+    otherVersion: {
+      older: {
+        title: 'This data is from an earlier openRun',
+        body: (device: Device): string =>
+          device === 'iPhone' ? `${OLD_DATA} Your runs can be read from Health again.` : OLD_DATA,
+        action: 'Delete and set up again',
+      },
+      newer: {
+        title: 'This data is from a newer openRun',
+        body: 'Update openRun to open it.',
+      },
+    },
   };
 }

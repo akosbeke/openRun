@@ -4,8 +4,6 @@ import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { useText } from '../lib/text';
 
-const TITLE = 'Delete my data';
-
 export const DeleteSheet: FC<{
   native: boolean;
   host: string | undefined; // the server this phone is connected to
@@ -31,16 +29,18 @@ export const DeleteSheet: FC<{
   onDelete,
   onCancel,
 }) => {
-  const { shared } = useText();
+  const { data, shared } = useText();
+  const words = data.remove;
+  const device = native ? 'iPhone' : 'browser';
   const busy = deleting || exporting;
   return (
     <SheetForm
-      title={TITLE}
+      title={words.title}
       onClose={busy ? undefined : onCancel}
       actions={
         <>
           <Button disabled={busy} onClick={onDelete}>
-            {deleting ? 'Deleting…' : 'Delete everything'}
+            {deleting ? words.deleting : words.confirm}
           </Button>
           <Button kind="quiet" disabled={busy} onClick={onCancel}>
             {shared.cancel}
@@ -48,42 +48,21 @@ export const DeleteSheet: FC<{
         </>
       }
     >
-      {unreadable && (
-        <p className="sheet-message">
-          Some of your data couldn&apos;t be read, but it is still here. Before you delete it, close
-          openRun and open it again.
-        </p>
-      )}
+      {unreadable && <p className="sheet-message">{words.unreadable}</p>}
       <dl className="restore-list">
-        <Line
-          label={native ? 'Deleted from this iPhone' : 'Deleted from this browser'}
-          lines={['Your plans, runs, fitness history and settings']}
-        />
-        {native && (
-          <Line label="Removed from your Watch" lines={['The workouts openRun scheduled']} />
-        )}
-        <Line
-          label="Not deleted"
-          lines={[
-            native
-              ? 'Runs in Apple Health, files you exported and iPhone backups'
-              : 'Files you exported',
-          ]}
-        />
+        <Line label={words.from[device]} lines={[words.what]} />
+        {native && <Line label={words.fromWatch} lines={[words.watchWhat]} />}
+        <Line label={words.kept} lines={[words.keptWhat[device]]} />
       </dl>
-      {host !== undefined && (
-        <p className="setup-hint">This also disconnects from {host}. The server keeps its copy.</p>
-      )}
-      <p className="setup-hint">This can&apos;t be undone.</p>
+      {host !== undefined && <p className="setup-hint">{words.disconnects(host)}</p>}
+      <p className="setup-hint">{words.final}</p>
       <div role="status">
-        {failed && (
-          <p className="sheet-message">Couldn&apos;t delete your data. Nothing was changed.</p>
-        )}
+        {failed && <p className="sheet-message">{words.failed}</p>}
         {exportNote && <p className="sheet-message">{exportNote}</p>}
       </div>
       {canExport && (
         <Button kind="quiet" disabled={busy} onClick={onExport}>
-          {exporting ? 'Preparing…' : 'Export everything'}
+          {exporting ? data.exports.preparing : data.exports.json.title}
         </Button>
       )}
     </SheetForm>

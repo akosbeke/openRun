@@ -2,9 +2,10 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { applyOperation, fingerprint, proposalOf } from '@openrun/training';
 import type { DistanceUnit, IsoDate, PlanRequest, Proposal } from '@openrun/engine';
+import type { SyncedChange } from '@openrun/text';
 import type { Operation, TrainingDocument } from '@openrun/training';
 import type { Sync } from '../lib/sync/controller';
-import { changeLabel, changeOf, isRefusal } from '../lib/sync/queue';
+import { changeOf, isRefusal } from '../lib/sync/queue';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ChangePreview } from './ChangePreview';
@@ -12,23 +13,20 @@ import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
 
-const TITLE = 'Check a change again';
-
-function waitText(n: number): string {
-  if (n === 0) return '';
-  if (n === 1) return ' 1 change waits behind it.';
-  return ` ${n} changes wait behind it.`;
-}
-
-export const RecheckCard: FC<{ label: string; behind: number; onOpen: () => void }> = ({
-  label,
-  behind,
-  onOpen,
-}) => (
-  <Notice label={TITLE} text={`“${label}” works out differently now.${waitText(behind)}`}>
-    <Button onClick={onOpen}>{TITLE}</Button>
-  </Notice>
-);
+export const RecheckCard: FC<{
+  change: SyncedChange;
+  behind: number;
+  today: IsoDate;
+  onOpen: () => void;
+}> = ({ change, behind, today, onOpen }) => {
+  const { title, notice } = useText().data.server.recheck;
+  const unit = useUnit();
+  return (
+    <Notice label={title} text={notice(change, behind, { unit, today })}>
+      <Button onClick={onOpen}>{title}</Button>
+    </Notice>
+  );
+};
 
 export type Held =
   | { kind: 'proposal'; proposal: Proposal }
@@ -57,11 +55,6 @@ export function heldOn(before: TrainingDocument, after: TrainingDocument, op: Op
   }
 }
 
-const FAILED = {
-  apply: "Couldn't apply the change. Try again.",
-  drop: "Couldn't drop the change. Try again.",
-};
-
 // Nothing is applied here until the controller's call succeeds
 export const RecheckPreview: FC<{
   sync: Pick<Sync, 'recheck' | 'applyRecheck' | 'dropRecheck'>;
@@ -69,7 +62,9 @@ export const RecheckPreview: FC<{
   today: IsoDate;
   onClose: () => void;
 }> = ({ sync, behind, today, onClose }) => {
-  const text = useText();
+  const { adjust, data } = useText();
+  const words = data.server.recheck;
+  const { apply: applyLabel, recheck: preview } = adjust.proposal;
   const unit = useUnit();
   const [{ change, held }] = useState(() => {
     const found = sync.recheck();
@@ -77,9 +72,9 @@ export const RecheckPreview: FC<{
     const op = found.entry.operation;
     return { change: changeOf(op), held: heldOn(found.before, found.after, op) };
   });
-  const label = changeLabel(change, text, { unit, today });
+  const label = data.changeName(change, { unit, today });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<'apply' | 'drop'>();
 
   const run = async (choice: 'apply' | 'drop') => {
     setBusy(true);
@@ -95,12 +90,13 @@ export const RecheckPreview: FC<{
       // sync failed after it; Settings shows that
       if (sync.recheck() !== undefined) {
         setBusy(false);
-        setError(FAILED[choice]);
+        setError(choice);
         return;
       }
     }
     onClose();
   };
+  const failed = error && words.failed[error];
   const apply = () => void run('apply');
   const drop = () => void run('drop');
 
@@ -111,7 +107,7 @@ export const RecheckPreview: FC<{
         label={label}
         onApply={apply}
         onCancel={onClose}
-        recheck={{ behind, busy, error, onDrop: drop }}
+        recheck={{ behind, busy, error: failed, onDrop: drop }}
       />
     );
   }
@@ -119,32 +115,29 @@ export const RecheckPreview: FC<{
     <SheetForm
       title={label}
       onClose={busy ? undefined : onClose}
-      error={error}
+      error={failed}
       actions={
         <>
           {held.kind === 'start' && (
             <Button disabled={busy} onClick={apply}>
-              Apply
+              {applyLabel}
             </Button>
           )}
           <Button kind="quiet" disabled={busy} onClick={drop}>
-            Drop it
+            {preview.drop}
           </Button>
         </>
       }
     >
       {held.kind === 'start' ? (
         <>
-          <p className="preview-warnings">{text.adjust.proposal.recheck.why}</p>
-          <p className="body">{text.data.recheckStart(held.request, held.unit)}</p>
+          <p className="preview-warnings">{preview.why}</p>
+          <p className="body">{words.start(held.request, held.unit)}</p>
         </>
       ) : (
-        <p className="preview-warnings">
-          Your plan changed on another device since you made this. This change can&apos;t be shown
-          on your server&apos;s plan.
-        </p>
+        <p className="preview-warnings">{words.notShown}</p>
       )}
-      {behind > 0 && <p className="sheet-note">{text.adjust.proposal.recheck.behind(behind)}</p>}
+      {behind > 0 && <p className="sheet-note">{preview.behind(behind)}</p>}
     </SheetForm>
   );
 };

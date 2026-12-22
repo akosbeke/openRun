@@ -10,6 +10,7 @@ import type {
   SessionLog,
 } from '@openrun/engine';
 import { chainEnd, chainPart, logFor } from '@openrun/engine';
+import type { SyncedChange } from '@openrun/text';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { ActivitySuggestion } from '../components/ActivitySuggestion';
 import { DayPanel } from '../components/DayPanel';
@@ -39,7 +40,7 @@ import type { Go } from '../useHashRoute';
 
 type Goal = { onPick: () => void; onDismiss: () => void };
 type AddRaceResult = { distanceM: number; date: IsoDate; onSave: (result: RaceResult) => void };
-type Recheck = { label: string; behind: number; onOpen: () => void };
+type Recheck = { change: SyncedChange; behind: number; onOpen: () => void };
 
 function GoalCard({ onPick, onDismiss }: Goal) {
   const { plan, shared } = useText();
@@ -178,7 +179,7 @@ export const Today: FC<{
       {importFailedAt !== undefined && (
         <ImportFailedNotice at={importFailedAt} activitiesOnly={importFailedActivitiesOnly} />
       )}
-      {recheck && <RecheckCard {...recheck} />}
+      {recheck && <RecheckCard {...recheck} today={today} />}
       <PaceSuggestion
         plan={plan}
         today={today}

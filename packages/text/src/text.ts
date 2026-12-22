@@ -41,7 +41,7 @@ export function english(region?: string) {
     activityNoun,
     adjust: adjustText(format, plural, shared, plan),
     change,
-    data: dataText(shared),
+    data: dataText(format, plural, shared, change, problem),
     effortName: EFFORT_NAMES,
     exercise,
     format,

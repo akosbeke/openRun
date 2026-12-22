@@ -7,6 +7,7 @@ import {
   summarize,
 } from '@openrun/engine';
 import type { ActivityRecord, IsoDate, RunSummary, TrackPoint } from '@openrun/engine';
+import type { RestoreProblem } from '@openrun/text';
 import { ACTIVITIES_KEY } from '../activityStore';
 import { ARCHIVE_KEY, archiveKey } from '../archiveStore';
 import { chainOf, collectExport } from '../export/collect';
@@ -32,7 +33,7 @@ export type RestoreFile = {
 };
 
 // older: written by a test version
-export type Refusal = 'notExport' | 'older' | 'newer';
+export type Refusal = Extract<RestoreProblem, 'notExport' | 'older' | 'newer'>;
 
 // Later versions still read files from this one on
 const FIRST_VERSION = 5;

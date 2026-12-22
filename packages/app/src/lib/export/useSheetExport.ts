@@ -1,15 +1,11 @@
 import { useMemo, useState } from 'react';
 import { localToday } from '../dates';
 import { readStorage } from '../storage';
+import { useText } from '../text';
 import { collectExport, hasOtherData } from './collect';
-import type { ExportNote, useExport } from './useExport';
+import type { useExport } from './useExport';
 
 export type Exporter = ReturnType<typeof useExport>;
-
-export const EXPORT_NOTES: Record<ExportNote, string> = {
-  gaps: "Some data couldn't be read and isn't in the file.",
-  failed: "Couldn't make the file. Try again, and free up some space if it keeps failing.",
-};
 
 // The export that keeps what is here, offered in a sheet. Used by a component mounted only while
 // its sheet is open, so each opening starts without the last one's state
@@ -19,6 +15,7 @@ export function useSheetExport(exporter: Exporter): {
   readonly exportNote: string | undefined;
   onExport(): void;
 } {
+  const { problem } = useText().data.exports;
   // An export note from before the sheet opened is not about this sheet
   const [exported, setExported] = useState(false);
   const canExport = useMemo(() => {
@@ -28,7 +25,7 @@ export function useSheetExport(exporter: Exporter): {
   return {
     canExport,
     exporting: exporter.busy !== undefined,
-    exportNote: exported && exporter.note ? EXPORT_NOTES[exporter.note] : undefined,
+    exportNote: exported && exporter.note ? problem[exporter.note] : undefined,
     onExport: () => {
       setExported(true);
       void exporter.run('json');
