@@ -451,6 +451,7 @@ type RunRouteProps = Omit<ComponentProps<typeof RunScreen>, 'run' | 'track' | 'd
 export function RunRoute(props: RunRouteProps) {
   // What the page showed when a delete began: the run and its log's effort are gone before the page
   // changes
+  const { shared } = useText();
   const [deleting, setDeleting] = useState<RunRouteProps>();
   const { run, ...rest } = deleting ?? props;
   const track = useRunTrack(run);
@@ -461,7 +462,7 @@ export function RunRoute(props: RunRouteProps) {
   if (run === undefined) {
     return (
       <div className="activity">
-        <PageHeader back={<BackToActivity date={rest.date} />} title="Run" />
+        <PageHeader back={<BackToActivity date={rest.date} />} title={shared.place.run} />
         <Panel>
           <p className="activity-text">This run is no longer here.</p>
         </Panel>

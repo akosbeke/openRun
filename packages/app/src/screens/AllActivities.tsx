@@ -27,14 +27,14 @@ export const AllActivities: FC<{
   activities: readonly ActivityRecord[];
   date: IsoDate;
 }> = ({ counted, activities, date }) => {
-  const { format } = useText();
+  const { format, shared } = useText();
   const months = useMemo(
     () => byMonth(pastRows(counted, activities, date)),
     [counted, activities, date],
   );
   return (
     <div className="activity all-activities">
-      <PageHeader back={<BackToActivity date={date} />} title="All activities" />
+      <PageHeader back={<BackToActivity date={date} />} title={shared.place.allActivities} />
       {months.length === 0 ? (
         <Panel>
           <p className="activity-text">No runs yet.</p>

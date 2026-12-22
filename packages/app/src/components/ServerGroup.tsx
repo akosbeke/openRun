@@ -49,7 +49,7 @@ export function statusRow(status: SyncStatus, now: Date, text: Text): StatusRow 
       return {
         title: 'Up to date',
         ...(status.at !== undefined && {
-          sub: `Synced ${text.shared.ago(minutesSince(status.at, now))}`,
+          sub: text.data.lastSynced(minutesSince(status.at, now)),
         }),
         tone: 'good',
         action: 'syncNow',

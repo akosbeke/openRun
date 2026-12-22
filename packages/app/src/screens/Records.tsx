@@ -35,7 +35,7 @@ export const Records: FC<{
   ];
   return (
     <div className="activity">
-      <PageHeader back={<BackToActivity date={date} />} title="Records" />
+      <PageHeader back={<BackToActivity date={date} />} title={text.shared.place.records} />
       <p className="activity-note">
         Your fastest time over each distance, found inside any outdoor run, from openRun or another
         app.

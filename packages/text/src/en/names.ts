@@ -1,7 +1,7 @@
 import { MILE_M, distanceMetres, isAppleSource } from '@openrun/engine';
 import type { ActivityType, DistanceUnit, RunSource, Session } from '@openrun/engine';
 import type { Format } from '../format.js';
-import { DISTANCE_LABELS } from './distances.js';
+import { DISTANCE_LABELS, DISTANCE_TITLES } from './distances.js';
 import { runName } from './runNames.js';
 
 type NamedRace = { readonly distanceM: number; readonly name?: string };
@@ -12,8 +12,8 @@ const byMetres = (names: readonly (readonly [metres: number, name: string])[]) =
 const RACES = byMetres([
   [distanceMetres('5k'), '5K race'],
   [distanceMetres('10k'), '10K race'],
-  [distanceMetres('half'), 'Half marathon'],
-  [distanceMetres('marathon'), 'Marathon'],
+  [distanceMetres('half'), DISTANCE_TITLES.half],
+  [distanceMetres('marathon'), DISTANCE_TITLES.marathon],
 ]);
 
 const TUNE_UPS = byMetres([

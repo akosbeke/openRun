@@ -22,7 +22,7 @@ function line(s: Summary, now: Date, text: Text): string {
   return [
     plan,
     `${s.runs} ${s.runs === 1 ? 'run' : 'runs'}`,
-    s.updatedAt !== undefined && `changed ${text.shared.ago(minutesSince(s.updatedAt, now))}`,
+    s.updatedAt !== undefined && text.data.lastChanged(minutesSince(s.updatedAt, now)),
   ]
     .filter(Boolean)
     .join(' · ');

@@ -56,7 +56,7 @@ export const ResultFields: FC<{
       <ChoiceGroup label={field.distance} columns={options.length}>
         {options.map((o) => (
           <ChoiceRow
-            key={o.label}
+            key={o.distanceM}
             variant="chip"
             label={o.label}
             selected={distanceM === o.distanceM}

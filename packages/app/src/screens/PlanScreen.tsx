@@ -84,29 +84,32 @@ export const PlanEmpty: FC<{
   date: IsoDate;
   archive: ArchiveList;
   onStart: (() => void) | undefined;
-}> = ({ date, archive, onStart }) => (
-  <div className="plan">
-    <ScreenHeader title="Plan" sub={onStart && 'No plan right now'} />
-    {onStart && (
-      <section className="effort-panel" aria-label="No plan yet">
-        <div className="hero-kicker">
-          No plan yet
-          <Icon name="plan" />
-        </div>
-        <div className="hero-text">
-          <h2 className="hero-title hero-title-small">What’s next?</h2>
-          <p className="hero-sub">Your weeks, sessions and paces show here once you start one.</p>
-        </div>
-        <Button onClick={onStart}>Start a plan</Button>
-      </section>
-    )}
-    {hasPastPlans(archive) && (
-      <Group label="Past plans">
-        <PastPlanRows archive={archive} date={date} />
-      </Group>
-    )}
-  </div>
-);
+}> = ({ date, archive, onStart }) => {
+  const { shared } = useText();
+  return (
+    <div className="plan">
+      <ScreenHeader title={shared.place.plan} sub={onStart && 'No plan right now'} />
+      {onStart && (
+        <section className="effort-panel" aria-label="No plan yet">
+          <div className="hero-kicker">
+            No plan yet
+            <Icon name="plan" />
+          </div>
+          <div className="hero-text">
+            <h2 className="hero-title hero-title-small">What’s next?</h2>
+            <p className="hero-sub">Your weeks, sessions and paces show here once you start one.</p>
+          </div>
+          <Button onClick={onStart}>Start a plan</Button>
+        </section>
+      )}
+      {hasPastPlans(archive) && (
+        <Group label="Past plans">
+          <PastPlanRows archive={archive} date={date} />
+        </Group>
+      )}
+    </div>
+  );
+};
 
 export const PlanScreen: FC<
   { plan: Plan; date: IsoDate; today: IsoDate; activities: readonly ActivityRecord[] } & (
@@ -194,7 +197,7 @@ export const PlanScreen: FC<
   return (
     <div className="plan">
       <ScreenHeader
-        title="Plan"
+        title={text.shared.place.plan}
         sub={headerLine(plan, today, unit, text)}
         action={
           <IconButton

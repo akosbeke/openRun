@@ -1,8 +1,9 @@
 // How to add text: each area of the app has a file here, a function called in english() (src/text.ts).
-// An entry is one whole sentence or label, named after its use. Another capital or form: another entry.
-// One with a value is a function of metres, dates, counts or codes, never of text made elsewhere, and
-// has ": string" as its result when it picks between texts. Counts: a whole text per form, with plural.
-// Lists: list. A link or a bold word in a sentence: Rich (src/rich.ts), drawn by the app's RichText.
+// An entry is one whole sentence or label, named after its use. The app never joins texts: an entry
+// takes minutes, metres, dates, counts, codes (a NearDay, a distance) or a PlanRequest, and has
+// ": string" as its result when it picks between texts. A piece of a sentence below (ago, planName,
+// ...InSentence) is for the entries of this package, which get this group, or to stand all alone.
+// Counts: a whole text per form, with plural. Lists: list. A link or bold word: Rich (src/rich.ts).
 import { distanceMetres } from '@openrun/engine';
 import type { DistanceUnit, PlanKind, PlanRequest, SkipReason } from '@openrun/engine';
 import type { NearDay, Place, ResultForm, StepGroup } from '../../codes.js';
@@ -100,6 +101,9 @@ export function sharedText(f: Format, plural: Plural) {
   const DAYS: PluralForms = { one: 'day', other: 'days' };
 
   return {
+    // The app still joins ago, planName, unplannedRun and the ...InSentence entries into sentences.
+    // Each join leaves with its area; in Task 10 of #114 those with no use on their own leave Text
+
     // Buttons
     back: 'Back',
     cancel: 'Cancel',
@@ -167,3 +171,5 @@ export function sharedText(f: Format, plural: Plural) {
     },
   };
 }
+
+export type Shared = ReturnType<typeof sharedText>;

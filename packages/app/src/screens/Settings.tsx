@@ -242,7 +242,7 @@ export function Settings({
       {native && (
         <Group>
           <Row
-            title="Your server"
+            title={shared.place.server}
             value={<ServerValue server={server} />}
             href={toHash({ name: 'settingsServer' }, date)}
           />
@@ -255,7 +255,7 @@ export function Settings({
         />
       </Group>
       <Group>
-        <Row title="Your data" href={toHash({ name: 'settingsData' }, date)} />
+        <Row title={shared.place.data} href={toHash({ name: 'settingsData' }, date)} />
       </Group>
       <Group label="About">
         <Row title="Source code and licence" value="MPL-2.0" href={SOURCE} external />

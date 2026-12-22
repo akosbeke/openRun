@@ -1,3 +1,4 @@
+import { dataText } from './en/app/data.js';
 import { sharedText } from './en/app/shared.js';
 import { changeText } from './en/changes.js';
 import { exercise } from './en/exercises.js';
@@ -16,17 +17,19 @@ export function english(region?: string) {
   const plural = pluralIn('en');
   // Not the region's: the US would add a comma before "and"
   const list = listIn('en-GB');
+  const shared = sharedText(format, plural);
   return {
     ...distanceNames(format),
     ...reasonTexts(format, plural, list),
     activityName,
     activityNoun,
     change: changeText(format),
+    data: dataText(shared),
     exercise,
     format,
     problem: problemText(format),
     runName,
-    shared: sharedText(format, plural),
+    shared,
     sourceName,
     watchStep: watchStep(format),
   };

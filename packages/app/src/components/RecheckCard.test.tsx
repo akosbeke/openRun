@@ -233,7 +233,7 @@ describe('RecheckPreview', () => {
 
   it('a bug while working out the preview is thrown, not shown as a change it cannot show', () => {
     const broken = { ...held, args: undefined } as unknown as Operation;
-    expect(() => heldOn(server, server, broken, text)).toThrow(TypeError);
+    expect(() => heldOn(server, server, broken)).toThrow(TypeError);
   });
 
   it('offers only Drop it when the change on the caught-up plan is not what the server made', () => {

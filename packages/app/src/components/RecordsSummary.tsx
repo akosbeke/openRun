@@ -35,7 +35,11 @@ export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => 
     },
   ];
   return (
-    <Panel title="Records" label="Records" href={toHash({ name: 'records' }, date)}>
+    <Panel
+      title={text.shared.place.records}
+      label={text.shared.place.records}
+      href={toHash({ name: 'records' }, date)}
+    >
       {pending ? (
         <p className="activity-text">Records show once every run has been read.</p>
       ) : (

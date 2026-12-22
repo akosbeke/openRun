@@ -190,7 +190,7 @@ describe('warnings', () => {
     expect(texts[0]).toMatch(/^Weeks 0, 1 and 3: /);
   });
 
-  // A new code whose sentence names its week has to be added here and to WEEK_WARNINGS
+  // A new code whose sentence names its week has to be added here and to WEEK_WARNINGS in weekWarnings.ts
   it('turns every sentence about one week into one about several', () => {
     const [second, third] = [reasons(2), reasons(3)];
     const grouped = Object.values(second)

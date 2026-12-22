@@ -20,6 +20,8 @@ import type {
 import type { Format } from '../format.js';
 import type { List } from '../list.js';
 import type { Plural } from '../plural.js';
+import { warningLines, weekNumbers } from '../weekWarnings.js';
+import type { WeekWarning } from '../weekWarnings.js';
 import { runName } from './runNames.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
@@ -48,6 +50,13 @@ const STRENGTH_TEXT: Record<StrengthSession['type'], string> = {
   upper: 'Upper-body strength',
   full: 'Full-body strength',
   core: 'Core strength',
+};
+
+const STRENGTH_IN_SENTENCE: Record<StrengthSession['type'], string> = {
+  lower: 'lower-body strength',
+  upper: 'upper-body strength',
+  full: 'full-body strength',
+  core: 'core strength',
 };
 
 const PLACEMENT_TEXT: Record<StrengthPlacement, string> = {
@@ -93,38 +102,10 @@ const ACTIVITY_LABEL: Record<ActivityType, string> = {
 
 // { type: 'lower', intensity: 'moderate' } -> "moderate lower-body strength"
 function strengthLabel({ type, intensity }: StrengthKind): string {
-  if (!Object.hasOwn(STRENGTH_TEXT, type)) {
+  if (!Object.hasOwn(STRENGTH_IN_SENTENCE, type)) {
     throw new InvalidRequestError('reason.params', 'names an unknown strength type');
   }
-  return `${intensity} ${STRENGTH_TEXT[type].toLowerCase()}`;
-}
-
-const WEEK_WARNINGS = [
-  'QUALITY_REDUCED',
-  'STRENGTH_DOWNGRADED',
-  'STRENGTH_DROPPED',
-  'RUNS_REDUCED',
-  'TIME_TRIAL_SKIPPED',
-  'QUALITY_FIT_TO_WEEK',
-] as const;
-
-// The reasons whose sentence names their week
-type WeekWarning = Extract<Reason, { code: (typeof WEEK_WARNINGS)[number] }>;
-
-const isWeekWarning = (reason: Reason): reason is WeekWarning =>
-  (WEEK_WARNINGS as readonly string[]).includes(reason.code);
-
-// [4, 5, 9, 10, 11] -> "4, 5 and 9–11"; a run of two stays as two numbers
-function weekNumbers(weeks: readonly number[], list: List): string {
-  const parts: string[] = [];
-  for (let i = 0; i < weeks.length;) {
-    let end = i;
-    while (weeks[end + 1] === Number(weeks[end]) + 1) end++;
-    if (end - i >= 2) parts.push(`${weeks[i]}–${weeks[end]}`);
-    else for (let j = i; j <= end; j++) parts.push(String(weeks[j]));
-    i = end + 1;
-  }
-  return list(parts);
+  return `${intensity} ${STRENGTH_IN_SENTENCE[type]}`;
 }
 
 export function reasonTexts(f: Format, plural: Plural, list: List) {
@@ -154,7 +135,7 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
         );
       }
       case 'STRENGTH_DROPPED': {
-        const strength = STRENGTH_TEXT[warning.params.type].toLowerCase();
+        const strength = STRENGTH_IN_SENTENCE[warning.params.type];
         return byCount(
           `Week ${named}: ${strength} was left out, as no day fits it without hurting a hard run.`,
           `Weeks ${named}: ${strength} was left out, as no day fits it without hurting a hard run.`,
@@ -313,35 +294,8 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
     }
   };
 
-  // One text per warning, except that those which say the same about different weeks share one
-  const warnings = (reasons: readonly Reason[], unit: DistanceUnit): string[] => {
-    type Group = { warning: WeekWarning; weeks: Set<number> };
-    const groups = new Map<string, Group>();
-    const lines: (string | Group)[] = [];
-    for (const warning of reasons) {
-      if (!isWeekWarning(warning)) {
-        lines.push(reason(warning, unit));
-        continue;
-      }
-      const { week } = warning.params;
-      // What it would say about one and the same week
-      const said = weekWarning(warning, [0]);
-      const group = groups.get(said);
-      if (group === undefined) {
-        const added = { warning, weeks: new Set([week]) };
-        groups.set(said, added);
-        lines.push(added);
-      } else group.weeks.add(week);
-    }
-    return lines.map((line) =>
-      typeof line === 'string'
-        ? line
-        : weekWarning(
-            line.warning,
-            [...line.weeks].sort((a, b) => a - b),
-          ),
-    );
-  };
+  const warnings = (reasons: readonly Reason[], unit: DistanceUnit): string[] =>
+    warningLines(reasons, (r) => reason(r, unit), weekWarning);
 
   return { reason, warnings };
 }

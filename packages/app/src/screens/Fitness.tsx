@@ -72,7 +72,7 @@ export const Fitness: FC<{
   const change = tenKChange(log, text);
   return (
     <div className="activity">
-      <PageHeader back={<BackToActivity date={date} />} title="Fitness" />
+      <PageHeader back={<BackToActivity date={date} />} title={text.shared.place.fitness} />
       {last ? (
         <>
           <Panel title="If you raced today" label="If you raced today">

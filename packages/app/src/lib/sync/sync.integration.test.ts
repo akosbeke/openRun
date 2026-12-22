@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { textFor } from '@openrun/text';
 import type { IsoDate, RunRecord, TrackPoint } from '@openrun/engine';
 import {
   Browser,
@@ -562,7 +561,7 @@ describe('sync against the real server', () => {
     const serverBefore = other.store.doc();
     expect(fingerprint(found.before)).toBe(fingerprint(serverBefore));
     expect(fingerprint(found.after)).toBe(fingerprint(applyOperation(serverBefore, op).doc));
-    expect(heldOn(found.before, found.after, op, textFor('en'))).toEqual({
+    expect(heldOn(found.before, found.after, op)).toEqual({
       kind: 'proposal',
       proposal: proposalOf(serverBefore, op, { today: op.today }, op.waiting),
     });

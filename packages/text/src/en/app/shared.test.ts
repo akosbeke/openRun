@@ -1,6 +1,7 @@
 import type { PlanRequest } from '@openrun/engine';
 import { RUNNERS } from '../../../../engine/src/fixtures/runners.js';
 import type { Measure } from '../../format.js';
+import type { Rich } from '../../rich.js';
 import type { AnyLanguage } from '../../shape.js';
 import { textFor } from '../../text.js';
 import type { Text } from '../../text.js';
@@ -9,8 +10,8 @@ const { shared } = textFor('en');
 const words = (value: Measure) => value.map((part) => part.text).join(' ');
 
 // Fails the type check when an entry's type is its English words, which no other language could fill.
-// A new area joins here
-const inAnyLanguage: AnyLanguage<Pick<Text, 'shared' | 'warnings'>> = textFor('en');
+// format is left out: it holds the decimal separator, a code
+const inAnyLanguage: AnyLanguage<Omit<Text, 'format'>> = textFor('en');
 
 describe('text of the app', () => {
   it('has a shape every language can fill', () => {
@@ -18,6 +19,18 @@ describe('text of the app', () => {
     // @ts-expect-error: typed as its English words
     const leaked: AnyLanguage<{ feel: () => 'easy' | 'hard' }> = { feel: () => 'easy' };
     expect(leaked.feel()).toBe('easy');
+  });
+
+  it('takes marked sentences only with their marks named', () => {
+    const link = { mark: 'link', text: 'Change it' } as const;
+    const named: AnyLanguage<{ hint: Rich<'link'> }> = { hint: ['Too late. ', link] };
+    // @ts-expect-error: any mark, so a screen could leave one out
+    const anyMark: AnyLanguage<{ hint: Rich<string> }> = { hint: ['Too late. ', link] };
+    // @ts-expect-error: typed as its English words
+    const leaked: AnyLanguage<{ hint: readonly 'Too late.'[] }> = { hint: ['Too late.'] };
+    // @ts-expect-error: a marked text typed as its English words
+    const inMark: AnyLanguage<{ hint: readonly (typeof link)[] }> = { hint: [link] };
+    expect([named, anyMark, leaked, inMark].map(({ hint }) => hint.length)).toEqual([2, 2, 1, 1]);
   });
 });
 
