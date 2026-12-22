@@ -39,6 +39,7 @@ import type { RunLinkRequest } from './components/LinkSheet';
 import { RecheckPreview } from './components/RecheckCard';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { AppNotices } from './components/AppNotices';
+import type { AppNotice } from './components/AppNotices';
 import { TabBar } from './components/TabBar';
 import type { ProgressView } from './components/VolumeSection';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
@@ -839,22 +840,30 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
   const context = { unit, today };
   const saves = !unreadable && blocked === undefined;
-  const notices = [
-    ...(unreadable ? [words.unreadable] : []),
-    ...(blocked !== undefined ? [words.notSaving[blocked]] : []),
-    ...(!unreadable && !loadedPlan && noPlanNotice !== undefined ? [noPlanNotice] : []),
+  const notices: AppNotice[] = [
+    ...(unreadable ? [{ code: 'unreadable', text: words.unreadable }] : []),
+    ...(blocked !== undefined ? [{ code: 'notSaving', text: words.notSaving[blocked] }] : []),
+    ...(!unreadable && !loadedPlan && noPlanNotice !== undefined
+      ? [{ code: 'noPlan', text: noPlanNotice }]
+      : []),
     // The notices above say that nothing is saved
-    ...(!saves ? [] : unsaved || writeFailed ? [words.unsaved] : []),
+    ...(!saves ? [] : unsaved || writeFailed ? [{ code: 'unsaved', text: words.unsaved }] : []),
     // The plan and archive notices already cover a change whose plan was not saved
     ...(saves && logUnsaved && !(unsaved || writeFailed || archiveFailed)
-      ? [words.logUnsaved]
+      ? [{ code: 'logUnsaved', text: words.logUnsaved }]
       : []),
-    ...(saves && resultNotice ? [words.resultUnarchived] : []),
-    ...(linedDropped === undefined ? [] : [text.plan.next.notRestored(linedDropped, unit)]),
+    ...(saves && resultNotice ? [{ code: 'resultUnarchived', text: words.resultUnarchived }] : []),
+    ...(linedDropped === undefined
+      ? []
+      : [{ code: 'nextNotRestored', text: text.plan.next.notRestored(linedDropped, unit) }]),
     // A race result that misses Past plans has its own notice
-    ...(saves && archiveFailed && !resultNotice ? [words.archiveFailed] : []),
-    // Each once, as shown
-    ...new Set(refused.map(({ change, reason }) => words.refused(change, reason, context))),
+    ...(saves && archiveFailed && !resultNotice
+      ? [{ code: 'archiveFailed', text: words.archiveFailed }]
+      : []),
+    // Each once, as shown. The list only grows, so a notice keeps its place
+    ...[
+      ...new Set(refused.map(({ change, reason }) => words.refused(change, reason, context))),
+    ].map((text, i) => ({ code: `refused-${i}`, text })),
   ];
 
   const warnings = <AppNotices notices={notices} />;

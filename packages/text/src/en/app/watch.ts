@@ -1,0 +1,62 @@
+import type { WatchErrorCode, WatchPermission, WatchRefusal, WatchRunStatus } from '../../codes.js';
+
+const UNREACHABLE = "Couldn't reach an Apple Watch. Check that one is paired.";
+const NOT_SENT = "Couldn't send to your watch. It will try again when you open openRun.";
+
+const ERRORS: Record<WatchErrorCode, string> = {
+  notAuthorized: 'Allow openRun in the Watch app: Apps › Workout › Connected Apps',
+  unsupported: UNREACHABLE,
+  invalidWorkout: NOT_SENT,
+  failed: NOT_SENT,
+};
+
+const RUN_STATUSES: Record<WatchRunStatus, string> = {
+  ...ERRORS,
+  off: 'Apple Watch sync is off.',
+  onWatch: 'On your Apple Watch',
+  weekBefore: 'Goes to your watch in the week before',
+  notSent: 'Open openRun to send it to your watch',
+};
+
+const REFUSALS: Record<WatchRefusal, string> = {
+  notAuthorized:
+    "openRun isn't allowed to add workouts to your watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
+  noWatch: 'No Apple Watch is paired with this iPhone.',
+  unsupported: UNREACHABLE,
+};
+
+// body: one text per paragraph
+const PERMISSIONS: Record<WatchPermission, { title: string; body: readonly string[] }> = {
+  workoutsAndRuns: {
+    title: 'Runs on your Apple Watch',
+    body: [
+      'openRun puts your next week of runs on your Apple Watch, with pace alerts on reps, and reads back the runs you finish to log them.',
+    ],
+  },
+  watchDenied: {
+    title: 'Runs on your Apple Watch',
+    body: [
+      'openRun reads back the runs you finish to log them in your plan.',
+      'Workouts on your Watch stay off. Allow them in the Watch app: Apps › Workout › Connected Apps.',
+    ],
+  },
+  noWatch: {
+    title: 'Your finished runs',
+    body: [
+      'openRun reads the runs you finish from Apple Health, whichever app saved them there. You can then link each one to your plan.',
+    ],
+  },
+};
+
+// Workouts on the Apple Watch: iPhone only
+export const WATCH = {
+  // On the run's own row
+  run: RUN_STATUSES,
+  turnOn: 'Turn on',
+  // In Settings
+  title: 'Workouts on your Watch',
+  refused: REFUSALS,
+  clearFailed: "Couldn't remove workouts from your watch. openRun will try again.",
+  // The sheet before iOS asks
+  permission: PERMISSIONS,
+};

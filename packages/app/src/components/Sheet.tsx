@@ -3,6 +3,7 @@ import type { CSSProperties, FC, ReactNode } from 'react';
 import { focusOn, focusTitle } from '../lib/pageFocus';
 import { watchPullDown } from '../lib/pullDown';
 import { showSheet } from '../lib/sheets';
+import { useText } from '../lib/text';
 
 // As long as the way out in sheet.css
 const CLOSING_MS = 250;
@@ -15,6 +16,7 @@ export const Sheet: FC<{
   onClose: (() => void) | undefined;
   children: ReactNode;
 }> = ({ title, onClose, children }) => {
+  const { shell } = useText();
   const ref = useRef<HTMLDivElement>(null);
   const [pull, setPull] = useState<Pull>();
   const closing = pull?.phase === 'closing';
@@ -89,7 +91,7 @@ export const Sheet: FC<{
           type="button"
           className="sheet-grabber"
           data-pull-handle
-          aria-label="Dismiss"
+          aria-label={shell.dismiss}
           disabled={locked}
           onClick={dismiss}
         />

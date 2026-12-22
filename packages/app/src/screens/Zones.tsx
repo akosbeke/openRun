@@ -16,25 +16,10 @@ import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { useProblemMessage } from '../lib/problemMessage';
-import type { OwnMessages } from '../lib/problemMessage';
-
-const SAVE_FAILED = "Couldn't save on this device.";
-
-// Nothing of the plan was being changed
-const OWN: OwnMessages = { general: "This setting can't be saved." };
+import { useText } from '../lib/text';
 
 // The control that caused an error, which stands under it
 type ErrorPlace = 'birthDate' | 'typedMax' | 'max' | 'rest' | 'limits';
-
-function ranges(limits: ZoneLimits): string[] {
-  return [
-    `up to ${limits[0]}`,
-    `${limits[0] + 1}–${limits[1]}`,
-    `${limits[1] + 1}–${limits[2]}`,
-    `${limits[2] + 1}–${limits[3]}`,
-    `${limits[3] + 1} and up`,
-  ];
-}
 
 export function Zones({
   setting,
@@ -50,6 +35,8 @@ export function Zones({
   onSave: (setting: HrSetting) => boolean;
   date: IsoDate;
 }) {
+  const words = useText().settings.zones;
+  const { maxHr, restHr: rest } = words;
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<{ text: string; at: ErrorPlace }>();
   const zones = resolveZones(setting, healthBirthDate, today);
@@ -61,11 +48,11 @@ export function Zones({
     try {
       next = edit();
     } catch (e) {
-      setError({ text: problemMessage(e, OWN), at });
+      setError({ text: problemMessage(e, { general: words.notSaved }), at });
       return false;
     }
     const saved = onSave(next);
-    setError(saved ? undefined : { text: SAVE_FAILED, at });
+    setError(saved ? undefined : { text: words.saveFailed, at });
     return saved;
   };
 
@@ -91,15 +78,12 @@ export function Zones({
 
   return (
     <div className="activity">
-      <PageHeader back={<BackToActivity date={date} />} title="Heart rate zones" />
+      <PageHeader back={<BackToActivity date={date} />} title={words.title} />
       {zones === undefined ? (
         <div className="setup-fields">
-          <p className="body">
-            Zones come from your max heart rate. Give your birth date and openRun estimates it, or
-            enter the max you know.
-          </p>
+          <p className="body">{words.intro}</p>
           <label className="setup-field">
-            <span className="setup-label">Birth date</span>
+            <span className="setup-label">{words.birthDate}</span>
             <input
               className="setup-input"
               type="date"
@@ -110,34 +94,32 @@ export function Zones({
             />
           </label>
           {errorAt('birthDate')}
-          <span className="zones-or">or</span>
+          <span className="zones-or">{words.or}</span>
           <label className="setup-field">
-            <span className="setup-label">Max heart rate</span>
+            <span className="setup-label">{maxHr.label}</span>
             <input
               className="setup-input setup-input-num"
               type="text"
               inputMode="numeric"
-              placeholder="bpm"
+              placeholder={words.unit}
               onBlur={(e) => typedMax(e.currentTarget.value)}
             />
           </label>
           {errorAt('typedMax')}
-          <p className="setup-hint">
-            Stays on this phone. Used to split your runs into zones and to measure your activities.
-          </p>
+          <p className="setup-hint">{words.use}</p>
         </div>
       ) : (
         <>
-          <Panel title="Max heart rate" label="Max heart rate">
+          <Panel title={maxHr.label} label={maxHr.label}>
             <div className="zones-max">
-              <output className="zones-max-value" aria-label="Max heart rate">
+              <output className="zones-max-value" aria-label={maxHr.label}>
                 {zones.maxHr}
               </output>
-              <span className="zones-unit">bpm</span>
+              <span className="zones-unit">{words.unit}</span>
               <div className="stepper">
                 <button
                   type="button"
-                  aria-label="Lower max heart rate"
+                  aria-label={maxHr.lower}
                   disabled={zones.maxHr <= MAX_HR_RANGE.min}
                   onClick={() => change('max', () => setMaxHr(setting, zones.maxHr - 1))}
                 >
@@ -145,7 +127,7 @@ export function Zones({
                 </button>
                 <button
                   type="button"
-                  aria-label="Raise max heart rate"
+                  aria-label={maxHr.raise}
                   disabled={zones.maxHr >= MAX_HR_RANGE.max}
                   onClick={() => change('max', () => setMaxHr(setting, zones.maxHr + 1))}
                 >
@@ -155,21 +137,21 @@ export function Zones({
             </div>
             <p className="activity-note">
               {zones.maxHrFrom === 'set'
-                ? 'Set by you.'
-                : `From your age (${MAX_HR_AGE_BASE - zones.maxHr})${setting.birthDate === undefined ? ', birth date from Health' : ''}.`}
+                ? words.setByYou
+                : maxHr.fromAge(MAX_HR_AGE_BASE - zones.maxHr, setting.birthDate === undefined)}
             </p>
             {errorAt('max')}
           </Panel>
-          <Panel title="Resting heart rate" label="Resting heart rate">
+          <Panel title={rest.label} label={rest.label}>
             <div className="zones-max">
-              <output className="zones-max-value" aria-label="Resting heart rate">
+              <output className="zones-max-value" aria-label={rest.label}>
                 {restHr}
               </output>
-              <span className="zones-unit">bpm</span>
+              <span className="zones-unit">{words.unit}</span>
               <div className="stepper">
                 <button
                   type="button"
-                  aria-label="Lower resting heart rate"
+                  aria-label={rest.lower}
                   disabled={restHr <= REST_HR_RANGE.min}
                   onClick={() => change('rest', () => setRestHr(setting, restHr - 1))}
                 >
@@ -177,7 +159,7 @@ export function Zones({
                 </button>
                 <button
                   type="button"
-                  aria-label="Raise resting heart rate"
+                  aria-label={rest.raise}
                   disabled={restHr >= REST_HR_RANGE.max}
                   onClick={() => change('rest', () => setRestHr(setting, restHr + 1))}
                 >
@@ -186,45 +168,43 @@ export function Zones({
               </div>
             </div>
             <p className="activity-note">
-              {setting.restHr === undefined
-                ? `Not set, so ${DEFAULT_REST_HR} is used.`
-                : 'Set by you.'}
+              {setting.restHr === undefined ? rest.notSet(DEFAULT_REST_HR) : words.setByYou}
             </p>
             {setting.restHr !== undefined && (
               <Button
                 kind="quiet"
                 onClick={() => change('rest', () => setRestHr(setting, undefined))}
               >
-                Back to the default
+                {rest.backToDefault}
               </Button>
             )}
             {errorAt('rest')}
           </Panel>
-          <Panel label="Zones">
+          <Panel label={words.table}>
             {/* The roles stay when the styles lay its rows out in two lines, for large text */}
             <table className="table zones-table" role="table">
               <thead role="rowgroup">
                 <tr role="row">
                   <th scope="col" role="columnheader">
-                    Zone
+                    {words.column.zone}
                   </th>
                   <th scope="col" role="columnheader">
-                    Range
+                    {words.column.range}
                   </th>
                   <th scope="col" role="columnheader">
-                    Up to
+                    {words.column.upTo}
                   </th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                {ranges(zones.limits).map((range, i) => (
+                {words.ranges(zones.limits).map((range, i) => (
                   <tr key={i} role="row">
                     <th scope="row" role="rowheader">
                       <span
                         className="zones-tick"
                         style={{ background: `var(--effort-${i + 1})` }}
                       />
-                      Zone {i + 1}
+                      {words.name(i + 1)}
                     </th>
                     <td className="table-faint" role="cell">
                       {range}
@@ -236,7 +216,7 @@ export function Zones({
                           className="zones-limit"
                           type="text"
                           inputMode="numeric"
-                          aria-label={`Zone ${i + 1} up to`}
+                          aria-label={words.limit(i + 1)}
                           defaultValue={zones.limits[i]}
                           onBlur={(e) => {
                             const input = e.currentTarget;
@@ -263,15 +243,10 @@ export function Zones({
             </table>
             {errorAt('limits')}
           </Panel>
-          <p className="activity-note">
-            Zones follow your max heart rate. Change a limit to fit your own; changing max heart
-            rate sets them back.
-          </p>
+          <p className="activity-note">{words.limitsNote}</p>
           {(setting.maxHr !== undefined || setting.limits !== undefined) && (
             <Button kind="quiet" onClick={() => change('max', () => setMaxHr(setting, undefined))}>
-              {(setting.birthDate ?? healthBirthDate) === undefined
-                ? 'Clear your max heart rate'
-                : 'Back to the default from your age'}
+              {(setting.birthDate ?? healthBirthDate) === undefined ? maxHr.clear : maxHr.backToAge}
             </Button>
           )}
         </>

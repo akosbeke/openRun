@@ -7,12 +7,16 @@ export const ImportFailedNotice: FC<{ at: string; activitiesOnly: boolean | unde
   at,
   activitiesOnly,
 }) => {
-  const { format } = useText();
+  const { health } = useText();
   const tried = new Date(at);
   return (
     <Notice
       role="status"
-      text={`${activitiesOnly ? 'Activities' : 'Runs'} couldn't be imported (last tried ${format.timeOfDay(tried.getHours(), tried.getMinutes())})`}
+      text={health.importFailed(
+        activitiesOnly ? 'activities' : 'runs',
+        tried.getHours(),
+        tried.getMinutes(),
+      )}
     />
   );
 };

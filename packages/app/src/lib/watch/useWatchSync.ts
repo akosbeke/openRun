@@ -3,11 +3,12 @@ import { Capacitor } from '@capacitor/core';
 import { RunImport, WatchScheduler } from '@openrun/capacitor-watch';
 import type { WatchStatus } from '@openrun/capacitor-watch';
 import type { DistanceUnit, Plan } from '@openrun/engine';
+import type { WatchErrorCode } from '@openrun/text';
 import { localToday } from '../dates';
 import { readWriteStorage } from '../storage';
 import { useText } from '../text';
 import { CLEAR_KEY, createWatchSync, saveSyncResult, watchErrorCode } from './sync';
-import type { SyncResult, WatchErrorCode, WatchState } from './sync';
+import type { SyncResult, WatchState } from './sync';
 
 export const OFF_KEY = 'openrun.watch.off';
 

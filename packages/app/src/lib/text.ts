@@ -6,6 +6,7 @@ import type { Text } from '@openrun/text';
 export const LANGUAGE = 'en';
 
 // Set at launch with the region of the device, which the numbers and dates follow
-export const TextContext = createContext<Text>(textFor(LANGUAGE));
+export const DEFAULT_TEXT = textFor(LANGUAGE);
+export const TextContext = createContext<Text>(DEFAULT_TEXT);
 
 export const useText = (): Text => useContext(TextContext);

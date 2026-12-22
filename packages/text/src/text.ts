@@ -1,9 +1,14 @@
 import { adjustText } from './en/app/adjust.js';
 import { dataText } from './en/app/data.js';
+import { healthText } from './en/app/health.js';
 import { planText } from './en/app/plan.js';
 import { progressText } from './en/app/progress.js';
+import { settingsText } from './en/app/settings.js';
 import { setupText } from './en/app/setup.js';
 import { sharedText } from './en/app/shared.js';
+import { SHELL } from './en/app/shell.js';
+import { WATCH } from './en/app/watch.js';
+import { WELCOME } from './en/app/welcome.js';
 import { changeText } from './en/changes.js';
 import { exercise } from './en/exercises.js';
 import { englishFormat } from './en/format.js';
@@ -45,16 +50,21 @@ export function english(region?: string) {
     effortName: EFFORT_NAMES,
     exercise,
     format,
+    health: healthText(format),
     phaseName: PHASE_NAMES,
     plan,
     problem,
     progress: progressText(format, plural, plan, change),
     runName,
+    settings: settingsText(plan),
     setup,
     shared,
+    shell: SHELL,
     sourceName,
     stepName: STEP_NAMES,
+    watch: WATCH,
     watchStep: watchStep(format),
+    welcome: WELCOME,
   };
 }
 

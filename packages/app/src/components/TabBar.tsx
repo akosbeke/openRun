@@ -17,9 +17,9 @@ function tapToTop() {
 }
 
 export function TabBar({ active, date }: { active: Tab; date: IsoDate }) {
-  const { shared } = useText();
+  const { shared, shell } = useText();
   return (
-    <nav className="tabbar" aria-label="Main">
+    <nav className="tabbar" aria-label={shell.tabs}>
       {TABS.map((name) => (
         <a
           key={name}

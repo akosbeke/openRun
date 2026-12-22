@@ -138,3 +138,22 @@ export type LostData =
   | 'runs'
   | 'activities'
   | 'pastPlans';
+
+// Why the workouts are not on the Watch
+export type WatchErrorCode = 'unsupported' | 'notAuthorized' | 'invalidWorkout' | 'failed';
+
+// How a run of the plan stands with the Watch. off: the runner turned the sync off; weekBefore: it
+// is sent later, as only the next days are; notSent: it should be there already
+export type WatchRunStatus = 'off' | 'onWatch' | 'weekBefore' | 'notSent' | WatchErrorCode;
+
+// Why there is no switch for the Watch; noWatch: none is paired
+export type WatchRefusal = 'notAuthorized' | 'noWatch' | 'unsupported';
+
+// What the sheet asks for: workouts on the Watch and finished runs, or only the runs, as the Watch
+// is refused already or none is paired
+export type WatchPermission = 'workoutsAndRuns' | 'watchDenied' | 'noWatch';
+
+// Where the training lives after the welcome
+export type TrainingPlace = 'phone' | 'server' | 'file';
+
+export type ThemeChoice = 'system' | 'light' | 'dark';

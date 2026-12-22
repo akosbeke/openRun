@@ -1,38 +1,20 @@
 import type { FC } from 'react';
 import { WATCH_DAYS } from '@openrun/engine';
 import type { IsoDate, RunSession } from '@openrun/engine';
+import type { WatchRunStatus } from '@openrun/text';
 import { addDays } from '../lib/dates';
+import { useText } from '../lib/text';
 import type { WatchState } from '../lib/watch/sync';
 import { Button } from './ui/Button';
 import { Icon } from './ui/Icon';
 import { Row } from './ui/Row';
 
-const DENIED = 'Allow openRun in the Watch app: Apps › Workout › Connected Apps';
-export const UNSUPPORTED = "Couldn't reach an Apple Watch. Check that one is paired.";
-const FAILED = "Couldn't send to your watch. It will try again when you open openRun.";
+type Synced = Extract<WatchState, { kind: 'synced' }>;
 
-const ON_WATCH = 'On your Apple Watch';
-
-function syncedLine(
-  state: Extract<WatchState, { kind: 'synced' }>,
-  run: RunSession,
-  today: IsoDate,
-) {
-  const { result } = state;
-  if ('error' in result) {
-    switch (result.error) {
-      case 'notAuthorized':
-        return DENIED;
-      case 'unsupported':
-        return UNSUPPORTED;
-      default:
-        return FAILED;
-    }
-  }
-  if (result.sessionIds.includes(run.id)) return ON_WATCH;
-  return run.date > addDays(today, WATCH_DAYS - 1)
-    ? 'Goes to your watch in the week before'
-    : 'Open openRun to send it to your watch';
+function syncedStatus({ result }: Synced, run: RunSession, today: IsoDate): WatchRunStatus {
+  if ('error' in result) return result.error;
+  if (result.sessionIds.includes(run.id)) return 'onWatch';
+  return run.date > addDays(today, WATCH_DAYS - 1) ? 'weekBefore' : 'notSent';
 }
 
 export const WatchStatus: FC<{
@@ -41,6 +23,7 @@ export const WatchStatus: FC<{
   today: IsoDate;
   onTurnOn: () => void;
 }> = ({ state, session, today, onTurnOn }) => {
+  const { watch } = useText();
   // A past run is never sent, so a status line would only mislead
   if (session.date < today) return null;
   switch (state.kind) {
@@ -52,24 +35,24 @@ export const WatchStatus: FC<{
       return (
         <Row
           icon="watch"
-          title="Apple Watch sync is off."
+          title={watch.run.off}
           end={
             <Button kind="quiet" onClick={onTurnOn}>
-              Turn on
+              {watch.turnOn}
             </Button>
           }
         />
       );
     case 'denied':
-      return <Row icon="watch" title={DENIED} />;
+      return <Row icon="watch" title={watch.run.notAuthorized} />;
     case 'synced': {
-      const line = syncedLine(state, session, today);
+      const status = syncedStatus(state, session, today);
       return (
         <Row
           icon="watch"
-          title={line}
+          title={watch.run[status]}
           end={
-            line === ON_WATCH && (
+            status === 'onWatch' && (
               <span className="row-check">
                 <Icon name="check" />
               </span>

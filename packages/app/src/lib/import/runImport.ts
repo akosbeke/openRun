@@ -95,33 +95,24 @@ export function noticesOf(
     return plan;
   };
   const notices = new Map<string, Notice>();
-  const notice = (sessionId: string, title: string, body: string, route: string) =>
-    notices.set(sessionId, { id: `run-${sessionId}`, title, body, route });
+  const words = text.health.notification;
+  const notice = (sessionId: string, said: Pick<Notice, 'title' | 'body'>, route: string) =>
+    notices.set(sessionId, { id: `run-${sessionId}`, ...said, route });
   for (const { key, sessionId, date } of outcome.imported) {
     const plan = planOf(key);
     const session = runAt(plan, sessionId);
     if (countsForPaceCheck(session) && logFor(plan, sessionId)?.effort === undefined) {
-      notice(
-        sessionId,
-        'How did it feel?',
-        `Add the effort for ${text.runName(session.nameId)}.`,
-        workoutRoute(sessionId, date),
-      );
+      notice(sessionId, words.effort(session.nameId), workoutRoute(sessionId, date));
     }
   }
   for (const { key, sessionId, date } of outcome.newTreadmill) {
-    notice(
-      sessionId,
-      'Log your treadmill run',
-      `Add the speeds you ran for ${text.runName(runAt(planOf(key), sessionId).nameId)}.`,
-      workoutRoute(sessionId, date),
-    );
+    const { nameId } = runAt(planOf(key), sessionId);
+    notice(sessionId, words.treadmill(nameId), workoutRoute(sessionId, date));
   }
   for (const { workoutId, date } of outcome.unlogged) {
     notices.set(`unlogged-${workoutId}`, {
       id: `unlogged-${workoutId}`,
-      title: "Couldn't log your run",
-      body: "openRun couldn't fit it into your plan. Log it by hand.",
+      ...words.unlogged,
       route: toHash({ name: 'plan' }, date),
     });
   }
@@ -129,12 +120,7 @@ export function noticesOf(
   const now = paceCheck(chain.current.plan, today)?.suggestion;
   const last = outcome.logged.at(-1);
   if (last !== undefined && now !== undefined && now.direction !== was?.direction) {
-    notice(
-      last,
-      'New pace suggestion',
-      `Your recent runs suggest ${now.direction === 'up' ? 'faster' : 'slower'} paces. Have a look.`,
-      toHash({ name: 'today' }, today),
-    );
+    notice(last, words.paces[now.direction], toHash({ name: 'today' }, today));
   }
   return [...notices.values()];
 }

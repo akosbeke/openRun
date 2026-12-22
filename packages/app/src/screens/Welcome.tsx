@@ -1,10 +1,12 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import type { FC } from 'react';
+import type { Text, TrainingPlace } from '@openrun/text';
 import { ConnectSheet } from '../components/ConnectSheet';
 import type { Connected } from '../components/ConnectSheet';
 import { RestorePreview } from '../components/ExportRows';
 import { KeepWhichSheet } from '../components/KeepWhichSheet';
 import { StatusNotes, restoreNote } from '../components/RestoreRow';
+import { RichText } from '../components/RichText';
 import type { ServerSync } from '../components/ServerGroup';
 import { SheetForm } from '../components/SheetForm';
 import { Button } from '../components/ui/Button';
@@ -20,52 +22,17 @@ import { WELCOME_KEY, markWelcomed } from '../lib/welcome';
 import { SetupFrame } from './setup/SetupFrame';
 import { useText } from '../lib/text';
 
-type Part = 'plan' | 'watch' | 'health';
+type Part = keyof Text['welcome']['how']['part'];
 
-const PARTS: readonly { part: Part; icon: IconName; title: string; text: string }[] = [
-  {
-    part: 'plan',
-    icon: 'plan',
-    title: 'Your plan',
-    text: 'Pick a goal and openRun builds the weeks. No plan yet? Your runs still show up.',
-  },
-  {
-    part: 'watch',
-    icon: 'watch',
-    title: 'On your Apple Watch',
-    text: 'Each run waits in the Workout app with its paces. You just press start.',
-  },
-  {
-    part: 'health',
-    icon: 'heart',
-    title: 'Back from Apple Health',
-    text: 'Finished runs come back from Health, and your plan adjusts to how they went.',
-  },
+const PARTS: readonly { part: Part; icon: IconName }[] = [
+  { part: 'plan', icon: 'plan' },
+  { part: 'watch', icon: 'watch' },
+  { part: 'health', icon: 'heart' },
 ];
 
-// Without a Watch no run comes back as the session it was planned as, so the runner links it
-const HEALTH_WITHOUT_WATCH =
-  'Runs you record with other apps come in through Health, ready to link to your plan.';
+const PLACES: readonly TrainingPlace[] = ['phone', 'server', 'file'];
 
-type Place = 'phone' | 'server' | 'file';
-
-const PLACES: readonly { place: Place; label: string; detail: string }[] = [
-  {
-    place: 'phone',
-    label: 'This phone only',
-    detail: 'Start fresh. Everything stays on this iPhone.',
-  },
-  {
-    place: 'server',
-    label: 'My openRun server',
-    detail: 'Connect a server you run, so your training stays in sync.',
-  },
-  {
-    place: 'file',
-    label: 'A file from before',
-    detail: 'Restore an export from openRun on another phone.',
-  },
-];
+const STRONG = { strong: (text: string) => <strong>{text}</strong> };
 
 // One sheet at a time. choose: the phone has runs from Health and the server has training too
 type Open =
@@ -94,7 +61,7 @@ export const Welcome: FC<Props> = ({
 }) => {
   const [page, setPage] = useState<'how' | 'where'>(permissionsAsked ? 'where' : 'how');
   const [asking, setAsking] = useState(false);
-  const [place, setPlace] = useState<Place>('phone');
+  const [place, setPlace] = useState<TrainingPlace>('phone');
   const [open, setOpen] = useState<Open>();
   const [gaps, setGaps] = useState(false);
   const flow = useMemo(() => server.flow(() => setGaps(true)), [server.flow]);
@@ -113,7 +80,7 @@ export const Welcome: FC<Props> = ({
   const file = useRef<HTMLInputElement>(null);
   const name = useId();
   const text = useText();
-  const { shared } = text;
+  const { shared, welcome } = text;
   const close = () => setOpen(undefined);
 
   const allow = async () => {
@@ -140,21 +107,18 @@ export const Welcome: FC<Props> = ({
   };
 
   if (page === 'how') {
+    const { how, without } = welcome;
     const parts = PARTS.filter(({ part }) => watchSupported || part !== 'watch');
     return (
       <SetupFrame
-        eyebrow="Welcome"
-        title="How openRun works"
-        why={`${watchSupported ? 'Three' : 'Two'} parts, and what each one needs from your iPhone.`}
+        eyebrow={how.eyebrow}
+        title={how.title}
+        why={how.why(watchSupported)}
         position={1}
         total={2}
         footer={
           <div className="welcome-footer">
-            <p className="welcome-note">
-              {watchSupported
-                ? 'iOS asks next: first for the Watch, then for Health.'
-                : 'iOS asks next for Health.'}
-            </p>
+            <p className="welcome-note">{how.asksNext(watchSupported)}</p>
             <Button disabled={asking} onClick={onFirstClick(() => void allow())}>
               {shared.continue}
             </Button>
@@ -166,15 +130,17 @@ export const Welcome: FC<Props> = ({
       >
         <Panel>
           <ul className="rows">
-            {parts.map(({ part, icon, title, text }) => (
+            {parts.map(({ part, icon }) => (
               <li key={part} className="row">
                 <span className="row-icon welcome-icon" data-part={part}>
                   <Icon name={icon} />
                 </span>
                 <span className="row-text">
-                  <span className="row-title">{title}</span>{' '}
+                  <span className="row-title">{how.part[part].title}</span>{' '}
                   <span className="row-sub">
-                    {part === 'health' && !watchSupported ? HEALTH_WITHOUT_WATCH : text}
+                    {part === 'health' && !watchSupported
+                      ? how.healthWithoutWatch
+                      : how.part[part].text}
                   </span>
                 </span>
               </li>
@@ -183,18 +149,16 @@ export const Welcome: FC<Props> = ({
         </Panel>
         <p className="welcome-note welcome-privacy">
           <Icon name="lock" size={18} />
-          <span>
-            Your runs stay on this phone, or on your own server. Nothing goes anywhere else.
-          </span>
+          <span>{how.privacy}</span>
         </p>
         {open?.kind === 'notNow' && (
           <SheetForm
-            title="Continue without access?"
+            title={without.title}
             onClose={close}
             actions={
               <>
                 <Button disabled={asking} onClick={onFirstClick(() => void allow())}>
-                  Allow access
+                  {without.allow}
                 </Button>
                 <Button
                   kind="quiet"
@@ -212,31 +176,28 @@ export const Welcome: FC<Props> = ({
             {watchSupported && (
               <p className="body welcome-without" data-part="watch">
                 <span>
-                  <strong>Without the Watch,</strong> your workouts don’t reach your Apple Watch.
+                  <RichText value={without.watch} marks={STRONG} />
                 </span>
               </p>
             )}
             <p className="body welcome-without" data-part="health">
               <span>
-                <strong>Without Health,</strong> finished runs don’t come back, so your plan can’t
-                adjust itself. You log runs by hand.
+                <RichText value={without.health} marks={STRONG} />
               </span>
             </p>
-            <p className="body">
-              You can still create a plan, and allow {watchSupported ? 'both' : 'it'} later in
-              Settings.
-            </p>
+            <p className="body">{without.later(watchSupported)}</p>
           </SheetForm>
         )}
       </SetupFrame>
     );
   }
 
+  const { where } = welcome;
   return (
     <SetupFrame
-      eyebrow="Your training"
-      title="Where should your training live?"
-      why="You can change this later in Settings."
+      eyebrow={where.eyebrow}
+      title={where.title}
+      why={where.why}
       position={permissionsAsked ? 1 : 2}
       total={permissionsAsked ? 1 : 2}
       onBack={permissionsAsked ? undefined : () => setPage('how')}
@@ -247,8 +208,8 @@ export const Welcome: FC<Props> = ({
       }
     >
       <div className="setup-fields">
-        <div className="choice-list" role="radiogroup" aria-label="Where your training lives">
-          {PLACES.map(({ place: value, label, detail }) => (
+        <div className="choice-list" role="radiogroup" aria-label={where.label}>
+          {PLACES.map((value) => (
             <label key={value} className="choice-line">
               <input
                 type="radio"
@@ -257,8 +218,8 @@ export const Welcome: FC<Props> = ({
                 onChange={() => setPlace(value)}
               />
               <span className="choice-text">
-                <span className="choice-label">{label}</span>
-                <span className="choice-detail">{detail}</span>
+                <span className="choice-label">{where.option[value].label}</span>
+                <span className="choice-detail">{where.option[value].detail}</span>
               </span>
             </label>
           ))}
@@ -267,7 +228,7 @@ export const Welcome: FC<Props> = ({
           ref={file}
           type="file"
           accept="application/json,.json"
-          aria-label="Choose a file to restore"
+          aria-label={where.pickFile}
           hidden
           onChange={(e) => {
             const [picked] = e.target.files ?? [];

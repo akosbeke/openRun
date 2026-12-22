@@ -1,0 +1,75 @@
+import type { IsoDate, PaceSuggestion, RunNameId } from '@openrun/engine';
+import type { Format } from '../../format.js';
+import { runName } from '../runNames.js';
+
+type Notification = { title: string; body: string };
+
+const PACES = 'New pace suggestion';
+
+const PACE_NOTIFICATIONS: Record<PaceSuggestion['direction'], Notification> = {
+  up: { title: PACES, body: 'Your recent runs suggest faster paces. Have a look.' },
+  down: { title: PACES, body: 'Your recent runs suggest slower paces. Have a look.' },
+};
+
+const FILLS_IN = "Runs fill in as they're read; you can keep using openRun.";
+
+// Apple Health: the access, past runs, and what the import of finished runs says
+export function healthText(f: Format) {
+  return {
+    title: 'Apple Health',
+    // The row in Settings and its sheet
+    access: {
+      asked: 'Asked',
+      allow: 'Allow',
+      finishedRuns: 'openRun reads your finished runs from Apple Health to log them in your plan.',
+      pastRuns: 'It also reads your past runs for Activity.',
+      whereToChange:
+        "iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings › Apps › Health › Data Access & Devices › openRun.",
+    },
+
+    // The runs from before openRun, in Activity
+    history: {
+      ask: {
+        title: 'See your past runs',
+        body: 'openRun reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone.',
+        action: 'Read my runs',
+      },
+      reading: {
+        label: 'Reading your runs',
+        status: 'Reading your runs from Apple Health',
+        count: (read: number, total: number) => `${read}/${total}`,
+        // at: a day in the month being read, once that is known
+        note: (at: IsoDate | undefined): string =>
+          at === undefined ? FILLS_IN : `Now at ${f.date(at, 'monthYear')}. ${FILLS_IN}`,
+      },
+      noneFound:
+        "No runs found in Apple Health. If you didn't allow openRun to read workouts, turn it on in Settings under Health, Data Access & Devices.",
+      failed: "Some past runs couldn't be read. openRun tries again next time you open it.",
+    },
+
+    // hours, minutes: the time of day it was last tried
+    importFailed: (what: 'runs' | 'activities', hours: number, minutes: number): string => {
+      const time = f.timeOfDay(hours, minutes);
+      return what === 'runs'
+        ? `Runs couldn't be imported (last tried ${time})`
+        : `Activities couldn't be imported (last tried ${time})`;
+    },
+
+    // Posted by iOS after an import
+    notification: {
+      effort: (run: RunNameId): Notification => ({
+        title: 'How did it feel?',
+        body: `Add the effort for ${runName(run)}.`,
+      }),
+      treadmill: (run: RunNameId): Notification => ({
+        title: 'Log your treadmill run',
+        body: `Add the speeds you ran for ${runName(run)}.`,
+      }),
+      unlogged: {
+        title: "Couldn't log your run",
+        body: "openRun couldn't fit it into your plan. Log it by hand.",
+      },
+      paces: PACE_NOTIFICATIONS,
+    },
+  };
+}

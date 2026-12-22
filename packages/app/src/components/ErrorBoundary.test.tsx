@@ -3,6 +3,7 @@ import { afterEach, vi } from 'vitest';
 import { PLAN_KEY } from '../lib/planStore';
 import { FORMAT_KEY } from '../lib/storedFormat';
 import { DRAFT_KEY } from '../lib/setup/storage';
+import { DEFAULT_TEXT, TextContext } from '../lib/text';
 import { ErrorBoundary } from './ErrorBoundary';
 
 function Broken(): never {
@@ -36,6 +37,26 @@ describe('ErrorBoundary', () => {
     expect(screen.getByRole('button', { name: 'Reset saved plan' }).className).toBe(
       'button button-primary',
     );
+  });
+
+  it.each([
+    ['the text of the app', { title: 'Valami elromlott' }, 'Valami elromlott'],
+    ['English when the app has no text', undefined, 'Something went wrong'],
+  ])('shows %s', (_, error, heading) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const text = error && {
+      ...DEFAULT_TEXT,
+      shell: { ...DEFAULT_TEXT.shell, error: { ...DEFAULT_TEXT.shell.error, ...error } },
+    };
+    render(
+      <TextContext.Provider value={text as typeof DEFAULT_TEXT}>
+        <ErrorBoundary>
+          <Broken />
+        </ErrorBoundary>
+      </TextContext.Provider>,
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(heading);
+    expect(screen.getByRole('button', { name: 'Reset saved plan' })).toBeTruthy();
   });
 
   it('removes the saved plan and the setup draft and reloads when reset', async () => {

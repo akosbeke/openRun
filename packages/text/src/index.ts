@@ -18,6 +18,12 @@ export type {
   StartChoice,
   StepGroup,
   SyncedChange,
+  ThemeChoice,
+  TrainingPlace,
+  WatchErrorCode,
+  WatchPermission,
+  WatchRefusal,
+  WatchRunStatus,
 } from './codes.js';
 export type { ChangeContext } from './en/changes.js';
 export type { DateStyle, Format, Measure, Measures, PaceRange } from './format.js';
