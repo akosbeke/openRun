@@ -179,8 +179,7 @@ export class Router {
         headers: {
           ...corsHeaders,
           'Access-Control-Allow-Methods': 'GET, POST, DELETE',
-          'Access-Control-Allow-Headers':
-            'Authorization, Content-Type, OpenRun-Client-Version, OpenRun-Time-Zone, OpenRun-Waiting',
+          'Access-Control-Allow-Headers': allowedHeaders(req),
           'Access-Control-Max-Age': '600',
         },
       };
@@ -208,6 +207,23 @@ export class Router {
 const allowsApp = (req: Request): boolean =>
   (req.path.startsWith('/api/') || (req.path === '/health' && req.method === 'GET')) &&
   req.headers.origin === APP_ORIGIN;
+
+const APP_HEADERS = [
+  'Authorization',
+  'Content-Type',
+  'OpenRun-Client-Version',
+  'OpenRun-Time-Zone',
+  'OpenRun-Waiting',
+];
+
+// A newer app may send an OpenRun- header this server doesn't know: allowed, so sync keeps working
+function allowedHeaders(req: Request): string {
+  const asked = (req.headers['access-control-request-headers'] ?? '').split(',');
+  const newer = asked
+    .map((name) => name.trim())
+    .filter((name) => /^openrun-[a-z\d-]+$/i.test(name));
+  return [...APP_HEADERS, ...newer].join(', ');
+}
 
 const corsHeaders = { 'Access-Control-Allow-Origin': APP_ORIGIN, Vary: 'Origin' };
 

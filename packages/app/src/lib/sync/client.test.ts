@@ -1,7 +1,8 @@
 import type { IsoDate, RunRecord } from '@openrun/engine';
 import { emptyDocument, makeOperation } from '@openrun/training';
 import type { ImportOutcome, Operation } from '@openrun/training';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MockInstance } from 'vitest';
 import { checkAddress, createClient } from './client';
 import type { QueueEntry } from './types';
 
@@ -403,6 +404,112 @@ describe('probe', () => {
     expect(await client.probe('https://x.example.com')).toBe('other');
     expect(warn).toHaveBeenCalledWith(expect.any(String), 'SyntaxError');
     warn.mockRestore();
+  });
+});
+
+describe('a request without an answer', () => {
+  const HEALTH = 'https://run.example.com/health';
+  const STATUS = 'https://run.example.com/api/status';
+  const blocked = () => Promise.reject(new TypeError('blocked'));
+  const answer = (code: number, body: unknown) => () => Promise.resolve(reply(code, body)());
+  const healthy = answer(200, { status: 'ok', app: 'openrun', server: '0.1.0' });
+  // As fetch does: without a signal that has fired, it goes on waiting
+  const late = (init: RequestInit) =>
+    init.signal?.aborted
+      ? Promise.reject(init.signal.reason as Error)
+      : new Promise<Response>(() => undefined);
+
+  type Answer = (init: RequestInit) => Promise<Response>;
+
+  function failing(checks: { health: Answer; status: Answer }) {
+    const seen: Seen[] = [];
+    const client = createClient({
+      address: 'https://run.example.com',
+      key: () => Promise.resolve('secret-key'),
+      fetch: ((url: string, init: RequestInit) => {
+        seen.push({ url, init });
+        if (url === HEALTH) return checks.health(init);
+        if (url === STATUS) return checks.status(init);
+        return blocked();
+      }) as unknown as typeof fetch,
+      version: '0.1.0',
+      waiting: () => [],
+    });
+    return { client, seen };
+  }
+
+  let warn: MockInstance<typeof console.warn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('says updateServer when openRun is there but refuses the app’s headers', async () => {
+    const { client, seen } = failing({ health: healthy, status: blocked });
+    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'updateServer' });
+    // The change itself is sent once
+    expect(seen.map((s) => s.url)).toEqual([
+      'https://run.example.com/api/operations',
+      HEALTH,
+      STATUS,
+      HEALTH,
+    ]);
+    const [sent, health, status] = seen.map(
+      (s) => (s.init.headers ?? {}) as Record<string, string>,
+    );
+    expect(health).toEqual({});
+    const names = Object.keys(sent ?? {}).filter((n) => n !== 'Content-Type');
+    expect(Object.keys(status ?? {})).toEqual(names);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/secret-key|blocked|run\.example/);
+  });
+
+  it('says offline when the connection is lost between the checks', async () => {
+    const health = vi.fn<Answer>(blocked).mockImplementationOnce(healthy);
+    const { client } = failing({ health, status: blocked });
+    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+  });
+
+  it('says updateServer on every route', async () => {
+    const { client } = failing({ health: healthy, status: blocked });
+    const refused = { status: 'updateServer' };
+    expect(await client.status()).toEqual(refused);
+    expect(await client.operations('gen-1', 0)).toEqual(refused);
+    expect(await client.document()).toEqual(refused);
+    expect(await client.track('r1')).toEqual(refused);
+    expect(await client.upload(emptyDocument, new Map())).toEqual(refused);
+    expect(await client.clear()).toBe('updateServer');
+  });
+
+  it.each([200, 401, 426, 502])(
+    'says offline when the status check gets a %i: the connection dropped for a moment',
+    async (code) => {
+      const { client } = failing({ health: healthy, status: answer(code, {}) });
+      expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+    },
+  );
+
+  it.each([
+    ['no answer', blocked],
+    ['another app', answer(200, { status: 'ok' })],
+    ['a gateway error', answer(502, {})],
+  ])('says offline when the health check gets %s, without a second check', async (_, health) => {
+    const { client, seen } = failing({ health, status: blocked });
+    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+    expect(seen.map((s) => s.url)).not.toContain(STATUS);
+  });
+
+  it.each([
+    ['health', { health: late, status: blocked }],
+    ['status', { health: healthy, status: late }],
+  ])('says offline when the %s check takes longer than 5 seconds', async (_, checks) => {
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation(() => AbortSignal.abort(new DOMException('slow', 'TimeoutError')));
+    const { client } = failing(checks);
+    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+    expect(timeout).toHaveBeenCalledWith(5000);
   });
 });
 

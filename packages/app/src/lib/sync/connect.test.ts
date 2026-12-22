@@ -513,6 +513,18 @@ describe('failures while finishing the choice', () => {
     expect(client.upload).toHaveBeenCalledTimes(2);
   });
 
+  it('a server that is too old asks to update it, and leaves the phone as it was', async () => {
+    const { client, storage, replaceAll, deps } = setup({ phone: phoneDoc });
+    client.status.mockResolvedValueOnce({ status: 'updateServer' });
+    expect(await connect(address, deps)).toEqual({
+      kind: 'failed',
+      message: 'Update your openRun server, then connect again.',
+    });
+    expect(client.upload).not.toHaveBeenCalled();
+    expect(replaceAll).not.toHaveBeenCalled();
+    expect(stored(storage)).toBeNull();
+  });
+
   it('the server’s tracks failing before the export clears nothing', async () => {
     const { client, deps } = setup({ phone: phoneDoc, server });
     await connect(address, deps);

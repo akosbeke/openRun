@@ -158,6 +158,11 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     commit({ ...state, hold: { kind: 'updateApp' } });
   }
 
+  function holdUpdateServer(): void {
+    setOffline(false);
+    if (state !== undefined) commit({ ...state, hold: { kind: 'updateServer' } });
+  }
+
   function report(entries: readonly QueueEntry[]): void {
     if (entries.length === 0) return;
     refused = [
@@ -229,6 +234,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
           case 'offline':
             setOffline(true);
             return false;
+          case 'updateServer':
+            holdUpdateServer();
+            return false;
           case 'unauthorized':
             await disconnected();
             return false;
@@ -275,6 +283,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         case 'offline':
           setOffline(true);
           return false;
+        case 'updateServer':
+          holdUpdateServer();
+          return false;
         case 'unauthorized':
           await disconnected();
           return false;
@@ -305,6 +316,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       if (Array.isArray(answer)) tracks.set(run.id, answer);
       else if (answer.status === 'offline') {
         setOffline(true);
+        return false;
+      } else if (answer.status === 'updateServer') {
+        holdUpdateServer();
         return false;
       } else if (answer.status === 'unauthorized') {
         await disconnected();

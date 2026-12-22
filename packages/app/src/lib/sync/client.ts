@@ -9,7 +9,7 @@ import {
 import type { Operation, TrainingDocument } from '@openrun/training';
 import type { QueueEntry } from './types';
 
-type Failure = 'unauthorized' | 'offline' | 'invalid' | 'updateApp';
+type Failure = 'unauthorized' | 'offline' | 'invalid' | 'updateApp' | 'updateServer';
 type Refusal = { status: Failure };
 
 // The part of the server's outcome the phone reads; the server leaves out each record's track
@@ -91,6 +91,8 @@ export type ClientOptions = {
 // The server refuses a longer list, so only the most recently imported runs are sent
 const MAX_WAITING = 100;
 
+const CHECK_TIMEOUT_MS = 5000;
+
 // Only the error's name: its message may carry the address, the key or a body
 const trace = (what: string, e: unknown): void =>
   console.warn(what, e instanceof Error ? e.name : typeof e);
@@ -153,11 +155,29 @@ export function createClient(opts: ClientOptions): Client {
   const doFetch = (input: string, init: RequestInit): Promise<Response> =>
     (opts.fetch ?? fetch)(input, { ...init, redirect: 'error' });
 
+  // A server older than the app refuses a header it doesn't know in the preflight, which looks like
+  // no connection. openRun answers without those headers but not with them: it is too old. An answer
+  // to both means the connection dropped for a moment. It is asked again at the end, as the
+  // connection can also drop between the checks
+  async function tooOld(headers: Record<string, string>): Promise<boolean> {
+    const answers = async () =>
+      (await probe(opts.address, AbortSignal.timeout(CHECK_TIMEOUT_MS))) === 'openrun';
+    if (!(await answers())) return false;
+    const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
+    try {
+      await doFetch(`${opts.address}/api/status`, { method: 'GET', headers, signal });
+      return false;
+    } catch (e) {
+      trace('The server did not answer the status check', e);
+      return !signal.aborted && (await answers());
+    }
+  }
+
   async function call(
     method: string,
     path: string,
     init: { body?: unknown; auth?: boolean } = {},
-  ): Promise<Reply | 'offline' | 'unauthorized'> {
+  ): Promise<Reply | 'offline' | 'unauthorized' | 'updateServer'> {
     const headers: Record<string, string> = { 'OpenRun-Client-Version': version };
     if (init.auth !== false) {
       const key = await opts.key();
@@ -166,21 +186,17 @@ export function createClient(opts: ClientOptions): Client {
       headers['OpenRun-Time-Zone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (opts.waiting) headers['OpenRun-Waiting'] = opts.waiting().slice(-MAX_WAITING).join(',');
     }
-    let body: string | undefined;
-    if (init.body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-      body = JSON.stringify(init.body);
-    }
+    const body = init.body === undefined ? undefined : JSON.stringify(init.body);
     let response: Response;
     try {
       response = await doFetch(`${opts.address}${path}`, {
         method,
-        headers,
+        headers: { ...headers, ...(body !== undefined && { 'Content-Type': 'application/json' }) },
         ...(body !== undefined && { body }),
       });
     } catch (e) {
       trace('The server could not be reached', e);
-      return 'offline';
+      return (await tooOld(headers)) ? 'updateServer' : 'offline';
     }
     if (response.status === 204) return { code: 204, body: undefined };
     try {
@@ -391,10 +407,13 @@ export function createClient(opts: ClientOptions): Client {
       : 'refused';
   }
 
-  async function probe(address: string): Promise<'openrun' | 'other' | 'offline'> {
+  async function probe(
+    address: string,
+    signal?: AbortSignal,
+  ): Promise<'openrun' | 'other' | 'offline'> {
     let response: Response;
     try {
-      response = await doFetch(`${address}/health`, { method: 'GET' });
+      response = await doFetch(`${address}/health`, { method: 'GET', ...(signal && { signal }) });
     } catch (e) {
       trace('The server could not be reached', e);
       return 'offline';
