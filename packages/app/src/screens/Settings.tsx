@@ -38,8 +38,9 @@ type WatchRow = { kind: 'switch'; on: boolean } | { kind: 'refused'; reason: str
 
 function watchRow(watch: WatchState): WatchRow {
   switch (watch.kind) {
-    case 'off':
     case 'needsPermission':
+      return watch.noWatch ? { kind: 'refused', reason: NO_WATCH } : { kind: 'switch', on: false };
+    case 'off':
       return { kind: 'switch', on: false };
     case 'denied':
       return { kind: 'refused', reason: WATCH_DENIED };

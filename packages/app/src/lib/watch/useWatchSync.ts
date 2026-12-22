@@ -101,6 +101,7 @@ export function useWatchSync(
   const apply = useCallback(
     async ({ supported, paired, authorization, askReadBack }: Status) => {
       unpaired.current = paired === false;
+      // Turning off while the status call was in flight must not fill the watch again
       if (isWatchOff()) return showOff();
       if (unpaired.current) {
         return show(askReadBack ? { kind: 'needsPermission', noWatch: true } : { kind: 'noWatch' });
@@ -113,8 +114,7 @@ export function useWatchSync(
       }
       if (watchDenied) return show({ kind: 'denied' });
       const { plans, indoor, skip, unit } = latest.current;
-      // Turning off while the status call was in flight must not fill the watch again
-      if (plans === undefined || isWatchOff()) return;
+      if (plans === undefined) return;
       const result = await watch.sync(plans, localToday(new Date()), indoor, skip, unit);
       if (result) {
         saved.current = result;

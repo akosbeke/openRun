@@ -679,9 +679,9 @@ the progress line but no close button.
   - Without a paired Apple Watch, or without WorkoutKit, the Watch row, the Watch ask and the Watch line
     of the sheet are left out. The Health row then says that runs recorded with other apps come in
     through Health, ready to link to your plan.
-  - Left out only when the Watch was asked before (or there is no WorkoutKit) and Health read-back
-    was asked and not reset since (or Health is unavailable). Delete my data resets the Health
-    read-back, so page 1 shows again and its Continue turns it back on.
+  - Left out only when the Watch was asked before (or none is paired, or there is no WorkoutKit) and
+    Health read-back was asked and not reset since (or Health is unavailable). Delete my data resets the
+    Health read-back, so page 1 shows again and its Continue turns it back on.
 - **Page 2, "Where should your training live?":** three choices, "This phone only" (chosen first),
   "My openRun server" (the connect sheet) and "A file from before" (the restore preview), then
   Continue. "You can change this later in Settings." A round back button returns to page 1 when

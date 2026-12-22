@@ -143,7 +143,7 @@ export const Welcome: FC<Props> = ({
       <SetupFrame
         eyebrow="Welcome"
         title="How openRun works"
-        why="Three parts, and what each one needs from your iPhone."
+        why={`${watchSupported ? 'Three' : 'Two'} parts, and what each one needs from your iPhone.`}
         position={1}
         total={2}
         footer={
@@ -220,7 +220,10 @@ export const Welcome: FC<Props> = ({
                 adjust itself. You log runs by hand.
               </span>
             </p>
-            <p className="body">You can still create a plan, and allow both later in Settings.</p>
+            <p className="body">
+              You can still create a plan, and allow {watchSupported ? 'both' : 'it'} later in
+              Settings.
+            </p>
           </SheetForm>
         )}
       </SetupFrame>

@@ -104,24 +104,25 @@ export function DayRows({
   const main = mainSession(sessions);
   const run = main?.kind === 'run' ? main : undefined;
   const log = run && logRow(run, ctx);
+  const waiting = run !== undefined && sessionState(run, ctx) === 'waiting';
   // A run of another day would move the session, so only the workout page offers it
   const linkable =
-    run && sessionState(run, ctx) !== 'waiting'
+    run && !waiting
       ? linkableRuns(plan, run, counted, takenRunIds).filter((r) => r.date === date)
       : [];
-  const [only, ...others] = linkable;
+  const [first] = linkable;
   return (
     <>
       <Panel>
         {log && <Row {...log} onClick={() => setOpen('log')} />}
-        {only && (
+        {first && (
           <Row
             icon="plus"
             title={LINK_RUN}
             sub={
-              others.length > 0
+              linkable.length > 1
                 ? `${linkable.length} runs on this day`
-                : `${formatRunDistance(only.distanceM, unit)} · ${runDetails(only)}`
+                : `${formatRunDistance(first.distanceM, unit)} · ${runDetails(first)}`
             }
             onClick={() => setOpen('link')}
           />
@@ -132,7 +133,7 @@ export function DayRows({
           .map((s) => (
             <SessionRow key={s.id} session={s} ctx={ctx} date={date} unit={unit} />
           ))}
-        {run && !logFor(plan, run.id) && sessionState(run, ctx) !== 'waiting' && (
+        {run && !waiting && !logFor(plan, run.id) && (
           <WatchStatus state={watch} session={run} today={ctx.today} onTurnOn={onTurnOn} />
         )}
       </Panel>

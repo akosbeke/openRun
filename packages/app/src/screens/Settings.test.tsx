@@ -166,9 +166,15 @@ describe('Settings', () => {
   });
 
   it('has no switch without a paired Apple Watch', () => {
-    show({ watch: { kind: 'noWatch' } });
-    expect(screen.queryByRole('switch')).toBeNull();
-    screen.getByText('No Apple Watch is paired with this iPhone.');
+    for (const watch of [
+      { kind: 'noWatch' },
+      { kind: 'needsPermission', noWatch: true },
+    ] as const) {
+      show({ watch });
+      expect(screen.queryByRole('switch')).toBeNull();
+      screen.getByText('No Apple Watch is paired with this iPhone.');
+      cleanup();
+    }
   });
 
   it('says when removing workouts failed', () => {

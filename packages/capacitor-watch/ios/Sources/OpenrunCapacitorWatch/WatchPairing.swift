@@ -19,7 +19,7 @@ final class WatchPairing: NSObject, WCSessionDelegate {
     private let lock = NSLock()
     private var waiting: [UUID: CheckedContinuation<Void, Never>] = [:]
 
-    init(session: PairingSession? = WCSession.isSupported() ? WCSession.default : nil, limit: TimeInterval = 2) {
+    init(session: PairingSession? = WCSession.isSupported() ? WCSession.default : nil, limit: TimeInterval = 5) {
         self.session = session
         self.limit = limit
         super.init()
@@ -47,11 +47,7 @@ final class WatchPairing: NSObject, WCSessionDelegate {
     }
 
     private func resumeAll() {
-        let all = lock.withLock {
-            defer { waiting = [:] }
-            return Array(waiting.values)
-        }
-        all.forEach { $0.resume() }
+        for id in lock.withLock({ Array(waiting.keys) }) { resume(id) }
     }
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {

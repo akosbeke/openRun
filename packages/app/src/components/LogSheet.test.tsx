@@ -143,6 +143,22 @@ describe('LogSheet', () => {
     });
   });
 
+  it('every press outdoors changes the pace shown, also at very fast paces', () => {
+    const { dialog } = open(CRUISE, 'outdoors');
+    addPaces(dialog);
+    const first = rows(dialog)[0];
+    if (!first) throw new Error('expected a rep row');
+    const pace = () => within(first).getByRole('status').textContent;
+    const seen = [pace()];
+    while (pace() !== '2:24 /km') {
+      fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
+      expect(pace()).not.toBe(seen.at(-1));
+      seen.push(pace());
+    }
+    fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
+    expect(pace()).toBe('2:24 /km');
+  });
+
   it('leaves the rep paces out again when the switch is turned off', () => {
     const { dialog, onSave } = open(CRUISE, 'outdoors');
     addPaces(dialog);

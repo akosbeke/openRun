@@ -76,6 +76,13 @@ function paceDelta(kph: number, planned: number, unit: DistanceUnit): string | u
   return `${change > 0 ? '+' : '−'}${formatRaceTime(Math.abs(change))}`;
 }
 
+// By 0.1 km/h, or by more until the pace shown changes, as fast paces are closer than a second
+function stepShownPace(kph: number, tenths: number, unit: DistanceUnit): number {
+  const next = stepSpeed(kph, tenths, 'km');
+  const shown = (v: number) => formatPace(3600 / v, unit);
+  return next === kph || shown(next) !== shown(kph) ? next : stepShownPace(next, tenths, unit);
+}
+
 // Rep speeds with the unit they were typed in, as a log stores them
 type Speeds = Pick<SessionLog, 'repUnit'> & { readonly repKph: readonly number[] };
 
@@ -144,7 +151,7 @@ export const LogSheet: FC<
   const outdoors = where === 'outdoors';
   const hasReps = status === 'done' && countsForPaceCheck(run);
   const showReps = hasReps && (!outdoors || withPaces);
-  const keptSpeeds = showReps ? (outdoors ? { repKph: outdoorKph } : speeds) : undefined;
+  const shownSpeeds: Speeds = outdoors ? { repKph: outdoorKph } : speeds;
 
   const edit = (apply: () => void) => {
     apply();
@@ -160,7 +167,7 @@ export const LogSheet: FC<
           status,
           where,
           ...(effort !== undefined && { effort }),
-          ...keptSpeeds,
+          ...(showReps && shownSpeeds),
           ...(linkedRunId !== undefined && { runId: linkedRunId }),
           ...(saved?.runAttached && { runAttached: true }),
         };
@@ -225,7 +232,7 @@ export const LogSheet: FC<
       {showReps && (
         <ul>
           {reps.map((rep, i) => {
-            const kph = (outdoors ? outdoorKph : speeds.repKph)[i];
+            const kph = shownSpeeds.repKph[i];
             const planned = outdoors ? plannedOutdoors[i] : rep.plannedKph;
             if (kph === undefined || planned === undefined)
               throw new Error(`No speed for rep ${i + 1}`);
@@ -236,7 +243,7 @@ export const LogSheet: FC<
               edit(() =>
                 outdoors
                   ? setOutdoorKph(
-                      outdoorKph.map((v, j) => (j === i ? stepSpeed(v, tenths, 'km') : v)),
+                      outdoorKph.map((v, j) => (j === i ? stepShownPace(v, tenths, unit) : v)),
                     )
                   : setSpeeds(
                       speedsIn(
@@ -246,21 +253,17 @@ export const LogSheet: FC<
                     ),
               );
             // A faster pace is a lower number, so the signs swap
-            const [minus, plus] = outdoors
-              ? ([
-                  ['Faster', 1],
-                  ['Slower', -1],
-                ] as const)
-              : ([
-                  ['Slower', -1],
-                  ['Faster', 1],
-                ] as const);
+            const minusTenths = outdoors ? 1 : -1;
             return (
               <li key={i}>
                 <div className="log-rep" role="group" aria-label={`Rep ${i + 1}`}>
                   <span className="log-rep-goal">{formatStepGoal(rep.goal, unit)}</span>
                   <div className="stepper">
-                    <button type="button" aria-label={minus[0]} onClick={() => set(minus[1])}>
+                    <button
+                      type="button"
+                      aria-label={outdoors ? 'Faster' : 'Slower'}
+                      onClick={() => set(minusTenths)}
+                    >
                       −
                     </button>
                     <output className="stepper-value log-rep-speed">
@@ -268,7 +271,11 @@ export const LogSheet: FC<
                         ? formatPaceWithUnit(3600 / kph, unit)
                         : `${speedNumber(kph, unit)} ${speedUnit(unit)}`}
                     </output>
-                    <button type="button" aria-label={plus[0]} onClick={() => set(plus[1])}>
+                    <button
+                      type="button"
+                      aria-label={outdoors ? 'Slower' : 'Faster'}
+                      onClick={() => set(-minusTenths)}
+                    >
                       +
                     </button>
                   </div>

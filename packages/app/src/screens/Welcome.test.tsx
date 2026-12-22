@@ -112,6 +112,9 @@ describe('Welcome, how openRun works', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(screen.queryByText('On your Apple Watch')).toBeNull();
     screen.getByText('iOS asks next for Health.');
+    screen.getByText('Two parts, and what each one needs from your iPhone.');
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    screen.getByText('You can still create a plan, and allow it later in Settings.');
     screen.getByText(
       'Runs you record with other apps come in through Health, ready to link to your plan.',
     );

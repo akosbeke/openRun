@@ -64,7 +64,7 @@ product and its own look. No points, no shop, no marketing.
 - "What else are you interested in?" (nutrition, sleep content); only strength and mobility stay
 - Strava integration (its API policy bans AI use; read from Apple Health instead)
 - parkrun barcode, Connect Calendar OAuth (an ICS feed is enough)
-- Phone GPS recording with audio cues, for now (the watch does the recording; revisit later)
+- Phone GPS recording with audio cues, for now (the watch or another app does the recording; #106)
 
 ## Strength and running together
 
