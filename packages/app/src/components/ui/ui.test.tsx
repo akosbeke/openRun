@@ -434,6 +434,14 @@ describe('Figures', () => {
     });
   });
 
+  it('keeps the words after a number in the value', () => {
+    const { label, value } = figure('Verseny', [
+      { text: '12', num: true },
+      { text: 'hét múlva', num: false },
+    ]);
+    expect([label, value]).toEqual([['Verseny'], ['12 hét múlva']]);
+  });
+
   it('keeps every word of a longer qualifier', () => {
     const { label, value } = figure('Pace', format.paceCeilingParts(327, 'km'));
     expect([label, value]).toEqual([['Pace no faster than'], ['5:27 /km']]);

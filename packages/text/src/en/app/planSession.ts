@@ -16,7 +16,7 @@ import type { Format, Measure } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import { exercise } from '../exercises.js';
 import { activityName, activityNoun, distanceNames, raceNameHasLength } from '../names.js';
-import { SKIP_REASONS_IN_SENTENCE } from './fragments.js';
+import { INTENSITIES_IN_SENTENCE, SKIP_REASONS_IN_SENTENCE } from './fragments.js';
 
 type Unbroken = { readonly unbroken?: boolean };
 type DaySession = { readonly session: Session; readonly state: SessionState };
@@ -91,12 +91,6 @@ const STRENGTH_IN_LABEL: Record<StrengthSession['type'], string> = {
   core: 'core',
 };
 
-const INTENSITIES: Record<StrengthSession['intensity'], string> = {
-  light: 'light',
-  moderate: 'moderate',
-  heavy: 'heavy',
-};
-
 const WHERE: Record<NonNullable<SessionLog['where']>, string> = {
   treadmill: 'treadmill',
   outdoors: 'outdoors',
@@ -164,7 +158,7 @@ export function sessionText(f: Format, plural: Plural) {
       case 'tuneUp':
         return tuneUpNote(s);
       case 'strength':
-        return `${STRENGTH_IN_LABEL[s.type]}, ${INTENSITIES[s.intensity]}`;
+        return `${STRENGTH_IN_LABEL[s.type]}, ${INTENSITIES_IN_SENTENCE[s.intensity]}`;
       case 'activity':
         return activityNote(state, s.effort);
     }
@@ -190,7 +184,8 @@ export function sessionText(f: Format, plural: Plural) {
         : f.raceDistance(race.distanceM, unit) === f.distance(race.distanceM, unit),
     // Under the name of a strength session or a tune-up race
     note: (s: Session): string | undefined => {
-      if (s.kind === 'strength') return `${STRENGTH[s.type]}, ${INTENSITIES[s.intensity]}`;
+      if (s.kind === 'strength')
+        return `${STRENGTH[s.type]}, ${INTENSITIES_IN_SENTENCE[s.intensity]}`;
       return s.kind === 'tuneUp' ? tuneUpNote(s) : undefined;
     },
     activityNote,
@@ -252,7 +247,7 @@ export function sessionText(f: Format, plural: Plural) {
     },
     strengthTitle: STRENGTH,
     strengthLength: ({ minutes, intensity }: StrengthSession): string =>
-      `${f.minutes(minutes)}, ${INTENSITIES[intensity]}`,
+      `${f.minutes(minutes)}, ${INTENSITIES_IN_SENTENCE[intensity]}`,
     figure: {
       time: 'Time',
       pace: 'Pace',

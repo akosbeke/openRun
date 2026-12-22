@@ -21,6 +21,7 @@ import type { List } from '../list.js';
 import type { Plural } from '../plural.js';
 import { warningLines, weekNumbers } from '../weekWarnings.js';
 import type { WeekWarning } from '../weekWarnings.js';
+import { INTENSITIES_IN_SENTENCE } from './app/fragments.js';
 import { activityNoun } from './names.js';
 import { runName } from './runNames.js';
 
@@ -77,13 +78,24 @@ const STYLE_TEXT: Record<StyleBasis, string> = {
   experienced: 'You have a solid running base, so volume grows steadily with more hard sessions.',
 };
 
-// { type: 'lower', intensity: 'moderate' } -> "moderate lower-body strength"
-function strengthLabel({ type, intensity }: StrengthKind): string {
-  if (!Object.hasOwn(STRENGTH_IN_SENTENCE, type)) {
-    throw new InvalidRequestError('reason.params', 'names an unknown strength type');
+// The words for a code, which in a stored plan may be one this version does not know
+function wordsFor<Code extends string>(
+  words: Record<Code, string>,
+  code: Code,
+  what: string,
+): string {
+  if (!Object.hasOwn(words, code)) {
+    throw new InvalidRequestError('reason.params', `names an unknown strength ${what}`);
   }
-  return `${intensity} ${STRENGTH_IN_SENTENCE[type]}`;
+  return words[code];
 }
+
+const strengthInSentence = (type: StrengthKind['type']): string =>
+  wordsFor(STRENGTH_IN_SENTENCE, type, 'type');
+
+// { type: 'lower', intensity: 'moderate' } -> "moderate lower-body strength"
+const strengthLabel = ({ type, intensity }: StrengthKind): string =>
+  `${wordsFor(INTENSITIES_IN_SENTENCE, intensity, 'intensity')} ${strengthInSentence(type)}`;
 
 export function reasonTexts(f: Format, plural: Plural, list: List) {
   const dayName = (date: IsoDate) => f.date(date, 'dayName');
@@ -115,7 +127,7 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
         );
       }
       case 'STRENGTH_DROPPED': {
-        const strength = STRENGTH_IN_SENTENCE[warning.params.type];
+        const strength = strengthInSentence(warning.params.type);
         return byCount(
           `Week ${named}: ${strength} was left out, as no day fits it without hurting a hard run.`,
           `Weeks ${named}: ${strength} was left out, as no day fits it without hurting a hard run.`,
@@ -286,7 +298,9 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
           : `At ${height} pace targets stop being useful: run by effort and heart rate.`;
       }
       default:
-        // A reason read back from a stored plan may carry a code this engine does not know
+        // A code without a sentence does not compile. A reason read back from a stored plan may still
+        // carry one this engine does not know
+        reason satisfies never;
         throw new InvalidRequestError('reason.code', 'is not a known reason code');
     }
   };

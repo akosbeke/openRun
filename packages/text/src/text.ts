@@ -31,6 +31,7 @@ import { pluralIn } from './plural.js';
 // region: such as "DE", for the formats of numbers and dates
 export function english(region?: string) {
   const format = englishFormat(region);
+  const { sessionName, tuneUpName } = distanceNames(format);
   const plural = pluralIn('en');
   // Not the region's: the US would add a comma before "and"
   const list = listIn('en-GB');
@@ -40,7 +41,6 @@ export function english(region?: string) {
   const plan = planText(format, plural, shared, problem);
   const change = changeText(format);
   return {
-    ...distanceNames(format),
     ...reasonTexts(format, plural, list),
     activityName,
     activityNoun,
@@ -56,12 +56,14 @@ export function english(region?: string) {
     problem,
     progress: progressText(format, plural, plan, change),
     runName,
+    sessionName,
     settings: settingsText(plan),
     setup,
     shared,
     shell: SHELL,
     sourceName,
     stepName: STEP_NAMES,
+    tuneUpName,
     watch: WATCH,
     watchStep: watchStep(format),
     welcome: WELCOME,
@@ -70,7 +72,7 @@ export function english(region?: string) {
 
 export type Text = ReturnType<typeof english>;
 
-const LANGUAGES = { en: english };
+export const LANGUAGES = { en: english };
 
 export function textFor(language: keyof typeof LANGUAGES, region?: string): Text {
   return LANGUAGES[language](region);

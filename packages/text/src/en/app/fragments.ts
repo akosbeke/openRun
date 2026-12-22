@@ -1,12 +1,21 @@
 import { distanceMetres } from '@openrun/engine';
-import type { Distance, DistanceUnit, SkipReason } from '@openrun/engine';
+import type {
+  Distance,
+  DistanceUnit,
+  ProblemCode,
+  SkipReason,
+  StrengthSession,
+} from '@openrun/engine';
 import type { NearDay } from '../../codes.js';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import { DISTANCES_IN_SENTENCE } from '../distances.js';
 
-// Pieces of a sentence, for the entries of this package. They are not in Text, as the app never joins
-// texts
+// Pieces of a sentence, for the entries of this package. They are not in Text, as the app never
+// builds a sentence from texts
+
+// The sentences an area keeps for itself, by the code of the problem
+export type OwnProblems = Partial<Record<ProblemCode, unknown>>;
 
 export const NEAR_DAYS_IN_SENTENCE: Record<NearDay, string> = {
   yesterday: 'yesterday',
@@ -20,6 +29,12 @@ export const SKIP_REASONS_IN_SENTENCE: Record<SkipReason, string> = {
   noTime: 'no time',
   tiredOrSore: 'tired or sore',
   other: 'other',
+};
+
+export const INTENSITIES_IN_SENTENCE: Record<StrengthSession['intensity'], string> = {
+  light: 'light',
+  moderate: 'moderate',
+  heavy: 'heavy',
 };
 
 // "a 10 km race", but "an 8 km race": by how the number is said

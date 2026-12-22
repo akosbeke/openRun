@@ -1,7 +1,7 @@
 import { kphPer } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, StepGoal, Weekday } from '@openrun/engine';
 
-// A formatted value cut at its spaces, so that a screen can set the numbers apart from the words
+// A formatted value cut into numbers and words, so that a screen can set them apart
 export type Measure = readonly { readonly text: string; readonly num: boolean }[];
 
 export interface Numbers {

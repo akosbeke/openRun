@@ -199,11 +199,9 @@ function proposed(
       return atAltitude(plan, body.args.stay, today);
     case 'recalibrate':
       if (plan.request.kind === 'race' && body.args.result.date === plan.request.race.date) {
-        throw new InvalidRequestError(
-          'result',
-          'is the goal race; enter it in the app, where it starts your recovery',
-          { code: 'result-is-goal-race' },
-        );
+        throw new InvalidRequestError('result', 'is the goal race; enter it in the app', {
+          code: 'result-is-goal-race',
+        });
       }
       return recalibrate(plan, body.args.result, today, waiting);
     case 'shortenForActivity':

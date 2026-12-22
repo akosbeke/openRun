@@ -80,6 +80,14 @@ describe('the lint rule for literal text', () => {
     expect(await found(jsx)).toEqual([]);
   });
 
+  // Review catches these
+  it.each([['a constant', "{ const X = 'Save'; return <p>{X}</p>; }"]])(
+    'has a known limit: text in %s is not seen',
+    async (_, jsx) => {
+      expect(await found(jsx)).toEqual([]);
+    },
+  );
+
   it.each(['src/screens/Page.test.tsx', 'src/test/page.tsx', 'src/screens/Picker.tsx'])(
     'leaves %s out',
     async (file) => {

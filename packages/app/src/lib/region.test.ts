@@ -54,9 +54,24 @@ describe('readRegion', () => {
     native.on = true;
     let arrive: (r: { region: string }) => void = () => undefined;
     region.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const arrived = readRegion();
     expect(arrived()).toBeUndefined();
     arrive({ region: 'DE' });
     await vi.waitFor(() => expect(arrived()).toBe('DE'));
+    // Once, and without the region
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      'The region of this device came too late for this launch',
+    );
+  });
+
+  it.each([{ region: 'DE' }, {}])('logs nothing when it came in time: %o', async (answer) => {
+    native.on = true;
+    region.mockResolvedValue(answer);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const arrived = readRegion();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(arrived()).toBe(answer.region);
+    expect(warn).not.toHaveBeenCalled();
   });
 });

@@ -34,25 +34,6 @@ const profileOf = (id: keyof typeof fixturePlans) => fixturePlans[id].profile;
 const mainPaceText = (s: RunSession, profile: Profile, mode: Mode, unit: DistanceUnit) =>
   wordsOf(mainPaceParts(s, profile, mode, unit, text));
 
-const rowText = (s: Session, unit: DistanceUnit) => ({
-  name: text.sessionName(s, unit),
-  size: text.plan.session.size(s, unit),
-  note: text.plan.session.note(s),
-});
-
-describe('the row of a strength session', () => {
-  it('shows the session length with body area and intensity as the note', () => {
-    const s = sessionsOf('benchmark').find((x) => x.kind === 'strength');
-    if (!s || s.kind !== 'strength') throw new Error('no strength session');
-    const words = { lower: 'Lower body', upper: 'Upper body', full: 'Full body', core: 'Core' };
-    expect(rowText(s, 'km')).toEqual({
-      name: 'Strength',
-      size: `${s.minutes} min`,
-      note: `${words[s.type]}, ${s.intensity}`,
-    });
-  });
-});
-
 describe('dayEffort', () => {
   it('is Easy for an easy run with a few hard strides', () => {
     const strides = findRun('baseOpenEnded', 'easy-strides');
@@ -319,14 +300,6 @@ describe('tune-up text', () => {
     .find((s) => s.kind === 'tuneUp');
   if (tuneUp?.kind !== 'tuneUp') throw new Error('expected a tune-up');
 
-  it('a row names the tune-up with its distance and predicted time', () => {
-    expect(rowText(tuneUp, 'km')).toEqual({
-      name: 'Parkrun',
-      size: '5 km',
-      note: `Tune-up · Predicted ${text.format.raceTime(tuneUp.targetTimeS)}`,
-    });
-  });
-
   it('a goal time reads Goal, not Predicted', () => {
     const target = text.plan.session.tuneUpTarget({ ...tuneUp, goal: true, targetTimeS: 1350 });
     expect(wordsOf(target)).toBe('Goal 22:30');
@@ -336,7 +309,7 @@ describe('tune-up text', () => {
 describe('in miles', () => {
   it('sizes a run and names its paces and speeds in miles', () => {
     const s = findRun('benchmark', 'long-easy');
-    expect(rowText(s, 'mi').size).toMatch(/^\d+(\.\d)? mi$/);
+    expect(text.plan.session.size(s, 'mi')).toMatch(/^\d+(\.\d)? mi$/);
     expect(mainPaceText(s, profileOf('benchmark'), 'outdoor', 'mi')).toMatch(
       /^no faster than \d+:\d\d \/mi$/,
     );
@@ -351,10 +324,10 @@ describe('in miles', () => {
     expect(stepTarget(s, 'treadmill', 'mi', text)).toBe('7.2–7.5 mph');
   });
 
-  it('names a race by its distance in its row and plan name', () => {
+  it('sizes and names a race by its distance', () => {
     const race = sessionsOf('benchmark').find((x) => x.kind === 'race');
     if (!race) throw new Error('no race session');
-    expect(rowText(race, 'mi').size).toBe('10K');
+    expect(text.plan.session.size(race, 'mi')).toBe('10K');
     expect(text.shared.planName(fixturePlans.benchmark.request, 'mi')).toBe('10K race');
     expect(text.shared.planName(fixturePlans.benchmark.request, 'km')).toBe('10 km race');
   });
@@ -395,15 +368,5 @@ describe('sessionName of the goal race', () => {
   it('never changes a name the runner typed', () => {
     const name = raceOf({ name: 'Park 15 km race', distance: { customM: 15000 } });
     expect(name('mi')).toBe('Park 15 km race');
-  });
-
-  it('shows in the row', () => {
-    const plan = generatePlan({
-      ...request,
-      race: { ...request.race, distance: { customM: 15000 } },
-    });
-    const race = raceSession(plan);
-    if (!race) throw new Error('expected a race');
-    expect(rowText(race, 'mi').name).toBe('9.3 mi race');
   });
 });

@@ -18,6 +18,15 @@ export async function deviceRegion(): Promise<string | undefined> {
 // a phone that does not answer
 export function readRegion(): () => string | undefined {
   let arrived: string | undefined;
-  void deviceRegion().then((region) => (arrived = region));
-  return () => arrived;
+  let asked = false;
+  void deviceRegion().then((region) => {
+    arrived = region;
+    if (asked && region !== undefined) {
+      console.warn('The region of this device came too late for this launch');
+    }
+  });
+  return () => {
+    asked = true;
+    return arrived;
+  };
 }

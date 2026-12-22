@@ -1,8 +1,8 @@
 // How to add text: each area of the app has a file here, a function called in english() (src/text.ts).
-// An entry is one whole sentence or label, named after its use. The app never joins texts: an entry
-// takes minutes, metres, dates, counts, codes (a NearDay, a distance) or a PlanRequest, and has
-// ": string" as its result when it picks between texts. A piece of a sentence is in fragments.ts, for
-// the entries of this package only.
+// An entry is one whole sentence or label, named after its use. The app never builds a sentence from
+// texts; it may put whole texts side by side with " · ". An entry takes minutes, metres, dates,
+// counts, codes (a NearDay, a distance) or a PlanRequest, and has ": string" as its result when it
+// picks between texts. A piece of a sentence is in fragments.ts, for the entries of this package only.
 // Counts: a whole text per form, with plural. Lists: list. A link or bold word: Rich (src/rich.ts).
 import { distanceMetres } from '@openrun/engine';
 import type { DistanceUnit, PlanKind, PlanRequest, SkipReason, Style } from '@openrun/engine';

@@ -12,14 +12,20 @@ import type { Format } from '../../format.js';
 import type { List } from '../../list.js';
 import type { Plural } from '../../plural.js';
 import type { Rich } from '../../rich.js';
+import type { OwnProblems } from './fragments.js';
 import { builtFromText } from './setupBuiltFrom.js';
 import type { Shared } from './shared.js';
 
 type Choice = { readonly label: string; readonly detail: string };
 type InUnit = Record<DistanceUnit, string>;
 
-// Above the first question of each page, with the line that says why it is asked
-const STEPS: Record<SetupStep, { eyebrow: string; title: string; why?: string }> = {
+type StepHead = { readonly eyebrow: string; readonly title: string };
+
+// Above the first question of each page, with the line that says why it is asked. The preview asks
+// nothing
+const STEPS: Record<Exclude<SetupStep, 'preview'>, StepHead & { readonly why: string }> & {
+  readonly preview: StepHead & { readonly why?: undefined };
+} = {
   kind: {
     eyebrow: 'New plan',
     title: "What's next?",
@@ -307,18 +313,18 @@ export function setupText(f: Format, plural: Plural, list: List, { nearDayTitle 
     problem: {
       // No plan was changed here
       general: 'No plan can be made from these answers.',
-    },
+    } satisfies OwnProblems,
     // Beside a start date
     startProblem: {
       'plan-too-short': ({ params }: Extract<Problem, { code: 'plan-too-short' }>) =>
         `This start is too close to race day. This race needs at least ${params.minWeeks} weeks of training. Pick a later race date.`,
       'race-before-start': 'The race is on or before this start date. Pick a later race date.',
-    },
+    } satisfies OwnProblems,
     // The plan starts after the current one, so only another race can make it fit
     nextPlanProblem: {
       'plan-too-short': 'This race is too soon to fit after your current plan. Pick a later race.',
       'plan-too-long':
         "This race is too far off to start right after your current plan. Pick a closer race, or set it up later once you're on easy running.",
-    },
+    } satisfies OwnProblems,
   };
 }

@@ -1,6 +1,8 @@
 import type { ZoneLimits } from '@openrun/engine';
 import type { PlanText } from './plan.js';
 
+type FiveZones = readonly [string, string, string, string, string];
+
 const SET_BY_YOU = 'Set by you.';
 
 // The page of the heart rate zones
@@ -43,8 +45,8 @@ export function zonesText({ hrZone, hrZones }: PlanText['details']) {
     name: hrZone,
     // For screen readers: the field with the zone's highest heart rate
     limit: (zone: number) => `Zone ${zone} up to`,
-    // Of the five zones, the lowest first
-    ranges: (limits: ZoneLimits): readonly string[] => [
+    // The lowest zone first
+    ranges: (limits: ZoneLimits): FiveZones => [
       `up to ${limits[0]}`,
       `${limits[0] + 1}–${limits[1]}`,
       `${limits[1] + 1}–${limits[2]}`,

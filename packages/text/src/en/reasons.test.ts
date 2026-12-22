@@ -310,6 +310,25 @@ describe('explain', () => {
     expect(() => explain(odd, 'km')).toThrow(InvalidRequestError);
   });
 
+  it('throws a typed error on a dropped session of an unknown strength type', () => {
+    const odd = {
+      code: 'STRENGTH_DROPPED',
+      params: { ...SAMPLES.STRENGTH_DROPPED.params, type: 'legs' },
+    } as unknown as Reason;
+    expect(() => explain(odd, 'km')).toThrow(InvalidRequestError);
+  });
+
+  it('throws a typed error on an unknown strength intensity', () => {
+    const odd = {
+      code: 'STRENGTH_DOWNGRADED',
+      params: {
+        ...SAMPLES.STRENGTH_DOWNGRADED.params,
+        from: { type: 'lower', intensity: 'brutal' },
+      },
+    } as unknown as Reason;
+    expect(() => explain(odd, 'km')).toThrow(InvalidRequestError);
+  });
+
   it.each(['runWalk', 'recovery', 'newer', 'injury', 'regular', 'experienced'] as const)(
     'gives a sentence for the %s style basis',
     (basis) => {

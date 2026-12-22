@@ -1,4 +1,5 @@
-import { textFor } from './text.js';
+import { distanceNames } from './en/names.js';
+import { LANGUAGES, textFor } from './text.js';
 
 describe('text in a region', () => {
   const german = textFor('en', 'DE');
@@ -66,7 +67,39 @@ describe('text in a region', () => {
   });
 
   it('writes the distance in a race name as the region does', () => {
-    expect(german.raceName({ distanceM: 21_082 }, 'km')).toBe('21,1 km race');
+    expect(distanceNames(german.format).raceName({ distanceM: 21_082 }, 'km')).toBe('21,1 km race');
     expect(german.tuneUpName({ distanceM: 7500 }, 'km')).toBe('Tune-up 7,5 km');
   });
+});
+
+// Every marked sentence of a text, by its path, with its marks
+function marksOf(entry: unknown, path = ''): [path: string, marks: string[]][] {
+  if (typeof entry !== 'object' || entry === null) return [];
+  if (Array.isArray(entry)) {
+    const marks = entry.flatMap((part) =>
+      typeof part === 'object' && part !== null && 'mark' in part ? [String(part.mark)] : [],
+    );
+    return marks.length > 0 ? [[path, marks.sort()]] : [];
+  }
+  return Object.entries(entry).flatMap(([key, value]) =>
+    marksOf(value, path === '' ? key : `${path}.${key}`),
+  );
+}
+
+describe('marked sentences', () => {
+  // A screen draws each mark, so a language that leaves one out loses a link or a bold word
+  it.each(Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[])(
+    'hold the same marks in every language: %s',
+    (language) => {
+      expect(Object.fromEntries(marksOf(textFor(language)))).toEqual({
+        'setup.race.name': ['optional'],
+        'setup.race.goalTime': ['optional'],
+        'setup.you.injuryNotes': ['optional'],
+        'setup.fitness.longerRace': ['optional'],
+        'setup.start.noStartFits': ['link'],
+        'welcome.without.watch': ['strong'],
+        'welcome.without.health': ['strong'],
+      });
+    },
+  );
 });

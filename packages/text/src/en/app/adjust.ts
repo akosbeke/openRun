@@ -6,6 +6,7 @@ import { distanceNames } from '../names.js';
 import { NO_WEEK_LEFT } from '../problems.js';
 import { proposalText } from './adjustProposal.js';
 import { suggestionText } from './adjustSuggestion.js';
+import type { OwnProblems } from './fragments.js';
 import type { PlanText } from './plan.js';
 
 type InUnit = Record<DistanceUnit, string>;
@@ -88,7 +89,7 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
     dateProblem: {
       'date-past': 'Pick a date from today on.',
       'date-outside-plan': 'Pick a date inside your plan.',
-    },
+    } satisfies OwnProblems,
     // Why time away or at altitude can't start on a date
     startProblem: {
       past: 'Pick a start date from today on.',
