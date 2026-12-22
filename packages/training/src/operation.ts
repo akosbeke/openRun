@@ -39,6 +39,7 @@ import type {
   SessionLog,
   ShortenTarget,
   StyleChange,
+  TreadmillEntry,
   Trip,
   TuneUp,
 } from '@openrun/engine';
@@ -88,6 +89,13 @@ export type OperationBody =
   | { op: 'recordRuns'; args: { records: readonly RunRecord[] } }
   // Also unlinks them in the current plan and the follower
   | { op: 'deleteRuns'; args: { ids: readonly string[] } }
+  // Links a stored run to a session of the current plan. moveEntryId: the undo entry when the session
+  // moves to the day of the run; treadmill: the speeds typed for an indoor run with paced reps
+  | {
+      op: 'linkRun';
+      args: { runId: string; sessionId: string; moveEntryId: string; treadmill?: TreadmillEntry };
+    }
+  | { op: 'unlinkRun'; args: { runId: string } }
   | { op: 'recordActivities'; args: { records: readonly ActivityRecord[] } }
   | { op: 'deleteActivities'; args: { ids: readonly string[] } }
   | { op: 'importRuns'; args: ImportInput };

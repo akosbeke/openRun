@@ -142,7 +142,11 @@ function logOf(plan: Plan, sessionId: string): SessionLog {
 }
 
 // The snapshot keeps the shape, so the run's row still shows it after the plan changes
-const snapshot = (plan: Plan, session: RunSession, log: SessionLog | undefined): RunPlanned => ({
+export const snapshot = (
+  plan: Plan,
+  session: RunSession,
+  log: SessionLog | undefined,
+): RunPlanned => ({
   ...plannedSnapshot(session, log),
   shape: shapeBars(session, plan.profile),
 });
@@ -419,7 +423,7 @@ export function importRuns(
         try {
           plan = logSession(
             plan,
-            { ...log, runId: run.workoutId },
+            { ...log, runId: run.workoutId, runAttached: true },
             log.date > today ? log.date : today,
           );
         } catch (e) {

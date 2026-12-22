@@ -143,6 +143,16 @@ describe('parseOperation', () => {
     expect(() => parsed({ ...op, args: { ...op.args, target } })).toThrow(/args\.target/);
   });
 
+  it('reads the marker of a run attached to a hand-made log', () => {
+    const op = fixture('logSession') as Extract<Operation, { op: 'logSession' }>;
+    const withMarker = (runAttached: unknown) => ({
+      ...op,
+      args: { entry: { ...op.args.entry, runAttached } },
+    });
+    expect(parsed(withMarker(true))).toEqual(withMarker(true));
+    expect(() => parsed(withMarker(false))).toThrow(/args\.entry\.runAttached/);
+  });
+
   it('refuses a log with an effort out of range, storing nothing', () => {
     const op = fixture('logSession') as Extract<Operation, { op: 'logSession' }>;
     const { doc } = parseFixtures.find((f) => f.op.op === 'logSession') as {

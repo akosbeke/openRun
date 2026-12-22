@@ -869,7 +869,7 @@ describe('importPass', () => {
     t.finds({ session: easy, workoutId: 'w1', effort: 7 });
     const result = await t.pass();
     // Linked to its run, with no effort filled in
-    expect(logFor(result.plan, easy.id)).toEqual({ ...hand, runId: 'w1' });
+    expect(logFor(result.plan, easy.id)).toEqual({ ...hand, runId: 'w1', runAttached: true });
     expect(result.handledWorkoutIds).toEqual(['w1']);
     expect(result.state.fromWatch).toEqual([]);
     expect(result.notices).toEqual([]);
@@ -1342,7 +1342,11 @@ describe('importPass run records', () => {
     const t = setup(handLogged(plan, fastLog(first)));
     t.finds({ session: first, workoutId: 'w1' });
     const result = await t.pass();
-    expect(logFor(result.plan, first.id)).toEqual({ ...fastLog(first), runId: 'w1' });
+    expect(logFor(result.plan, first.id)).toEqual({
+      ...fastLog(first),
+      runId: 'w1',
+      runAttached: true,
+    });
     expect(result.handledWorkoutIds).toEqual(['w1']);
   });
 
