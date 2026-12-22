@@ -148,11 +148,6 @@ const needsPlan = (route: Route): boolean =>
 
 const notice = (code: AppNotice['code'], text: string): AppNotice => ({ code, text });
 
-// The same change refused for the same reason reads the same
-const eachOnce = (refused: readonly RefusedChange[]): readonly RefusedChange[] => [
-  ...new Map(refused.map((r) => [JSON.stringify([r.change, r.reason]), r])).values(),
-];
-
 // A read-only view never calls what changes a plan
 const refuse = () => {
   throw new Error('A read-only plan cannot be changed');
@@ -579,7 +574,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       const taken = sync.refusals();
       if (taken.length === 0) return;
       sync.dismissRefusals();
-      setRefused((shown) => eachOnce([...shown, ...taken]));
+      setRefused((shown) => [...shown, ...taken]);
     };
     take();
     return sync.subscribe(take);
@@ -867,10 +862,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     ...(saves && archiveFailed && !resultNotice
       ? [notice('archiveFailed', words.archiveFailed)]
       : []),
-    // The list only grows, so a notice keeps its place
-    ...refused.map(({ change, reason }, i) =>
-      notice(`refused-${i}`, words.refused(change, reason, context)),
-    ),
+    // Each text once. The list only grows, so a notice keeps its place
+    ...[
+      ...new Set(refused.map(({ change, reason }) => words.refused(change, reason, context))),
+    ].map((shown, i) => notice(`refused-${i}`, shown)),
   ];
 
   const warnings = <AppNotices notices={notices} />;

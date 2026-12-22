@@ -15,7 +15,7 @@ const RUN_STATUSES: Record<WatchRunStatus, string> = {
   off: 'Apple Watch sync is off.',
   onWatch: 'On your Apple Watch',
   weekBefore: 'Goes to your Watch in the week before',
-  notSent: 'Open openRun to send it to your Watch',
+  notSent: 'Open openRun to send it to your Watch.',
 };
 
 const REFUSALS: Record<WatchRefusal, string> = {

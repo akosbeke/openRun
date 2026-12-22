@@ -165,7 +165,7 @@ export function planText(f: Format, plural: Plural, shared: Shared, problemText:
       raceTime: (timeS: number) => `Race ${f.raceTime(timeS)}`,
       noneRead: "Past plans couldn't be read.",
       someNotRead: "Some past plans couldn't be read.",
-      missing: 'This plan is not in Past plans.',
+      missing: "This plan isn't in Past plans.",
       notRead: "This plan couldn't be read.",
     },
 

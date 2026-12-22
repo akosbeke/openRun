@@ -7,7 +7,7 @@ it('says how a run stands with the Watch', () => {
     off: 'Apple Watch sync is off.',
     onWatch: 'On your Apple Watch',
     weekBefore: 'Goes to your Watch in the week before',
-    notSent: 'Open openRun to send it to your Watch',
+    notSent: 'Open openRun to send it to your Watch.',
     notAuthorized: 'Allow openRun in the Watch app: Apps › Workout › Connected Apps.',
     unsupported: "Couldn't reach an Apple Watch. Check that one is paired.",
     invalidWorkout:

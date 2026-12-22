@@ -43,6 +43,16 @@ describe('the lint rule for literal text', () => {
     ['eyebrow', '<Frame eyebrow="New plan" />'],
     ['why', '<Frame why="It helps" />'],
     ['hint', '<Field hint="Optional" />'],
+    ['heading', '<Group heading="Warm-up" />'],
+    ['end', "<Row end={a ? 'Done' : n} />"],
+    ['action', '<Header action="Edit" />'],
+    ['none', '<List none="No runs yet" />'],
+    ['label in an object', "<Tabs options={[{ id: n, label: 'Save' }]} />"],
+    ['title in an object', "<Page head={{ title: 'Save' }} />"],
+    ['sub in an object', "<Page head={{ sub: a ? 'Not set' : n }} />"],
+    ['text in an object', '<Page notice={{ text: `Week ${n}` }} />'],
+    ['detail in an object', "<Page {...{ detail: 'Calm weeks' }} />"],
+    ['none in an object', "<>{[{ none: 'No runs yet' }].map(a)}</>"],
   ])('reports %s', async (_, jsx) => {
     expect(await found(jsx)).toEqual([MESSAGE]);
   });
@@ -59,6 +69,12 @@ describe('the lint rule for literal text', () => {
     ['digits in an element', '<p>42 {7}</p>'],
     ['a value from the text package', '<p title={a.title}>{a.name}</p>'],
     ['a code in a call', "<p title={a.date(n, 'long')}>{a.weekday(n, 'short')}</p>"],
+    ['the code of an option', "<Tabs options={[{ value: 'km', label: a.km }]} />"],
+    ['a code in a call in an object', "<Page head={{ sub: a.date(n, 'long') }} />"],
+    [
+      'codes of what an end or action shows',
+      '<Row end={<Icon name="share" />} action={a(\'x\')} />',
+    ],
     ['a code that is compared', "<p>{a === 'today' && n}</p>"],
   ])('leaves %s alone', async (_, jsx) => {
     expect(await found(jsx)).toEqual([]);

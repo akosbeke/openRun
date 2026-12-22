@@ -774,7 +774,7 @@ const ROWS: Row[] = [
   [
     'raceTime',
     'an unrealistic time',
-    "This distance and time don't look like a real running result. Check them both.",
+    "openRun can't work out paces from this distance and time. Check them both.",
     recalibrated({ timeS: 600 }),
   ],
   [
@@ -798,7 +798,7 @@ const ROWS: Row[] = [
   [
     'raceTime',
     'the goal race',
-    "This is the result of your goal race. Add it on the race's own page, where it starts your recovery.",
+    "This is the result of your goal race. Add it on the race's own page.",
     recalibrated({ date: '2027-01-24' }, benchmark, '2027-01-24'),
   ],
   [
@@ -816,7 +816,7 @@ const ROWS: Row[] = [
   [
     'raceResult',
     'an unrealistic time',
-    "This distance and time don't look like a real running result. Check them both.",
+    "openRun can't work out paces from this distance and time. Check them both.",
     result({ timeS: 600 }, '2027-01-25'),
   ],
   [
@@ -1263,7 +1263,7 @@ const ANSWERS: Answer[] = [
   [
     'preview',
     'an unrealistic result',
-    "This distance and time don't look like a real running result. Check them both.",
+    "openRun can't work out paces from this distance and time. Check them both.",
     ran({ timeS: 600 }),
   ],
   [

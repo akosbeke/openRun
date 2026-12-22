@@ -102,11 +102,11 @@ export function problemText(f: Format, plural: Plural) {
       case 'result-time':
         return `Enter a result time of up to ${problem.params.maxS / 3600} hours.`;
       case 'result-unrealistic':
-        return "This distance and time don't look like a real running result. Check them both.";
+        return "openRun can't work out paces from this distance and time. Check them both.";
       case 'result-after-race':
         return "The result can't be from after your race day.";
       case 'result-is-goal-race':
-        return "This is the result of your goal race. Add it on the race's own page, where it starts your recovery.";
+        return "This is the result of your goal race. Add it on the race's own page.";
       case 'no-paces':
         return 'A run/walk plan has no paces to update.';
       case 'no-week-left':

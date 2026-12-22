@@ -1476,7 +1476,7 @@ describe('App', () => {
     window.location.hash = '#/past/nope';
     const { unmount } = render(<App />);
     const missing = screen
-      .getByRole('heading', { level: 1, name: 'This plan is not in Past plans.' })
+      .getByRole('heading', { level: 1, name: "This plan isn't in Past plans." })
       .closest('section');
     expect(missing?.className).toBe('panel notice');
     const link = within(missing ?? document.body).getByRole('link', { name: 'Plan' });
@@ -1705,7 +1705,7 @@ describe('App', () => {
     window.location.hash = '#/workout/nope?date=2027-02-30';
     render(<App />);
     expect(
-      screen.getByRole('heading', { level: 1, name: 'This session is not in the current plan.' }),
+      screen.getByRole('heading', { level: 1, name: "This session isn't in the current plan." }),
     ).toBeTruthy();
     const page = within(screen.getByRole('main'));
     expect(page.getByRole('link', { name: 'Today' }).getAttribute('href')).toBe(
@@ -3067,7 +3067,7 @@ describe('App run screen', () => {
   it('links a run from a session planned later, and the page follows the session to its new day', async () => {
     await openAhead(outdoorOn('2026-12-11'));
     expect(window.location.hash).toBe('#/workout/2026-12-11-run-1?date=2026-12-12');
-    expect(screen.queryByText('This session is not in the current plan.')).toBeNull();
+    expect(screen.queryByText("This session isn't in the current plan.")).toBeNull();
     expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Link a run' })).toBeNull();
     expect(logFor(storedChain().plan, '2026-12-11-run-1')).toMatchObject({ runId: 'w1' });
@@ -4526,6 +4526,75 @@ describe('App sync', () => {
     await waitFor(() => expect(calls.filter((c) => c.method === 'GET')).toHaveLength(2));
     expect(screen.getAllByText(text)).toHaveLength(1);
     expect(localStorage.getItem(UNIT_KEY)).toBe('km');
+  });
+
+  describe('several refused changes', () => {
+    // Easy runs moved to another day, waiting to be sent
+    const waitingMoves = (moves: readonly { from: string; to: string }[]) => {
+      const queue = moves.map(({ from, to }, i) => ({
+        id: `q${i}`,
+        base: 3,
+        operation: makeOperation(
+          {
+            op: 'moveSession',
+            args: { sessionId: `${from}-run-1`, toDate: to },
+            entry: {
+              id: `e${i}`,
+              note: { kind: 'move', session: 'easy', fromDate: from, toDate: to },
+            },
+          },
+          { today: '2026-12-11', at: '2026-12-11T09:00:00.000Z' },
+          [],
+        ),
+        expect: 'seen',
+      }));
+      const state: SyncState = {
+        connection: { address: ADDRESS, account: 'runner', generation: 'gen-1' },
+        confirmed: { version: 3, doc: confirmedDoc() },
+        queue,
+      };
+      localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+      answer = (call) =>
+        call.method === 'GET'
+          ? { status: 200, body: { operations: [], more: false } }
+          : {
+              status: 422,
+              body: {
+                status: 'refused',
+                error: {
+                  name: 'InvalidRequestError',
+                  message: 'x',
+                  problem: { code: 'too-windy' },
+                },
+              },
+            };
+    };
+    const refusedTexts = () =>
+      screen.queryAllByText(/couldn't be made on your server's plan/).map((n) => n.textContent);
+    const refusedMove = (day: string) =>
+      `“Move Easy run to ${day}” couldn't be made on your server's plan. Something went wrong, so it was undone on this phone.`;
+
+    it('show one notice when they read the same', async () => {
+      // Wednesday in two different weeks
+      waitingMoves([
+        { from: '2026-12-15', to: '2026-12-16' },
+        { from: '2026-12-22', to: '2026-12-23' },
+      ]);
+      openSettings();
+      await waitFor(() => expect(sent()).toHaveLength(2));
+      await waitFor(() => expect(storedSync().queue).toEqual([]));
+      expect(refusedTexts()).toEqual([refusedMove('Wednesday')]);
+    });
+
+    it('show a notice each when they read differently', async () => {
+      waitingMoves([
+        { from: '2026-12-15', to: '2026-12-16' },
+        { from: '2026-12-22', to: '2026-12-25' },
+      ]);
+      openSettings();
+      await waitFor(() => expect(refusedTexts()).toHaveLength(2));
+      expect(refusedTexts()).toEqual([refusedMove('Wednesday'), refusedMove('Friday')]);
+    });
   });
 
   describe('a change waiting for a re-check', () => {

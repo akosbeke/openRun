@@ -281,8 +281,8 @@ export function sessionText(f: Format, plural: Plural) {
       result: (timeS: number) => `Your result: ${f.raceTime(timeS)}`,
       editResult: 'Edit result',
       removeActivityNote: 'Runs moved for it stay where they are',
-      notInPastPlan: 'This session is not in this plan.',
-      notInPlan: 'This session is not in the current plan.',
+      notInPastPlan: "This session isn't in this plan.",
+      notInPlan: "This session isn't in the current plan.",
     },
     // What the log of a run says, on one line
     log: ({ status, skipReason, where, effort }: SessionLog): string =>

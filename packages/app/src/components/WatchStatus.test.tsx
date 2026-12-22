@@ -53,7 +53,7 @@ describe('WatchStatus', () => {
 
   it('asks to open openRun for a run in the window that was not sent', () => {
     show(synced({ at: AT, sessionIds: [] }));
-    expect(screen.getByText('Open openRun to send it to your Watch')).toBeTruthy();
+    expect(screen.getByText('Open openRun to send it to your Watch.')).toBeTruthy();
   });
 
   it('offers to turn sync on when it is off', () => {

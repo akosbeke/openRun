@@ -3,6 +3,7 @@ import tseslint from 'typescript-eslint';
 
 // The attributes and props that show their text
 const TEXT_PROPS = [
+  'action',
   'alt',
   'aria-description',
   'aria-label',
@@ -12,13 +13,16 @@ const TEXT_PROPS = [
   'cancelFailed',
   'decreaseLabel',
   'detail',
+  'end',
   'error',
   'exportNote',
   'eyebrow',
+  'heading',
   'hint',
   'increaseLabel',
   'kicker',
   'label',
+  'none',
   'note',
   'placeholder',
   'sub',
@@ -28,6 +32,9 @@ const TEXT_PROPS = [
   'value',
   'why',
 ];
+
+// The properties that show their text, in an object inside JSX. Not value: an option's is a code
+const TEXT_KEYS = ['detail', 'label', 'none', 'sub', 'text', 'title'];
 
 // Text written out right there, picked by a condition or joined with +, up to three deep. Not below
 // a call or a comparison, where a string is a code
@@ -46,6 +53,9 @@ const LITERAL_TEXT = [
   ...literalsIn(':matches(JSXElement, JSXFragment) > JSXExpressionContainer'),
   `${TEXT_PROP} > Literal[value=/\\p{L}/u]`,
   ...literalsIn(`${TEXT_PROP} > JSXExpressionContainer`),
+  ...literalsIn(
+    `:matches(JSXElement, JSXFragment) Property[key.name=/^(${TEXT_KEYS.join('|')})$/]`,
+  ),
 ];
 
 export default tseslint.config(

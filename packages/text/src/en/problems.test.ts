@@ -114,14 +114,11 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   ],
   'result-time': [[{ maxS: 172_800 }, 'Enter a result time of up to 48 hours.']],
   'result-unrealistic': [
-    [NONE, "This distance and time don't look like a real running result. Check them both."],
+    [NONE, "openRun can't work out paces from this distance and time. Check them both."],
   ],
   'result-after-race': [[NONE, "The result can't be from after your race day."]],
   'result-is-goal-race': [
-    [
-      NONE,
-      "This is the result of your goal race. Add it on the race's own page, where it starts your recovery.",
-    ],
+    [NONE, "This is the result of your goal race. Add it on the race's own page."],
   ],
   'no-paces': [[NONE, 'A run/walk plan has no paces to update.']],
   'no-week-left': [
