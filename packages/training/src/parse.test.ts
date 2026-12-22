@@ -1,4 +1,4 @@
-import { EngineError } from '@openrun/engine';
+import { ENGINE_VERSION, EngineError } from '@openrun/engine';
 import type { IsoDate } from '@openrun/engine';
 import { MissingUnitError, applyOperation } from './apply.js';
 import { LinedStartError, NoGoalRaceError } from './chain.js';
@@ -58,6 +58,57 @@ describe('parseOperation', () => {
     const kinds = parseFixtures.map((f) => f.op.op);
     expect(new Set(kinds).size).toBe(kinds.length);
     expect([...kinds].sort()).toEqual([...OPERATION_KINDS].sort());
+  });
+
+  // A new kind needs a higher version: an older server then asks to be updated, where it would
+  // call the kind invalid. Change both here together
+  it('raises the engine version with every new kind', () => {
+    expect({ version: ENGINE_VERSION, kinds: [...OPERATION_KINDS].sort() }).toEqual({
+      version: '0.2.0',
+      kinds: [
+        'addActivity',
+        'addTuneUp',
+        'advance',
+        'atAltitude',
+        'changeDays',
+        'changeStyle',
+        'changeUnit',
+        'clearHotDay',
+        'deleteActivities',
+        'deleteRuns',
+        'dismissGoal',
+        'dismissSuggestion',
+        'easeBackIn',
+        'easeForActivity',
+        'easeOff',
+        'goAway',
+        'hotDay',
+        'importRuns',
+        'lineUp',
+        'linkRun',
+        'logSession',
+        'moveSession',
+        'recalibrate',
+        'recordActivities',
+        'recordRuns',
+        'removeActivity',
+        'removeLined',
+        'setGoalTime',
+        'setHr',
+        'setRaceResult',
+        'setUnit',
+        'shortenForActivity',
+        'shortenSession',
+        'startPlan',
+        'undo',
+        'unlinkRun',
+      ],
+    });
+  });
+
+  it('takes an operation made by an older engine', () => {
+    const op = { ...fixture('advance'), engineVersion: '0.1.0' };
+    expect(parsed(op)).toEqual(op);
   });
 
   it('applies every fixture to its document', () => {
