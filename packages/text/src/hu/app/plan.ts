@@ -19,7 +19,7 @@ const PHASE_LETTERS: Record<PhaseName, string> = {
 };
 
 const ADJUSTMENTS: Record<NonNullable<Week['adjustment']>, string> = {
-  shortened: 'Rövidített hét',
+  shortened: 'Rövidítve',
   away: 'Távollét',
   easing: 'Kímélő hét',
   tuneUp: 'Felkészülési verseny',
@@ -28,7 +28,7 @@ const ADJUSTMENTS: Record<NonNullable<Week['adjustment']>, string> = {
 
 // How a past plan ended
 const OUTCOMES: Record<'completed' | 'abandoned', string> = {
-  completed: 'Teljesítve',
+  completed: 'Befejezve',
   abandoned: 'Félbehagyva',
 };
 
@@ -77,7 +77,8 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       status: 'Most nincs terved',
       kicker: 'Még nincs terved',
       title: 'Mi jön most?',
-      onToday: 'Verseny, alapozás vagy újrakezdés. Az openRun a napjaidhoz igazítja a heteket.',
+      onToday:
+        'Verseny, alapozás vagy újrakezdés. Az openRun a te időbeosztásodhoz igazítja a heteket.',
       onPlan: 'Itt látod majd a heteidet, az edzéseidet és a tempóidat, ha elindítasz egy tervet.',
       start: 'Terv indítása',
     },
@@ -127,7 +128,7 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       notBuilt: withProblem('A következő tervedet nem sikerült elkészíteni.'),
       notExtended: withProblem('A tervedet nem sikerült meghosszabbítani.'),
       notRestored: withProblem('A már beállított következő tervedet nem sikerült visszaállítani.'),
-      missing: 'Ezt a tervet még nem követi másik.',
+      missing: 'Még nincs következő terved.',
     },
 
     past: {

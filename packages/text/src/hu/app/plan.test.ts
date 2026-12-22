@@ -46,7 +46,8 @@ it('invites to a plan where there is none', () => {
     status: 'Most nincs terved',
     kicker: 'Még nincs terved',
     title: 'Mi jön most?',
-    onToday: 'Verseny, alapozás vagy újrakezdés. Az openRun a napjaidhoz igazítja a heteket.',
+    onToday:
+      'Verseny, alapozás vagy újrakezdés. Az openRun a te időbeosztásodhoz igazítja a heteket.',
     onPlan: 'Itt látod majd a heteidet, az edzéseidet és a tempóidat, ha elindítasz egy tervet.',
     start: 'Terv indítása',
   });
@@ -128,7 +129,7 @@ describe('weeks', () => {
   it('names what is special about a week', () => {
     expect(plan.week.cutback).toBe('Könnyített hét');
     expect(plan.week.adjustment).toEqual({
-      shortened: 'Rövidített hét',
+      shortened: 'Rövidítve',
       away: 'Távollét',
       easing: 'Kímélő hét',
       tuneUp: 'Felkészülési verseny',
@@ -151,7 +152,7 @@ describe('the plan that follows', () => {
       'Következő terv beállítása',
       'Módosítás',
       'Könnyű futások, amíg nem választasz új célt',
-      'Ezt a tervet még nem követi másik.',
+      'Még nincs következő terved.',
     ]);
   });
 
@@ -191,7 +192,7 @@ it('sums up a past plan', () => {
   const { distanceDone, raceTime, ...labels } = plan.past;
   expect(labels).toEqual({
     heading: 'Korábbi tervek',
-    outcome: { completed: 'Teljesítve', abandoned: 'Félbehagyva' },
+    outcome: { completed: 'Befejezve', abandoned: 'Félbehagyva' },
     noneRead: 'A korábbi terveket nem sikerült beolvasni.',
     someNotRead: 'Néhány korábbi tervet nem sikerült beolvasni.',
     missing: 'Ez a terv nincs a korábbi tervek között.',

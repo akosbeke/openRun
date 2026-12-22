@@ -64,11 +64,11 @@ const PLANS_BY_KIND: Record<Exclude<PlanKind, 'race'>, string> = {
 
 // The fields of a race result
 const RESULT_FIELDS: Record<ResultForm, { distance: string; time: string; date: string }> = {
-  result: { distance: 'Eredmény távja', time: 'Idő', date: 'Dátum' },
+  result: { distance: 'Az eredmény távja', time: 'Idő', date: 'Dátum' },
   longer: {
-    distance: 'Hosszabb verseny távja',
-    time: 'Hosszabb verseny ideje',
-    date: 'Hosszabb verseny dátuma',
+    distance: 'A hosszabb verseny távja',
+    time: 'A hosszabb verseny ideje',
+    date: 'A hosszabb verseny dátuma',
   },
 };
 

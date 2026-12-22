@@ -5,6 +5,7 @@ import type { Format } from '../../format.js';
 import type { List } from '../../list.js';
 import type { Rich } from '../../rich.js';
 import type { Text } from '../../text.js';
+import { article } from '../grammar.js';
 import { builtFromText } from './setupBuiltFrom.js';
 
 type Choice = { readonly label: string; readonly detail: string };
@@ -34,7 +35,7 @@ const STEPS: Text['setup']['step'] = {
   you: {
     eyebrow: 'Rólad',
     title: 'Hogyan futsz mostanában?',
-    why: 'A szintedtől függ, milyen gyorsan épül a terv.',
+    why: 'A szintedtől függ, milyen gyorsan nő a terhelés.',
   },
   week: {
     eyebrow: 'A heted',
@@ -44,7 +45,7 @@ const STEPS: Text['setup']['step'] = {
   fitness: {
     eyebrow: 'Mostani edzettség',
     title: 'Van friss eredményed?',
-    why: 'Ebből számoljuk a tempóidat. Lehet verseny vagy magadban, keményen lefutott táv az elmúlt pár hónapból.',
+    why: 'Ebből számoljuk a tempóidat. Versenyeredmény is jó, vagy egy táv, amelyet az elmúlt pár hónapban egyedül, keményen futottál le.',
   },
   runWalk: {
     eyebrow: 'Mostani edzettség',
@@ -59,11 +60,11 @@ const STEPS: Text['setup']['step'] = {
   strength: {
     eyebrow: 'Erősítés',
     title: 'Erősítesz is a futás mellett?',
-    why: 'Az erősítőnapokra egy egyszerű listát kapsz. A lábnap oda kerül, ahol a futásaid mellett belefér.',
+    why: 'Az erősítőnapokra egy egyszerű listát kapsz. A lábnap oda kerül, ahová a futásaid mellett befér.',
   },
   style: {
     eyebrow: 'Edzésstílus',
-    title: 'Mennyire legyen kemény?',
+    title: 'Milyenek legyenek az edzéseid?',
     why: 'A szinted és a korábbi sérüléseid alapján ajánlunk egy stílust. Ha nem illik hozzád, válassz másikat.',
   },
   preview: { eyebrow: 'A következő terved', title: 'A terved' },
@@ -103,7 +104,7 @@ const LEVELS: Record<Level, { label: string; detail: InUnit }> = {
   },
   2: {
     label: 'Visszatérő',
-    detail: inBoth('Korábban már futottál, és most építed fel magad újra.'),
+    detail: inBoth('Korábban már futottál, és most térsz vissza.'),
   },
   3: {
     label: 'Rendszeres futó',
@@ -144,7 +145,7 @@ const FOCUSES: Record<StrengthPrefs['focus'], Choice> = {
 };
 
 const EQUIPMENT: Record<StrengthPrefs['equipment'], Choice> = {
-  gym: { label: 'Konditerem', detail: 'Súlyzórudak, gépek és csigák.' },
+  gym: { label: 'Konditerem', detail: 'Súlyzórudak, erőgépek és csigás gépek.' },
   dumbbells: {
     label: 'Kézisúlyzó otthon',
     detail: 'Kézisúlyzó vagy kettlebell, és egy pad vagy szék.',
@@ -201,7 +202,7 @@ export function setupText(f: Format, list: List, { nearDayTitle }: Shared): Text
       startTitle: 'A következő terved kezdete',
       startWhy: 'Akkor kezdődik, amikor a mostani terved véget ér.',
     },
-    progress: (step, steps) => `${step}. lépés, összesen ${steps}`,
+    progress: (step, steps) => `${steps} lépésből ${article(step)} ${step}.`,
     recommended: 'Ajánlott',
 
     kind: KINDS,
@@ -231,8 +232,8 @@ export function setupText(f: Format, list: List, { nearDayTitle }: Shared): Text
     you: {
       level: 'Szint',
       levelOption: LEVELS,
-      injuryQuestion: 'Volt futás miatti sérülésed az elmúlt egy évben?',
-      injuryWhy: 'Ha igen, a terv óvatosabban épül, és több könnyű nap marad benne.',
+      injuryQuestion: 'Volt futósérülésed az elmúlt egy évben?',
+      injuryWhy: 'Ha igen, óvatosabban növeljük a terhelést, és több könnyű nap marad.',
       injuries: 'Sérülés az elmúlt egy évben',
       no: 'Nem',
       yes: 'Igen',
@@ -243,7 +244,8 @@ export function setupText(f: Format, list: List, { nearDayTitle }: Shared): Text
       noResult: 'Nincs eredmény',
       noRecentTime: {
         label: 'Nincs friss eredmény',
-        detail: 'A szinted alapján becsülünk, és a terv elején egy felmérő futással ellenőrizzük.',
+        detail:
+          'A szinted alapján megbecsüljük az edzettségedet, és a becslést a terv elején egy felmérő futással ellenőrizzük.',
       },
       longerRace: optional('Hosszabb verseny'),
       addLongerRace: 'Hosszabb verseny hozzáadása (nem kötelező)',
@@ -297,7 +299,7 @@ export function setupText(f: Format, list: List, { nearDayTitle }: Shared): Text
       planLength: weeks,
       openEnded: 'határozatlan ideig',
       warnings: 'Figyelmeztetések',
-      builtFrom: 'Ezekből készült',
+      builtFrom: 'A válaszaid',
       change: CHANGE,
     },
 
@@ -315,7 +317,7 @@ export function setupText(f: Format, list: List, { nearDayTitle }: Shared): Text
       'plan-too-short':
         'Ez a verseny túl hamar lesz ahhoz, hogy a mostani terved után még felkészülj rá. Válassz későbbi versenyt.',
       'plan-too-long':
-        'Ez a verseny túl messze van ahhoz, hogy a felkészülés rögtön a mostani terved után kezdődjön. Válassz közelebbi versenyt, vagy állítsd be ezt később, a mostani tervedet követő könnyű futások idején.',
+        'Ez a verseny túl messze van ahhoz, hogy a felkészülés rögtön a mostani terved után kezdődjön. Válassz közelebbi versenyt, vagy állítsd be ezt később, amikor a mostani terved után már csak könnyű futásaid vannak.',
     },
   };
 }
