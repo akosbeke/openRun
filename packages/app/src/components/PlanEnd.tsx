@@ -69,7 +69,7 @@ function NextPlan({
   plan: Plan;
   date: IsoDate;
   chain: Chain;
-  onLineUp: () => void;
+  onLineUp: (() => void) | undefined;
   onRemoveLined: () => void;
 }) {
   const unit = useUnit();
@@ -97,15 +97,17 @@ function NextPlan({
       )}
       {lined ? (
         <div className="plan-buttons">
-          <Button kind="quiet" onClick={onLineUp}>
-            Change
-          </Button>
+          {onLineUp && (
+            <Button kind="quiet" onClick={onLineUp}>
+              Change
+            </Button>
+          )}
           <Button kind="quiet" onClick={onRemoveLined}>
             Remove
           </Button>
         </div>
       ) : (
-        <Row title="Set up next plan" onClick={onLineUp} />
+        onLineUp && <Row title="Set up next plan" onClick={onLineUp} />
       )}
     </Group>
   );
@@ -187,8 +189,8 @@ export const YourPlans = ({
   date: IsoDate;
   chain: Chain;
   archive: ArchiveList;
-  onNewPlan: () => void;
-  onLineUp: () => void;
+  onNewPlan: (() => void) | undefined;
+  onLineUp: (() => void) | undefined;
   onRemoveLined: () => void;
 }) => (
   <Panel title="Your plans" label="Your plans">
@@ -200,8 +202,12 @@ export const YourPlans = ({
       onRemoveLined={onRemoveLined}
     />
     <PastPlans archive={archive} date={date} />
-    <Row title="New plan" onClick={onNewPlan} />
-    <Row title="Plans" href={toHash({ name: 'plans' }, date)} />
+    {onNewPlan && (
+      <>
+        <Row title="New plan" onClick={onNewPlan} />
+        <Row title="Plans" href={toHash({ name: 'plans' }, date)} />
+      </>
+    )}
   </Panel>
 );
 

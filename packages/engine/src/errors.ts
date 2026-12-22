@@ -2,10 +2,23 @@ import type { Problem } from './problem.js';
 import type { IsoDate } from './types.js';
 
 export class EngineError extends Error {
+  operation?: string; // the operation that hit it, for the log
   constructor(
     message: string,
     // What the runner can get wrong; none for a fault only a bug or bad data can cause
     readonly problem?: Problem,
+  ) {
+    super(message);
+  }
+}
+
+// A state the engine's own rules exclude. fault: what a log can name without the values
+export class EngineFaultError extends EngineError {
+  override readonly name = 'EngineFaultError';
+  constructor(
+    readonly fault:
+      'missed-run' | 'no-week-group' | 'return-band' | 'unchecked-record' | 'uncovered-record',
+    message: string,
   ) {
     super(message);
   }

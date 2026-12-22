@@ -74,6 +74,14 @@ const lastDay = (plan: Plan): string => {
 };
 
 describe('lineUp', () => {
+  it('says what is wrong with a start that has come', () => {
+    const lineUpToday = () =>
+      lineUp(chainOf(fixturePlans.baseOpenEnded), linedRequest(), linedRequest().startDate, 'km');
+    expect(lineUpToday).toThrow(
+      expect.objectContaining({ problem: { code: 'lined-start' } }) as Error,
+    );
+  });
+
   it('rejects a plan starting today or earlier behind an open-ended base', () => {
     const state = chainOf(fixturePlans.baseOpenEnded);
     const today = '2027-01-04';
@@ -313,27 +321,47 @@ describe('advance', () => {
     expect(retried).not.toHaveProperty('extendError');
   });
 
-  it('a base that fails again for the same reason keeps the state as it is, and logs nothing', () => {
+  it('a base that fails again for the same reason keeps the state as it is, and is logged once', () => {
     const base = fixturePlans.baseOpenEnded;
     const failing = (problem?: Problem) =>
       vi.mocked(extendIfDue).mockImplementationOnce(() => {
         throw new EngineError('no', problem);
       });
     const today = startOf(base, weekCount(base) - 1);
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     for (const problem of [
       undefined,
       { code: 'plan-too-short', params: { minWeeks: 4, availableWeeks: 1 } } as const,
     ]) {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       failing(problem);
       const failed = advance(chainOf(base), today, AT, 'km').state;
       const stored = structuredClone(failed.extendError);
-      logged.mockClear();
       failing(problem && structuredClone(problem));
       const again = { ...failed, ...(stored && { extendError: stored }) };
       expect(advance(again, today, AT, 'km').state).toBe(again);
-      expect(logged).not.toHaveBeenCalled();
+      expect(logged).toHaveBeenCalledTimes(problem === undefined ? 1 : 0);
+      logged.mockRestore();
     }
+  });
+
+  it('logs a stored fault again at the next launch, and each other fault once', async () => {
+    const base = fixturePlans.baseOpenEnded;
+    const today = startOf(base, weekCount(base) - 1);
+    const stored = { ...chainOf(base), extendError: { code: 'general' } as const };
+    vi.resetModules();
+    const launched = await import('./chain.js');
+    const engine = await import('@openrun/engine');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const fault of ['no-week-group', 'no-week-group', 'return-band'] as const) {
+      vi.mocked(engine.extendIfDue).mockImplementationOnce(() => {
+        throw new engine.EngineFaultError(fault, 'secret');
+      });
+      expect(launched.advance(stored, today, AT, 'km').state).toBe(stored);
+    }
+    expect(logged.mock.calls).toEqual([
+      ['The base was not extended: fault no-week-group'],
+      ['The base was not extended: fault return-band'],
+    ]);
     logged.mockRestore();
   });
 

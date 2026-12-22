@@ -109,7 +109,7 @@ describe('EaseSheet', () => {
       "This change can't be applied. Your plan is unchanged.",
     );
     expect(logged).toHaveBeenCalledExactlyOnceWith(
-      'An engine error without a problem: rule growth broken in week 5',
+      'An engine error without a problem: rule growth broken in week 5 (easeOff)',
     );
     expect(propose).not.toHaveBeenCalled();
     logged.mockRestore();

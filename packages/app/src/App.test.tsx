@@ -4517,7 +4517,7 @@ describe('App sync', () => {
     await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
     pickMiles();
     const text =
-      "“Distance unit” couldn't be made on your server's plan: This change can't be applied. Your plan is unchanged.";
+      "“Distance unit” couldn't be made on your server's plan: Something went wrong, so it was undone on this phone.";
     await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
     // Shown once: another sync and a re-render keep one notice
     act(() => {

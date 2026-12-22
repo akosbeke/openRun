@@ -44,6 +44,7 @@ export const OldData: FC = () => {
         <DeleteSheet
           native={native}
           host={undefined}
+          unreadable={false}
           canExport={false}
           exporting={false}
           exportNote={undefined}

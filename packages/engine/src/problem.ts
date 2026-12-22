@@ -144,6 +144,8 @@ export interface ProblemParams {
   // A step in km/h, or in mph
   readonly 'rep-speed-step': { readonly step: number; readonly unit: DistanceUnit };
 
+  // A plan lined up behind an open-ended base starts tomorrow at the earliest
+  readonly 'lined-start': undefined;
   readonly 'undo-loses-run': undefined;
   readonly 'change-not-found': undefined;
 }
@@ -296,6 +298,7 @@ const CHECKS: {
   'rep-speeds-count': { count: number },
   'rep-speed-range': { minKph: number, maxKph: number },
   'rep-speed-step': { step: number, unit: among('km', 'mi') },
+  'lined-start': null,
   'undo-loses-run': null,
   'change-not-found': null,
 };

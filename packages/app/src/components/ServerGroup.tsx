@@ -90,6 +90,7 @@ export function statusRow(status: SyncStatus, now: Date): StatusRow {
         title: "Can't sync",
         sub: 'Something went wrong sending a change. It stays on this phone.',
         tone: 'warn',
+        action: 'tryAgain',
       };
     case 'stopped':
       return {

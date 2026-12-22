@@ -1,6 +1,6 @@
 import { easeOff, goAway, realignReach, tripReach } from './adjust.js';
 import { addDays, windowEnd } from './dates.js';
-import { EngineError, InvalidRequestError } from './errors.js';
+import { EngineFaultError, InvalidRequestError } from './errors.js';
 import { checkedInput, isoDate } from './operations.js';
 import { SKIP_AWAY_DAYS, SKIP_EASE_DAYS, SKIP_WINDOW_DAYS } from './tables.js';
 import type { IsoDate, Plan, SessionLog, SkipReason, SkipSuggestion } from './types.js';
@@ -31,7 +31,10 @@ export function adjusted(plan: Plan, days: readonly IsoDate[]): boolean {
           return false;
         default: {
           const unknown: never = r;
-          throw new EngineError(`Uncovered record kind ${JSON.stringify(unknown)}`);
+          throw new EngineFaultError(
+            'uncovered-record',
+            `Uncovered record kind ${JSON.stringify(unknown)}`,
+          );
         }
       }
     }),

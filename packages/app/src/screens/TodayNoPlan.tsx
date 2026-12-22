@@ -20,7 +20,7 @@ export const TodayNoPlan: FC<{
   importFailedAt?: string;
   // The runs were imported; only the activities were not
   importFailedActivitiesOnly?: boolean;
-  onStart: () => void;
+  onStart: (() => void) | undefined; // none: whether there is a plan could not be read
 }> = ({ date, today, runs, activities, importFailedAt, importFailedActivitiesOnly, onStart }) => {
   const done = [
     ...runs
@@ -42,19 +42,21 @@ export const TodayNoPlan: FC<{
       {importFailedAt !== undefined && (
         <ImportFailedNotice at={importFailedAt} activitiesOnly={importFailedActivitiesOnly} />
       )}
-      <section className="effort-panel" aria-label="No plan yet">
-        <div className="hero-kicker">
-          No plan yet
-          <Icon name="plan" />
-        </div>
-        <div className="hero-text">
-          <h2 className="hero-title hero-title-small">What’s next?</h2>
-          <p className="hero-sub">
-            A race, a base, or getting back into it. openRun builds the weeks around your days.
-          </p>
-        </div>
-        <Button onClick={onStart}>Start a plan</Button>
-      </section>
+      {onStart && (
+        <section className="effort-panel" aria-label="No plan yet">
+          <div className="hero-kicker">
+            No plan yet
+            <Icon name="plan" />
+          </div>
+          <div className="hero-text">
+            <h2 className="hero-title hero-title-small">What’s next?</h2>
+            <p className="hero-sub">
+              A race, a base, or getting back into it. openRun builds the weeks around your days.
+            </p>
+          </div>
+          <Button onClick={onStart}>Start a plan</Button>
+        </section>
+      )}
       {done.length > 0 && (
         <Group label="Done today">
           <ul className="past-run-list">{done.map((item) => item.row)}</ul>

@@ -405,6 +405,9 @@ describe('an operation', () => {
           problem: { code: 'session-not-in-plan' },
         },
       });
+      expect(server.logs.at(-1)?.error).toBe(
+        'InvalidRequestError: invalid sessionId (moveSession)',
+      );
       expect((await current(ada)).version).toBe(3);
     });
   });

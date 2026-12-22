@@ -2,7 +2,7 @@ import { applyEasing, applyRealign, applyTrip, realignReach, tripReach } from '.
 import { checkPlan, isLoaded, planWarnings } from './checks.js';
 import { withConditions } from './conditions.js';
 import { addDays, mondayOf, weekdayOf, windowEnd } from './dates.js';
-import { EngineError, InvalidRequestError, PlanInvariantError } from './errors.js';
+import { EngineFaultError, InvalidRequestError, PlanInvariantError } from './errors.js';
 import { generateWithHorizon, sortSessions } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
@@ -346,7 +346,7 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
       ...fresh.warnings.filter((r) => group.weeks.some((w) => w.index === weekOfReason(r))),
     );
   }
-  if (!fresh) throw new EngineError('No week group to regenerate');
+  if (!fresh) throw new EngineFaultError('no-week-group', 'No week group to regenerate');
   // The latest group's plan gives the rest; the stored request keeps its own days
   // The replays below read the week's unit from the records
   const regenerated: Plan = {

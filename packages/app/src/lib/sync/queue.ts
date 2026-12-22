@@ -2,7 +2,6 @@ import { EngineError } from '@openrun/engine';
 import type { ChangeNote, DistanceUnit, Problem } from '@openrun/engine';
 import type { ChangeContext, Text } from '@openrun/text';
 import {
-  LinedStartError,
   MissingUnitError,
   NoGoalRaceError,
   NoPlanError,
@@ -36,6 +35,8 @@ export type RefusedChange = { readonly change: SyncedChange; readonly reason: Re
 export function refusalText(reason: RefusalReason, text: Text, unit: DistanceUnit): string {
   if (reason === 'notAllowed') return "Your server's plan doesn't allow it.";
   if (reason === 'noLongerFits') return 'It no longer fits your plan as it is now.';
+  // The sentence of the text says that the plan is unchanged, but this change was made here
+  if (reason.code === 'general') return 'Something went wrong, so it was undone on this phone.';
   return text.problem(reason, unit);
 }
 
@@ -43,7 +44,6 @@ export function refusalText(reason: RefusalReason, text: Text, unit: DistanceUni
 export const isRefusal = (e: unknown): e is Error =>
   e instanceof EngineError ||
   e instanceof NoPlanError ||
-  e instanceof LinedStartError ||
   e instanceof NoGoalRaceError ||
   e instanceof MissingUnitError;
 

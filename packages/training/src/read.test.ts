@@ -1,5 +1,9 @@
-import { EngineError, followOn } from '@openrun/engine';
+import { EngineError, EngineFaultError, followOn } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
+import { applyOperation } from './apply.js';
+import { proposalOf } from './operation.js';
+import type { Operation, PlanChange } from './operation.js';
+import { parseFixtures } from './parse.fixtures.test-helpers.js';
 import { MAX_HISTORY } from './plan.js';
 import {
   describeError,
@@ -72,9 +76,29 @@ describe('describeError', () => {
     expect(describeError(new SyntaxError('Unexpected token x'))).toBe('not valid JSON');
     expect(describeError(new Error('secret'))).toBe('malformed');
     expect(describeError(new EngineError('secret'))).toBe('engine fault');
+    expect(describeError(new EngineFaultError('no-week-group', 'secret'))).toBe(
+      'fault no-week-group',
+    );
     expect(describeError(new EngineError('secret', { code: 'undo-loses-run' }))).toBe(
       'undo-loses-run',
     );
+  });
+
+  it('names the operation that hit an engine error', () => {
+    const { op, doc } = parseFixtures.find(
+      (f) => f.op.op === 'moveSession',
+    ) as (typeof parseFixtures)[number];
+    const gone = { ...op, args: { ...op.args, sessionId: 'gone' } } as Operation & PlanChange;
+    const thrown = (run: () => unknown): unknown => {
+      try {
+        return run();
+      } catch (e) {
+        return e;
+      }
+    };
+    const what = 'invalid sessionId (moveSession)';
+    expect(describeError(thrown(() => applyOperation(doc, gone)))).toBe(what);
+    expect(describeError(thrown(() => proposalOf(doc, gone, { today: op.today }, [])))).toBe(what);
   });
 });
 

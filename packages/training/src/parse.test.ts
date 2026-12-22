@@ -1,7 +1,7 @@
 import { ENGINE_VERSION, EngineError, countsForPaceCheck, watchWorkout } from '@openrun/engine';
 import type { IsoDate, RunSession } from '@openrun/engine';
 import { MissingUnitError, applyOperation } from './apply.js';
-import { LinedStartError, NoGoalRaceError } from './chain.js';
+import { NoGoalRaceError } from './chain.js';
 import { checkDocument } from './check.js';
 import type { TrainingDocument } from './document.js';
 import { NoPlanError } from './operation.js';
@@ -321,7 +321,6 @@ describe('needsExpect', () => {
 const allowed = (e: unknown) =>
   e instanceof EngineError ||
   e instanceof NoPlanError ||
-  e instanceof LinedStartError ||
   e instanceof NoGoalRaceError ||
   e instanceof MissingUnitError;
 

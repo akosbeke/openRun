@@ -265,4 +265,37 @@ describe('a launch on iOS', () => {
     expect(writeStorage.setItem('openrun.hr', '{}')).toBe(false);
     expect(files.size).toBe(0);
   });
+
+  it('saves again, or restores, once the format could be written after all', async () => {
+    fs.writeFile.mockRejectedValueOnce(new Error('disk full'));
+    await launch();
+    const { retryStoredFormat } = await import('./lib/storedFormat');
+    fs.writeFile.mockRejectedValueOnce(new Error('disk full'));
+    expect(await retryStoredFormat()).toBe(false);
+    expect(files.size).toBe(0);
+
+    const { readRestoreFile } = await import('./lib/restore/read');
+    const { runRestore } = await import('./lib/restore/run');
+    const file = readRestoreFile(JSON.stringify(exampleJson), '2026-12-16') as RestoreFile;
+    expect(await runRestore(file, new Date('2026-12-16T12:00:00'))).toBe('restored');
+    await launch();
+    expect(files.get(path(FORMAT))).toBe('5');
+    expect(files.has(path('openrun.plan'))).toBe(true);
+  });
+
+  it('deletes everything although the format cannot be written', async () => {
+    seedFiles({ 'openrun.theme': 'dark' });
+    const write = fs.writeFile.getMockImplementation();
+    if (!write) throw new Error('no write');
+    fs.writeFile.mockImplementation(async (options) => {
+      if (options.path === path(FORMAT)) throw new Error('disk error');
+      return write(options);
+    });
+    await launch();
+    const { runWipe } = await import('./lib/wipe/run');
+    expect(await runWipe()).toBe('deleted');
+    fs.writeFile.mockImplementation(write);
+    await launch();
+    expect([...files]).toEqual([[path(FORMAT), '5']]);
+  });
 });

@@ -172,11 +172,13 @@ describe('ServerGroup, connected', () => {
     expect(rowText("Can't sync a change")).toContain("It's too large for your server.");
   });
 
-  it('broken', () => {
-    show({ kind: 'broken', reason: 'invalid' });
+  it('broken: Try again syncs', () => {
+    const { props } = show({ kind: 'broken', reason: 'invalid' });
     expect(rowText("Can't sync")).toContain(
       'Something went wrong sending a change. It stays on this phone.',
     );
+    fireEvent.click(group().getByRole('button', { name: 'Try again' }));
+    expect(props.sync?.syncNow).toHaveBeenCalledOnce();
   });
 
   it('stopped by an error on this phone: Try again syncs', () => {

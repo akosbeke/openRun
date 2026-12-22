@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 import { PLAN_KEY } from '../lib/planStore';
 import { FORMAT_KEY } from '../lib/storedFormat';
@@ -38,7 +38,7 @@ describe('ErrorBoundary', () => {
     );
   });
 
-  it('removes the saved plan and the setup draft and reloads when reset', () => {
+  it('removes the saved plan and the setup draft and reloads when reset', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const reload = vi.fn();
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload });
@@ -51,29 +51,35 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Reset saved plan' }));
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
     expect(localStorage.getItem(PLAN_KEY)).toBeNull();
     expect(localStorage.getItem(FORMAT_KEY)).toBe('5');
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
-    expect(reload).toHaveBeenCalledOnce();
   });
 
-  it('still reloads when storage cannot be written', () => {
+  it('says so and keeps everything when storage cannot be written', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const reload = vi.fn();
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload });
-    vi.stubGlobal('localStorage', {
-      removeItem: () => {
-        throw new DOMException('blocked', 'SecurityError');
-      },
+    const removeItem = vi.fn(() => {
+      throw new DOMException('blocked', 'SecurityError');
     });
+    vi.stubGlobal('localStorage', { removeItem });
     render(
       <ErrorBoundary>
         <Broken />
       </ErrorBoundary>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Reset saved plan' }));
-    expect(reload).toHaveBeenCalledOnce();
+    expect(
+      await screen.findByText(
+        "Couldn't reset. Nothing was changed. Close openRun and open it again.",
+      ),
+    ).toBeTruthy();
+    // The draft neither
+    expect(removeItem).toHaveBeenCalledExactlyOnceWith(PLAN_KEY);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('renders its children when nothing throws', () => {

@@ -1,5 +1,6 @@
 import {
   EngineError,
+  EngineFaultError,
   InvalidRequestError,
   MAX_REPEAT,
   PlanInvariantError,
@@ -88,10 +89,16 @@ function isIsoDay(s: string): boolean {
 
 // What an error names, without the values its message may quote from stored data or a file
 export function describeError(e: unknown): string {
+  const what = failureOf(e);
+  return e instanceof EngineError && e.operation !== undefined ? `${what} (${e.operation})` : what;
+}
+
+function failureOf(e: unknown): string {
   // An unknown field is named by a key of the stored data
   if (e instanceof UnknownFieldError) return 'unknown field';
   if (e instanceof InvalidRequestError) return `invalid ${e.field}`;
   if (e instanceof PlanInvariantError) return `rule ${e.rule} broken in week ${e.weekIndex}`;
+  if (e instanceof EngineFaultError) return `fault ${e.fault}`;
   if (e instanceof EngineError) return e.problem?.code ?? 'engine fault';
   if (e instanceof SyntaxError) return 'not valid JSON';
   return 'malformed';

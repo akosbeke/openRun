@@ -9,7 +9,7 @@ import { PLAN_KEY, PLAN_VERSION } from './planStore';
 import type { PlanStorage } from './planStore';
 import { RUN_SUMMARIES_KEY } from './runStore';
 import { DRAFT_KEY } from './setup/storage';
-import { flushStorage, holdStorage, readStorage } from './storage';
+import { blockSaving, flushStorage, readStorage, savingBlocked, unblockSaving } from './storage';
 import { SYNC_KEY } from './sync/state';
 import { isAtLeast } from './version';
 import { SENT_KEY } from './watch/sync';
@@ -21,6 +21,8 @@ export const STORED_FORMAT = 5;
 // Data from this format on is read by every later version, and only earlier data is old
 const FIRST_STORED_FORMAT = 5;
 const FIRST_ENGINE = '0.3.0'; // the first engine whose plans have this format
+
+const NOT_SAVED = 'Could not save the format; changes will not be saved.';
 
 const TRAINING_KEYS = [
   PLAN_KEY,
@@ -98,12 +100,27 @@ export function checkStoredFormat(
 // Training saved without the format would look old at the next launch, so nothing is saved until
 // the format is on disk
 export async function secureStoredFormat(): Promise<void> {
+  const mark = { key: FORMAT_KEY, value: String(STORED_FORMAT) };
   try {
     await flushStorage([FORMAT_KEY]);
-    if (readStorage.getItem(FORMAT_KEY) !== null) return;
-    console.error('Could not save the format; changes will not be saved.');
+    if (readStorage.getItem(FORMAT_KEY) === mark.value) return;
+    console.error(NOT_SAVED);
   } catch (e) {
-    console.error(`Could not save the format; changes will not be saved. ${errorName(e)}`);
+    console.error(`${NOT_SAVED} ${errorName(e)}`);
   }
-  holdStorage();
+  blockSaving(mark);
+}
+
+// Tries again to save a format that could not be saved at launch. True once changes are saved
+export async function retryStoredFormat(): Promise<boolean> {
+  if (!savingBlocked()) return true;
+  // Another tab may have saved data of another version meanwhile
+  const format = readStoredFormat(readStorage);
+  if (format !== 'ok' && format !== 'unmarked') return false;
+  try {
+    return await unblockSaving();
+  } catch (e) {
+    console.error(`${NOT_SAVED} ${errorName(e)}`);
+    return false;
+  }
 }

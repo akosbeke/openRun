@@ -1,6 +1,6 @@
 import { applyRealign, realignReach } from './adjust.js';
 import { addDays, daysBetween, mondayOf } from './dates.js';
-import { EngineError, InvalidRequestError } from './errors.js';
+import { EngineFaultError, InvalidRequestError } from './errors.js';
 import { doneDays } from './log.js';
 import { checkedInput, checkedProposal, isoDate } from './operations.js';
 import { adjusted, skipSuggestion } from './skip.js';
@@ -148,6 +148,7 @@ export function dismissMissedSuggestion(
     });
   }
   const newest = missedRuns(plan, today, waiting).runs.at(-1);
-  if (!newest) throw new EngineError('a missed-run suggestion has no missed run');
+  if (!newest)
+    throw new EngineFaultError('missed-run', 'a missed-run suggestion has no missed run');
   return { ...plan, missedDismissed: { date: newest.date } };
 }

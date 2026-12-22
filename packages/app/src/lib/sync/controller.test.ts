@@ -1,7 +1,7 @@
 import type { IsoDate, RunRecord, TrackPoint } from '@openrun/engine';
 import { applyOperation, emptyDocument, fingerprint, makeOperation } from '@openrun/training';
 import type { Operation, OperationBody, TrainingDocument } from '@openrun/training';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
@@ -630,6 +630,51 @@ describe('sync controller', () => {
     await sync.syncNow();
 
     expect(sync.status()).toEqual({ kind: 'broken', reason: 'idReused' });
+  });
+
+  describe('an answer this version cannot read', () => {
+    const g1 = goalTime('e1', 3000);
+    // Each way a document or an operation reaches the phone
+    const ways = (status: 'updateApp' | 'invalid'): [string, Partial<Client>][] => {
+      const failing = () => Promise.resolve({ status });
+      const download = () => Promise.resolve({ status: 'download' as const });
+      const got = { generation: 'gen-1', version: 4, doc: after(emptyDocument, runsOf('r9')) };
+      return [
+        ['a recheck', { send: failing }],
+        ['a catch-up', { operations: failing }],
+        ['a download', { operations: download, document: failing }],
+        ['a track', { operations: download, document: () => Promise.resolve(got), track: failing }],
+      ];
+    };
+
+    beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => undefined));
+    afterEach(() => void vi.mocked(console.warn).mockRestore());
+
+    it.each(ways('updateApp'))('waits for an update of the app: %s', async (_, client) => {
+      const { sync, storage } = setup(withQueue(g1), client);
+      await sync.syncNow();
+      expect(sync.status()).toEqual({ kind: 'updateApp' });
+      const held = stored(storage);
+      expect(held?.queue).toHaveLength(1);
+
+      // The updated app starts from what is stored, reads the answer and sends the change
+      if (held === null) throw new Error('nothing stored');
+      const updated = setup(held, { send: () => Promise.resolve(applied(4, after(doc, g1))) });
+      await updated.sync.syncNow();
+      expect(updated.sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+
+    it.each(ways('invalid'))('is broken, and tried again by syncNow: %s', async (_, client) => {
+      const { sync, storage } = setup(withQueue(g1), client);
+      await sync.syncNow();
+      expect(sync.status()).toEqual({ kind: 'broken', reason: 'invalid' });
+      const held = stored(storage);
+
+      if (held === null) throw new Error('nothing stored');
+      const again = setup(held, { send: () => Promise.resolve(applied(4, after(doc, g1))) });
+      await again.sync.syncNow();
+      expect(again.sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
   });
 
   it('a new generation asks which training to keep', async () => {

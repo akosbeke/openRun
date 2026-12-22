@@ -113,6 +113,7 @@
 {"code":"rep-speeds-count","params":{"count":6}},
 {"code":"rep-speed-range","params":{"minKph":3,"maxKph":25}},
 {"code":"rep-speed-step","params":{"step":0.1,"unit":"mi"}},
+{"code":"lined-start"},
 {"code":"undo-loses-run"},
 {"code":"change-not-found"}
 ]

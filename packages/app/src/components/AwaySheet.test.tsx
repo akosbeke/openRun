@@ -171,7 +171,7 @@ describe('AwaySheet', () => {
       "This change can't be applied. Your plan is unchanged.",
     );
     expect(logged).toHaveBeenCalledExactlyOnceWith(
-      'An engine error without a problem: rule growth broken in week 5',
+      'An engine error without a problem: rule growth broken in week 5 (goAway)',
     );
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();

@@ -158,6 +158,13 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     if (state !== undefined) commit({ ...state, hold: { kind: 'updateServer' } });
   }
 
+  // Nothing newer would read it, so only another try can end this
+  function holdBroken(): void {
+    if (state === undefined) return;
+    console.warn('An answer of the server cannot be read');
+    commit({ ...state, hold: { kind: 'broken', reason: 'invalid' } });
+  }
+
   function report(entries: readonly QueueEntry[]): void {
     if (entries.length === 0) return;
     refused = [
@@ -238,11 +245,14 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
           case 'download':
             setOffline(false);
             return download();
-          // An operation the phone can't parse comes from a newer engine
-          case 'invalid':
           case 'updateApp':
             setOffline(false);
             return holdAfter(page.status);
+          case 'invalid':
+            setOffline(false);
+            await keep(false);
+            holdBroken();
+            return false;
         }
       }
       setOffline(false);
@@ -284,8 +294,13 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         case 'unauthorized':
           await disconnected();
           return false;
+        case 'updateApp':
+          setOffline(false);
+          holdUpdateApp(got.status);
+          return false;
         case 'invalid':
-          commit({ ...state, hold: { kind: 'broken', reason: 'invalid' } });
+          setOffline(false);
+          holdBroken();
           return false;
         // The account was cleared elsewhere: the phone's side of the question has training
         case 'empty':
@@ -318,8 +333,11 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       } else if (answer.status === 'unauthorized') {
         await disconnected();
         return false;
+      } else if (answer.status === 'updateApp') {
+        holdUpdateApp(answer.status);
+        return false;
       } else if (answer.status === 'invalid') {
-        commit({ ...state, hold: { kind: 'broken', reason: 'invalid' } });
+        holdBroken();
         return false;
       }
     }
@@ -488,9 +506,10 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     },
     syncNow() {
       stopped = false;
-      // Opening the app or Try again retries what a newer server or app would accept
+      // Opening the app or Try again retries what a newer server or app would accept, or a server
+      // whose data was repaired
       const kind = state?.hold?.kind;
-      if (state !== undefined && (kind === 'updateServer' || kind === 'updateApp')) {
+      if (state !== undefined && ['updateServer', 'updateApp', 'broken'].includes(kind ?? '')) {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { hold, ...rest } = state;
         commit(rest);

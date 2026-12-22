@@ -40,7 +40,7 @@ import type { ArchivedPlan } from './archive.js';
 import { linkedRunIds } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { fitnessAfter } from './fitness.js';
-import { chainOf, proposalOf } from './operation.js';
+import { chainOf, namingOperation, proposalOf } from './operation.js';
 import type { Operation } from './operation.js';
 import { applyProposal, newChainState, recordChange, undoTo, updatePlan } from './plan.js';
 import type { ChainState } from './plan.js';
@@ -401,7 +401,12 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
   }
 }
 
-export function applyOperation(
+export const applyOperation = (
+  doc: TrainingDocument,
+  op: Operation,
+): { doc: TrainingDocument; outcome: Outcome } => namingOperation(op.op, () => applied(doc, op));
+
+function applied(
   doc: TrainingDocument,
   op: Operation,
 ): { doc: TrainingDocument; outcome: Outcome } {

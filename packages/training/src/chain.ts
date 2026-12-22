@@ -34,12 +34,17 @@ export class NoGoalRaceError extends Error {
   override readonly name = 'NoGoalRaceError';
 }
 
-// Why a plan could not be made, as the state keeps it. A fault without a code of its own is logged,
-// without the values of the plan, when it is new
-function reasonFor(e: EngineError, what: string, before: Problem | undefined): Problem {
+// Every advance can hit the same fault again
+const loggedFaults = new Set<string>();
+
+// Why a plan could not be made, as the state keeps it. A fault without a code of its own is logged
+// once in each run of the app, without the values of the plan
+function reasonFor(e: EngineError, what: string): Problem {
   const problem = problemOf(e);
-  if (problem.code === 'general' && before?.code !== 'general') {
-    console.error(`${what}: ${describeError(e)}`);
+  const fault = `${what}: ${describeError(e)}`;
+  if (problem.code === 'general' && !loggedFaults.has(fault)) {
+    loggedFaults.add(fault);
+    console.error(fault);
   }
   return problem;
 }
@@ -92,7 +97,7 @@ export function rebuildNext(state: ChainState, unit: DistanceUnit): ChainState {
     return { ...rest, next: { plan, lined: isLined, id: followerId(state.currentId, plan) } };
   } catch (e) {
     if (!(e instanceof EngineError)) throw e;
-    return { ...rest, nextError: reasonFor(e, 'No next plan', state.nextError) };
+    return { ...rest, nextError: reasonFor(e, 'No next plan') };
   }
 }
 
@@ -178,7 +183,7 @@ export function advance(
       due = extendIfDue(current.plan, today, next?.plan);
     } catch (e) {
       if (!(e instanceof EngineError)) throw e;
-      const reason = reasonFor(e, 'The base was not extended', s.extendError);
+      const reason = reasonFor(e, 'The base was not extended');
       return { state: withReason(s, 'extendError', reason), archived: done };
     }
     // The extend no longer fails, so its reason goes
@@ -199,7 +204,7 @@ export function advance(
         plan = generatePlan(withUnit(followOn(current.plan), unit));
       } catch (e) {
         if (!(e instanceof EngineError)) throw e;
-        const reason = reasonFor(e, 'No fresh base', s.nextError);
+        const reason = reasonFor(e, 'No fresh base');
         return { state: withReason(s, 'nextError', reason), archived: done };
       }
       moveTo({ plan, lined: false, id: followerId(s.currentId, plan) });
@@ -224,8 +229,13 @@ export function replaceCurrent(
 }
 
 // A lined-up plan starting today or earlier behind an open-ended base
-export class LinedStartError extends Error {
+export class LinedStartError extends EngineError {
   override readonly name = 'LinedStartError';
+  constructor(startDate: IsoDate) {
+    super(`A plan lined up on easy running starts after today, not ${startDate}`, {
+      code: 'lined-start',
+    });
+  }
 }
 
 // Behind an open-ended base the lined-up plan takes over on its start, so it starts tomorrow at
@@ -237,9 +247,7 @@ export function lineUp(
   unit: DistanceUnit,
 ): ChainState {
   if (isOpenEndedBase(state.current.plan) && request.startDate <= today) {
-    throw new LinedStartError(
-      `A plan lined up on easy running starts after today, not ${request.startDate}`,
-    );
+    throw new LinedStartError(request.startDate);
   }
   return rebuildNext({ ...state, lined: request }, unit);
 }

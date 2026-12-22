@@ -3,12 +3,12 @@ import { ENGINE_VERSION, EngineError, problemOf } from '@openrun/engine';
 import {
   InvalidDocumentError,
   InvalidOperationError,
-  LinedStartError,
   MissingUnitError,
   NoGoalRaceError,
   NoPlanError,
   applyOperation,
   checkDocument,
+  describeError,
   checkTracks,
   emptyDocument,
   fingerprint,
@@ -139,7 +139,6 @@ function canonical(v: unknown): string {
 const isRefusal = (e: unknown): e is Error =>
   e instanceof EngineError ||
   e instanceof NoPlanError ||
-  e instanceof LinedStartError ||
   e instanceof NoGoalRaceError ||
   e instanceof MissingUnitError;
 
@@ -280,7 +279,7 @@ function sendReply(req: Request, result: SendResult): Reply {
         req.error = errorName(error);
         return json(422, { status: 'refused', error: { name: error.name } });
       }
-      req.error = error.name;
+      req.error = `${error.name}: ${describeError(error)}`;
       const problem = error instanceof EngineError ? { problem: problemOf(error) } : {};
       return json(422, {
         status: 'refused',

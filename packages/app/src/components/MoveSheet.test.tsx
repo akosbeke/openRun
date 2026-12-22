@@ -174,7 +174,7 @@ describe('MoveSheet', () => {
       "This change can't be applied. Your plan is unchanged.",
     );
     expect(logged).toHaveBeenCalledExactlyOnceWith(
-      'An engine error without a problem: rule dates broken in week 3',
+      'An engine error without a problem: rule dates broken in week 3 (moveSession)',
     );
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();

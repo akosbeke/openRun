@@ -296,6 +296,8 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
     case 'rep-speed-step':
       return `Rep speed must be a multiple of ${problem.params.step}${problem.params.unit === 'mi' ? ' mph' : ''}.`;
 
+    case 'lined-start':
+      return 'Pick a start date after today.';
     case 'undo-loses-run':
       return 'The change cannot be undone without losing a done run.';
     case 'change-not-found':

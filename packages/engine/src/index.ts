@@ -164,6 +164,7 @@ export {
 export { distanceMetres, paceZones, predictRaceTimeS, vdotFromResult } from './vdot.js';
 export {
   EngineError,
+  EngineFaultError,
   InvalidRequestError,
   PlanInvariantError,
   PlanTooLongError,

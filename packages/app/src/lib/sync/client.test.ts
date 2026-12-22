@@ -41,7 +41,7 @@ const health = (server: string | undefined = '0.2.0') =>
 
 const bodyOf = (seen: Seen[]): unknown => JSON.parse(first(seen).init.body as string);
 
-function setup(answer: (() => Response) | Error, healthAnswer = () => health()) {
+function setup(answer: (() => Response) | Error, healthAnswer = () => health(), version = '0.2.0') {
   const seen: Seen[] = [];
   const fetchFake = ((url: string, init: RequestInit) => {
     seen.push({ url, init });
@@ -53,7 +53,7 @@ function setup(answer: (() => Response) | Error, healthAnswer = () => health()) 
     address: 'https://run.example.com',
     key: () => Promise.resolve('secret-key'),
     fetch: fetchFake,
-    version: '0.1.0',
+    version,
   });
   return { client, seen };
 }
@@ -124,6 +124,26 @@ describe('send', () => {
     expect(
       await sendWith(422, { status: 'refused', error: { name: 'NoPlanError', message: 'x' } }),
     ).toEqual({ status: 'refused', error: { name: 'NoPlanError' } });
+  });
+
+  it('logs what was refused and why, in names and codes only', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const loggedFor = async (error: object) => {
+      warn.mockClear();
+      await sendWith(422, { status: 'refused', error });
+      return warn.mock.calls;
+    };
+    const name = 'InvalidRequestError';
+    expect(await loggedFor({ name, message: 'secret', problem: { code: 'too-windy' } })).toEqual([
+      ['The server refused easeBackIn: InvalidRequestError, too-windy'],
+    ]);
+    expect(await loggedFor({ name: 'NoPlanError', message: 'secret' })).toEqual([
+      ['The server refused easeBackIn: NoPlanError, no code'],
+    ]);
+    expect(await loggedFor({ name: 'a secret', problem: { code: 'a secret' } })).toEqual([
+      ['The server refused easeBackIn: unknown name, unknown code'],
+    ]);
+    warn.mockRestore();
   });
 
   it('reads a problem of a newer server it does not know as general', async () => {
@@ -206,7 +226,7 @@ describe('requests', () => {
     const { client, seen } = setup(reply(404, { status: 'empty' }));
     await client.document();
     const headers = first(seen).init.headers as Record<string, string>;
-    expect(headers['OpenRun-Client-Version']).toBe('0.1.0');
+    expect(headers['OpenRun-Client-Version']).toBe('0.2.0');
     expect(headers.Authorization).toBe('Bearer secret-key');
   });
 
@@ -335,6 +355,66 @@ describe('track', () => {
   });
 });
 
+describe('an answer this version cannot read', () => {
+  // Shaped as each route's, with a part no 0.2.0 knows
+  const unknown = {
+    recheck: reply(409, { status: 'recheck', version: 5, document: { unit: 'furlong' } }),
+    operations: reply(200, {
+      operations: [{ version: 3, id: 'x', operation: { op: 'nope' } }],
+      more: false,
+    }),
+    document: reply(200, { generation: 'gen-1', version: 4, document: { unit: 'furlong' } }),
+    track: reply(200, { track: [{ lat: 'x' }] }),
+  };
+  const read = async (server: string, version: string) => {
+    const from = (answer: () => Response) => setup(answer, () => health(server), version).client;
+    return [
+      await from(unknown.recheck).send(entry, 'gen-1'),
+      await from(unknown.operations).operations('gen-1', 2),
+      await from(unknown.document).document(),
+      await from(unknown.track).track('r1'),
+    ];
+  };
+
+  it.each([
+    ['0.3.0', '0.2.0'],
+    ['0.10.0', '0.9.0'],
+    ['1.0.0', '0.2.0'],
+  ])('asks for an update of the app when the server is newer: %s for %s', async (server, app) => {
+    expect(await read(server, app)).toEqual(Array(4).fill({ status: 'updateApp' }));
+  });
+
+  it.each([
+    ['0.2.0', '0.2.0'],
+    ['0.2.0', '0.3.0'],
+    ['0.2.0', '0.10.0'],
+  ])('is broken when the server is not newer: %s for %s', async (server, app) => {
+    expect(await read(server, app)).toEqual(Array(4).fill({ status: 'invalid' }));
+  });
+
+  it('reads the version again, as the server may have been updated since', async () => {
+    let server = '0.2.0';
+    const { client } = setup(unknown.document, () => health(server));
+    expect(await client.document()).toEqual({ status: 'invalid' });
+    server = '0.3.0';
+    expect(await client.document()).toEqual({ status: 'updateApp' });
+  });
+
+  it('goes by the version it knows when the server cannot be asked again', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const answers = [() => health('0.3.0'), reply(502, {})];
+    const { client } = setup(unknown.document, () => (answers.shift() ?? reply(502, {}))());
+    expect(await client.document()).toEqual({ status: 'updateApp' });
+    warn.mockRestore();
+  });
+
+  it('asks for an update of the app when the server says so', async () => {
+    const { client } = setup(reply(426, { status: 'updateApp' }));
+    expect(await client.document()).toEqual({ status: 'updateApp' });
+    expect(await client.track('r1')).toEqual({ status: 'updateApp' });
+  });
+});
+
 describe('status, upload, clear', () => {
   it('returns the status with the account', async () => {
     const body = { account: 'Ana', minimumClient: '0.1.0', generation: 'g', version: 2 };
@@ -433,6 +513,21 @@ describe('a server too old for this format', () => {
     },
   );
 
+  it('is named in the log by its version, and only by a version', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const loggedFor = async (server: unknown) => {
+      warn.mockClear();
+      await setup(reply(200, {}), reply(200, { app: 'openrun', server })).client.document();
+      return warn.mock.calls;
+    };
+    expect(await loggedFor('0.1.12')).toEqual([['The server is too old: 0.1.12']]);
+    expect(await loggedFor('0.1.0 secret')).toEqual([['The server is too old: 0.1.0']]);
+    for (const server of ['secret', { a: 1 }, undefined]) {
+      expect(await loggedFor(server)).toEqual([['The server is too old: unknown version']]);
+    }
+    warn.mockRestore();
+  });
+
   it('is asked again until it has been updated', async () => {
     let server = '0.1.0';
     const { client } = setup(reply(404, { status: 'empty' }), () => health(server));
@@ -449,6 +544,7 @@ describe('a server too old for this format', () => {
     const { client, seen } = setup(reply(200, {}), answer);
     expect(await client.document()).toEqual({ status: 'offline' });
     expect(seen).toHaveLength(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/HTTP (502|200)/));
     warn.mockRestore();
   });
 });

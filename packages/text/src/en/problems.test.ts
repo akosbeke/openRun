@@ -228,6 +228,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [{ step: 0.1, unit: 'mi' }, 'Rep speed must be a multiple of 0.1 mph.'],
   ],
 
+  'lined-start': [[NONE, 'Pick a start date after today.']],
   'undo-loses-run': [[NONE, 'The change cannot be undone without losing a done run.']],
   'change-not-found': [[NONE, 'This change is no longer in the history.']],
 };

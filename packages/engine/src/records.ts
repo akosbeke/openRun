@@ -1,6 +1,6 @@
 import { ACTIVITY_TYPES } from './activityrecord.js';
 import { mondayOf, weekdayOf, windowEnd } from './dates.js';
-import { EngineError, InvalidRequestError } from './errors.js';
+import { EngineFaultError, InvalidRequestError } from './errors.js';
 import {
   ALTITUDE_MAX_DAYS,
   ALTITUDE_MAX_M,
@@ -182,7 +182,7 @@ export function checkRecords(plan: Plan): void {
       if (record.effort !== undefined) int(record.effort, `${path}.effort`, 1, 5);
     } else {
       const unknown: never = kind;
-      throw new EngineError(`Unchecked record kind ${String(unknown)}`);
+      throw new EngineFaultError('unchecked-record', `Unchecked record kind ${String(unknown)}`);
     }
   });
 }

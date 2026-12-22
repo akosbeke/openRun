@@ -1,5 +1,6 @@
 import {
   ENGINE_VERSION,
+  EngineError,
   InvalidRequestError,
   addActivity,
   addTuneUp,
@@ -135,8 +136,25 @@ export function chainOf(doc: TrainingDocument): ChainState {
   return doc.chain;
 }
 
+// A log names the operation with the error
+export function namingOperation<T>(op: Operation['op'], run: () => T): T {
+  try {
+    return run();
+  } catch (e) {
+    if (e instanceof EngineError) e.operation = op;
+    throw e;
+  }
+}
+
 // The preview, and the first step of applying
-export function proposalOf(
+export const proposalOf = (
+  doc: TrainingDocument,
+  body: PlanChangeBody,
+  at: { today: IsoDate },
+  waiting: readonly string[],
+): Proposal => namingOperation(body.op, () => proposed(doc, body, at, waiting));
+
+function proposed(
   doc: TrainingDocument,
   body: PlanChangeBody,
   { today }: { today: IsoDate },

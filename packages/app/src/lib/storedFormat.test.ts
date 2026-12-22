@@ -179,7 +179,8 @@ describe('secureStoredFormat', () => {
     expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(true);
   });
 
-  it('refuses every save when the marker could not be stored', async () => {
+  // The marker's write fails; full.mockRestore() makes room again
+  const unmarked = async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const app = await launch();
@@ -188,8 +189,79 @@ describe('secureStoredFormat', () => {
     });
     expect(app.checkStoredFormat(app.readWriteStorage)).toBe('ok');
     await app.secureStoredFormat();
-    full.mockRestore();
+    return { ...app, full };
+  };
+
+  it('refuses every save when the marker could not be stored', async () => {
+    const app = await unmarked();
+    app.full.mockRestore();
+    expect(app.savingBlocked()).toBe(true);
+    expect(app.storageHeld()).toBe(true);
     expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(false);
+    expect(app.writeStorage.removeItem('openrun.hr')).toBe(false);
+    await expect(app.trackStore().write('r1', '[]')).rejects.toThrow();
     expect(localStorage.length).toBe(0);
+  });
+
+  it('saves again once the marker could be stored on another try', async () => {
+    const app = await unmarked();
+    expect(await app.retryStoredFormat()).toBe(false);
+    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(false);
+    app.full.mockRestore();
+    expect(await app.retryStoredFormat()).toBe(true);
+    expect(app.savingBlocked()).toBe(false);
+    expect(localStorage.getItem(MARKER)).toBe('5');
+    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(true);
+  });
+
+  it.each([
+    ['later', { [MARKER]: '6', 'openrun.plan': NEW_PLAN }],
+    ['earlier', { 'openrun.plan': OLD_PLAN }],
+  ])('writes no marker over data another tab saved in an %s format', async (_, saved) => {
+    const app = await unmarked();
+    app.full.mockRestore();
+    for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value);
+    expect(await app.retryStoredFormat()).toBe(false);
+    expect({ ...localStorage }).toEqual(saved);
+    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(false);
+  });
+
+  it('refuses saves while an earlier marker could not be replaced', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    localStorage.setItem(MARKER, '4');
+    const app = await launch();
+    await app.secureStoredFormat();
+    expect(app.savingBlocked()).toBe(true);
+  });
+
+  it('does not stop a delete', async () => {
+    localStorage.setItem('openrun.theme', 'dark');
+    const app = await unmarked();
+    const { runWipe } = await import('./wipe/run');
+    expect(await runWipe()).toBe('deleted');
+    expect(localStorage.length).toBe(0);
+    // The delete holds the storage, so no other try saves anything before the restart
+    app.full.mockRestore();
+    expect(await app.retryStoredFormat()).toBe(false);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('is saved together with a restore or a download', async () => {
+    const app = await unmarked();
+    app.full.mockRestore();
+    const hold = app.holdStorage();
+    await hold.commit({ set: new Map([['openrun.plan', NEW_PLAN]]), remove: ['openrun.hr'] });
+    expect({ ...localStorage }).toEqual({ [MARKER]: '5', 'openrun.plan': NEW_PLAN });
+  });
+
+  it('leaves nothing without a marker when a restore fails', async () => {
+    const app = await unmarked();
+    const hold = app.holdStorage();
+    await expect(
+      hold.commit({ set: new Map([['openrun.plan', NEW_PLAN]]), remove: [] }),
+    ).rejects.toThrow();
+    hold.release();
+    expect(localStorage.length).toBe(0);
+    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(false);
   });
 });

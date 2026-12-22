@@ -73,6 +73,7 @@ export type TrainingStore = {
   replace(doc: TrainingDocument, tracks: ReadonlyMap<string, string>): Promise<Saved>;
   // Writes the keys left unwritten, such as a log seeded at launch
   saveDirty(): Saved;
+  saveAll(): Promise<Saved>; // also the runs whose save failed
   // A run record, or the run list, is not on disk yet
   runsUnwritten(): boolean;
   // The past plans still to write: whole, or only a race result
@@ -463,6 +464,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       return saveQueued();
     },
     saveDirty,
+    saveAll: saveQueued,
     runsUnwritten,
     pendingArchive: () => dirty.archive,
     savedButArchive: () => savedButArchive(runSaves > 0),

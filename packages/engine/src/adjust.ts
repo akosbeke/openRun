@@ -1,5 +1,5 @@
 import { addDays, daysBetween, mondayOf, windowEnd } from './dates.js';
-import { EngineError, InvalidRequestError } from './errors.js';
+import { EngineFaultError, InvalidRequestError } from './errors.js';
 import { sortSessions, weekTotals } from './generate.js';
 import { getTemplate, sessionPurpose } from './library.js';
 import type { Template } from './library.js';
@@ -225,7 +225,8 @@ type ReturnRamp = (typeof RETURN_RAMP)[number];
 // The return ramp after `daysOff` days off, and the days it lasts; run/walk plans have none
 function returnRamp(plan: Plan, daysOff: number) {
   const band = RETURN_RAMP.find((b) => daysOff <= b.maxDaysOff);
-  if (!band) throw new EngineError(`No return ramp band for ${daysOff} days off`);
+  if (!band)
+    throw new EngineFaultError('return-band', `No return ramp band for ${daysOff} days off`);
   const ramp = plan.request.kind === 'runWalk' ? undefined : band;
   return { ramp, rampDays: 7 * (ramp?.weeks?.length ?? 0) };
 }
