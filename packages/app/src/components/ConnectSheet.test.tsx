@@ -63,7 +63,12 @@ describe('ConnectSheet', () => {
       client: () => client,
       plugin,
       store: { doc: () => emptyDocument },
-      storage: { getItem: () => null, setItem: () => true, removeItem: () => true },
+      storage: {
+        getItem: () => null,
+        setItem: () => true,
+        removeItem: () => true,
+        loaded: () => true,
+      },
       tracks: { read: () => Promise.resolve(undefined) },
       now: () => '2026-12-16T09:30:00.000Z',
       newId: () => 'state-1',

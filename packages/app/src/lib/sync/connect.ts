@@ -2,6 +2,7 @@ import type { TrackPoint } from '@openrun/engine';
 import type { TrainingDocument } from '@openrun/training';
 import type { PlanStorage } from '../planStore';
 import { loadTrack } from '../runStore';
+import { UNREADABLE_HERE } from '../storage';
 import type { TrackStore } from '../trackStore';
 import type { TrainingStore } from '../trainingStore';
 import { checkAddress } from './client';
@@ -24,7 +25,7 @@ export type ConnectDeps = {
   client: (address: string, key?: string) => Client;
   plugin: ServerConnectPlugin;
   store: Pick<TrainingStore, 'doc'>;
-  storage: PlanStorage;
+  storage: PlanStorage & { loaded(): boolean };
   tracks: Pick<TrackStore, 'read'>;
   now: () => string;
   newId: () => string;
@@ -225,7 +226,13 @@ async function first(s: Session, deps: ConnectDeps): Promise<ConnectResult> {
   }
 }
 
-async function alone(flow: () => Promise<ConnectResult>): Promise<ConnectResult> {
+// What could not be read would be missing from an upload, and an upload can replace the server's
+// training
+async function alone(
+  deps: ConnectDeps,
+  flow: () => Promise<ConnectResult>,
+): Promise<ConnectResult> {
+  if (!deps.storage.loaded()) return failed(UNREADABLE_HERE);
   if (running) return failed(BUSY);
   running = true;
   try {
@@ -236,7 +243,7 @@ async function alone(flow: () => Promise<ConnectResult>): Promise<ConnectResult>
 }
 
 export const connect = (address: string, deps: ConnectDeps): Promise<ConnectResult> =>
-  alone(() => connectOnce(address, deps));
+  alone(deps, () => connectOnce(address, deps));
 
 async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectResult> {
   pending = undefined;
@@ -283,7 +290,7 @@ async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectR
 
 // Saves the side not kept as a file first; a closed share sheet changes nothing and keeps the key
 export const finishChoice = (keep: 'phone' | 'server', deps: ConnectDeps): Promise<ConnectResult> =>
-  alone(() => finishOnce(keep, deps));
+  alone(deps, () => finishOnce(keep, deps));
 
 // Cancel at the choice: the phone stays unconnected and its key is removed
 export async function abandonChoice(deps: Pick<ConnectDeps, 'plugin'>): Promise<void> {

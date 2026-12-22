@@ -257,7 +257,7 @@ const connectDeps = (phone: Phone): ConnectDeps => ({
     },
   },
   store: { doc: () => phone.store.doc() },
-  storage: phone.storage,
+  storage: { ...phone.storage, loaded: () => true },
   tracks: phone.tracks,
   now: () => at,
   newId: () => crypto.randomUUID(),

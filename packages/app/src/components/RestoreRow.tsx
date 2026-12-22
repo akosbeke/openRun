@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { focusOn } from '../lib/pageFocus';
 import type { RestoreProblem } from '../lib/restore/useRestore';
-import { readStorage } from '../lib/storage';
+import { UNREADABLE_HERE, readStorage } from '../lib/storage';
 import { Row } from './ui/Row';
 
 const NOTES: Record<RestoreProblem, string> = {
@@ -11,7 +11,7 @@ const NOTES: Record<RestoreProblem, string> = {
   newer: 'This file is from a newer openRun. Update the app first.',
   failed: "Couldn't restore. Nothing was changed.",
   tooBig: "This file is too big for this browser's storage. Restore it on an iPhone.",
-  unreadableHere: "Some stored files can't be read right now. Reopen openRun and try again.",
+  unreadableHere: UNREADABLE_HERE,
 };
 
 export const restoreNote = (problem: RestoreProblem | undefined): string | undefined =>

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { readWriteStorage } from './lib/storage';
@@ -7,23 +7,39 @@ import { checkStoredFormat, secureStoredFormat } from './lib/storedFormat';
 const NOTICE =
   "openRun can't save on this device right now. Changes will be lost when you close it. Free up some space, then come back.";
 
+const CHANGED =
+  "openRun was changed in another tab. Reload to see it. Changes made here can't be saved.";
+const UNSAVED = "Couldn't save on this device. This change will be lost when you close the app.";
+
+// As on an iPhone, where a write fails after the save reported success
+const writeError = vi.hoisted(() => ({ report: (): void => undefined }));
+vi.mock('./lib/storage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./lib/storage')>()),
+  onStorageWriteError: (listener: () => void) => {
+    writeError.report = listener;
+    return () => undefined;
+  },
+}));
+
 // A file of its own: the state of the storage outlives a test
 afterEach(() => {
+  cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-it('says at launch that nothing is saved without the format, and saves once it can', async () => {
+const throwFull = () => {
+  throw new DOMException('full', 'QuotaExceededError');
+};
+
+// Launches with no room for the format; a mile setting is refused meanwhile
+async function openBlocked() {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.stubGlobal('localStorage', new Storage());
-  const full = vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
-    throw new DOMException('full', 'QuotaExceededError');
-  });
+  const full = vi.spyOn(localStorage, 'setItem').mockImplementation(throwFull);
   expect(checkStoredFormat(readWriteStorage)).toBe('ok');
   await secureStoredFormat();
-  expect(full).toHaveBeenCalledOnce();
-
   window.location.hash = '#/settings';
   render(<App />);
   const units = await screen.findByRole('group', { name: 'Units' });
@@ -33,10 +49,44 @@ it('says at launch that nothing is saved without the format, and saves once it c
   // Changes add no second notice
   expect(screen.getAllByRole('status')).toHaveLength(1);
   expect(localStorage.length).toBe(0);
+  return full;
+}
+// The runner comes back to openRun
+const comeBack = () => act(async () => void document.dispatchEvent(new Event('visibilitychange')));
 
-  // Room again when the runner comes back: the format is saved, and then the change
-  act(() => void document.dispatchEvent(new Event('visibilitychange')));
+it('says at launch that nothing is saved without the format, and saves once it can', async () => {
+  const full = await openBlocked();
+  full.mockRestore();
+  await comeBack();
   await waitFor(() => expect(screen.queryByText(NOTICE)).toBeNull());
   expect(screen.queryAllByRole('status')).toHaveLength(0);
   expect({ ...localStorage }).toMatchObject({ 'openrun.format': '5', 'openrun.unit': 'mi' });
+});
+
+it('shows no notice about a failed write once a later try saved everything', async () => {
+  const full = await openBlocked();
+  full.mockImplementation(() => {
+    writeError.report();
+    return throwFull();
+  });
+  await comeBack();
+  expect(screen.getByText(NOTICE)).toBeTruthy();
+  full.mockRestore();
+  await comeBack();
+  await waitFor(() => expect(screen.queryByText(NOTICE)).toBeNull());
+  expect(screen.queryByText(UNSAVED)).toBeNull();
+  // A write that fails later is told
+  act(() => writeError.report());
+  expect(screen.getByText(UNSAVED)).toBeTruthy();
+});
+
+it("keeps another tab's training and says how to see it", async () => {
+  const full = await openBlocked();
+  full.mockRestore();
+  const saved = { 'openrun.format': '5', 'openrun.unit': 'km', 'openrun.plan': 'of the other tab' };
+  for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value);
+  await comeBack();
+  expect(await screen.findByText(CHANGED)).toBeTruthy();
+  expect(screen.queryByText(NOTICE)).toBeNull();
+  expect({ ...localStorage }).toEqual(saved);
 });

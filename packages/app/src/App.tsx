@@ -144,6 +144,8 @@ const UNSAVED_NOTICE =
   "Couldn't save on this device. This change will be lost when you close the app.";
 const BLOCKED_NOTICE =
   "openRun can't save on this device right now. Changes will be lost when you close it. Free up some space, then come back.";
+const CHANGED_NOTICE =
+  "openRun was changed in another tab. Reload to see it. Changes made here can't be saved.";
 const UNREADABLE_NOTICE =
   "Some of your saved data couldn't be read. Nothing is deleted, and changes won't be saved. Close openRun and open it again.";
 const LOG_UNSAVED_NOTICE =
@@ -216,7 +218,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A stored file could not be read, so what is shown is not all there is and no plan is set up
   const [unreadable] = useState(() => !readStorage.loaded());
   // The format could not be saved at launch, and nothing is saved before it
-  const [blocked, setBlocked] = useState(savingBlocked);
+  const [blocked, setBlocked] = useState(() => (savingBlocked() ? BLOCKED_NOTICE : undefined));
   // The log is not on disk after a save attempt
   const [logUnsaved, setLogUnsaved] = useState(!loaded.fitnessWritable);
   const [pending, setPending] = useState<Pending>();
@@ -509,9 +511,21 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   useEffect(() => {
     if (!blocked) return;
     const retry = async () => {
-      if (document.visibilityState !== 'visible' || !(await retryStoredFormat())) return;
-      setBlocked(false);
-      report(await store.saveAll());
+      if (document.visibilityState !== 'visible') return;
+      const result = await retryStoredFormat();
+      if (result !== 'saved') {
+        setBlocked(result === 'changed' ? CHANGED_NOTICE : BLOCKED_NOTICE);
+        return;
+      }
+      try {
+        const saved = await store.saveAll();
+        await flushStorage();
+        // Of an earlier try: everything is saved now
+        setWriteFailed(false);
+        report(saved);
+      } finally {
+        setBlocked(undefined);
+      }
     };
     const onVisible = () =>
       void retry().catch((e: unknown) => {
@@ -843,10 +857,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   })();
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
   const context = { unit, today };
-  const saves = !unreadable && !blocked;
+  const saves = !unreadable && blocked === undefined;
   const notices = [
     ...(unreadable ? [UNREADABLE_NOTICE] : []),
-    ...(blocked ? [BLOCKED_NOTICE] : []),
+    ...(blocked !== undefined ? [blocked] : []),
     ...(!unreadable && !loadedPlan && noPlanNotice !== undefined ? [noPlanNotice] : []),
     // The notices above say that nothing is saved
     ...(!saves ? [] : unsaved || writeFailed ? [UNSAVED_NOTICE] : []),

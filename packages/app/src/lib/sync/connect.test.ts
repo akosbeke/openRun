@@ -56,7 +56,7 @@ const phoneDoc = withRun({ ...emptyDocument, chain, unit: 'mi' }, 'phone-run');
 const serverDoc = withRun({ ...emptyDocument, chain }, 'server-run');
 const updatedAt = '2026-12-10T08:00:00.000Z';
 
-function memoryStorage(): PlanStorage {
+function memoryStorage(): ConnectDeps['storage'] {
   const entries = new Map<string, string>();
   return {
     getItem: (k) => entries.get(k) ?? null,
@@ -65,6 +65,7 @@ function memoryStorage(): PlanStorage {
       return true;
     },
     removeItem: (k) => void entries.delete(k),
+    loaded: () => true,
   };
 }
 
@@ -542,5 +543,33 @@ describe('failures while finishing the choice', () => {
       kind: 'failed',
       message: 'The training on this phone could not be replaced, so nothing was changed.',
     });
+  });
+});
+
+describe('while stored files cannot be read', () => {
+  const server = { generation: 'gen-1', version: 3, doc: serverDoc };
+  const unreadable = () => {
+    const s = setup({ phone: phoneDoc, server });
+    s.deps.storage.loaded = () => false;
+    return s;
+  };
+  const refused = {
+    kind: 'failed',
+    message: "Some stored files can't be read right now. Reopen openRun and try again.",
+  };
+
+  it('connects to no server', async () => {
+    const { client, plugin, deps } = unreadable();
+    expect(await connect(address, deps)).toEqual(refused);
+    expect(client.probe).not.toHaveBeenCalled();
+    expect(plugin.signIn).not.toHaveBeenCalled();
+  });
+
+  it.each(['phone', 'server'] as const)('replaces nothing when keeping the %s', async (keep) => {
+    const { calls, replaceAll, deps } = unreadable();
+    await resumeChoice({ address, account: 'Ana' }, deps);
+    expect(await finishChoice(keep, deps)).toEqual(refused);
+    expect(calls).toEqual([]);
+    expect(replaceAll).not.toHaveBeenCalled();
   });
 });

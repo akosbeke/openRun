@@ -9,7 +9,8 @@ import { PLAN_KEY, PLAN_VERSION } from './planStore';
 import type { PlanStorage } from './planStore';
 import { RUN_SUMMARIES_KEY } from './runStore';
 import { DRAFT_KEY } from './setup/storage';
-import { blockSaving, flushStorage, readStorage, savingBlocked, unblockSaving } from './storage';
+import { blockSaving, flushStorage, readStorage, unblockSaving } from './storage';
+import type { Unblocked } from './storage';
 import { SYNC_KEY } from './sync/state';
 import { isAtLeast } from './version';
 import { SENT_KEY } from './watch/sync';
@@ -111,16 +112,12 @@ export async function secureStoredFormat(): Promise<void> {
   blockSaving(mark);
 }
 
-// Tries again to save a format that could not be saved at launch. True once changes are saved
-export async function retryStoredFormat(): Promise<boolean> {
-  if (!savingBlocked()) return true;
-  // Another tab may have saved data of another version meanwhile
-  const format = readStoredFormat(readStorage);
-  if (format !== 'ok' && format !== 'unmarked') return false;
+// Tries again to save a format that could not be saved at launch, and what was refused since
+export async function retryStoredFormat(): Promise<Unblocked> {
   try {
     return await unblockSaving();
   } catch (e) {
     console.error(`${NOT_SAVED} ${errorName(e)}`);
-    return false;
+    return 'blocked';
   }
 }

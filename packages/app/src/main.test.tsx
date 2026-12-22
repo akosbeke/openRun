@@ -271,7 +271,7 @@ describe('a launch on iOS', () => {
     await launch();
     const { retryStoredFormat } = await import('./lib/storedFormat');
     fs.writeFile.mockRejectedValueOnce(new Error('disk full'));
-    expect(await retryStoredFormat()).toBe(false);
+    expect(await retryStoredFormat()).toBe('blocked');
     expect(files.size).toBe(0);
 
     const { readRestoreFile } = await import('./lib/restore/read');

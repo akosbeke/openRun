@@ -1,3 +1,5 @@
+import exampleJson from './export/example-export.json';
+import type { RestoreFile } from './restore/read';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkStoredFormat } from './storedFormat';
 
@@ -205,25 +207,46 @@ describe('secureStoredFormat', () => {
 
   it('saves again once the marker could be stored on another try', async () => {
     const app = await unmarked();
-    expect(await app.retryStoredFormat()).toBe(false);
+    expect(await app.retryStoredFormat()).toBe('blocked');
     expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(false);
     app.full.mockRestore();
-    expect(await app.retryStoredFormat()).toBe(true);
+    expect(await app.retryStoredFormat()).toBe('saved');
     expect(app.savingBlocked()).toBe(false);
     expect(localStorage.getItem(MARKER)).toBe('5');
     expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(true);
   });
 
+  it('keeps the training that was there, and saves beside it', async () => {
+    localStorage.setItem('openrun.plan', NEW_PLAN);
+    const app = await unmarked();
+    app.writeStorage.setItem('openrun.unit', 'mi');
+    app.full.mockRestore();
+    expect(await app.retryStoredFormat()).toBe('saved');
+    expect({ ...localStorage }).toEqual({
+      [MARKER]: '5',
+      'openrun.plan': NEW_PLAN,
+      'openrun.unit': 'mi',
+    });
+  });
+
   it.each([
+    ['this', { [MARKER]: '5', 'openrun.plan': NEW_PLAN }],
     ['later', { [MARKER]: '6', 'openrun.plan': NEW_PLAN }],
     ['earlier', { 'openrun.plan': OLD_PLAN }],
-  ])('writes no marker over data another tab saved in an %s format', async (_, saved) => {
+  ])('writes nothing over what another tab saved (%s format)', async (_, saved) => {
     const app = await unmarked();
+    app.writeStorage.setItem('openrun.plan', 'the plan of this tab');
     app.full.mockRestore();
     for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value);
-    expect(await app.retryStoredFormat()).toBe(false);
-    expect({ ...localStorage }).toEqual(saved);
+    expect(await app.retryStoredFormat()).toBe('changed');
     expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(false);
+    // Not on a later try either, nor through a restore
+    expect(await app.retryStoredFormat()).toBe('changed');
+    const { runRestore } = await import('./restore/run');
+    const { readRestoreFile } = await import('./restore/read');
+    const file = readRestoreFile(JSON.stringify(exampleJson), '2026-12-16') as RestoreFile;
+    expect(await runRestore(file, new Date('2026-12-16T12:00:00'))).toBe('failed');
+    expect({ ...localStorage }).toEqual(saved);
   });
 
   it('refuses saves while an earlier marker could not be replaced', async () => {
@@ -242,7 +265,7 @@ describe('secureStoredFormat', () => {
     expect(localStorage.length).toBe(0);
     // The delete holds the storage, so no other try saves anything before the restart
     app.full.mockRestore();
-    expect(await app.retryStoredFormat()).toBe(false);
+    expect(await app.retryStoredFormat()).not.toBe('saved');
     expect(localStorage.length).toBe(0);
   });
 
