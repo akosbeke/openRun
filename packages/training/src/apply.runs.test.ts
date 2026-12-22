@@ -601,6 +601,30 @@ describe('applyOperation: linkRun and unlinkRun', () => {
     expect(logFor(planOf(swapped), first.id)).toMatchObject({ runId: 'r2' });
   });
 
+  it('takes the planned name from the copies of an unlinked run too', () => {
+    const doc = holding(start(), run('r1', first.date, { start: `${first.date}T11:00:00.000Z` }));
+    const args = input([{ session: first, workoutId: 'w1' }]);
+    const { doc: both } = imported(applied(doc, link(first.id)), args);
+    expect(both.runs.map((r) => r.planned?.sessionName)).toEqual([first.name, first.name]);
+    const after = applied(both, unlink());
+    expect(after.runs.map((r) => r.id).sort()).toEqual(['r1', 'w1']);
+    for (const r of after.runs) expect(r).not.toHaveProperty('planned');
+  });
+
+  it('keeps the planned name of a copy that a past plan’s log names', () => {
+    const from = { start: `${first.date}T11:00:00.000Z` };
+    const restarted = applied(
+      holding(start(), run('r1', first.date, from)),
+      link(first.id),
+      make({ op: 'startPlan', args: { request: plan.request, id: 'p9', unit: 'km' } }),
+    );
+    const args = input([{ session: first, workoutId: 'w1' }]);
+    const { doc: both } = imported(restarted, args);
+    expect(logFor(planOf(both), first.id)).toMatchObject({ runId: 'w1' });
+    const names = applied(both, unlink('w1')).runs.map((r) => [r.id, r.planned?.sessionName]);
+    expect(Object.fromEntries(names)).toEqual({ r1: first.name, w1: undefined });
+  });
+
   it('refuses to link a run the document does not hold', () => {
     refused('runId', start(), link(first.id));
   });

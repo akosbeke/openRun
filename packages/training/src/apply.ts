@@ -303,7 +303,12 @@ function unlinked(
     throw new InvalidRequestError('runId', 'is not linked to a session of the plan');
   }
   const after = withCurrent(chain, updatePlan(chain.current, unlinkLog(plan, runId)), unitOf(doc));
-  const runs = doc.runs.map((r) => (r.id === runId ? withoutPlanned(r) : r));
+  // An imported copy got the planned name too; one another log names keeps it
+  const stillLinked = linkedRunIds({ ...doc, chain: after });
+  const copies = withCopies(doc.runs, new Set([runId]));
+  const runs = doc.runs.map((r) =>
+    copies.has(r.id) && !stillLinked.has(r.id) ? withoutPlanned(r) : r,
+  );
   return { ...written(doc, after, op.today), runs };
 }
 
