@@ -42,7 +42,7 @@ describe('readProblem', () => {
     { code: 'date-past', params: { date: 'start' } },
     { code: 'plan-too-long', params: { start: '2027-01-04' } },
     { code: 'heat-range', params: { min: 16, max: 50 } },
-    { code: 'rep-speed-step', params: { unit: 'mi' } },
+    { code: 'rep-speed-step', params: { step: 0.1, unit: 'mi' } },
   ])('takes $code as it was stored', (problem) => {
     expect(readProblem(JSON.parse(JSON.stringify(problem)))).toEqual(problem);
   });

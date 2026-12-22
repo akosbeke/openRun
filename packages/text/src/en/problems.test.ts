@@ -14,9 +14,9 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'bad-date': [
     [{ date: 'date', why: 'format' }, 'Date not a YYYY-MM-DD date.'],
     [{ date: 'planStart', why: 'calendar' }, 'Start date not a real calendar date.'],
-    [{ date: 'race', why: 'year' }, 'The race date must be in 9000 or earlier.'],
     [{ date: 'result', why: 'calendar' }, 'The result date not a real calendar date.'],
   ],
+  'date-year': [[{ date: 'race', max: 9000 }, 'The race date must be in 9000 or earlier.']],
   'date-past': [
     [{ date: 'start' }, 'The start date must be today or later.'],
     [{ date: 'date' }, 'Date must be today or later.'],
@@ -47,7 +47,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'race-time-unknown': [[NONE, 'Race distance is too short to predict a time for.']],
   'goal-pace': [
     [
-      NONE,
+      { fast: 150, slow: 900 },
       'Goal time must give a pace from 2:30 to 15:00 per km.',
       'Goal time must give a pace from 4:02 to 24:08 per mile.',
     ],
@@ -155,7 +155,11 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [{ for: 'tuneUp' }, 'Plan only a plan with a goal race can hold a tune-up.'],
   ],
   'no-goal-time': [[NONE, 'Your plan has no goal time to clear.']],
-  'tune-up-near-race': [[{ days: 14 }, 'Pick a date at least two weeks before your race.']],
+  'tune-up-near-race': [
+    [{ days: 14 }, 'Pick a date at least two weeks before your race.'],
+    [{ days: 21 }, 'Pick a date at least 3 weeks before your race.'],
+    [{ days: 10 }, 'Pick a date at least 10 days before your race.'],
+  ],
   'tune-up-on-activity': [[NONE, 'You planned an activity that day. Pick another date.']],
   'tune-up-in-taper': [[NONE, 'Pick a date before your taper starts.']],
   'tune-up-near-another': [[{ days: 7 }, 'Pick a date at least a week from your other tune-up.']],
@@ -168,7 +172,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
       'Pick a distance of at least 0.7 mi, shorter than your race.',
     ],
   ],
-  'tune-up-name': [[{ max: 60 }, 'Give the race a name of 1 to 60 characters.']],
+  'tune-up-name': [[{ min: 1, max: 60 }, 'Give the race a name of 1 to 60 characters.']],
   'tune-up-no-fitness': [[NONE, 'Your plan has no fitness to predict a race time from.']],
 
   'activity-minutes': [[{ min: 10, max: 1440 }, 'Give a time of 10 to 1440 minutes.']],
@@ -209,8 +213,8 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'rep-speeds-count': [[{ count: 3 }, 'Rep speed must have 3 values, one per paced rep.']],
   'rep-speed-range': [[{ min: 3, max: 25 }, 'Rep speed must be at least 3 and at most 25.']],
   'rep-speed-step': [
-    [{ unit: 'km' }, 'Rep speed must be a multiple of 0.1.'],
-    [{ unit: 'mi' }, 'Rep speed must be a multiple of 0.1 mph.'],
+    [{ step: 0.1, unit: 'km' }, 'Rep speed must be a multiple of 0.1.'],
+    [{ step: 0.1, unit: 'mi' }, 'Rep speed must be a multiple of 0.1 mph.'],
   ],
 
   'undo-loses-run': [[NONE, 'The change cannot be undone without losing a done run.']],

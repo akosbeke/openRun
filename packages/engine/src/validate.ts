@@ -128,8 +128,12 @@ export function date(v: unknown, path: string, named: ProblemDate = 'date'): num
   } catch (e) {
     if (e instanceof InvalidRequestError && e.field === 'date') {
       const { problem } = e;
-      if (problem?.code !== 'bad-date') throw e;
-      fail(path, e.message, { ...problem, params: { ...problem.params, date: named } });
+      if (problem?.code === 'bad-date') {
+        fail(path, e.message, { ...problem, params: { ...problem.params, date: named } });
+      }
+      if (problem?.code === 'date-year') {
+        fail(path, e.message, { ...problem, params: { ...problem.params, date: named } });
+      }
     }
     throw e;
   }
@@ -369,15 +373,14 @@ const KIND_FIELDS: Record<PlanRequest['kind'], readonly string[]> = {
 export const PLAN_KINDS: readonly PlanKind[] = ['race', 'runWalk', 'base', 'recovery'];
 
 export function checkedGoalTimeS(goalTimeS: unknown, distanceM: number, field: string): number {
+  const problem: Problem = { code: 'goal-pace', params: GOAL_PACE_RANGE_S_PER_KM };
   if (typeof goalTimeS !== 'number' || !Number.isInteger(goalTimeS) || goalTimeS <= 0) {
-    throw new InvalidRequestError(field, 'must be a positive whole number', { code: 'goal-pace' });
+    throw new InvalidRequestError(field, 'must be a positive whole number', problem);
   }
   const pace = goalTimeS / (distanceM / 1000);
   const { fast, slow } = GOAL_PACE_RANGE_S_PER_KM;
   if (pace < fast || pace > slow) {
-    throw new InvalidRequestError(field, 'must give a pace from 2:30 to 15:00 per km', {
-      code: 'goal-pace',
-    });
+    throw new InvalidRequestError(field, 'must give a pace from 2:30 to 15:00 per km', problem);
   }
   return goalTimeS;
 }

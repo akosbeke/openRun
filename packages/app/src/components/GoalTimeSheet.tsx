@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
+import { GOAL_PACE_RANGE_S_PER_KM } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
 import { useProblemMessage } from '../lib/problemMessage';
@@ -30,7 +31,8 @@ export const GoalTimeSheet: FC<{
       propose({ op: 'setGoalTime', args: goal === undefined ? {} : { goalTimeS: goal } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, { 'no-goal-time': words.problem({ code: 'goal-pace' }, unit) }));
+      const pace = { code: 'goal-pace', params: GOAL_PACE_RANGE_S_PER_KM } as const;
+      setError(problemMessage(e, { 'no-goal-time': words.problem(pace, unit) }));
     }
   };
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { FC } from 'react';
 import {
+  EngineError,
   InvalidRequestError,
   PlanTooLongError,
   PlanTooShortError,
@@ -23,6 +24,7 @@ import { setupHash } from '../../../lib/route';
 import { builtFrom } from '../../../lib/setup/builtFrom';
 import { draftToRequest } from '../../../lib/setup/draft';
 import type { SetupDraft } from '../../../lib/setup/draft';
+import { faultOf, useLoggedFault } from '../../../lib/problemMessage';
 import { setupMessage } from '../../../lib/setup/errors';
 import { stepForField } from '../../../lib/setup/steps';
 import type { AnswerStep } from '../../../lib/setup/steps';
@@ -34,7 +36,10 @@ import { warningTexts } from '../../../lib/warnings';
 import { SetupFrame } from '../SetupFrame';
 import type { FrameProps } from '../SetupFrame';
 
-type Preview = ({ ok: true } & Loaded) | { ok: false; message: string; step: AnswerStep };
+// fault: what to log for an error the runner can't fix
+type Preview =
+  | ({ ok: true } & Loaded)
+  | { ok: false; message: string; step: AnswerStep; fault?: string | undefined };
 
 const FIX_NAMES: Record<AnswerStep, string> = {
   race: 'the race',
@@ -60,6 +65,7 @@ function generate(draft: SetupDraft, fixedStart: boolean, text: Text, unit: Dist
         ok: false,
         message: setupMessage(e, text, unit),
         step: stepForField(e.field, request.kind),
+        fault: faultOf(e),
       };
     }
     if (fixedStart && e instanceof PlanTooShortError) {
@@ -73,6 +79,10 @@ function generate(draft: SetupDraft, fixedStart: boolean, text: Text, unit: Dist
     }
     if (e instanceof PlanTooShortError || e instanceof PlanTooLongError) {
       return { ok: false, message: setupMessage(e, text, unit), step: 'start' };
+    }
+    // No answer is known to cause it, and every kind of plan has this step
+    if (e instanceof EngineError) {
+      return { ok: false, message: setupMessage(e, text, unit), step: 'you', fault: faultOf(e) };
     }
     throw e;
   }
@@ -105,6 +115,7 @@ export const PreviewStep: FC<{
     () => generate(draft, fixedStart, text, unit),
     [draft, fixedStart, text, unit],
   );
+  useLoggedFault(preview.ok ? undefined : preview.fault);
   const facts = useMemo(() => builtFrom(draft, unit), [draft, unit]);
   const [confirming, setConfirming] = useState(false);
 

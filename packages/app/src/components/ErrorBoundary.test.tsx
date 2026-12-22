@@ -14,8 +14,8 @@ afterEach(() => {
 });
 
 describe('ErrorBoundary', () => {
-  it('shows the error instead of a blank page', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  it('shows a plain sentence instead of a blank page, and leaves the error to the console', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     render(
       <ErrorBoundary>
         <Broken />
@@ -24,7 +24,14 @@ describe('ErrorBoundary', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Something went wrong' }).className).toBe(
       'page-title',
     );
-    expect(screen.getByText('render failed').closest('.notice')).toBeTruthy();
+    const notice = screen.getByText(
+      "openRun can't show this page. Close it and open it again. If that doesn't help, resetting deletes the saved plan on this device.",
+    );
+    expect(notice.closest('.notice')).toBeTruthy();
+    expect(document.body.textContent).not.toContain('render failed');
+    // React logs it
+    const errors = logged.mock.calls.flat().filter((x) => x instanceof Error);
+    expect(errors.map((e) => e.message)).toEqual(['render failed']);
     expect(screen.getByRole('button', { name: 'Reset saved plan' }).className).toBe(
       'button button-primary',
     );

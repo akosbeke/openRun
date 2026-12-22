@@ -173,7 +173,9 @@ describe('MoveSheet', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       "This change can't be applied. Your plan is unchanged.",
     );
-    expect(logged).toHaveBeenCalledWith(error);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      'An engine error without a problem: rule dates broken in week 3',
+    );
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     logged.mockRestore();

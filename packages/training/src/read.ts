@@ -1,4 +1,5 @@
 import {
+  EngineError,
   InvalidRequestError,
   MAX_REPEAT,
   PlanInvariantError,
@@ -91,6 +92,7 @@ export function describeError(e: unknown): string {
   if (e instanceof UnknownFieldError) return 'unknown field';
   if (e instanceof InvalidRequestError) return `invalid ${e.field}`;
   if (e instanceof PlanInvariantError) return `rule ${e.rule} broken in week ${e.weekIndex}`;
+  if (e instanceof EngineError) return e.problem?.code ?? 'engine fault';
   if (e instanceof SyntaxError) return 'not valid JSON';
   return 'malformed';
 }

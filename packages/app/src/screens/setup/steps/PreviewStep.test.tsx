@@ -206,10 +206,23 @@ describe('PreviewStep', () => {
     expect(link.getAttribute('href')).toBe('#/setup/race');
   });
 
-  it('lets an engine bug reach the error boundary', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  it('says an engine bug plainly, and logs it once without its message', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     engine.fail = new PlanInvariantError('volume', 3, 'grew too fast');
-    expect(() => renderStep('preview', draft)).toThrow(PlanInvariantError);
+    renderStep('preview', draft);
+    const alert = screen.getByRole('alert');
+    expect(within(alert).getByText('No plan can be made from these answers.')).toBeTruthy();
+    expect(within(alert).getByRole('link', { name: 'Change your level' })).toBeTruthy();
+    expect(isDisabled(createButton())).toBe(true);
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      'An engine error without a problem: rule volume broken in week 3',
+    );
+  });
+
+  it('lets any other error reach the error boundary', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    engine.fail = new TypeError('boom');
+    expect(() => renderStep('preview', draft)).toThrow(TypeError);
   });
 
   it('creates the plan right away when none is stored', () => {

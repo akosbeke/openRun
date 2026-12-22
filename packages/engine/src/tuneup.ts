@@ -46,7 +46,7 @@ function checkedName(v: unknown): string {
     throw new InvalidRequestError(
       'race.name',
       `must be 1 to ${TUNE_UP_NAME_MAX_CHARS} characters`,
-      { code: 'tune-up-name', params: { max: TUNE_UP_NAME_MAX_CHARS } },
+      { code: 'tune-up-name', params: { min: 1, max: TUNE_UP_NAME_MAX_CHARS } },
     );
   }
   return name;

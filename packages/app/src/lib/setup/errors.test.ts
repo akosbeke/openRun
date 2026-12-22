@@ -1,6 +1,5 @@
 import { InvalidRequestError } from '@openrun/engine';
 import { textFor } from '@openrun/text';
-import { vi } from 'vitest';
 import { setupMessage } from './errors';
 
 describe('setupMessage', () => {
@@ -14,10 +13,7 @@ describe('setupMessage', () => {
   });
 
   it('does not speak of a changed plan for a fault without a problem', () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const e = new InvalidRequestError('race', 'must be an object');
     expect(setupMessage(e, textFor('en'), 'km')).toBe('No plan can be made from these answers.');
-    expect(logged).toHaveBeenCalledExactlyOnceWith(e);
-    logged.mockRestore();
   });
 });

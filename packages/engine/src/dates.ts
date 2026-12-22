@@ -8,7 +8,7 @@ const MAX_YEAR = 9000;
 
 export const WEEKDAYS: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
-const badDate = (why: 'format' | 'calendar' | 'year'): Problem => ({
+const badDate = (why: 'format' | 'calendar'): Problem => ({
   code: 'bad-date',
   params: { date: 'date', why },
 });
@@ -28,7 +28,10 @@ function epochDay(s: string): { day: number; year: number } {
 export function parseIsoDate(s: string): number {
   const { day, year } = epochDay(s);
   if (year > MAX_YEAR)
-    throw new InvalidRequestError('date', `must be in ${MAX_YEAR} or earlier`, badDate('year'));
+    throw new InvalidRequestError('date', `must be in ${MAX_YEAR} or earlier`, {
+      code: 'date-year',
+      params: { date: 'date', max: MAX_YEAR },
+    });
   return day;
 }
 

@@ -48,6 +48,7 @@ export const AwaySheet: FC<{
           'date-past': startMessage,
           'date-outside-plan': startMessage,
           'bad-date': ({ params }) => (params.date === 'start' ? startMessage : TOO_LONG),
+          'date-year': ({ params }) => (params.date === 'start' ? startMessage : TOO_LONG),
         }),
       );
     }

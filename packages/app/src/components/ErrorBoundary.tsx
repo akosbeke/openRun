@@ -14,21 +14,24 @@ function resetSavedPlan() {
   window.location.reload();
 }
 
-export class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
-  override state = { error: null as Error | null };
+const TEXT =
+  "openRun can't show this page. Close it and open it again. If that doesn't help, resetting deletes the saved plan on this device.";
 
-  static getDerivedStateFromError(error: unknown) {
-    return { error: error instanceof Error ? error : new Error(String(error)) };
+// React logs the error itself, so none of it is shown
+export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
 
   override render() {
-    const { error } = this.state;
-    if (!error) return this.props.children;
+    if (!this.state.failed) return this.props.children;
     return (
       <main className="shell">
         <div className="plan">
           <h1 className="page-title">Something went wrong</h1>
-          <Notice text={error.message}>
+          <Notice text={TEXT}>
             <Button onClick={resetSavedPlan}>Reset saved plan</Button>
           </Notice>
         </div>

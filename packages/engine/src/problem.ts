@@ -14,8 +14,9 @@ export interface ProblemParams {
 
   readonly 'bad-date': {
     readonly date: ProblemDate;
-    readonly why: 'format' | 'calendar' | 'year';
+    readonly why: 'format' | 'calendar';
   };
+  readonly 'date-year': { readonly date: ProblemDate; readonly max: number };
   readonly 'date-past': { readonly date: ProblemDate };
   readonly 'date-outside-plan': { readonly date: ProblemDate };
 
@@ -25,7 +26,7 @@ export interface ProblemParams {
   readonly 'recovery-before-race': undefined;
   readonly 'race-distance-range': { readonly max: number }; // metres
   readonly 'race-time-unknown': undefined;
-  readonly 'goal-pace': undefined;
+  readonly 'goal-pace': { readonly fast: number; readonly slow: number }; // seconds per km
   readonly 'name-too-long': { readonly max: number };
   readonly 'notes-too-long': { readonly max: number };
   readonly 'weekly-volume-max': { readonly km: number };
@@ -101,7 +102,7 @@ export interface ProblemParams {
   readonly 'tune-up-after-hard-day': undefined;
   // Under the least, or not shorter than the goal race
   readonly 'tune-up-distance': { readonly min: number }; // metres
-  readonly 'tune-up-name': { readonly max: number };
+  readonly 'tune-up-name': Range;
   readonly 'tune-up-no-fitness': undefined;
 
   readonly 'activity-minutes': Range;
@@ -139,7 +140,8 @@ export interface ProblemParams {
   readonly 'rep-speeds-too-many': { readonly count: number };
   readonly 'rep-speeds-count': { readonly count: number };
   readonly 'rep-speed-range': Range; // km/h
-  readonly 'rep-speed-step': { readonly unit: DistanceUnit };
+  // A step in km/h, or in mph
+  readonly 'rep-speed-step': { readonly step: number; readonly unit: DistanceUnit };
 
   readonly 'undo-loses-run': undefined;
   readonly 'change-not-found': undefined;
@@ -180,7 +182,8 @@ const CHECKS: {
     : { readonly [K in keyof ProblemParams[C]]: Check };
 } = {
   general: null,
-  'bad-date': { date, why: among('format', 'calendar', 'year') },
+  'bad-date': { date, why: among('format', 'calendar') },
+  'date-year': { date, max: number },
   'date-past': { date },
   'date-outside-plan': { date },
   'plan-too-short': { minimum: number, available: number },
@@ -189,7 +192,7 @@ const CHECKS: {
   'recovery-before-race': null,
   'race-distance-range': { max: number },
   'race-time-unknown': null,
-  'goal-pace': null,
+  'goal-pace': { fast: number, slow: number },
   'name-too-long': { max: number },
   'notes-too-long': { max: number },
   'weekly-volume-max': { km: number },
@@ -256,7 +259,7 @@ const CHECKS: {
   'tune-up-on-log': null,
   'tune-up-after-hard-day': null,
   'tune-up-distance': { min: number },
-  'tune-up-name': { max: number },
+  'tune-up-name': range,
   'tune-up-no-fitness': null,
   'activity-minutes': range,
   'activity-on-race-day': null,
@@ -290,7 +293,7 @@ const CHECKS: {
   'rep-speeds-too-many': { count: number },
   'rep-speeds-count': { count: number },
   'rep-speed-range': range,
-  'rep-speed-step': { unit: among('km', 'mi') },
+  'rep-speed-step': { step: number, unit: among('km', 'mi') },
   'undo-loses-run': null,
   'change-not-found': null,
 };

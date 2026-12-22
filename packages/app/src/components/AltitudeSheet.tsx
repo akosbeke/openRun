@@ -53,6 +53,7 @@ export const AltitudeSheet: FC<{
       setError(
         problemMessage(e, {
           'bad-date': atStart,
+          'date-year': atStart,
           'date-past': atStart,
           'date-outside-plan': atStart,
         }),

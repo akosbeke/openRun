@@ -1,7 +1,20 @@
 import { fireEvent, screen } from '@testing-library/react';
+import { PlanInvariantError } from '@openrun/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { continueButton, expectHiddenLabel, isDisabled, renderStep } from '../../../test/setupFlow';
+
+const engine = vi.hoisted(() => ({ fail: undefined as Error | undefined }));
+vi.mock('@openrun/engine', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@openrun/engine')>();
+  return {
+    ...actual,
+    generatePlan: (...args: Parameters<typeof actual.generatePlan>) => {
+      if (engine.fail) throw engine.fail;
+      return actual.generatePlan(...args);
+    },
+  };
+});
 
 const answers: Partial<SetupDraft> = {
   kind: 'race',
@@ -18,7 +31,10 @@ describe('StartStep', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 10, 12));
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    engine.fail = undefined;
+    vi.useRealTimers();
+  });
 
   it('names the group for screen readers only, as the page says it already', () => {
     renderStep('start', answers);
@@ -80,6 +96,18 @@ describe('StartStep', () => {
     const { draft } = renderStep('start', { ...answers, startDate: '2026-12-11' });
     expect(draft().startDate).toBe('2026-12-11');
     expect(row(/^Tomorrow/).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('logs an engine bug once, however often the step renders', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    engine.fail = new PlanInvariantError('volume', 3, 'grew too fast');
+    // A stored date that is no option makes the step render again
+    renderStep('start', { ...answers, startDate: '2026-12-01' });
+    expect(row(/^Today/).textContent).toContain('No plan can be made from these answers.');
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      'An engine error without a problem: rule volume broken in week 3',
+    );
+    logged.mockRestore();
   });
 
   it('gives a limit in miles', () => {

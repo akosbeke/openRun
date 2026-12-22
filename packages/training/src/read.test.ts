@@ -1,4 +1,4 @@
-import { followOn } from '@openrun/engine';
+import { EngineError, followOn } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
 import { MAX_HISTORY } from './plan.js';
 import {
@@ -71,6 +71,10 @@ describe('describeError', () => {
   it('names the kind of failure without quoting stored values', () => {
     expect(describeError(new SyntaxError('Unexpected token x'))).toBe('not valid JSON');
     expect(describeError(new Error('secret'))).toBe('malformed');
+    expect(describeError(new EngineError('secret'))).toBe('engine fault');
+    expect(describeError(new EngineError('secret', { code: 'undo-loses-run' }))).toBe(
+      'undo-loses-run',
+    );
   });
 });
 

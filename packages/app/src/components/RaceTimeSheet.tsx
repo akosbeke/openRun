@@ -8,7 +8,6 @@ import { MAIN, ResultFields } from '../screens/setup/steps/FitnessStep';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
-// The engine names notBefore (today) when no week after this one is left to change
 // initial: a result with a time can be previewed at once
 export const RaceTimeSheet: FC<{
   today: IsoDate;

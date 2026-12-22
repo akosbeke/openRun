@@ -20,7 +20,6 @@ const PRESETS = [
 ];
 const OTHER = 'Other';
 
-// The engine's least distance is 1 km; 0.6 mi would fall under it
 const OWN: OwnMessages = {
   'date-past': 'Pick a date from today on.',
   'date-outside-plan': 'Pick a date inside your plan.',

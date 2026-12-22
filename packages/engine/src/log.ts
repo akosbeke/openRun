@@ -151,7 +151,7 @@ function repKph(v: unknown, path: string, count: number, unit: DistanceUnit): nu
     if (Math.abs(tenths - Math.round(tenths)) > 1e-9) {
       fail(p, `must be a multiple of 0.1${unit === 'mi' ? ' mph' : ''}`, {
         code: 'rep-speed-step',
-        params: { unit },
+        params: { step: 0.1, unit },
       });
     }
     return value;

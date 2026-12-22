@@ -1,6 +1,6 @@
 import type { DistanceUnit } from '@openrun/engine';
 import type { Text } from '@openrun/text';
-import { problemMessage } from '../problemMessage';
+import { errorText } from '../problemMessage';
 import type { OwnMessages } from '../problemMessage';
 
 const OWN: OwnMessages = {
@@ -15,4 +15,4 @@ export const setupMessage = (
   text: Text,
   unit: DistanceUnit,
   own?: OwnMessages,
-): string => problemMessage(e, text, unit, { ...OWN, ...own });
+): string => errorText(e, text, unit, { ...OWN, ...own });

@@ -1,6 +1,6 @@
 import { ceilingF, ceilingFt, floorF, floorFt, metresPer } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Problem, ProblemDate } from '@openrun/engine';
-import { dayName, grouped, shortDate } from './format.js';
+import { dayName, grouped, raceTime, shortDate } from './format.js';
 
 const DATES: Record<ProblemDate, string> = {
   date: 'Date',
@@ -23,6 +23,13 @@ const atMost = (metres: number, unit: DistanceUnit): string =>
 const atLeast = (metres: number, unit: DistanceUnit): string =>
   `${Math.ceil((metres * 10) / metresPer(unit)) / 10} ${unit}`;
 
+// "a week", "two weeks", "10 days"
+function timeSpan(days: number): string {
+  if (days === 7) return 'a week';
+  if (days === 14) return 'two weeks';
+  return days % 7 === 0 ? `${days / 7} weeks` : `${days} days`;
+}
+
 // What a runner can do about a refused change, or why it was refused
 export function problemText(problem: Problem, unit: DistanceUnit): string {
   switch (problem.code) {
@@ -31,13 +38,11 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
 
     case 'bad-date': {
       const { date, why } = problem.params;
-      const fault = {
-        format: 'not a YYYY-MM-DD date',
-        calendar: 'not a real calendar date',
-        year: 'must be in 9000 or earlier',
-      }[why];
-      return `${DATES[date]} ${fault}.`;
+      const kind = { format: 'YYYY-MM-DD', calendar: 'real calendar' }[why];
+      return `${DATES[date]} not a ${kind} date.`;
     }
+    case 'date-year':
+      return `${DATES[problem.params.date]} must be in ${problem.params.max} or earlier.`;
     case 'date-past':
       return `${DATES[problem.params.date]} must be today or later.`;
     case 'date-outside-plan':
@@ -58,11 +63,12 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
     // The least distance depends on fitness, so it is not named
     case 'race-time-unknown':
       return 'Race distance is too short to predict a time for.';
-    // The engine's goal pace range, 2:30 to 15:00 per km, rounded inwards in miles
-    case 'goal-pace':
-      return unit === 'mi'
-        ? 'Goal time must give a pace from 4:02 to 24:08 per mile.'
-        : 'Goal time must give a pace from 2:30 to 15:00 per km.';
+    case 'goal-pace': {
+      const perUnit = metresPer(unit) / 1000;
+      const fast = raceTime(Math.ceil(problem.params.fast * perUnit));
+      const slow = raceTime(Math.floor(problem.params.slow * perUnit));
+      return `Goal time must give a pace from ${fast} to ${slow} per ${unit === 'mi' ? 'mile' : 'km'}.`;
+    }
     case 'name-too-long':
       return `Name must be at most ${problem.params.max} characters.`;
     case 'notes-too-long':
@@ -201,13 +207,13 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
     case 'no-goal-time':
       return 'Your plan has no goal time to clear.';
     case 'tune-up-near-race':
-      return 'Pick a date at least two weeks before your race.';
+      return `Pick a date at least ${timeSpan(problem.params.days)} before your race.`;
     case 'tune-up-on-activity':
       return 'You planned an activity that day. Pick another date.';
     case 'tune-up-in-taper':
       return 'Pick a date before your taper starts.';
     case 'tune-up-near-another':
-      return 'Pick a date at least a week from your other tune-up.';
+      return `Pick a date at least ${timeSpan(problem.params.days)} from your other tune-up.`;
     case 'tune-up-on-log':
       return 'You already ran that day. Pick another date.';
     case 'tune-up-after-hard-day':
@@ -215,7 +221,7 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
     case 'tune-up-distance':
       return `Pick a distance of at least ${atLeast(problem.params.min, unit)}, shorter than your race.`;
     case 'tune-up-name':
-      return `Give the race a name of 1 to ${problem.params.max} characters.`;
+      return `Give the race a name of ${problem.params.min} to ${problem.params.max} characters.`;
     case 'tune-up-no-fitness':
       return 'Your plan has no fitness to predict a race time from.';
 
@@ -287,7 +293,7 @@ export function problemText(problem: Problem, unit: DistanceUnit): string {
     case 'rep-speed-range':
       return `Rep speed must be at least ${problem.params.min} and at most ${problem.params.max}.`;
     case 'rep-speed-step':
-      return `Rep speed must be a multiple of 0.1${problem.params.unit === 'mi' ? ' mph' : ''}.`;
+      return `Rep speed must be a multiple of ${problem.params.step}${problem.params.unit === 'mi' ? ' mph' : ''}.`;
 
     case 'undo-loses-run':
       return 'The change cannot be undone without losing a done run.';
