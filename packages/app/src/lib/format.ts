@@ -120,31 +120,6 @@ export function formatActivityTime(seconds: number): string {
   return hours > 0 ? `${hours} h ${pad2(minutes)}` : `${minutes} min`;
 }
 
-const ACTIVITY_NAMES: Record<ActivityType, string> = {
-  walk: 'Walk',
-  hike: 'Hike',
-  cycle: 'Ride',
-  swim: 'Swim',
-  row: 'Row',
-  elliptical: 'Elliptical',
-  stairs: 'Stairs',
-  crossCountrySki: 'Cross-country ski',
-  downhillSki: 'Downhill ski',
-  snowboard: 'Snowboard',
-  strength: 'Strength',
-  hiit: 'HIIT',
-  yoga: 'Yoga',
-  pilates: 'Pilates',
-  dance: 'Dance',
-  climbing: 'Climbing',
-  paddle: 'Paddling',
-  teamSport: 'Team sport',
-  racketSport: 'Racket sport',
-  other: 'Workout',
-};
-
-export const activityName = (type: ActivityType): string => ACTIVITY_NAMES[type];
-
 // The activity in a sentence: "Your 2 h ___ yesterday", "Ease after your ___"
 const ACTIVITY_NOUNS: Record<ActivityType, string> = {
   walk: 'walk',

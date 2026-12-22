@@ -353,7 +353,7 @@ describe('buildRunSession: targets and metadata', () => {
       id: '2026-12-01-run-2',
       date: '2026-12-01',
       templateId: 'cruise-1k',
-      name: 'Cruise kilometres',
+      nameId: 'cruise-1k',
       purpose: 'threshold',
       quality: true,
       effort: 4,
@@ -427,7 +427,7 @@ describe('buildRunSession: miles', () => {
   it('builds cruise miles from 1 mi reps, 2 at the start and 4 at the end', () => {
     const lo = build('cruise-1k', { unit: 'mi', progress: 0 });
     const hi = build('cruise-1k', { unit: 'mi' });
-    expect(hi.name).toBe('Cruise miles');
+    expect(hi.nameId).toBe('cruise-1mi');
     expect(hi.templateId).toBe('cruise-1k');
     expect(repGoal(hi)).toEqual({ type: 'distance', metres: MILE_M });
     expect(lo.blocks[0]?.repeat).toBe(2);
@@ -438,7 +438,7 @@ describe('buildRunSession: miles', () => {
   it('builds cruise 1.5 miles from 1.5 mi reps, 2 then 3', () => {
     const lo = build('cruise-2k', { unit: 'mi', progress: 0 });
     const hi = build('cruise-2k', { unit: 'mi' });
-    expect(hi.name).toBe('Cruise 1.5 miles');
+    expect(hi.nameId).toBe('cruise-1.5mi');
     expect(repGoal(hi)).toEqual({ type: 'distance', metres: 2414.016 });
     expect(lo.blocks[0]?.repeat).toBe(2);
     expect(hi.blocks[0]?.repeat).toBe(3);
@@ -447,7 +447,7 @@ describe('buildRunSession: miles', () => {
 
   it('keeps 1000 m interval reps and renames them', () => {
     const s = build('intervals-1000', { unit: 'mi' });
-    expect(s.name).toBe('1000 m intervals');
+    expect(s.nameId).toBe('intervals-1000m');
     expect(repGoal(s)).toEqual({ type: 'distance', metres: 1000 });
   });
 

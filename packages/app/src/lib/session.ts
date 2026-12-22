@@ -24,7 +24,6 @@ import { shapeBars } from '@openrun/training';
 import type { ArchivedPlan } from '@openrun/training';
 import type { SessionState } from './dayState';
 import {
-  activityName,
   activityNoun,
   capitalized,
   formatDateRange,
@@ -147,24 +146,12 @@ export function planDates(plan: Plan, end: IsoDate = chainEnd(plan)): string {
   return formatDateRange(first, end);
 }
 
-// request: of the session's plan. The engine names an unnamed race of another length in the
-// plan's unit, so it is named as the plan header names it
-export function sessionName(s: Session, request: PlanRequest, unit: DistanceUnit): string {
-  if (s.kind === 'strength') return 'Strength';
-  if (s.kind === 'activity') return activityName(s.type);
-  if (s.kind === 'race' && request.kind === 'race' && !request.race.name) {
-    const standard = typeof request.race.distance === 'string';
-    return (standard && s.name) || planName(request, unit);
-  }
-  return s.name;
-}
-
 export function sessionRowText(
   s: Session,
-  request: PlanRequest,
   unit: DistanceUnit,
+  text: Text,
 ): { name: string; size: string; note?: string } {
-  const name = sessionName(s, request, unit);
+  const name = text.sessionName(s, unit);
   switch (s.kind) {
     case 'run':
       return { name, size: sessionSize(s, unit) };
@@ -187,9 +174,9 @@ export function sessionRowText(
   }
 }
 
-export function strengthItemText(item: StrengthItem): string {
+export function strengthItemText(item: StrengthItem, text: Text): string {
   const amount = 'reps' in item ? `${item.reps}` : `${item.seconds} s`;
-  return `${item.name} ${item.sets} × ${amount}${item.perSide ? ' each side' : ''}`;
+  return `${text.exercise(item.exerciseId)} ${item.sets} × ${amount}${item.perSide ? ' each side' : ''}`;
 }
 
 const isPurpose = (r: Reason) => r.code === 'SESSION_PURPOSE';

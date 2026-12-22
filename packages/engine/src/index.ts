@@ -11,7 +11,7 @@ export {
   isOpenEndedBase,
 } from './chain.js';
 export { daysBetween, isInstant, weekdayOf } from './dates.js';
-export { runNameId } from './library.js';
+export { RUN_NAME_IDS, runNameId } from './library.js';
 export { recommendStyle } from './style.js';
 export type { StyleInput } from './style.js';
 export { fitnessBasis } from './profile.js';
@@ -115,6 +115,7 @@ export { bestEfforts } from './bests.js';
 export { matchRecording } from './recording.js';
 export { dismissPaceSuggestion, judgeSession, paceCheck } from './pacecheck.js';
 export { dismissSkipSuggestion, skipSuggestion } from './skip.js';
+export type { ExerciseId } from './strengthLibrary.js';
 export { strengthBlocks, strengthChecklist } from './checklist.js';
 export { stepDurationS } from './steps.js';
 export { validateRequest } from './validate.js';

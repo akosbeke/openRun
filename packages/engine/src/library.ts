@@ -43,7 +43,6 @@ export type TemplateParams =
 
 export interface Template {
   id: TemplateId;
-  name: string;
   purpose: Purpose;
   zone: 'E' | 'M' | 'T' | 'I' | 'R' | 'effort' | 'test'; // hardest zone in the session
   quality: boolean;
@@ -99,7 +98,6 @@ function reps(
 export const LIBRARY: readonly Template[] = [
   {
     id: 'easy',
-    name: 'Easy run',
     purpose: 'aerobic',
     zone: 'E',
     quality: false,
@@ -111,7 +109,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'recovery-run',
-    name: 'Recovery run',
     purpose: 'recovery',
     zone: 'E',
     quality: false,
@@ -123,7 +120,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'easy-strides',
-    name: 'Easy run with strides',
     purpose: 'speed',
     zone: 'R',
     quality: false,
@@ -135,7 +131,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'fartlek-light',
-    name: 'Light fartlek',
     purpose: 'aerobic',
     zone: 'effort',
     quality: false,
@@ -147,7 +142,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'hill-sprints',
-    name: 'Short hill sprints',
     purpose: 'speed',
     zone: 'R',
     quality: false,
@@ -159,7 +153,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'fartlek-structured',
-    name: 'Structured fartlek',
     purpose: 'vo2max',
     zone: 'I',
     quality: true,
@@ -171,7 +164,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'hill-repeats',
-    name: 'Hill repeats',
     purpose: 'vo2max',
     zone: 'I',
     quality: true,
@@ -183,7 +175,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'reps-200',
-    name: '200 m reps',
     purpose: 'speed',
     zone: 'R',
     quality: true,
@@ -195,7 +186,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'reps-400',
-    name: '400 m reps',
     purpose: 'speed',
     zone: 'R',
     quality: true,
@@ -207,7 +197,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'intervals-800',
-    name: '800 m intervals',
     purpose: 'vo2max',
     zone: 'I',
     quality: true,
@@ -219,7 +208,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'intervals-1000',
-    name: 'Kilometre intervals',
     purpose: 'vo2max',
     zone: 'I',
     quality: true,
@@ -231,7 +219,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'intervals-1200',
-    name: '1200 m intervals',
     purpose: 'vo2max',
     zone: 'I',
     quality: true,
@@ -243,7 +230,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'intervals-3min',
-    name: 'Three-minute intervals',
     purpose: 'vo2max',
     zone: 'I',
     quality: true,
@@ -255,7 +241,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'pyramid',
-    name: 'Pyramid',
     purpose: 'vo2max',
     zone: 'I',
     quality: true,
@@ -267,7 +252,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'cruise-1k',
-    name: 'Cruise kilometres',
     purpose: 'threshold',
     zone: 'T',
     quality: true,
@@ -279,7 +263,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'cruise-2k',
-    name: 'Cruise 2 km',
     purpose: 'threshold',
     zone: 'T',
     quality: true,
@@ -291,7 +274,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'tempo-continuous',
-    name: 'Continuous tempo',
     purpose: 'threshold',
     zone: 'T',
     quality: true,
@@ -303,7 +285,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'tempo-split',
-    name: 'Split tempo',
     purpose: 'threshold',
     zone: 'T',
     quality: true,
@@ -315,7 +296,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'threshold-speed',
-    name: 'Threshold, then speed',
     purpose: 'raceSpecific',
     zone: 'I',
     quality: true,
@@ -327,7 +307,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'progression',
-    name: 'Progression run',
     purpose: 'threshold',
     zone: 'T',
     quality: true,
@@ -346,7 +325,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'marathon-pace',
-    name: 'Marathon-pace run',
     purpose: 'raceSpecific',
     zone: 'M',
     quality: true,
@@ -358,7 +336,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'long-easy',
-    name: 'Long run',
     purpose: 'endurance',
     zone: 'E',
     quality: false,
@@ -370,7 +347,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'long-progressive',
-    name: 'Progressive long run',
     purpose: 'endurance',
     zone: 'M',
     quality: false,
@@ -388,7 +364,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'long-fast-finish',
-    name: 'Long run, fast finish',
     purpose: 'raceSpecific',
     zone: 'T',
     quality: false,
@@ -406,7 +381,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'long-mp-blocks',
-    name: 'Long run with marathon-pace blocks',
     purpose: 'raceSpecific',
     zone: 'M',
     quality: false,
@@ -424,7 +398,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'time-trial-5k',
-    name: '5K time trial',
     purpose: 'test',
     zone: 'test',
     quality: true,
@@ -436,7 +409,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'sharpener',
-    name: 'Race-week sharpener',
     purpose: 'speed',
     zone: 'I',
     quality: true,
@@ -448,7 +420,6 @@ export const LIBRARY: readonly Template[] = [
   },
   {
     id: 'run-walk',
-    name: 'Run/walk',
     purpose: 'aerobic',
     zone: 'effort',
     quality: false,
@@ -467,26 +438,30 @@ export function getTemplate(id: TemplateId): Template {
 }
 
 // Metric-named templates, restated for a plan in miles; the template id never changes
-const MILE_VARIANTS: Partial<
-  Record<TemplateId, { nameId: RunNameId; changes: Partial<Pick<Template, 'name' | 'params'>> }>
-> = {
+const MILE_VARIANTS: Partial<Record<TemplateId, { nameId: RunNameId; params?: TemplateParams }>> = {
   'cruise-1k': {
     nameId: 'cruise-1mi',
-    changes: { name: 'Cruise miles', params: reps(MILE_M, undefined, [2, 4], 60) },
+    params: reps(MILE_M, undefined, [2, 4], 60),
   },
   'cruise-2k': {
     nameId: 'cruise-1.5mi',
-    changes: { name: 'Cruise 1.5 miles', params: reps(1.5 * MILE_M, undefined, [2, 3], 90) },
+    params: reps(1.5 * MILE_M, undefined, [2, 3], 90),
   },
-  'intervals-1000': { nameId: 'intervals-1000m', changes: { name: '1000 m intervals' } },
+  'intervals-1000': { nameId: 'intervals-1000m' },
 };
+
+export const RUN_NAME_IDS: readonly RunNameId[] = [
+  ...LIBRARY.map((t) => t.id),
+  ...Object.values(MILE_VARIANTS).map((v) => v.nameId),
+  'easy-walk',
+];
 
 const mileVariant = (id: TemplateId, unit: DistanceUnit) =>
   unit === 'mi' ? MILE_VARIANTS[id] : undefined;
 
 export function inUnit(template: Template, unit: DistanceUnit): Template {
-  const variant = mileVariant(template.id, unit);
-  return variant ? { ...template, ...variant.changes } : template;
+  const params = mileVariant(template.id, unit)?.params;
+  return params ? { ...template, params } : template;
 }
 
 export function runNameId(templateId: TemplateId, unit: DistanceUnit): RunNameId {
@@ -500,7 +475,7 @@ export function sessionPurpose(template: Template, unit: DistanceUnit): Reason {
     params: {
       templateId: template.id,
       purpose: template.purpose,
-      ...(inUnit(template, unit) !== template && { unit }),
+      ...(mileVariant(template.id, unit) && { unit }),
     },
   };
 }

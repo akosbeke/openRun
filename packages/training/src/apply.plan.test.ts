@@ -208,7 +208,7 @@ describe('applyOperation: plan changes', () => {
     );
     const current = currentOf(after);
     expect(current.history[0]).toEqual({ id: 'e1', label: 'Moved', appliedAt: AT, before: plan });
-    const moved = sessions(current.plan).filter((s) => s.kind === 'run' && s.name === run.name);
+    const moved = sessions(current.plan).filter((s) => s.kind === 'run' && s.nameId === run.nameId);
     expect(moved.map((s) => s.date)).toContain(toDate);
     expect(moved.map((s) => s.date)).not.toContain(run.date);
     expect(outcome).toEqual({ kind: 'none' });

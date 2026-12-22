@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PlanInvariantError, shortenSession } from '@openrun/engine';
 import type { Plan } from '@openrun/engine';
@@ -8,6 +9,8 @@ import { findSession } from '../lib/dates';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans, milesPlan } from '../test/plans';
 import { ShortenSheet } from './ShortenSheet';
+
+const text = textFor('en');
 
 // An engine bug cannot be reached with a valid plan, so the operation is made to throw one
 vi.mock('@openrun/engine', async (importOriginal) => {
@@ -62,7 +65,7 @@ describe('ShortenSheet', () => {
     type('Length in minutes', '40');
     fireEvent.click(preview());
     expect(propose).toHaveBeenCalledOnce();
-    expect(propose.mock.calls[0]?.[1]).toBe(`Shorten ${session.name} to 40 min`);
+    expect(propose.mock.calls[0]?.[1]).toBe(`Shorten ${text.runName(session.nameId)} to 40 min`);
     expect(Math.abs(proposed(propose, TIMED_RUN).estimatedDurationS - 40 * 60)).toBeLessThan(120);
     expect(onClose).toHaveBeenCalledOnce();
   });
@@ -74,7 +77,7 @@ describe('ShortenSheet', () => {
     expectNoKm();
     type('Length in miles', '3');
     fireEvent.click(preview());
-    expect(propose.mock.calls[0]?.[1]).toBe(`Shorten ${session.name} to 3 mi`);
+    expect(propose.mock.calls[0]?.[1]).toBe(`Shorten ${text.runName(session.nameId)} to 3 mi`);
     expect(Math.abs((proposed(propose, MILES_RUN).estimatedDistanceM ?? 0) - 4828)).toBeLessThan(
       200,
     );
@@ -85,7 +88,7 @@ describe('ShortenSheet', () => {
     type('Length in km', '3,5');
     expect(preview().disabled).toBe(false);
     fireEvent.click(preview());
-    expect(propose.mock.calls[0]?.[1]).toBe(`Shorten ${session.name} to 3.5 km`);
+    expect(propose.mock.calls[0]?.[1]).toBe(`Shorten ${text.runName(session.nameId)} to 3.5 km`);
   });
 
   it('takes the least distance the hint gives', () => {

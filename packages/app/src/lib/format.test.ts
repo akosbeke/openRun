@@ -1,6 +1,5 @@
 import { ACTIVITY_TYPES } from '@openrun/engine';
 import {
-  activityName,
   activityNoun,
   formatAbout,
   formatActivityTime,
@@ -324,25 +323,6 @@ describe('formatClimb', () => {
     expect(formatClimb(0, 'km')).toBe('0 m');
     expect(formatClimb(120, 'mi')).toBe('394 ft');
     expect(formatClimb(1200, 'mi')).toBe('3937 ft');
-  });
-});
-
-describe('activityName', () => {
-  it.each(ACTIVITY_TYPES)('names %s', (type) => {
-    expect(activityName(type)).not.toBe('');
-  });
-
-  it('gives every type its own name', () => {
-    expect(new Set(ACTIVITY_TYPES.map(activityName)).size).toBe(ACTIVITY_TYPES.length);
-  });
-
-  it('names the common ones as Health does', () => {
-    expect((['hike', 'cycle', 'crossCountrySki', 'other'] as const).map(activityName)).toEqual([
-      'Hike',
-      'Ride',
-      'Cross-country ski',
-      'Workout',
-    ]);
   });
 });
 

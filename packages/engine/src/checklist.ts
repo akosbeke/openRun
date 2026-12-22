@@ -65,7 +65,6 @@ function schemeFor(
 function itemFor(exercise: Exercise, scheme: RepsScheme | Scheme, weekIndex: number): StrengthItem {
   const base = {
     exerciseId: exercise.id,
-    name: exercise.name,
     sets: scheme.sets,
     ...(exercise.perSide ? { perSide: true as const } : {}),
   };

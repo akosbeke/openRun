@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { checkRunRecord, generatePlan, summarize } from '@openrun/engine';
 import type { RunSession } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type { Page } from '@playwright/test';
 import { runPanel, tab } from './helpers';
 import fixture from '../src/test/fixtures/run.json' with { type: 'json' };
 import { expect, test } from './test';
+
+const text = textFor('en');
 
 // The Saturday of a week whose runs are all still open
 const TODAY = '2026-12-12';
@@ -178,9 +181,9 @@ test.describe('linking a run', () => {
     const pick = () =>
       page
         .getByRole('dialog', { name: 'Link to a planned run' })
-        .getByRole('button', { name: new RegExp(`^${tempo.name}`) })
+        .getByRole('button', { name: new RegExp(`^${text.runName(tempo.nameId)}`) })
         .click();
-    const speeds = page.getByRole('dialog', { name: tempo.name });
+    const speeds = page.getByRole('dialog', { name: text.runName(tempo.nameId) });
 
     // Cancel links nothing
     await link.click();
@@ -200,8 +203,10 @@ test.describe('linking a run', () => {
     await expect(speeds).toBeHidden();
 
     await page.reload();
-    await expect(heading(page, tempo.name)).toBeVisible();
-    await expect(page.getByRole('button', { name: `Unlink from ${tempo.name}` })).toBeVisible();
+    await expect(heading(page, text.runName(tempo.nameId))).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: `Unlink from ${text.runName(tempo.nameId)}` }),
+    ).toBeVisible();
     await expect(page.getByRole('region', { name: 'Plan vs actual' })).toBeVisible();
     await page.goto(`/#/today?date=${RUN_DAY}`);
     await runPanel(page).click();

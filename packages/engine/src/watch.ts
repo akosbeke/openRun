@@ -91,7 +91,7 @@ export function watchWorkout(
   return {
     sessionId: session.id,
     date: session.date,
-    name: session.name,
+    nameId: session.nameId,
     location: mode === 'outdoor' ? 'outdoor' : 'indoor',
     ...(session.warmup && { warmup: watchStep(session.warmup, 'Warm-up', mode, unit) }),
     blocks,

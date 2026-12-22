@@ -1,3 +1,5 @@
+import type { ExerciseId } from './strengthLibrary.js';
+
 export type IsoDate = string; // YYYY-MM-DD
 export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 export type Level = 1 | 2 | 3 | 4 | 5;
@@ -261,7 +263,7 @@ export interface RunSession {
   readonly id: string;
   readonly date: IsoDate;
   readonly templateId: TemplateId;
-  readonly name: string;
+  readonly nameId: RunNameId;
   readonly purpose: Purpose;
   readonly quality: boolean;
   readonly effort: Effort;
@@ -283,7 +285,7 @@ export interface RaceSession {
   readonly kind: 'race';
   readonly id: string;
   readonly date: IsoDate;
-  readonly name: string;
+  readonly name?: string; // only what the runner typed
   readonly distanceM: number;
   readonly targetTimeS: number;
   readonly goalTimeS?: number;
@@ -295,7 +297,7 @@ export interface TuneUpSession {
   readonly kind: 'tuneUp';
   readonly id: string;
   readonly date: IsoDate;
-  readonly name: string;
+  readonly name?: string; // only what the runner typed
   readonly distanceM: number;
   readonly targetTimeS: number; // the runner's goal time if given, else predicted from the plan's VDOT
   readonly goal: boolean; // true when targetTimeS is the runner's goal
@@ -314,8 +316,7 @@ export interface StrengthSession {
   readonly movedFrom?: IsoDate;
 }
 export type StrengthItem = {
-  readonly exerciseId: string;
-  readonly name: string;
+  readonly exerciseId: ExerciseId;
   readonly sets: number;
   readonly perSide?: true;
 } & ({ readonly reps: number } | { readonly seconds: number });
@@ -460,7 +461,7 @@ export type SessionVerdict = 'onTarget' | 'runningFast' | 'struggling';
 export interface PaceSession {
   readonly sessionId: string;
   readonly date: IsoDate;
-  readonly name: string;
+  readonly nameId: RunNameId;
   readonly kind: 'speed' | 'long';
   readonly effort?: number;
   readonly reps?: {
@@ -545,7 +546,7 @@ export interface ShapeBar {
   readonly rest: boolean;
 }
 export interface RunPlanned {
-  readonly sessionName: string;
+  readonly nameId: RunNameId;
   readonly where: 'treadmill' | 'outdoors';
   readonly reps: readonly PlannedRep[];
   readonly repUnit?: 'mi'; // the treadmill speeds were typed in mph
@@ -636,7 +637,7 @@ export interface WatchStep {
 export interface WatchWorkout {
   readonly sessionId: string;
   readonly date: IsoDate;
-  readonly name: string;
+  readonly nameId: RunNameId;
   readonly location: 'outdoor' | 'indoor';
   readonly warmup?: WatchStep;
   readonly blocks: readonly { readonly repeat: number; readonly steps: readonly WatchStep[] }[];

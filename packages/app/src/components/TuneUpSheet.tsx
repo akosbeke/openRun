@@ -3,10 +3,11 @@ import type { FC } from 'react';
 import { InvalidRequestError } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, TuneUp } from '@openrun/engine';
 import { raceSession } from '../lib/dates';
-import { formatDate, formatRaceDistance } from '../lib/format';
+import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage, goalPaceMessage } from '../lib/setup/errors';
 import { parseTime } from '../lib/setup/time';
+import { useText } from '../lib/text';
 import { toKm, useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -55,6 +56,7 @@ export const TuneUpSheet: FC<{
   onClose: () => void;
 }> = ({ plan, today, propose, onClose }) => {
   const unit = useUnit();
+  const text = useText();
   const [date, setDate] = useState('');
   const [choice, setChoice] = useState<string>();
   const [other, setOther] = useState('');
@@ -69,13 +71,10 @@ export const TuneUpSheet: FC<{
 
   const distanceM =
     choice === OTHER ? toMetres(other, unit) : presets.find((p) => p.label === choice)?.distanceM;
-  const name =
-    typedName ??
-    (distanceM === undefined
-      ? ''
-      : `Tune-up ${choice === OTHER ? formatRaceDistance(distanceM, unit) : choice}`);
+  const suggested = distanceM === undefined ? '' : text.tuneUpName({ distanceM }, unit);
+  const typed = typedName?.trim() || undefined;
   const goalTimeS = goalTime.trim() === '' ? undefined : parseTime(goalTime);
-  const valid = date !== '' && distanceM !== undefined && name.trim() !== '' && goalTimeS !== null;
+  const valid = date !== '' && distanceM !== undefined && goalTimeS !== null;
 
   const changed =
     <T,>(set: (value: T) => void) =>
@@ -91,13 +90,13 @@ export const TuneUpSheet: FC<{
     const race: TuneUp = {
       date,
       distanceM,
-      name: name.trim(),
+      ...(typed !== undefined && { name: typed }),
       ...(goalTimeS !== undefined && { goalTimeS }),
     };
     try {
       propose(
         { op: 'addTuneUp', args: { race } },
-        `Tune-up race: ${race.name}, ${formatDate(date, 'short')}`,
+        `Tune-up race: ${text.tuneUpName(race, unit)}, ${formatDate(date, 'short')}`,
       );
       onClose();
     } catch (e) {
@@ -132,8 +131,9 @@ export const TuneUpSheet: FC<{
             className="setup-input"
             type="text"
             maxLength={60}
-            value={name}
+            value={typedName ?? suggested}
             onChange={(e) => changed(setTypedName)(e.target.value)}
+            onBlur={() => setTypedName(typed && typedName)}
           />
         </label>
         <label className="setup-field">

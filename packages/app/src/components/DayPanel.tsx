@@ -12,6 +12,7 @@ import type { DayContext } from '../lib/dayState';
 import { unbroken } from '../lib/format';
 import { toHash } from '../lib/route';
 import { activityNote, dayEffort, sessionRowText } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph, ActivityRow } from './ActivityRow';
 import { HeroBody, nameAndSize, useSessionHero } from './SessionHero';
@@ -43,15 +44,14 @@ function SessionPanel({
 
 function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
   const unit = useUnit();
+  const text = useText();
   const next = nextRunAfter(ctx.plan, date);
   if (!next) return null;
   return (
     <a {...fillProps('next-run', dayEffort(next, ctx.plan.profile))} href={workoutHref(next, date)}>
       <span className="next-run-text">
         <span className="next-run-day">{dayTitle(next.date, ctx.today)}</span>{' '}
-        <span className="next-run-name">
-          {unbroken(nameAndSize(next, ctx.plan.request, unit, ', '))}
-        </span>
+        <span className="next-run-name">{unbroken(nameAndSize(next, unit, ', ', text))}</span>
       </span>
       <Icon name="chevron" />
     </a>
@@ -61,7 +61,8 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
 // A planned activity under the day's run, linking to its page
 function PlannedRow({ ctx, session }: { ctx: DayContext; session: ActivitySession }) {
   const unit = useUnit();
-  const { name, size } = sessionRowText(session, ctx.plan.request, unit);
+  const text = useText();
+  const { name, size } = sessionRowText(session, unit, text);
   const state = sessionState(session, ctx);
   const done = state === 'done';
   const note = activityNote(session, state);

@@ -1,11 +1,10 @@
 import { InvalidRequestError, deepEqual } from '@openrun/engine';
 import type { DistanceUnit, Proposal, Session } from '@openrun/engine';
-import { textFor } from '@openrun/text';
 import type { ChainState, Operation, TrainingDocument } from '@openrun/training';
 import { planOf, unitOf } from './data.js';
 import type { Category, CoachData } from './data.js';
 import { targetText } from './plantools.js';
-import { dateText, sessionLine, timeText, vdotText } from './text.js';
+import { dateText, sessionLine, text, timeText, vdotText } from './text.js';
 
 export type Preview = {
   id: string;
@@ -27,7 +26,7 @@ function keyTarget(s: Session, unit: DistanceUnit): { name: string; text: string
     case 'run': {
       const steps = s.blocks.flatMap((b) => b.steps);
       const main = steps.find((step) => step.kind === 'run') ?? s.warmup;
-      return main && { name: s.name, text: targetText(main.target, unit) };
+      return main && { name: text.runName(s.nameId), text: targetText(main.target, unit) };
     }
     case 'race':
       return {
@@ -71,7 +70,7 @@ export function previewSummary(
       ? 'Rest'
       : sessions
           .map((s) => {
-            const line = sessionLine(s, plan, unit);
+            const line = sessionLine(s, unit);
             return line.slice(line.indexOf(': ') + 2);
           })
           .join(' + ');
@@ -83,7 +82,7 @@ export function previewSummary(
       ...targetLines(d.before, d.after, unit),
     );
   }
-  lines.push(...proposal.warnings.map((reason) => textFor('en').reason(reason, unit)));
+  lines.push(...proposal.warnings.map((reason) => text.reason(reason, unit)));
   const { doc } = data;
   if (doc.chain?.next && !deepEqual(doc.chain.next.plan, after.chain?.next?.plan)) {
     lines.push('Your lined-up plan is rebuilt to follow.');

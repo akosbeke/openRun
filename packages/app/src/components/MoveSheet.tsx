@@ -6,7 +6,7 @@ import { addDays, weekEnd } from '../lib/dates';
 import { formatDate } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { ENGINE_BUG_MESSAGE, invalidMessage } from '../lib/setup/errors';
-import { sessionName } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Row } from './ui/Row';
@@ -53,6 +53,7 @@ export const MoveSheet: FC<{
   onClose: () => void;
 }> = ({ plan, session, today, until, propose, onMoved, onClose }) => {
   const unit = useUnit();
+  const text = useText();
   const [error, setError] = useState<string>();
   const week = weekOf(plan, session);
   const monday = addDays(weekEnd(week), -6);
@@ -60,7 +61,7 @@ export const MoveSheet: FC<{
 
   const move = (toDate: IsoDate) => {
     try {
-      const name = session.kind === 'run' ? session.name : 'strength';
+      const name = session.kind === 'run' ? text.runName(session.nameId) : 'strength';
       const body = { op: 'moveSession' as const, args: { sessionId: session.id, toDate } };
       propose(body, `Move ${name} to ${formatDate(toDate, 'dayName')}`, (next) => {
         const moved = next.weeks
@@ -86,7 +87,7 @@ export const MoveSheet: FC<{
         {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => {
           const names = week.sessions
             .filter((s) => s.date === date)
-            .map((s) => sessionName(s, plan.request, unit));
+            .map((s) => text.sessionName(s, unit));
           return (
             <li key={date}>
               <Row

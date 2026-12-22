@@ -6,7 +6,7 @@ import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
 import { inHalfMiles, isWhole, runsOf, sizedMetres } from './fixtures/weeks.js';
 import { generatePlan, generateWithHorizon } from './generate.js';
-import { getTemplate, inUnit } from './library.js';
+import { runNameId } from './library.js';
 import { extendPlan, recalibrate, regenerateFrom } from './operations.js';
 import { easyStepS } from './steps.js';
 import { addTuneUp } from './tuneup.js';
@@ -69,32 +69,11 @@ describe.each(Object.entries(RUNNERS))('%s in miles', (_name, req) => {
 });
 
 describe('a plan in miles', () => {
-  it('names a custom race in the unit of its week', () => {
-    const custom: RaceRequest = {
-      ...bench,
-      race: { ...bench.race, date: '2027-03-21', distance: { customM: 20 * MILE_M } },
-    };
-    const raceName = (plan: Plan) =>
-      plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'race')?.name;
-    expect(raceName(generatePlan(inMiles(custom)))).toBe('20 mi race');
-    expect(raceName(generatePlan(custom))).toBe('32.18688 km race');
-    const fiftyK = { ...custom.race, distance: { customM: 50_000 } };
-    expect(raceName(generatePlan(inMiles({ ...custom, race: fiftyK })))).toBe('31.1 mi race');
-    const lastWeek = generatePlan(custom).weeks.at(-1)?.index;
-    const switched = generateWithHorizon(custom, undefined, {
-      unitOn: (i) => (i === lastWeek ? 'mi' : undefined),
-    });
-    expect(raceName(switched)).toBe('20 mi race');
-  });
-
   it('puts the unit on a session purpose only where miles rename the session', () => {
     const runs = Object.values(RUNNERS).flatMap((r) =>
       generatePlan(inMiles(r)).weeks.flatMap(runsOf),
     );
-    const renamed = (s: RunSession): boolean => {
-      const template = getTemplate(s.templateId);
-      return inUnit(template, 'mi') !== template;
-    };
+    const renamed = (s: RunSession): boolean => runNameId(s.templateId, 'mi') !== s.templateId;
     expect(runs.some(renamed)).toBe(true);
     for (const s of runs) {
       const units = s.why.flatMap((r) => (r.code === 'SESSION_PURPOSE' ? [r.params.unit] : []));

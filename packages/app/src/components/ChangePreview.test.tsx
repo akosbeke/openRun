@@ -10,7 +10,8 @@ import { expectNoKm, renderInMiles } from '../test/miles';
 import { customRacePlan, fixturePlans } from '../test/plans';
 import { ChangePreview } from './ChangePreview';
 
-const explain = textFor('en').reason;
+const text = textFor('en');
+const explain = text.reason;
 
 const tapHaptic = vi.hoisted(() => vi.fn());
 vi.mock('../lib/haptics', () => ({ tapHaptic }));
@@ -66,11 +67,11 @@ describe('ChangePreview', () => {
     const thuRow = rows()[0];
     if (!thuRow) throw new Error('expected a row');
     expect(within(thuRow).getByText('Thu 31')).toBeTruthy();
-    const [intervals, legs] = thu.before.map((s) => sessionRowText(s, benchmark.request, 'km'));
+    const [intervals, legs] = thu.before.map((s) => sessionRowText(s, 'km', text));
     if (!intervals || !legs) throw new Error('expected a run and a strength session');
     expect(within(thuRow).getByText(`${intervals.name} + ${legs.name}`)).toBeTruthy();
     expect(within(thuRow).getByText(`${intervals.size} · ${legs.size}`)).toBeTruthy();
-    const easy = thu.after.map((s) => sessionRowText(s, benchmark.request, 'km'));
+    const easy = thu.after.map((s) => sessionRowText(s, 'km', text));
     expect(within(thuRow).getByText(easy.map((t) => t.name).join(' + '))).toBeTruthy();
     expect(within(rows()[1] as HTMLElement).getByText('Sat 2')).toBeTruthy();
   });

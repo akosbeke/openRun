@@ -12,11 +12,13 @@ export interface ScheduledWorkout {
   sessionId: string;
   planId: string;
 }
+// A workout with its name as text, as the watch shows it
+export type NamedWorkout = Omit<WatchWorkout, 'nameId'> & { readonly name: string };
 export interface WatchSchedulerPlugin {
   status(): Promise<WatchStatus>;
   requestAuthorization(): Promise<WatchStatus>;
   replaceAll(options: {
-    workouts: readonly WatchWorkout[];
+    workouts: readonly NamedWorkout[];
   }): Promise<{ scheduled: ScheduledWorkout[] }>;
 }
 

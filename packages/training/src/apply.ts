@@ -217,7 +217,7 @@ function withRunsLogged(
   if (movedId === undefined) {
     return { after: withCurrent(chain, updatePlan(chain.current, plan), unit) };
   }
-  const label = `Moved ${runAt(plan, movedId).name} to the day you ran it`;
+  const label = 'Moved your run to the day you ran it';
   const entry = { id: op.args.moveEntryId, label };
   checkNewEntry(doc, chain, entry.id, 'moveEntryId');
   return {

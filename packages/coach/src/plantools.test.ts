@@ -8,7 +8,6 @@ import {
   plannedKph,
   resolveZones,
 } from '@openrun/engine';
-import { textFor } from '@openrun/text';
 import type { Plan, RunSession, Step } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, planOf } from './data.js';
@@ -17,9 +16,9 @@ import { noPlanData, raceData } from './fixtures.test-helpers.js';
 import { PLAN_TOOLS } from './plantools.js';
 import { PreviewBook } from './preview.js';
 import { callTool } from './tool.js';
-import { NO_MAX_HR, paceRangeText, speedText } from './text.js';
+import { NO_MAX_HR, paceRangeText, speedText, text } from './text.js';
 
-const explain = textFor('en').reason;
+const explain = text.reason;
 
 const call = (data: CoachData, name: string, args: unknown = {}) =>
   callTool(

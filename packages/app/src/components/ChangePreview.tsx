@@ -49,10 +49,11 @@ function Side({
   side: 'before' | 'after';
 }) {
   const unit = useUnit();
+  const text = useText();
   if (sessions.length === 0) {
     return <span className={`preview-side preview-${side} preview-name`}>Rest</span>;
   }
-  const texts = sessions.map((s) => sessionRowText(s, plan.request, unit));
+  const texts = sessions.map((s) => sessionRowText(s, unit, text));
   return (
     <span className={`preview-side preview-${side}`}>
       {sessions.map((s) =>

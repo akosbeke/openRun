@@ -26,7 +26,7 @@ import { ACTIVITIES, RUNS, noPlanData, raceData } from './fixtures.test-helpers.
 import { READ_TOOLS } from './readtools.js';
 import { PreviewBook } from './preview.js';
 import { callTool, listTools } from './tool.js';
-import { NO_MAX_HR, paceText, timeText } from './text.js';
+import { NO_MAX_HR, paceText, text, timeText } from './text.js';
 
 const call = (data: CoachData, name: string, args: unknown = {}, grants: Grants = DEFAULT_GRANTS) =>
   callTool(
@@ -116,16 +116,16 @@ describe('runs read tools', () => {
     const plan = planOf(raceData()) as Plan;
     const week = plan.weeks
       .map((w) => w.sessions.filter((s): s is RunSession => s.kind === 'run'))
-      .find(([a, b]) => a && b && a.name !== b.name);
+      .find(([a, b]) => a && b && a.nameId !== b.nameId);
     const [a, b] = week as [RunSession, RunSession];
     const swapped = moveSession(plan, a.id, b.date).proposed;
     const sessions = swapped.weeks.flatMap((w) => w.sessions);
     for (const { name, date } of [
-      { name: a.name, date: b.date },
-      { name: b.name, date: a.date },
+      { name: text.runName(a.nameId), date: b.date },
+      { name: text.runName(b.nameId), date: a.date },
     ]) {
       const session = sessions.find((s) => s.kind === 'run' && s.date === date) as RunSession;
-      expect(session.name).toBe(name);
+      expect(text.runName(session.nameId)).toBe(name);
       const linked = logSession(
         swapped,
         { sessionId: session.id, date, status: 'done', where: 'outdoors', runId: hrRun.id },
@@ -192,7 +192,7 @@ describe('runs read tools', () => {
     expect(d.reps.map((x) => x.verdict)).toEqual(kph.map(() => 'inBand'));
     expect(d.verdict).toBe('onTarget');
     expect(d.loggedEffort).toBe(6);
-    expect(d.sessionName).toBe(session.name);
+    expect(d.sessionName).toBe(text.runName(session.nameId));
   });
 
   it('lists activities with their training load', () => {
@@ -364,7 +364,9 @@ describe('fitness, profile and strength tools', () => {
     const r = call(data, 'strength_week', { week: week.index });
     const d = r.data as { sessions: { id: string; items: unknown[] }[] };
     const mine = d.sessions.find((x) => x.id === s.id);
-    expect(mine?.items).toEqual(strengthChecklist(plan, s.id));
+    expect(mine?.items).toEqual(
+      strengthChecklist(plan, s.id).map((i) => ({ ...i, name: text.exercise(i.exerciseId) })),
+    );
   });
 
   it('hides tools whose category is not granted', () => {

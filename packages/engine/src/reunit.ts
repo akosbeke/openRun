@@ -24,7 +24,7 @@ export function changeUnit(
   }
   const proposed = regenerateLasting(plan, from, { unit }, 'unit');
   const proposal = checkedProposal(plan, proposed);
-  // A plan by time has no distances to re-plan; at most its race is renamed
+  // A plan by time has no distances to re-plan
   if (proposed.profile.planBy === 'time' || proposal.diff.days.length === 0) {
     throw new InvalidRequestError('change', 'changes nothing to the plan');
   }

@@ -2,6 +2,7 @@ import {
   ACTIVITY_TYPES,
   InvalidRequestError,
   MAX_REPEAT,
+  RUN_NAME_IDS,
   checkActivityRecord,
   checkHrSetting,
   checkRunRecord,
@@ -257,7 +258,7 @@ function workout(v: unknown, path: string): WatchWorkout {
   return {
     sessionId: id(o.sessionId, `${path}.sessionId`),
     date: day(o.date, `${path}.date`),
-    name: text(o.name, `${path}.name`),
+    nameId: oneOf(o.nameId, `${path}.nameId`, RUN_NAME_IDS),
     location: oneOf(o.location, `${path}.location`, ['outdoor', 'indoor']),
     ...opt(o, 'warmup', path, watchStep),
     blocks: list(o.blocks, `${path}.blocks`, (x, p) => {
@@ -431,7 +432,7 @@ const ARGS: { [K in Operation['op']]: (a: Obj, today: IsoDate) => ArgsOf<K> } = 
       race: {
         date: day(r.date, 'args.race.date'),
         distanceM: num(r.distanceM, 'args.race.distanceM'),
-        name: text(r.name, 'args.race.name'),
+        ...opt(r, 'name', 'args.race', text),
         ...opt(r, 'goalTimeS', 'args.race', num),
       },
     };

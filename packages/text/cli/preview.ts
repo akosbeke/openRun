@@ -36,7 +36,7 @@ function weekHeader(w: Week, unit: DistanceUnit): string {
 }
 
 function row(s: Session, unit: DistanceUnit): string[] {
-  const name = s.kind === 'strength' ? 'Strength' : s.kind === 'activity' ? s.type : s.name;
+  const name = s.kind === 'activity' ? s.type : text.sessionName(s, unit);
   const effort = s.kind === 'strength' || s.effort === undefined ? '' : `E${s.effort}`;
   const strength = s.kind === 'strength' ? `${s.type}, ${s.intensity}` : '';
   return [s.date, weekdayOf(s.date), name, volume(s, unit), effort, strength];

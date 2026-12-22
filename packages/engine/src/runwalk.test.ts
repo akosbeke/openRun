@@ -64,7 +64,7 @@ describe('runWalkSession', () => {
   it('builds row 1 as 8 repeats of 60 s run and 90 s walk between 5-minute walks', () => {
     const s = session(0);
     expect(s.templateId).toBe('run-walk');
-    expect(s.name).toBe('Run/walk');
+    expect(s.nameId).toBe('run-walk');
     expect(s.quality).toBe(false);
     expect(s.effort).toBe(2);
     expect(s.id).toBe('2026-12-01-run-1');
@@ -139,6 +139,7 @@ describe('runWalkSession', () => {
 describe('easyWalkSession', () => {
   it('is a 30-minute walk at recovery effort', () => {
     const s = easyWalkSession({ date: '2026-12-01', slot: 1, profile: richProfile });
+    expect(s.nameId).toBe('easy-walk');
     expect(s.effort).toBe(1);
     expect(s.estimatedDurationS).toBe(1800);
     expect(s.blocks).toEqual([

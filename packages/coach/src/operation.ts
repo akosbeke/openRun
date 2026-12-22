@@ -19,6 +19,7 @@ import {
   groupedText,
   raceDistanceLabel,
   runnerText,
+  text,
   timeText,
 } from './text.js';
 
@@ -72,7 +73,7 @@ export function operationLabel(
   switch (op.op) {
     case 'moveSession': {
       const s = sessionOf(plan, op.args.sessionId);
-      const name = s.kind === 'run' ? s.name : 'strength';
+      const name = s.kind === 'run' ? text.runName(s.nameId) : 'strength';
       return `Move ${name} to ${dayNameText(op.args.toDate)}`;
     }
     case 'shortenSession': {
@@ -81,7 +82,7 @@ export function operationLabel(
       const { target } = op.args;
       const length =
         'metres' in target ? distanceLabel(target.metres, unit) : durationText(target.seconds);
-      return `Shorten ${s.name} to ${length}`;
+      return `Shorten ${text.runName(s.nameId)} to ${length}`;
     }
     case 'easeOff':
       return `Not feeling 100% · ${op.args.window.days} days from ${short(op.args.window.start)}`;
@@ -93,8 +94,11 @@ export function operationLabel(
       return `Change running days: from ${short(op.args.change.from)}`;
     case 'changeStyle':
       return `Volume and difficulty: from ${short(op.args.change.from)}`;
-    case 'addTuneUp':
-      return `Tune-up race: ${runnerText(op.args.race.name)}, ${short(op.args.race.date)}`;
+    case 'addTuneUp': {
+      const { race } = op.args;
+      const name = race.name === undefined ? text.tuneUpName(race, unit) : runnerText(race.name);
+      return `Tune-up race: ${name}, ${short(race.date)}`;
+    }
     case 'setGoalTime':
       return op.args.goalTimeS === undefined
         ? 'Goal time cleared'

@@ -1,15 +1,14 @@
 import { chainEnd, moveSession, recalibrate } from '@openrun/engine';
-import { textFor } from '@openrun/text';
 import type { IsoDate, Plan, RunSession, Session } from '@openrun/engine';
 import { applyOperation, makeOperation } from '@openrun/training';
 import type { ChainState, PlanChangeBody, TrainingDocument } from '@openrun/training';
 import { describe, expect, it } from 'vitest';
 import { planOf, unitOf } from './data.js';
-import { dateText } from './text.js';
+import { dateText, text } from './text.js';
 import { PreviewBook, previewSummary } from './preview.js';
 import { TODAY, raceData } from './fixtures.test-helpers.js';
 
-const explain = textFor('en').reason;
+const explain = text.reason;
 
 const data = raceData();
 const plan = planOf(data) as Plan;
@@ -43,7 +42,7 @@ describe('previewSummary', () => {
       expect.stringMatching(/^[A-Z][a-z]{2} \d+ [A-Z][a-z]{2}: .+ → Rest$/),
       expect.stringMatching(/^[A-Z][a-z]{2} \d+ [A-Z][a-z]{2}: Rest → .+$/),
     ]);
-    expect(dayLines[0]).toContain(`${run.name} · `);
+    expect(dayLines[0]).toContain(`${text.runName(run.nameId)} · `);
     expect(dayLines[0]).toContain(' + Strength · ');
     expect(dayLines.map((l) => l.slice(0, 10))).toEqual(
       move.diff.days.map((d) => dateText(d.date, 'day')),

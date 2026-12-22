@@ -175,7 +175,7 @@ describe('applyOperation: importRuns', () => {
     expect(current.history).toEqual([
       {
         id: 'm1',
-        label: `Moved ${midweek.name} to the day you ran it`,
+        label: 'Moved your run to the day you ran it',
         appliedAt: AT,
         before: plan,
       },
@@ -453,7 +453,7 @@ describe('applyOperation: linkRun and unlinkRun', () => {
     expect(logFor(planOf(after), first.id)).toEqual({ ...byHand, effort: 6, runId: 'r1' });
     expect(chainOf(after).current.history).toEqual([]);
     const [linked, other] = ['r1', 'r2'].map((id) => after.runs.find((r) => r.id === id));
-    expect(linked?.planned).toMatchObject({ sessionName: first.name, where: 'outdoors' });
+    expect(linked?.planned).toMatchObject({ nameId: first.nameId, where: 'outdoors' });
     expect(linked?.planned?.shape?.length).toBeGreaterThan(0);
     expect(other).not.toHaveProperty('planned');
     expect(() => checkDocument(after)).not.toThrow();
@@ -477,14 +477,14 @@ describe('applyOperation: linkRun and unlinkRun', () => {
   it('moves the session to the day of the run, with an undo entry and its fitness cause', () => {
     const doc = { ...holding(start(), run('r1', early)), fitness: [] };
     const after = applied(doc, link(midweek.id));
-    const label = `Moved ${midweek.name} to the day you ran it`;
+    const label = 'Moved your run to the day you ran it';
     expect(chainOf(after).current.history).toEqual([
       { id: 'm1', label, appliedAt: AT, before: plan },
     ]);
     expect(planOf(after).log).toEqual([
       expect.objectContaining({ date: early, status: 'done', runId: 'r1' }),
     ]);
-    expect(after.runs[0]?.planned?.sessionName).toBe(midweek.name);
+    expect(after.runs[0]?.planned?.nameId).toBe(midweek.nameId);
     expect(after.fitness.map((e) => e.cause)).toEqual([{ kind: 'change', label, changeId: 'm1' }]);
   });
 
@@ -514,7 +514,7 @@ describe('applyOperation: linkRun and unlinkRun', () => {
     const doc = holding(start(logSession(plan, byHand, TODAY)), run('r1', first.date));
     const after = applied(doc, link(first.id));
     expect(logFor(planOf(after), first.id)).toEqual({ ...byHand, runId: 'r1', runAttached: true });
-    expect(after.runs[0]?.planned?.sessionName).toBe(first.name);
+    expect(after.runs[0]?.planned?.nameId).toBe(first.nameId);
     expect(applied(after, unlink())).toEqual(doc);
   });
 
@@ -605,7 +605,7 @@ describe('applyOperation: linkRun and unlinkRun', () => {
     const doc = holding(start(), run('r1', first.date, { start: `${first.date}T11:00:00.000Z` }));
     const args = input([{ session: first, workoutId: 'w1' }]);
     const { doc: both } = imported(applied(doc, link(first.id)), args);
-    expect(both.runs.map((r) => r.planned?.sessionName)).toEqual([first.name, first.name]);
+    expect(both.runs.map((r) => r.planned?.nameId)).toEqual([first.nameId, first.nameId]);
     const after = applied(both, unlink());
     expect(after.runs.map((r) => r.id).sort()).toEqual(['r1', 'w1']);
     for (const r of after.runs) expect(r).not.toHaveProperty('planned');
@@ -621,8 +621,8 @@ describe('applyOperation: linkRun and unlinkRun', () => {
     const args = input([{ session: first, workoutId: 'w1' }]);
     const { doc: both } = imported(restarted, args);
     expect(logFor(planOf(both), first.id)).toMatchObject({ runId: 'w1' });
-    const names = applied(both, unlink('w1')).runs.map((r) => [r.id, r.planned?.sessionName]);
-    expect(Object.fromEntries(names)).toEqual({ r1: first.name, w1: undefined });
+    const names = applied(both, unlink('w1')).runs.map((r) => [r.id, r.planned?.nameId]);
+    expect(Object.fromEntries(names)).toEqual({ r1: first.nameId, w1: undefined });
   });
 
   it('refuses to link a run the document does not hold', () => {

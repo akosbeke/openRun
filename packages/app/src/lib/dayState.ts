@@ -9,6 +9,7 @@ import type {
 } from '@openrun/engine';
 import { addDays, planRange, sessionsOn } from './dates';
 import { formatDate } from './format';
+import type { Text } from '@openrun/text';
 import { dayEffort, sessionRowText } from './session';
 
 export type SessionState =
@@ -110,12 +111,13 @@ export function dayLabel(
   sessions: readonly Session[],
   ctx: DayContext,
   unit: DistanceUnit,
+  text: Text,
 ): string {
   const parts =
     sessions.length === 0
       ? [isOutside(date, ctx) ? 'outside this plan' : 'rest']
       : sessions.map((s) => {
-          const { name, size } = sessionRowText(s, ctx.plan.request, unit);
+          const { name, size } = sessionRowText(s, unit, text);
           const word = STATE_WORDS[sessionState(s, ctx)];
           return [`${name} ${size}`, word].filter(Boolean).join(', ');
         });

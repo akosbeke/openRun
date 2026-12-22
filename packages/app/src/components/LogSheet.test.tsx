@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { PlanInvariantError, logFor, logSession, pacedReps } from '@openrun/engine';
 import type { DistanceUnit, Plan, RunSession, SessionLog } from '@openrun/engine';
@@ -7,6 +8,8 @@ import { ENGINE_BUG_MESSAGE } from '../lib/setup/errors';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { LogSheet } from './LogSheet';
+
+const text = textFor('en');
 
 const { benchmark } = fixturePlans;
 const TODAY = '2026-12-11';
@@ -564,7 +567,11 @@ describe('LogSheet', () => {
           onClose={onClose}
         />,
       );
-      return { onLink, onClose, dialog: screen.getByRole('dialog', { name: run(CRUISE).name }) };
+      return {
+        onLink,
+        onClose,
+        dialog: screen.getByRole('dialog', { name: text.runName(run(CRUISE).nameId) }),
+      };
     };
 
     it('asks only for the speeds and the effort, and gives both', () => {

@@ -11,6 +11,7 @@ import { ACTIVITIES_KEY } from '../activityStore';
 import { PLAN_KEY, newId } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { flushStorage, readWriteStorage } from '../storage';
+import { useText } from '../text';
 import type { TrainingStore } from '../trainingStore';
 import { forgetSent } from '../watch/sync';
 import { activityRecordsOf } from './activityImport';
@@ -101,6 +102,9 @@ export function useRunImport({
   onPassEndRef.current = onPassEnd;
   const recordOnlyRef = useRef(recordOnly);
   recordOnlyRef.current = recordOnly;
+  const text = useText();
+  const textRef = useRef(text);
+  textRef.current = text;
 
   // True while a pass runs; `again` asks for one more pass once it ends
   const busy = useRef(false);
@@ -215,7 +219,7 @@ export function useRunImport({
     await flushStorage([PLAN_KEY, IMPORT_KEY]);
     const activities = await saveActivityPass();
     // A notification that cannot be posted must not hold back the acknowledgement
-    for (const notice of noticesOf(before, after, outcome, op.today)) {
+    for (const notice of noticesOf(before, after, outcome, op.today, textRef.current)) {
       await RunImport.notify(notice).catch((e: unknown) =>
         console.error('Could not post a run notification', e),
       );

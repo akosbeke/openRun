@@ -16,6 +16,7 @@ import { capitalized, formatRunDistance, unbroken } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { toHash } from '../lib/route';
 import { sessionRowText } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
 import { LINK_RUN, LinkSheet, runDetails, runLinkRows } from './LinkSheet';
@@ -46,16 +47,15 @@ function logRow(run: RunSession, ctx: DayContext): { icon: IconName; title: stri
 
 function SessionRow({
   session,
-  ctx,
   date,
   unit,
 }: {
   session: Session;
-  ctx: DayContext;
   date: IsoDate;
   unit: DistanceUnit;
 }) {
-  const { name, size, note } = sessionRowText(session, ctx.plan.request, unit);
+  const text = useText();
+  const { name, size, note } = sessionRowText(session, unit, text);
   return (
     <Row
       icon={session.kind === 'strength' ? 'strength' : 'activity'}
@@ -131,7 +131,7 @@ export function DayRows({
         {sessions
           .filter((s) => s !== main && s.kind !== 'activity')
           .map((s) => (
-            <SessionRow key={s.id} session={s} ctx={ctx} date={date} unit={unit} />
+            <SessionRow key={s.id} session={s} date={date} unit={unit} />
           ))}
         {run && !waiting && !logFor(plan, run.id) && (
           <WatchStatus state={watch} session={run} today={ctx.today} onTurnOn={onTurnOn} />

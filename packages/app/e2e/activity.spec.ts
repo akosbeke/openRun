@@ -28,8 +28,8 @@ test.describe('Activity', () => {
     await page.goto('/');
 
     await page.getByRole('link', { name: 'Activity' }).click();
-    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Tempo 2-1-1' })).toBeVisible();
+    await page.getByRole('link', { name: /Split tempo/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Split tempo' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Plan vs actual' })).toBeVisible();
     await expect(page.getByRole('row', { name: /^Rep 1/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Splits' })).toBeVisible();
@@ -55,7 +55,7 @@ test.describe('Activity', () => {
 
     await expect(page).toHaveURL(/#\/activity/);
     await expect(page.getByText('No runs yet.')).toBeVisible();
-    await expect(page.getByRole('link', { name: /Tempo 2-1-1/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Split tempo/ })).toHaveCount(0);
 
     expect(
       await page.evaluate((id) => localStorage.getItem(`openrun.track.${id}`), run.id),
@@ -171,7 +171,7 @@ test.describe('Activity', () => {
     await createRacePlan(page);
     await seedRun(page);
     await tab(page, 'Activity').click();
-    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+    await page.getByRole('link', { name: /Split tempo/ }).click();
 
     const bests = page.getByRole('region', { name: 'Best efforts' }).getByRole('listitem');
     await expect(bests).toHaveCount(3);
@@ -187,7 +187,7 @@ test.describe('Activity', () => {
     await createRacePlan(page);
     await seedRun(page, { ...run, location: 'indoor' });
     await tab(page, 'Activity').click();
-    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+    await page.getByRole('link', { name: /Split tempo/ }).click();
 
     const panel = page.getByRole('region', { name: 'Best efforts' });
     await expect(panel.getByRole('listitem')).toHaveCount(3);
@@ -203,7 +203,7 @@ test.describe('Activity', () => {
     await page.evaluate(() => localStorage.setItem('openrun.hr', JSON.stringify({ maxHr: 198 })));
     await page.reload();
     await tab(page, 'Activity').click();
-    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+    await page.getByRole('link', { name: /Split tempo/ }).click();
     const zones = page.getByRole('link', { name: 'Edit zones' });
     await zones.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await expectStill(page);
@@ -240,7 +240,7 @@ test.describe('Activity', () => {
       })),
     });
     await tab(page, 'Activity').click();
-    await page.getByRole('link', { name: /Tempo 2-1-1/ }).click();
+    await page.getByRole('link', { name: /Split tempo/ }).click();
     await expect(page.getByRole('row', { name: /^42 / })).toBeVisible();
     await expectStill(page);
 
@@ -264,7 +264,7 @@ test.describe('Activity', () => {
     await tab(page, 'Activity').click();
     await page.getByRole('link', { name: 'Records' }).click();
     await page.getByRole('link', { name: /^Longest run/ }).click();
-    await expect(heading).toHaveText('Tempo 2-1-1');
+    await expect(heading).toHaveText('Split tempo');
     await expectStill(page);
     // Every page title and text on the way back, as one may show for only a frame
     await page.evaluate(() => {
@@ -283,7 +283,7 @@ test.describe('Activity', () => {
     await expect(page).toHaveURL(/#\/records/);
     expect(
       await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]),
-    ).toEqual(['Tempo 2-1-1', 'Records']);
+    ).toEqual(['Split tempo', 'Records']);
     await expectStill(page);
     await page.goBack();
     await expect(heading).toHaveText('Activity');

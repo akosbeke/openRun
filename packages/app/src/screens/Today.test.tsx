@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { generatePlan, logSession, summarize } from '@openrun/engine';
 import type {
@@ -18,6 +19,8 @@ import type { WatchState } from '../lib/watch/sync';
 import runFixture from '../test/fixtures/run.json';
 import { fixturePlans, withActivity, withTreadmillLogs, withTuneUp } from '../test/plans';
 import { Today } from './Today';
+
+const text = textFor('en');
 
 const tracks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), remove: vi.fn() }));
 vi.mock('../lib/storage', async (original) => ({
@@ -205,7 +208,7 @@ describe('Today', () => {
       runs: [other, summarize(record)],
     });
     await act(async () => undefined);
-    expect(dayPanel().textContent).toBe(`${cruise.name}\n5.00 km`);
+    expect(dayPanel().textContent).toBe(`${text.runName(cruise.nameId)}\n5.00 km`);
     expect(screen.getByText('27:30')).toBeTruthy();
   });
 });
@@ -381,7 +384,7 @@ describe('Today rows under the panel', () => {
   it('shows a further run of the day as a row with a link', () => {
     const { plan, second } = withTwoRuns();
     show(RUN_DAY, { plan });
-    expect(dayPanel().textContent).toContain(cruise.name);
+    expect(dayPanel().textContent).toContain(text.runName(cruise.nameId));
     const row = screen.getByRole('link', { name: /^Structured fartlek/ });
     expect(row.getAttribute('href')).toBe(workout(second, RUN_DAY));
   });

@@ -5,6 +5,7 @@ import type { WatchStatus } from '@openrun/capacitor-watch';
 import type { DistanceUnit, Plan } from '@openrun/engine';
 import { localToday } from '../dates';
 import { readWriteStorage } from '../storage';
+import { useText } from '../text';
 import { CLEAR_KEY, createWatchSync, saveSyncResult, watchErrorCode } from './sync';
 import type { SyncResult, WatchErrorCode, WatchState } from './sync';
 
@@ -61,12 +62,18 @@ export function useWatchSync(
     native && isWatchOff() ? { kind: 'off' } : { kind: 'idle' },
   );
   const [clearFailed, setClearFailed] = useState(false);
-  const [watch] = useState(() =>
-    createWatchSync({ plugin: WatchScheduler, storage: readWriteStorage, now: () => new Date() }),
-  );
   // A sync started by an older trigger still sends the newest plan
-  const latest = useRef({ plans, indoor, skip, unit });
-  latest.current = { plans, indoor, skip, unit };
+  const text = useText();
+  const latest = useRef({ plans, indoor, skip, unit, text });
+  latest.current = { plans, indoor, skip, unit, text };
+  const [watch] = useState(() =>
+    createWatchSync({
+      plugin: WatchScheduler,
+      storage: readWriteStorage,
+      now: () => new Date(),
+      text: () => latest.current.text,
+    }),
+  );
 
   // As the last status said; without a watch there is nothing to turn off or on
   const unpaired = useRef(false);

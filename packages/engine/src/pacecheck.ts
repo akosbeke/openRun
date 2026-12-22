@@ -85,7 +85,7 @@ function judged(plan: Plan, since: IsoDate): Judged[] {
     const base = {
       sessionId: entry.sessionId,
       date: entry.date,
-      name: run.name,
+      nameId: run.nameId,
       kind: role === 'long' ? 'long' : 'speed',
       ...(entry.effort !== undefined && { effort: entry.effort }),
       ...(conditions && { conditions }),

@@ -2,6 +2,7 @@ import {
   InvalidRequestError,
   MAX_REPEAT,
   PlanInvariantError,
+  RUN_NAME_IDS,
   checkChain,
   checkPlan,
   isInstant,
@@ -9,7 +10,7 @@ import {
   validateRequest,
   withConditions,
 } from '@openrun/engine';
-import type { Plan, PlanRequest, RaceResult } from '@openrun/engine';
+import type { Plan, PlanRequest, RaceResult, RunNameId } from '@openrun/engine';
 import type { ArchivedPlan } from './archive.js';
 import { MAX_HISTORY } from './plan.js';
 import type { ChainState, HistoryEntry } from './plan.js';
@@ -23,11 +24,18 @@ const isBlock = (v: unknown) =>
   (v.repeat as number) >= 1 &&
   (v.repeat as number) <= MAX_REPEAT;
 
+// Each name as the plan holds it: a run's as a code, a race's only when the runner typed one
+const hasName = (v: Record<string, unknown>) =>
+  v.kind === 'run'
+    ? RUN_NAME_IDS.includes(v.nameId as RunNameId)
+    : v.name === undefined || typeof v.name === 'string';
+
 const isSession = (v: unknown) =>
   isRecord(v) &&
   typeof v.id === 'string' &&
   typeof v.date === 'string' &&
   typeof v.kind === 'string' &&
+  hasName(v) &&
   (v.blocks === undefined || (Array.isArray(v.blocks) && v.blocks.every(isBlock)));
 
 // Deep enough that the engine checks can walk it; the checks judge the rest

@@ -225,6 +225,23 @@ describe('parseOperation', () => {
     );
   });
 
+  it.each([undefined, 'tempo-9000', 'Easy run'])('refuses a sent workout named %s', (nameId) => {
+    const { op } = parseFixtures.find((f) => f.op.op === 'importRuns') as {
+      op: Extract<Operation, { op: 'importRuns' }>;
+    };
+    const sentEntry = (op.args.sent as Record<string, SentEntry>)['plan-w1'] as SentEntry;
+    const sent = { 'plan-w1': { ...sentEntry, workout: { ...sentEntry.workout, nameId } } };
+    expect(() => parsed(json({ ...op, args: { ...op.args, sent } }))).toThrow(
+      /args\.sent\.plan-w1\.workout\.nameId/,
+    );
+  });
+
+  it('keeps a tune-up without a name', () => {
+    const op = fixture('addTuneUp');
+    const unnamed = { ...op, args: { race: { date: '2027-01-02', distanceM: 5000 } } };
+    expect(parsed(json(unnamed))).toEqual(unnamed);
+  });
+
   it('names the path in the error', () => {
     const op = fixture('goAway');
     expect(() =>

@@ -5,7 +5,7 @@ import type { IsoDate, Plan } from '@openrun/engine';
 import { findSession } from '../lib/dates';
 import { SKIP_WORDS, formatDate } from '../lib/format';
 import type { DismissArgs, Propose } from '../lib/planStore';
-import { sessionName } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { AwaySheet } from './AwaySheet';
 import { EaseSheet } from './EaseSheet';
@@ -19,6 +19,7 @@ export const SkipSuggestion: FC<{
   onDismiss: (args: DismissArgs) => void;
 }> = ({ plan, today, propose, onDismiss }) => {
   const unit = useUnit();
+  const text = useText();
   const [open, setOpen] = useState(false);
   const suggestion = skipSuggestion(plan, today);
   const session = suggestion && findSession(plan, suggestion.sessionId);
@@ -32,7 +33,7 @@ export const SkipSuggestion: FC<{
         text={
           <>
             <p>
-              {`Skipped ${session.date === today ? 'today' : formatDate(session.date, 'dayName')}’s ${sessionName(session, plan.request, unit)} · ${SKIP_WORDS[suggestion.reason]}`}
+              {`Skipped ${session.date === today ? 'today' : formatDate(session.date, 'dayName')}’s ${text.sessionName(session, unit)} · ${SKIP_WORDS[suggestion.reason]}`}
             </p>
             <p>{away ? 'Take a few days off?' : 'Ease off for a few days?'}</p>
           </>

@@ -27,6 +27,7 @@ import {
 } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { engineErrorMessage } from '../lib/setup/errors';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -126,6 +127,7 @@ export const LogSheet: FC<
   LogStart & OnSave & { plan: Plan; run: RunSession; onClose: () => void }
 > = ({ plan, run, initialWhere, initialEffort, runId, onLog, onLink, runDate, onClose }) => {
   const unit = useUnit();
+  const text = useText();
   const day = runDate ?? run.date;
   const saved = logFor(plan, run.id);
   const linkedRunId = saved?.runId ?? runId;
@@ -192,7 +194,7 @@ export const LogSheet: FC<
 
   return (
     <SheetForm
-      title={onLink ? run.name : 'Log run'}
+      title={onLink ? text.runName(run.nameId) : 'Log run'}
       sub={`${formatDate(day, 'weekday')} ${formatDate(day, 'short')}`}
       onClose={onClose}
       error={error}

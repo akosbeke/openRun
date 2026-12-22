@@ -38,6 +38,26 @@ describe('the shape guards', () => {
     expect(isPlan({ ...benchmark, weeks: 'nope' })).toBe(false);
   });
 
+  const withSession = (kind: string, change: Record<string, unknown>) => ({
+    ...benchmark,
+    weeks: benchmark.weeks.map((w) => ({
+      ...w,
+      sessions: w.sessions.map((s) => (s.kind === kind ? { ...s, ...change } : s)),
+    })),
+  });
+
+  it.each([undefined, 'tempo-9000', 'Easy run', 'toString', 3])(
+    'refuse a plan with a run named %s',
+    (nameId) => {
+      expect(isPlan(withSession('run', { nameId }))).toBe(false);
+    },
+  );
+
+  it('refuse a plan whose race name is not text', () => {
+    expect(isPlan(withSession('race', { name: 'City 10K' }))).toBe(true);
+    expect(isPlan(withSession('race', { name: 3 }))).toBe(false);
+  });
+
   it('accept a race result and refuse one without a time', () => {
     expect(isRaceResult({ distanceM: 10000, timeS: 2970, date: '2026-12-09' })).toBe(true);
     expect(isRaceResult({ distanceM: 10000, date: '2026-12-09' })).toBe(false);

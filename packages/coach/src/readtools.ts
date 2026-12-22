@@ -34,13 +34,13 @@ import { READ_ONLY } from './tool.js';
 import type { Tool, ToolResult } from './tool.js';
 import {
   NO_MAX_HR,
-  activityText,
   dateText,
   distanceText,
   paceText,
   raceDistanceLabel,
   runnerText,
   speedText,
+  text,
   timeText,
   vdotText,
 } from './text.js';
@@ -104,7 +104,7 @@ function runLine(run: RunSummary, data: CoachData): string {
     `${dateText(run.date, 'day')}: ${distanceText(run.distanceM, unit)} in ${timeText(run.movingS)}`,
     pace === undefined ? undefined : `at ${paceText(pace, unit)}`,
     runnerText(run.source.app),
-    run.planned && runnerText(run.planned.sessionName),
+    run.planned && runnerText(text.runName(run.planned.nameId)),
   ]
     .filter((x) => x !== undefined)
     .join(' · ');
@@ -123,7 +123,7 @@ function listRuns(data: CoachData, args: Record<string, unknown>): ToolResult {
         movingS: r.movingS,
         averagePaceSPerKm: averagePaceS(r, unitOf(data)) ?? null,
         source: r.source.app,
-        sessionName: r.planned?.sessionName ?? null,
+        sessionName: r.planned ? text.runName(r.planned.nameId) : null,
       })),
     },
   };
@@ -160,6 +160,7 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
   const reps = run.planned && run.planned.reps.length > 0 ? repResults(run.planned) : [];
   const linked = linkedLog(data, run.id);
   const planned = linked && runById(linked.plan, linked.log.sessionId);
+  const nameId = planned?.nameId ?? run.planned?.nameId;
   const verdict =
     linked?.log.repKph && linked.plan.request.kind !== 'runWalk'
       ? paceCheck(linked.plan, today)?.sessions.find((s) => s.sessionId === linked.log.sessionId)
@@ -176,7 +177,7 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
     ...(run.descentM !== undefined ? [`Descent ${heightText(run.descentM, unit)}`] : []),
     ...effortText(loggedEffort ?? run.effort),
   ];
-  if (planned) lines.push(`Planned session: ${runnerText(planned.name)}`);
+  if (planned) lines.push(`Planned session: ${runnerText(text.runName(planned.nameId))}`);
   if (verdict) lines.push(`Verdict: ${verdict}`);
   reps.forEach((r, i) => {
     const band = `${speedText(r.band.minKph, unit)}–${speedText(r.band.maxKph, unit)}`;
@@ -215,7 +216,7 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
       elapsedS: run.elapsedS,
       averagePaceSPerKm: pace ?? null,
       source: run.source.app,
-      sessionName: planned?.name ?? run.planned?.sessionName ?? null,
+      sessionName: nameId === undefined ? null : text.runName(nameId),
       ascentM: run.ascentM ?? null,
       descentM: run.descentM ?? null,
       hr: hr ?? null,
@@ -238,7 +239,7 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
 
 function activityLine(a: ActivityRecord, load: number, data: CoachData): string {
   return [
-    `${dateText(a.date, 'day')}: ${activityText(a.type)}`,
+    `${dateText(a.date, 'day')}: ${text.activityName(a.type)}`,
     timeText(a.durationS),
     a.distanceM !== undefined ? distanceText(a.distanceM, unitOf(data)) : undefined,
     a.avgHr !== undefined ? `${a.avgHr} bpm` : undefined,
@@ -377,7 +378,7 @@ function profile(data: CoachData): ToolResult {
 
 function itemText(i: StrengthItem): string {
   const amount = 'reps' in i ? `${i.reps}` : `${i.seconds} s`;
-  return `${i.name} ${i.sets} × ${amount}${i.perSide ? ' per side' : ''}`;
+  return `${text.exercise(i.exerciseId)} ${i.sets} × ${amount}${i.perSide ? ' per side' : ''}`;
 }
 
 function strengthWeek(data: CoachData, args: Record<string, unknown>): ToolResult {
@@ -424,7 +425,7 @@ function strengthWeek(data: CoachData, args: Record<string, unknown>): ToolResul
         type: s.type,
         intensity: s.intensity,
         minutes: s.minutes,
-        items,
+        items: items.map((i) => ({ ...i, name: text.exercise(i.exerciseId) })),
       })),
     },
   };

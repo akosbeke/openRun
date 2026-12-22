@@ -10,7 +10,7 @@
   "elapsedS": 1710,
   "effort": 6,
   "planned": {
-    "sessionName": "Tempo 2-1-1",
+    "nameId": "tempo-split",
     "where": "outdoors",
     "reps": [
       {

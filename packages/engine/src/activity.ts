@@ -1,6 +1,7 @@
 import { bestEfforts } from './bests.js';
 import { isInstant } from './dates.js';
 import { InvalidRequestError } from './errors.js';
+import { RUN_NAME_IDS } from './library.js';
 import { pacedBands } from './log.js';
 import { isoDate } from './operations.js';
 import { repTolerance, repVerdict } from './pacecheck.js';
@@ -67,7 +68,7 @@ export function checkTrack(v: unknown, path: string): TrackPoint[] {
 }
 
 function checkedPlanned(v: unknown, path: string): RunPlanned {
-  const planned = object(v, path, ['sessionName', 'where', 'reps', 'repUnit', 'shape']);
+  const planned = object(v, path, ['nameId', 'where', 'reps', 'repUnit', 'shape']);
   const reps = array(planned.reps, `${path}.reps`, MAX_RECORDED_STEPS).map((x, i) => {
     const p = `${path}.reps[${i}]`;
     const rep = object(x, p, ['band', 'kph']);
@@ -86,7 +87,7 @@ function checkedPlanned(v: unknown, path: string): RunPlanned {
   if (repUnit !== undefined && (where !== 'treadmill' || reps.every((r) => r.kph === undefined)))
     fail(`${path}.repUnit`, 'is only for speeds typed on a treadmill');
   return {
-    sessionName: text(planned.sessionName, `${path}.sessionName`, MAX_RUN_ID_LENGTH),
+    nameId: oneOf(planned.nameId, `${path}.nameId`, RUN_NAME_IDS),
     where,
     reps,
     ...(repUnit !== undefined && { repUnit }),
@@ -303,7 +304,7 @@ export function timeInZones(
 
 export function plannedSnapshot(session: RunSession, log: SessionLog | undefined): RunPlanned {
   return {
-    sessionName: session.name,
+    nameId: session.nameId,
     where: log?.where ?? 'outdoors',
     reps: pacedBands(session).map((band, i): PlannedRep => ({
       band,

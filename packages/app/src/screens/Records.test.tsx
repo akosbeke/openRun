@@ -44,17 +44,17 @@ describe('Records', () => {
     ).toBeTruthy();
     const rows = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual([
-      '1K Tempo 2-1-1 · 14 Nov 26:11',
-      '1 mile Tempo 2-1-1 · 14 Nov 26:11',
-      '5K Tempo 2-1-1 · 14 Nov 26:11',
-      '10K Tempo 2-1-1 · 14 Nov 26:11',
+      '1K Split tempo · 14 Nov 26:11',
+      '1 mile Split tempo · 14 Nov 26:11',
+      '5K Split tempo · 14 Nov 26:11',
+      '10K Split tempo · 14 Nov 26:11',
       'Half marathon No run this long yet –',
       'Marathon No run this long yet –',
       'Longest run Run · Runna · 29 Nov 16.0 km',
     ]);
     expect(
       screen
-        .getAllByRole('link', { name: '10K Tempo 2-1-1 · 14 Nov 26:11' })[0]
+        .getAllByRole('link', { name: '10K Split tempo · 14 Nov 26:11' })[0]
         ?.getAttribute('href'),
     ).toBe('#/run/trial?date=2026-12-15');
     expect(
@@ -90,7 +90,7 @@ describe('Records', () => {
   it('shows the year of a run from an earlier year', () => {
     const old = run('old', '2024-11-14', 10000);
     show({ distances: [{ distanceM: 10000, best: { timeS: 1571, run: old } }], longest: old });
-    expect(screen.getAllByText('Tempo 2-1-1 · 14 Nov 2024')).toHaveLength(2);
+    expect(screen.getAllByText('Split tempo · 14 Nov 2024')).toHaveLength(2);
   });
 
   it('shows the longest run in miles and keeps the record names', () => {

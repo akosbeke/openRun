@@ -5,6 +5,7 @@ import type { DistanceUnit, IsoDate, Plan, RunSession, ShortenTarget } from '@op
 import { distanceNumber, formatDistance, formatDuration } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -27,6 +28,7 @@ export const ShortenSheet: FC<{
   onClose: () => void;
 }> = ({ plan, session, today, propose, onClose }) => {
   const unit = useUnit();
+  const { runName } = useText();
   // As the sheet opened: a run logged meanwhile gets the engine's refusal on Preview
   const [{ minS, currentS, minM, currentM }] = useState(() => {
     const limits = shortenLimits(plan, session.id, today);
@@ -58,7 +60,7 @@ export const ShortenSheet: FC<{
     try {
       propose(
         { op: 'shortenSession', args: { sessionId: session.id, target } },
-        `Shorten ${session.name} to ${length}`,
+        `Shorten ${runName(session.nameId)} to ${length}`,
       );
       onClose();
     } catch (e) {

@@ -32,12 +32,21 @@ import type {
 export type TuneUp = {
   readonly date: IsoDate;
   readonly distanceM: number;
-  readonly name: string;
+  readonly name?: string; // only what the runner typed
   readonly goalTimeS?: number;
 };
 
 const weekEnd = (w: Week): IsoDate => addDays(mondayOf(w.startDate), 6);
 const isLowerStrength = (s: StrengthSession): boolean => s.type === 'lower' || s.type === 'full';
+
+function checkedName(v: unknown): string {
+  if (typeof v !== 'string') throw new InvalidRequestError('race.name', 'must be a string');
+  const name = v.trim();
+  if (name.length < 1 || name.length > TUNE_UP_NAME_MAX_CHARS) {
+    throw new InvalidRequestError('race.name', `must be 1 to ${TUNE_UP_NAME_MAX_CHARS} characters`);
+  }
+  return name;
+}
 
 function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
   if (plan.request.kind !== 'race') {
@@ -87,14 +96,15 @@ function checkedRace(plan: Plan, race: TuneUp, today: IsoDate): TuneUp {
   if (distanceM >= mainRace.distanceM) {
     throw new InvalidRequestError('race.distanceM', 'must be shorter than the race');
   }
-  if (typeof race.name !== 'string') throw new InvalidRequestError('race.name', 'must be a string');
-  const name = race.name.trim();
-  if (name.length < 1 || name.length > TUNE_UP_NAME_MAX_CHARS) {
-    throw new InvalidRequestError('race.name', `must be 1 to ${TUNE_UP_NAME_MAX_CHARS} characters`);
-  }
+  const name = race.name === undefined ? undefined : checkedName(race.name);
   const { goalTimeS } = race;
   if (goalTimeS !== undefined) checkedGoalTimeS(goalTimeS, distanceM, 'race.goalTimeS');
-  return { date, distanceM, name, ...(goalTimeS !== undefined && { goalTimeS }) };
+  return {
+    date,
+    distanceM,
+    ...(name !== undefined && { name }),
+    ...(goalTimeS !== undefined && { goalTimeS }),
+  };
 }
 
 export function addTuneUp(
@@ -224,7 +234,7 @@ export function placeTuneUp(
       kind: 'tuneUp',
       id: sessionId(race.date, 'tuneUp', 1),
       date: race.date,
-      name: race.name,
+      ...(race.name !== undefined && { name: race.name }),
       distanceM: race.distanceM,
       targetTimeS,
       goal: race.goalTimeS !== undefined,

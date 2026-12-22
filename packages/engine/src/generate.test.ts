@@ -158,7 +158,7 @@ describe('generatePlan', () => {
 
   it('refuses to build a race session without a predicted race time', () => {
     const untimed = { vdotEstimated: false, planBy: 'time', conversionPace: 400 } as const;
-    expect(errorOf(() => raceSession(bench, untimed, 'km'))).toBeInstanceOf(PlanInvariantError);
+    expect(errorOf(() => raceSession(bench, untimed))).toBeInstanceOf(PlanInvariantError);
   });
 
   it('gives a runner with estimated fitness a 5K time trial in week 2 or 3 instead', () => {
@@ -234,9 +234,14 @@ describe('generatePlan', () => {
   });
 
   it('names the race session after the race when the runner named it', () => {
-    const named = generatePlan({ ...bench, race: { ...bench.race, name: 'City 10K' } });
-    const race = named.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'race');
-    expect(race).toMatchObject({ name: 'City 10K' });
+    const raceOf = (name?: string) =>
+      generatePlan({ ...bench, race: { ...bench.race, ...(name !== undefined && { name }) } })
+        .weeks.flatMap((w) => w.sessions)
+        .find((s) => s.kind === 'race');
+    expect(raceOf(' City 10K ')).toMatchObject({ name: 'City 10K' });
+    expect(raceOf()).toMatchObject({ distanceM: 10_000 });
+    expect(raceOf()).not.toHaveProperty('name');
+    expect(raceOf('  ')).not.toHaveProperty('name');
   });
 
   it('starts the recovery plan the day after the race', () => {

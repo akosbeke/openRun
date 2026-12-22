@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { moveSession, watchSchedule } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, WatchWorkout } from '@openrun/engine';
 import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
@@ -6,6 +7,8 @@ import { vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
 import { SENT_KEY, SYNC_KEY, createWatchSync, forgetSent, loadSent } from './sync';
+
+const text = textFor('en');
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -43,10 +46,14 @@ function fakePlugin(replaceAll?: ReplaceAll) {
 function setup(replaceAll?: ReplaceAll) {
   const plugin = fakePlugin(replaceAll);
   const storage = memoryStorage();
-  const watch = createWatchSync({ plugin, storage, now: () => NOW });
+  const watch = createWatchSync({ plugin, storage, now: () => NOW, text: () => text });
   const stored = (key: string): unknown => JSON.parse(storage.getItem(key) ?? 'null');
   return { plugin, watch, stored, storage };
 }
+
+// What the plugin gets: the names as text, not as codes
+const named = (workouts: readonly WatchWorkout[]) =>
+  workouts.map(({ nameId, ...w }) => ({ ...w, name: text.runName(nameId) }));
 
 const sentWorkouts = (plugin: ReturnType<typeof fakePlugin>, call: number) =>
   plugin.replaceAll.mock.calls[call]?.[0].workouts ?? [];
@@ -60,7 +67,7 @@ describe('createWatchSync', () => {
 
     const result = await watch.sync([plan], TODAY, indoor, [], 'km');
 
-    expect(sentWorkouts(plugin, 0)).toEqual(expected);
+    expect(sentWorkouts(plugin, 0)).toEqual(named(expected));
     const ids = expected.map((w) => w.sessionId);
     expect(result).toEqual({ at: NOW.toISOString(), sessionIds: ids });
     expect(stored(SYNC_KEY)).toEqual(result);
@@ -86,7 +93,7 @@ describe('createWatchSync', () => {
     await watch.sync([miles], TODAY, [], [], 'mi');
     const expected = watchSchedule([miles], TODAY, [], 'mi');
     expect(expected.some((w) => w.warmup?.goalUnit === 'mi')).toBe(true);
-    expect(sentWorkouts(plugin, 0)).toEqual(expected);
+    expect(sentWorkouts(plugin, 0)).toEqual(named(expected));
     const record = stored(SENT_KEY) as Record<string, { workout: WatchWorkout }>;
     expect(Object.values(record).map((e) => e.workout)).toEqual(expected);
   });
@@ -161,8 +168,12 @@ describe('createWatchSync', () => {
     await watch.sync([moved], today, [], [], 'km');
 
     const after = sentWorkouts(plugin, 1);
-    expect(after.filter((w) => w.date === run.date && w.name === run.name)).toEqual([]);
-    expect(after.filter((w) => w.date === toDate && w.name === run.name)).toHaveLength(1);
+    expect(after.filter((w) => w.date === run.date && w.name === text.runName(run.nameId))).toEqual(
+      [],
+    );
+    expect(
+      after.filter((w) => w.date === toDate && w.name === text.runName(run.nameId)),
+    ).toHaveLength(1);
     expect(new Set(after.map((w) => w.sessionId)).size).toBe(after.length);
   });
 
@@ -225,7 +236,7 @@ describe('createWatchSync', () => {
     expect(await second).toBeUndefined();
     expect(await third).toMatchObject({ sessionIds: expect.any(Array) });
     expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
-    expect(sentWorkouts(plugin, 1)).toEqual(watchSchedule([plan], days[2] ?? '', [], 'km'));
+    expect(sentWorkouts(plugin, 1)).toEqual(named(watchSchedule([plan], days[2] ?? '', [], 'km')));
   });
 
   describe('clear', () => {

@@ -277,7 +277,7 @@ describe('Workout', () => {
     if (!s || s.kind !== 'strength') throw new Error('expected a strength session');
     show(s.id);
     for (const item of strengthChecklist(benchmark, s.id)) {
-      expect(screen.getByText(strengthItemText(item))).toBeTruthy();
+      expect(screen.getByText(strengthItemText(item, text))).toBeTruthy();
     }
     expect(screen.getByText('Warm up: 5 min easy cardio and leg swings.')).toBeTruthy();
     expect(within(hero()).getByText(`${s.minutes} min, ${s.intensity}`)).toBeTruthy();
@@ -289,7 +289,7 @@ describe('Workout', () => {
     const race = raceSession(benchmark);
     if (!race) throw new Error('expected a race');
     show(race.id);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(race.name);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('10K race');
     expect(kicker()).toBe('Race');
     expect(screen.getByText('Sun 24 Jan 2027')).toBeTruthy();
     expect(figures()).toContain('Distance 10 km');
@@ -1250,7 +1250,7 @@ describe('Workout hero', () => {
   const CRUISE = '2026-11-26-run-1';
   const cruise = sessions.find((s): s is RunSession => s.id === CRUISE);
   if (!cruise) throw new Error('expected the cruise session');
-  const name = `${cruise.name}\n${sessionSize(cruise, 'km')}`;
+  const name = `${text.runName(cruise.nameId)}\n${sessionSize(cruise, 'km')}`;
   const open = (over: Partial<ComponentProps<typeof Workout>> = {}) =>
     render(
       <Workout
@@ -1287,7 +1287,7 @@ describe('Workout hero', () => {
   it('shows what was recorded for a done run, in its colour', () => {
     open({ plan: logged({ where: 'outdoors', runId: 'w1' }), runs: [recorded('w1')] });
     expect(kicker()).toBe('Done');
-    expect(title()).toBe(`${cruise.name}\n5.00 km`);
+    expect(title()).toBe(`${text.runName(cruise.nameId)}\n5.00 km`);
     expect(figures()).toEqual(['Time 27:30', 'Pace 5:30 /km']);
     expect(hero().style.background).toBe('var(--fill-4)');
   });

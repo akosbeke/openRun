@@ -125,7 +125,7 @@ describe('change tools', () => {
   it('name a tune-up by its distance when the name is blank, and refuse a name over lines', () => {
     const ctx = context(data);
     const result = call(ctx, 'add_tune_up', { date: '2026-12-20', distance: 5, name: '  ' });
-    expect(result.data).toMatchObject({ label: 'Tune-up race: "Tune-up 5 km", 20 Dec' });
+    expect(result.data).toMatchObject({ label: 'Tune-up race: Tune-up 5K, 20 Dec' });
     expect(
       call(context(data), 'add_tune_up', { date: '2026-12-20', distance: 5, name: 'A\nB' }),
     ).toEqual({ text: 'name: must be one line of text', isError: true });
@@ -213,7 +213,6 @@ describe('change tools', () => {
             {
               date: '2026-12-20',
               distanceM: Math.round(3.1 * MILE_M),
-              name: 'Tune-up 3.1 mi',
               goalTimeS: 1290,
             },
             TODAY,

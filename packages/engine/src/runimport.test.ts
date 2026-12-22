@@ -210,7 +210,7 @@ describe('importRun', () => {
       const before = runs.find((s) => s.templateId === templateId) as RunSession;
       const after = runById(switched, before.id) as RunSession;
       expect(after.templateId).toBe(templateId);
-      expect(after.name !== before.name).toBe(renamed);
+      expect(after.nameId !== before.nameId).toBe(renamed);
       const entryFor = (sent: SentWorkout) => {
         const result = importRun(switched, sent, found(after), today);
         if (result.kind !== 'logged') throw new Error('not logged');
@@ -226,7 +226,7 @@ describe('importRun', () => {
   it('logs a session renamed only without rep speeds', () => {
     const renamed = {
       ...sentOf(quality),
-      workout: { ...sentOf(quality).workout, name: 'Renamed' },
+      workout: { ...sentOf(quality).workout, nameId: 'easy' as const },
     };
     const result = importRun(plan, renamed, found(quality, { effort: 7 }), today);
     if (result.kind !== 'logged') throw new Error('not logged');

@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { RECORD_DISTANCES_M, periodVolume } from '@openrun/engine';
 import type { VolumePeriod, VolumeRun } from '@openrun/engine';
 import {
@@ -12,6 +13,8 @@ import {
   runName,
   volumeLabel,
 } from './progressText';
+
+const text = textFor('en');
 
 const run = (date: VolumeRun['date'], km: number): VolumeRun => ({
   date,
@@ -140,18 +143,18 @@ describe('volumeLabel', () => {
 describe('runName', () => {
   const apple = { bundleId: 'com.apple.health.X', app: 'Workout' };
   const runna = { bundleId: 'com.runna.app', app: 'Runna' };
-  const planned = { sessionName: 'Tempo 2-1-1', where: 'outdoors' as const, reps: [] };
+  const planned = { nameId: 'tempo-split' as const, where: 'outdoors' as const, reps: [] };
 
   it('uses the session name of a planned run', () => {
-    expect(runName({ source: runna, planned })).toBe('Tempo 2-1-1');
+    expect(runName({ source: runna, planned }, text)).toBe('Split tempo');
   });
 
   it('calls an unplanned Apple run Run', () => {
-    expect(runName({ source: apple })).toBe('Run');
+    expect(runName({ source: apple }, text)).toBe('Run');
   });
 
   it('names the app of an unplanned run from another app', () => {
-    expect(runName({ source: runna })).toBe('Run · Runna');
+    expect(runName({ source: runna }, text)).toBe('Run · Runna');
   });
 });
 

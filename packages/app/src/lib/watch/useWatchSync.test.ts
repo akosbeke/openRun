@@ -1,5 +1,6 @@
 import { watchSchedule } from '@openrun/engine';
-import type { DistanceUnit } from '@openrun/engine';
+import type { DistanceUnit, WatchWorkout } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { WatchStatus } from '@openrun/capacitor-watch';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -23,6 +24,10 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
   return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => true } };
 });
+
+const { runName } = textFor('en');
+const named = (workouts: readonly WatchWorkout[]) =>
+  workouts.map(({ nameId, ...w }) => ({ ...w, name: runName(nameId) }));
 
 // App keeps the chain in state, so its identity only changes with its content
 const plans = [fixturePlans.benchmark];
@@ -239,7 +244,7 @@ describe('useWatchSync', () => {
     rerender({ unit: 'km' });
     await settled();
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
-    const inKm = watchSchedule(miles, '2026-12-11', [], 'km');
+    const inKm = named(watchSchedule(miles, '2026-12-11', [], 'km'));
     expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: inKm });
 
     rerender({ unit: 'mi' });
@@ -247,7 +252,7 @@ describe('useWatchSync', () => {
     rerender({ unit: 'mi' });
     await settled();
     expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
-    const inMiles = watchSchedule(miles, '2026-12-11', [], 'mi');
+    const inMiles = named(watchSchedule(miles, '2026-12-11', [], 'mi'));
     expect(inMiles).not.toEqual(inKm);
     expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: inMiles });
   });

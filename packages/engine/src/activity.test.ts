@@ -33,7 +33,7 @@ const record: RunRecord = {
   effort: 6,
   steps: [{ durationS: 1800, distanceM: 5000 }],
   planned: {
-    sessionName: 'Tempo',
+    nameId: 'tempo-continuous',
     where: 'outdoors',
     reps: [{ band: { minKph: 10, maxKph: 12 }, kph: 11 }],
   },
@@ -156,6 +156,14 @@ describe('checkRunRecord', () => {
     expect(field(check({ id: '' }))).toBe('run.id');
     expect(field(check({ id: 'x'.repeat(101) }))).toBe('run.id');
   });
+
+  it.each([undefined, 'tempo-9000', 'Easy run', 'toString', 3])(
+    'refuses a planned session named %s',
+    (nameId) => {
+      const planned = { ...record.planned, nameId };
+      expect(field(check({ planned }))).toBe('run.planned.nameId');
+    },
+  );
 
   describe('planned shape', () => {
     const shape = [
@@ -428,7 +436,7 @@ describe('plannedSnapshot', () => {
   it('snapshots the session name and one rep per paced rep, with logged speeds', () => {
     const repKph = pacedReps(quality, 'km').map((r) => r.plannedKph);
     const planned = plannedSnapshot(quality, doneLog({ where: 'outdoors', repKph }));
-    expect(planned.sessionName).toBe(quality.name);
+    expect(planned.nameId).toBe(quality.nameId);
     expect(planned.where).toBe('outdoors');
     expect(planned.reps.map((r) => r.kph)).toEqual(repKph);
     expect(planned.reps.map((r) => r.band)).toEqual(pacedReps(quality, 'km').map((r) => r.band));
@@ -508,7 +516,7 @@ describe('repResults', () => {
     kph: number | undefined,
     where: RunPlanned['where'] = 'outdoors',
   ): RunPlanned => ({
-    sessionName: 'Tempo',
+    nameId: 'tempo-continuous',
     where,
     reps: [kph === undefined ? { band } : { band, kph }],
   });

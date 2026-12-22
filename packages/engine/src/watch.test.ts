@@ -28,7 +28,7 @@ const session = (over: Partial<RunSession>): RunSession => ({
   id: banded.id,
   date: banded.date,
   templateId: banded.templateId,
-  name: banded.name,
+  nameId: banded.nameId,
   purpose: banded.purpose,
   quality: false,
   effort: 2,
@@ -166,7 +166,7 @@ describe('watchWorkout', () => {
     expect(w).toMatchObject({
       sessionId: banded.id,
       date: banded.date,
-      name: banded.name,
+      nameId: banded.nameId,
       location: 'outdoor',
     });
     expect(w.warmup?.name).toBe('Warm-up');

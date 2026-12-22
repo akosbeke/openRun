@@ -94,7 +94,7 @@ describe('Activity', () => {
     show({ runs: [tempo, easy] });
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    expect(within(rows[0] ?? document.body).getByText('Tempo 2-1-1')).toBeTruthy();
+    expect(within(rows[0] ?? document.body).getByText('Split tempo')).toBeTruthy();
     expect(within(rows[1] ?? document.body).getByText('Run')).toBeTruthy();
     expect(list().getAllByRole('link')).toHaveLength(2);
   });
@@ -125,7 +125,7 @@ describe('Activity', () => {
     const names = within(section('Recent'))
       .getAllByRole('listitem')
       .map((r) => r.querySelector('.past-run-name')?.textContent);
-    expect(names).toEqual(['Yoga', 'Tempo 2-1-1', 'Hike', 'Run']);
+    expect(names).toEqual(['Yoga', 'Split tempo', 'Hike', 'Run']);
     expect(list().getAllByRole('link')).toHaveLength(2);
     expect(screen.getByText('13.0 km in December')).toBeTruthy();
   });

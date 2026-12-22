@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { InvalidRequestError, logSession, pacedReps, summarize } from '@openrun/engine';
 import type { Plan, RunRecord, RunSession, RunSummary } from '@openrun/engine';
@@ -7,6 +8,8 @@ import runFixture from '../test/fixtures/run.json';
 import { fixturePlans } from '../test/plans';
 import { LinkSheet } from './LinkSheet';
 import type { OnLink } from './LinkSheet';
+
+const text = textFor('en');
 
 const { benchmark } = fixturePlans;
 const CRUISE = '2026-11-26-run-1';
@@ -40,7 +43,8 @@ const open = (run: RunSummary, onLink: OnLink = vi.fn(), plan: Plan = benchmark)
 
 const sheet = () => screen.getByRole('dialog', { name: 'Link to a planned run' });
 const pick = (name: string) => fireEvent.click(within(sheet()).getByRole('button', { name }));
-const speedsSheet = () => screen.getByRole('dialog', { name: session(CRUISE).name });
+const speedsSheet = () =>
+  screen.getByRole('dialog', { name: text.runName(session(CRUISE).nameId) });
 const press = (name: string) =>
   fireEvent.click(within(speedsSheet()).getByRole('button', { name }));
 
@@ -95,7 +99,10 @@ describe('LinkSheet', () => {
     it('names the session and the day of the run while it asks for the speeds', () => {
       open({ ...indoor, date: '2026-11-24' });
       pick('Cruise Thu 26 Nov 8 km');
-      within(speedsSheet()).getByRole('heading', { level: 2, name: session(CRUISE).name });
+      within(speedsSheet()).getByRole('heading', {
+        level: 2,
+        name: text.runName(session(CRUISE).nameId),
+      });
       within(speedsSheet()).getByText('Tue 24 Nov');
     });
 

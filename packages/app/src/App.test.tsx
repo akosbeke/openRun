@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   generatePlan,
@@ -145,6 +146,8 @@ vi.mock('./lib/sync/appSync', async (importOriginal) => {
 });
 import { fixturePlans, raceChain, withTreadmillLogs, withTuneUp } from './test/plans';
 import type { FixtureId } from './lib/planSource';
+
+const text = textFor('en');
 
 const ARCHIVE_FAILED_NOTICE =
   "Your finished plan couldn't be saved under Past plans. Free up space on this device or reopen the app to try again.";
@@ -337,7 +340,7 @@ describe('App', () => {
       .flatMap((w) => w.sessions)
       .find((s) => s.kind === 'run' && s.date === '2026-12-09');
     expect(moved && logFor(stored.plan, moved.id)).toMatchObject({ status: 'done', runId: 'w1' });
-    expect(stored.history.map((e) => e.label)).toEqual([`Moved ${run.name} to the day you ran it`]);
+    expect(stored.history.map((e) => e.label)).toEqual(['Moved your run to the day you ran it']);
   });
 
   it('keeps the run records an import pass makes', async () => {
@@ -1942,7 +1945,7 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: `${run.name}\n${sessionSize(run, 'km')}`,
+        name: `${text.runName(run.nameId)}\n${sessionSize(run, 'km')}`,
       }),
     ).toBeTruthy();
   });
@@ -2648,7 +2651,7 @@ describe('App run screen', () => {
     elapsedS: 2700,
     ...(withPlanned && {
       planned: {
-        sessionName: cruise().name,
+        nameId: cruise().nameId,
         where: 'outdoors' as const,
         reps: pacedReps(cruise(), 'km').map((r) => ({ band: r.band })),
       },
@@ -2811,7 +2814,9 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
-    expect(await screen.findByRole('heading', { level: 1, name: cruise().name })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) }),
+    ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Set your max heart rate' })).toBeTruthy();
   });
 
@@ -2839,8 +2844,10 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/records?date=2026-12-11';
     render(<App />);
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     expect(runBack().getAttribute('aria-label')).toBe('Back to Records');
     expect(runBack().getAttribute('href')).toBe('#/records?date=2026-12-11');
   });
@@ -2850,10 +2857,12 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/records?date=2026-12-11';
     render(<App />);
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
     fireEvent.click(await screen.findByRole('link', { name: 'Set your max heart rate' }));
     fireEvent.click(await screen.findByRole('link', { name: 'Back to Run' }));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     expect(runBack().getAttribute('aria-label')).toBe('Back to Records');
   });
 
@@ -2888,16 +2897,20 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/records?date=2026-12-11';
     render(<App />);
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     fireEvent.click(runBack());
     await screen.findByRole('heading', { level: 1, name: 'Records' });
     fireEvent.click(
       within(screen.getByRole('main')).getByRole('link', { name: 'Back to Activity' }),
     );
     await screen.findByRole('heading', { level: 1, name: 'Activity' });
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     expect(runBack().getAttribute('aria-label')).toBe('Back to Activity');
   });
 
@@ -2906,7 +2919,7 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/run/w1?date=2026-12-11';
     render(<App />);
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     expect(runBack().getAttribute('aria-label')).toBe('Back to Activity');
     expect(runBack().getAttribute('href')).toBe('#/activity?date=2026-12-11');
   });
@@ -2947,19 +2960,23 @@ describe('App run screen', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: /Thu 26 Nov/ }));
   };
   const unlinkCruise = () => {
-    fireEvent.click(screen.getByRole('button', { name: `Unlink from ${cruise().name}` }));
+    fireEvent.click(
+      screen.getByRole('button', { name: `Unlink from ${text.runName(cruise().nameId)}` }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
   };
 
   it('links a run from its page, then unlinks it', async () => {
     await openRun(outdoorOn('2026-11-26'));
     pickCruise();
-    expect(screen.getByRole('heading', { level: 1, name: cruise().name })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: text.runName(cruise().nameId) }),
+    ).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     // No recorded steps, so no rep has a speed
     expect(screen.queryByRole('region', { name: 'Plan vs actual' })).toBeNull();
     expect(logFor(storedChain().plan, CRUISE)).toMatchObject({ status: 'done', runId: 'w1' });
-    expect(storedRun()?.planned?.sessionName).toBe(cruise().name);
+    expect(storedRun()?.planned?.nameId).toBe(cruise().nameId);
     unlinkCruise();
     expect(screen.getByRole('heading', { level: 1, name: 'Run' })).toBeTruthy();
     expect(screen.getByRole('button', { name: LINK })).toBeTruthy();
@@ -2970,7 +2987,9 @@ describe('App run screen', () => {
   it('moves the session to the day of the run, as a change that can be undone', async () => {
     await openRun(outdoorOn('2026-11-27'));
     pickCruise();
-    expect(screen.getByRole('button', { name: `Unlink from ${cruise().name}` })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: `Unlink from ${text.runName(cruise().nameId)}` }),
+    ).toBeTruthy();
     expect(storedChain().plan.log).toMatchObject([{ date: '2026-11-27', runId: 'w1' }]);
     expect(storedChain().history).toHaveLength(1);
   });
@@ -3112,7 +3131,9 @@ describe('App run screen', () => {
 
     it('unlinks from the run the log names', async () => {
       await openCopies('#/run/w1?date=2026-12-11', linkedPlan());
-      expect(screen.getByRole('button', { name: `Unlink from ${cruise().name}` })).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: `Unlink from ${text.runName(cruise().nameId)}` }),
+      ).toBeTruthy();
     });
 
     it('offers one of two copies on a session, the counted one', async () => {
@@ -3187,8 +3208,10 @@ describe('App run screen', () => {
     window.location.hash = '#/settings?date=2026-12-11';
     render(<App />);
     act(() => goToHash(from));
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     const { length } = window.history;
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -3232,8 +3255,10 @@ describe('App run screen', () => {
     storeRun(record(true));
     window.location.hash = '#/records?date=2026-12-11';
     render(<App />);
-    fireEvent.click(first(screen.getAllByRole('link', { name: new RegExp(cruise().name) })));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(
+      first(screen.getAllByRole('link', { name: new RegExp(text.runName(cruise().nameId)) })),
+    );
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     fireEvent.click(screen.getByRole('button', { name: 'Delete run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     act(() => goToHash('#/settings?date=2026-12-11'));
@@ -3249,8 +3274,8 @@ describe('App run screen', () => {
     render(<App />);
     const period = () => within(screen.getByRole('group', { name: 'Period' }));
     fireEvent.click(period().getByRole('button', { name: 'Year' }));
-    fireEvent.click(screen.getByRole('link', { name: new RegExp(cruise().name) }));
-    await screen.findByRole('heading', { level: 1, name: cruise().name });
+    fireEvent.click(screen.getByRole('link', { name: new RegExp(text.runName(cruise().nameId)) }));
+    await screen.findByRole('heading', { level: 1, name: text.runName(cruise().nameId) });
     fireEvent.click(
       within(screen.getByRole('main')).getByRole('link', { name: 'Back to Activity' }),
     );
@@ -3966,7 +3991,7 @@ describe('App units', () => {
     // Planned for Wednesday and run on Monday
     const cruise = findSession(plan, '2026-11-25-run-1');
     if (cruise?.kind !== 'run') throw new Error('expected a run');
-    expect(cruise.name).toBe('Cruise kilometres');
+    expect(text.runName(cruise.nameId)).toBe('Cruise kilometres');
     saveChain(writeStorage, newChainState(plan, newId(new Date())));
     localStorage.setItem(
       IMPORT_KEY,

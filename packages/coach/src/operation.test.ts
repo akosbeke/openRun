@@ -13,6 +13,7 @@ import { planOf } from './data.js';
 import { TODAY, raceData } from './fixtures.test-helpers.js';
 import { changedCategories, operationLabel } from './operation.js';
 import type { ChangeBody } from './operation.js';
+import { text } from './text.js';
 
 const data = raceData();
 const plan = planOf(data) as Plan;
@@ -131,20 +132,20 @@ describe('operationLabel', () => {
 
   it('names a move by session and weekday', () => {
     expect(label({ op: 'moveSession', args: { sessionId: run.id, toDate: '2026-12-19' } })).toBe(
-      `Move ${run.name} to Saturday`,
+      `Move ${text.runName(run.nameId)} to Saturday`,
     );
   });
 
   it('names a shortened session by its new length', () => {
     expect(
       label({ op: 'shortenSession', args: { sessionId: run.id, target: { seconds: 2400 } } }),
-    ).toBe(`Shorten ${run.name} to 40 min`);
+    ).toBe(`Shorten ${text.runName(run.nameId)} to 40 min`);
     expect(
       label({ op: 'shortenSession', args: { sessionId: run.id, target: { metres: 8000 } } }),
-    ).toBe(`Shorten ${run.name} to 8 km`);
+    ).toBe(`Shorten ${text.runName(run.nameId)} to 8 km`);
     expect(
       label({ op: 'shortenSession', args: { sessionId: run.id, target: { metres: 8000 } } }, 'mi'),
-    ).toBe(`Shorten ${run.name} to 5 mi`);
+    ).toBe(`Shorten ${text.runName(run.nameId)} to 5 mi`);
   });
 
   it('writes the other plan changes as the app does', () => {

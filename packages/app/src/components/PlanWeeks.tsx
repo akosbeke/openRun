@@ -16,7 +16,6 @@ import { addDays, weekEnd } from '../lib/dates';
 import { STATE_WORDS, dayLabel, mainSession, sessionSeconds, sessionState } from '../lib/dayState';
 import type { DayContext, SessionState } from '../lib/dayState';
 import {
-  activityName,
   activitySize,
   capitalized,
   distanceNumber,
@@ -35,6 +34,7 @@ import {
   sessionBars,
   sessionRowText,
 } from '../lib/session';
+import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph } from './ActivityRow';
 import { WorkoutShape } from './WorkoutShape';
@@ -90,9 +90,10 @@ function weekVolume(week: Week, ctx: DayContext, unit: DistanceUnit): string {
 // The activities of a day, as quiet lines and as words for its label
 function useActivityLines(activities: readonly ActivityRecord[]) {
   const unit = useUnit();
+  const text = useText();
   const parts = activities.map((a) => ({
     id: a.id,
-    name: activityName(a.type),
+    name: text.activityName(a.type),
     size: activitySize(a, unit),
   }));
   return {
@@ -119,8 +120,9 @@ function SessionDay({
   activities: readonly ActivityRecord[];
 }) {
   const unit = useUnit();
-  const { request, profile } = ctx.plan;
-  const row = sessionRowText(session, request, unit);
+  const text = useText();
+  const { profile } = ctx.plan;
+  const row = sessionRowText(session, unit, text);
   const { name, size } = row;
   const state = sessionState(session, ctx);
   const done = state === 'done';
@@ -188,6 +190,7 @@ function RestDay({
   activities: readonly ActivityRecord[];
 }) {
   const unit = useUnit();
+  const text = useText();
   const logged = useActivityLines(activities);
   const content = (
     <>
@@ -203,7 +206,7 @@ function RestDay({
     <a
       className={now ? 'plan-day plan-day-today' : 'plan-day'}
       href={toHash({ name: 'today' }, day)}
-      aria-label={[dayLabel(day, [], ctx, unit), ...logged.label].join(', ')}
+      aria-label={[dayLabel(day, [], ctx, unit, text), ...logged.label].join(', ')}
       aria-current={now ? 'date' : undefined}
     >
       {content}

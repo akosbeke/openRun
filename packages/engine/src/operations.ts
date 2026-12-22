@@ -359,7 +359,12 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
       (p, { date, distanceM, name, targetTimeS, goal }) =>
         placeTuneUp(
           p,
-          { date, distanceM, name, ...(goal && { goalTimeS: targetTimeS }) },
+          {
+            date,
+            distanceM,
+            ...(name !== undefined && { name }),
+            ...(goal && { goalTimeS: targetTimeS }),
+          },
           fromMonday,
         ),
       regenerated,

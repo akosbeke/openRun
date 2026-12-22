@@ -1,6 +1,11 @@
 import { chainEnd, plannedId, watchSchedule } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, WatchWorkout } from '@openrun/engine';
-import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
+import type {
+  NamedWorkout,
+  ScheduledWorkout,
+  WatchSchedulerPlugin,
+} from '@openrun/capacitor-watch';
+import type { Text } from '@openrun/text';
 import { IMPORT_KEEP_DAYS } from '@openrun/training';
 import type { PlanStorage } from '../planStore';
 import { addDays, findSession } from '../dates';
@@ -106,14 +111,24 @@ function recordSent(
   storage.setItem(SENT_KEY, JSON.stringify(sent));
 }
 
-type Deps = { plugin: WatchSchedulerPlugin; storage: Storage; now: () => Date };
+// The names go to the watch as text; the record of what was sent keeps the codes
+function named({ nameId, ...workout }: WatchWorkout, text: Text): NamedWorkout {
+  return { ...workout, name: text.runName(nameId) };
+}
+
+type Deps = {
+  plugin: WatchSchedulerPlugin;
+  storage: Storage;
+  now: () => Date;
+  text: () => Text;
+};
 type Waiting = {
   start: () => Promise<unknown>;
   resolve: (r: unknown) => void;
   reject: (e: unknown) => void;
 };
 
-export function createWatchSync({ plugin, storage, now }: Deps) {
+export function createWatchSync({ plugin, storage, now, text }: Deps) {
   let busy = false;
   let waiting: Waiting | undefined;
 
@@ -128,13 +143,15 @@ export function createWatchSync({ plugin, storage, now }: Deps) {
       (w) => !skip.includes(w.sessionId),
     );
     // Only a plugin rejection becomes a stored error; a broken reply still throws
-    const result: SyncResult = await plugin.replaceAll({ workouts }).then(
-      ({ scheduled }) => {
-        recordSent(storage, plans, today, scheduled, workouts);
-        return { at: now().toISOString(), sessionIds: scheduled.map((s) => s.sessionId) };
-      },
-      (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),
-    );
+    const result: SyncResult = await plugin
+      .replaceAll({ workouts: workouts.map((w) => named(w, text())) })
+      .then(
+        ({ scheduled }) => {
+          recordSent(storage, plans, today, scheduled, workouts);
+          return { at: now().toISOString(), sessionIds: scheduled.map((s) => s.sessionId) };
+        },
+        (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),
+      );
     saveSyncResult(storage, result);
     return result;
   }

@@ -1,3 +1,4 @@
+import { textFor } from '@openrun/text';
 import {
   carryLogByPlan,
   countsForPaceCheck,
@@ -30,6 +31,8 @@ import { SENT_KEY, createWatchSync, loadSent } from '../watch/sync';
 import { saveImportState } from './importState';
 import { importPass } from '../../test/importPass';
 import { gatherImport } from './runImport';
+
+const text = textFor('en');
 
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -470,6 +473,7 @@ describe('importPass', () => {
       plugin: { status: vi.fn(), requestAuthorization: vi.fn(), replaceAll },
       storage: t.storage,
       now: () => new Date(),
+      text: () => text,
     });
     await watch.sync([plan], TODAY, [], [], 'km');
     expect(replaceAll).toHaveBeenCalledOnce();
@@ -508,6 +512,7 @@ describe('importPass', () => {
         },
         storage: t.storage,
         now: () => new Date(),
+        text: () => text,
       });
       await watch.sync([miles], session.date, [], [], before);
       await watch.sync([miles], session.date, [], [], after);
@@ -626,7 +631,7 @@ describe('importPass', () => {
       {
         id: `run-${first.id}`,
         title: 'How did it feel?',
-        body: `Add the effort for ${first.name}.`,
+        body: `Add the effort for ${text.runName(first.nameId)}.`,
         route: `#/workout/${encodeURIComponent(first.id)}?date=${first.date}`,
       },
     ]);
@@ -654,7 +659,7 @@ describe('importPass', () => {
       {
         id: `run-${first.id}`,
         title: 'Log your treadmill run',
-        body: `Add the speeds you ran for ${first.name}.`,
+        body: `Add the speeds you ran for ${text.runName(first.nameId)}.`,
         route: `#/workout/${encodeURIComponent(first.id)}?date=${first.date}`,
       },
     ]);
@@ -1179,7 +1184,7 @@ describe('importPass run records', () => {
     expect(result.records).toHaveLength(1);
     expect(result.records[0]).toMatchObject({ id: 'w1', location: 'indoor' });
     expect(result.records[0]?.planned).toEqual({
-      sessionName: first.name,
+      nameId: first.nameId,
       where: 'treadmill',
       reps: pacedReps(first, 'km').map((r) => ({ band: r.band })),
       shape: shapeBars(first, plan.profile),

@@ -8,14 +8,13 @@ import {
   MIN_PLANNED_ACTIVITY_MIN,
 } from '@openrun/engine';
 import type { ActivityType, Effort, IsoDate } from '@openrun/engine';
-import { activityLabel, activityName } from '../lib/format';
+import { activityLabel } from '../lib/format';
 import type { Propose } from '../lib/planStore';
 import { engineErrorMessage } from '../lib/setup/errors';
+import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { Segmented } from './ui/Segmented';
-
-const TYPES = [...ACTIVITY_TYPES].sort((a, b) => activityName(a).localeCompare(activityName(b)));
 
 type Choice = 'easy' | 'moderate' | 'hard';
 
@@ -48,6 +47,8 @@ export const ActivitySheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ today, date: initial = '', until, propose, onClose }) => {
+  const { activityName } = useText();
+  const types = [...ACTIVITY_TYPES].sort((a, b) => activityName(a).localeCompare(activityName(b)));
   const [type, setType] = useState<ActivityType>('hike');
   const [date, setDate] = useState(initial);
   const [minutes, setMinutes] = useState('');
@@ -112,7 +113,7 @@ export const ActivitySheet: FC<{
             value={type}
             onChange={(e) => changed(setType)(e.target.value as ActivityType)}
           >
-            {TYPES.map((t) => (
+            {types.map((t) => (
               <option key={t} value={t}>
                 {activityName(t)}
               </option>

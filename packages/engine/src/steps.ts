@@ -1,6 +1,6 @@
 import { InvalidRequestError } from './errors.js';
 import { HR_ZONE_FOR_EFFORT } from './hr.js';
-import { inUnit } from './library.js';
+import { inUnit, runNameId } from './library.js';
 import type { Template } from './library.js';
 import {
   EDGE_FLOOR,
@@ -404,7 +404,7 @@ export function buildRunSession(rawInput: SessionInput): RunSession {
     id: sessionId(input.date, 'run', input.slot),
     date: input.date,
     templateId: template.id,
-    name: template.name,
+    nameId: runNameId(template.id, input.unit),
     purpose: template.purpose,
     quality: template.quality,
     effort: Math.max(...efforts) as Effort,

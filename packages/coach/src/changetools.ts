@@ -14,7 +14,6 @@ import {
 } from '@openrun/engine';
 import type {
   ActivityType,
-  DistanceUnit,
   Effort,
   IsoDate,
   PaceSuggestion,
@@ -34,13 +33,7 @@ import { changedCategories, operationLabel } from './operation.js';
 import type { ChangeBody } from './operation.js';
 import { previewSummary } from './preview.js';
 import { dateArg } from './readtools.js';
-import {
-  activityNoun,
-  dateText,
-  hoursMinutesText,
-  raceDistanceLabel,
-  sessionLine,
-} from './text.js';
+import { activityNoun, dateText, hoursMinutesText, sessionLine } from './text.js';
 import { CHANGES_PLAN, READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import type { JsonSchema } from './schema.js';
@@ -158,14 +151,14 @@ function timeArg(value: unknown, field: string): number | undefined {
   return total;
 }
 
-// A blank name gets the app sheet's default
-function tuneUpName(value: unknown, distanceM: number, unit: DistanceUnit): string {
+// A blank name counts as none
+function tuneUpName(value: unknown): string | undefined {
   const name = ((value as string | undefined) ?? '').trim();
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001f\u007f]/.test(name)) {
     throw new InvalidRequestError('name', 'must be one line of text');
   }
-  return name === '' ? `Tune-up ${raceDistanceLabel(distanceM, unit)}` : name;
+  return name === '' ? undefined : name;
 }
 
 function shortenTarget(
@@ -293,7 +286,7 @@ function suggestions(ctx: CoachContext, plan: Plan): ToolResult {
         : `ease_off from ${skip.window.start} for ${skip.window.days} days`;
     cards.push({
       id: 'skip',
-      text: `Skipped ${sessionLine(skipped, plan, unit)} · ${SKIP_WORDS[skip.reason]}. Nothing to accept; the runner may want ${offer}.`,
+      text: `Skipped ${sessionLine(skipped, unit)} · ${SKIP_WORDS[skip.reason]}. Nothing to accept; the runner may want ${offer}.`,
       sessionId: skip.sessionId,
       reason: skip.reason,
       ...(skip.kind === 'away' ? { trip: skip.trip } : { window: skip.window }),
@@ -596,6 +589,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
     ({ data }, args) => {
       const unit = unitOf(data);
       const distanceM = Math.round((args.distance as number) * metresPer(unit));
+      const name = tuneUpName(args.name);
       const goalTimeS = timeArg(args.goalTime, 'goalTime');
       return {
         op: 'addTuneUp',
@@ -603,7 +597,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
           race: {
             date: date(args.date, 'date'),
             distanceM,
-            name: tuneUpName(args.name, distanceM, unit),
+            ...(name !== undefined && { name }),
             ...(goalTimeS !== undefined && { goalTimeS }),
           },
         },

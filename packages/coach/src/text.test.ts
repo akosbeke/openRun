@@ -1,5 +1,5 @@
 import { checkActivityRecord, checkRunRecord, resolveZones } from '@openrun/engine';
-import type { Plan, Session } from '@openrun/engine';
+import type { Plan, RaceSession, Session, TuneUpSession } from '@openrun/engine';
 import { loadHr, planOf } from './data.js';
 import { ACTIVITIES, RUNS, TODAY, noPlanData, raceData } from './fixtures.test-helpers.js';
 import {
@@ -81,7 +81,7 @@ describe('sessionLine', () => {
   const plan = planOf(data) as Plan;
   const sessions = plan.weeks.flatMap((w) => w.sessions);
   const line = (kind: Session['kind']) =>
-    sessionLine(sessions.find((s) => s.kind === kind) as Session, plan, 'km');
+    sessionLine(sessions.find((s) => s.kind === kind) as Session, 'km');
 
   it('names the day, the session and its size for a run', () => {
     expect(line('run')).toMatch(/^\w{3} \d+ \w{3}: .+ · \d+\.\d km$/);
@@ -95,8 +95,15 @@ describe('sessionLine', () => {
     expect(line('race')).toMatch(/^Sun 24 Jan: .+ · 10\.0 km$/);
   });
 
+  it('quotes a race name the runner typed, on one line', () => {
+    const race = sessions.find((s): s is RaceSession => s.kind === 'race') as RaceSession;
+    expect(sessionLine({ ...race, name: 'City\n10K' }, 'km')).toBe(
+      'Sun 24 Jan: "City 10K" · 10.0 km',
+    );
+  });
+
   it('writes a tune-up with its target and an activity with its time', () => {
-    const tuneUp: Session = {
+    const tuneUp: TuneUpSession = {
       kind: 'tuneUp',
       id: 't',
       date: '2026-12-19',
@@ -115,10 +122,11 @@ describe('sessionLine', () => {
       minutes: 150,
       why: [],
     };
-    expect(sessionLine(tuneUp, plan, 'km')).toBe(
-      'Sat 19 Dec: "Tune-up" · 5.0 km · predicted 25:00',
-    );
-    expect(sessionLine(activity, plan, 'km')).toBe('Sun 20 Dec: Hike · 2 h 30 min');
+    expect(sessionLine(tuneUp, 'km')).toBe('Sat 19 Dec: "Tune-up" · 5.0 km · predicted 25:00');
+    const { name, ...unnamed } = tuneUp;
+    expect(name).toBe('Tune-up');
+    expect(sessionLine(unnamed, 'km')).toBe('Sat 19 Dec: Tune-up 5K · 5.0 km · predicted 25:00');
+    expect(sessionLine(activity, 'km')).toBe('Sun 20 Dec: Hike · 2 h 30 min');
   });
 });
 
