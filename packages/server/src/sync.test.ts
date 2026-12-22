@@ -894,6 +894,21 @@ describe('CORS for the app', () => {
     expect(res.headers.get('access-control-allow-credentials')).toBeNull();
   });
 
+  it('allows headers a newer app may add, and no others', async () => {
+    const res = await fetch(`${server.url}/api/operations`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: APP,
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers':
+          'authorization,openrun-future, OpenRun-Two-2,openrun-waiting,x-other,openrun-,openrun-a b,*',
+      },
+    });
+    expect(res.headers.get('access-control-allow-headers')).toBe(
+      'Authorization, Content-Type, OpenRun-Client-Version, OpenRun-Time-Zone, OpenRun-Waiting, openrun-future, OpenRun-Two-2, openrun-waiting',
+    );
+  });
+
   it('carries the app origin on an api answer, an error too', async () => {
     for (const key of [ada, undefined]) {
       const res = await fetch(`${server.url}/api/status`, {
