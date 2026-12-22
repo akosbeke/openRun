@@ -33,6 +33,7 @@ import { BackLink } from './components/BackLink';
 import { ChangePreview } from './components/ChangePreview';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
+import type { RunLinkRequest } from './components/LinkSheet';
 import { RecheckPreview } from './components/RecheckCard';
 import { ReplaceSheet } from './components/ReplaceSheet';
 import { AppNotices } from './components/AppNotices';
@@ -48,6 +49,7 @@ import type {
   ChainState,
   Operation,
   OperationBody,
+  Outcome,
   PlanChangeBody,
   TrainingDocument,
 } from '@openrun/training';
@@ -331,6 +333,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const {
     treadmill,
     pendingTreadmill,
+    forgetTreadmill,
     importFailedAt,
     importFailedActivitiesOnly,
     active: importing,
@@ -699,10 +702,25 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const undo = (entryId: string) => dispatch({ op: 'undo', args: { entryId } });
   const dismiss = (args: DismissArgs) => dispatch({ op: 'dismissSuggestion', args });
 
-  // Typed treadmill speeds the run's snapshot cannot take are left out of it, with a warning
-  const log = (entry: SessionLog) => {
-    const { outcome } = dispatch({ op: 'logSession', args: { entry } });
+  const warnOf = (outcome: Outcome) => {
     if (outcome.kind === 'log') for (const warning of outcome.warnings) console.warn(warning);
+  };
+  // Typed treadmill speeds the run's snapshot cannot take are left out of it, with a warning
+  const log = (entry: SessionLog) =>
+    warnOf(dispatch({ op: 'logSession', args: { entry } }).outcome);
+
+  // Returns the session's id after the link, as a move to the day of the run changes it
+  const linkRun = (link: RunLinkRequest): string => {
+    const now = new Date();
+    const args = { ...link, moveEntryId: newId(now) };
+    warnOf(dispatch({ op: 'linkRun', args }, now).outcome);
+    const linked = currentChain().current.plan.log?.find((l) => l.runId === link.runId);
+    if (!linked) throw new Error(`No log for the linked run ${link.runId}`);
+    return linked.sessionId;
+  };
+  const unlinkRun = (runId: string) => {
+    dispatch({ op: 'unlinkRun', args: { runId } });
+    forgetTreadmill(runId);
   };
 
   // The follower (id 'next') or a past plan, for the read-only views; a string says why it is
@@ -943,6 +961,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             {...(plan && { plan })}
             {...(!recordsPending && { records })}
             onDelete={() => deleteRun(route.id)}
+            pendingTreadmill={pendingTreadmill}
+            onLink={linkRun}
+            onUnlink={unlinkRun}
           />
         )}
         {route.name === 'zones' && (

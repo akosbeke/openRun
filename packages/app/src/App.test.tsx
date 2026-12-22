@@ -2926,6 +2926,98 @@ describe('App run screen', () => {
     expect(screen.getByText('No runs yet.')).toBeTruthy();
   });
 
+  const LINK = 'Link to a planned run';
+  const outdoorOn = (date: string): RunRecord => ({
+    ...record(false),
+    location: 'outdoor',
+    date,
+    start: `${date}T07:00:00.000Z`,
+    end: `${date}T07:45:00.000Z`,
+  });
+  const openRun = async (run: RunRecord, plan: Plan = fixturePlans.benchmark) => {
+    saveChain(writeStorage, newChainState(plan, 'p1'));
+    storeRun(run);
+    window.location.hash = '#/run/w1?date=2026-12-11';
+    render(<App />);
+    await screen.findByRole('heading', { level: 1 });
+  };
+  const pickCruise = () => {
+    fireEvent.click(screen.getByRole('button', { name: LINK }));
+    const sheet = screen.getByRole('dialog', { name: LINK });
+    fireEvent.click(within(sheet).getByRole('button', { name: /Thu 26 Nov/ }));
+  };
+  const unlinkCruise = () => {
+    fireEvent.click(screen.getByRole('button', { name: `Unlink from ${cruise().name}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
+  };
+
+  it('links a run from its page, then unlinks it', async () => {
+    await openRun(outdoorOn('2026-11-26'));
+    pickCruise();
+    expect(screen.getByRole('heading', { level: 1, name: cruise().name })).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // No recorded steps, so no rep has a speed
+    expect(screen.queryByRole('region', { name: 'Plan vs actual' })).toBeNull();
+    expect(logFor(storedChain().plan, CRUISE)).toMatchObject({ status: 'done', runId: 'w1' });
+    expect(storedRun()?.planned?.sessionName).toBe(cruise().name);
+    unlinkCruise();
+    expect(screen.getByRole('heading', { level: 1, name: 'Run' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: LINK })).toBeTruthy();
+    expect(storedChain().plan).not.toHaveProperty('log');
+    expect(storedRun()).not.toHaveProperty('planned');
+  });
+
+  it('moves the session to the day of the run, as a change that can be undone', async () => {
+    await openRun(outdoorOn('2026-11-27'));
+    pickCruise();
+    expect(screen.getByRole('button', { name: `Unlink from ${cruise().name}` })).toBeTruthy();
+    expect(storedChain().plan.log).toMatchObject([{ date: '2026-11-27', runId: 'w1' }]);
+    expect(storedChain().history).toHaveLength(1);
+  });
+
+  it('links an indoor run with the speeds typed for it, and nothing when cancelled', async () => {
+    await openRun({ ...record(false), effort: 7 });
+    pickCruise();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(storedChain().plan).not.toHaveProperty('log');
+    pickCruise();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const speeds = pacedReps(cruise(), 'km').map((r) => r.plannedKph);
+    expect(logFor(storedChain().plan, CRUISE)).toMatchObject({
+      where: 'treadmill',
+      effort: 7,
+      repKph: speeds,
+      runId: 'w1',
+    });
+    expect(screen.getByRole('region', { name: 'Plan vs actual' })).toBeTruthy();
+  });
+
+  it('opens the session again when a treadmill run that waited for its speeds is unlinked', async () => {
+    const plan = logSession(
+      fixturePlans.benchmark,
+      {
+        sessionId: CRUISE,
+        date: '2026-11-26',
+        status: 'done',
+        where: 'treadmill',
+        effort: 7,
+        repKph: pacedReps(cruise(), 'km').map((r) => r.plannedKph),
+        runId: 'w1',
+      },
+      '2026-12-11',
+    );
+    // The import has not run since the speeds were saved
+    const item = { planId: 'p1', plannedId: CRUISE, date: '2026-11-26', workoutId: 'w1' };
+    localStorage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill: [item] }));
+    await openRun(record(true), plan);
+    unlinkCruise();
+    expect(JSON.parse(localStorage.getItem(IMPORT_KEY) ?? '{}').treadmill).toEqual([]);
+    expect(screen.getByRole('button', { name: LINK })).toBeTruthy();
+    act(() => goToHash(`#/workout/${CRUISE}?date=2026-11-26`));
+    expect(await screen.findByRole('button', { name: 'Log run' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add your treadmill speeds' })).toBeNull();
+  });
+
   it('without a plan shows a stored run, and Delete run returns to Activity', async () => {
     storeRun(record(false));
     window.location.hash = '#/run/w1?date=2026-12-11';

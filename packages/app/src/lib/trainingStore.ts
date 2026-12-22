@@ -17,7 +17,12 @@ import {
 } from './archiveStore';
 import { loadFitnessLog, saveFitnessLog } from './fitnessLog';
 import { loadHrSetting, saveHrSetting } from './hrSetting';
-import { IMPORT_KEY, saveImportState } from './import/importState';
+import {
+  IMPORT_KEY,
+  loadImportState,
+  saveImportState,
+  withoutTreadmillRun,
+} from './import/importState';
 import { PLAN_KEY, loadPlan, saveChain } from './planStore';
 import type { PlanStorage } from './planStore';
 import { RUN_SUMMARIES_KEY, loadRuns } from './runStore';
@@ -169,6 +174,8 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
   };
   // Run saves one at a time; while one runs, the chain waits for it
   let runSaves = 0;
+  // A change came during a run save, maybe after that save wrote the keys it changed
+  let changedMeanwhile = false;
   let queue: Promise<unknown> = Promise.resolve();
   // The import state last written, to write again when its flush failed
   let importWritten: ImportState | undefined;
@@ -179,8 +186,16 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     if (outcome.kind === 'import') records = outcome.records;
     else if (op.op === 'recordRuns') records = op.args.records;
     if (outcome.kind === 'import') dirty.importState = outcome.state;
+    else if (op.op === 'unlinkRun') forgetTreadmill(op.args.runId);
     show(after, trackJson(records));
     return outcome;
+  }
+
+  // The session of an unlinked run is open again, so it no longer waits for that run's speeds
+  function forgetTreadmill(runId: string): void {
+    const state = dirty.importState ?? loadImportState(storage);
+    const treadmill = withoutTreadmillRun(state.treadmill, runId);
+    if (treadmill !== state.treadmill) dirty.importState = { ...state, treadmill };
   }
 
   // Marks what differs from the document shown, then shows `after`
@@ -373,6 +388,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
   // A key that missed the disk is flushed again only by a run save, so the chain waits for one
   function saveDirty(): Saved {
     const waiting = runSaves > 0;
+    changedMeanwhile = waiting;
     // Only removals that failed after their run list reached the disk are retried here
     if (!waiting && !runsUnwritten() && dirty.removedTracks.size > 0) void removeTracks();
     if (!waiting) saveSummaries();
@@ -418,7 +434,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       last = queue;
       await last;
     } while (last !== queue);
-    return result(false);
+    return changedMeanwhile ? saveDirty() : result(false);
   }
 
   return {

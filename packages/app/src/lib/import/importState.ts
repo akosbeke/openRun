@@ -78,6 +78,16 @@ export function saveImportState(
   return storage.setItem(IMPORT_KEY, JSON.stringify(state));
 }
 
+// The same list when the run does not wait for its speeds
+export function withoutTreadmillRun(
+  treadmill: ImportState['treadmill'],
+  runId: string,
+): ImportState['treadmill'] {
+  return treadmill.some((t) => t.workoutId === runId)
+    ? treadmill.filter((t) => t.workoutId !== runId)
+    : treadmill;
+}
+
 // planId: the archive id of `plan`
 export function pendingTreadmill(
   plan: Plan,

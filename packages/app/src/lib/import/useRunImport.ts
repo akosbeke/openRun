@@ -21,7 +21,7 @@ import {
   loadImportFailure,
   saveImportFailure,
 } from './importStatus';
-import { IMPORT_KEY, loadImportState, pendingTreadmill } from './importState';
+import { IMPORT_KEY, loadImportState, pendingTreadmill, withoutTreadmillRun } from './importState';
 import type { PendingTreadmill } from './importState';
 import { gatherImport, noticesOf } from './runImport';
 
@@ -73,6 +73,8 @@ export function useRunImport({
 }: Options): {
   treadmill: ImportState['treadmill'];
   pendingTreadmill: PendingTreadmill[];
+  // For an unlinked run, whose session is open again. The store drops it from the saved state
+  forgetTreadmill: (runId: string) => void;
   importFailedAt: string | undefined;
   // The runs were imported; only the activities were not
   importFailedActivitiesOnly: boolean;
@@ -103,6 +105,12 @@ export function useRunImport({
   // True while a pass runs; `again` asks for one more pass once it ends
   const busy = useRef(false);
   const again = useRef(false);
+  // Unlinked runs, as a pass may have read the import state before
+  const forgotten = useRef(new Set<string>());
+  const forgetTreadmill = useCallback((runId: string) => {
+    forgotten.current.add(runId);
+    setTreadmill((prev) => withoutTreadmillRun(prev, runId));
+  }, []);
 
   // Removes the records of runs deleted from Health. The anchor is confirmed only once they are
   // gone, so deletions that could not be applied are reported again.
@@ -180,7 +188,11 @@ export function useRunImport({
     );
     const op = operationOf((now) => ({
       op: 'importRuns' as const,
-      args: { ...input, moveEntryId: newId(now) },
+      args: {
+        ...input,
+        treadmill: [...forgotten.current].reduce(withoutTreadmillRun, input.treadmill),
+        moveEntryId: newId(now),
+      },
     }));
     const before = docRef.current();
     // Applied at once; the records, the import state and the plan are saved in that order
@@ -301,6 +313,7 @@ export function useRunImport({
   return {
     treadmill,
     pendingTreadmill: pending,
+    forgetTreadmill,
     importFailedAt: active ? importFailedAt : undefined,
     importFailedActivitiesOnly: activitiesOnly,
     active,

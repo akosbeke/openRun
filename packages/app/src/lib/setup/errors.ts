@@ -16,6 +16,10 @@ const SUBJECTS: Record<string, string> = {
   'window.start': 'the start date',
   'entry.date': 'the run date',
   'entry.repKph': 'rep speed',
+  sessionId: 'this session',
+  runId: 'this run',
+  'run.id': 'this run',
+  'run.date': 'the run date',
 };
 
 // The engine's goal pace range, 2:30 to 15:00 per km, rounded inwards in miles

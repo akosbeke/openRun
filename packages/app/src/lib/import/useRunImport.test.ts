@@ -567,6 +567,41 @@ describe('useRunImport', () => {
     expect(order(store.dispatchRuns)).toBeLessThan(order(gatherImport, 1));
   });
 
+  it('forgets the treadmill run of an unlinked run', async () => {
+    const waiting = { ...treadmill[0], workoutId: 'w1' };
+    localStorage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill: [waiting] }));
+    native.on = false;
+    const { result: hook } = mount();
+    expect(hook.current.pendingTreadmill).toHaveLength(1);
+    act(() => hook.current.forgetTreadmill('w2'));
+    expect(hook.current.pendingTreadmill).toHaveLength(1);
+    act(() => hook.current.forgetTreadmill('w1'));
+    expect(hook.current.pendingTreadmill).toEqual([]);
+  });
+
+  it('a pass that read the treadmill run before it was unlinked does not bring it back', async () => {
+    const [item] = treadmill;
+    if (!item) throw new Error('expected a treadmill run');
+    const read = [
+      { ...item, workoutId: 'w1' },
+      { ...item, plannedId: 'other', workoutId: 'w2' },
+    ];
+    let release: () => void = () => undefined;
+    gatherImport.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ input: { ...input, treadmill: read }, failed: 0 });
+        }),
+    );
+    const { result: hook } = mount();
+    await waitFor(() => expect(gatherImport).toHaveBeenCalledOnce());
+    act(() => hook.current.forgetTreadmill('w1'));
+    release();
+    await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+    const [op] = importOps();
+    expect(op?.op === 'importRuns' && op.args.treadmill).toEqual([read[1]]);
+  });
+
   it('makes a new undo entry id for each import', async () => {
     mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
