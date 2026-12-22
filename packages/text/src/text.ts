@@ -1,4 +1,5 @@
 import { dataText } from './en/app/data.js';
+import { setupText } from './en/app/setup.js';
 import { sharedText } from './en/app/shared.js';
 import { changeText } from './en/changes.js';
 import { exercise } from './en/exercises.js';
@@ -29,6 +30,7 @@ export function english(region?: string) {
     format,
     problem: problemText(format),
     runName,
+    setup: setupText(format, plural, shared),
     shared,
     sourceName,
     watchStep: watchStep(format),

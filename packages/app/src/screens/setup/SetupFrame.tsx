@@ -24,7 +24,7 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
   footer,
   children,
 }) => {
-  const { shared } = useText();
+  const { setup, shared } = useText();
   return (
     <div className="setup">
       <div className="setup-bar">
@@ -33,7 +33,7 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
           <div
             className="setup-progress"
             role="progressbar"
-            aria-label={`Step ${position} of ${total}`}
+            aria-label={setup.progress(position, total)}
             aria-valuemin={1}
             aria-valuemax={total}
             aria-valuenow={position}

@@ -10,14 +10,14 @@ import { useText } from '../../../lib/text';
 type Recovery = NonNullable<SetupDraft['recovery']>;
 
 export const RecoveryStep: FC<StepProps> = ({ draft, update }) => {
-  const { shared } = useText();
+  const { setup, shared } = useText();
   const recovery: Recovery = draft.recovery ?? {};
   const set = <K extends keyof Recovery>(key: K, value: Recovery[K] | undefined) =>
     update({ recovery: setAnswer(recovery, key, value) });
 
   return (
     <div className="setup-fields">
-      <ChoiceGroup label="Distance">
+      <ChoiceGroup label={setup.recovery.distance}>
         {RACE_DISTANCES.map((id) => (
           <ChoiceRow
             key={id}
@@ -28,7 +28,7 @@ export const RecoveryStep: FC<StepProps> = ({ draft, update }) => {
         ))}
       </ChoiceGroup>
       <label className="setup-field">
-        <span className="setup-label">Race date</span>
+        <span className="setup-label">{setup.recovery.date}</span>
         <input
           className="setup-input setup-input-num"
           type="date"

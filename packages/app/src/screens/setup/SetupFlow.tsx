@@ -27,76 +27,18 @@ import { StyleStep } from './steps/StyleStep';
 import { WeekStep } from './steps/WeekStep';
 import { YouStep } from './steps/YouStep';
 
-type StepScreen = { eyebrow: string; title: string; why?: string; Body?: FC<StepProps> };
-
-const SCREENS: Record<SetupStep, StepScreen> = {
-  kind: {
-    eyebrow: 'New plan',
-    title: 'What’s next?',
-    why: 'Pick what the coming weeks should be about.',
-    Body: KindStep,
-  },
-  race: {
-    eyebrow: 'The race',
-    title: 'Which race?',
-    why: 'Rolling and hilly courses get more hill sessions.',
-    Body: RaceStep,
-  },
-  base: {
-    eyebrow: 'Build a base',
-    title: 'How much, for how long?',
-    why: 'Weekly distance builds up to your ceiling, then holds there.',
-    Body: BaseStep,
-  },
-  recovery: {
-    eyebrow: 'Recover',
-    title: 'Which race did you run?',
-    why: 'Longer races need more easy days before hard running comes back.',
-    Body: RecoveryStep,
-  },
-  you: {
-    eyebrow: 'About you',
-    title: 'How do you run now?',
-    why: 'Ability sets how fast the plan builds.',
-    Body: YouStep,
-  },
-  week: {
-    eyebrow: 'Your week',
-    title: 'When can you run?',
-    why: 'We fit runs to the days you have and keep hard days apart.',
-    Body: WeekStep,
-  },
-  fitness: {
-    eyebrow: 'Current fitness',
-    title: 'A recent result?',
-    why: 'Your training paces come from this. A race or a hard solo effort in the last few months.',
-    Body: FitnessStep,
-  },
-  runWalk: {
-    eyebrow: 'Current fitness',
-    title: 'How long can you run without stopping?',
-    why: 'Your first run/walk intervals start from here. Walking breaks are part of the plan.',
-    Body: RunWalkStep,
-  },
-  start: {
-    eyebrow: 'Start date',
-    title: 'When do you start?',
-    why: 'A short first week is fine. The plan counts the weeks from your start date.',
-    Body: StartStep,
-  },
-  strength: {
-    eyebrow: 'Strength',
-    title: 'Lift alongside running?',
-    why: 'Strength days are a simple checklist. Leg work goes where your running allows.',
-    Body: StrengthStep,
-  },
-  style: {
-    eyebrow: 'Training style',
-    title: 'How should it feel?',
-    why: 'We recommend a style from your level and injury history. Change it if it does not fit.',
-    Body: StyleStep,
-  },
-  preview: { eyebrow: 'Your next plan', title: 'Your plan' },
+const BODIES: Record<Exclude<SetupStep, 'preview'>, FC<StepProps>> = {
+  kind: KindStep,
+  race: RaceStep,
+  base: BaseStep,
+  recovery: RecoveryStep,
+  you: YouStep,
+  week: WeekStep,
+  fitness: FitnessStep,
+  runWalk: RunWalkStep,
+  start: StartStep,
+  strength: StrengthStep,
+  style: StyleStep,
 };
 
 // fixedStart: the start of a next plan, shown instead of the start choices
@@ -110,7 +52,7 @@ export const SetupFlow: FC<{
   // false when the plan was not taken, which keeps the draft
   onCreate: (loaded: Loaded) => boolean;
 }> = ({ draft, update, clear, step, confirmReplace, fixedStart, onCreate }) => {
-  const { format, shared } = useText();
+  const { format, setup, shared } = useText();
   // Before a kind is chosen, the progress line counts the race path
   const path = stepsFor(draft.kind ?? 'race');
   const at = path.indexOf(step);
@@ -129,11 +71,11 @@ export const SetupFlow: FC<{
     leaveSetup(home);
   };
   const fixed = step === 'start' ? fixedStart : undefined;
-  const { eyebrow, title, why, Body } = SCREENS[step];
+  const { eyebrow, title, why } = setup.step[step];
   const frame: FrameProps = {
-    eyebrow: step === 'kind' && draft.mode === 'next' ? 'Next plan' : eyebrow,
-    title: fixed === undefined ? title : 'Your next plan starts',
-    why: fixed === undefined ? why : 'It starts once your current plan is over.',
+    eyebrow: step === 'kind' && draft.mode === 'next' ? setup.nextPlan.eyebrow : eyebrow,
+    title: fixed === undefined ? title : setup.nextPlan.startTitle,
+    why: fixed === undefined ? why : setup.nextPlan.startWhy,
     position: at + 1,
     total: path.length,
     onBack: back,
@@ -154,6 +96,7 @@ export const SetupFlow: FC<{
     );
   }
 
+  const Body = BODIES[step];
   const canContinue = next !== undefined && stepValid(draft, step);
   return (
     <SetupFrame
@@ -176,7 +119,7 @@ export const SetupFlow: FC<{
           <Row title={format.date(fixed, 'long')} />
         </Panel>
       ) : (
-        Body && <Body draft={draft} update={update} />
+        <Body draft={draft} update={update} />
       )}
     </SetupFrame>
   );

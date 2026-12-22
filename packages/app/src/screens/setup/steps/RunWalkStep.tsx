@@ -1,18 +1,16 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
+import { useText } from '../../../lib/text';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { Stepper } from '../Stepper';
 import type { StepProps } from '../StepProps';
 
-const COMMON: readonly { minutes: number; label: string; detail?: string }[] = [
-  { minutes: 0, label: 'Not yet', detail: 'We start with short jogs between walks.' },
-  { minutes: 1, label: '1 minute' },
-  { minutes: 5, label: '5 minutes' },
-  { minutes: 10, label: '10 minutes' },
-  { minutes: 20, label: '20 minutes' },
-];
+const COMMON_MINUTES = [1, 5, 10, 20];
 
 export const RunWalkStep: FC<StepProps> = ({ draft, update }) => {
+  const {
+    setup: { runWalk: words },
+  } = useText();
   const minutes = draft.runWalk?.minutes;
   const set = (value: number) => update({ runWalk: { ...draft.runWalk, minutes: value } });
 
@@ -24,20 +22,20 @@ export const RunWalkStep: FC<StepProps> = ({ draft, update }) => {
   return (
     <div className="setup-fields">
       <Stepper
-        label="Minutes, at an easy pace"
+        label={words.minutes}
         value={minutes ?? 0}
         min={0}
         max={30}
-        decreaseLabel="Fewer minutes"
-        increaseLabel="More minutes"
+        decreaseLabel={words.fewerMinutes}
+        increaseLabel={words.moreMinutes}
         onChange={set}
       />
-      <ChoiceGroup label="Common answers">
-        {COMMON.map(({ minutes: value, label, detail }) => (
+      <ChoiceGroup label={words.commonAnswers}>
+        <ChoiceRow {...words.notYet} selected={minutes === 0} onSelect={() => set(0)} />
+        {COMMON_MINUTES.map((value) => (
           <ChoiceRow
             key={value}
-            label={label}
-            detail={detail}
+            label={words.canRun(value)}
             selected={minutes === value}
             onSelect={() => set(value)}
           />

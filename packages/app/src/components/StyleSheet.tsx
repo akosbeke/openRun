@@ -96,23 +96,21 @@ export const StyleSheet: FC<{
             edit(undefined);
           }}
         />
-        <ChoiceGroup label="Weekly distance">
-          {VOLUMES.map(({ value, label, detail }) => (
+        <ChoiceGroup label={text.shared.style.volume}>
+          {VOLUMES.map((value) => (
             <ChoiceRow
               key={value}
-              label={label}
-              detail={detail}
+              {...text.shared.style.volumeOption[value]}
               selected={style.volume === value}
               onSelect={() => edit({ ...style, volume: value })}
             />
           ))}
         </ChoiceGroup>
-        <ChoiceGroup label="Difficulty">
-          {DIFFICULTIES.map(({ value, label, detail }) => (
+        <ChoiceGroup label={text.shared.style.difficulty}>
+          {DIFFICULTIES.map((value) => (
             <ChoiceRow
               key={value}
-              label={label}
-              detail={detail}
+              {...text.shared.style.difficultyOption[value]}
               selected={style.difficulty === value}
               onSelect={() => edit({ ...style, difficulty: value })}
             />

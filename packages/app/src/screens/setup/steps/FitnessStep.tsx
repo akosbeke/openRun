@@ -12,6 +12,7 @@ import { parseTime } from '../../../lib/setup/time';
 import { useText } from '../../../lib/text';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { DistanceField } from '../DistanceField';
+import { OptionalLabel } from '../OptionalLabel';
 import { setAnswer } from '../StepProps';
 import type { StepProps } from '../StepProps';
 
@@ -23,9 +24,6 @@ export const raceOptions = (
 ): Option[] =>
   distances.map((d) => ({ label: shared.distanceLabel[d], distanceM: distanceMetres(d) }));
 
-const TIME_HINT = 'Write the time as 52:00 or 1:45:30.';
-const FUTURE_HINT = 'That date is in the future.';
-
 // Incomplete input stays here; onChange gets a result only when all three parts are valid
 export const ResultFields: FC<{
   form: ResultForm;
@@ -33,7 +31,7 @@ export const ResultFields: FC<{
   value: Partial<DraftResult> | undefined;
   onChange: (result: DraftResult | undefined) => void;
 }> = ({ form, options, value, onChange }) => {
-  const { format, shared } = useText();
+  const { format, setup, shared } = useText();
   const field = shared.resultField[form];
   const [distanceM, setDistanceM] = useState(value?.distanceM);
   const [time, setTime] = useState(value?.timeS === undefined ? '' : format.raceTime(value.timeS));
@@ -95,14 +93,15 @@ export const ResultFields: FC<{
           />
         </label>
       </div>
-      <Hint>{time.trim() !== '' && timeS === null && TIME_HINT}</Hint>
-      <Hint>{future && FUTURE_HINT}</Hint>
+      <Hint>{time.trim() !== '' && timeS === null && setup.fitness.timeHint}</Hint>
+      <Hint>{future && setup.fitness.futureDate}</Hint>
     </>
   );
 };
 
 export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
   const text = useText();
+  const words = text.setup.fitness;
   const fitness = draft.fitness ?? {};
   const none = fitness.result === 'none';
   const [showLonger, setShowLonger] = useState(fitness.longer !== undefined);
@@ -120,10 +119,9 @@ export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
           onChange={(r) => set('result', r)}
         />
       )}
-      <ChoiceGroup label="No result" hideLabel>
+      <ChoiceGroup label={words.noResult} hideLabel>
         <ChoiceRow
-          label="No recent time"
-          detail="We estimate from your ability and check it with a time trial early on."
+          {...words.noRecentTime}
           selected={none}
           onSelect={() => set('result', none ? undefined : 'none')}
         />
@@ -132,9 +130,7 @@ export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
         (showLonger ? (
           <div className="setup-fields">
             <div className="setup-row-between">
-              <span className="setup-label">
-                Longer race <span className="setup-optional">(optional)</span>
-              </span>
+              <OptionalLabel value={words.longerRace} />
               <Button
                 kind="quiet"
                 onClick={() => {
@@ -154,17 +150,17 @@ export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
           </div>
         ) : (
           <Button kind="quiet" onClick={() => setShowLonger(true)}>
-            Add a longer race (optional)
+            {words.addLongerRace}
           </Button>
         ))}
       <div className="setup-pair">
         <DistanceField
-          label={{ km: 'Weekly km, last 4 wks', mi: 'Weekly miles, last 4 wks' }}
+          label={words.weeklyDistance}
           km={fitness.weeklyVolumeKm}
           onChange={(km) => set('weeklyVolumeKm', km)}
         />
         <DistanceField
-          label={{ km: 'Longest run, km', mi: 'Longest run, miles' }}
+          label={words.longestRun}
           km={fitness.longestRunKm}
           onChange={(km) => set('longestRunKm', km)}
         />

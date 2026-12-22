@@ -72,6 +72,9 @@ describe('StartStep', () => {
     expect(screen.getByRole('link', { name: /race date/i }).getAttribute('href')).toBe(
       '#/setup/race',
     );
+    expect(screen.getByRole('status').innerHTML).toBe(
+      'No start date fits this race. <a href="#/setup/race">Change the race date</a>',
+    );
   });
 
   it('offers the earliest sensible start when the race is too far away', () => {

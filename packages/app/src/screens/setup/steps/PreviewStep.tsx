@@ -38,19 +38,6 @@ type Preview =
   | ({ ok: true } & Loaded)
   | { ok: false; message: string; step: AnswerStep; fault?: string | undefined };
 
-const FIX_NAMES: Record<AnswerStep, string> = {
-  race: 'the race',
-  base: 'the base plan',
-  recovery: 'the race you ran',
-  you: 'your level',
-  week: 'your week',
-  fitness: 'your fitness',
-  runWalk: 'your fitness',
-  start: 'the start date',
-  strength: 'strength',
-  style: 'the training style',
-};
-
 // fixedStart: the plan starts after the current one, so only the race date can make it fit
 function generate(draft: SetupDraft, fixedStart: boolean, text: Text, unit: DistanceUnit): Preview {
   const request = withUnit(draftToRequest(draft), unit);
@@ -65,17 +52,14 @@ function generate(draft: SetupDraft, fixedStart: boolean, text: Text, unit: Dist
         fault: faultOf(e),
       };
     }
-    if (fixedStart && e instanceof PlanTooShortError) {
-      const message = 'This race is too soon to fit after your current plan. Pick a later race.';
-      return { ok: false, message, step: 'race' };
-    }
-    if (fixedStart && e instanceof PlanTooLongError) {
-      const message =
-        "This race is too far off to start right after your current plan. Pick a closer race, or set it up later once you're on easy running.";
-      return { ok: false, message, step: 'race' };
-    }
     if (e instanceof PlanTooShortError || e instanceof PlanTooLongError) {
-      return { ok: false, message: setupMessage(e, text, unit), step: 'start' };
+      return fixedStart
+        ? {
+            ok: false,
+            message: setupMessage(e, text, unit, text.setup.nextPlanProblem),
+            step: 'race',
+          }
+        : { ok: false, message: setupMessage(e, text, unit), step: 'start' };
     }
     // No answer is known to cause it, and every kind of plan has this step
     if (e instanceof EngineError) {
@@ -85,19 +69,16 @@ function generate(draft: SetupDraft, fixedStart: boolean, text: Text, unit: Dist
   }
 }
 
-function summary(plan: Plan, unit: DistanceUnit, text: Text): string {
+function summary(plan: Plan, unit: DistanceUnit, { format, setup }: Text): string {
+  const words = setup.preview;
   const { start, end } = planRange(plan);
   const last = raceSession(plan)?.date ?? end;
-  const length = plan.openEnded ? 'open-ended' : `${plan.weeks.length} weeks`;
+  const length = plan.openEnded ? words.openEnded : words.planLength(plan.weeks.length);
   const byDistance = plan.weeks.every((w) => w.plannedDistanceM !== undefined);
   const metres = plan.weeks.reduce((sum, w) => sum + (w.plannedDistanceM ?? 0), 0);
   const unitM = metresPer(unit);
-  const total = byDistance ? [text.format.distance(Math.round(metres / unitM) * unitM, unit)] : [];
-  return [
-    `${text.format.date(start, 'short')} – ${text.format.date(last, 'short')}`,
-    length,
-    ...total,
-  ].join(' · ');
+  const total = byDistance ? [format.distance(Math.round(metres / unitM) * unitM, unit)] : [];
+  return [words.dates(start, last), length, ...total].join(' · ');
 }
 
 // confirmReplace: creating the plan abandons the stored one, so the runner is asked first
@@ -110,6 +91,7 @@ export const PreviewStep: FC<{
 }> = ({ frame, draft, confirmReplace, fixedStart, onCreate }) => {
   const unit = useUnit();
   const text = useText();
+  const words = text.setup.preview;
   const preview = useMemo(
     () => generate(draft, fixedStart, text, unit),
     [draft, fixedStart, text, unit],
@@ -128,7 +110,7 @@ export const PreviewStep: FC<{
         disabled={!preview.ok}
         onClick={onFirstClick(() => (confirmReplace ? setConfirming(true) : create()))}
       >
-        Create plan
+        {words.create}
       </Button>
       {confirming && <ReplaceSheet onConfirm={create} onCancel={() => setConfirming(false)} />}
     </>
@@ -147,8 +129,8 @@ export const PreviewStep: FC<{
         <>
           <PlanOverview plan={preview.plan} shown={preview.plan} current={undefined} />
           {preview.plan.warnings.length > 0 && (
-            <Panel title="Warnings">
-              <ul className="rows setup-sentences" aria-label="Warnings">
+            <Panel title={words.warnings}>
+              <ul className="rows setup-sentences" aria-label={words.warnings}>
                 {text.warnings(preview.plan.warnings, unit).map((line, i) => (
                   <li key={i}>
                     <Row title={line} />
@@ -160,11 +142,11 @@ export const PreviewStep: FC<{
         </>
       ) : (
         <Notice role="alert" text={preview.message}>
-          <Button href={setupHash(preview.step)}>Change {FIX_NAMES[preview.step]}</Button>
+          <Button href={setupHash(preview.step)}>{words.change[preview.step]}</Button>
         </Notice>
       )}
-      <Panel title="Built from">
-        <ul className="rows setup-sentences" aria-label="Built from">
+      <Panel title={words.builtFrom}>
+        <ul className="rows setup-sentences" aria-label={words.builtFrom}>
           {facts.map(({ step, text }) => (
             <li key={step}>
               <Row title={text} href={setupHash(step)} />

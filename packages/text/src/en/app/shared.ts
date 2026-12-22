@@ -5,7 +5,7 @@
 // ...InSentence) is for the entries of this package, which get this group, or to stand all alone.
 // Counts: a whole text per form, with plural. Lists: list. A link or bold word: Rich (src/rich.ts).
 import { distanceMetres } from '@openrun/engine';
-import type { DistanceUnit, PlanKind, PlanRequest, SkipReason } from '@openrun/engine';
+import type { DistanceUnit, PlanKind, PlanRequest, SkipReason, Style } from '@openrun/engine';
 import type { NearDay, Place, ResultForm, StepGroup } from '../../codes.js';
 import type { Format, Measure } from '../../format.js';
 import type { Plural, PluralForms } from '../../plural.js';
@@ -91,6 +91,22 @@ const RESULT_FIELDS: Record<ResultForm, { distance: string; time: string; date: 
   },
 };
 
+type StyleChoice = { readonly label: string; readonly detail: string };
+
+const VOLUMES: Record<Style['volume'], StyleChoice> = {
+  steady: { label: 'Steady', detail: 'Stays close to what you run now.' },
+  progressive: {
+    label: 'Progressive',
+    detail: 'Grows towards race day, with easier weeks between.',
+  },
+};
+
+const DIFFICULTIES: Record<Style['difficulty'], StyleChoice> = {
+  comfortable: { label: 'Comfortable', detail: 'Gentler sessions, more easy running.' },
+  balanced: { label: 'Balanced', detail: 'About one hard session a week.' },
+  challenging: { label: 'Challenging', detail: 'Two hard sessions every other week.' },
+};
+
 // Text that several areas of the app use
 export function sharedText(f: Format, plural: Plural) {
   const word = (text: string): Measure => [{ text, num: false }];
@@ -132,6 +148,27 @@ export function sharedText(f: Format, plural: Plural) {
     stepGroup: STEP_GROUPS,
     resultField: RESULT_FIELDS,
 
+    // The training style, in setup and when it is changed
+    style: {
+      volume: 'Weekly distance',
+      volumeOption: VOLUMES,
+      difficulty: 'Difficulty',
+      difficultyOption: DIFFICULTIES,
+    },
+
+    // The days to run on, in setup and when they are changed
+    runDays: {
+      perWeek: 'Runs per week',
+      fewer: 'Fewer runs',
+      more: 'More runs',
+      available: 'Days you can run',
+      longRun: 'Long run day',
+      // runs: more than the days picked, so two or more
+      tooFew: (runs: number, picked: number) =>
+        `${runs} runs need ${runs} days, and you picked ${picked}. Add a day or run less often.`,
+    },
+
+    goalTimeHint: "Your target for race day. Paces don't change.",
     distanceHint: `Write the distance as 5 or ${f.trimmed(7.5, 1)}.`,
     raceTimeHint: 'Write the time as 22:30 or 1:05:00.',
     pickMonday: 'Pick a Monday inside your plan, from today on.',

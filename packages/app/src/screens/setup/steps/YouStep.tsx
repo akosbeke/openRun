@@ -1,49 +1,19 @@
 import type { FC } from 'react';
-import type { DistanceUnit, Level } from '@openrun/engine';
+import type { Level } from '@openrun/engine';
+import { useText } from '../../../lib/text';
 import { useUnit } from '../../../lib/unit';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
+import { OptionalLabel } from '../OptionalLabel';
 import { setAnswer } from '../StepProps';
 import type { StepProps } from '../StepProps';
 
-const LEVELS: readonly {
-  level: Level;
-  label: string;
-  detail: string | Record<DistanceUnit, string>;
-}[] = [
-  {
-    level: 1,
-    label: 'New',
-    detail: {
-      km: 'Just starting, or running under 15 km a week.',
-      mi: 'Just starting, or running under 10 miles a week.',
-    },
-  },
-  { level: 2, label: 'Returning', detail: 'You have run before and are building back up.' },
-  {
-    level: 3,
-    label: 'Regular',
-    detail: {
-      km: 'You run most weeks and can do 5 km comfortably.',
-      mi: 'You run most weeks and can do 3 miles comfortably.',
-    },
-  },
-  {
-    level: 4,
-    label: 'Advanced',
-    detail: {
-      km: 'You regularly run 10 km+ and do some structured sessions.',
-      mi: 'You regularly run 6 miles+ and do some structured sessions.',
-    },
-  },
-  {
-    level: 5,
-    label: 'Competitive',
-    detail: 'You train to race, with intervals and tempo most weeks.',
-  },
-];
+const LEVELS: readonly Level[] = [1, 2, 3, 4, 5];
 
 export const YouStep: FC<StepProps> = ({ draft, update }) => {
   const unit = useUnit();
+  const {
+    setup: { you: words },
+  } = useText();
   const you = draft.you ?? {};
   const set = <K extends keyof typeof you>(key: K, value: (typeof you)[K] | undefined) =>
     update({ you: setAnswer(you, key, value) });
@@ -54,38 +24,36 @@ export const YouStep: FC<StepProps> = ({ draft, update }) => {
 
   return (
     <div className="setup-fields">
-      <ChoiceGroup label="Ability" hideLabel>
-        {LEVELS.map(({ level, label, detail }) => (
+      <ChoiceGroup label={words.level} hideLabel>
+        {LEVELS.map((level) => (
           <ChoiceRow
             key={level}
-            label={label}
-            detail={typeof detail === 'string' ? detail : detail[unit]}
+            label={words.levelOption[level].label}
+            detail={words.levelOption[level].detail[unit]}
             selected={you.level === level}
             onSelect={() => setBasis('level', level)}
           />
         ))}
       </ChoiceGroup>
-      <p className="setup-question">Any running injuries in the last year?</p>
-      <p className="setup-why-inline">We ramp more gently and keep more easy days.</p>
-      <ChoiceGroup label="Injuries in the last year" hideLabel columns={2}>
+      <p className="setup-question">{words.injuryQuestion}</p>
+      <p className="setup-why-inline">{words.injuryWhy}</p>
+      <ChoiceGroup label={words.injuries} hideLabel columns={2}>
         <ChoiceRow
           variant="chip"
-          label="No"
+          label={words.no}
           selected={you.injuryHistory === false}
           onSelect={() => setBasis('injuryHistory', false)}
         />
         <ChoiceRow
           variant="chip"
-          label="Yes"
+          label={words.yes}
           selected={you.injuryHistory === true}
           onSelect={() => setBasis('injuryHistory', true)}
         />
       </ChoiceGroup>
       {you.injuryHistory === true && (
         <label className="setup-field">
-          <span className="setup-label">
-            What happened? <span className="setup-optional">(optional)</span>
-          </span>
+          <OptionalLabel value={words.injuryNotes} />
           <textarea
             className="setup-input setup-textarea"
             rows={3}

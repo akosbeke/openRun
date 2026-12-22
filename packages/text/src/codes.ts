@@ -25,3 +25,21 @@ export type StepGroup = 'warmup' | 'main' | 'cooldown';
 
 // A form for a race result: the runner's own, or one more over a longer distance
 export type ResultForm = 'result' | 'longer';
+
+// A page of setup
+export type SetupStep =
+  | 'kind'
+  | 'race'
+  | 'base'
+  | 'recovery'
+  | 'you'
+  | 'week'
+  | 'fitness'
+  | 'runWalk'
+  | 'start'
+  | 'strength'
+  | 'style'
+  | 'preview';
+
+// A day a new plan can start on; earliest: the first that fits a race far away
+export type StartChoice = 'today' | 'tomorrow' | 'nextMonday' | 'earliest';

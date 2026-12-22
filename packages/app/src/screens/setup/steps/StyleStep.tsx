@@ -26,25 +26,23 @@ export const StyleStep: FC<StepProps> = ({ draft, update }) => {
   return (
     <div className="setup-fields">
       <p className="setup-hint">{text.reason(reason, unit)}</p>
-      <ChoiceGroup label="Weekly distance">
-        {VOLUMES.map(({ value, label, detail }) => (
+      <ChoiceGroup label={text.shared.style.volume}>
+        {VOLUMES.map((value) => (
           <ChoiceRow
             key={value}
-            label={label}
-            detail={detail}
-            tag={value === recommended.volume ? 'Recommended' : undefined}
+            {...text.shared.style.volumeOption[value]}
+            tag={value === recommended.volume ? text.setup.recommended : undefined}
             selected={shown.volume === value}
             onSelect={() => update({ style: { ...shown, volume: value } })}
           />
         ))}
       </ChoiceGroup>
-      <ChoiceGroup label="Difficulty">
-        {DIFFICULTIES.map(({ value, label, detail }) => (
+      <ChoiceGroup label={text.shared.style.difficulty}>
+        {DIFFICULTIES.map((value) => (
           <ChoiceRow
             key={value}
-            label={label}
-            detail={detail}
-            tag={value === recommended.difficulty ? 'Recommended' : undefined}
+            {...text.shared.style.difficultyOption[value]}
+            tag={value === recommended.difficulty ? text.setup.recommended : undefined}
             selected={shown.difficulty === value}
             onSelect={() => update({ style: { ...shown, difficulty: value } })}
           />
