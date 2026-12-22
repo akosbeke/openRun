@@ -12,7 +12,7 @@ import {
   leaveSetup,
   navKind,
   openPlace,
-  placeName,
+  placeOf,
   pushHash,
   replaceHash,
   scrollAfter,
@@ -66,11 +66,11 @@ it('knows the tabs', () => {
 });
 
 it('names the places Back can lead to', () => {
-  expect(placeName({ name: 'past', id: 'x' })).toBe('Past plan');
-  expect(placeName({ name: 'pastWorkout', plan: 'x', id: 'y' })).toBe('Workout');
-  expect(placeName({ name: 'settingsServer' })).toBe('Your server');
-  expect(placeName({ name: 'settingsData' })).toBe('Your data');
-  expect(placeName({ name: 'setup', step: 'kind' })).toBeUndefined();
+  expect(placeOf({ name: 'past', id: 'x' })).toBe('pastPlan');
+  expect(placeOf({ name: 'pastWorkout', plan: 'x', id: 'y' })).toBe('workout');
+  expect(placeOf({ name: 'settingsServer' })).toBe('server');
+  expect(placeOf({ name: 'settingsData' })).toBe('data');
+  expect(placeOf({ name: 'setup', step: 'kind' })).toBeUndefined();
 });
 
 describe('history entries', () => {

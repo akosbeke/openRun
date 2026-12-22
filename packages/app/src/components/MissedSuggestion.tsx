@@ -14,7 +14,7 @@ export const MissedSuggestion: FC<{
   onDismiss: (args: DismissArgs) => void;
   goTo: (date: IsoDate) => void;
 }> = ({ plan, today, pendingIds, propose, onDismiss, goTo }) => {
-  const { format } = useText();
+  const { format, shared } = useText();
   const suggestion = missedSuggestion(plan, today, pendingIds);
   if (!suggestion) return null;
   const { missed, since, fullWeek } = suggestion;
@@ -37,7 +37,7 @@ export const MissedSuggestion: FC<{
         I ran them
       </Button>
       <Button kind="quiet" onClick={() => onDismiss({ kind: 'missed' })}>
-        Not now
+        {shared.notNow}
       </Button>
     </Notice>
   );

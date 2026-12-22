@@ -8,22 +8,12 @@ import type {
   Weekday,
 } from '@openrun/engine';
 import type { Text } from '@openrun/text';
+import { RACE_DISTANCES } from '../distances';
 import { fromKm } from '../unit';
 import { draftToRequest } from './draft';
 import type { SetupDraft } from './draft';
 import { stepsFor } from './steps';
 import type { AnswerStep } from './steps';
-
-const DISTANCES = {
-  '5k': '5K',
-  '10k': '10K',
-  half: 'half marathon',
-  marathon: 'marathon',
-} as const;
-
-const RESULT_DISTANCES = new Map(
-  (['5k', '10k', 'half', 'marathon'] as const).map((d) => [distanceMetres(d), DISTANCES[d]]),
-);
 
 const FOCUS = { running: 'strength for running', overall: 'overall strength' } as const;
 
@@ -37,7 +27,7 @@ const days = (list: readonly Weekday[], text: Text) =>
   list.map((d) => text.format.weekday(d, 'short')).join(', ');
 const day = (date: IsoDate, text: Text) => text.format.date(date, 'weekdayShort');
 const distance = (d: Distance, unit: DistanceUnit, text: Text) =>
-  typeof d === 'string' ? DISTANCES[d] : text.format.distance(d.customM, unit);
+  typeof d === 'string' ? text.shared.distanceInSentence[d] : text.format.distance(d.customM, unit);
 const typedDistance = (km: number, unit: DistanceUnit, { format }: Text) =>
   format.measure(format.trimmed(fromKm(km, unit), 2), unit);
 const sentence = (parts: readonly string[]) => {
@@ -46,7 +36,8 @@ const sentence = (parts: readonly string[]) => {
 };
 
 function result(r: RaceResult, unit: DistanceUnit, text: Text): string {
-  const name = RESULT_DISTANCES.get(r.distanceM) ?? text.format.distance(r.distanceM, unit);
+  const race = RACE_DISTANCES.find((d) => distanceMetres(d) === r.distanceM);
+  const name = distance(race ?? { customM: r.distanceM }, unit, text);
   return `${name} in ${text.format.raceTime(r.timeS)} on ${text.format.date(r.date, 'short')}`;
 }
 
@@ -74,7 +65,9 @@ function describe(r: PlanRequest, step: AnswerStep, unit: DistanceUnit, text: Te
       if (r.kind !== 'recovery') throw new Error('The recovery step needs a recovery plan');
       const { distance: d, date } = r.recoveringFrom;
       const raced =
-        typeof d === 'string' ? DISTANCES[d] : `${text.format.distance(d.customM, unit)} race`;
+        typeof d === 'string'
+          ? text.shared.distanceInSentence[d]
+          : `${text.format.distance(d.customM, unit)} race`;
       return sentence([`recovering from a ${raced} on ${day(date, text)}`]);
     }
     case 'you':

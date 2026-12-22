@@ -1,4 +1,4 @@
-import { chainEnd, distanceMetres, stepDurationS } from '@openrun/engine';
+import { chainEnd, stepDurationS } from '@openrun/engine';
 import type {
   ActivitySession,
   Block,
@@ -7,8 +7,6 @@ import type {
   IsoDate,
   PhaseName,
   Plan,
-  PlanKind,
-  PlanRequest,
   Profile,
   Reason,
   RunSession,
@@ -19,14 +17,14 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
-import type { Measure, Measures, Text } from '@openrun/text';
+import type { Measure, Measures, StepGroup, Text } from '@openrun/text';
 import { shapeBars } from '@openrun/training';
 import type { ArchivedPlan } from '@openrun/training';
 import type { SessionState } from './dayState';
 
 export type Mode = 'outdoor' | 'treadmill';
 export type StepSection = {
-  title: 'Warm-up' | 'Main' | 'Cool-down';
+  group: StepGroup;
   blocks: readonly Block[];
 };
 
@@ -36,12 +34,6 @@ export const EFFORT_NAMES: Record<Effort, string> = {
   3: 'Steady',
   4: 'Threshold',
   5: 'Hard',
-};
-
-export const KIND_NAMES: Record<Exclude<PlanKind, 'race'>, string> = {
-  runWalk: 'Run/walk plan',
-  base: 'Base plan',
-  recovery: 'Recovery plan',
 };
 
 export const OUTCOME_NAMES: Record<ArchivedPlan['outcome'], string> = {
@@ -138,15 +130,6 @@ export const tuneUpTargetParts = (s: TuneUpSession, text: Text): Measure => [
   { text: targetWord(s), num: false },
   ...text.format.raceTimeParts(s.targetTimeS),
 ];
-
-// As the plan header names it: the race's name, else its distance, else the kind of plan
-export function planName(request: PlanRequest, unit: DistanceUnit, text: Text): string {
-  if (request.kind !== 'race') return KIND_NAMES[request.kind];
-  return (
-    request.race.name ||
-    `${text.format.raceDistance(distanceMetres(request.race.distance), unit)} race`
-  );
-}
 
 // From the first session on. end: the day an open-ended base stopped as its follower took over
 export function planDates(plan: Plan, text: Text, end: IsoDate = chainEnd(plan)): string {
@@ -268,9 +251,9 @@ export function sessionBars(s: Session, profile: Profile): readonly ShapeBar[] |
 export function stepSections(s: RunSession): StepSection[] {
   const single = (step: Step): Block => ({ repeat: 1, steps: [step] });
   const sections: StepSection[] = [];
-  if (s.warmup) sections.push({ title: 'Warm-up', blocks: [single(s.warmup)] });
-  if (s.blocks.length > 0) sections.push({ title: 'Main', blocks: s.blocks });
-  if (s.cooldown) sections.push({ title: 'Cool-down', blocks: [single(s.cooldown)] });
+  if (s.warmup) sections.push({ group: 'warmup', blocks: [single(s.warmup)] });
+  if (s.blocks.length > 0) sections.push({ group: 'main', blocks: s.blocks });
+  if (s.cooldown) sections.push({ group: 'cooldown', blocks: [single(s.cooldown)] });
   return sections;
 }
 

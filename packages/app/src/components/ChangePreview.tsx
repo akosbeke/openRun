@@ -192,7 +192,7 @@ export const ChangePreview: FC<{
             </Button>
           ) : (
             <Button kind="quiet" onClick={onCancel}>
-              {outdated ? 'Close' : 'Cancel'}
+              {outdated ? text.shared.close : text.shared.cancel}
             </Button>
           )}
         </div>

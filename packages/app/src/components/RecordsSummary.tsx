@@ -23,7 +23,7 @@ export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => 
     ...SHOWN_DISTANCES_M.map((distanceM) => {
       const best = records.distances.find((d) => d.distanceM === distanceM)?.best;
       return {
-        name: recordName(distanceM),
+        name: recordName(distanceM, text),
         value: best ? text.format.raceTime(best.timeS) : NONE,
         run: best?.run,
       };

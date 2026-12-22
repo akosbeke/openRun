@@ -73,7 +73,6 @@ import type { DismissArgs, Propose } from './lib/planStore';
 import { parseHash, toHash } from './lib/route';
 import type { Route } from './lib/route';
 import { applyTheme, loadTheme } from './lib/theme';
-import { planName } from './lib/session';
 import { useSplashOver } from './lib/splash';
 import { requestToDraft } from './lib/setup/draft';
 import { saveDraft } from './lib/setup/storage';
@@ -803,7 +802,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (id === NEXT) {
       const next = loadedPlan?.next;
       return next
-        ? { id: next.id, plan: next.plan, title: planName(next.plan.request, unit, text) }
+        ? { id: next.id, plan: next.plan, title: text.shared.planName(next.plan.request, unit) }
         : 'No plan follows this one yet.';
     }
     const loaded = loadArchived(readStorage, id);
@@ -813,7 +812,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return {
       id: entry.id,
       plan: entry.plan,
-      title: planName(entry.plan.request, unit, text),
+      title: text.shared.planName(entry.plan.request, unit),
       outcome: entry.outcome,
       archivedOn: localToday(new Date(entry.archivedAt)),
       ...(entry.end !== undefined && { end: entry.end }),
@@ -829,7 +828,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         <BackLink
           className="button button-primary"
           href={toHash({ name: 'plan' }, date)}
-          label="Plan"
+          label={text.shared.place.plan}
         />
       </Notice>
     </div>
@@ -1110,7 +1109,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         {route.name === 'plans' && plan && (
           <Picker
             back={
-              <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)} label="Plan">
+              <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>
                 <Icon name="back" />
               </BackLink>
             }

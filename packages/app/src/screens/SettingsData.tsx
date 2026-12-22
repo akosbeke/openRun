@@ -4,6 +4,7 @@ import { ExportRows } from '../components/ExportRows';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { toHash } from '../lib/route';
+import { useText } from '../lib/text';
 
 export function SettingsData({
   date,
@@ -14,19 +15,16 @@ export function SettingsData({
   version: string;
   serverAddress?: string | undefined;
 }) {
+  const { shared } = useText();
   return (
     <div className="settings">
       <PageHeader
         back={
-          <BackLink
-            className="icon-button"
-            href={toHash({ name: 'settings' }, date)}
-            label="Settings"
-          >
+          <BackLink className="icon-button" href={toHash({ name: 'settings' }, date)}>
             <Icon name="back" />
           </BackLink>
         }
-        title="Your data"
+        title={shared.place.data}
       />
       <ExportRows version={version} serverAddress={serverAddress} />
     </div>

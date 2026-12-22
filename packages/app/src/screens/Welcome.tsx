@@ -19,6 +19,7 @@ import { writeStorage } from '../lib/storage';
 import type { Summary, SyncState } from '../lib/sync/types';
 import { WELCOME_KEY, markWelcomed } from '../lib/welcome';
 import { SetupFrame } from './setup/SetupFrame';
+import { useText } from '../lib/text';
 
 type Part = 'plan' | 'watch' | 'health';
 
@@ -112,6 +113,7 @@ export const Welcome: FC<Props> = ({
   };
   const file = useRef<HTMLInputElement>(null);
   const name = useId();
+  const { shared } = useText();
   const close = () => setOpen(undefined);
 
   const allow = async () => {
@@ -154,10 +156,10 @@ export const Welcome: FC<Props> = ({
                 : 'iOS asks next for Health.'}
             </p>
             <Button disabled={asking} onClick={onFirstClick(() => void allow())}>
-              Continue
+              {shared.continue}
             </Button>
             <Button kind="quiet" disabled={asking} onClick={() => setOpen({ kind: 'notNow' })}>
-              Not now
+              {shared.notNow}
             </Button>
           </div>
         }
@@ -202,7 +204,7 @@ export const Welcome: FC<Props> = ({
                     setPage('where');
                   }}
                 >
-                  Not now
+                  {shared.notNow}
                 </Button>
               </>
             }
@@ -240,7 +242,7 @@ export const Welcome: FC<Props> = ({
       onBack={permissionsAsked ? undefined : () => setPage('how')}
       footer={
         <Button disabled={restore.phase !== 'idle'} onClick={onFirstClick(next)}>
-          Continue
+          {shared.continue}
         </Button>
       }
     >

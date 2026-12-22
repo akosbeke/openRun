@@ -16,6 +16,7 @@ import type {
   TuneUpSession,
 } from '@openrun/engine';
 import {
+  distanceMetres,
   linkableRuns,
   logFor,
   runBestEfforts,
@@ -46,6 +47,7 @@ import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
+import { RACE_DISTANCES } from '../lib/distances';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { formatLog } from '../lib/format';
 import type { Propose } from '../lib/planStore';
@@ -58,7 +60,6 @@ import { useUnit } from '../lib/unit';
 import type { Text } from '@openrun/text';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
-import { MAIN } from './setup/steps/FitnessStep';
 
 const MODES: { value: Mode; label: string }[] = [
   { value: 'outdoor', label: 'Outdoor' },
@@ -163,7 +164,6 @@ function Page({
             <BackLink
               className="icon-button"
               href={readOnly?.back ?? toHash({ name: 'today' }, session.date)}
-              label="Back"
             >
               <Icon name="back" />
             </BackLink>
@@ -234,7 +234,7 @@ function timeTrialTime(run: RunSummary | undefined): number | undefined {
 }
 
 // The distances Update race time offers
-const RESULT_DISTANCES_M = MAIN.map((o) => o.distanceM);
+const RESULT_DISTANCES_M = RACE_DISTANCES.map(distanceMetres);
 
 // A tune-up takes its result from its day on
 const takesResult = (distanceM: number, date: IsoDate, today: IsoDate) =>
@@ -292,7 +292,7 @@ function RunPage({
           {log && (
             <Row
               icon={log.status === 'done' ? 'check' : 'activity'}
-              title={formatLog(log)}
+              title={formatLog(log, text)}
               end={
                 !readOnly &&
                 // The engine takes no log before its day, only a link does
@@ -527,6 +527,7 @@ export const Workout: FC<
   onTurnOn,
   ...page
 }) => {
+  const { shared } = useText();
   const { plan, date, readOnly, notices } = page;
   const session = findSession(plan, id);
   switch (session?.kind) {
@@ -578,7 +579,7 @@ export const Workout: FC<
             <BackLink
               className="button button-primary"
               href={readOnly?.back ?? toHash({ name: 'today' }, date)}
-              label={readOnly ? 'Back' : 'Today'}
+              label={readOnly ? shared.back : shared.place.today}
             />
           </Notice>
         </div>

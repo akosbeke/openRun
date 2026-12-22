@@ -11,7 +11,6 @@ import {
 } from '@openrun/training';
 import type { Operation, PlanChangeBody, TrainingDocument } from '@openrun/training';
 import { vi } from 'vitest';
-import { planName } from '../lib/session';
 import type { Sync } from '../lib/sync/controller';
 import type { QueueEntry } from '../lib/sync/types';
 import { fixturePlans } from '../test/plans';
@@ -203,7 +202,7 @@ describe('RecheckPreview', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        `This starts ${planName(fixturePlans.benchmark.request, 'km', text)} in place of the plan on your server.`,
+        `This starts ${text.shared.planName(fixturePlans.benchmark.request, 'km')} in place of the plan on your server.`,
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));

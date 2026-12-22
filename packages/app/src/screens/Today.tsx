@@ -44,11 +44,12 @@ type Recheck = { label: string; behind: number; onOpen: () => void };
 const GOAL_TITLE = 'Pick your next goal';
 
 function GoalCard({ onPick, onDismiss }: Goal) {
+  const { shared } = useText();
   return (
     <Notice label={GOAL_TITLE} text={GOAL_TITLE}>
       <Button onClick={onPick}>Set up next plan</Button>
       <Button kind="quiet" onClick={onDismiss}>
-        Not now
+        {shared.notNow}
       </Button>
     </Notice>
   );
@@ -164,12 +165,16 @@ export const Today: FC<{
           date !== today && (
             // The button leaves with the press, so the focus goes to the day
             <Button kind="quiet" onClick={() => week.current?.pickAndFocus(today)}>
-              Today
+              {text.shared.nearDayTitle.today}
             </Button>
           )
         }
         action={
-          <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
+          <IconButton
+            icon="profile"
+            label={text.shared.place.settings}
+            href={toHash({ name: 'settings' }, date)}
+          />
         }
       />
       <WeekStrip ref={week} ctx={ctx} date={date} onPick={goTo} />

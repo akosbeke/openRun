@@ -7,7 +7,7 @@ import type {
   RaceResult,
   Session,
 } from '@openrun/engine';
-import { addDays, planRange, sessionsOn } from './dates';
+import { addDays, nearDay, planRange, sessionsOn } from './dates';
 import type { Text } from '@openrun/text';
 import { dayEffort, sessionRowText } from './session';
 
@@ -110,10 +110,8 @@ export function barHeight(seconds: number, longest: number): number {
 }
 
 export function dayTitle(date: IsoDate, today: IsoDate, text: Text): string {
-  if (date === today) return 'Today';
-  if (date === addDays(today, -1)) return 'Yesterday';
-  if (date === addDays(today, 1)) return 'Tomorrow';
-  return text.format.date(date, 'dayName');
+  const near = nearDay(date, today);
+  return near ? text.shared.nearDayTitle[near] : text.format.date(date, 'dayName');
 }
 
 export function dayLabel(

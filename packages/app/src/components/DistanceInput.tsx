@@ -21,7 +21,7 @@ export const DistanceInput: FC<{
   placeholder?: string;
   onChange: (value: string) => void;
 }> = ({ label, value, placeholder, onChange }) => {
-  const { distanceHint } = useText();
+  const { shared } = useText();
   const [hinted, setHinted] = useState(false);
   return (
     <div className="setup-field">
@@ -44,7 +44,7 @@ export const DistanceInput: FC<{
           }
         />
       </label>
-      <Hint>{hinted && distanceHint}</Hint>
+      <Hint>{hinted && shared.distanceHint}</Hint>
     </div>
   );
 };

@@ -65,11 +65,6 @@ describe('text in a region', () => {
     );
   });
 
-  it('shows how to write a distance as the region does', () => {
-    expect(textFor('en', 'IE').distanceHint).toBe('Write the distance as 5 or 7.5.');
-    expect(textFor('en', 'DE').distanceHint).toBe('Write the distance as 5 or 7,5.');
-  });
-
   it('writes the distance in a race name as the region does', () => {
     expect(german.raceName({ distanceM: 21_082 }, 'km')).toBe('21,1 km race');
     expect(german.tuneUpName({ distanceM: 7500 }, 'km')).toBe('Tune-up 7,5 km');

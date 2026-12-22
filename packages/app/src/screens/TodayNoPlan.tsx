@@ -22,7 +22,7 @@ export const TodayNoPlan: FC<{
   importFailedActivitiesOnly?: boolean;
   onStart: (() => void) | undefined; // none: whether there is a plan could not be read
 }> = ({ date, today, runs, activities, importFailedAt, importFailedActivitiesOnly, onStart }) => {
-  const { format } = useText();
+  const { format, shared } = useText();
   const done = [
     ...runs
       .filter((run) => run.date === today)
@@ -34,10 +34,14 @@ export const TodayNoPlan: FC<{
   return (
     <div className="today">
       <ScreenHeader
-        title="Today"
+        title={shared.nearDayTitle.today}
         sub={format.date(today, 'full')}
         action={
-          <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
+          <IconButton
+            icon="profile"
+            label={shared.place.settings}
+            href={toHash({ name: 'settings' }, date)}
+          />
         }
       />
       {importFailedAt !== undefined && (

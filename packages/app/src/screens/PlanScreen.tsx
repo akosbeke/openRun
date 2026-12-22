@@ -31,14 +31,14 @@ import { raceSession, weekOn } from '../lib/dates';
 import { onFirstClick } from '../lib/navigation';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
-import { OUTCOME_NAMES, planDates, planName } from '../lib/session';
+import { OUTCOME_NAMES, planDates } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 
 // Such as "Spring 10K, 14 March"
 function headerLine(plan: Plan, today: IsoDate, unit: DistanceUnit, text: Text): string {
   const { request } = plan;
-  const name = planName(request, unit, text);
+  const name = text.shared.planName(request, unit);
   if (request.kind !== 'race') {
     const n = plan.weeks.length;
     return `${name}, ${plan.openEnded ? 'open-ended' : `${n} ${n === 1 ? 'week' : 'weeks'}`}`;
@@ -140,7 +140,7 @@ export const PlanScreen: FC<
       <div className="plan">
         <PageHeader
           back={
-            <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)} label="Plan">
+            <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>
               <Icon name="back" />
             </BackLink>
           }

@@ -34,7 +34,7 @@ export const ActivitySheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ today, date: initial = '', until, propose, onClose }) => {
-  const { activityName } = useText();
+  const { activityName, shared } = useText();
   const types = [...ACTIVITY_TYPES].sort((a, b) => activityName(a).localeCompare(activityName(b)));
   const [type, setType] = useState<ActivityType>('hike');
   const [date, setDate] = useState(initial);
@@ -81,10 +81,10 @@ export const ActivitySheet: FC<{
       actions={
         <>
           <Button disabled={!valid} onClick={submit}>
-            Preview change
+            {shared.previewChange}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }

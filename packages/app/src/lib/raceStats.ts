@@ -1,17 +1,12 @@
 import { distanceMetres, fitnessBasis } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, RaceResult } from '@openrun/engine';
 import type { Text } from '@openrun/text';
+import { RACE_DISTANCES } from './distances';
 
-const DISTANCE_NAMES: ReadonlyArray<readonly [number, string]> = [
-  [distanceMetres('5k'), '5K'],
-  [distanceMetres('10k'), '10K'],
-  [distanceMetres('half'), 'half marathon'],
-  [distanceMetres('marathon'), 'marathon'],
-];
-
-export const distanceName = (metres: number, unit: DistanceUnit, text: Text): string =>
-  DISTANCE_NAMES.find(([m]) => Math.abs(m - metres) < 50)?.[1] ??
-  text.format.distance(metres, unit);
+export function distanceName(metres: number, unit: DistanceUnit, text: Text): string {
+  const race = RACE_DISTANCES.find((d) => Math.abs(distanceMetres(d) - metres) < 50);
+  return race ? text.shared.distanceInSentence[race] : text.format.distance(metres, unit);
+}
 
 function sourceLine(
   plan: Plan,

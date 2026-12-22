@@ -28,10 +28,8 @@ import { setupMessage } from '../../../lib/setup/errors';
 import { stepForField } from '../../../lib/setup/steps';
 import type { AnswerStep } from '../../../lib/setup/steps';
 import type { Text } from '@openrun/text';
-import { planName } from '../../../lib/session';
 import { useText } from '../../../lib/text';
 import { useUnit } from '../../../lib/unit';
-import { warningTexts } from '../../../lib/warnings';
 import { SetupFrame } from '../SetupFrame';
 import type { FrameProps } from '../SetupFrame';
 
@@ -140,7 +138,7 @@ export const PreviewStep: FC<{
     <SetupFrame
       {...frame}
       {...(preview.ok && {
-        title: planName(preview.request, unit, text),
+        title: text.shared.planName(preview.request, unit),
         why: summary(preview.plan, unit, text),
       })}
       footer={footer}
@@ -151,7 +149,7 @@ export const PreviewStep: FC<{
           {preview.plan.warnings.length > 0 && (
             <Panel title="Warnings">
               <ul className="rows setup-sentences" aria-label="Warnings">
-                {warningTexts(preview.plan.warnings, unit, text).map((line, i) => (
+                {text.warnings(preview.plan.warnings, unit).map((line, i) => (
                   <li key={i}>
                     <Row title={line} />
                   </li>

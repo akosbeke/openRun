@@ -20,6 +20,7 @@ import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { planCanFollow } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
+import { useText } from '../lib/text';
 
 const WATCH_TITLE = 'Workouts on your Watch';
 const WATCH_DENIED =
@@ -94,13 +95,14 @@ function WatchSetting({
 }
 
 function HealthSheet({ access, onClose }: { access: HistoryAccess; onClose(): void }) {
+  const { shared } = useText();
   return (
     <SheetForm
       title={HEALTH_TITLE}
       onClose={onClose}
       actions={
         <Button kind="quiet" onClick={onClose}>
-          Done
+          {shared.done}
         </Button>
       }
     >
@@ -118,10 +120,11 @@ function HealthSheet({ access, onClose }: { access: HistoryAccess; onClose(): vo
 
 // Not connected without a server or a status to show, as in ServerGroup
 function ServerValue({ server }: { server: ServerSync }) {
+  const text = useText();
   const { sync, status } = server;
   const hasServer = status?.kind === 'disconnected' || sync?.connection() !== undefined;
   if (status === undefined || !hasServer) return 'Not connected';
-  const { title, tone } = statusRow(status, new Date());
+  const { title, tone } = statusRow(status, new Date(), text);
   return (
     <span className="row-status">
       {tone !== 'off' && <span className="status-dot" data-tone={tone} aria-hidden="true" />}
@@ -176,6 +179,7 @@ export function Settings({
   version,
   server,
 }: SettingsProps) {
+  const { shared } = useText();
   const [healthOpen, setHealthOpen] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
   const canFollow = useMemo(
@@ -190,11 +194,11 @@ export function Settings({
     <div className="settings">
       <PageHeader
         back={
-          <BackLink className="icon-button" href={toHash({ name: 'today' }, date)} label="Today">
+          <BackLink className="icon-button" href={toHash({ name: 'today' }, date)}>
             <Icon name="back" />
           </BackLink>
         }
-        title="Settings"
+        title={shared.place.settings}
       />
       <Group label="You">
         <UnitControl

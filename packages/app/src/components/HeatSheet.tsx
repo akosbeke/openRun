@@ -20,7 +20,7 @@ export const HeatSheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ plan, session, today, propose, onClose }) => {
-  const { format } = useText();
+  const { format, shared } = useText();
   const fahrenheit = useUnit() === 'mi';
   const symbol = fahrenheit ? 'F' : 'C';
   const low = fahrenheit ? floorF(HEAT_MIN_C) : HEAT_MIN_C;
@@ -76,7 +76,7 @@ export const HeatSheet: FC<{
             </Button>
           )}
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }

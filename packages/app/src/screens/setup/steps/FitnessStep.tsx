@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import { distanceMetres } from '@openrun/engine';
+import type { StandardDistance } from '@openrun/engine';
+import type { ResultForm, Text } from '@openrun/text';
 import { Button } from '../../../components/ui/Button';
 import { Hint } from '../../../components/ui/Hint';
 import { isValidIsoDate, localToday } from '../../../lib/dates';
+import { RACE_DISTANCES } from '../../../lib/distances';
 import type { DraftResult } from '../../../lib/setup/draft';
 import { parseTime } from '../../../lib/setup/time';
 import { useText } from '../../../lib/text';
@@ -14,25 +17,24 @@ import type { StepProps } from '../StepProps';
 
 type Option = { label: string; distanceM: number };
 
-export const MAIN: readonly Option[] = [
-  { label: '5K', distanceM: distanceMetres('5k') },
-  { label: '10K', distanceM: distanceMetres('10k') },
-  { label: 'Half', distanceM: distanceMetres('half') },
-  { label: 'Marathon', distanceM: distanceMetres('marathon') },
-];
-const LONGER: readonly Option[] = MAIN.slice(2);
+export const raceOptions = (
+  { shared }: Text,
+  distances: readonly StandardDistance[] = RACE_DISTANCES,
+): Option[] =>
+  distances.map((d) => ({ label: shared.distanceLabel[d], distanceM: distanceMetres(d) }));
 
 const TIME_HINT = 'Write the time as 52:00 or 1:45:30.';
 const FUTURE_HINT = 'That date is in the future.';
 
 // Incomplete input stays here; onChange gets a result only when all three parts are valid
 export const ResultFields: FC<{
-  name: string;
+  form: ResultForm;
   options: readonly Option[];
   value: Partial<DraftResult> | undefined;
   onChange: (result: DraftResult | undefined) => void;
-}> = ({ name, options, value, onChange }) => {
-  const { format } = useText();
+}> = ({ form, options, value, onChange }) => {
+  const { format, shared } = useText();
+  const field = shared.resultField[form];
   const [distanceM, setDistanceM] = useState(value?.distanceM);
   const [time, setTime] = useState(value?.timeS === undefined ? '' : format.raceTime(value.timeS));
   const [date, setDate] = useState(value?.date ?? '');
@@ -51,7 +53,7 @@ export const ResultFields: FC<{
 
   return (
     <>
-      <ChoiceGroup label={`${name} distance`} columns={options.length}>
+      <ChoiceGroup label={field.distance} columns={options.length}>
         {options.map((o) => (
           <ChoiceRow
             key={o.label}
@@ -67,7 +69,7 @@ export const ResultFields: FC<{
       </ChoiceGroup>
       <div className="setup-pair">
         <label className="setup-field">
-          <span className="setup-label">{name === 'Result' ? 'Time' : `${name} time`}</span>
+          <span className="setup-label">{field.time}</span>
           <input
             className="setup-input setup-input-num"
             type="text"
@@ -80,7 +82,7 @@ export const ResultFields: FC<{
           />
         </label>
         <label className="setup-field">
-          <span className="setup-label">{name === 'Result' ? 'Date' : `${name} date`}</span>
+          <span className="setup-label">{field.date}</span>
           <input
             className="setup-input setup-input-num"
             type="date"
@@ -100,6 +102,7 @@ export const ResultFields: FC<{
 };
 
 export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
+  const text = useText();
   const fitness = draft.fitness ?? {};
   const none = fitness.result === 'none';
   const [showLonger, setShowLonger] = useState(fitness.longer !== undefined);
@@ -111,8 +114,8 @@ export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
     <div className="setup-fields">
       {!none && (
         <ResultFields
-          name="Result"
-          options={MAIN}
+          form="result"
+          options={raceOptions(text)}
           value={main}
           onChange={(r) => set('result', r)}
         />
@@ -139,12 +142,12 @@ export const FitnessStep: FC<StepProps> = ({ draft, update }) => {
                   set('longer', undefined);
                 }}
               >
-                Remove
+                {text.shared.remove}
               </Button>
             </div>
             <ResultFields
-              name="Longer race"
-              options={LONGER}
+              form="longer"
+              options={raceOptions(text, ['half', 'marathon'])}
               value={fitness.longer}
               onChange={(r) => set('longer', r)}
             />

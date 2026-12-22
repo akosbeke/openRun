@@ -2,21 +2,23 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { WEEKDAYS, runDaysOn, sameRunDays } from '@openrun/engine';
 import type { IsoDate, Plan, RunDays, Weekday } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import { DayPicker, toggleDay } from '../screens/setup/DayPicker';
 import { Stepper } from '../screens/setup/Stepper';
 import { changeMondays } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
-import { MONDAY_MESSAGES, useProblemMessage } from '../lib/problemMessage';
+import { mondayMessages, useProblemMessage } from '../lib/problemMessage';
 import type { OwnMessages } from '../lib/problemMessage';
+import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
 import { Button } from './ui/Button';
 import { Hint } from './ui/Hint';
 
-const OWN: OwnMessages = {
-  ...MONDAY_MESSAGES,
+const own = (text: Text): OwnMessages => ({
+  ...mondayMessages(text),
   'long-run-day': 'Long run day must be one of the available days.',
-};
+});
 
 // The long run day stays unset until picked, as in setup
 type Draft = Omit<RunDays, 'longRunDay'> & { longRunDay?: Weekday };
@@ -31,6 +33,7 @@ export const DaysSheet: FC<{
   const mondays = changeMondays(plan, today, pendingIds);
   const [picked, setPicked] = useState<IsoDate>();
   const [edited, setEdited] = useState<Draft>();
+  const text = useText();
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   // A run imported while the sheet is open can take the picked Monday away
@@ -43,7 +46,7 @@ export const DaysSheet: FC<{
         onClose={onClose}
         actions={
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {text.shared.cancel}
           </Button>
         }
       >
@@ -80,7 +83,7 @@ export const DaysSheet: FC<{
       propose({ op: 'changeDays', args: { change: { from, days } } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, OWN));
+      setError(problemMessage(e, own(text)));
     }
   };
 
@@ -92,10 +95,10 @@ export const DaysSheet: FC<{
       actions={
         <>
           <Button disabled={!valid} onClick={submit}>
-            Preview change
+            {text.shared.previewChange}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {text.shared.cancel}
           </Button>
         </>
       }

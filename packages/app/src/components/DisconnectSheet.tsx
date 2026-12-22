@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
+import { useText } from '../lib/text';
 
 const waitingText = (n: number) =>
   n === 1
@@ -15,6 +16,7 @@ export const DisconnectSheet: FC<{
   onDisconnect: () => Promise<void>;
   onCancel: () => void;
 }> = ({ host, waiting, onDisconnect, onCancel }) => {
+  const { shared } = useText();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -42,7 +44,7 @@ export const DisconnectSheet: FC<{
             {busy ? 'Disconnecting…' : 'Disconnect'}
           </Button>
           <Button kind="quiet" disabled={busy} onClick={onCancel}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }

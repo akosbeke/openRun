@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import { Line } from './RestoreSheet';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
+import { useText } from '../lib/text';
 
 const TITLE = 'Delete my data';
 
@@ -30,6 +31,7 @@ export const DeleteSheet: FC<{
   onDelete,
   onCancel,
 }) => {
+  const { shared } = useText();
   const busy = deleting || exporting;
   return (
     <SheetForm
@@ -41,7 +43,7 @@ export const DeleteSheet: FC<{
             {deleting ? 'Deleting…' : 'Delete everything'}
           </Button>
           <Button kind="quiet" disabled={busy} onClick={onCancel}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }

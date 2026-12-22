@@ -50,7 +50,7 @@ function Chart({ log, today }: { log: readonly FitnessEntry[]; today: IsoDate })
         {text.format.date(first.date, 'short')}
       </text>
       <text className="fitness-chart-text" x={PLOT_W} y="170" textAnchor="end">
-        Today
+        {text.shared.nearDayTitle.today}
       </text>
       <text className="fitness-chart-text" x="0" y="186">
         Faster is higher

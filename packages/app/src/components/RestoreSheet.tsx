@@ -2,7 +2,6 @@ import type { FC } from 'react';
 import type { Missing } from '../lib/export/collect';
 import { localToday } from '../lib/dates';
 import type { PlanLine, RestoreSummary } from '../lib/restore/merge';
-import { planName } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -73,8 +72,8 @@ export const RestoreSheet: FC<{
   const busy = restoring || exporting;
   const name = ({ request, end }: PlanLine) =>
     end === undefined
-      ? planName(request, unit, text)
-      : `${planName(request, unit, text)} · ${text.format.date(end, 'long')}`;
+      ? text.shared.planName(request, unit)
+      : `${text.shared.planName(request, unit)} · ${text.format.date(end, 'long')}`;
 
   const { plan, toPastPlans } = summary;
   const planLines: string[] = [];
@@ -116,7 +115,7 @@ export const RestoreSheet: FC<{
             {restoring ? 'Restoring…' : 'Restore'}
           </Button>
           <Button kind="quiet" disabled={busy} onClick={onCancel}>
-            Cancel
+            {text.shared.cancel}
           </Button>
         </>
       }

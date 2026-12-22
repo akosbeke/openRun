@@ -1,8 +1,9 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import type { Distance, StandardDistance } from '@openrun/engine';
+import type { Distance } from '@openrun/engine';
 import { Hint } from '../../../components/ui/Hint';
 import { isValidIsoDate } from '../../../lib/dates';
+import { RACE_DISTANCES } from '../../../lib/distances';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { parseTime } from '../../../lib/setup/time';
 import { useText } from '../../../lib/text';
@@ -14,13 +15,6 @@ import type { StepProps } from '../StepProps';
 type Race = NonNullable<SetupDraft['race']>;
 type CustomDistance = Exclude<Distance, string>;
 
-const DISTANCES: readonly { id: StandardDistance; label: string }[] = [
-  { id: '5k', label: '5K' },
-  { id: '10k', label: '10K' },
-  { id: 'half', label: 'Half' },
-  { id: 'marathon', label: 'Marathon' },
-];
-
 const COURSES: readonly { id: NonNullable<Race['elevation']>; label: string }[] = [
   { id: 'flat', label: 'Flat' },
   { id: 'rolling', label: 'Rolling' },
@@ -31,7 +25,7 @@ const customFromKm = (km: number | undefined): CustomDistance | undefined =>
   km !== undefined && km > 0 ? { customM: Math.round(km * 1000) } : undefined;
 
 export const RaceStep: FC<StepProps> = ({ draft, update }) => {
-  const { format } = useText();
+  const { format, shared } = useText();
   const race: Race = draft.race ?? {};
   const stored = race.distance;
   const [custom, setCustom] = useState(typeof stored === 'object');
@@ -69,11 +63,11 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
         />
       </label>
       <ChoiceGroup label="Distance" columns={5}>
-        {DISTANCES.map(({ id, label }) => (
+        {RACE_DISTANCES.map((id) => (
           <ChoiceRow
             key={id}
             variant="chip"
-            label={label}
+            label={shared.distanceLabel[id]}
             selected={!custom && stored === id}
             onSelect={() => {
               setCustom(false);
@@ -136,7 +130,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
         <span id={hintId} className="setup-hint">
           Your target for race day. Paces don't change.
         </span>
-        <Hint>{race.goalTimeS === null && 'Write the time as 22:30 or 1:05:00.'}</Hint>
+        <Hint>{race.goalTimeS === null && shared.raceTimeHint}</Hint>
       </div>
     </div>
   );

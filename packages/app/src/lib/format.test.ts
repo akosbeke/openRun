@@ -33,12 +33,15 @@ describe('activitySize', () => {
 describe('formatLog', () => {
   it('names a skip for being tired or sore', () => {
     expect(
-      formatLog({
-        sessionId: '2026-11-26-run-1',
-        date: '2026-11-26',
-        status: 'skipped',
-        skipReason: 'tiredOrSore',
-      }),
+      formatLog(
+        {
+          sessionId: '2026-11-26-run-1',
+          date: '2026-11-26',
+          status: 'skipped',
+          skipReason: 'tiredOrSore',
+        },
+        text,
+      ),
     ).toBe('Skipped · tired or sore');
   });
 });

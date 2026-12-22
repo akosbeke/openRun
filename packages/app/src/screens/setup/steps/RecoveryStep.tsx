@@ -1,21 +1,16 @@
 import type { FC } from 'react';
-import type { StandardDistance } from '@openrun/engine';
 import { isValidIsoDate } from '../../../lib/dates';
+import { RACE_DISTANCES } from '../../../lib/distances';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';
 import { setAnswer } from '../StepProps';
 import type { StepProps } from '../StepProps';
+import { useText } from '../../../lib/text';
 
 type Recovery = NonNullable<SetupDraft['recovery']>;
 
-const DISTANCES: readonly { id: StandardDistance; label: string }[] = [
-  { id: '5k', label: '5K' },
-  { id: '10k', label: '10K' },
-  { id: 'half', label: 'Half marathon' },
-  { id: 'marathon', label: 'Marathon' },
-];
-
 export const RecoveryStep: FC<StepProps> = ({ draft, update }) => {
+  const { shared } = useText();
   const recovery: Recovery = draft.recovery ?? {};
   const set = <K extends keyof Recovery>(key: K, value: Recovery[K] | undefined) =>
     update({ recovery: setAnswer(recovery, key, value) });
@@ -23,10 +18,10 @@ export const RecoveryStep: FC<StepProps> = ({ draft, update }) => {
   return (
     <div className="setup-fields">
       <ChoiceGroup label="Distance">
-        {DISTANCES.map(({ id, label }) => (
+        {RACE_DISTANCES.map((id) => (
           <ChoiceRow
             key={id}
-            label={label}
+            label={shared.distanceTitle[id]}
             selected={recovery.distance === id}
             onSelect={() => set('distance', id)}
           />

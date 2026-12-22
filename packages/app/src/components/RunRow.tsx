@@ -17,7 +17,7 @@ export function RunRow({ run, date }: { run: RunSummary; date: IsoDate }) {
         <WorkoutShape bars={run.planned?.shape ?? 'unplanned'} size="row" />
         <span className="past-run-main">
           <span className="past-run-name">
-            {run.planned ? text.runName(run.planned.nameId) : 'Run'}
+            {run.planned ? text.runName(run.planned.nameId) : text.shared.unplannedRun}
           </span>
           <span className="past-run-date">
             {text.format.date(run.date, 'weekdayShort')}

@@ -18,7 +18,7 @@ export const ShortenSheet: FC<{
   onClose: () => void;
 }> = ({ plan, session, today, propose, onClose }) => {
   const unit = useUnit();
-  const { format } = useText();
+  const { format, shared } = useText();
   // As the sheet opened: a run logged meanwhile gets the engine's refusal on Preview
   const [{ minS, currentS, minM, currentM }] = useState(() => {
     const limits = shortenLimits(plan, session.id, today);
@@ -78,7 +78,7 @@ export const ShortenSheet: FC<{
             Preview
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }

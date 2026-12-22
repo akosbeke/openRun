@@ -18,7 +18,6 @@ import type {
   TreadmillEntry,
 } from '@openrun/engine';
 import type { Format } from '@openrun/text';
-import { SKIP_LABELS } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { useProblemMessage } from '../lib/problemMessage';
 import { useText } from '../lib/text';
@@ -195,9 +194,9 @@ export const LogSheet: FC<
       error={error}
       actions={
         <>
-          <Button onClick={save}>Save</Button>
+          <Button onClick={save}>{text.shared.save}</Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {text.shared.cancel}
           </Button>
         </>
       }
@@ -313,7 +312,7 @@ export const LogSheet: FC<
                 aria-pressed={skipReason === reason}
                 onClick={() => edit(() => setSkipReason(reason))}
               >
-                {SKIP_LABELS[reason]}
+                {text.shared.skipReasonTitle[reason]}
               </button>
             ))}
           </div>

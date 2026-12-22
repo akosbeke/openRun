@@ -133,7 +133,7 @@ describe('runName', () => {
 
 describe('recordName', () => {
   it('names each record distance', () => {
-    expect(RECORD_DISTANCES_M.map(recordName)).toEqual([
+    expect(RECORD_DISTANCES_M.map((m) => recordName(m, text))).toEqual([
       '1K',
       '1 mile',
       '5K',
@@ -144,7 +144,7 @@ describe('recordName', () => {
   });
 
   it('rejects a distance that is not a record distance', () => {
-    expect(() => recordName(3000)).toThrow();
+    expect(() => recordName(3000, text)).toThrow();
   });
 });
 

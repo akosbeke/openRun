@@ -22,7 +22,7 @@ export const AwaySheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ plan, today, initial, propose, onClose }) => {
-  const { format } = useText();
+  const { format, shared } = useText();
   const [start, setStart] = useState<string>(initial?.start ?? '');
   const [end, setEnd] = useState<string>(initial?.end ?? '');
   const [running, setRunning] = useState<Trip['running']>(initial?.running ?? 'none');
@@ -79,10 +79,10 @@ export const AwaySheet: FC<{
       actions={
         <>
           <Button disabled={!valid} onClick={submit}>
-            Preview change
+            {shared.previewChange}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }

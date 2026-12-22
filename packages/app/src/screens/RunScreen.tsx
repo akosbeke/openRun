@@ -134,7 +134,7 @@ function BestEfforts({
   track: readonly TrackPoint[];
   records: PersonalRecords<RunSummary> | undefined;
 }) {
-  const { format } = useText();
+  const text = useText();
   const efforts = runBestEfforts(run, track, records);
   if (efforts.length === 0) return null;
   return (
@@ -143,9 +143,9 @@ function BestEfforts({
         {efforts.map(({ distanceM, timeS, record }) => (
           <li key={distanceM}>
             <Row
-              title={recordName(distanceM)}
+              title={recordName(distanceM, text)}
               {...(record && { sub: 'Your record' })}
-              value={format.raceTime(timeS)}
+              value={text.format.raceTime(timeS)}
             />
           </li>
         ))}
@@ -191,6 +191,7 @@ function UnlinkRun({
   onUnlink: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const { shared } = useText();
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
   const close = () => {
@@ -219,7 +220,7 @@ function UnlinkRun({
             <>
               <Button onClick={confirm}>Unlink</Button>
               <Button kind="quiet" onClick={close}>
-                Cancel
+                {shared.cancel}
               </Button>
             </>
           }
@@ -305,6 +306,7 @@ function PlannedLink({
 
 // linked: a done log points at the run, and stays done once the run is gone
 function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Promise<void> }) {
+  const { shared } = useText();
   const [open, setOpen] = useState(false);
   const confirm = async () => {
     setOpen(false);
@@ -323,7 +325,7 @@ function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Prom
             <>
               <Button onClick={() => void confirm()}>Delete</Button>
               <Button kind="quiet" onClick={() => setOpen(false)}>
-                Cancel
+                {shared.cancel}
               </Button>
             </>
           }
@@ -373,7 +375,7 @@ export function RunScreen({
     <div className="activity">
       <PageHeader
         back={<BackToActivity date={date} />}
-        title={planned ? text.runName(planned.nameId) : 'Run'}
+        title={planned ? text.runName(planned.nameId) : text.shared.unplannedRun}
         sub={`${text.format.date(run.date, 'weekdayShort')} · ${
           run.location === 'outdoor' ? 'Outdoor' : 'Indoor'
         }`}

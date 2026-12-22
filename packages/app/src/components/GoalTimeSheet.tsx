@@ -17,7 +17,7 @@ export const GoalTimeSheet: FC<{
   onClose: () => void;
 }> = ({ plan, propose, onClose }) => {
   const unit = useUnit();
-  const { format, problem } = useText();
+  const { format, problem, shared } = useText();
   const current = plan.request.kind === 'race' ? plan.request.race.goalTimeS : undefined;
   const [text, setText] = useState(current === undefined ? '' : format.raceTime(current));
   const problemMessage = useProblemMessage();
@@ -46,7 +46,7 @@ export const GoalTimeSheet: FC<{
             disabled={goalTimeS === undefined || goalTimeS === null}
             onClick={() => submit(goalTimeS ?? undefined)}
           >
-            Preview change
+            {shared.previewChange}
           </Button>
           {current !== undefined && (
             <Button kind="quiet" onClick={() => submit(undefined)}>
@@ -54,7 +54,7 @@ export const GoalTimeSheet: FC<{
             </Button>
           )}
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }
@@ -78,7 +78,7 @@ export const GoalTimeSheet: FC<{
           <span id={hintId} className="setup-hint">
             Your target for race day. Paces don't change.
           </span>
-          <Hint>{goalTimeS === null && 'Write the time as 22:30 or 1:05:00.'}</Hint>
+          <Hint>{goalTimeS === null && shared.raceTimeHint}</Hint>
         </div>
       </div>
     </SheetForm>

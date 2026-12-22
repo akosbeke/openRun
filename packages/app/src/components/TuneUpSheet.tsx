@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
+import { MILE_M, distanceMetres } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, TuneUp } from '@openrun/engine';
+import type { NamedDistance } from '@openrun/text';
 import { parseDecimal } from '../lib/decimalInput';
 import { raceSession } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
@@ -14,13 +16,12 @@ import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 import { Hint } from './ui/Hint';
 
-const PRESETS = [
-  { label: '1 mile', distanceM: 1609.344 },
-  { label: '5K', distanceM: 5000 },
-  { label: '10K', distanceM: 10_000 },
-  { label: 'Half', distanceM: 21_097.5 },
+const PRESETS: readonly { distance: NamedDistance; distanceM: number }[] = [
+  { distance: 'mile', distanceM: MILE_M },
+  { distance: '5k', distanceM: distanceMetres('5k') },
+  { distance: '10k', distanceM: distanceMetres('10k') },
+  { distance: 'half', distanceM: distanceMetres('half') },
 ];
-const OTHER = 'Other';
 
 const OWN: OwnMessages = {
   'date-past': 'Pick a date from today on.',
@@ -41,7 +42,7 @@ export const TuneUpSheet: FC<{
   const unit = useUnit();
   const text = useText();
   const [date, setDate] = useState('');
-  const [choice, setChoice] = useState<string>();
+  const [choice, setChoice] = useState<NamedDistance | 'other'>();
   const [other, setOther] = useState('');
   const [typedName, setTypedName] = useState<string>();
   const [goalTime, setGoalTime] = useState('');
@@ -54,7 +55,9 @@ export const TuneUpSheet: FC<{
   const presets = PRESETS.filter((p) => p.distanceM < main.distanceM);
 
   const distanceM =
-    choice === OTHER ? toMetres(other, unit) : presets.find((p) => p.label === choice)?.distanceM;
+    choice === 'other'
+      ? toMetres(other, unit)
+      : presets.find((p) => p.distance === choice)?.distanceM;
   const suggested = distanceM === undefined ? '' : text.tuneUpName({ distanceM }, unit);
   const trimmed = typedName?.trim();
   // The suggestion typed back counts as untouched
@@ -95,10 +98,10 @@ export const TuneUpSheet: FC<{
       actions={
         <>
           <Button disabled={!valid} onClick={submit}>
-            Preview change
+            {text.shared.previewChange}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {text.shared.cancel}
           </Button>
         </>
       }
@@ -128,19 +131,19 @@ export const TuneUpSheet: FC<{
         <fieldset className="setup-field">
           <legend className="setup-label">Distance</legend>
           <div className="choice-list">
-            {[...presets.map((p) => p.label), OTHER].map((label) => (
-              <label key={label} className="choice-line">
+            {[...presets.map((p) => p.distance), 'other' as const].map((option) => (
+              <label key={option} className="choice-line">
                 <input
                   type="radio"
                   name="distance"
-                  checked={choice === label}
-                  onChange={() => changed(setChoice)(label)}
+                  checked={choice === option}
+                  onChange={() => changed(setChoice)(option)}
                 />
-                {label}
+                {option === 'other' ? 'Other' : text.shared.distanceLabel[option]}
               </label>
             ))}
           </div>
-          {choice === OTHER && (
+          {choice === 'other' && (
             <DistanceInput
               label={unit === 'mi' ? 'Other distance in miles' : 'Other distance in km'}
               placeholder={text.format.trimmed(7.5, 1)}
@@ -164,7 +167,7 @@ export const TuneUpSheet: FC<{
           <span id={hintId} className="setup-hint">
             Leave empty to use your predicted time.
           </span>
-          <Hint>{goalTimeS === null && 'Write the time as 22:30 or 1:05:00.'}</Hint>
+          <Hint>{goalTimeS === null && text.shared.raceTimeHint}</Hint>
         </div>
       </div>
     </SheetForm>

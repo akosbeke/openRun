@@ -6,7 +6,6 @@ import { raceSession } from './dates';
 import {
   dayEffort,
   mainPaceParts,
-  planName,
   purposeText,
   sessionBars,
   sessionRowText,
@@ -279,7 +278,11 @@ describe('stepSections', () => {
   it('splits a session into warm-up, main and cool-down', () => {
     const s = findRun('benchmark', 'intervals-1000');
     const sections = stepSections(s);
-    expect(sections.map((x) => x.title)).toEqual(['Warm-up', 'Main', 'Cool-down']);
+    expect(sections.map((x) => text.shared.stepGroup[x.group])).toEqual([
+      'Warm-up',
+      'Main',
+      'Cool-down',
+    ]);
     expect(sections[0]?.blocks).toEqual([{ repeat: 1, steps: [s.warmup] }]);
     expect(sections[1]?.blocks).toBe(s.blocks);
   });
@@ -289,7 +292,7 @@ describe('stepSections', () => {
     const bare: RunSession = { ...s, blocks: s.blocks };
     delete (bare as { warmup?: Step }).warmup;
     delete (bare as { cooldown?: Step }).cooldown;
-    const titles = stepSections(bare).map((x) => x.title);
+    const titles = stepSections(bare).map((x) => text.shared.stepGroup[x.group]);
     expect(titles).toEqual(['Main']);
   });
 });
@@ -377,8 +380,8 @@ describe('in miles', () => {
     const race = sessionsOf('benchmark').find((x) => x.kind === 'race');
     if (!race) throw new Error('no race session');
     expect(sessionRowText(race, 'mi', text).size).toBe('10K');
-    expect(planName(fixturePlans.benchmark.request, 'mi', text)).toBe('10K race');
-    expect(planName(fixturePlans.benchmark.request, 'km', text)).toBe('10 km race');
+    expect(text.shared.planName(fixturePlans.benchmark.request, 'mi')).toBe('10K race');
+    expect(text.shared.planName(fixturePlans.benchmark.request, 'km')).toBe('10 km race');
   });
 });
 

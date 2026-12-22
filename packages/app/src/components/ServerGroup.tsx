@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ago } from '../lib/dates';
+import type { Text } from '@openrun/text';
+import { minutesSince } from '../lib/dates';
 import { EXPORT_NOTES } from '../lib/export/useSheetExport';
 import type { ConnectFlow } from '../lib/sync/appSync';
 import type { ConnectResult } from '../lib/sync/connect';
@@ -15,6 +16,7 @@ import { StatusNotes, restoreNote } from './RestoreRow';
 import { Button } from './ui/Button';
 import { Group } from './ui/Group';
 import { Row } from './ui/Row';
+import { useText } from '../lib/text';
 
 export type ServerSync = {
   sync: Pick<Sync, 'connection' | 'syncNow' | 'waiting' | 'retire'> | undefined;
@@ -41,12 +43,14 @@ type Open =
 
 const changes = (n: number) => (n === 0 ? 'No changes' : `${n} ${n === 1 ? 'change' : 'changes'}`);
 
-export function statusRow(status: SyncStatus, now: Date): StatusRow {
+export function statusRow(status: SyncStatus, now: Date, text: Text): StatusRow {
   switch (status.kind) {
     case 'upToDate':
       return {
         title: 'Up to date',
-        ...(status.at !== undefined && { sub: `Synced ${ago(status.at, now)}` }),
+        ...(status.at !== undefined && {
+          sub: `Synced ${text.shared.ago(minutesSince(status.at, now))}`,
+        }),
         tone: 'good',
         action: 'syncNow',
       };
@@ -128,6 +132,7 @@ const hostOf = (address: string) => new URL(address).host;
 
 // iPhone only. An unreadable sync state leaves sync off, so it shows as not connected
 export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
+  const text = useText();
   const { sync, status } = server;
   const [open, setOpen] = useState<Open>();
   const [gaps, setGaps] = useState(false);
@@ -187,7 +192,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
 
   const address = status?.kind === 'disconnected' ? status.address : sync?.connection()?.address;
   const account = sync?.connection()?.account;
-  const row = status && statusRow(status, new Date());
+  const row = status && statusRow(status, new Date(), text);
 
   const action = row?.action;
   const act = (action: NonNullable<StatusRow['action']>) => {

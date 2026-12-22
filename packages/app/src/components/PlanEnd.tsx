@@ -6,12 +6,11 @@ import { followerStart } from '@openrun/training';
 import type { ArchivedPlan, ChainState } from '@openrun/training';
 import type { ArchiveList } from '../lib/archiveStore';
 import { toHash } from '../lib/route';
-import { OUTCOME_NAMES, planDates, planName } from '../lib/session';
+import { OUTCOME_NAMES, planDates } from '../lib/session';
 import { wordProblem } from '../lib/problemMessage';
 import type { OwnMessages } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
-import { warningTexts } from '../lib/warnings';
 import { Button } from './ui/Button';
 import { Panel } from './ui/Panel';
 import { Row } from './ui/Row';
@@ -53,7 +52,7 @@ function nextText(
     return `Recovery, ${n} ${n === 1 ? 'week' : 'weeks'}`;
   }
   if (!lined && plan.openEnded) return 'Easy running until you pick a goal';
-  return `${planName(plan.request, unit, text)}, starts ${text.format.date(plan.request.startDate, 'short')}`;
+  return `${text.shared.planName(plan.request, unit)}, starts ${text.format.date(plan.request.startDate, 'short')}`;
 }
 
 function NextPlan({
@@ -80,7 +79,7 @@ function NextPlan({
       {next && <Row title={nextText(next, unit, text)} href={toHash({ name: 'next' }, date)} />}
       {waiting && (
         <Row
-          title={`${planName(waiting, unit, text)}, starts ${text.format.date(
+          title={`${text.shared.planName(waiting, unit)}, starts ${text.format.date(
             followerStart(plan, next?.plan) ?? waiting.startDate,
             'short',
           )}`}
@@ -100,7 +99,7 @@ function NextPlan({
             </Button>
           )}
           <Button kind="quiet" onClick={onRemoveLined}>
-            Remove
+            {text.shared.remove}
           </Button>
         </div>
       ) : (
@@ -158,7 +157,7 @@ export function PastPlanRows({ archive, date }: { archive: ArchiveList; date: Is
         {entries.map((entry) => (
           <li key={entry.id}>
             <Row
-              title={planName(entry.plan.request, unit, text)}
+              title={text.shared.planName(entry.plan.request, unit)}
               sub={pastText(entry, unit, text)}
               href={toHash({ name: 'past', id: entry.id }, date)}
             />
@@ -275,7 +274,7 @@ export function PlanDetails({ plan }: { plan: Plan }) {
           <>
             <h3 className="plan-group-title">Warnings</h3>
             <ul>
-              {warningTexts(plan.warnings, unit, text).map((line, i) => (
+              {text.warnings(plan.warnings, unit).map((line, i) => (
                 <li key={i} className="plan-text">
                   {line}
                 </li>

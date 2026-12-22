@@ -1,5 +1,5 @@
 import { FEET_PER_METRE, metresPer } from '@openrun/engine';
-import type { ActivityRecord, DistanceUnit, SessionLog, SkipReason } from '@openrun/engine';
+import type { ActivityRecord, DistanceUnit, SessionLog } from '@openrun/engine';
 import type { Text } from '@openrun/text';
 
 // An activity's distance, or undefined when it has none that shows as more than zero
@@ -32,25 +32,11 @@ export const activitySize = (
   text: Text,
 ): string => activityDistance(distanceM, unit, text) ?? text.format.activityTime(durationS);
 
-export const SKIP_WORDS: Record<SkipReason, string> = {
-  ill: 'ill',
-  injured: 'injured',
-  noTime: 'no time',
-  tiredOrSore: 'tired or sore',
-  other: 'other',
-};
-
-export const SKIP_LABELS: Record<SkipReason, string> = {
-  ill: 'Ill',
-  injured: 'Injured',
-  noTime: 'No time',
-  tiredOrSore: 'Tired or sore',
-  other: 'Other',
-};
-
-export function formatLog(log: SessionLog): string {
+export function formatLog(log: SessionLog, { shared }: Text): string {
   if (log.status === 'skipped') {
-    return ['Skipped', log.skipReason && SKIP_WORDS[log.skipReason]].filter(Boolean).join(' · ');
+    return ['Skipped', log.skipReason && shared.skipReasonInSentence[log.skipReason]]
+      .filter(Boolean)
+      .join(' · ');
   }
   return ['Done', log.where, log.effort !== undefined && `effort ${log.effort}`]
     .filter(Boolean)

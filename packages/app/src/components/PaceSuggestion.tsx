@@ -28,7 +28,7 @@ export const PaceSuggestion: FC<{
   propose: Propose;
   onDismiss: (args: DismissArgs) => void;
 }> = ({ plan, today, pendingIds, date, propose, onDismiss }) => {
-  const { format } = useText();
+  const { format, shared } = useText();
   const suggestion = suggested(plan, today, pendingIds);
   if (!suggestion) return null;
   const feel = suggestion.direction === 'up' ? 'easier' : 'harder';
@@ -46,7 +46,7 @@ export const PaceSuggestion: FC<{
         Review
       </Button>
       <Button kind="quiet" onClick={() => onDismiss({ kind: 'pace' })}>
-        Not now
+        {shared.notNow}
       </Button>
       <Button kind="quiet" href={toHash({ name: 'insights' }, date)}>
         Why

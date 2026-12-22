@@ -17,6 +17,7 @@ import {
   pace,
   pad2,
 } from '../format.js';
+import { DISTANCE_TITLES } from './distances.js';
 import type { DateStyle, Format, Measure, Measures, NameLength } from '../format.js';
 
 const MONTHS = [
@@ -45,10 +46,10 @@ const DAY_NAMES: Record<Weekday, string> = {
 };
 
 const RACE_DISTANCES: ReadonlyMap<number, Measure[number]> = new Map([
-  [distanceMetres('5k'), { text: '5K', num: true }],
-  [distanceMetres('10k'), { text: '10K', num: true }],
-  [distanceMetres('half'), { text: 'Half marathon', num: false }],
-  [distanceMetres('marathon'), { text: 'Marathon', num: false }],
+  [distanceMetres('5k'), { text: DISTANCE_TITLES['5k'], num: true }],
+  [distanceMetres('10k'), { text: DISTANCE_TITLES['10k'], num: true }],
+  [distanceMetres('half'), { text: DISTANCE_TITLES.half, num: false }],
+  [distanceMetres('marathon'), { text: DISTANCE_TITLES.marathon, num: false }],
 ]);
 
 const LETTERS: Record<NameLength, number | undefined> = { narrow: 1, short: 3, long: undefined };

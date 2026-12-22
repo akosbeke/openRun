@@ -3,6 +3,7 @@ import type { FC } from 'react';
 import type { ConnectResult } from '../lib/sync/connect';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
+import { useText } from '../lib/text';
 
 export const FAILED = "Couldn't connect. Try again.";
 
@@ -17,6 +18,7 @@ export const ConnectSheet: FC<{
   onClose: () => void;
 }> = ({ address = '', connect, onResult, onClose }) => {
   const [text, setText] = useState(address);
+  const { shared } = useText();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const noteId = useId();
@@ -49,10 +51,10 @@ export const ConnectSheet: FC<{
       actions={
         <>
           <Button disabled={busy || text.trim() === ''} onClick={() => void submit()}>
-            {busy ? 'Connecting…' : 'Continue'}
+            {busy ? 'Connecting…' : shared.continue}
           </Button>
           <Button kind="quiet" disabled={busy} onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }

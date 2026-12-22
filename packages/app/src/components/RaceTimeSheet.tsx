@@ -4,9 +4,10 @@ import type { IsoDate, RaceResult } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
 import type { DraftResult } from '../lib/setup/draft';
 import { useProblemMessage } from '../lib/problemMessage';
-import { MAIN, ResultFields } from '../screens/setup/steps/FitnessStep';
+import { ResultFields, raceOptions } from '../screens/setup/steps/FitnessStep';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
+import { useText } from '../lib/text';
 
 // initial: a result with a time can be previewed at once
 export const RaceTimeSheet: FC<{
@@ -19,6 +20,7 @@ export const RaceTimeSheet: FC<{
   const [result, setResult] = useState<DraftResult | undefined>(() =>
     initial?.timeS === undefined ? undefined : { ...initial, timeS: initial.timeS },
   );
+  const text = useText();
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
 
@@ -43,18 +45,18 @@ export const RaceTimeSheet: FC<{
       actions={
         <>
           <Button disabled={result === undefined} onClick={submit}>
-            Preview change
+            {text.shared.previewChange}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {text.shared.cancel}
           </Button>
         </>
       }
     >
       <div className="setup-fields">
         <ResultFields
-          name="Result"
-          options={MAIN}
+          form="result"
+          options={raceOptions(text)}
           value={initial ?? { date: today }}
           onChange={(r) => {
             setResult(r);

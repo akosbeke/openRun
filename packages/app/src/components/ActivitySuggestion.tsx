@@ -23,7 +23,7 @@ export const ActivitySuggestion: FC<{
   propose: Propose;
   onDismiss: (args: DismissArgs) => void;
 }> = ({ plan, activities, hr, today, pendingIds, propose, onDismiss }) => {
-  const { activityNoun, format } = useText();
+  const { activityNoun, format, shared } = useText();
   const suggestion = activitySuggestion(plan, activities, hr, today, pendingIds);
   const activity = suggestion && activities.find((a) => a.id === suggestion.activityId);
   if (!suggestion || !activity) return null;
@@ -34,7 +34,7 @@ export const ActivitySuggestion: FC<{
       text={
         <>
           <p>
-            {`Your ${format.hoursMinutes(activity.durationS)} ${name} ${suggestion.when} was ${COMPARISON_WORDS[suggestion.comparison]} your ${RUN_WORDS[suggestion.run]} ${suggestion.runDay}.`}
+            {`Your ${format.hoursMinutes(activity.durationS)} ${name} ${shared.nearDayInSentence[suggestion.when]} was ${COMPARISON_WORDS[suggestion.comparison]} your ${RUN_WORDS[suggestion.run]} ${shared.nearDayInSentence[suggestion.runDay]}.`}
           </p>
           <p>Go easier on it?</p>
         </>
@@ -68,7 +68,7 @@ export const ActivitySuggestion: FC<{
         kind="quiet"
         onClick={() => onDismiss({ kind: 'activity', sessionId: suggestion.sessionId })}
       >
-        Not now
+        {shared.notNow}
       </Button>
     </Notice>
   );

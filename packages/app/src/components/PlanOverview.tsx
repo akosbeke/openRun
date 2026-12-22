@@ -1,7 +1,7 @@
 import { logFor } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, RaceSession, Week } from '@openrun/engine';
 import type { Text } from '@openrun/text';
-import { raceCountdown, raceSession } from '../lib/dates';
+import { daysBetween, raceSession } from '../lib/dates';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { PHASE_NAMES } from '../lib/session';
 import { useText } from '../lib/text';
@@ -136,9 +136,9 @@ function VolumeChart({
 const raceFigures = (
   { date, forecast, goalTimeS }: RaceSession,
   today: IsoDate,
-  { format }: Text,
+  { format, shared }: Text,
 ) => [
-  raceCountdown(today, date),
+  shared.raceCountdown(daysBetween(today, date)),
   ...(forecast
     ? [{ label: 'Estimated finish', value: format.raceRangeParts(forecast.fastS, forecast.slowS) }]
     : []),

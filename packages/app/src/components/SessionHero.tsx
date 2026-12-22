@@ -14,7 +14,6 @@ import type { Text } from '@openrun/text';
 import { shapeBars } from '@openrun/training';
 import { sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
-import { SKIP_LABELS } from '../lib/format';
 import {
   ACTIVITY_EFFORT_TITLES,
   EFFORT_NAMES,
@@ -134,7 +133,7 @@ export function useSessionHero(
         return {
           kicker: 'Skipped',
           title: `${name}\n${size}`,
-          ...(reason !== undefined && { sub: SKIP_LABELS[reason] }),
+          ...(reason !== undefined && { sub: text.shared.skipReasonTitle[reason] }),
           figures: [],
         };
       }

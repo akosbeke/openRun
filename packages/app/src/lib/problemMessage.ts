@@ -21,15 +21,13 @@ export function wordProblem(
   return (typeof mine === 'function' ? mine(problem) : mine) ?? text.problem(problem, unit);
 }
 
-const FROM = 'Pick a Monday inside your plan, from today on.';
-
 // For a sheet that changes the plan from a Monday on
-export const MONDAY_MESSAGES: OwnMessages = {
-  'bad-date': FROM,
-  'date-year': FROM,
-  'date-past': FROM,
-  'date-outside-plan': FROM,
-};
+export const mondayMessages = ({ shared: { pickMonday } }: Text): OwnMessages => ({
+  'bad-date': pickMonday,
+  'date-year': pickMonday,
+  'date-past': pickMonday,
+  'date-outside-plan': pickMonday,
+});
 
 // What to log for an engine error without a problem, which is a fault the runner can't fix. Not its
 // message, which can hold values of the plan or of the runner's health

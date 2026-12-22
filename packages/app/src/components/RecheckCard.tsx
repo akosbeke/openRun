@@ -5,7 +5,6 @@ import type { IsoDate, Proposal } from '@openrun/engine';
 import type { Operation, TrainingDocument } from '@openrun/training';
 import type { Text } from '@openrun/text';
 import type { Sync } from '../lib/sync/controller';
-import { planName } from '../lib/session';
 import { changeLabel, changeOf, isRefusal } from '../lib/sync/queue';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -45,7 +44,7 @@ export function heldOn(
   text: Text,
 ): Held {
   if (op.op === 'startPlan')
-    return { kind: 'start', plan: planName(op.args.request, op.args.unit, text) };
+    return { kind: 'start', plan: text.shared.planName(op.args.request, op.args.unit) };
   if (!('entry' in op)) throw new Error(`A ${op.op} change is not re-checked`);
   try {
     if (fingerprint(applyOperation(before, op).doc) !== fingerprint(after)) {

@@ -1,6 +1,7 @@
 import type { FC, ReactNode } from 'react';
 import { IconButton } from '../../components/ui/Button';
 import { onFirstClick } from '../../lib/navigation';
+import { useText } from '../../lib/text';
 
 export type FrameProps = {
   eyebrow: string;
@@ -22,30 +23,33 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
   onClose,
   footer,
   children,
-}) => (
-  <div className="setup">
-    <div className="setup-bar">
-      {onBack && <IconButton icon="back" label="Back" onClick={onFirstClick(onBack)} />}
-      {total > 1 && (
-        <div
-          className="setup-progress"
-          role="progressbar"
-          aria-label={`Step ${position} of ${total}`}
-          aria-valuemin={1}
-          aria-valuemax={total}
-          aria-valuenow={position}
-        >
-          <div style={{ width: `${(position / total) * 100}%` }} />
-        </div>
-      )}
-      {onClose && <IconButton icon="close" label="Close" onClick={onClose} />}
+}) => {
+  const { shared } = useText();
+  return (
+    <div className="setup">
+      <div className="setup-bar">
+        {onBack && <IconButton icon="back" label={shared.back} onClick={onFirstClick(onBack)} />}
+        {total > 1 && (
+          <div
+            className="setup-progress"
+            role="progressbar"
+            aria-label={`Step ${position} of ${total}`}
+            aria-valuemin={1}
+            aria-valuemax={total}
+            aria-valuenow={position}
+          >
+            <div style={{ width: `${(position / total) * 100}%` }} />
+          </div>
+        )}
+        {onClose && <IconButton icon="close" label={shared.close} onClick={onClose} />}
+      </div>
+      <div className="setup-head">
+        <p className="setup-eyebrow">{eyebrow}</p>
+        <h1 className="page-title">{title}</h1>
+        {why !== undefined && <p className="setup-why">{why}</p>}
+      </div>
+      <div className="setup-body">{children}</div>
+      <div className="setup-footer">{footer}</div>
     </div>
-    <div className="setup-head">
-      <p className="setup-eyebrow">{eyebrow}</p>
-      <h1 className="page-title">{title}</h1>
-      {why !== undefined && <p className="setup-why">{why}</p>}
-    </div>
-    <div className="setup-body">{children}</div>
-    <div className="setup-footer">{footer}</div>
-  </div>
-);
+  );
+};

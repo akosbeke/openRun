@@ -97,7 +97,7 @@ export const PaceInsights: FC<{ plan: Plan; date: IsoDate; today: IsoDate }> = (
     <div className="plan">
       <PageHeader
         back={
-          <BackLink className="icon-button" href={toHash({ name: 'today' }, date)} label="Today">
+          <BackLink className="icon-button" href={toHash({ name: 'today' }, date)}>
             <Icon name="back" />
           </BackLink>
         }

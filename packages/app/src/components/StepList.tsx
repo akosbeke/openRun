@@ -64,12 +64,13 @@ function StepBlock({ block, ...props }: StepProps & { block: Block }) {
   );
 }
 
-export const StepList = ({ session, mode }: StepProps) =>
-  stepSections(session).map(({ title, blocks }) => (
-    <section key={title} className="step-section">
-      {title === 'Main' ? (
+export const StepList = ({ session, mode }: StepProps) => {
+  const { shared } = useText();
+  return stepSections(session).map(({ group, blocks }) => (
+    <section key={group} className="step-section">
+      {group === 'main' ? (
         <>
-          <h2 className="visually-hidden">{title}</h2>
+          <h2 className="visually-hidden">{shared.stepGroup[group]}</h2>
           {blocks.map((block, i) => (
             <StepBlock key={i} block={block} session={session} mode={mode} />
           ))}
@@ -78,8 +79,15 @@ export const StepList = ({ session, mode }: StepProps) =>
         blocks
           .flatMap((block) => block.steps)
           .map((step, i) => (
-            <StepRow key={i} step={step} heading={title} session={session} mode={mode} />
+            <StepRow
+              key={i}
+              step={step}
+              heading={shared.stepGroup[group]}
+              session={session}
+              mode={mode}
+            />
           ))
       )}
     </section>
   ));
+};

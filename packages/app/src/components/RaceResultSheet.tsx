@@ -21,7 +21,7 @@ export const RaceResultSheet: FC<{
   onClose: () => void;
 }> = ({ distanceM, date, timeS, onSave, onClose }) => {
   const unit = useUnit();
-  const { format } = useText();
+  const { format, shared } = useText();
   const [result, setResult] = useState<DraftResult>();
   const problemMessage = useProblemMessage();
   const [error, setError] = useState<string>();
@@ -44,17 +44,17 @@ export const RaceResultSheet: FC<{
       actions={
         <>
           <Button disabled={result === undefined} onClick={submit}>
-            Save
+            {shared.save}
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }
     >
       <div className="setup-fields">
         <ResultFields
-          name="Result"
+          form="result"
           options={[{ label: format.raceDistance(distanceM, unit), distanceM }]}
           value={{ distanceM, date, ...(timeS !== undefined && { timeS }) }}
           onChange={(r) => {

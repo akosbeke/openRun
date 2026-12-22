@@ -88,10 +88,14 @@ export const Activity: FC<{
   return (
     <div className="activity">
       <ScreenHeader
-        title="Activity"
+        title={text.shared.place.activity}
         sub={monthLine(counted, today, unit, text)}
         action={
-          <IconButton icon="profile" label="Settings" href={toHash({ name: 'settings' }, date)} />
+          <IconButton
+            icon="profile"
+            label={text.shared.place.settings}
+            href={toHash({ name: 'settings' }, date)}
+          />
         }
       />
       {!indexReadable && <Notice role="status" text={UNREADABLE_NOTICE} />}

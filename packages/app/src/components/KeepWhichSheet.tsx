@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import type { Text } from '@openrun/text';
-import { ago } from '../lib/dates';
-import { planName } from '../lib/session';
+import { minutesSince } from '../lib/dates';
 import type { ConnectResult } from '../lib/sync/connect';
 import type { Summary, SyncState } from '../lib/sync/types';
 import { useText } from '../lib/text';
@@ -15,7 +14,7 @@ type Side = 'phone' | 'server';
 
 function line(s: Summary, now: Date, text: Text): string {
   const plan = [
-    s.plan && planName(s.plan.request, s.plan.unit, text),
+    s.plan && text.shared.planName(s.plan.request, s.plan.unit),
     s.race && text.format.date(s.race, 'long'),
   ]
     .filter(Boolean)
@@ -23,7 +22,7 @@ function line(s: Summary, now: Date, text: Text): string {
   return [
     plan,
     `${s.runs} ${s.runs === 1 ? 'run' : 'runs'}`,
-    s.updatedAt !== undefined && `changed ${ago(s.updatedAt, now)}`,
+    s.updatedAt !== undefined && `changed ${text.shared.ago(minutesSince(s.updatedAt, now))}`,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -98,7 +97,7 @@ export const KeepWhichSheet: FC<{
       error={error}
       actions={
         <Button kind="quiet" disabled={busy !== undefined} onClick={() => void cancel()}>
-          Cancel
+          {text.shared.cancel}
         </Button>
       }
     >

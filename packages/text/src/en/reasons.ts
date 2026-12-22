@@ -18,6 +18,8 @@ import type {
   StyleBasis,
 } from '@openrun/engine';
 import type { Format } from '../format.js';
+import type { List } from '../list.js';
+import type { Plural } from '../plural.js';
 import { runName } from './runNames.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
@@ -97,13 +99,90 @@ function strengthLabel({ type, intensity }: StrengthKind): string {
   return `${intensity} ${STRENGTH_TEXT[type].toLowerCase()}`;
 }
 
-export function reasonText(f: Format) {
+const WEEK_WARNINGS = [
+  'QUALITY_REDUCED',
+  'STRENGTH_DOWNGRADED',
+  'STRENGTH_DROPPED',
+  'RUNS_REDUCED',
+  'TIME_TRIAL_SKIPPED',
+  'QUALITY_FIT_TO_WEEK',
+] as const;
+
+// The reasons whose sentence names their week
+type WeekWarning = Extract<Reason, { code: (typeof WEEK_WARNINGS)[number] }>;
+
+const isWeekWarning = (reason: Reason): reason is WeekWarning =>
+  (WEEK_WARNINGS as readonly string[]).includes(reason.code);
+
+// [4, 5, 9, 10, 11] -> "4, 5 and 9–11"; a run of two stays as two numbers
+function weekNumbers(weeks: readonly number[], list: List): string {
+  const parts: string[] = [];
+  for (let i = 0; i < weeks.length;) {
+    let end = i;
+    while (weeks[end + 1] === Number(weeks[end]) + 1) end++;
+    if (end - i >= 2) parts.push(`${weeks[i]}–${weeks[end]}`);
+    else for (let j = i; j <= end; j++) parts.push(String(weeks[j]));
+    i = end + 1;
+  }
+  return list(parts);
+}
+
+export function reasonTexts(f: Format, plural: Plural, list: List) {
   const dayName = (date: IsoDate) => f.date(date, 'dayName');
   // 16.1 -> "16.1 km" or "10 mi"
   const distanceText = (km: number, unit: DistanceUnit): string =>
     f.measure(f.trimmed(Math.round((km * 10000) / metresPer(unit)) / 10, 1), unit);
 
-  return (reason: Reason, unit: DistanceUnit): string => {
+  // weeks: every week the warning is about, in order
+  const weekWarning = (warning: WeekWarning, weeks: readonly number[]): string => {
+    const named = weekNumbers(weeks, list);
+    const byCount = (one: string, other: string) => plural(weeks.length, { one, other });
+    switch (warning.code) {
+      case 'QUALITY_REDUCED': {
+        const { from, to } = warning.params;
+        return byCount(
+          `Week ${named}: instead of ${from} hard sessions, your available days allow ${to}, so no two hard days fall back to back.`,
+          `Weeks ${named}: instead of ${from} hard sessions, your available days allow ${to}, so no two hard days fall back to back.`,
+        );
+      }
+      case 'STRENGTH_DOWNGRADED': {
+        const from = strengthLabel(warning.params.from);
+        const to = strengthLabel(warning.params.to);
+        return byCount(
+          `Week ${named}: a ${from} session became ${to} to protect your hard runs.`,
+          `Weeks ${named}: a ${from} session became ${to} to protect your hard runs.`,
+        );
+      }
+      case 'STRENGTH_DROPPED': {
+        const strength = STRENGTH_TEXT[warning.params.type].toLowerCase();
+        return byCount(
+          `Week ${named}: ${strength} was left out, as no day fits it without hurting a hard run.`,
+          `Weeks ${named}: ${strength} was left out, as no day fits it without hurting a hard run.`,
+        );
+      }
+      case 'RUNS_REDUCED': {
+        const { from, to } = warning.params;
+        return byCount(
+          `Week ${named} is too small for ${from} runs of a useful length, so it has ${to}.`,
+          `Weeks ${named} are too small for ${from} runs of a useful length, so they have ${to}.`,
+        );
+      }
+      case 'TIME_TRIAL_SKIPPED':
+        return byCount(
+          `Week ${named} is too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.`,
+          `Weeks ${named} are too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.`,
+        );
+      case 'QUALITY_FIT_TO_WEEK': {
+        const { from, to } = warning.params;
+        return byCount(
+          `Week ${named} is too small for ${from} hard sessions, even shortened, so it has ${to}; the rest are easy runs.`,
+          `Weeks ${named} are too small for ${from} hard sessions, even shortened, so they have ${to}; the rest are easy runs.`,
+        );
+      }
+    }
+  };
+
+  const reason = (reason: Reason, unit: DistanceUnit): string => {
     switch (reason.code) {
       case 'PHASE_PURPOSE':
         return PHASE_TEXT[reason.params.phase];
@@ -122,7 +201,10 @@ export function reasonText(f: Format) {
       case 'RACE_DAY':
         return 'Race day. Everything in the plan leads to this.';
       case 'RACE_FORECAST':
-        return `Expected gain over ${reason.params.weeks} ${reason.params.weeks === 1 ? 'week' : 'weeks'} of training at your level. Paces stay on your current fitness.`;
+        return plural(reason.params.weeks, {
+          one: `Expected gain over ${reason.params.weeks} week of training at your level. Paces stay on your current fitness.`,
+          other: `Expected gain over ${reason.params.weeks} weeks of training at your level. Paces stay on your current fitness.`,
+        });
       case 'LEAD_IN_WEEK':
         return 'Easy runs until the first full week of the plan starts on Monday.';
       case 'PLAN_SHORT':
@@ -132,21 +214,18 @@ export function reasonText(f: Format) {
       case 'RUN_WALK_PLAN_SUGGESTED':
         return `Building up to continuous running takes about ${reason.params.weeksNeeded} weeks, but only ${reason.params.weeksAvailable} fit before the race. A run/walk plan first would suit you better.`;
       case 'QUALITY_REDUCED':
-        return `Week ${reason.params.week}: instead of ${reason.params.from} hard sessions, your available days allow ${reason.params.to}, so no two hard days fall back to back.`;
       case 'STRENGTH_DOWNGRADED':
-        return `Week ${reason.params.week}: a ${strengthLabel(reason.params.from)} session became ${strengthLabel(reason.params.to)} to protect your hard runs.`;
       case 'STRENGTH_DROPPED':
-        return `Week ${reason.params.week}: ${STRENGTH_TEXT[reason.params.type].toLowerCase()} was left out, as no day fits it without hurting a hard run.`;
+      case 'RUNS_REDUCED':
+      case 'TIME_TRIAL_SKIPPED':
+      case 'QUALITY_FIT_TO_WEEK':
+        return weekWarning(reason, [reason.params.week]);
       case 'STRENGTH_PLACEMENT':
         return `${STRENGTH_TEXT[reason.params.type]} ${PLACEMENT_TEXT[reason.params.reason]}.`;
       case 'INJURY_GROWTH_REDUCED':
         return 'Weekly volume grows more slowly because of your injury history.';
       case 'VOLUME_LIMITED_BY_RUNS':
         return `Weekly volume stops growing at what ${reason.params.runsPerWeek} runs a week can hold without overlong easy runs. Adding a run day lets it grow further.`;
-      case 'RUNS_REDUCED':
-        return `Week ${reason.params.week} is too small for ${reason.params.from} runs of a useful length, so it has ${reason.params.to}.`;
-      case 'TIME_TRIAL_SKIPPED':
-        return `Week ${reason.params.week} is too small for a 5K time trial, so the plan leaves it out. Your paces stay as they are.`;
       case 'AWAY_EASY':
         return "Easy running while you're away.";
       case 'EASING':
@@ -191,8 +270,6 @@ export function reasonText(f: Format) {
           : `the ${given} a week your level usually starts from`;
         return `The plan starts at about ${distanceText(toKm, unit)} a week instead of ${from}, the least your weekly runs need at a useful easy length.`;
       }
-      case 'QUALITY_FIT_TO_WEEK':
-        return `Week ${reason.params.week} is too small for ${reason.params.from} hard sessions, even shortened, so it has ${reason.params.to}; the rest are easy runs.`;
       case 'RUN_WALK_WEEK':
         return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
       case 'STYLE_RECOMMENDED':
@@ -235,4 +312,36 @@ export function reasonText(f: Format) {
         throw new InvalidRequestError('reason.code', 'is not a known reason code');
     }
   };
+
+  // One text per warning, except that those which say the same about different weeks share one
+  const warnings = (reasons: readonly Reason[], unit: DistanceUnit): string[] => {
+    type Group = { warning: WeekWarning; weeks: Set<number> };
+    const groups = new Map<string, Group>();
+    const lines: (string | Group)[] = [];
+    for (const warning of reasons) {
+      if (!isWeekWarning(warning)) {
+        lines.push(reason(warning, unit));
+        continue;
+      }
+      const { week } = warning.params;
+      // What it would say about one and the same week
+      const said = weekWarning(warning, [0]);
+      const group = groups.get(said);
+      if (group === undefined) {
+        const added = { warning, weeks: new Set([week]) };
+        groups.set(said, added);
+        lines.push(added);
+      } else group.weeks.add(week);
+    }
+    return lines.map((line) =>
+      typeof line === 'string'
+        ? line
+        : weekWarning(
+            line.warning,
+            [...line.weeks].sort((a, b) => a - b),
+          ),
+    );
+  };
+
+  return { reason, warnings };
 }

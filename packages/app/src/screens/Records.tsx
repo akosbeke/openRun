@@ -21,7 +21,7 @@ export const Records: FC<{
   const text = useText();
   const rows = [
     ...records.distances.map(({ distanceM, best }) => ({
-      name: recordName(distanceM),
+      name: recordName(distanceM, text),
       none: 'No run this long yet',
       value: best ? text.format.raceTime(best.timeS) : NONE,
       run: best?.run,

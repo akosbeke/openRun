@@ -8,7 +8,7 @@ import type {
   VolumePeriod,
   VolumeRun,
 } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import type { NamedDistance, Text } from '@openrun/text';
 
 // iso: a date or its month, such as 2026-12
 const monthName = (iso: string, text: Text, length: 'narrow' | 'long'): string =>
@@ -97,12 +97,12 @@ export function volumeLabel(
   return `${distances} per ${BUCKET[period]}, ${title}: ${parts.length > 0 ? parts.join(', ') : 'no runs'}`;
 }
 
-const RECORD_NAMES = ['1K', '1 mile', '5K', '10K', 'Half marathon', 'Marathon'] as const;
+const RECORDS: readonly NamedDistance[] = ['1k', 'mile', '5k', '10k', 'half', 'marathon'];
 
-export function recordName(distanceM: number): string {
-  const name = RECORD_NAMES[RECORD_DISTANCES_M.indexOf(distanceM)];
-  if (name === undefined) throw new Error(`Not a record distance: ${distanceM}`);
-  return name;
+export function recordName(distanceM: number, text: Text): string {
+  const record = RECORDS[RECORD_DISTANCES_M.indexOf(distanceM)];
+  if (record === undefined) throw new Error(`Not a record distance: ${distanceM}`);
+  return text.shared.distanceTitle[record];
 }
 
 export function runName(
@@ -110,5 +110,6 @@ export function runName(
   text: Text,
 ): string {
   if (planned) return text.runName(planned.nameId);
-  return isAppleSource(source.bundleId) ? 'Run' : `Run · ${source.app}`;
+  const { unplannedRun } = text.shared;
+  return isAppleSource(source.bundleId) ? unplannedRun : `${unplannedRun} · ${source.app}`;
 }

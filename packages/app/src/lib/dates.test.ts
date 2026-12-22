@@ -1,11 +1,11 @@
 import { generatePlan } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import type { IsoDate, Plan, TuneUpSession } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
 import { FIXTURES } from './planSource';
 import { fixturePlans, withRunLoggedFrom } from '../test/plans';
 import {
   addDays,
-  ago,
   changeMondays,
   defaultDate,
   findSession,
@@ -14,14 +14,17 @@ import {
   nextMonday,
   nextRunAfter,
   planRange,
-  raceCountdown,
   raceSession,
   sessionsOn,
   weekEnd,
   weekOn,
+  daysBetween,
+  minutesSince,
+  nearDay,
 } from './dates';
 import { wordsOf } from '../test/measure';
 
+const { shared } = textFor('en');
 const { benchmark, marathon315, baseOpenEnded } = fixturePlans;
 
 describe('isValidIsoDate', () => {
@@ -158,10 +161,22 @@ describe('mid-week lead-in week', () => {
   });
 });
 
+describe('nearDay', () => {
+  it.each([
+    ['2026-12-30', undefined],
+    ['2026-12-31', 'yesterday'],
+    ['2027-01-01', 'today'],
+    ['2027-01-02', 'tomorrow'],
+    ['2027-01-03', undefined],
+  ])('%s from the first of January is %s', (date, near) => {
+    expect(nearDay(date, '2027-01-01')).toBe(near);
+  });
+});
+
 describe('raceCountdown', () => {
   const RACE = '2027-03-14';
   const said = (from: IsoDate) => {
-    const { label, value } = raceCountdown(from, RACE);
+    const { label, value } = shared.raceCountdown(daysBetween(from, RACE));
     return { label, value: wordsOf(value) };
   };
   it('counts whole weeks and leftover days before the race', () => {
@@ -175,7 +190,7 @@ describe('raceCountdown', () => {
     expect(said('2027-03-13').value).toBe('1 day');
   });
   it('sets its numbers apart from its words', () => {
-    expect(raceCountdown('2027-03-05', RACE).value).toEqual([
+    expect(shared.raceCountdown(daysBetween('2027-03-05', RACE)).value).toEqual([
       { text: '1', num: true },
       { text: 'week', num: false },
       { text: '2', num: true },
@@ -234,6 +249,6 @@ describe('ago', () => {
     ['2026-12-01T12:00:00Z', '15 days ago'],
     ['2026-12-16T12:05:00Z', 'just now'],
   ])('%s is %s', (at, text) => {
-    expect(ago(at, now)).toBe(text);
+    expect(shared.ago(minutesSince(at, now))).toBe(text);
   });
 });

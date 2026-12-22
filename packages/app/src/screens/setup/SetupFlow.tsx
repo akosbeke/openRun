@@ -110,7 +110,7 @@ export const SetupFlow: FC<{
   // false when the plan was not taken, which keeps the draft
   onCreate: (loaded: Loaded) => boolean;
 }> = ({ draft, update, clear, step, confirmReplace, fixedStart, onCreate }) => {
-  const { format } = useText();
+  const { format, shared } = useText();
   // Before a kind is chosen, the progress line counts the race path
   const path = stepsFor(draft.kind ?? 'race');
   const at = path.indexOf(step);
@@ -167,7 +167,7 @@ export const SetupFlow: FC<{
             if (next !== undefined) pushHash(setupHash(next));
           })}
         >
-          Continue
+          {shared.continue}
         </Button>
       }
     >

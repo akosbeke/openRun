@@ -27,7 +27,7 @@ export const AltitudeSheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ plan, today, propose, onClose }) => {
-  const { format } = useText();
+  const { format, shared } = useText();
   const feet = useUnit() === 'mi';
   const symbol = feet ? 'ft' : 'm';
   const [start, setStart] = useState('');
@@ -89,7 +89,7 @@ export const AltitudeSheet: FC<{
             Preview
           </Button>
           <Button kind="quiet" onClick={onClose}>
-            Cancel
+            {shared.cancel}
           </Button>
         </>
       }
