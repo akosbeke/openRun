@@ -21,7 +21,9 @@ describe('Hungarian numbers', () => {
     expect([0, 999, 1234, 9999.4, 9999.5, 12345, 1234567].map(f.whole)).toEqual(
       ['0', '999', '1234', '9999', '10_000', '12_345', '1_234_567'].map(kept),
     );
-    expect(f.whole(-0.4)).toBe('0');
+    expect([-0.4, -0.5, -1.5, -1234, -9999.6, -12345].map(f.whole)).toEqual(
+      ['0', '0', '-1', '-1234', '-10_000', '-12_345'].map(kept),
+    );
     expect(f.volume(1_418_200, 'km')).toBe('1418 km');
     expect(f.elevation(2500, 'm')).toBe('2500 m');
     expect(f.elevation(12_345, 'ft')).toBe(kept('12_345 ft'));
@@ -47,10 +49,15 @@ describe('Hungarian measures', () => {
     [f.raceDistance(15_000, 'mi'), '9,3 mi'],
     [f.climb(120, 'km'), '120 m'],
     [f.duration(2700), '45 perc'],
-    [f.duration(3900), '1 óra 05 perc'],
+    [f.duration(0), '0 perc'],
+    [f.duration(3600), '1 óra'],
+    [f.duration(3900), '1 óra 5 perc'],
+    [f.about(3900), 'kb. 1 óra 5 perc'],
     [f.minutes(75), '75 perc'],
     [f.totalTime(526_800), '146:20 óra'],
-    [f.activityTime(10_920), '3 óra 02'],
+    [f.activityTime(1800), '30 perc'],
+    [f.activityTime(10_800), '3 óra'],
+    [f.activityTime(10_920), '3 óra 2 perc'],
     [f.hoursMinutes(9000), '2 óra 30 perc'],
     [f.about(2700), 'kb. 45 perc'],
     [f.raceTime(11_645), '3:14:05'],
@@ -70,13 +77,13 @@ describe('Hungarian measures', () => {
 
   it('keep each number with its unit', () => {
     expect(f.unbroken.paceCeiling(370, 'km')).toBe(kept('6:10_/km vagy lassabb'));
-    expect(f.unbroken.duration(3900)).toBe(kept('1_óra 05_perc'));
+    expect(f.unbroken.duration(3900)).toBe(kept('1_óra 5_perc'));
     expect(f.unbroken.raceDistance(10_000, 'mi')).toBe(kept('10_km'));
   });
 
   it('come in parts', () => {
     const marked = (parts: Measure) => parts.map((p) => (p.num ? `[${p.text}]` : p.text));
-    expect(marked(f.aboutParts(3900))).toEqual(['kb.', '[1]', 'óra', '[05]', 'perc']);
+    expect(marked(f.aboutParts(3900))).toEqual(['kb.', '[1]', 'óra', '[5]', 'perc']);
     expect(marked(f.paceCeilingParts(370, 'km'))).toEqual(['[6:10]', '/km', 'vagy lassabb']);
     expect(marked(f.raceDistanceParts(5000, 'mi'))).toEqual(['[5]', 'km']);
   });
@@ -105,6 +112,7 @@ describe('Hungarian dates', () => {
     ['2026-12-21', '2026-12-21', 'dec. 21.'],
     ['2026-12-21', '2026-12-27', 'dec. 21–27.'],
     ['2026-12-28', '2027-01-03', 'dec. 28.–jan. 3.'],
+    ['2026-12-21', '2027-12-05', '2026. dec. 21.–2027. dec. 5.'],
   ])('from %s to %s: %s', (start, end, expected) => {
     expect(f.dateRange(start, end)).toBe(expected);
   });

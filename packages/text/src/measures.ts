@@ -8,6 +8,9 @@ export interface MeasureWords {
   readonly hour: string;
   readonly minute: string;
   readonly second: string;
+  // Both with one hour or more: "1 h 05 min", "3 h 02"
+  readonly duration: (hours: number, minutes: number) => Measure;
+  readonly activityTime: (hours: number, minutes: number) => Measure;
   readonly noFasterThan: (pace: Measure) => Measure;
   readonly upTo: (speed: Measure) => Measure;
   readonly about: (duration: Measure) => Measure;
@@ -20,6 +23,14 @@ export interface MeasureWords {
 export const word = (text: string): Measure => [{ text, num: false }];
 export const number = (text: string): Measure => [{ text, num: true }];
 export const measure = (value: string, unit: string): Measure => [...number(value), ...word(unit)];
+
+// "3 h", "2 h 30 min", "50 min"
+export const hoursAndMinutesIn =
+  (hour: string, minute: string) =>
+  (hours: number, minutes: number): Measure => [
+    ...(hours > 0 ? measure(String(hours), hour) : []),
+    ...(hours === 0 || minutes > 0 ? measure(String(minutes), minute) : []),
+  ];
 
 const paceUnit = (unit: DistanceUnit) => (unit === 'mi' ? '/mi' : '/km');
 const speedUnit = (unit: DistanceUnit) => (unit === 'mi' ? 'mph' : 'km/h');
@@ -49,12 +60,9 @@ export function measuresIn(
   const speed = (sPerKm: number, unit: DistanceUnit) =>
     measure(speedNumber(3600 / sPerKm, unit), speedUnit(unit));
   const wholeMetres = (metres: number) => measure(n.trimmed(metres, 0), 'm');
-  // "40 min", "1 h 05 min"
   const duration = (seconds: number) => {
     const { hours, minutes } = hoursAndMinutes(seconds);
-    return hours > 0
-      ? [...measure(String(hours), hour), ...measure(pad2(minutes), minute)]
-      : measure(String(minutes), minute);
+    return hours > 0 ? words.duration(hours, minutes) : measure(String(minutes), minute);
   };
 
   const measures: Measures<Measure> = {
@@ -104,20 +112,13 @@ export function measuresIn(
       const { hours, minutes } = hoursAndMinutes(seconds);
       return measure(`${hours}:${pad2(minutes)}`, hour);
     },
-    // "45 min", "3 h 02"
     activityTime: (seconds) => {
       const { hours, minutes } = hoursAndMinutes(Math.max(60, seconds));
-      return hours > 0
-        ? [...measure(String(hours), hour), ...number(pad2(minutes))]
-        : measure(String(minutes), minute);
+      return hours > 0 ? words.activityTime(hours, minutes) : measure(String(minutes), minute);
     },
-    // "3 h", "2 h 30 min", "50 min"
     hoursMinutes: (seconds) => {
       const { hours, minutes } = hoursAndMinutes(Math.max(60, seconds));
-      return [
-        ...(hours > 0 ? measure(String(hours), hour) : []),
-        ...(hours === 0 || minutes > 0 ? measure(String(minutes), minute) : []),
-      ];
+      return hoursAndMinutesIn(hour, minute)(hours, minutes);
     },
     about: (seconds) => words.about(duration(seconds)),
     raceTime: (seconds) => number(clock(seconds)),

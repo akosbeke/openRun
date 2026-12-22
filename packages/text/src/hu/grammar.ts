@@ -1,14 +1,15 @@
+import { MONTHS } from './format.js';
+
 // The article and the endings of a value that is only known when the app runs: a number, a value from
-// Format ("5,2 km", "7:30", "dec. 21."), or a word of a fixed list, such as a weekday.
+// Format ("5,2 km", "dec. 21."), or a weekday, month or unit in full.
 //   `${article(n)} ${withEnding(n, '-s')} zóna`      "az 5-ös zóna"
 //   `${withEnding(f.distance(m, unit), '-ra')}`      "10 km-re"
-// Write the ending into the sentence where the word is known, and into a table of whole forms where
-// it is one of a few names (sessions, activities). Choose a sentence without an ending for what the
-// runner typed ("Verseny: Balaton Félmaraton"): how a foreign name is said can't be read from its
-// letters. The same goes for a date with its weekday and for "on 21 Dec" (21-én), which isn't here:
-// "Verseny: dec. 21."
-// -s and -t can change a word (hét, hetet): add a word to WORDS, or write it out, when the test
-// doesn't have it.
+//   `${onDay(f.date(iso, 'short'))}`                 "dec. 21-én"
+// Nothing is guessed: any other text throws, as an ending can't be read from the letters of a word.
+// Where the word is known, write the ending into the sentence. Where it is one of a few names
+// (sessions, activities), write a table of whole forms. For what the runner typed choose a sentence
+// with no ending and no article before it: "Verseny: Balaton Félmaraton". The same goes for clock
+// times and paces without a unit ("7:30"), short weekdays, date ranges, and a date with its weekday.
 
 export type Ending = '-ban' | '-ba' | '-ra' | '-tól' | '-ig' | '-kor' | '-s' | '-t';
 
@@ -59,18 +60,51 @@ const UNITS: ReadonlyMap<string, Read> = new Map([
   ['bpm', ['bépéem', 'es', 'et']],
   ['°C', ['Celsius-fok', 'os', 'ot']],
   ['°F', ['Fahrenheit-fok', 'os', 'ot']],
-  ['%', ['százalék', 'os', 'ot']],
+  // Százalék takes the endings of its first vowels: százalékra
+  ['%', ['száza', 'os', 'ot']],
   ['K', ['ká', 's', 't']],
 ]);
 
-// Words that don't form -s and -t by the rule
-const WORDS: ReadonlyMap<string, Readonly<Record<'-s' | '-t', string>>> = new Map([
+// The words that Format writes in full
+const WORDS: ReadonlyMap<string, { readonly '-s'?: string; readonly '-t': string }> = new Map([
+  ['hétfő', { '-s': 'hétfős', '-t': 'hétfőt' }],
+  ['kedd', { '-s': 'keddes', '-t': 'keddet' }],
+  ['szerda', { '-s': 'szerdás', '-t': 'szerdát' }],
+  ['csütörtök', { '-s': 'csütörtökös', '-t': 'csütörtököt' }],
+  ['péntek', { '-s': 'péntekes', '-t': 'pénteket' }],
+  ['szombat', { '-s': 'szombatos', '-t': 'szombatot' }],
+  ['vasárnap', { '-s': 'vasárnapos', '-t': 'vasárnapot' }],
+  ['január', { '-t': 'januárt' }],
+  ['február', { '-t': 'februárt' }],
+  ['március', { '-t': 'márciust' }],
+  ['április', { '-t': 'áprilist' }],
+  ['május', { '-t': 'májust' }],
+  ['június', { '-t': 'júniust' }],
+  ['július', { '-t': 'júliust' }],
+  ['augusztus', { '-t': 'augusztust' }],
+  ['szeptember', { '-t': 'szeptembert' }],
+  ['október', { '-t': 'októbert' }],
+  ['november', { '-t': 'novembert' }],
+  ['december', { '-t': 'decembert' }],
+  ['perc', { '-s': 'perces', '-t': 'percet' }],
+  ['óra', { '-s': 'órás', '-t': 'órát' }],
+  ['nap', { '-s': 'napos', '-t': 'napot' }],
   ['hét', { '-s': 'hetes', '-t': 'hetet' }],
+  ['hónap', { '-s': 'hónapos', '-t': 'hónapot' }],
   ['mérföld', { '-s': 'mérföldes', '-t': 'mérföldet' }],
+  ['félmaraton', { '-s': 'félmaratonos', '-t': 'félmaratont' }],
+  ['maraton', { '-s': 'maratonos', '-t': 'maratont' }],
 ]);
 
-// Words with a front vowel that take the endings of back ones
-const BACK_WORDS: ReadonlySet<string> = new Set(['cél', 'százalék']);
+const ON_WEEKDAY: ReadonlyMap<string, string> = new Map([
+  ['hétfő', 'hétfőn'],
+  ['kedd', 'kedden'],
+  ['szerda', 'szerdán'],
+  ['csütörtök', 'csütörtökön'],
+  ['péntek', 'pénteken'],
+  ['szombat', 'szombaton'],
+  ['vasárnap', 'vasárnap'],
+]);
 
 const BY_VOWEL = {
   '-ban': { back: 'ban', front: 'ben' },
@@ -78,18 +112,15 @@ const BY_VOWEL = {
   '-ra': { back: 'ra', front: 're' },
   '-tól': { back: 'tól', front: 'től' },
   '-ig': { back: 'ig', front: 'ig' },
-  '-kor': { back: 'kor', front: 'kor' },
 } as const;
 
-// The last vowel decides, and i and í don't count: április, áprilisban
-const lastVowel = (word: string): string =>
-  word
-    .toLowerCase()
-    .match(/[aáeéoóöőuúüű]/g)
-    ?.at(-1) ?? 'e';
+type VowelEnding = keyof typeof BY_VOWEL;
 
-const harmony = (word: string): 'back' | 'front' =>
-  BACK_WORDS.has(word) || 'aáoóuú'.includes(lastVowel(word)) ? 'back' : 'front';
+// The last vowel decides, and i and í don't count: április, áprilisban
+function byVowel(read: string, ending: VowelEnding): string {
+  const vowel = read.match(/[aáeéoóöőuúüű]/g)?.at(-1) ?? 'e';
+  return BY_VOWEL[ending]['aáoóuú'.includes(vowel) ? 'back' : 'front'];
+}
 
 // The last number that is said: 1500 is "ezerötszáz"
 function readNumber(n: number): Read {
@@ -98,52 +129,122 @@ function readNumber(n: number): Read {
   return NUMBERS[said] as Read;
 }
 
-// Undefined for a word in full
-function readShort(text: string): Read | undefined {
-  const digits = /(\d+(?:\u00a0\d{3})*)(?:,(\d+))?$/.exec(text);
-  if (!digits) return UNITS.get(/[^\d\s]+$/.exec(text)?.[0] ?? '');
-  const [, whole = '', decimals] = digits;
-  if (decimals === undefined) return readNumber(Number(whole.replaceAll('\u00a0', '')));
-  const read = DECIMALS[decimals.length];
-  if (!read) throw new RangeError(`Too many decimals to read: ${text}`);
-  return read;
+const NUMBER = /(?:^|[^\d:,.])(\d+(?:\u00a0\d{3})*)(?:,(\d+))?$/;
+const UNIT = /\d\s?([^\d\s]+)$/;
+// On its own or after a number: "hétfő", "45 perc", "1. hét"
+const WORD = /^(?:.*\d\.?\s)?(\p{L}+)$/u;
+
+const MONTH_NAMES = MONTHS.flatMap(({ short, long }) => [short.replace('.', '\\.'), long]).join(
+  '|',
+);
+const DATE = new RegExp(`^((?:\\d{4}\\. )?(?:${MONTH_NAMES}) (\\d{1,2}))\\.$`, 'i');
+
+// The days said with a back vowel, such as "másodika" and "huszadika". 12 is "tizenkettedike"
+const BACK_DAYS: ReadonlySet<number> = new Set([2, 3, 6, 8, 13, 16, 18, 20, 23, 26, 28, 30]);
+
+// A date without its full stop, and the vowel its endings start with: 1-jén, 2-án, 4-én
+function readDate(text: string): { date: string; vowel: string } | undefined {
+  const [, date, day] = DATE.exec(text) ?? [];
+  if (date === undefined) return undefined;
+  const n = Number(day);
+  return { date, vowel: n === 1 ? 'jé' : BACK_DAYS.has(n) ? 'á' : 'é' };
 }
 
-function wordWithEnding(text: string, ending: Ending): string {
-  const word = /[^\s-]*$/.exec(text)?.[0] ?? '';
-  if (ending === '-kor') return `${text}kor`;
-  // A last a or e gets long: szerda, szerdára
-  const stem = text.replace(/a$/, 'á').replace(/e$/, 'é');
-  if (ending !== '-s' && ending !== '-t') return `${stem}${BY_VOWEL[ending][harmony(word)]}`;
+// Each of the next ones gives undefined for a text it doesn't know, or that can't take the ending
 
-  const whole = WORDS.get(word);
-  if (whole) return `${text.slice(0, -word.length)}${whole[ending]}`;
-  const letter = ending.slice(1);
-  if (/[aáeéiíoóöőuúüű]$/.test(text)) return `${stem}${letter}`;
-  if (ending === '-t' && /([^c]s|[zlnrj]|[ln]y)$/.test(text)) return `${text}t`;
-  const link = harmony(word) === 'back' ? 'o' : 'öőüű'.includes(lastVowel(word)) ? 'ö' : 'e';
-  return `${text}${link}${letter}`;
-}
-
-// what: a whole number or a text. A date loses its full stop: "dec. 21-ig"
-export function withEnding(what: number | string, ending: Ending): string {
-  if (typeof what === 'number' && !Number.isInteger(what)) {
-    throw new RangeError(`Format a number with decimals first: ${what}`);
+function dateWithEnding(text: string, ending: Ending): string | undefined {
+  const read = readDate(text);
+  if (!read) return undefined;
+  const { date, vowel } = read;
+  switch (ending) {
+    case '-ra':
+    case '-tól':
+      return `${date}-${vowel}${byVowel(vowel, ending)}`;
+    case '-t':
+      return `${date}-${vowel}t`;
+    case '-ig':
+      return vowel === 'jé' ? `${date}-jéig` : `${date}-ig`;
+    default:
+      return undefined;
   }
-  const text = String(what).replace(/(\d)\.$/, '$1');
-  const short = readShort(text);
-  if (!short) return wordWithEnding(text, ending);
-  const [read, s, t] = short;
-  if (ending === '-s') return `${text}-${s}`;
-  if (ending === '-t') return `${text}-${t}`;
-  return `${text}-${BY_VOWEL[ending][harmony(read)]}`;
+}
+
+function shortWithEnding(text: string, [read, s, t]: Read, ending: Ending): string | undefined {
+  switch (ending) {
+    case '-s':
+      return `${text}-${s}`;
+    case '-t':
+      return `${text}-${t}`;
+    case '-kor':
+      return undefined;
+    default:
+      return `${text}-${byVowel(read, ending)}`;
+  }
+}
+
+function numberWithEnding(text: string, ending: Ending): string | undefined {
+  const [, whole, decimals] = NUMBER.exec(text) ?? [];
+  if (whole === undefined) return undefined;
+  const read =
+    decimals === undefined
+      ? readNumber(Number(whole.replaceAll('\u00a0', '')))
+      : DECIMALS[decimals.length];
+  if (!read) return undefined;
+  return ending === '-kor' ? `${text}-kor` : shortWithEnding(text, read, ending);
+}
+
+function unitWithEnding(text: string, ending: Ending): string | undefined {
+  const read = UNITS.get(UNIT.exec(text)?.[1] ?? '');
+  return read && shortWithEnding(text, read, ending);
+}
+
+function wordWithEnding(text: string, ending: Ending): string | undefined {
+  const word = WORD.exec(text)?.[1]?.toLowerCase() ?? '';
+  const forms = WORDS.get(word);
+  if (!forms) return undefined;
+  switch (ending) {
+    case '-s':
+    case '-t': {
+      const form = forms[ending];
+      // Keeps a capital
+      return form && `${text.slice(0, 1 - word.length)}${form.slice(1)}`;
+    }
+    case '-kor':
+      return word === 'óra' ? `${text}kor` : undefined;
+    default:
+      // A last a gets long: szerda, szerdára
+      return `${text.replace(/a$/, 'á')}${byVowel(word, ending)}`;
+  }
+}
+
+// what: a whole number or a text
+export function withEnding(what: number | string, ending: Ending): string {
+  const text = String(what);
+  const withIt = /\d\.\d/.test(text)
+    ? undefined
+    : (dateWithEnding(text, ending) ??
+      numberWithEnding(text, ending) ??
+      unitWithEnding(text, ending) ??
+      wordWithEnding(text, ending));
+  if (withIt === undefined) throw new RangeError(`No ending ${ending} for "${text}"`);
+  return withIt;
+}
+
+// "dec. 21-én", "hétfőn"
+export function onDay(day: string): string {
+  const read = readDate(day);
+  if (read) return `${read.date}-${read.vowel}n`;
+  const weekday = ON_WEEKDAY.get(day.toLowerCase());
+  if (weekday === undefined) throw new RangeError(`Not a date or a weekday in full: "${day}"`);
+  return `${day.slice(0, 1)}${weekday.slice(1)}`;
 }
 
 // "az 5 km", "a 10 km", "az edzés"
 export function article(what: number | string): 'a' | 'az' {
-  const text = String(what).replace(/^„/, '');
+  const text = String(what).replace(/^["„”“»«(]+/, '');
   const digits = /^\d+(?:\u00a0\d{3})*/.exec(text)?.[0].replaceAll('\u00a0', '');
-  if (digits === undefined) return /^[aáeéiíoóöőuúüű]/i.test(text) ? 'az' : 'a';
+  // NFD takes the accents off: Ä is A
+  if (digits === undefined) return /^[aeiouæøœ]/i.test(text.normalize('NFD')) ? 'az' : 'a';
   // Egy, ezer and egymillió start with a vowel, tíz and száz don't; öt, ötven and ötszáz all do
   const vowel = digits.startsWith('5') || (digits.startsWith('1') && digits.length % 3 === 1);
   return vowel ? 'az' : 'a';

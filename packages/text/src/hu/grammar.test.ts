@@ -1,4 +1,4 @@
-import { article, withEnding } from './grammar.js';
+import { article, onDay, withEnding } from './grammar.js';
 import type { Ending } from './grammar.js';
 
 // By how each number is read, written out by hand: 0 to 100, 1000 and 1500
@@ -66,6 +66,25 @@ describe('the article', () => {
     ['az', 'Április'],
     ['az', 'óra'],
     ['az', '„Edzés”'],
+    ['az', '”Edzés”'],
+    ['az', '“Edzés”'],
+    ['az', '"Edzés"'],
+    ['az', '»Edzés«'],
+    ['az', '(edzés)'],
+    ['a', '(futás)'],
+    ['az', '„5 km”'],
+    ['az', 'Ärmelkanal'],
+    ['az', 'Åre'],
+    ['az', 'À'],
+    ['az', 'Èze'],
+    ['az', 'Évian'],
+    ['az', 'Ê'],
+    ['az', 'Île'],
+    ['az', 'Ô'],
+    ['az', 'Örebro'],
+    ['az', 'Überlingen'],
+    ['az', 'Østerbro'],
+    ['a', 'Čačak'],
     ['a', 'futás'],
     ['a', 'Balaton Félmaraton'],
     ['a', 'km'],
@@ -111,15 +130,11 @@ describe('an ending on a number', () => {
     ['5,2', '-ra', '5,2-re'],
     ['5,3', '-t', '5,3-et'],
     ['5,25', '-ra', '5,25-ra'],
+    ['5,25', '-s', '5,25-os'],
+    ['5,25', '-t', '5,25-ot'],
     ['12\u00a0000', '-s', '12\u00a0000-es'],
     ['1\u00a0000\u00a0000', '-t', '1\u00a0000\u00a0000-t'],
-    ['7:30', '-kor', '7:30-kor'],
-    ['5:30', '-s', '5:30-as'],
-    ['5:00', '-ra', '5:00-ra'],
     ['9–11', '-t', '9–11-et'],
-    // A date loses its full stop
-    ['dec. 21.', '-ig', 'dec. 21-ig'],
-    ['dec. 23.', '-tól', 'dec. 23-tól'],
   ])('%s and %s', (text, ending, expected) => {
     expect(withEnding(text, ending)).toBe(expected);
   });
@@ -156,42 +171,170 @@ describe('an ending on a unit', () => {
   });
 });
 
-describe('an ending on a word', () => {
+describe('an ending on a word of a date or a measure', () => {
+  const DAYS = 'hétfő kedd szerda csütörtök péntek szombat vasárnap';
+  const MONTHS =
+    'január február március április május június július augusztus szeptember október november december';
+
   it.each<[Ending, string, string]>([
-    [
-      '-ra',
-      'hétfő kedd szerda csütörtök péntek szombat vasárnap',
-      'hétfőre keddre szerdára csütörtökre péntekre szombatra vasárnapra',
-    ],
-    [
-      '-s',
-      'hétfő kedd szerda csütörtök péntek szombat vasárnap',
-      'hétfős keddes szerdás csütörtökös péntekes szombatos vasárnapos',
-    ],
-    [
-      '-t',
-      'hétfő kedd szerda csütörtök péntek szombat vasárnap',
-      'hétfőt keddet szerdát csütörtököt pénteket szombatot vasárnapot',
-    ],
-    ['-ig', 'hétfő szerda vasárnap', 'hétfőig szerdáig vasárnapig'],
+    ['-ra', DAYS, 'hétfőre keddre szerdára csütörtökre péntekre szombatra vasárnapra'],
+    ['-tól', DAYS, 'hétfőtől keddtől szerdától csütörtöktől péntektől szombattól vasárnaptól'],
+    ['-ig', DAYS, 'hétfőig keddig szerdáig csütörtökig péntekig szombatig vasárnapig'],
+    ['-s', DAYS, 'hétfős keddes szerdás csütörtökös péntekes szombatos vasárnapos'],
+    ['-t', DAYS, 'hétfőt keddet szerdát csütörtököt pénteket szombatot vasárnapot'],
     [
       '-ban',
-      'január február március április május június július augusztus szeptember október november december',
+      MONTHS,
       'januárban februárban márciusban áprilisban májusban júniusban júliusban augusztusban szeptemberben októberben novemberben decemberben',
     ],
     [
       '-t',
-      'futás edzés maraton csúcs taper fartlek cél',
-      'futást edzést maratont csúcsot tapert fartleket célt',
+      MONTHS,
+      'januárt februárt márciust áprilist májust júniust júliust augusztust szeptembert októbert novembert decembert',
     ],
-    ['-ba', 'edzésterv félmaraton cél taper', 'edzéstervbe félmaratonba célba taperbe'],
-    ['-kor', 'óra', 'órakor'],
+    ['-ra', 'félmaraton maraton hónap', 'félmaratonra maratonra hónapra'],
+    ['-s', 'félmaraton maraton hónap', 'félmaratonos maratonos hónapos'],
+    ['-t', 'félmaraton maraton hónap', 'félmaratont maratont hónapot'],
   ])('%s: %s', (ending, words, expected) => {
-    expect(
-      words
-        .split(' ')
-        .map((word) => withEnding(word, ending))
-        .join(' '),
-    ).toBe(expected);
+    expect(words.split(' ').map((word) => withEnding(word, ending))).toEqual(expected.split(' '));
+  });
+
+  it.each<[string, Ending, string]>([
+    ['Félmaraton', '-ra', 'Félmaratonra'],
+    ['Hétfő', '-t', 'Hétfőt'],
+    ['1. hét', '-t', '1. hetet'],
+    ['2026. december', '-ban', '2026. decemberben'],
+    ['1 óra 5 perc', '-s', '1 óra 5 perces'],
+    ['5 óra', '-kor', '5 órakor'],
+  ])('%s and %s: %s', (text, ending, expected) => {
+    expect(withEnding(text, ending)).toBe(expected);
+  });
+});
+
+describe('a date', () => {
+  const DAYS_OF_MONTH = Array.from({ length: 31 }, (_, i) => `dec. ${i + 1}.`);
+  const after = (texts: string[]) => texts.map((text) => text.replace('dec. ', ''));
+
+  it('has the ending of the day it is on', () => {
+    expect(after(DAYS_OF_MONTH.map(onDay))).toEqual(
+      table(`1-jén 2-án 3-án 4-én 5-én 6-án 7-én 8-án 9-én 10-én
+        11-én 12-én 13-án 14-én 15-én 16-án 17-én 18-án 19-én 20-án
+        21-én 22-én 23-án 24-én 25-én 26-án 27-én 28-án 29-én 30-án 31-én`),
+    );
+  });
+
+  it.each<[Ending, string]>([
+    [
+      '-ra',
+      `1-jére 2-ára 3-ára 4-ére 5-ére 6-ára 7-ére 8-ára 9-ére 10-ére
+      11-ére 12-ére 13-ára 14-ére 15-ére 16-ára 17-ére 18-ára 19-ére 20-ára
+      21-ére 22-ére 23-ára 24-ére 25-ére 26-ára 27-ére 28-ára 29-ére 30-ára 31-ére`,
+    ],
+    [
+      '-tól',
+      `1-jétől 2-ától 3-ától 4-étől 5-étől 6-ától 7-étől 8-ától 9-étől 10-étől
+      11-étől 12-étől 13-ától 14-étől 15-étől 16-ától 17-étől 18-ától 19-étől 20-ától
+      21-étől 22-étől 23-ától 24-étől 25-étől 26-ától 27-étől 28-ától 29-étől 30-ától 31-étől`,
+    ],
+    [
+      '-t',
+      `1-jét 2-át 3-át 4-ét 5-ét 6-át 7-ét 8-át 9-ét 10-ét
+      11-ét 12-ét 13-át 14-ét 15-ét 16-át 17-ét 18-át 19-ét 20-át
+      21-ét 22-ét 23-át 24-ét 25-ét 26-át 27-ét 28-át 29-ét 30-át 31-ét`,
+    ],
+    [
+      '-ig',
+      `1-jéig 2-ig 3-ig 4-ig 5-ig 6-ig 7-ig 8-ig 9-ig 10-ig
+      11-ig 12-ig 13-ig 14-ig 15-ig 16-ig 17-ig 18-ig 19-ig 20-ig
+      21-ig 22-ig 23-ig 24-ig 25-ig 26-ig 27-ig 28-ig 29-ig 30-ig 31-ig`,
+    ],
+  ])('takes %s as it is said', (ending, expected) => {
+    expect(after(DAYS_OF_MONTH.map((day) => withEnding(day, ending)))).toEqual(table(expected));
+  });
+
+  it('can have its month in full, and a year', () => {
+    expect(onDay('december 1.')).toBe('december 1-jén');
+    expect(onDay('2027. márc. 2.')).toBe('2027. márc. 2-án');
+    expect(withEnding('2026. december 21.', '-ig')).toBe('2026. december 21-ig');
+  });
+
+  it('can be a weekday', () => {
+    const days = ['hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat', 'vasárnap'];
+    expect(days.map(onDay)).toEqual([
+      'hétfőn',
+      'kedden',
+      'szerdán',
+      'csütörtökön',
+      'pénteken',
+      'szombaton',
+      'vasárnap',
+    ]);
+    expect(onDay('Szerda')).toBe('Szerdán');
+  });
+
+  it.each([
+    'h',
+    'dec.',
+    'december',
+    'dec. 21., h',
+    'dec. 21., hétfő',
+    'dec. 21–27.',
+    '21.',
+    '21',
+    '',
+  ])('is not "%s"', (text) => {
+    expect(() => onDay(text)).toThrow(RangeError);
+  });
+});
+
+describe('an ending that is not known', () => {
+  const ALL: Ending[] = ['-ban', '-ba', '-ra', '-tól', '-ig', '-kor', '-s', '-t'];
+
+  it.each([
+    'futás',
+    'taper',
+    'Wien',
+    'Balaton Félmaraton',
+    'dec.',
+    'febr.',
+    'h',
+    'sze',
+    'szo',
+    'v',
+    'K',
+    'km',
+    'dec. 21., h',
+    'dec. 21., hétfő',
+    'dec. 21–27.',
+    '21.',
+    '5.2',
+    '5.2 km',
+    '5,125',
+    '7:30',
+    '05:30',
+    '1:05:30',
+    '5:00–5:10',
+    '6:10 /km vagy lassabb',
+    '🏃',
+    '',
+  ])('is refused for every ending of "%s"', (text) => {
+    for (const ending of ALL) expect(() => withEnding(text, ending)).toThrow(RangeError);
+  });
+
+  it.each<[string, Ending]>([
+    ['dec. 21.', '-ban'],
+    ['dec. 21.', '-ba'],
+    ['dec. 21.', '-kor'],
+    ['dec. 21.', '-s'],
+    ['december', '-s'],
+    ['hétfő', '-kor'],
+    ['5 km', '-kor'],
+  ])('is refused for "%s" and %s', (text, ending) => {
+    expect(() => withEnding(text, ending)).toThrow(RangeError);
+  });
+
+  it('names the text', () => {
+    expect(() => withEnding('futás', '-t')).toThrow('futás');
+    expect(() => onDay('dec. 21., h')).toThrow('dec. 21., h');
   });
 });

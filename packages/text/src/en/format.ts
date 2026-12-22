@@ -1,7 +1,7 @@
 import type { IsoDate, Weekday } from '@openrun/engine';
-import { dayOf, knownRegion, numbers } from '../format.js';
+import { dayOf, knownRegion, numbers, pad2 } from '../format.js';
 import type { DateStyle, Format, NameLength } from '../format.js';
-import { measuresIn, number, word } from '../measures.js';
+import { measure, measuresIn, number, word } from '../measures.js';
 import type { MeasureWords } from '../measures.js';
 import { DISTANCE_TITLES } from './distances.js';
 
@@ -34,6 +34,8 @@ const WORDS: MeasureWords = {
   hour: 'h',
   minute: 'min',
   second: 's',
+  duration: (hours, minutes) => [...measure(String(hours), 'h'), ...measure(pad2(minutes), 'min')],
+  activityTime: (hours, minutes) => [...measure(String(hours), 'h'), ...number(pad2(minutes))],
   noFasterThan: (pace) => [...word('no faster than'), ...pace],
   upTo: (speed) => [...word('up to'), ...speed],
   about: (duration) => [...word('about'), ...duration],
@@ -104,6 +106,10 @@ function dates(monthFirst: boolean): Pick<Format, 'date' | 'dateRange'> {
     const [first, last] = [date(start, 'short'), date(end, 'short')];
     if (start === end) return first;
     if (start.slice(5, 7) !== end.slice(5, 7)) return `${first}–${last}`;
+    // The same month of two years
+    if (start.slice(0, 4) !== end.slice(0, 4)) {
+      return `${date(start, 'shortYear')}–${date(end, 'shortYear')}`;
+    }
     return monthFirst ? `${first}–${date(end, 'day')}` : `${date(start, 'day')}–${last}`;
   };
   return { date, dateRange };

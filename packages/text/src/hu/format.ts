@@ -1,12 +1,12 @@
 import type { IsoDate, Weekday } from '@openrun/engine';
 import { dayOf, numbers } from '../format.js';
 import type { DateStyle, Format, NameLength, Numbers } from '../format.js';
-import { measure, measuresIn, word } from '../measures.js';
+import { hoursAndMinutesIn, measure, measuresIn, word } from '../measures.js';
 import type { MeasureWords } from '../measures.js';
 
 type Names = Record<NameLength, string>;
 
-const MONTHS: readonly Names[] = [
+export const MONTHS: readonly Names[] = [
   { narrow: 'J', short: 'jan.', long: 'január' },
   { narrow: 'F', short: 'febr.', long: 'február' },
   { narrow: 'M', short: 'márc.', long: 'március' },
@@ -31,10 +31,15 @@ const WEEKDAY_NAMES: Record<Weekday, Names> = {
   sun: { narrow: 'V', short: 'v', long: 'vasárnap' },
 };
 
+// "1 óra", "1 óra 5 perc"
+const hoursAndMinutes = hoursAndMinutesIn('óra', 'perc');
+
 const WORDS: MeasureWords = {
   hour: 'óra',
   minute: 'perc',
   second: 'mp',
+  duration: hoursAndMinutes,
+  activityTime: hoursAndMinutes,
   noFasterThan: (pace) => [...pace, ...word('vagy lassabb')],
   upTo: (speed) => [...word('legfeljebb'), ...speed],
   about: (duration) => [...word('kb.'), ...duration],
@@ -94,6 +99,10 @@ function date(iso: IsoDate, style: DateStyle): string {
 function dateRange(start: IsoDate, end: IsoDate): string {
   if (start === end) return date(start, 'short');
   if (start.slice(5, 7) !== end.slice(5, 7)) return `${date(start, 'short')}–${date(end, 'short')}`;
+  // The same month of two years
+  if (start.slice(0, 4) !== end.slice(0, 4)) {
+    return `${date(start, 'shortYear')}–${date(end, 'shortYear')}`;
+  }
   const [first, last] = [dayOf(start), dayOf(end)];
   return `${month(first.month, 'short')} ${first.day}–${last.day}.`;
 }
@@ -103,7 +112,10 @@ function hungarianNumbers(): Numbers {
   const n = numbers('hu');
   return {
     ...n,
-    whole: (value) => (Math.abs(Math.round(value)) < 10_000 ? n.trimmed(value, 0) : n.whole(value)),
+    whole: (value) => {
+      const rounded = Math.round(value);
+      return Math.abs(rounded) < 10_000 ? n.trimmed(rounded, 0) : n.whole(rounded);
+    },
   };
 }
 
