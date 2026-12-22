@@ -96,6 +96,8 @@ describe('SetupFlow', () => {
       { mode: 'next', kind: 'base', startDate: '2027-02-01' },
       { fixedStart: '2027-02-01' },
     );
+    expect(screen.getByRole('heading', { name: 'Your next plan starts' })).toBeTruthy();
+    expect(screen.getByText('It starts once your current plan is over.')).toBeTruthy();
     expect(screen.getByText('Mon 1 Feb 2027').closest('.panel')).not.toBeNull();
     expect(screen.queryByRole('button', { name: /Today/ })).toBeNull();
     fireEvent.click(continueButton());
