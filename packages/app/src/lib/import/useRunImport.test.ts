@@ -220,7 +220,10 @@ describe('useRunImport', () => {
   it('runs a pass on mount and sends the import to the store', async () => {
     localStorage.setItem(
       SENT_KEY,
-      JSON.stringify({ p1: { plannedId: 'a', workout }, p2: { plannedId: 'b', workout } }),
+      JSON.stringify({
+        p1: { plannedId: 'a', workout, language: 'en' },
+        p2: { plannedId: 'b', workout, language: 'en' },
+      }),
     );
     const { result: hook } = mount();
     await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
@@ -342,7 +345,10 @@ describe('useRunImport', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     localStorage.setItem(
       SENT_KEY,
-      JSON.stringify({ p1: { plannedId: 'a', workout }, p2: { plannedId: 'b', workout } }),
+      JSON.stringify({
+        p1: { plannedId: 'a', workout, language: 'en' },
+        p2: { plannedId: 'b', workout, language: 'en' },
+      }),
     );
     plugin.markHandled.mockRejectedValue(new Error('store locked'));
     mount();

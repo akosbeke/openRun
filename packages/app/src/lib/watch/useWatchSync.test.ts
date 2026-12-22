@@ -8,6 +8,7 @@ import { addDays } from '../dates';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
 import { CLEAR_KEY, SYNC_KEY } from './sync';
 import { OFF_KEY, useWatchSync } from './useWatchSync';
+import { nativeWorkout } from './sync';
 
 const plugin = vi.hoisted(() => ({
   status: vi.fn(),
@@ -25,9 +26,8 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => true } };
 });
 
-const { runName } = textFor('en');
-const named = (workouts: readonly WatchWorkout[]) =>
-  workouts.map(({ nameId, ...w }) => ({ ...w, name: runName(nameId) }));
+const text = textFor('en');
+const named = (workouts: readonly WatchWorkout[]) => workouts.map((w) => nativeWorkout(w, text));
 
 // App keeps the chain in state, so its identity only changes with its content
 const plans = [fixturePlans.benchmark];

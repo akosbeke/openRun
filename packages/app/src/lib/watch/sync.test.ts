@@ -6,7 +6,7 @@ import { IMPORT_KEEP_DAYS } from '@openrun/training';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
-import { SENT_KEY, SYNC_KEY, createWatchSync, forgetSent, loadSent } from './sync';
+import { SENT_KEY, SYNC_KEY, createWatchSync, forgetSent, loadSent, nativeWorkout } from './sync';
 
 const text = textFor('en');
 
@@ -52,11 +52,109 @@ function setup(replaceAll?: ReplaceAll) {
 }
 
 // What the plugin gets: the names as text, not as codes
-const named = (workouts: readonly WatchWorkout[]) =>
-  workouts.map(({ nameId, ...w }) => ({ ...w, name: text.runName(nameId) }));
+const named = (workouts: readonly WatchWorkout[]) => workouts.map((w) => nativeWorkout(w, text));
 
 const sentWorkouts = (plugin: ReturnType<typeof fakePlugin>, call: number) =>
   plugin.replaceAll.mock.calls[call]?.[0].workouts ?? [];
+
+// One step of each kind, with a pace, a ceiling and neither
+const everyStep: RunSession = {
+  ...(runs[4] as RunSession),
+  id: 'every-step',
+  date: TODAY,
+  nameId: 'tempo-continuous',
+  warmup: {
+    kind: 'run',
+    goal: { type: 'time', seconds: 600 },
+    target: { effort: 2, paceCeiling: 370 },
+  },
+  blocks: [
+    {
+      repeat: 3,
+      steps: [
+        {
+          kind: 'run',
+          goal: { type: 'distance', metres: 1609.344 },
+          target: { effort: 4, pace: { fast: 300, slow: 317 } },
+        },
+        { kind: 'walk', goal: { type: 'time', seconds: 60 }, target: { effort: 1 } },
+        { kind: 'recover', goal: { type: 'time', seconds: 90 }, target: { effort: 1 } },
+      ],
+    },
+  ],
+  cooldown: { kind: 'run', goal: { type: 'time', seconds: 300 }, target: { effort: 1 } },
+};
+const everyStepPlan: Plan = {
+  ...plan,
+  weeks: [{ ...(plan.weeks[0] as Plan['weeks'][number]), sessions: [everyStep] }],
+  log: [],
+};
+
+// What Swift reads, step by step
+function payload(
+  location: 'outdoor' | 'indoor',
+  [warmup, run, walk, recover, cooldown]: readonly string[],
+  extra: { goalUnit?: 'mi'; speedAlert?: { minKph: number; maxKph: number } },
+) {
+  const step = (name: string | undefined, seconds: number, purpose: 'work' | 'recovery') => ({
+    goal: { type: 'time', seconds },
+    purpose,
+    name,
+  });
+  return {
+    sessionId: 'every-step',
+    date: TODAY,
+    name: 'Continuous tempo',
+    location,
+    warmup: step(warmup, 600, 'work'),
+    blocks: [
+      {
+        repeat: 3,
+        steps: [
+          { goal: { type: 'distance', metres: 1609.344 }, purpose: 'work', name: run, ...extra },
+          step(walk, 60, 'recovery'),
+          step(recover, 90, 'recovery'),
+        ],
+      },
+    ],
+    cooldown: step(cooldown, 300, 'work'),
+  };
+}
+
+describe('the workout the plugin receives', () => {
+  it.each([
+    [
+      'outdoor',
+      'km',
+      [],
+      payload('outdoor', ['Warm-up', 'Run', 'Walk', 'Recover', 'Cool-down'], {
+        speedAlert: { minKph: 3600 / 317, maxKph: 3600 / 300 },
+      }),
+    ],
+    [
+      'treadmill km',
+      'km',
+      ['every-step'],
+      payload(
+        'indoor',
+        ['Warm-up, up to 9.7 km/h', 'Run 11.7 km/h', 'Walk', 'Walk', 'Cool-down'],
+        {},
+      ),
+    ],
+    [
+      'treadmill mph',
+      'mi',
+      ['every-step'],
+      payload('indoor', ['Warm-up, up to 6.0 mph', 'Run 7.3 mph', 'Walk', 'Walk', 'Cool-down'], {
+        goalUnit: 'mi',
+      }),
+    ],
+  ] as const)('is named and shaped for %s', async (_, unit, indoor, expected) => {
+    const { plugin, watch } = setup();
+    await watch.sync([everyStepPlan], TODAY, indoor, [], unit);
+    expect(sentWorkouts(plugin, 0)).toStrictEqual([expected]);
+  });
+});
 
 describe('createWatchSync', () => {
   it('schedules the week from watchSchedule and stores the session ids sent', async () => {
@@ -83,6 +181,7 @@ describe('createWatchSync', () => {
       expect(record[`p${i}`]).toEqual({
         plannedId: workout.sessionId,
         workout,
+        language: 'en',
       });
     });
   });
@@ -151,6 +250,34 @@ describe('createWatchSync', () => {
       expect(loadSent(storage)).toEqual(others);
     },
   );
+
+  it('notes the language the workouts were named in', async () => {
+    const { watch, storage } = setup();
+    await watch.sync([plan], TODAY, [], [], 'km');
+    const entries = Object.values(loadSent(storage));
+    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.every((e) => e.language === 'en')).toBe(true);
+  });
+
+  it.each([
+    ['no language', { language: undefined }, {}],
+    ['a step named in words', {}, { warmup: { name: 'Warm-up' } }],
+    ['an unknown step', {}, { warmup: { label: { step: 'sprint' } } }],
+    ['a speed without a unit', {}, { warmup: { label: { step: 'run', kph: 11 } } }],
+    ['no blocks', {}, { blocks: undefined }],
+    ['a block without steps', {}, { blocks: [{ repeat: 1 }] }],
+    ['an unusable step in a block', {}, { blocks: [{ repeat: 1, steps: [null] }] }],
+    ['an unusable cool-down', {}, { cooldown: {} }],
+  ])('drops a stored entry with %s and keeps the others', async (_what, entry, workout) => {
+    const { watch, storage } = setup();
+    await watch.sync([plan], TODAY, [], [], 'km');
+    const { p0, ...others } = loadSent(storage);
+    if (!p0) throw new Error('expected a sent workout');
+    expect(Object.keys(others).length).toBeGreaterThan(0);
+    const bad = { ...p0, ...entry, workout: { ...p0.workout, ...workout } };
+    storage.setItem(SENT_KEY, JSON.stringify({ p0: bad, ...others }));
+    expect(loadSent(storage)).toEqual(others);
+  });
 
   it('does not send a session listed in skip', async () => {
     const { plugin, watch } = setup();

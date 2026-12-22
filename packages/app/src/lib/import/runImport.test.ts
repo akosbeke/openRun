@@ -149,6 +149,7 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
           sent[id] = {
             ...(legacy !== true && { plannedId: plannedId(session) }),
             workout,
+            language: 'en',
           };
         }
         if (run.effort !== undefined) ratings.set(workoutId, run.effort);
@@ -1508,6 +1509,18 @@ describe('importPass run records', () => {
 });
 
 describe('gatherImport', () => {
+  it('sends the sent record without the language, as the server reads it', async () => {
+    const storage = memoryStorage();
+    const entry = { plannedId: plannedId(first), workout: watchWorkout(first, 'treadmill', 'km') };
+    storage.setItem(SENT_KEY, JSON.stringify({ p1: { ...entry, language: 'en' } }));
+    const plugin = {
+      foundRuns: vi.fn(async () => ({ runs: [], failed: 0, unreadable: [] })),
+      efforts: vi.fn(async () => ({ efforts: [] })),
+    };
+    const { input } = await gatherImport({ plugin, storage, unsaved: undefined }, TODAY, false);
+    expect(input.sent).toStrictEqual({ p1: entry });
+  });
+
   it('reads the import state the store has not written yet over the stored one', async () => {
     const storage = memoryStorage();
     saveImportState(storage, { fromWatch: [], treadmill: [] });

@@ -62,6 +62,7 @@ export {
   ceilingFt,
   floorF,
   floorFt,
+  kphPer,
   metresPer,
   stepSpeed,
 } from './units.js';
@@ -101,7 +102,7 @@ export {
   unlinkRun,
 } from './log.js';
 export { undoPlan } from './undo.js';
-export { watchSchedule, watchWorkout } from './watch.js';
+export { isStepLabel, watchSchedule, watchWorkout } from './watch.js';
 export { importRun } from './runimport.js';
 export { linkableRuns, linkableSessions, linkRun, needsSpeeds, unlinkLog } from './linkrun.js';
 export {

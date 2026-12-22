@@ -1,7 +1,8 @@
-import { RUN_NAME_IDS, chainEnd, plannedId, watchSchedule } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, WatchWorkout } from '@openrun/engine';
+import { RUN_NAME_IDS, chainEnd, isStepLabel, plannedId, watchSchedule } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, WatchStep, WatchWorkout } from '@openrun/engine';
 import type {
-  NamedWorkout,
+  NativeStep,
+  NativeWorkout,
   ScheduledWorkout,
   WatchSchedulerPlugin,
 } from '@openrun/capacitor-watch';
@@ -9,6 +10,7 @@ import type { Text } from '@openrun/text';
 import { IMPORT_KEEP_DAYS } from '@openrun/training';
 import type { PlanStorage } from '../planStore';
 import { addDays, findSession } from '../dates';
+import { LANGUAGE } from '../text';
 
 export const SYNC_KEY = 'openrun.watch.sync';
 export const SENT_KEY = 'openrun.watch.sent';
@@ -29,7 +31,8 @@ export type WatchState =
   | { kind: 'synced'; result: SyncResult }
   | { kind: 'idle' };
 
-export type SentEntry = { plannedId: string; workout: WatchWorkout };
+// language: what the workout's names on the watch were written in
+export type SentEntry = { plannedId: string; workout: WatchWorkout; language: string };
 // Keyed by the plan id the watch knows, so a recording matches the workout actually sent
 type Sent = Record<string, SentEntry>;
 
@@ -46,13 +49,27 @@ export function saveSyncResult(storage: Pick<PlanStorage, 'setItem'>, result: Sy
   storage.setItem(SYNC_KEY, JSON.stringify(result));
 }
 
-// An entry without a planned id cannot be matched to its session, and an unknown name code would
-// have the whole import refused
+function hasStepLabels({ warmup, blocks, cooldown }: Partial<WatchWorkout>): boolean {
+  if (!Array.isArray(blocks) || !blocks.every((b) => Array.isArray(b?.steps))) return false;
+  const steps = [warmup, ...blocks.flatMap((b) => b.steps), cooldown];
+  return steps.every((s, i) => {
+    // Only the warm-up, first, and the cool-down, last, may be left out
+    if (s === undefined) return i === 0 || i === steps.length - 1;
+    return isStepLabel((s as Partial<WatchStep> | null)?.label);
+  });
+}
+
+// An entry without a planned id cannot be matched to its session, and a name or step code the
+// server does not know would have the whole import refused
 function isUsable(e: unknown): boolean {
-  const entry = e as { plannedId?: unknown; workout?: Partial<WatchWorkout> | null } | null;
-  const nameId = entry?.workout?.nameId;
+  const entry = e as Partial<Record<keyof SentEntry, unknown>> | null;
+  const workout = entry?.workout as Partial<WatchWorkout> | null | undefined;
   return (
-    typeof entry?.plannedId === 'string' && nameId !== undefined && RUN_NAME_IDS.includes(nameId)
+    typeof entry?.plannedId === 'string' &&
+    typeof entry.language === 'string' &&
+    workout?.nameId !== undefined &&
+    RUN_NAME_IDS.includes(workout.nameId) &&
+    hasStepLabels(workout)
   );
 }
 
@@ -113,14 +130,25 @@ function recordSent(
     if (workout === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
     const session = scheduledSession(plans, sessionId);
     if (session === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
-    sent[planId] = { plannedId: plannedId(session), workout };
+    sent[planId] = { plannedId: plannedId(session), workout, language: LANGUAGE };
   }
   storage.setItem(SENT_KEY, JSON.stringify(sent));
 }
 
 // The names go to the watch as text; the record of what was sent keeps the codes
-function named({ nameId, ...workout }: WatchWorkout, text: Text): NamedWorkout {
-  return { ...workout, name: text.runName(nameId) };
+export function nativeWorkout(workout: WatchWorkout, text: Text): NativeWorkout {
+  const step = ({ label, ...rest }: WatchStep): NativeStep => ({
+    ...rest,
+    name: text.watchStep(label),
+  });
+  const { nameId, warmup, blocks, cooldown, ...rest } = workout;
+  return {
+    ...rest,
+    name: text.runName(nameId),
+    ...(warmup && { warmup: step(warmup) }),
+    blocks: blocks.map((b) => ({ repeat: b.repeat, steps: b.steps.map(step) })),
+    ...(cooldown && { cooldown: step(cooldown) }),
+  };
 }
 
 type Deps = {
@@ -151,7 +179,7 @@ export function createWatchSync({ plugin, storage, now, text }: Deps) {
     );
     // Only a plugin rejection becomes a stored error; a broken reply still throws
     const result: SyncResult = await plugin
-      .replaceAll({ workouts: workouts.map((w) => named(w, text())) })
+      .replaceAll({ workouts: workouts.map((w) => nativeWorkout(w, text())) })
       .then(
         ({ scheduled }) => {
           recordSent(storage, plans, today, scheduled, workouts);

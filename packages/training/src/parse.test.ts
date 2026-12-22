@@ -1,5 +1,5 @@
-import { ENGINE_VERSION, EngineError } from '@openrun/engine';
-import type { IsoDate } from '@openrun/engine';
+import { ENGINE_VERSION, EngineError, countsForPaceCheck, watchWorkout } from '@openrun/engine';
+import type { IsoDate, RunSession } from '@openrun/engine';
 import { MissingUnitError, applyOperation } from './apply.js';
 import { LinedStartError, NoGoalRaceError } from './chain.js';
 import { checkDocument } from './check.js';
@@ -9,6 +9,7 @@ import type { Operation } from './operation.js';
 import type { SentEntry } from './runImport.js';
 import { InvalidOperationError, OPERATION_KINDS, needsExpect, parseOperation } from './parse.js';
 import { TODAY, parseFixtures } from './parse.fixtures.test-helpers.js';
+import { fixturePlans } from './plans.test-helpers.js';
 import { leaves, replaced } from './mutate.test-helpers.js';
 import type { Path } from './mutate.test-helpers.js';
 
@@ -243,6 +244,41 @@ describe('parseOperation', () => {
     expect(() => parsed(json({ ...op, args: { ...op.args, sent } }))).toThrow(
       /args\.sent\.plan-w1\.workout\.nameId/,
     );
+  });
+
+  const sentWorkoutOp = (change: (w: SentEntry['workout']) => unknown) => {
+    const { op } = parseFixtures.find((f) => f.op.op === 'importRuns') as {
+      op: Extract<Operation, { op: 'importRuns' }>;
+    };
+    const sentEntry = (op.args.sent as Record<string, SentEntry>)['plan-w1'] as SentEntry;
+    const sent = { 'plan-w1': { ...sentEntry, workout: change(sentEntry.workout) } };
+    return { ...op, args: { ...op.args, sent } };
+  };
+
+  it.each([
+    ['outdoor', 'km'],
+    ['treadmill', 'km'],
+    ['treadmill', 'mi'],
+  ] as const)('keeps a sent %s workout in %s exactly, speeds included', (mode, unit) => {
+    const session = fixturePlans.benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .find((s): s is RunSession => s.kind === 'run' && countsForPaceCheck(s)) as RunSession;
+    const workout = watchWorkout(session, mode, unit);
+    expect(JSON.stringify(workout).includes('kph')).toBe(mode === 'treadmill');
+    const op = parsed(json(sentWorkoutOp(() => workout)));
+    if (op.op !== 'importRuns' || op.args.sent === 'unreadable') throw new Error('not an import');
+    expect(op.args.sent['plan-w1']?.workout).toStrictEqual(workout);
+  });
+
+  it.each([
+    ['no label', undefined],
+    ['an unknown step', { step: 'sprint' }],
+    ['a speed without a unit', { step: 'run', kph: 11 }],
+    ['two speeds', { step: 'run', kph: 11, maxKph: 12, unit: 'km' }],
+    ['a speed that is not a number', { step: 'run', kph: null, unit: 'km' }],
+  ])('refuses a sent step with %s', (_what, label) => {
+    const op = sentWorkoutOp((w) => ({ ...w, warmup: { ...w.blocks[0]?.steps[0], label } }));
+    expect(() => parsed(json(op))).toThrow(/args\.sent\.plan-w1\.workout\.warmup\.label/);
   });
 
   it('keeps a tune-up without a name', () => {

@@ -195,6 +195,7 @@ const watchFinds = (
     sent[planId] = {
       plannedId: plannedId(session),
       workout: watchWorkout(session, indoor ? 'treadmill' : 'outdoor', 'km'),
+      language: 'en',
     };
     return {
       workoutId,

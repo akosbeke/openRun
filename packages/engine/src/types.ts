@@ -627,11 +627,18 @@ export type RecordingMatch =
   { readonly repKph: readonly number[] } | { readonly mismatch: RecordingMismatch };
 
 export type WatchMode = 'outdoor' | 'treadmill';
+export type StepCode = 'warmup' | 'run' | 'walk' | 'recover' | 'cooldown';
+// What a step is, with the speed to hold or not to pass on a treadmill
+export type StepLabel = { readonly step: StepCode } & (
+  | { readonly kph?: never; readonly maxKph?: never; readonly unit?: never }
+  | { readonly kph: number; readonly maxKph?: never; readonly unit: DistanceUnit }
+  | { readonly kph?: never; readonly maxKph: number; readonly unit: DistanceUnit }
+);
 export interface WatchStep {
   readonly goal: StepGoal;
   readonly goalUnit?: 'mi'; // the distance goal is a whole number of half miles
   readonly purpose: 'work' | 'recovery';
-  readonly name: string;
+  readonly label: StepLabel;
   readonly speedAlert?: { readonly minKph: number; readonly maxKph: number };
 }
 export interface WatchWorkout {

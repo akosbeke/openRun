@@ -163,6 +163,20 @@ describe('importRun', () => {
     expect(logFor(result.plan, session.id)).toHaveProperty('repKph');
   });
 
+  it.each(['outdoor', 'treadmill'] as const)(
+    'reads an %s workout from storage as the one that was sent',
+    (mode) => {
+      const sent = sentOf(quality, mode);
+      const stored = JSON.parse(JSON.stringify(sent)) as SentWorkout;
+      expect(stored).toStrictEqual(sent);
+      const result = importRun(plan, stored, found(quality), today);
+      expect(result).toEqual(importRun(plan, sent, found(quality), today));
+      expect(result.kind).toBe(mode === 'outdoor' ? 'logged' : 'treadmill');
+      if (result.kind === 'logged')
+        expect(logFor(result.plan, quality.id)).toHaveProperty('repKph');
+    },
+  );
+
   describe('a session planned in miles', () => {
     const miles = generatePlan({ ...benchmarkRequest(), unit: 'mi' });
     const session = runsIn(miles).find(

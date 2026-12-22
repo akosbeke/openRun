@@ -55,7 +55,15 @@ export async function gatherImport(
         const ended = Date.parse(run.end);
         return { ...run, date: Number.isNaN(ended) ? today : localToday(new Date(ended)) };
       }),
-      sent: readable ? sent : 'unreadable',
+      // The language is the phone's own note; the import does not read it
+      sent: readable
+        ? Object.fromEntries(
+            Object.entries(sent).map(([planId, { plannedId, workout }]) => [
+              planId,
+              { plannedId, workout },
+            ]),
+          )
+        : 'unreadable',
       recordOnly,
       fromWatch,
       treadmill,

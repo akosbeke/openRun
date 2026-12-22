@@ -1,5 +1,5 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import type { WatchWorkout } from '@openrun/engine';
+import type { WatchStep, WatchWorkout } from '@openrun/engine';
 
 export type WatchAuthorization = 'notDetermined' | 'denied' | 'restricted' | 'authorized';
 export interface WatchStatus {
@@ -12,13 +12,19 @@ export interface ScheduledWorkout {
   sessionId: string;
   planId: string;
 }
-// A workout with its name as text, as the watch shows it
-export type NamedWorkout = Omit<WatchWorkout, 'nameId'> & { readonly name: string };
+// A workout with its names as text, as the watch shows them
+export type NativeStep = Omit<WatchStep, 'label'> & { readonly name: string };
+export type NativeWorkout = Omit<WatchWorkout, 'nameId' | 'warmup' | 'blocks' | 'cooldown'> & {
+  readonly name: string;
+  readonly warmup?: NativeStep;
+  readonly blocks: readonly { readonly repeat: number; readonly steps: readonly NativeStep[] }[];
+  readonly cooldown?: NativeStep;
+};
 export interface WatchSchedulerPlugin {
   status(): Promise<WatchStatus>;
   requestAuthorization(): Promise<WatchStatus>;
   replaceAll(options: {
-    workouts: readonly NamedWorkout[];
+    workouts: readonly NativeWorkout[];
   }): Promise<{ scheduled: ScheduledWorkout[] }>;
 }
 

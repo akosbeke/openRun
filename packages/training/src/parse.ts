@@ -9,6 +9,7 @@ import {
   checkRunRecord,
   daysBetween,
   isInstant,
+  isStepLabel,
   isoDate,
   validateRequest,
 } from '@openrun/engine';
@@ -22,6 +23,7 @@ import type {
   SessionLog,
   SkipReason,
   StepGoal,
+  StepLabel,
   Style,
   TreadmillEntry,
   WatchStep,
@@ -241,13 +243,22 @@ function goal(v: unknown, path: string): StepGoal {
   return { type };
 }
 
+function stepLabel(v: unknown, path: string): StepLabel {
+  if (!isStepLabel(v)) fail(path, 'is not a step label');
+  const { step } = v;
+  if (v.unit === undefined) return { step };
+  return v.kph !== undefined
+    ? { step, kph: v.kph, unit: v.unit }
+    : { step, maxKph: v.maxKph, unit: v.unit };
+}
+
 function watchStep(v: unknown, path: string): WatchStep {
   const o = object(v, path);
   return {
     goal: goal(o.goal, `${path}.goal`),
     ...opt(o, 'goalUnit', path, (x, p) => oneOf(x, p, ['mi'] as const)),
     purpose: oneOf(o.purpose, `${path}.purpose`, ['work', 'recovery']),
-    name: text(o.name, `${path}.name`),
+    label: stepLabel(o.label, `${path}.label`),
     ...opt(o, 'speedAlert', path, (x, p) => {
       const a = object(x, p);
       return { minKph: num(a.minKph, `${p}.minKph`), maxKph: num(a.maxKph, `${p}.maxKph`) };

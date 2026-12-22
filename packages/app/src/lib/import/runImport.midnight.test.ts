@@ -22,6 +22,7 @@ async function importRun(planned: RunSession, end: string) {
         p1: {
           plannedId: planned.id,
           workout: watchWorkout(planned, 'outdoor', 'km'),
+          language: 'en',
         },
       }),
     ],

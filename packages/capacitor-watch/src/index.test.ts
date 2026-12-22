@@ -1,6 +1,6 @@
 import type {
   AppSettingsPlugin,
-  NamedWorkout,
+  NativeWorkout,
   NativeFoundRun,
   NativeHistoryRun,
   RunImportPlugin,
@@ -80,8 +80,11 @@ it('reads the region of the phone, which may be unset', () => {
 
 it('takes workouts with their names as text, not as codes', () => {
   expectTypeOf<Parameters<WatchSchedulerPlugin['replaceAll']>[0]['workouts']>().toEqualTypeOf<
-    readonly NamedWorkout[]
+    readonly NativeWorkout[]
   >();
-  expectTypeOf<NamedWorkout>().toHaveProperty('name').toEqualTypeOf<string>();
-  expectTypeOf<NamedWorkout>().not.toHaveProperty('nameId');
+  expectTypeOf<NativeWorkout>().toHaveProperty('name').toEqualTypeOf<string>();
+  expectTypeOf<NativeWorkout>().not.toHaveProperty('nameId');
+  type NativeStep = NativeWorkout['blocks'][number]['steps'][number];
+  expectTypeOf<NativeStep>().toHaveProperty('name').toEqualTypeOf<string>();
+  expectTypeOf<NativeStep>().not.toHaveProperty('label');
 });
