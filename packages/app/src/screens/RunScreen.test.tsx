@@ -43,7 +43,7 @@ const RECORDS = '#/records?date=2026-12-15';
 // What a page needs to link its run, for tests that don't
 const linking = {
   pendingTreadmill: [],
-  linkedRunIds: new Set<string>(),
+  takenRunIds: new Set<string>(),
   onLink: vi.fn(),
   onUnlink: vi.fn(),
 };
@@ -64,7 +64,7 @@ const show = (
     onDelete?: () => Promise<void>;
     track?: TrackState;
     pendingTreadmill?: PendingTreadmill[];
-    linkedRunIds?: ReadonlySet<string>;
+    takenRunIds?: ReadonlySet<string>;
     onLink?: OnLink;
     onUnlink?: (runId: string) => void;
   } = {},
@@ -649,8 +649,8 @@ describe('RunScreen linking', () => {
     expect(offer()).toBeNull();
   });
 
-  it('offers nothing, and nothing to unlink, for a run linked in another plan', () => {
-    show(run, { plan: benchmark, linkedRunIds: new Set(['w1']) });
+  it('offers nothing, and nothing to unlink, for a run that is taken', () => {
+    show(run, { plan: benchmark, takenRunIds: new Set(['w1']) });
     expect(offer()).toBeNull();
     expect(screen.queryByRole('button', { name: /^Unlink/ })).toBeNull();
   });
@@ -661,11 +661,6 @@ describe('RunScreen linking', () => {
     date: '2026-11-26',
     workoutId,
     sessionId: CRUISE,
-  });
-
-  it('offers nothing for a run waiting for its treadmill speeds', () => {
-    show(run, { plan: benchmark, pendingTreadmill: [pending('w1')] });
-    expect(offer()).toBeNull();
   });
 
   it('leaves out a session whose own run waits for its treadmill speeds', () => {

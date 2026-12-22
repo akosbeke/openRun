@@ -3066,6 +3066,65 @@ describe('App run screen', () => {
     expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
   });
 
+  describe('a run written to Health by two apps', () => {
+    const FARTLEK = '2026-11-28-run-1';
+    const copy = (): RunRecord => ({
+      ...outdoorOn('2026-11-26'),
+      id: 'w2',
+      source: { bundleId: 'com.strava.run', app: 'Strava' },
+    });
+    const openCopies = async (hash: string, plan: Plan = fixturePlans.benchmark) => {
+      saveChain(writeStorage, newChainState(plan, 'p1'));
+      const list = [outdoorOn('2026-11-26'), copy()];
+      localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify(list.map(summarize)));
+      for (const r of list) localStorage.setItem(trackKey(r.id), JSON.stringify(r.track));
+      window.location.hash = hash;
+      render(<App />);
+      await screen.findByRole('heading', { level: 1 });
+    };
+    const storeWaiting = () => {
+      const item = { planId: 'p1', plannedId: CRUISE, date: '2026-11-26', workoutId: 'w1' };
+      localStorage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill: [item] }));
+    };
+
+    it.each([
+      ['the run page', '#/run/w2?date=2026-12-11'],
+      ['another session', `#/workout/${FARTLEK}?date=2026-11-28`],
+    ])('offers nothing on %s for a copy of a linked run', async (_, hash) => {
+      await openCopies(hash, linkedPlan());
+      expect(screen.queryByRole('button', { name: /^(Link|Unlink)/ })).toBeNull();
+    });
+
+    it.each([
+      ['the run page', '#/run/w2?date=2026-12-11'],
+      ['another session', `#/workout/${FARTLEK}?date=2026-11-28`],
+    ])('offers nothing on %s for a copy of a run that waits for its speeds', async (_, hash) => {
+      storeWaiting();
+      await openCopies(hash);
+      expect(screen.queryByRole('button', { name: /^Link/ })).toBeNull();
+    });
+
+    it('offers nothing on the page of a run that waits for its speeds', async () => {
+      storeWaiting();
+      await openCopies('#/run/w1?date=2026-12-11');
+      expect(screen.queryByRole('button', { name: LINK })).toBeNull();
+    });
+
+    it('unlinks from the run the log names', async () => {
+      await openCopies('#/run/w1?date=2026-12-11', linkedPlan());
+      expect(screen.getByRole('button', { name: `Unlink from ${cruise().name}` })).toBeTruthy();
+    });
+
+    it('offers one of two copies on a session, the counted one', async () => {
+      await openCopies(`#/workout/${CRUISE}?date=2026-11-26`);
+      fireEvent.click(screen.getByRole('button', { name: 'Link a run' }));
+      const rows = within(
+        within(screen.getByRole('dialog', { name: 'Link a run' })).getByRole('list'),
+      ).getAllByRole('button');
+      expect(rows.map((r) => r.textContent)).toEqual(['Thu 26 Nov 45:00 8.00 km']);
+    });
+  });
+
   it('offers no run linked in the plan a new one replaced on a session', async () => {
     archivePlan(readWriteStorage, {
       id: 'old',

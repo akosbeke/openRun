@@ -25,7 +25,8 @@ function logRow(run: RunSession, ctx: DayContext): { icon: IconName; title: stri
     case 'waiting':
       return { icon: 'sliders', title: 'Add your treadmill speeds' };
     case 'done':
-      return logFor(ctx.plan, run.id)?.effort === undefined
+      // Linking can log a run before its day, and the engine takes no edit of that log until then
+      return ctx.today >= run.date && logFor(ctx.plan, run.id)?.effort === undefined
         ? { icon: 'feel', title: 'How did it feel?' }
         : undefined;
     default:

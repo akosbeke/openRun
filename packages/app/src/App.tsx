@@ -18,6 +18,7 @@ import {
   distanceMetres,
   personalRecords,
   resolveZones,
+  withCopies,
 } from '@openrun/engine';
 import type {
   DistanceUnit,
@@ -239,10 +240,6 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     permissionsAsked: boolean;
   }>();
   const runIds = useMemo(() => runs.map((r) => r.id), [runs]);
-  const linkedIds = useMemo(
-    () => linkedRunIds({ ...(loadedPlan && { chain: loadedPlan }), pastPlans: doc.pastPlans }),
-    [loadedPlan, doc.pastPlans],
-  );
   const { route, date: routeDate, go } = useHashRoute();
   const today = useToday();
   const splashOver = useSplashOver();
@@ -361,6 +358,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A treadmill run waiting for its speeds is done, so it is not sent to the watch again
   const pendingIds = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);
   waitingRef.current = pendingIds;
+  // The runs that can't be linked: those linked or waiting for their treadmill speeds, and every copy
+  const takenRunIds = useMemo(() => {
+    const linked = linkedRunIds({
+      ...(loadedPlan && { chain: loadedPlan }),
+      pastPlans: doc.pastPlans,
+    });
+    const waiting = pendingTreadmill.flatMap((t) => t.workoutId ?? []);
+    return withCopies(runs, new Set([...linked, ...waiting]));
+  }, [loadedPlan, doc.pastPlans, pendingTreadmill, runs]);
 
   // An operation made now; a change's entry id is made at the same instant
   const operation = <B extends OperationBody>(body: B, now = new Date()) =>
@@ -921,7 +927,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             setTreadmill={refuse}
             pendingTreadmill={[]}
             runs={runs}
-            linkedRunIds={linkedIds}
+            counted={counted}
+            takenRunIds={takenRunIds}
             onLink={refuse}
             activities={activities}
             notices={warnings}
@@ -971,7 +978,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             {...(!recordsPending && { records })}
             onDelete={() => deleteRun(route.id)}
             pendingTreadmill={pendingTreadmill}
-            linkedRunIds={linkedIds}
+            takenRunIds={takenRunIds}
             onLink={linkRun}
             onUnlink={unlinkRun}
           />
@@ -1054,7 +1061,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             setTreadmill={setTreadmill}
             pendingTreadmill={pendingTreadmill}
             runs={runs}
-            linkedRunIds={linkedIds}
+            counted={counted}
+            takenRunIds={takenRunIds}
             onLink={linkRun}
             activities={activities}
             notices={warnings}

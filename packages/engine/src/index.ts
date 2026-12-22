@@ -154,7 +154,7 @@ export {
   PlanTooShortError,
 } from './errors.js';
 export type * from './types.js';
-export { countedRuns } from './overlap.js';
+export { countedRuns, withCopies } from './overlap.js';
 export { personalRecords, runBestEfforts } from './runrecords.js';
 export type { DistanceRecord, PersonalRecords, RecordRun, RunBestEffort } from './runrecords.js';
 export { periodVolume, shiftPeriod } from './runvolume.js';

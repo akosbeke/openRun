@@ -11,6 +11,7 @@ import {
   logSession,
   summarize,
   unlinkLog,
+  withCopies,
   withRepKph,
 } from '@openrun/engine';
 import type {
@@ -263,8 +264,12 @@ function linked(
   const { plan } = chainOf(doc).current;
   const run = doc.runs.find((r) => r.id === runId);
   if (run === undefined) throw new InvalidRequestError('runId', 'is not a stored run');
-  if (linkedRunIds(doc).has(runId)) {
+  const linkedIds = linkedRunIds(doc);
+  if (linkedIds.has(runId)) {
     throw new InvalidRequestError('runId', 'is already linked to a session');
+  }
+  if (withCopies(doc.runs, linkedIds).has(runId)) {
+    throw new InvalidRequestError('runId', 'is a copy of a run linked to a session');
   }
   if (op.waiting.includes(sessionId)) {
     throw new InvalidRequestError('sessionId', 'is waiting for its treadmill speeds');

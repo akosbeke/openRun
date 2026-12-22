@@ -62,7 +62,8 @@ const props = {
   setTreadmill: vi.fn(),
   pendingTreadmill: [],
   runs: [],
-  linkedRunIds: new Set<string>(),
+  counted: [],
+  takenRunIds: new Set<string>(),
   onLink: vi.fn<(link: RunLinkRequest) => string>((link) => link.sessionId),
   activities: [],
   watch: { kind: 'idle' } as WatchState,
@@ -622,6 +623,7 @@ describe('Workout linking a run', () => {
         id={CRUISE}
         {...props}
         runs={[cruiseDay]}
+        counted={more.runs ?? [cruiseDay]}
         {...more}
       />,
     );
@@ -712,15 +714,8 @@ describe('Workout linking a run', () => {
   const waits = { planId: 'p1', date: '2026-11-26' };
   it.each<[string, Partial<ComponentProps<typeof Workout>>]>([
     ['no run that week', { runs: [runOn('w1', '2026-12-01')] }],
-    ['a run linked in any plan', { linkedRunIds: new Set(['w1']) }],
-    [
-      'a run that waits for its treadmill speeds',
-      {
-        pendingTreadmill: [
-          { ...waits, plannedId: 'x', sessionId: '2026-11-24-run-1', workoutId: 'w1' },
-        ],
-      },
-    ],
+    ['a run that is taken', { takenRunIds: new Set(['w1']) }],
+    ['a copy that is not counted', { counted: [] }],
     [
       'a session that waits for its treadmill speeds',
       {
@@ -989,24 +984,31 @@ describe('Workout for a time trial', () => {
         { distanceM: 5000, timeS: 1439.7 },
       ],
     };
-    const openResult = (run: RunSummary, propose: Propose = vi.fn()) => {
+    const showLinked = (run: RunSummary, today: IsoDate, propose: Propose = vi.fn()) =>
       render(
         <Workout
           plan={linked}
           date={trial.date}
           id={trial.id}
           {...props}
-          today={trial.date}
+          today={today}
           runs={[run]}
-          linkedRunIds={new Set(['w1'])}
           propose={propose}
         />,
       );
+    const openResult = (run: RunSummary, propose?: Propose) => {
+      showLinked(run, trial.date, propose);
       fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
     };
     const time = () => screen.getByLabelText('Time') as HTMLInputElement;
     const preview = () =>
       screen.getByRole('button', { name: 'Preview change' }) as HTMLButtonElement;
+
+    it('offers no Add your result while its day is still ahead', () => {
+      showLinked(withBest, addDays(trial.date, -1));
+      expect(screen.getByRole('link', { name: 'View run' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
+    });
 
     it('opens with the best 5K of the run, ready to preview as a time trial', () => {
       const { propose, proposed } = proposing(linked, trial.date);

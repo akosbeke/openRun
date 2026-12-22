@@ -109,10 +109,12 @@ type Indoor = {
   runs: readonly RunSummary[];
 };
 
-// linkedRunIds: the runs linked in any plan. onLink returns the session's id after the link, as a
-// move to the day of the run changes it, and throws the engine's refusal
+// counted: runs without their copies; takenRunIds: the runs linked in any plan or waiting for their
+// treadmill speeds, with their copies. onLink returns the session's id after the link, as a move to
+// the day of the run changes it, and throws the engine's refusal
 type Link = {
-  linkedRunIds: ReadonlySet<string>;
+  counted: readonly RunSummary[];
+  takenRunIds: ReadonlySet<string>;
   onLink: (link: RunLinkRequest) => string;
 };
 
@@ -256,7 +258,8 @@ function RunPage({
   setTreadmill,
   pendingTreadmill,
   runs,
-  linkedRunIds,
+  counted,
+  takenRunIds,
   onLink,
   watch,
   onTurnOn,
@@ -273,11 +276,7 @@ function RunPage({
   const hero = useSessionHero(run, { plan, today, pendingIds }, record, mode);
   // An open session can be linked before its day, to a run made earlier in the week
   const started = today >= run.date;
-  const waitingRunIds = pendingTreadmill.flatMap((t) => t.workoutId ?? []);
-  const linkable =
-    readOnly || pending
-      ? []
-      : linkableRuns(plan, run, runs, waitingRunIds).filter((r) => !linkedRunIds.has(r.id));
+  const linkable = readOnly || pending ? [] : linkableRuns(plan, run, counted, [...takenRunIds]);
   const trialTimeS = timeTrialTime(record);
   return (
     <Page {...page} session={run} hero={hero}>
@@ -521,7 +520,8 @@ export const Workout: FC<
   setTreadmill,
   pendingTreadmill,
   runs,
-  linkedRunIds,
+  counted,
+  takenRunIds,
   onLink,
   activities,
   watch,
@@ -541,7 +541,8 @@ export const Workout: FC<
           setTreadmill={setTreadmill}
           pendingTreadmill={pendingTreadmill}
           runs={runs}
-          linkedRunIds={linkedRunIds}
+          counted={counted}
+          takenRunIds={takenRunIds}
           onLink={onLink}
           watch={watch}
           onTurnOn={onTurnOn}

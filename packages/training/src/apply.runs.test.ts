@@ -32,7 +32,7 @@ import type { FoundRun, ImportInput, ImportOutcome } from './runImport.js';
 const plan = fixturePlans.benchmark;
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
 const counted = runs.filter(countsForPaceCheck);
-const [first, , third] = counted as [RunSession, RunSession, RunSession];
+const [first, second, third] = counted as [RunSession, RunSession, RunSession];
 
 const addDays = (d: IsoDate, n: number): IsoDate => {
   const date = new Date(`${d}T00:00:00Z`);
@@ -586,6 +586,19 @@ describe('applyOperation: linkRun and unlinkRun', () => {
     const doc = holding(docOf(plan, next), run('r1', first.date));
     expect([...linkedRunIds(doc)]).toEqual(['r1']);
     refused('runId', doc, link(first.id));
+  });
+
+  it('refuses a copy of a linked run, until that run is unlinked', () => {
+    const from = { start: `${first.date}T11:30:00.000Z` };
+    const doc = applied(
+      holding(start(), run('r1', first.date, from), run('r2', first.date, from)),
+      link(first.id),
+    );
+    const copy = link(second.id, { runId: 'r2', moveEntryId: 'm2' });
+    refused('runId', doc, copy);
+    expect(() => applyOperation(doc, copy)).toThrow('is a copy of a run linked to a session');
+    const swapped = applied(doc, unlink(), link(first.id, { runId: 'r2' }));
+    expect(logFor(planOf(swapped), first.id)).toMatchObject({ runId: 'r2' });
   });
 
   it('refuses to link a run the document does not hold', () => {
