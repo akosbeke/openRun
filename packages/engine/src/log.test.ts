@@ -273,6 +273,10 @@ describe('logSession', () => {
       ));
     it('a run id on a skipped log', () => reject({ ...skipped(run), runId: 'W1' }, 'entry.runId'));
     it('an empty run id', () => reject({ ...outdoors, runId: '' }, 'entry.runId'));
+    it('an attached run without a run id', () =>
+      reject({ ...outdoors, runAttached: true }, 'entry.runAttached'));
+    it('an attached run that is not true', () =>
+      reject({ ...outdoors, runId: 'W1', runAttached: false }, 'entry.runAttached'));
     it('skipReason on a done log', () =>
       reject({ ...outdoors, skipReason: 'ill' }, 'entry.skipReason'));
     it('a skipped log without a reason', () =>
@@ -783,6 +787,13 @@ describe('unlinkRun', () => {
     const entry = logFor(unlinkRun(linked, 'W1'), easy.id);
     expect(entry?.status).toBe('done');
     expect(entry).not.toHaveProperty('runId');
+  });
+
+  it('removes the attached marker with the run id', () => {
+    const entry: SessionLog = { sessionId: easy.id, date: easy.date, status: 'done' };
+    const attached = logSession(plan, { ...entry, runId: 'W1', runAttached: true }, easy.date);
+    expect(logFor(attached, easy.id)?.runAttached).toBe(true);
+    expect(logFor(unlinkRun(attached, 'W1'), easy.id)).toEqual(entry);
   });
 
   it('returns the same plan when no log has the run', () => {

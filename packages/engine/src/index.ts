@@ -91,6 +91,7 @@ export {
 export { undoPlan } from './undo.js';
 export { watchSchedule, watchWorkout } from './watch.js';
 export { importRun } from './runimport.js';
+export { linkableRuns, linkableSessions, linkRun, needsSpeeds, unlinkLog } from './linkrun.js';
 export {
   averagePaceS,
   checkRunRecord,
