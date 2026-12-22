@@ -7,9 +7,11 @@ import { MONTHS } from './format.js';
 //   `${onDay(f.date(iso, 'short'))}`                 "dec. 21-én"
 // Nothing is guessed: any other text throws, as an ending can't be read from the letters of a word.
 // Where the word is known, write the ending into the sentence. Where it is one of a few names
-// (sessions, activities), write a table of whole forms. For what the runner typed choose a sentence
-// with no ending and no article before it: "Verseny: Balaton Félmaraton". The same goes for clock
-// times and paces without a unit ("7:30"), short weekdays, date ranges, and a date with its weekday.
+// (sessions, activities), write a table of whole forms. "In week 1" is "az 1. héten", written into the
+// sentence. For what the runner typed choose a sentence with no ending and no article before it:
+// "Verseny: Balaton Félmaraton". The same goes for clock times and paces without a unit ("7:30"),
+// short weekdays, date ranges, and a date with its weekday.
+// A date takes an ending in the styles 'short' and 'dayMonth', also with a year; 'day' ("21") doesn't.
 
 export type Ending = '-ban' | '-ba' | '-ra' | '-tól' | '-ig' | '-kor' | '-s' | '-t';
 
@@ -198,6 +200,10 @@ function unitWithEnding(text: string, ending: Ending): string | undefined {
   return read && shortWithEnding(text, read, ending);
 }
 
+// A last a gets long: szerda, szerdára
+const wordByVowel = (text: string, word: string, ending: VowelEnding): string =>
+  `${text.replace(/a$/, 'á')}${byVowel(word, ending)}`;
+
 function wordWithEnding(text: string, ending: Ending): string | undefined {
   const word = WORD.exec(text)?.[1]?.toLowerCase() ?? '';
   const forms = WORDS.get(word);
@@ -211,9 +217,13 @@ function wordWithEnding(text: string, ending: Ending): string | undefined {
     }
     case '-kor':
       return word === 'óra' ? `${text}kor` : undefined;
+    case '-ban':
+    case '-ba':
+      // "On Monday" is hétfőn: onDay
+      if (ON_WEEKDAY.has(word)) return undefined;
+      return wordByVowel(text, word, ending);
     default:
-      // A last a gets long: szerda, szerdára
-      return `${text.replace(/a$/, 'á')}${byVowel(word, ending)}`;
+      return wordByVowel(text, word, ending);
   }
 }
 

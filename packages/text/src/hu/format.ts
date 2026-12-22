@@ -3,6 +3,7 @@ import { dayOf, numbers } from '../format.js';
 import type { DateStyle, Format, NameLength, Numbers } from '../format.js';
 import { hoursAndMinutesIn, measure, measuresIn, word } from '../measures.js';
 import type { MeasureWords } from '../measures.js';
+import { DISTANCE_TITLES } from './distances.js';
 
 type Names = Record<NameLength, string>;
 
@@ -43,12 +44,12 @@ const WORDS: MeasureWords = {
   noFasterThan: (pace) => [...pace, ...word('vagy lassabb')],
   upTo: (speed) => [...word('legfeljebb'), ...speed],
   about: (duration) => [...word('kb.'), ...duration],
-  open: 'nyitott',
+  open: 'kötetlen',
   race: {
     '5k': measure('5', 'km'),
     '10k': measure('10', 'km'),
-    half: word('Félmaraton'),
-    marathon: word('Maraton'),
+    half: word(DISTANCE_TITLES.half),
+    marathon: word(DISTANCE_TITLES.marathon),
   },
 };
 

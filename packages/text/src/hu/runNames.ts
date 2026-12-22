@@ -1,0 +1,41 @@
+import type { RunNameId } from '@openrun/engine';
+import { runNameFor } from '../wordFor.js';
+
+// Some end in -kal or -vel and some are plural, so a sentence takes no ending on them and no verb:
+// "Áthelyezés szombatra: Könnyű futás stride-okkal"
+export const RUN_NAMES: Record<RunNameId, string> = {
+  easy: 'Könnyű futás',
+  'recovery-run': 'Regeneráló futás',
+  'easy-strides': 'Könnyű futás stride-okkal',
+  'fartlek-light': 'Könnyű fartlek',
+  'hill-sprints': 'Rövid emelkedős sprintek',
+  'fartlek-structured': 'Kötött fartlek',
+  'hill-repeats': 'Emelkedős ismétlések',
+  'reps-200': '200 m-es ismétlések',
+  'reps-400': '400 m-es ismétlések',
+  'intervals-800': '800 m-es intervallok',
+  'intervals-1000': 'Ezres intervallok',
+  'intervals-1000m': '1000 m-es intervallok',
+  'intervals-1200': '1200 m-es intervallok',
+  'intervals-3min': 'Háromperces intervallok',
+  pyramid: 'Piramis',
+  'cruise-1k': 'Küszöbtempós ezresek',
+  'cruise-1mi': 'Küszöbtempós mérföldek',
+  'cruise-2k': 'Küszöbtempós kétezresek',
+  'cruise-1.5mi': 'Küszöbtempós 1,5 mérföldesek',
+  'tempo-continuous': 'Folyamatos tempófutás',
+  'tempo-split': 'Megszakított tempófutás',
+  'threshold-speed': 'Küszöb- és gyorsasági futás',
+  progression: 'Fokozódó futás',
+  'marathon-pace': 'Maratoni tempós futás',
+  'long-easy': 'Hosszú futás',
+  'long-progressive': 'Fokozódó hosszú futás',
+  'long-fast-finish': 'Hosszú futás gyors befejezéssel',
+  'long-mp-blocks': 'Hosszú futás maratoni tempós blokkokkal',
+  'time-trial-5k': '5 km-es felmérő futás',
+  sharpener: 'Versenyheti ráhangoló',
+  'run-walk': 'Futás-séta',
+  'easy-walk': 'Könnyű séta',
+};
+
+export const runName = (id: RunNameId): string => runNameFor(RUN_NAMES, id);

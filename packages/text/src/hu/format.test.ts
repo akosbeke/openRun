@@ -67,7 +67,7 @@ describe('Hungarian measures', () => {
     [f.stepGoal({ type: 'distance', metres: 400 }, 'km'), '400 m'],
     [f.stepGoal({ type: 'time', seconds: 90 }, 'km'), '90 mp'],
     [f.stepGoal({ type: 'time', seconds: 210 }, 'km'), '3:30 perc'],
-    [f.stepGoal({ type: 'open' }, 'km'), 'nyitott'],
+    [f.stepGoal({ type: 'open' }, 'km'), 'kötetlen'],
     [f.temperature(27.5, 'C'), '27,5 °C'],
     [f.vdot(45.2), '45,2'],
     [f.timeOfDay(9, 5), '09:05'],

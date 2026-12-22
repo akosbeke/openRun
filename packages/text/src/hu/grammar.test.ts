@@ -328,6 +328,9 @@ describe('an ending that is not known', () => {
     ['dec. 21.', '-s'],
     ['december', '-s'],
     ['hétfő', '-kor'],
+    ['hétfő', '-ban'],
+    ['Szerda', '-ban'],
+    ['vasárnap', '-ba'],
     ['5 km', '-kor'],
   ])('is refused for "%s" and %s', (text, ending) => {
     expect(() => withEnding(text, ending)).toThrow(RangeError);
