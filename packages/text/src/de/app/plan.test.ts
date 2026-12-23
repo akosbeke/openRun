@@ -11,7 +11,7 @@ it('labels Today', () => {
   const { outsidePlan, ...labels } = plan.today;
   expect(labels).toEqual({
     pickGoal: 'Wähle dein nächstes Ziel',
-    addRaceResult: 'Wettkampfergebnis eintragen',
+    addRaceResult: 'Ergebnis eintragen',
     goToStart: 'Zum Planstart',
     addActivity: 'Aktivität hinzufügen',
     activities: 'Aktivitäten',
@@ -204,7 +204,7 @@ it('gives the details of a plan', () => {
       interval: 'Intervalle',
       repetition: 'Wiederholungen',
     },
-    hrZones: 'Herzfrequenzzonen',
+    hrZones: 'Pulszonen',
     noPaces: 'Ohne Pace-Vorgaben, nach Intensität',
     warnings: 'Hinweise',
   });

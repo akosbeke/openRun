@@ -50,7 +50,7 @@ export const GERMAN: ReviewWords = {
     fitness: 'Form',
     paceCheck: 'Pace-Check',
     settings: 'Einstellungen',
-    zones: 'Herzfrequenzzonen',
+    zones: 'Pulszonen',
     health: 'Apple Health',
     notifications: 'Mitteilungen',
     watch: 'Apple Watch',

@@ -37,7 +37,7 @@ it('has the labels of the page', () => {
     },
     heartRate: { heading: 'Puls', average: 'Schnitt', max: 'Max.' },
     zones: {
-      heading: 'Herzfrequenzzonen',
+      heading: 'Pulszonen',
       edit: 'Zonen bearbeiten',
       setUp: 'Maximale Herzfrequenz festlegen',
     },

@@ -57,7 +57,7 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
 
     today: {
       pickGoal: 'Wähle dein nächstes Ziel',
-      addRaceResult: 'Wettkampfergebnis eintragen',
+      addRaceResult: 'Ergebnis eintragen',
       outsidePlan: (start, end) =>
         `Dieser Tag liegt außerhalb dieses Plans (${f.date(start, 'shortYear')} – ${f.date(end, 'shortYear')}).`,
       goToStart: 'Zum Planstart',
@@ -151,7 +151,7 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       heading: 'Details zum Plan',
       paceZones: 'Pace-Zonen',
       paceZone: PACE_ZONES,
-      hrZones: 'Herzfrequenzzonen',
+      hrZones: 'Pulszonen',
       hrZone: (zone) => `Zone ${zone}`,
       vdot: (vdot, estimated) => `VDOT ${f.vdot(vdot)}${estimated ? ' (geschätzt)' : ''}`,
       noPaces: 'Ohne Pace-Vorgaben, nach Intensität',

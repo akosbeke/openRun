@@ -14,7 +14,7 @@ it('names the groups and rows', () => {
     planStillIn: { km: 'Dein Plan ist noch in km', mi: 'Dein Plan ist noch in Meilen' },
     changePlanUnit: 'Ändern',
     zonesRow: {
-      title: 'Herzfrequenzzonen',
+      title: 'Pulszonen',
       from: { set: 'Von dir festgelegt', age: 'Nach deinem Alter' },
       notSet: 'Nicht festgelegt',
     },
@@ -35,7 +35,7 @@ describe('heart rate zones', () => {
 
   it('has the texts of the page', () => {
     expect(zones).toMatchObject({
-      title: 'Herzfrequenzzonen',
+      title: 'Pulszonen',
       unit: 'bpm',
       setByYou: 'Von dir festgelegt.',
       saveFailed: 'Das Speichern auf diesem Gerät hat nicht geklappt.',

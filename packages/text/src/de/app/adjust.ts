@@ -97,7 +97,8 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
     startMonday: (date, when) => {
       const day = f.date(date, 'weekdayShort');
       if (when === 'today') return `${day} (heute)`;
-      return when === 'nextWeek' ? `${day} (nächste Woche)` : day;
+      // "(nächste Woche)" after it is cut in the field on a narrow phone
+      return when === 'nextWeek' ? `Nächsten ${day}` : day;
     },
 
     away: {

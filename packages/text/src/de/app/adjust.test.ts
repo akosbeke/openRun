@@ -78,7 +78,7 @@ it('says why a date was turned down', () => {
 it.each([
   [undefined, 'Mo, 21. Dez.'],
   ['today', 'Mo, 21. Dez. (heute)'],
-  ['nextWeek', 'Mo, 21. Dez. (nächste Woche)'],
+  ['nextWeek', 'Nächsten Mo, 21. Dez.'],
 ] as const)('names the Monday a change starts from: %s', (when, label) => {
   expect(adjust.startMonday('2026-12-21', when)).toBe(label);
 });
