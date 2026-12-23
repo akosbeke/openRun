@@ -1,7 +1,7 @@
 # openRun server
 
-An optional, self-hosted server for openRun: accounts by invite, and sync of each runner's training
-between their devices. The app works without it.
+An optional, self-hosted server for openRun: accounts by invite, sync of each runner's training between
+their devices, and the app itself in any browser. The app works without it.
 
 **To set one up, follow [Run your own openRun server](../../docs/SELF_HOSTING.md).** It covers
 installing, HTTPS, connecting a phone, updates, backups, moving, troubleshooting and what the server
@@ -62,6 +62,21 @@ account page (`/account`).
 Changing the password on `/account` keeps every connected device. After changing a password that
 leaked, also disconnect the devices on `/account`. A password reset by the admin disconnects all of
 them.
+
+## The web view
+
+A runner who signs in at `PUBLIC_URL` gets the app in the browser, with the same training as their
+phone. A change goes through the same preview and reaches the phone at its next sync.
+
+- The training stays in the page's memory and is gone when the tab closes. The browser keeps only the
+  theme and the language, and a cookie that signs the runner in for 14 days.
+- The page needs the server: it doesn't open without it, and a change made while the server is away
+  waits until it is back. Closing the tab before that loses the change; the browser asks first.
+- Runs are recorded and imported on the phone only. Your data in Settings has the export.
+- A session can use `/api/` as a device key can. A change by session needs the server's own `Origin`.
+
+The image has the web view built in. `npm start` serves it when `npm run build:server -w @openrun/app`
+has made it.
 
 ## Languages
 
@@ -140,6 +155,7 @@ Set in the environment or a `.env` file beside `docker-compose.yml`:
 | `PUBLIC_URL`  | `http://localhost:8080` | The address clients and links use. Must be `https://` unless the host is `localhost` or `127.0.0.1`. |
 | `PORT`        | `8080`                  | The port the server listens on (and Compose publishes).                                              |
 | `DATA_DIR`    | `/data` in the image    | Where the database lives. Compose mounts `./data` there.                                             |
+| `APP_DIR`     | the built web view      | Another folder with a build of the web view. For `npm start` only: Compose doesn't pass it on.       |
 | `TRUST_PROXY` | `false`                 | Read the client's address from `X-Forwarded-For`. Only behind a proxy.                               |
 
 ## Disk space

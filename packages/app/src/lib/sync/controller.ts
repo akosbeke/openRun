@@ -41,12 +41,16 @@ export type SyncDeps = {
   now: () => string;
   newId: () => string;
   // Replaces the phone's training and the sync state as a whole, then restarts the app; state is
-  // read when the commit is made, so a change made meanwhile is in it; undefined after a disconnect
-  replaceAll: (
-    doc: TrainingDocument,
-    tracks: ReadonlyMap<string, TrackPoint[]>,
-    state: () => SyncState | undefined,
-  ) => Promise<void>;
+  // read when the commit is made, so a change made meanwhile is in it; undefined after a disconnect.
+  // 'inPlace': the store shows the server's training, whose tracks load when they are asked for, and
+  // sending goes on
+  replaceAll:
+    | 'inPlace'
+    | ((
+        doc: TrainingDocument,
+        tracks: ReadonlyMap<string, TrackPoint[]>,
+        state: () => SyncState | undefined,
+      ) => Promise<void>);
   // An unexpected error in a run; the run has stopped syncing until syncNow
   onError: (e: unknown) => void;
 };
@@ -244,7 +248,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
             return false;
           case 'download':
             setOffline(false);
-            return download();
+            return (await download()) ? {} : false;
           case 'updateApp':
             setOffline(false);
             return holdAfter(page.status);
@@ -278,8 +282,8 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     return print === undefined ? {} : { print };
   }
 
-  // Sending stops: the download restarts the app, or it waits for an answer
-  async function download(): Promise<false> {
+  // Whether sending goes on: not when the download restarts the app or waits for an answer
+  async function download(): Promise<boolean> {
     if (state === undefined) return false;
     const got = await client.document();
     if (state === undefined) return false;
@@ -317,6 +321,15 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       choosing = { phone: summaryOf(store.doc()), server: summaryOf(got.doc, updatedAt) };
       notify();
       return false;
+    }
+    if (deps.replaceAll === 'inPlace') {
+      commit({
+        ...state,
+        confirmed: { version: got.version, doc: got.doc },
+        ...(state.queue.length === 0 && { syncedAt: deps.now() }),
+      });
+      await show();
+      return true;
     }
     const tracks = new Map<string, TrackPoint[]>();
     for (const run of got.doc.runs) {

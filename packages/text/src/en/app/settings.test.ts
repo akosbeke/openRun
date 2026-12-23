@@ -63,3 +63,9 @@ describe('heart rate zones', () => {
     ]);
   });
 });
+
+it('says where the heart rate is kept in the web view of a server', () => {
+  expect(settings.zones.useOnServer).toBe(
+    'openRun uses it to split your runs into zones and to measure your activities. It is kept on your own server.',
+  );
+});

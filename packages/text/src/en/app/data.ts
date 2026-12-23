@@ -33,6 +33,12 @@ const DELETED: Record<Device, string> = {
   browser: 'Your data is deleted from this browser.',
 };
 
+// A change that was made here first
+const UNDONE: Record<Device, string> = {
+  iPhone: 'Something went wrong, so it was undone on this phone.',
+  browser: 'Something went wrong, so it was undone.',
+};
+
 // A connect and a restore need everything stored here
 const UNREADABLE_HERE = "Some stored files can't be read right now. Reopen openRun and try again.";
 
@@ -51,11 +57,11 @@ export function dataText(
   const changeName = (made: SyncedChange, context: ChangeContext): string =>
     'note' in made ? change(made.note, context) : OPERATIONS[made.op];
 
-  const refusal = (reason: RefusalReason, context: ChangeContext): string => {
+  const refusal = (reason: RefusalReason, context: ChangeContext, device: Device): string => {
     if (reason === 'notAllowed') return "Your server's plan doesn't allow it.";
     if (reason === 'noLongerFits') return 'It no longer fits your plan as it is now.';
     // The sentence of problem says that the plan is unchanged, but this change was made here
-    if (reason.code === 'general') return 'Something went wrong, so it was undone on this phone.';
+    if (reason.code === 'general') return UNDONE[device];
     return problem(reason, context.unit);
   };
 
@@ -90,8 +96,14 @@ export function dataText(
           ? `${DELETED[device]} Workouts may still be on your Watch. openRun will keep trying to remove them.`
           : DELETED[device],
       // A change made here that is not on the server's plan
-      refused: (made: SyncedChange, reason: RefusalReason, context: ChangeContext) =>
-        `“${changeName(made, context)}” couldn't be made on your server's plan. ${refusal(reason, context)}`,
+      // device: where the change was made
+      refused: (
+        made: SyncedChange,
+        reason: RefusalReason,
+        context: ChangeContext,
+        device: Device,
+      ) =>
+        `“${changeName(made, context)}” couldn't be made on your server's plan. ${refusal(reason, context, device)}`,
     },
 
     // The page in place of the app when another version stored the data

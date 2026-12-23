@@ -42,12 +42,17 @@ it.each([
   [general, 'Etwas ist schiefgelaufen, deshalb wurde sie auf diesem Telefon rückgängig gemacht.'],
   [moveRace, 'Ein Wettkampf lässt sich nicht verschieben.'],
 ] as const)('says why the server refused a change: %j', (reason, why) => {
-  expect(data.notice.refused({ op: 'logSession' }, reason, context)).toBe(
+  expect(data.notice.refused({ op: 'logSession' }, reason, context, 'iPhone')).toBe(
     `Die Änderung „Einheit eingetragen“ ließ sich im Plan auf deinem Server nicht vornehmen. ${why}`,
   );
-  expect(data.notice.refused({ note: { kind: 'goalTime' } }, reason, context)).toBe(
+  expect(data.notice.refused({ note: { kind: 'goalTime' } }, reason, context, 'iPhone')).toBe(
     `Die Änderung „Zielzeit entfernt“ ließ sich im Plan auf deinem Server nicht vornehmen. ${why}`,
   );
+});
+
+it('speaks of no phone when a change made in a browser is undone', () => {
+  const said = data.notice.refused({ op: 'logSession' }, general, context, 'browser');
+  expect(said).toContain('Etwas ist schiefgelaufen, deshalb wurde sie rückgängig gemacht.');
 });
 
 it.each([

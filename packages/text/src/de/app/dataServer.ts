@@ -9,6 +9,7 @@ import { agoText } from './fragments.js';
 const WHICH_TO_KEEP = 'Welches Training behalten?';
 
 const NOT_SYNCING = 'Keine Synchronisierung';
+const NEWER_SERVER = 'Auf deinem Server läuft ein neueres openRun.';
 
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress:
@@ -43,6 +44,14 @@ export function serverText(
   changeName: (change: SyncedChange, context: ChangeContext) => string,
   unreadableHere: string,
 ): Text['data']['server'] {
+  const notArrived = (n: number) =>
+    n === 0
+      ? ''
+      : plural(n, {
+          one: ` ${n} Änderung ist nicht auf deinem Server angekommen.`,
+          other: ` ${n} Änderungen sind nicht auf deinem Server angekommen.`,
+        });
+
   return {
     note: 'Synchronisiert wird beim Öffnen von openRun und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
     signedInAs: (account) => `Angemeldet als „${account}“`,
@@ -99,6 +108,51 @@ export function serverText(
       tryAgain: 'Erneut versuchen',
       connect: 'Verbinden',
       choose: 'Auswählen',
+    },
+
+    web: {
+      note: 'Dein Training liegt auf deinem Server. Dieser Browser merkt sich nur Design und Sprache.',
+      account: { title: 'Kontoseite', sub: 'Passwort, Geräte, Assistenten und Abmelden' },
+      status: {
+        offline: (n) =>
+          n === 0
+            ? 'Der Server ist nicht erreichbar.'
+            : plural(n, {
+                one: `Der Server ist nicht erreichbar. ${n} Änderung ist noch nicht gespeichert, also lass diese Seite geöffnet.`,
+                other: `Der Server ist nicht erreichbar. ${n} Änderungen sind noch nicht gespeichert, also lass diese Seite geöffnet.`,
+              }),
+        updateApp: (n) => ({
+          title: 'Lade diese Seite neu',
+          sub:
+            n === 0
+              ? NEWER_SERVER
+              : plural(n, {
+                  one: `${NEWER_SERVER} ${n} Änderung ist nicht gespeichert und geht beim Neuladen verloren.`,
+                  other: `${NEWER_SERVER} ${n} Änderungen sind nicht gespeichert und gehen beim Neuladen verloren.`,
+                }),
+        }),
+        tooLarge: {
+          title: 'Änderung zu groß',
+          sub: 'Eine Änderung ist zu groß für deinen Server, und spätere Änderungen warten dahinter. Lade diese Seite neu, um ohne sie weiterzumachen.',
+        },
+        broken: {
+          title: NOT_SYNCING,
+          sub: 'Beim Austausch mit deinem Server ist etwas schiefgelaufen. Noch nicht gespeicherte Änderungen gehen verloren, wenn du diese Seite schließt.',
+        },
+        stopped: {
+          title: NOT_SYNCING,
+          sub: 'Beim Synchronisieren ist etwas schiefgelaufen. Noch nicht gespeicherte Änderungen gehen verloren, wenn du diese Seite schließt.',
+        },
+        signedOut: (n) => ({
+          title: 'Abgemeldet',
+          sub: `Du bist nicht mehr angemeldet, deshalb wird hier nichts mehr gespeichert.${notArrived(n)}`,
+        }),
+        replaced: (n) => ({
+          title: 'Training ersetzt',
+          sub: `Dein Training wurde von einem anderen Gerät aus ersetzt, oder jemand anderes hat sich hier angemeldet. Deshalb wird hier nichts mehr gespeichert.${notArrived(n)}`,
+        }),
+      },
+      action: { reload: 'Neu laden', signIn: 'Anmelden' },
     },
 
     connect: {

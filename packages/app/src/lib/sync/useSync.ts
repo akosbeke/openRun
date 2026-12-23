@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import type { Operation, TrainingDocument } from '@openrun/training';
 import { Capacitor } from '@capacitor/core';
+import { createServedSync } from '../../served/sync';
 import { localToday } from '../dates';
 import { readStorage } from '../storage';
 import type { TrainingStore } from '../trainingStore';
@@ -42,17 +43,22 @@ function stored(
   waiting: () => readonly string[],
   language: () => string,
 ): Connected | undefined {
-  if (!Capacitor.isNativePlatform()) return undefined;
+  if (!__SERVED__ && !Capacitor.isNativePlatform()) return undefined;
   const state = loadSyncState(readStorage, localToday(new Date()));
   if (state === 'unreadable') {
     console.warn('The sync state could not be read, so nothing is synced');
     return undefined;
   }
-  return state && connected(createAppSync(state, store, waiting, language));
+  if (state === undefined) return undefined;
+  return connected(
+    __SERVED__
+      ? createServedSync(state, store, language)
+      : createAppSync(state, store, waiting, language),
+  );
 }
 
-// One controller per app run: a replace from the server restarts the app. store: its replace
-// reports the save as an operation's save is
+// One controller per app run: a replace from the server restarts the app, or is shown in place in the
+// web view of a server. store: its replace reports the save as an operation's save is
 export function useSync(
   store: Pick<TrainingStore, 'doc' | 'replace'>,
   // The language in use with the region, sent with every sync request

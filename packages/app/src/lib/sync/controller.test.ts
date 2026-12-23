@@ -117,7 +117,7 @@ const stored = (storage: PlanStorage): SyncState | null => {
 
 const unused = () => Promise.reject(new Error('not expected'));
 
-function setup(initial: SyncState, client: Partial<Client> = {}) {
+function setup(initial: SyncState, client: Partial<Client> = {}, inPlace = false) {
   const fullClient: Client = {
     probe: unused,
     status: unused,
@@ -149,7 +149,7 @@ function setup(initial: SyncState, client: Partial<Client> = {}) {
   };
   const storage = memoryStorage();
   const keychain = { deleteKey: vi.fn(() => Promise.resolve()) };
-  const replaceAll = vi.fn<SyncDeps['replaceAll']>(() => Promise.resolve());
+  const replaceAll = vi.fn<Exclude<SyncDeps['replaceAll'], 'inPlace'>>(() => Promise.resolve());
   const onError = vi.fn<SyncDeps['onError']>();
   let ids = 0;
   const sync = createSync(initial, {
@@ -159,7 +159,7 @@ function setup(initial: SyncState, client: Partial<Client> = {}) {
     keychain,
     now: () => later,
     newId: () => `new-${ids++}`,
-    replaceAll,
+    replaceAll: inPlace ? 'inPlace' : replaceAll,
     onError,
   });
   const change = (op: Operation) => {
@@ -856,6 +856,106 @@ describe('sync controller', () => {
     expect(stored(ctx.storage)?.queue.map((e) => e.operation)).toEqual([later2]);
     expect(stored(ctx.storage)?.hold).toBeUndefined();
     expect(ctx.sync.status()).toEqual({ kind: 'stopped' });
+  });
+
+  describe('a download that replaces in place', () => {
+    const g1 = goalTime('e1', 3000);
+    const mine = runsOf('r2');
+    // The server's plan differs from what is shown after g1, so it is downloaded
+    const serverDoc = after(doc, runsOf('r1'), g1, goalTime('o1', 2900));
+    const document = () =>
+      Promise.resolve({ generation: 'gen-1', version: 5, doc: serverDoc } as const);
+
+    it("shows the server's training without its tracks, and sends the rest of the queue", async () => {
+      const send = vi
+        .fn<Client['send']>()
+        .mockResolvedValueOnce(applied(4, serverDoc))
+        .mockResolvedValueOnce(applied(6, after(serverDoc, mine)));
+      const ctx = setup(withQueue(g1, mine), { send, document }, true);
+
+      await ctx.sync.syncNow();
+
+      expect(send.mock.calls.map(([e]) => e.id)).toEqual(['id-0', 'id-1']);
+      expect(ctx.replaced).toHaveLength(1);
+      expect(ctx.replaced[0]?.tracks).toEqual(new Map());
+      expect(fingerprint(ctx.store.doc())).toBe(fingerprint(serverDoc));
+      expect(
+        ctx.store
+          .doc()
+          .runs.map((r) => r.id)
+          .sort(),
+      ).toEqual(['r1', 'r2']);
+      expect(stored(ctx.storage)).toMatchObject({ confirmed: { version: 6 }, queue: [] });
+      expect(ctx.sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+
+    it('is up to date when nothing else was waiting', async () => {
+      const operations = vi
+        .fn<Client['operations']>()
+        .mockResolvedValueOnce({ status: 'download' });
+      const ctx = setup(empty, { operations, document }, true);
+
+      await ctx.sync.syncNow();
+
+      expect(fingerprint(ctx.store.doc())).toBe(fingerprint(serverDoc));
+      expect(ctx.sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+
+    it('keeps and sends a change made while the document comes in', async () => {
+      const unit = make({ op: 'setUnit', args: { unit: 'km' } });
+      const send = vi
+        .fn<Client['send']>()
+        .mockResolvedValueOnce(applied(4, serverDoc))
+        .mockResolvedValueOnce(applied(6, after(serverDoc, unit)));
+      const ctx = setup(
+        withQueue(g1),
+        {
+          send,
+          document() {
+            ctx.change(unit);
+            return document();
+          },
+        },
+        true,
+      );
+
+      await ctx.sync.syncNow();
+
+      expect(send.mock.calls.map(([e]) => e.operation)).toEqual([g1, unit]);
+      expect(ctx.store.doc().unit).toBe('km');
+      expect(fingerprint(ctx.store.doc())).toBe(fingerprint(after(serverDoc, unit)));
+      expect(ctx.sync.waiting()).toBe(0);
+    });
+
+    it('keeps and sends a change made while the training is saved', async () => {
+      const unit = make({ op: 'setUnit', args: { unit: 'km' } });
+      const send = vi
+        .fn<Client['send']>()
+        .mockResolvedValueOnce(applied(4, serverDoc))
+        .mockResolvedValueOnce(applied(6, after(serverDoc, unit)));
+      const ctx = setup(withQueue(g1), { send, document }, true);
+      const { replace } = ctx.store;
+      ctx.store.replace = async (...args) => {
+        const saved = await replace(...args);
+        if (send.mock.calls.length === 1) ctx.change(unit);
+        return saved;
+      };
+
+      await ctx.sync.syncNow();
+
+      expect(send.mock.calls.map(([e]) => e.operation)).toEqual([g1, unit]);
+      expect(ctx.store.doc().unit).toBe('km');
+      expect(ctx.sync.waiting()).toBe(0);
+    });
+
+    it('reports a waiting change that no longer fits', async () => {
+      const send = vi.fn<Client['send']>().mockResolvedValueOnce(applied(4, serverDoc));
+      const ctx = setup(withQueue(g1, badMove('e2')), { send, document }, true);
+      await ctx.sync.syncNow();
+      expect(ctx.sync.refusals()).toMatchObject([{ reason: 'noLongerFits' }]);
+      expect(send).toHaveBeenCalledOnce();
+      expect(ctx.sync.waiting()).toBe(0);
+    });
   });
 
   it('a change made after an error is saved in the queue, and Try again sends it', async () => {

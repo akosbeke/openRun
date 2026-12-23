@@ -64,7 +64,8 @@ export function registerAccount(router: Router, deps: PageDeps): void {
         html`<main>
           <h1>${account.name}</h1>
           ${notice === undefined ? undefined : html`<p role="status">${notice}</p>`}
-          ${errorText(error)} ${account.isAdmin && html`<p><a href="/admin">${words.admin}</a></p>`}
+          ${errorText(error)} ${deps.webApp && html`<p><a href="/">${words.openApp}</a></p>`}
+          ${account.isAdmin && html`<p><a href="/admin">${words.admin}</a></p>`}
           <h2>${words.devices}</h2>
           ${
             devices.length

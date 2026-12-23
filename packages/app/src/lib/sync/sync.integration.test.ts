@@ -210,7 +210,7 @@ const holdOf = (phone: Phone): StorageHold => ({
 });
 
 const replaceAllOf =
-  (phone: Phone): SyncDeps['replaceAll'] =>
+  (phone: Phone): ConnectDeps['replaceAll'] =>
   async (doc, tracks, state) => {
     // replaceAll lists the stored keys through the browser's storage: this phone's
     vi.stubGlobal('localStorage', Object.fromEntries(phone.entries));

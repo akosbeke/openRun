@@ -153,6 +153,7 @@ it('says why nothing can be connected', () => {
 it('shows the account', () => {
   const { account } = server;
   expect(account.title).toBe('Konto');
+  expect(account.openApp).toBe('openRun öffnen');
   expect(account.admin).toBe('Verwaltung');
   expect(account.notice).toEqual({
     password: 'Dein Passwort ist geändert. Andere Browser sind abgemeldet.',

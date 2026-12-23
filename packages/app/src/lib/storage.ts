@@ -18,6 +18,27 @@ import { finishWipe, type Wiped } from './wipe/launch';
 
 // Set natively by initStorage: iOS can clear WebView localStorage, so data lives in files there
 let fileStorage: FileStorage | undefined;
+
+// Where a browser keeps the values; each may throw as localStorage does
+export type BrowserValues = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> & {
+  keys(): readonly string[];
+};
+
+let browser: BrowserValues = {
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: (key) => localStorage.removeItem(key),
+  keys: () => Object.keys(localStorage),
+};
+// undefined: beside the values
+let browserTracks: TrackStore | undefined;
+
+// Before anything is read or saved: a page that a server serves keeps no training in the browser
+export function keepInstead(values: BrowserValues, tracks: TrackStore): void {
+  browser = values;
+  browserTracks = tracks;
+}
+
 // A delete could not be finished: what is left must not be shown or added to
 let wipeFailed = false;
 
@@ -76,7 +97,7 @@ export const readStorage = {
   getItem(key: string): string | null {
     if (fileStorage) return fileStorage.getItem(key);
     try {
-      return localStorage.getItem(key);
+      return browser.getItem(key);
     } catch (e) {
       if (isStorageDenied(e)) return null;
       throw e;
@@ -98,12 +119,10 @@ function write(change: () => void): boolean {
 
 const unheldStorage = {
   setItem(key: string, value: string): boolean {
-    return fileStorage
-      ? fileStorage.setItem(key, value)
-      : write(() => localStorage.setItem(key, value));
+    return fileStorage ? fileStorage.setItem(key, value) : write(() => browser.setItem(key, value));
   },
   removeItem(key: string): boolean {
-    return fileStorage ? fileStorage.removeItem(key) : write(() => localStorage.removeItem(key));
+    return fileStorage ? fileStorage.removeItem(key) : write(() => browser.removeItem(key));
   },
 };
 
@@ -182,7 +201,7 @@ export const readWriteStorage = { ...readStorage, ...writeStorage };
 
 function webKeys(): readonly string[] {
   try {
-    return Object.keys(localStorage);
+    return browser.keys();
   } catch (e) {
     if (isStorageDenied(e)) return [];
     throw e;
@@ -195,9 +214,8 @@ export const storedKeys = (): readonly string[] => fileStorage?.keys() ?? webKey
 // Tracks are files on iOS so they are not all loaded at launch; the browser keeps them in storage
 function unheldTrackStore(): TrackStore {
   if (wipeFailed) return closedTrackStore;
-  return fileStorage
-    ? capacitorTrackStore()
-    : webTrackStore({ ...readStorage, ...unheldStorage, keys: webKeys });
+  if (fileStorage) return capacitorTrackStore();
+  return browserTracks ?? webTrackStore({ ...readStorage, ...unheldStorage, keys: webKeys });
 }
 
 export function trackStore(): TrackStore {
@@ -221,16 +239,16 @@ export function trackStore(): TrackStore {
 // One synchronous run, so no other code sees or saves anything halfway
 function commitWeb(changes: KeyChanges): void {
   const touched = [...changes.set.keys(), ...changes.remove];
-  const before = touched.map((key) => [key, localStorage.getItem(key)] as const);
-  const clear = () => touched.forEach((key) => localStorage.removeItem(key));
+  const before = touched.map((key) => [key, browser.getItem(key)] as const);
+  const clear = () => touched.forEach((key) => browser.removeItem(key));
   try {
     // Removing first makes room for the new values
     clear();
-    for (const [key, value] of changes.set) localStorage.setItem(key, value);
+    for (const [key, value] of changes.set) browser.setItem(key, value);
   } catch (e) {
     try {
       clear();
-      for (const [key, value] of before) if (value !== null) localStorage.setItem(key, value);
+      for (const [key, value] of before) if (value !== null) browser.setItem(key, value);
     } catch (rollbackError) {
       console.error('Could not put the earlier values back after a failed restore', rollbackError);
     }

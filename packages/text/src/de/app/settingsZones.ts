@@ -16,6 +16,8 @@ export function zonesText({ hrZone, hrZones }: PlanText['details']): Text['setti
     birthDate: 'Geburtsdatum',
     or: 'oder',
     use: 'openRun teilt damit deine Läufe in Zonen ein und misst, wie anstrengend deine Aktivitäten waren. Die Angabe bleibt auf diesem Gerät oder auf deinem eigenen Server, wenn du einen verbindest.',
+    useOnServer:
+      'openRun teilt damit deine Läufe in Zonen ein und misst, wie anstrengend deine Aktivitäten waren. Die Angabe liegt auf deinem eigenen Server.',
 
     maxHr: {
       label: 'Maximale Herzfrequenz',

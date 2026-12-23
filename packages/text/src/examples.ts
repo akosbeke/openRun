@@ -1238,6 +1238,14 @@ export const EXAMPLES: Examples<Shown> = {
         offline: [[0], [3]],
         updateServer: [[0], [1], [3]],
       },
+      web: {
+        status: {
+          offline: [[0], [1], [3]],
+          updateApp: [[0], [1], [3]],
+          signedOut: [[0], [1], [3]],
+          replaced: [[0], [1], [3]],
+        },
+      },
       disconnect: { title: [['run.example.com']], waiting: [[1], [3]] },
       keepWhich: {
         has: [
@@ -1295,10 +1303,11 @@ export const EXAMPLES: Examples<Shown> = {
         ['browser', false],
       ],
       refused: [
-        [{ note: { kind: 'easeBackIn' } }, 'notAllowed', CONTEXT],
-        [{ op: 'undo' }, 'noLongerFits', CONTEXT],
-        [{ note: { kind: 'easeBackIn' } }, GENERAL, CONTEXT],
-        [{ op: 'logSession' }, { code: 'log-session-gone' }, CONTEXT],
+        [{ note: { kind: 'easeBackIn' } }, 'notAllowed', CONTEXT, 'iPhone'],
+        [{ op: 'undo' }, 'noLongerFits', CONTEXT, 'iPhone'],
+        [{ note: { kind: 'easeBackIn' } }, GENERAL, CONTEXT, 'iPhone'],
+        [{ note: { kind: 'easeBackIn' } }, GENERAL, CONTEXT, 'browser'],
+        [{ op: 'logSession' }, { code: 'log-session-gone' }, CONTEXT, 'iPhone'],
       ],
     },
     otherVersion: { older: { body: [['iPhone'], ['browser']] } },

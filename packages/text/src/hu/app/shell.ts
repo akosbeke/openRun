@@ -13,6 +13,11 @@ export const SHELL: Text['shell'] = {
     notReset: 'Nem sikerült törölni. Semmi nem változott. Zárd be az openRunt, és nyisd meg újra.',
   },
 
+  errorOnServer: {
+    body: 'Az openRun nem tudja megjeleníteni ezt az oldalt. Töltsd újra, hátha úgy sikerül.',
+    reload: 'Újratöltés',
+  },
+
   start: {
     slow: 'Ez a szokásosnál tovább tart.',
     failed: 'Nem sikerült elindítani az openRunt.',

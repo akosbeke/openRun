@@ -3,6 +3,8 @@ export interface Config {
   dataDir: string;
   port: number;
   trustProxy: boolean;
+  /** Where the built web view is, when not in its usual place. */
+  appDir?: string;
 }
 
 export class ConfigError extends Error {
@@ -17,6 +19,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     dataDir: env['DATA_DIR'] || 'data',
     port: readPort(env['PORT']),
     trustProxy: readFlag('TRUST_PROXY', env['TRUST_PROXY']),
+    ...(env['APP_DIR'] && { appDir: env['APP_DIR'] }),
   };
 }
 

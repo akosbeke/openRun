@@ -69,12 +69,15 @@ export function RestorePreview({
 
 // Export, restore and delete share their busy state, so each waits for the others.
 // serverAddress: the server this phone is connected to, if any
+// exportOnly: in the web view of a server, as the training is also the phone's
 export function ExportRows({
   version,
   serverAddress,
+  exportOnly = false,
 }: {
   version: string;
   serverAddress?: string | undefined;
+  exportOnly?: boolean;
 }): ReactNode {
   const text = useText();
   const { exports, restore: words } = text.data;
@@ -93,19 +96,23 @@ export function ExportRows({
         {EXPORTS.map((kind) => (
           <ExportRow key={kind} kind={kind} exporter={exporter} disabled={disabled} />
         ))}
-        <RestoreRow
-          pick={(file) => void restore.pick(file)}
-          disabled={disabled}
-          open={restore.summary !== undefined}
-          busy={phase === 'reading' || phase === 'restoring' ? words[phase] : undefined}
-          connected={serverAddress !== undefined}
-        />
-        <DeleteRow
-          wipe={wipe}
-          exporter={exporter}
-          disabled={exporting || restoring}
-          host={serverAddress && new URL(serverAddress).host}
-        />
+        {!exportOnly && (
+          <>
+            <RestoreRow
+              pick={(file) => void restore.pick(file)}
+              disabled={disabled}
+              open={restore.summary !== undefined}
+              busy={phase === 'reading' || phase === 'restoring' ? words[phase] : undefined}
+              connected={serverAddress !== undefined}
+            />
+            <DeleteRow
+              wipe={wipe}
+              exporter={exporter}
+              disabled={exporting || restoring}
+              host={serverAddress && new URL(serverAddress).host}
+            />
+          </>
+        )}
       </Group>
       <StatusNotes
         notes={[

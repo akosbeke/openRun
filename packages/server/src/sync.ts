@@ -21,7 +21,8 @@ import {
 } from '@openrun/training';
 import type { Account } from './accounts.js';
 import type { AppDeps } from './app.js';
-import { deviceIsLive, requireDevice, type Device } from './devices.js';
+import type { Database } from './db.js';
+import { deviceIsLive, requireDevice } from './devices.js';
 import {
   clearTraining,
   createDocument,
@@ -44,6 +45,7 @@ import {
   type Router,
 } from './http.js';
 import { cleanLocale } from './language.js';
+import { readSession, sessionIsLive } from './sessions.js';
 import { accountToday, parseWaiting, validTimeZone } from './today.js';
 
 export const SERVER_VERSION = '0.3.0';
@@ -67,21 +69,57 @@ function compareVersions(a: string, b: string): number | undefined {
   return 0;
 }
 
+const isEmpty = (document: TrainingDocument): boolean =>
+  canonical(document) === canonical(emptyDocument);
+
+/** Who sends a request for an account: a device or an assistant, or a signed-in browser. */
+export type Caller = { deviceId: number } | { sessionSecret: string };
+
 type ApiHandler = (
   req: Request,
   accountId: number,
-  device: Device,
+  caller: Caller,
   account: Account,
 ) => Reply | Promise<Reply>;
 
 const unauthorized = (): Reply =>
   json(401, { status: 'unauthorized' }, { 'WWW-Authenticate': 'Bearer' });
 
-/** A route for a device: its key gives the account, and its app must be new enough. */
+/** The account a request is for: by its key when it has one, else by the browser's session. */
+function authenticate(
+  deps: AppDeps,
+  req: Request,
+): { account: Account; caller: Caller } | undefined {
+  // A proxy's own password comes in this header too, as Basic
+  if (/^bearer\b/i.test(req.headers.authorization ?? '')) {
+    const found = requireDevice(deps, req);
+    return found && { account: found.account, caller: { deviceId: found.device.id } };
+  }
+  const session = readSession(deps, req);
+  return session && { account: session.account, caller: { sessionSecret: session.secret } };
+}
+
+/** Whether the caller may still write: its key or session may have ended while the body arrived. */
+const callerIsLive = (db: Database, caller: Caller, now: Date): boolean =>
+  'deviceId' in caller
+    ? deviceIsLive(db, caller.deviceId)
+    : sessionIsLive(db, caller.sessionSecret, now);
+
+const READS = ['GET', 'HEAD'];
+
+/** A route for a device or a signed-in browser, whose app must be new enough. */
 function api(deps: AppDeps, handler: ApiHandler): Handler {
   return (req) => {
-    const found = requireDevice(deps, req);
+    const found = authenticate(deps, req);
     if (!found) return unauthorized();
+    // A browser sends the cookie by itself, so a change must come from this server's own page
+    if (
+      'sessionSecret' in found.caller &&
+      !READS.includes(req.method) &&
+      req.headers.origin !== deps.config.publicUrl.origin
+    ) {
+      return json(403, { status: 'forbidden' });
+    }
     const client = req.headers['openrun-client-version'];
     const order =
       typeof client === 'string' ? compareVersions(client, MIN_CLIENT_VERSION) : undefined;
@@ -90,7 +128,7 @@ function api(deps: AppDeps, handler: ApiHandler): Handler {
     }
     const problem = recordPhoneContext(deps, req, found.account.id);
     if (problem) return invalid(req, problem);
-    return handler(req, found.account.id, found.device, found.account);
+    return handler(req, found.account.id, found.caller, found.account);
   };
 }
 
@@ -192,7 +230,7 @@ export type SendResult =
 export function applyForAccount(
   deps: AppDeps,
   accountId: number,
-  deviceId: number,
+  caller: Caller,
   send: Send,
 ): SendResult {
   const { db } = deps;
@@ -200,8 +238,7 @@ export function applyForAccount(
   // Over the operation alone: a retry after catching up comes on a newer base with another expect
   const hash = createHash('sha256').update(canonical(op)).digest('hex');
   return db.transaction((): SendResult => {
-    // The key may have stopped working while the body arrived
-    if (!deviceIsLive(db, deviceId)) return { status: 'unauthorized' };
+    if (!callerIsLive(db, caller, deps.clock())) return { status: 'unauthorized' };
     const logged = db
       .prepare('SELECT request_hash, answer FROM operations WHERE account_id = ? AND op_id = ?')
       .get(accountId, send.id) as { request_hash: string; answer: string } | undefined;
@@ -253,7 +290,16 @@ export function applyForAccount(
     db.prepare(
       `INSERT INTO operations (account_id, version, op_id, operation, received_at, device_id, request_hash, answer)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(accountId, next, send.id, JSON.stringify(op), now.toISOString(), deviceId, hash, answer);
+    ).run(
+      accountId,
+      next,
+      send.id,
+      JSON.stringify(op),
+      now.toISOString(),
+      'deviceId' in caller ? caller.deviceId : null,
+      hash,
+      answer,
+    );
     if (op.op === 'recordRuns') recordTracks(db, accountId, after, op.args.records);
     if (result.outcome.kind === 'import') {
       recordTracks(db, accountId, after, result.outcome.records);
@@ -305,7 +351,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
 
   router.get(
     '/api/status',
-    api(deps, (_req, accountId, _device, account) => {
+    api(deps, (_req, accountId, _caller, account) => {
       const updatedAt = readUpdatedAt(db, accountId);
       return json(200, {
         server: SERVER_VERSION,
@@ -328,7 +374,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
 
   router.post(
     '/api/document',
-    api(deps, async (req, accountId, device) => {
+    api(deps, async (req, accountId, caller) => {
       const body = await req.json(MAX_UPLOAD_BYTES);
       if (!isRecord(body)) return invalid(req, 'The body is not an object');
       let checked: {
@@ -344,8 +390,14 @@ export function registerSync(router: Router, deps: AppDeps): void {
         return invalid(req, e.message, e);
       }
       return db.transaction(() => {
-        if (!deviceIsLive(db, device.id)) return unauthorized();
-        if (readPosition(db, accountId)) return json(409, { status: 'notEmpty' });
+        if (!callerIsLive(db, caller, deps.clock())) return unauthorized();
+        // The web view gives a new account an empty document, which must not stand in a phone's way
+        const stored = loadDocument(db, accountId);
+        const replaces = stored?.version === 0 && isEmpty(stored.document);
+        if (stored && (!replaces || isEmpty(checked.document))) {
+          return json(409, { status: 'notEmpty' });
+        }
+        clearTraining(db, accountId);
         const generation = createDocument(db, accountId, checked.document, deps.clock());
         for (const [runId, track] of checked.tracks) writeTrack(db, accountId, runId, track);
         return json(201, { generation, version: 0 });
@@ -355,13 +407,13 @@ export function registerSync(router: Router, deps: AppDeps): void {
 
   router.delete(
     '/api/document',
-    api(deps, async (req, accountId, device) => {
+    api(deps, async (req, accountId, caller) => {
       const body = await req.json();
       if (!isRecord(body) || body.confirm !== 'delete') {
         return invalid(req, 'confirm is not "delete"');
       }
       return db.transaction((): Reply => {
-        if (!deviceIsLive(db, device.id)) return unauthorized();
+        if (!callerIsLive(db, caller, deps.clock())) return unauthorized();
         clearTraining(db, accountId);
         return { status: 204, contentType: 'text/plain; charset=utf-8', body: '' };
       });
@@ -421,7 +473,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
 
   router.post(
     '/api/operations',
-    api(deps, async (req, accountId, device) => {
+    api(deps, async (req, accountId, caller) => {
       const body = await req.json(MAX_UPLOAD_BYTES);
       const fields = sendFields(body);
       if (typeof fields === 'string') return invalid(req, fields);
@@ -438,7 +490,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
       if (needsExpect(operation) && fields.expect === undefined) {
         return invalid(req, `expect is required for ${operation.op}`);
       }
-      return sendReply(req, applyForAccount(deps, accountId, device.id, { ...fields, operation }));
+      return sendReply(req, applyForAccount(deps, accountId, caller, { ...fields, operation }));
     }),
   );
 }

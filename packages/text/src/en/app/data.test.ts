@@ -60,12 +60,17 @@ it.each([
   [general, 'Something went wrong, so it was undone on this phone.'],
   [moveRace, "A race can't be moved."],
 ] as const)('says why the server refused a change: %j', (reason, why) => {
-  expect(data.notice.refused({ op: 'logSession' }, reason, context)).toBe(
+  expect(data.notice.refused({ op: 'logSession' }, reason, context, 'iPhone')).toBe(
     `“Logged session” couldn't be made on your server's plan. ${why}`,
   );
-  expect(data.notice.refused({ note: { kind: 'goalTime' } }, reason, context)).toBe(
+  expect(data.notice.refused({ note: { kind: 'goalTime' } }, reason, context, 'iPhone')).toBe(
     `“Goal time cleared” couldn't be made on your server's plan. ${why}`,
   );
+});
+
+it('speaks of no phone when a change made in a browser is undone', () => {
+  const said = data.notice.refused({ op: 'logSession' }, general, context, 'browser');
+  expect(said).toContain('Something went wrong, so it was undone.');
 });
 
 it.each([

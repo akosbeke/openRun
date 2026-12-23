@@ -17,6 +17,8 @@ export function zonesText({ hrZone, hrZones }: PlanText['details']): Text['setti
     birthDate: 'Születési dátum',
     or: 'vagy',
     use: 'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat ezen az eszközön marad, vagy a saját szervereden, ha csatlakozol egyhez.',
+    useOnServer:
+      'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat a saját szervereden van.',
 
     maxHr: {
       label: 'Maximális pulzus',

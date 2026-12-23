@@ -88,7 +88,7 @@ export const SECTIONS = {
   restore: ['data.restore'],
   remove: ['data.remove'],
   server: ['data.server', 'data.changeName'],
-  error: ['shell.error'],
+  error: ['shell.error', 'shell.errorOnServer'],
   formats: ['format'],
   // Last, so that no other row gets a new number
   outside: ['shell.start', 'health.purpose', 'health.notification.missedRuns'],

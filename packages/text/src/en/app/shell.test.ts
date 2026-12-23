@@ -18,3 +18,10 @@ it('words a slow start and a failed one', () => {
     tryAgain: 'Try again',
   });
 });
+
+it('words a broken page of the web view, which has nothing to reset', () => {
+  expect(shell.errorOnServer).toEqual({
+    body: "openRun can't show this page. Reload it to try again.",
+    reload: 'Reload',
+  });
+});

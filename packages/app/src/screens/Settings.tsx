@@ -152,6 +152,7 @@ export type SettingsProps = {
   version: string;
   server: ServerSync;
   demo?: ReactNode; // the browser demo's group
+  served?: ReactNode; // the server's group in the web view it serves
 };
 
 export function Settings({
@@ -176,6 +177,7 @@ export function Settings({
   version,
   server,
   demo,
+  served,
 }: SettingsProps) {
   const { health: healthWords, language: spoken, settings: words, shared } = useText();
   const [healthOpen, setHealthOpen] = useState(false);
@@ -251,6 +253,7 @@ export function Settings({
           />
         </Group>
       )}
+      {served}
       <Group label={words.group.appearance}>
         <Row
           title={words.theme.label}

@@ -42,12 +42,17 @@ it.each([
   [general, 'Hiba történt, ezért ezen a telefonon visszavontuk.'],
   [moveRace, 'A versenyt nem lehet áthelyezni.'],
 ] as const)('says why the server refused a change: %j', (reason, why) => {
-  expect(data.notice.refused({ op: 'logSession' }, reason, context)).toBe(
+  expect(data.notice.refused({ op: 'logSession' }, reason, context, 'iPhone')).toBe(
     `Ezt a módosítást nem sikerült végrehajtani a szervereden lévő terven: „Edzés naplózása”. ${why}`,
   );
-  expect(data.notice.refused({ note: { kind: 'goalTime' } }, reason, context)).toBe(
+  expect(data.notice.refused({ note: { kind: 'goalTime' } }, reason, context, 'iPhone')).toBe(
     `Ezt a módosítást nem sikerült végrehajtani a szervereden lévő terven: „Célidő törölve”. ${why}`,
   );
+});
+
+it('speaks of no phone when a change made in a browser is undone', () => {
+  const said = data.notice.refused({ op: 'logSession' }, general, context, 'browser');
+  expect(said).toContain('Hiba történt, ezért visszavontuk.');
 });
 
 it.each([

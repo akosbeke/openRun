@@ -56,6 +56,29 @@ describe('useSync', () => {
     expect(result.current.status).toBeUndefined();
   });
 
+  it('has a sync in the web view of a server, with the session in place of a key', async () => {
+    native.on = false;
+    vi.stubGlobal('__SERVED__', true);
+    const fetched = vi.fn(async (url: string, init: RequestInit) => {
+      void init;
+      const body = url.endsWith('/health')
+        ? { app: 'openrun', server: '0.3.0' }
+        : { operations: [], more: false };
+      return new Response(JSON.stringify(body));
+    });
+    vi.stubGlobal('fetch', fetched);
+    localStorage.setItem(SYNC_KEY, JSON.stringify(state));
+    const { result } = renderHook(() => useSync(store, language, () => ['s1']));
+    await act(async () => result.current.sync?.syncNow());
+    expect(result.current.status).toMatchObject({ kind: 'upToDate' });
+    const headers = fetched.mock.calls.at(-1)?.[1].headers;
+    expect(headers).toMatchObject({ 'OpenRun-Language': 'en-IE' });
+    expect(headers).not.toHaveProperty('Authorization');
+    expect(headers).not.toHaveProperty('OpenRun-Waiting');
+    expect(serverConnect.getKey).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it('has no sync when the stored state cannot be read, and says so', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     localStorage.setItem(SYNC_KEY, '{');

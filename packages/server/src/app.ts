@@ -15,6 +15,7 @@ import { registerSetup } from './pages/setup.js';
 import { registerSignIn } from './pages/signin.js';
 import { PasswordHasher } from './passwords.js';
 import { SERVER_VERSION, registerSync } from './sync.js';
+import { registerWebApp, type WebApp } from './webApp.js';
 import { registerWellKnown } from './wellKnown.js';
 
 export type Clock = () => Date;
@@ -28,6 +29,8 @@ export interface AppDeps {
   hasher?: PasswordHasher;
   /** Fetches client metadata documents; defaults to the checked internet fetch. */
   fetchDocument?: FetchDocument;
+  /** The app for browsers; without it the server has no start page. */
+  webApp?: WebApp;
 }
 
 export function createApp(deps: AppDeps): Server {
@@ -50,6 +53,7 @@ export function createApp(deps: AppDeps): Server {
   registerWellKnown(router, deps);
   registerSync(router, deps);
   registerMcp(router, deps);
+  if (deps.webApp) registerWebApp(router, deps, deps.webApp);
   const server = createServer(router.listener(deps.log));
   server.requestTimeout = 60_000;
   return server;

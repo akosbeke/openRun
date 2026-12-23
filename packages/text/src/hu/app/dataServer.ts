@@ -26,6 +26,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   notEmpty: 'A szervereden közben megváltoztak az edzésadatok. Próbáld újra.',
 };
 
+const NEWER_SERVER = 'A szervereden újabb openRun fut.';
+
 // The runner's own server: connect, sync, disconnect, and the changes that need a choice
 export function serverText(
   f: Format,
@@ -33,6 +35,8 @@ export function serverText(
   changeName: (change: SyncedChange, context: ChangeContext) => string,
   unreadableHere: string,
 ): Text['data']['server'] {
+  const notArrived = (n: number) => (n === 0 ? '' : ` ${n} módosítás nem jutott el a szerveredre.`);
+
   return {
     note: 'Az openRun megnyitásakor és minden módosítás után szinkronizál. A téma, a nyelv, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
     signedInAs: (account) => `Bejelentkezve: ${account}`,
@@ -84,6 +88,45 @@ export function serverText(
       tryAgain: 'Újrapróbálás',
       connect: 'Csatlakozás',
       choose: 'Választás',
+    },
+
+    web: {
+      note: 'Az edzésadataid a szervereden vannak. Ez a böngésző csak a témát és a nyelvet jegyzi meg.',
+      account: { title: 'Fiókoldal', sub: 'Jelszó, eszközök, asszisztensek és kijelentkezés' },
+      status: {
+        offline: (n) =>
+          n === 0
+            ? 'A szerver nem érhető el.'
+            : `A szerver nem érhető el. ${n} módosítás még nincs elmentve, ezért ne zárd be ezt az oldalt.`,
+        updateApp: (n) => ({
+          title: 'Töltsd újra az oldalt',
+          sub:
+            n === 0
+              ? NEWER_SERVER
+              : `${NEWER_SERVER} ${n} módosítás nincs elmentve, és elvész, ha újratöltöd az oldalt.`,
+        }),
+        tooLarge: {
+          title: 'Túl nagy módosítás',
+          sub: 'Egy módosítás túl nagy a szerverednek, és a későbbiek is várnak miatta. Töltsd újra az oldalt, ha ezek nélkül folytatnád.',
+        },
+        broken: {
+          title: 'Szinkronizálási hiba',
+          sub: 'Nem sikerült az adatcsere a szervereddel. Ha bezárod ezt az oldalt, a még nem mentett módosításaid elvesznek.',
+        },
+        stopped: {
+          title: 'Szinkronizálási hiba',
+          sub: 'Hiba történt szinkronizálás közben. Ha bezárod ezt az oldalt, a még nem mentett módosításaid elvesznek.',
+        },
+        signedOut: (n) => ({
+          title: 'Kijelentkezve',
+          sub: `Már nem vagy bejelentkezve, ezért itt többé semmit nem mentünk el.${notArrived(n)}`,
+        }),
+        replaced: (n) => ({
+          title: 'Lecserélt edzésadatok',
+          sub: `Az edzésadataidat egy másik eszközön lecserélték, vagy valaki más jelentkezett be itt, ezért itt többé semmit nem mentünk el.${notArrived(n)}`,
+        }),
+      },
+      action: { reload: 'Újratöltés', signIn: 'Bejelentkezés' },
     },
 
     connect: {

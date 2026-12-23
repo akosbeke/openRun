@@ -51,6 +51,17 @@ const commit = (el: HTMLElement, value: string) => {
 };
 
 describe('Zones', () => {
+  it('says where the birth date is kept', () => {
+    const { view } = show({}, { health: null });
+    expect(screen.getByText(/It stays on this device, or on your own server/)).toBeTruthy();
+    view.unmount();
+    vi.stubGlobal('__SERVED__', true);
+    show({}, { health: null });
+    expect(screen.getByText(/It is kept on your own server\.$/)).toBeTruthy();
+    expect(screen.queryByText(/this device/)).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it('shows max HR from the age with the five zones', () => {
     show();
     expect(screen.getByRole('heading', { name: 'Heart rate zones' })).toBeTruthy();

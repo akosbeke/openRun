@@ -274,7 +274,8 @@ function RunPage({
   const trialTimeS = timeTrialTime(record);
   return (
     <Page {...page} session={run} hero={hero}>
-      {!readOnly && (
+      {/* Kept on the device that sends the workout to a watch, so not in the web view */}
+      {!readOnly && !__SERVED__ && (
         <Segmented
           label={labels.whereYouRun}
           options={MODES.map((value) => ({ value, label: labels.where[value] }))}
