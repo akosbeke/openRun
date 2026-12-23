@@ -169,10 +169,18 @@ final class RunImportStoreTests: XCTestCase {
 
     func testRecoveryNoticeNamesTheTimeAndDay() {
         // 2026-12-13 13:02 UTC is 14:02 in Berlin.
-        let notice = recoveryNotice(
-            before: Date(timeIntervalSince1970: 1_797_166_920), timeZone: TimeZone(identifier: "Europe/Berlin")!)
-        XCTAssertEqual(notice.title, "Check your run log")
-        XCTAssertEqual(notice.body, "openRun may have missed runs before 14:02 on Sunday 13 December. Check your log.")
+        let before = Date(timeIntervalSince1970: 1_797_166_920)
+        let berlin = TimeZone(identifier: "Europe/Berlin")!
+        let english = recoveryNotice(before: before, timeZone: berlin, words: .english)
+        XCTAssertEqual(english.title, "Check your run log")
+        XCTAssertEqual(
+            english.body, "openRun may have missed runs before 14:02 on Sunday 13 December. Check your log.")
+
+        let hungarian = recoveryNotice(before: before, timeZone: berlin, words: .hungarian)
+        XCTAssertEqual(hungarian.title, "Nézd át a naplódat")
+        XCTAssertEqual(
+            hungarian.body,
+            "Az openRunból hiányozhat néhány futásod a következő időpont előttről: december 13., vasárnap, 14:02. Nézd át a naplódat.")
     }
 
     func testAResetForgetsEverythingAndAsksAgain() throws {

@@ -10,3 +10,11 @@ it('words the page shown in place of a broken one', () => {
     notReset: "Couldn't reset. Nothing was changed. Close openRun and open it again.",
   });
 });
+
+it('words a slow start and a failed one', () => {
+  expect(shell.start).toEqual({
+    slow: 'This is taking longer than usual.',
+    failed: "openRun couldn't start.",
+    tryAgain: 'Try again',
+  });
+});

@@ -10,4 +10,7 @@ interface Window {
     // Only in the iOS app: settles once its launch screen no longer covers the page
     shown?: Promise<unknown>;
   };
+  // Set by the iOS app before the page loads. languages: those of the phone, the most wanted first;
+  // chosen: the language chosen in Settings, as of this launch
+  openrunPhone?: { languages: readonly string[]; chosen?: string };
 }

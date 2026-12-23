@@ -12,4 +12,10 @@ export const SHELL: Text['shell'] = {
     reset: 'Mentett terv törlése',
     notReset: 'Nem sikerült törölni. Semmi nem változott. Zárd be az openRunt, és nyisd meg újra.',
   },
+
+  start: {
+    slow: 'Ez a szokásosnál tovább tart.',
+    failed: 'Nem sikerült elindítani az openRunt.',
+    tryAgain: 'Újrapróbálás',
+  },
 };

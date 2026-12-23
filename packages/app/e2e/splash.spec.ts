@@ -88,6 +88,24 @@ test('a start without the app script says that openRun could not start', async (
   await expect(splash(page)).toHaveAttribute('data-state', 'still');
 });
 
+test.describe('in Hungarian', () => {
+  test.use({ locale: 'hu-HU' });
+
+  test('a failed start is told in the language of the browser', async ({ page }) => {
+    await openWithoutApp(page);
+    await expect(page.getByRole('status')).toContainText('Nem sikerült elindítani az openRunt.');
+    await expect(page.getByRole('button', { name: 'Újrapróbálás', exact: true })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hu');
+  });
+
+  test('a failed start is told in the language chosen in the app', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('openrun.language', 'en'));
+    await openWithoutApp(page);
+    await expect(page.getByRole('status')).toContainText(FAILED);
+    await expect(tryAgain(page)).toBeVisible();
+  });
+});
+
 test('after 10 s a slow start says so and keeps running laps', async ({ page }) => {
   await openSlowly(page);
   await page.clock.runFor(9_999);

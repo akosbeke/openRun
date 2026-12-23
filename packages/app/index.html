@@ -152,12 +152,44 @@
         }
         const message = document.getElementById('splash-message');
 
+        // As in shell.start of packages/text; startPage.test.ts compares them
+        const WORDS = {
+          en: {
+            slow: 'This is taking longer than usual.',
+            failed: "openRun couldn't start.",
+            tryAgain: 'Try again',
+          },
+          hu: {
+            slow: 'Ez a szokásosnál tovább tart.',
+            failed: 'Nem sikerült elindítani az openRunt.',
+            tryAgain: 'Újrapróbálás',
+          },
+        };
+        // Picks as src/lib/language.ts does. The iOS app keeps the choice in a file, so it hands it over
+        const phone = window.openrunPhone;
+        const stored = () => {
+          try {
+            return localStorage.getItem('openrun.language');
+          } catch (e) {
+            return null;
+          }
+        };
+        const offered = (wanted) => Object.keys(WORDS).find((language) => language === wanted);
+        const language =
+          offered(phone ? phone.chosen : stored()) ??
+          (phone?.languages ?? navigator.languages)
+            .map((tag) => offered(tag.toLowerCase().split(/[-_]/)[0]))
+            .find(Boolean) ??
+          'en';
+        const words = WORDS[language];
+        document.documentElement.lang = language;
+
         const say = (text) => {
           const line = document.createElement('p');
           line.textContent = text;
           const again = document.createElement('button');
           again.type = 'button';
-          again.textContent = 'Try again';
+          again.textContent = words.tryAgain;
           again.onclick = () => location.reload();
           message.replaceChildren(line, again);
         };
@@ -166,7 +198,7 @@
           const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
           splash.dataset.state = still ? 'still' : 'laps';
         }, 500);
-        const slowTimer = setTimeout(() => say('This is taking longer than usual.'), 10000);
+        const slowTimer = setTimeout(() => say(words.slow), 10000);
         const stopTimers = () => {
           clearTimeout(lapsTimer);
           clearTimeout(slowTimer);
@@ -177,7 +209,7 @@
           stopTimers();
           if (splash.dataset.state === 'hidden') splash.dataset.state = 'still';
           splash.dataset.failed = '';
-          say("openRun couldn't start.");
+          say(words.failed);
         };
         const ready = () => {
           stopTimers();

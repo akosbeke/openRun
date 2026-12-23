@@ -9,6 +9,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
+  delete window.openrunPhone;
 });
 
 it.each([
@@ -20,6 +21,13 @@ it.each([
 ])('takes the first language of the device that openRun has: %j', (list, language) => {
   deviceList(list);
   expect(languageOf('device')).toBe(language);
+});
+
+// The web view gives only the first language of the phone
+it('takes the languages of the phone from the iOS app', () => {
+  deviceList(['de-DE']);
+  window.openrunPhone = { languages: ['de-DE', 'hu-HU'], chosen: 'en' };
+  expect(languageOf('device')).toBe('hu');
 });
 
 it('a chosen language wins over those of the device', () => {

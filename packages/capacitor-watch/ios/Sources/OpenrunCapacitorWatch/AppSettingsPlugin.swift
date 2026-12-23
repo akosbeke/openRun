@@ -20,6 +20,7 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "AppSettings"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "setTheme", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setLanguage", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setStatusBar", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "tap", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "region", returnType: CAPPluginReturnPromise),
@@ -33,6 +34,15 @@ public class AppSettingsPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async {
             ThemeStore.shared.set(theme)
             call.resolve()
+        }
+    }
+
+    @objc func setLanguage(_ call: CAPPluginCall) {
+        do {
+            try LanguageStore.shared.set(NativeLanguage(call.jsObjectRepresentation))
+            call.resolve()
+        } catch {
+            call.reject("language and missedRuns must be the words of a language", "invalidLanguage", error)
         }
     }
 

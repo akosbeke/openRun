@@ -178,8 +178,9 @@ export function useWatchSync(
     if (native && isWatchOff() && keepReading !== undefined) setReadBack(keepReading);
   }, [native, keepReading]);
 
-  // Sync whenever the plans, the treadmill choice, the skipped sessions or the unit change
-  useEffect(() => check(), [check, plans, indoor, skip, unit]);
+  // Sync whenever the plans, the treadmill choice, the skipped sessions, the unit or the language
+  // of the names change
+  useEffect(() => check(), [check, plans, indoor, skip, unit, text.language]);
 
   useEffect(() => {
     const onVisible = () => {

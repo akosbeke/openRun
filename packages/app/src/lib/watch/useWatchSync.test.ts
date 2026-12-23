@@ -1,15 +1,17 @@
 import { watchSchedule } from '@openrun/engine';
 import type { DistanceUnit, WatchWorkout } from '@openrun/engine';
 import { textFor } from '@openrun/text';
+import type { Language } from '@openrun/text';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { WatchStatus } from '@openrun/capacitor-watch';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { addDays } from '../dates';
+import { readWriteStorage } from '../storage';
 import { TextContext } from '../text';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';
-import { CLEAR_KEY, SYNC_KEY, nativeWorkout } from './sync';
+import { CLEAR_KEY, SYNC_KEY, loadSent, nativeWorkout } from './sync';
 import { OFF_KEY, useWatchSync } from './useWatchSync';
 
 const plugin = vi.hoisted(() => ({
@@ -269,6 +271,91 @@ describe('useWatchSync', () => {
     const inMiles = named(watchSchedule(miles, '2026-12-11', [], 'mi'));
     expect(inMiles).not.toEqual(inKm);
     expect(plugin.replaceAll).toHaveBeenLastCalledWith({ workouts: inMiles });
+  });
+
+  describe('when the language changes', () => {
+    // App with its chosen language and region
+    function open(language: Language, region?: string) {
+      let text = textFor(language, region);
+      const wrapper = ({ children }: { children: ReactNode }) =>
+        createElement(TextContext.Provider, { value: text }, children);
+      const hook = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'), { wrapper });
+      return {
+        ...hook,
+        speak(next: Language, nextRegion?: string) {
+          text = textFor(next, nextRegion);
+          hook.rerender();
+        },
+      };
+    }
+    const settled = () => act(() => new Promise((r) => setTimeout(r, 20)));
+    const week = watchSchedule(plans, '2026-12-11', [], 'km');
+    const inHungarian = { workouts: week.map((w) => nativeWorkout(w, textFor('hu'))) };
+    const languagesSent = () => [
+      ...new Set(Object.values(loadSent(readWriteStorage)).map((entry) => entry.language)),
+    ];
+
+    it('sends the workouts again once, in the new language', async () => {
+      const { result, speak } = open('en');
+      await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+      expect(languagesSent()).toEqual(['en']);
+
+      speak('hu');
+      await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(2));
+      speak('hu');
+      await settled();
+      expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
+      expect(inHungarian).not.toEqual({ workouts: named(week) });
+      expect(plugin.replaceAll).toHaveBeenLastCalledWith(inHungarian);
+      expect(languagesSent()).toEqual(['hu']);
+    });
+
+    it('sends nothing again when only the region changes', async () => {
+      const { result, speak } = open('en', 'IE');
+      await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+      speak('en', 'GB');
+      await settled();
+      expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends them on the next return when the watch could not be reached', async () => {
+      const { result, speak } = open('en');
+      await waitFor(() => expect(result.current.state.kind).toBe('synced'));
+      plugin.replaceAll.mockRejectedValueOnce(new Error('out of reach'));
+      speak('hu');
+      await waitFor(() =>
+        expect(result.current.state).toMatchObject({ result: { error: 'failed' } }),
+      );
+      expect(languagesSent()).toEqual(['en']);
+
+      document.dispatchEvent(new Event('visibilitychange'));
+      await waitFor(() => expect(languagesSent()).toEqual(['hu']));
+      expect(plugin.replaceAll).toHaveBeenLastCalledWith(inHungarian);
+    });
+
+    it('sends them at the next launch when the app was closed before', async () => {
+      const first = open('en');
+      await waitFor(() => expect(first.result.current.state.kind).toBe('synced'));
+      plugin.status.mockReturnValueOnce(new Promise(() => undefined));
+      first.speak('hu');
+      first.unmount();
+      expect(languagesSent()).toEqual(['en']);
+
+      open('hu');
+      await waitFor(() => expect(languagesSent()).toEqual(['hu']));
+      expect(plugin.replaceAll).toHaveBeenLastCalledWith(inHungarian);
+    });
+
+    it('sends nothing while the watch is off, and the new language once it is on', async () => {
+      localStorage.setItem(OFF_KEY, '1');
+      const { result, speak } = open('en');
+      speak('hu');
+      await settled();
+      expect(plugin.replaceAll).not.toHaveBeenCalled();
+      act(() => result.current.turnOn());
+      await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
+      expect(plugin.replaceAll).toHaveBeenLastCalledWith(inHungarian);
+    });
   });
 
   it('never asks for permission on a device that cannot schedule workouts', async () => {

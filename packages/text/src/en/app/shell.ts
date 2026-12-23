@@ -11,4 +11,11 @@ export const SHELL = {
     reset: 'Reset saved plan',
     notReset: "Couldn't reset. Nothing was changed. Close openRun and open it again.",
   },
+
+  // While the app loads, and when it can't. index.html has a copy, as it shows them before the app runs
+  start: {
+    slow: 'This is taking longer than usual.',
+    failed: "openRun couldn't start.",
+    tryAgain: 'Try again',
+  },
 };

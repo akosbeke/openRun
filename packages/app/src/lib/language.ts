@@ -20,8 +20,11 @@ export function saveLanguage(storage: typeof writeStorage, choice: LanguageChoic
     : storage.setItem(LANGUAGE_KEY, choice);
 }
 
+// In the iOS app navigator.languages has only the first language of the phone
+const deviceLanguages = () => window.openrunPhone?.languages ?? navigator.languages;
+
 export const languageOf = (choice: LanguageChoice): Language =>
-  choice === 'device' ? pickLanguage(navigator.languages) : choice;
+  choice === 'device' ? pickLanguage(deviceLanguages()) : choice;
 
 // For a page that has no text from the app
 export const storedText = (): Text => textFor(languageOf(loadLanguage(readStorage)));

@@ -18,6 +18,7 @@ vi.mock('@openrun/capacitor-watch', () => ({
   AppSettings: {
     region,
     setTheme: vi.fn(async () => undefined),
+    setLanguage: vi.fn(async () => undefined),
     setStatusBar: vi.fn(async () => undefined),
   },
   WatchScheduler: { status: async () => ({ supported: false, authorization: 'notDetermined' }) },

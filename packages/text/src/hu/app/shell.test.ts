@@ -14,3 +14,11 @@ it('words the page shown in place of a broken one', () => {
     notReset: 'Nem sikerült törölni. Semmi nem változott. Zárd be az openRunt, és nyisd meg újra.',
   });
 });
+
+it('words a slow start and a failed one', () => {
+  expect(shell.start).toEqual({
+    slow: 'Ez a szokásosnál tovább tart.',
+    failed: 'Nem sikerült elindítani az openRunt.',
+    tryAgain: 'Újrapróbálás',
+  });
+});

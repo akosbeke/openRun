@@ -667,7 +667,8 @@ extension RunImportStore {
             .appendingPathComponent("openrun-native", isDirectory: true),
         onRecover: { before in
             NSLog("RunImport: the import state file was unreadable; moved aside and started over")
-            let notice = recoveryNotice(before: before, timeZone: .current)
+            let notice = recoveryNotice(
+                before: before, timeZone: .current, words: LanguageStore.shared.words)
             let request = RunImportPlugin.notification(
                 id: "import-recovered", title: notice.title, body: notice.body, route: "#/today")
             UNUserNotificationCenter.current().add(request) { error in
@@ -760,16 +761,18 @@ func startedBeforeReset(_ start: Date, resetAt: Date?) -> Bool {
     return start < resetAt
 }
 
-func recoveryNotice(before: Date, timeZone: TimeZone) -> (title: String, body: String) {
+func recoveryNotice(before: Date, timeZone: TimeZone, words: NativeLanguage) -> (title: String, body: String) {
     func format(_ pattern: String) -> String {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
+        formatter.locale = Locale(identifier: words.language)
         formatter.timeZone = timeZone
         formatter.dateFormat = pattern
         return formatter.string(from: before)
     }
-    return ("Check your run log",
-            "openRun may have missed runs before \(format("HH:mm")) on \(format("EEEE d MMMM")). Check your log.")
+    let body = words.missedRuns.body
+        .replacingOccurrences(of: "{time}", with: format("HH:mm"))
+        .replacingOccurrences(of: "{day}", with: format(words.missedRuns.dayFormat))
+    return (words.missedRuns.title, body)
 }
 
 private final class NotificationRelay: NSObject, UNUserNotificationCenterDelegate {

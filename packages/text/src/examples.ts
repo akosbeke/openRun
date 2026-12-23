@@ -1009,6 +1009,7 @@ export const EXAMPLES: Examples<Shown> = {
     notification: {
       effort: [['easy'], ['reps-400'], ['threshold-speed'], ['long-fast-finish']],
       treadmill: [['reps-400']],
+      missedRuns: { body: [['14:02', '2026-12-13']] },
     },
   },
 

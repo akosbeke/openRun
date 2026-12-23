@@ -15,6 +15,8 @@ const FILLS_IN = 'A futások folyamatosan jelennek meg, közben használhatod az
 export function healthText(f: Format, { session }: PlanText): Text['health'] {
   return {
     title: 'Apple Egészség',
+    purpose:
+      'Az openRun azért olvassa be a futásaidat és a többi edzésedet a pulzusoddal együtt, hogy naplózza őket, és ellenőrizze a tempóidat, a születési dátumodat pedig azért, hogy megbecsülje a maximális pulzusodat.',
     access: {
       asked: 'Már kértük',
       allow: 'Engedélyezés',
@@ -67,6 +69,11 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
           title: PACES,
           body: 'A legutóbbi futásaid alapján lassabb tempókat javaslunk. Nézd meg.',
         },
+      },
+      missedRuns: {
+        title: 'Nézd át a naplódat',
+        body: (time, day) =>
+          `Az openRunból hiányozhat néhány futásod a következő időpont előttről: ${day}, ${time}. Nézd át a naplódat.`,
       },
     },
   };

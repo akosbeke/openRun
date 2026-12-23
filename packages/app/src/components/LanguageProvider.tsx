@@ -1,8 +1,9 @@
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { textFor } from '@openrun/text';
 import { languageOf, loadLanguage, saveLanguage } from '../lib/language';
 import type { LanguageChoice } from '../lib/language';
+import { handOverLanguage } from '../lib/nativeLanguage';
 import { readStorage, writeStorage } from '../lib/storage';
 import { LanguageContext, TextContext } from '../lib/text';
 
@@ -31,6 +32,7 @@ export function LanguageProvider({
   useLayoutEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+  useEffect(() => handOverLanguage(choice, text), [choice, text]);
   return (
     <LanguageContext.Provider value={setting}>
       <TextContext.Provider value={text}>{children}</TextContext.Provider>

@@ -61,6 +61,7 @@ export const HUNGARIAN: ReviewWords = {
     server: 'Saját szerver',
     error: 'Hibaoldal',
     formats: 'Számok, mértékegységek, dátumok',
+    outside: 'Indulás, és amit az iOS mutat',
   },
   unsure: [
     // The words the user was asked about

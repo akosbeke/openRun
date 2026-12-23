@@ -90,6 +90,8 @@ export const SECTIONS = {
   server: ['data.server', 'data.changeName'],
   error: ['shell.error'],
   formats: ['format'],
+  // Last, so that no other row gets a new number
+  outside: ['shell.start', 'health.purpose', 'health.notification.missedRuns'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type SectionId = keyof typeof SECTIONS;

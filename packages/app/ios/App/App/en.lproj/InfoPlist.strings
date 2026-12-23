@@ -1,0 +1,2 @@
+/* health.purpose of packages/text */
+NSHealthShareUsageDescription = "openRun reads your runs and other workouts, with heart rate, to log them and check your paces, and your date of birth to estimate your maximum heart rate.";
