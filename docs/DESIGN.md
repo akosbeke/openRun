@@ -825,6 +825,26 @@ has its own "not found" page. It adds only this, built from the parts above.
   that this can't be undone. While the data is cleared the sheet is locked; if that fails, it stays
   open and says that nothing was deleted.
 
+### Website
+
+One page at plansays.run (`packages/site`; mockups W1, W2 and W3), for runners who don't open GitHub. It
+is a training week: each day is a section with one idea, and the pictures and figures are the demo's.
+
+- **The top** has "Plan says run." and the week of the demo as seven bars, as in the week strip. Each
+  leads to its day.
+- **A day** opens with a divider: seven segments in the columns of the week at the top, all in `line`. The
+  day's own segment has its `fill`, or `ink-2` on a rest day. Under it stand the day on the left and its
+  session on the right.
+- **A run** is a panel in its effort colour, strength a panel in `ink`, and a rest day text on the
+  background with a smaller title.
+- **Everything shares one left and one right edge,** and the gap between days is always the same.
+- **`line`** in light is `#DCDCD8` here, as the app's is too faint for the divider.
+- **Titles** reach 56 in a panel, so the longest fits on two lines in Inter too.
+- **Narrow,** under 760 px or with large text, it is one column, and the days at the top are letters.
+- **Nothing moves,** and the page has no script. It follows the device's light or dark.
+- **Text:** "free and open-source", not just "free". "When your next race is", never "your race", which
+  has a second meaning.
+
 ### Plans and error pages
 
 - **Plans** is a page for developers: example plans as rows, and a box for a request as JSON.

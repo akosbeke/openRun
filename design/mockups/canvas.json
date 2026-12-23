@@ -281,6 +281,30 @@
       "h": 874,
       "title": "Your data",
       "radius": 44
+    },
+    "W1-Website-Desktop.dc.html": {
+      "x": 0,
+      "y": 12470,
+      "w": 1280,
+      "h": 5527,
+      "title": "Website",
+      "expand": "fill"
+    },
+    "W2-Website-Phone.dc.html": {
+      "x": 1360,
+      "y": 12470,
+      "w": 390,
+      "h": 6139,
+      "title": "Website: phone",
+      "expand": "fill"
+    },
+    "W3-Website-Dark.dc.html": {
+      "x": 1830,
+      "y": 12470,
+      "w": 1280,
+      "h": 5527,
+      "title": "Website: dark",
+      "expand": "fill"
     }
   },
   "order": [
@@ -317,7 +341,10 @@
     "T2-Settings-Top-Light.dc.html",
     "T3-Settings-Server.dc.html",
     "T4-Settings-Server-Not-Connected.dc.html",
-    "T5-Settings-Data.dc.html"
+    "T5-Settings-Data.dc.html",
+    "W1-Website-Desktop.dc.html",
+    "W2-Website-Phone.dc.html",
+    "W3-Website-Dark.dc.html"
   ],
   "notes": {
     "tB": {
@@ -368,6 +395,13 @@
       "text": "Settings subpages (#73)",
       "kind": "title1",
       "maxW": 2330
+    },
+    "tSite": {
+      "x": 0,
+      "y": 12230,
+      "text": "Website",
+      "kind": "title1",
+      "maxW": 3110
     }
   },
   "designSystems": []

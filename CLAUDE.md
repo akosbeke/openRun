@@ -30,6 +30,7 @@ packages/text/     All text the app shows, one entry per sentence: pure TypeScri
 packages/text/cli/          Plan preview CLI
 packages/app/      Web app: React + Vite (`@plansays/app`), phone layout
 packages/app/ios/  iOS shell from Capacitor (Swift Package Manager); generated, not linted
+packages/site/     Website plansays.run: one page of plain HTML and CSS (`@plansays/site`)
 packages/capacitor-watch/  Swift plugin that schedules workouts on the Apple Watch (WorkoutKit)
 docs/              Product, design, research and benchmark documents (committed)
 docs/superpowers/  Specs and plans (working documents, gitignored)
@@ -50,7 +51,7 @@ Run from the repo root (npm workspaces; the scripts run in every workspace):
 
 ```
 npm test              # vitest run
-npm run e2e           # Playwright end-to-end tests of the web app (needs the browser below)
+npm run e2e           # Playwright end-to-end tests of the web app and the website (needs the browser below)
 npx playwright install chromium  # one-time browser download for npm run e2e
 npm run dev           # web app dev server (Vite)
 npm run typecheck     # tsc --noEmit
@@ -62,6 +63,8 @@ npm run e2e:demo -w @plansays/app    # browser tests of the demo only; npm run e
 npm run preview -- <request.json>  # print a plan as a table (add --why for reasons)
 npm run icons -w @plansays/app  # make the logo, app icons, browser icons and launch logo from scripts/makeIcons.ts (Node 24)
 npm run readme:image -w @plansays/app  # make the picture at the top of the README from the demo (Node 24)
+npm run dev -w @plansays/site  # website dev server (Vite)
+npm run site:images -w @plansays/app  # make the website's pictures from the demo, after readme:image (Node 24)
 npm run ios:sync      # build the web app and copy it into the iOS project (Node 24)
 npm run ios:simtest [-- <TestClass>]  # simulator UI tests with seeded Health data (booted iPhone simulator, Node 24; a full run also needs Docker running)
                                         # a full run takes about 10 minutes on 2 simulators; the script creates the second and shuts it down (SIMTEST_SIMULATORS=1 for one)
