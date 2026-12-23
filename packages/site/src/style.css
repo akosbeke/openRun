@@ -1,0 +1,685 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/inter/800.css';
+@import '../../app/src/styles/tokens.css';
+
+/* The app's own line is too faint for the dividers on this background */
+@media (prefers-color-scheme: light) {
+  :root {
+    --line: #dcdcd8;
+  }
+}
+
+/* Sizes are in rem, so all text follows the size set in the browser. The page is one column under
+   47.5em, 760 px at the normal size */
+:root {
+  --column-gap: clamp(6px, 1.2vw, 16px);
+  --day-gap: clamp(72px, 8vw, 112px);
+  --panel-pad: clamp(24px, 3.6vw, 48px);
+}
+
+/* 'Inter' of the token's list comes after Apple's font; also undoes the app's size for iOS */
+html {
+  font: 100%/1.5 var(--font-text);
+  scroll-padding-top: 24px;
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+body {
+  max-width: 1432px;
+  margin: 0 auto;
+  padding: 0 clamp(16px, 4.4vw, 56px);
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+}
+
+a:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}
+
+h2 {
+  font-size: clamp(min(2.25rem, 12vw), 4.3vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+p {
+  max-width: 34em;
+  text-wrap: pretty;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px clamp(32px, 5vw, 72px);
+}
+
+/* Header and intro */
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.logo {
+  width: 44px;
+  fill: var(--ink);
+}
+
+.logo .track {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 12.5;
+}
+
+.logo .straight {
+  fill: var(--fill-4);
+}
+
+.button {
+  padding: 10px 20px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--bg);
+  background: var(--ink);
+  border-radius: 26px;
+}
+
+.intro {
+  display: grid;
+  gap: 24px;
+  padding: clamp(40px, 5vw, 72px) 0 clamp(36px, 4vw, 56px);
+}
+
+h1 {
+  font-size: clamp(min(4.75rem, 19.5vw), 13.4vw, 11.125rem);
+  font-weight: 800;
+  line-height: 0.88;
+  letter-spacing: -0.06em;
+}
+
+.intro p {
+  font-size: clamp(1.1875rem, 1.9vw, 1.5rem);
+  line-height: 1.45;
+}
+
+/* The week: a bar's height is its minutes, and the long run's 95 fill the space */
+
+.week {
+  padding-bottom: var(--day-gap);
+}
+
+.week ul,
+.divider {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--column-gap);
+}
+
+.week a {
+  display: block;
+  text-decoration: none;
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 5px;
+  height: clamp(170px, 22vw, 290px);
+  margin-bottom: 14px;
+}
+
+.bar {
+  height: 8px;
+  background: var(--line);
+  border-radius: 4px;
+}
+
+:is([href='#tue'], [href='#thu'], [href='#sat'], [href='#sun']) .bar:not(.strength) {
+  background: var(--fill-2);
+  border-radius: clamp(10px, 1.6vw, 20px);
+}
+
+:is([href='#tue'], [href='#sat']) .bar {
+  height: 53.7%;
+}
+
+[href='#thu'] .bar:not(.strength) {
+  height: 51.6%;
+  background: var(--fill-4);
+}
+
+[href='#sun'] .bar {
+  height: 100%;
+}
+
+.bar.strength {
+  flex: none;
+  height: clamp(12px, 1.8vw, 22px);
+  background: var(--ink);
+  border-radius: clamp(6px, 0.8vw, 10px);
+}
+
+.letter {
+  display: none;
+}
+
+.name,
+.letter {
+  font-size: clamp(0.875rem, 1.4vw, 1.0625rem);
+  font-weight: 600;
+}
+
+.session {
+  display: block;
+  font-size: 0.9375rem;
+  line-height: 1.33;
+  color: var(--ink-2);
+}
+
+/* A day: the divider marks where it is in the week */
+
+.day {
+  padding-bottom: var(--day-gap);
+}
+
+.divider span {
+  height: 6px;
+  background: var(--line);
+  border-radius: 3px;
+}
+
+#mon .divider :nth-child(1),
+#wed .divider :nth-child(3),
+#fri .divider :nth-child(5) {
+  background: var(--ink-2);
+}
+
+#tue .divider :nth-child(2),
+#sat .divider :nth-child(6),
+#sun .divider :nth-child(7) {
+  background: var(--fill-2);
+}
+
+#thu .divider :nth-child(4) {
+  background: var(--fill-4);
+}
+
+.day-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 16px 0 clamp(24px, 2.6vw, 32px);
+}
+
+.day-name {
+  font-size: clamp(1.25rem, 1.9vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.day-session {
+  font-size: 1.0625rem;
+  color: var(--ink-2);
+}
+
+.day :is(.two, .words) p {
+  font-size: clamp(1.125rem, 1.6vw, 1.3125rem);
+  line-height: 1.45;
+}
+
+/* A rest day is quieter than a run */
+.day > .two:not(.panel) h2 {
+  font-size: clamp(min(1.875rem, 10vw), 3.4vw, 2.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+.day > .two:not(.panel) p {
+  color: var(--ink-2);
+}
+
+.panel {
+  padding: var(--panel-pad);
+  color: var(--on-fill);
+  border-radius: 28px;
+}
+
+.panel a {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.easy {
+  background: var(--fill-2);
+}
+
+.words {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+
+/* Tuesday: a bar's height is its week's km, and the 42.3 of week 9 take 78% */
+
+figure {
+  margin-top: clamp(32px, 4vw, 52px);
+}
+
+figcaption {
+  margin-top: 18px;
+}
+
+.plan {
+  display: flex;
+  gap: clamp(4px, 1vw, 14px);
+  height: clamp(200px, 27vw, 340px);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.plan-week {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+.plan-km {
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-bar {
+  flex: none;
+  background: var(--on-fill);
+  border-radius: clamp(7px, 1.2vw, 16px);
+  opacity: 0.62;
+}
+
+.plan-week:nth-child(1) .plan-bar {
+  height: 53.7%;
+}
+
+.plan-week:nth-child(2) .plan-bar {
+  height: 58.1%;
+}
+
+.plan-week:nth-child(3) .plan-bar {
+  height: 63.4%;
+}
+
+.plan-week:nth-child(4) .plan-bar {
+  height: 46.3%;
+}
+
+.plan-week:nth-child(5) .plan-bar {
+  height: 69.1%;
+}
+
+.plan-week:nth-child(6) .plan-bar {
+  height: 73.2%;
+}
+
+.plan-week:nth-child(7) .plan-bar {
+  height: 74.1%;
+}
+
+.plan-week:nth-child(8) .plan-bar {
+  height: 52.6%;
+}
+
+.plan-week:nth-child(9) .plan-bar {
+  height: 78%;
+}
+
+.plan-week:nth-child(10) .plan-bar {
+  height: 41.7%;
+  opacity: 1;
+}
+
+/* Thursday */
+
+.tempo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0;
+  overflow: hidden;
+  background: var(--fill-4);
+}
+
+.tempo .words {
+  align-content: center;
+  padding: var(--panel-pad);
+}
+
+.devices {
+  position: relative;
+  height: clamp(440px, 46vw, 600px);
+}
+
+.devices img {
+  position: absolute;
+  height: auto;
+  background: #000;
+}
+
+.phone {
+  top: clamp(20px, 4.4vw, 56px);
+  left: 4%;
+  width: min(62%, 338px);
+  padding: 9px;
+  border-radius: 48px;
+}
+
+.watch {
+  top: 42%;
+  right: 5%;
+  width: min(40%, 228px);
+  padding: 11px;
+  border-radius: 52px;
+  box-shadow: 0 0 0 3px #3a3a40;
+}
+
+.day > .strength-panel {
+  align-items: center;
+  margin-top: 8px;
+  padding-block: clamp(24px, 3vw, 36px);
+  color: var(--bg);
+  background: var(--ink);
+}
+
+.strength-panel h3 {
+  font-size: clamp(min(1.625rem, 9vw), 2.8vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.day > .strength-panel p {
+  font-size: 1.125rem;
+}
+
+/* Friday */
+
+.change {
+  margin-top: clamp(28px, 3.4vw, 44px);
+  padding: 26px clamp(20px, 2.6vw, 32px) 8px;
+  font-size: 1.0625rem;
+  line-height: 1.41;
+  background: var(--panel);
+  border-radius: 28px;
+}
+
+.change h3 {
+  margin-bottom: 20px;
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.change-row {
+  display: grid;
+  grid-template-columns: 4rem repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+
+.change-row :first-child,
+.from,
+.change-note {
+  color: var(--ink-2);
+}
+
+.from,
+.to {
+  position: relative;
+  padding-left: 24px;
+}
+
+.from::before,
+.to::before {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: 10px;
+  content: '';
+  background: var(--fill-4);
+  border-radius: 5px;
+}
+
+.to::before {
+  background: var(--fill-2);
+}
+
+.to strong {
+  font-weight: 600;
+}
+
+.change-note {
+  max-width: none;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+/* Sunday */
+
+.day .two .caption {
+  margin-bottom: 16px;
+  font-size: 1rem;
+}
+
+.paces div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 14px 0;
+  border-top: 2px solid rgb(21 7 3 / 0.22);
+}
+
+.paces dt {
+  font-size: clamp(1.25rem, 2vw, 1.625rem);
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.paces dd {
+  margin-left: auto;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.bound {
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.pace {
+  font-size: clamp(2.125rem, 4.4vw, 3.5rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+/* Start here, and the footer */
+
+.ways {
+  padding-bottom: clamp(56px, 6vw, 88px);
+}
+
+.ways h2 {
+  margin-bottom: 28px;
+}
+
+.ways li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 9.5rem;
+  gap: 8px 40px;
+  padding: 26px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ways h3 {
+  font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.ways p {
+  max-width: 32em;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.ways a {
+  justify-self: start;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 40px;
+  padding: 28px 0 48px;
+  font-size: 0.9375rem;
+  color: var(--ink-2);
+  border-top: 1px solid var(--line);
+}
+
+.links {
+  display: flex;
+  gap: 24px;
+}
+
+/* The page for a missing address */
+
+.not-found {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  min-height: 100vh;
+  text-align: center;
+}
+
+.not-found h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+@media (max-width: 47.5em) {
+  .two,
+  .tempo,
+  .ways li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Read out, as the letter alone doesn't say which day it is */
+  .name,
+  .session {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .letter {
+    display: block;
+    text-align: center;
+  }
+
+  .plan-km {
+    display: none;
+  }
+
+  .devices {
+    height: 490px;
+  }
+
+  .watch {
+    top: auto;
+    bottom: 20px;
+  }
+
+  .change-row {
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+  }
+
+  .to {
+    grid-column: 2;
+  }
+}
