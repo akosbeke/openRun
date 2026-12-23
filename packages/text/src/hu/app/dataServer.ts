@@ -64,7 +64,7 @@ export function serverText(
       },
       broken: {
         title: 'Szinkronizálási hiba',
-        sub: 'Hiba történt a szervereddel való adatcsere közben. A módosításaid ezen a telefonon maradnak.',
+        sub: 'Nem sikerült az adatcsere a szervereddel. A módosításaid ezen a telefonon maradnak.',
       },
       stopped: {
         title: 'Szinkronizálási hiba',

@@ -273,6 +273,49 @@ describe('connecting from an app in Hungarian, in an English browser', () => {
     expect(revoked.headers.get('location')).toBe('/account?done=revoked&ui_locales=hu-HU');
   });
 
+  it('keeps the language in every form and redirect of the account page', async () => {
+    const runner = await signUpRunner(server, admin, RUNNER);
+    await connectDevice(server, { ...RUNNER, deviceName: 'iPhone' });
+    const seeded = { clientId: 'c', name: 'Claude', grants: DEFAULT_GRANTS, resource: 'r' };
+    server.db.transaction(() => createAssistant(server.db, { accountId: 2, ...seeded }, START));
+    const actions = (page: string) =>
+      [...page.matchAll(/<form method="post" action="([^"]*)"/g)].map((m) => String(m[1]));
+    const account = await shown(await runner.get('/account?ui_locales=hu-HU', ENGLISH));
+    const [device, assistant, password, remove, signOut, ...more] = actions(account.page) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+    ];
+    expect(more).toEqual([]);
+    expect(device).toMatch(/^\/account\/devices\/\d+\/revoke\?ui_locales=hu-HU$/);
+    expect(assistant).toMatch(/^\/account\/assistants\/\d+\/revoke\?ui_locales=hu-HU$/);
+    expect(password).toBe('/account/password?ui_locales=hu-HU');
+    expect(remove).toBe('/account/delete?ui_locales=hu-HU');
+    expect(signOut).toBe('/signout?ui_locales=hu-HU');
+
+    const change = { current: RUNNER.password, password: 'another password' };
+    const wrong = await shown(await runner.post(password, { ...change, current: 'x' }, english));
+    expect(wrong).toMatchObject({ status: 400, lang: 'hu' });
+    expect(actions(wrong.page)).toEqual(actions(account.page));
+    const refused = await shown(await runner.post(remove, { password: 'x' }, english));
+    expect(refused).toMatchObject({ status: 400, lang: 'hu' });
+
+    const leadsTo = async (path: string, fields = {}) =>
+      (await runner.post(path, fields, english)).headers.get('location');
+    expect(await leadsTo(assistant)).toBe('/account?done=assistant&ui_locales=hu-HU');
+    expect(await leadsTo(device)).toBe('/account?done=revoked&ui_locales=hu-HU');
+    expect(await leadsTo(password, change)).toBe('/account?done=password&ui_locales=hu-HU');
+    expect(await leadsTo(signOut)).toBe('/signin?ui_locales=hu-HU');
+
+    const again = new Browser(server);
+    await again.post('/signin', { ...RUNNER, password: change.password }, english);
+    await again.get('/account?ui_locales=hu-HU', ENGLISH);
+    const gone = await shown(await again.post(remove, { password: change.password }, english));
+    expect(gone).toMatchObject({ status: 200, lang: 'hu' });
+  });
+
   it('never shows or logs what the address asked for, when it is no language', async () => {
     const bad = '<script>alert(1)</script>';
     const path = `/signin?${new URLSearchParams({ ui_locales: bad }).toString()}`;

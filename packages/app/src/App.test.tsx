@@ -4341,6 +4341,20 @@ describe('App sync', () => {
     expect(localStorage.getItem(SYNC_KEY)).toBeNull();
   });
 
+  it('with no server, a new language is sent nowhere', async () => {
+    appSettings.setLanguage.mockResolvedValue(undefined);
+    window.location.hash = '#/settings?date=2026-12-11';
+    render(
+      <LanguageProvider region="IE">
+        <App />
+      </LanguageProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Language/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Magyar' }));
+    await act(() => Promise.resolve());
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('connected, a change is sent after it applies', async () => {
     connect();
     const doc = confirmedDoc();
@@ -4390,10 +4404,15 @@ describe('App sync', () => {
       </LanguageProvider>,
     );
     await waitFor(() => expect(languages()).toEqual(['en-IE']));
-    fireEvent.click(screen.getByRole('button', { name: /^Language/ }));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Magyar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'mérföld' }));
-    await waitFor(() => expect(languages()).toContain('hu-IE'));
+    const choose = (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: /^Language/ }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
+    };
+    // The same language as the phone's: nothing to tell
+    choose('English');
+    await act(() => Promise.resolve());
+    choose('Magyar');
+    await waitFor(() => expect(languages()).toEqual(['en-IE', 'hu-IE']));
     // The flow a connect starts with, on the server's own page
     window.location.hash = '#/settings/server?date=2026-12-11';
     await waitFor(() => expect(appConnectFlow).toHaveBeenCalled());

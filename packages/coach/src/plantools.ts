@@ -457,7 +457,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
     name: 'plan_week',
     title: 'Plan week',
     description:
-      "Shows one week of the plan: phase, cutback flag, planned distance and time, each session with its id and whether it is done or skipped, and the week's adjustments (heat, altitude, away, eased). Give a week number or a date; with neither it shows this week.",
+      "Shows one week of the plan: phase, cutback flag, planned distance and time, each session with its id and whether it is done or skipped, and the week's adjustments (heat, altitude, away, eased). A trip not said to have easy runs means no running. Give a week number or a date; with neither it shows this week.",
     category: 'plan',
     access: 'see',
     annotations: READ_ONLY,

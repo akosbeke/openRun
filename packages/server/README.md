@@ -4,7 +4,8 @@ An optional, self-hosted server for openRun: accounts by invite, and sync of eac
 between their devices. The app works without it.
 
 Not ready for real use before v1. The database upgrades itself when the server starts after an update.
-Back up `./data` first (see Back up): an upgrade can't be undone.
+Back up `./data` first (see Back up): an upgrade can't be undone. An older version refuses to start on
+the upgraded database, so going back means restoring the backup.
 
 The server and the app must both be 0.2.0 or later: update both. An older app can't sync with this
 server, and the app asks for an update of an older server.

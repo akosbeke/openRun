@@ -370,7 +370,9 @@ function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResu
   const preview = ctx.previews.take(id, ctx.data.doc.chain, ctx.now);
   const denied = deniedCategory(preview.categories, ctx.grants);
   if (denied) return notAllowed(denied);
-  const { note, operation } = preview;
+  const { operation } = preview;
+  // Access to runs can have been taken away since the preview
+  const note = preview.note && sharedNote(preview.note, ctx.grants);
   // Worded again, as the day or the runner's language can have changed since the preview
   let { label } = preview;
   if (operation.op === 'undo') label = labelOfUndo(ctx, operation.args.entryId);

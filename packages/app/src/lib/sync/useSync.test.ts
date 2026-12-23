@@ -79,6 +79,26 @@ describe('useSync', () => {
     expect(() => result.current.connect(state)).toThrow('A server is already connected');
   });
 
+  it('connect starts a sync that sends the runner’s language', async () => {
+    serverConnect.getKey.mockResolvedValue({ key: 'key' });
+    const sent: (string | null)[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        if (input.endsWith('/health')) {
+          return new Response(JSON.stringify({ app: 'openrun', server: '0.3.0' }));
+        }
+        sent.push(new Headers(init?.headers).get('OpenRun-Language'));
+        return new Response(JSON.stringify({ operations: [], more: false }));
+      }),
+    );
+    const { result } = renderHook(() => useSync(store, language));
+    act(() => result.current.connect(state));
+    await act(() => result.current.sync?.syncNow() ?? Promise.resolve());
+    expect(sent).toEqual(['en-IE']);
+    vi.unstubAllGlobals();
+  });
+
   it('connect replaces a sync whose key was removed on the server', async () => {
     localStorage.setItem(SYNC_KEY, JSON.stringify(state));
     const { result } = renderHook(() => useSync(store, language));

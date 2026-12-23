@@ -62,6 +62,9 @@ describe('plan read tools', () => {
       expect(t.description.length).toBeGreaterThanOrEqual(40);
     }
     expect(PLAN_TOOLS[2]?.description).toMatch(/never compute your own/);
+    expect(PLAN_TOOLS[1]?.description).toMatch(
+      /A trip not said to have easy runs means no running/,
+    );
   });
 
   it('says there is no plan for every tool, without an error', () => {

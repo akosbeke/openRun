@@ -13,6 +13,7 @@ import {
 import type { ActivityRecord, ChangeNote, Plan, RunRecord, RunSession } from '@openrun/engine';
 import { textFor } from '@openrun/text';
 import type { Language } from '@openrun/text';
+import { applyOperation } from '@openrun/training';
 import type { ArchivedPlan, HistoryEntry } from '@openrun/training';
 import { describe, expect, it } from 'vitest';
 import { planOf } from './data.js';
@@ -624,6 +625,20 @@ describe('apply_change', () => {
     expect(result.text).toBe('Applied: Visszavonás: "Könnyítés a tevékenység után".');
   });
 
+  it('leaves the activity out when access to runs was taken away after the preview', () => {
+    const { ctx, applied } = context(raceData({ activities: [bigHike] }));
+    call(ctx, 'accept_suggestion', { id: 'activity', choice: 'ease' });
+    ctx.grants = HIDDEN;
+    const result = call(ctx, 'apply_change', { preview_id: 'id-1' });
+    expect(result.text).toBe('Applied: Könnyítés a tevékenység után.');
+    expect(result.data).toEqual({
+      label: 'Könnyítés a tevékenység után',
+      note: { kind: 'easeAfter', session: 'tempo-continuous', date: '2026-12-10' },
+    });
+    // The runner's own log still names it
+    expect(applied[0]?.operation).toMatchObject({ entry: { note: { type: 'hike' } } });
+  });
+
   it('names a change that was saved before', () => {
     const { ctx } = context(raceData());
     ctx.alreadyApplied = () => ({ note: { kind: 'easeBackIn' } });
@@ -650,9 +665,22 @@ describe('an activity the assistant may not see', () => {
     ['undo_change', { changeId: 'h1' }],
     ['accept_suggestion', { id: 'activity', choice: 'ease' }],
   ];
-  const said = (language: Language, grants: Grants) =>
-    CALLS.map(([name, args]) => {
-      const { ctx } = context(data, language, grants);
+  // The plan after the runner eased the run for the activity
+  function easedData(): CoachData {
+    const { ctx, applied } = context(data);
+    call(ctx, 'accept_suggestion', { id: 'activity', choice: 'ease' });
+    call(ctx, 'apply_change', { preview_id: 'id-1' });
+    const { operation } = applied[0] as Preview;
+    return { ...data, doc: applyOperation(data.doc, operation).doc };
+  }
+  const PLAN_CALLS: [string, object][] = [
+    ['plan_week', {}],
+    ['session_detail', { date: '2026-12-10' }],
+    ['recent_changes', {}],
+  ];
+  const said = (language: Language, grants: Grants, calls = CALLS, from: CoachData = data) =>
+    calls.map(([name, args]) => {
+      const { ctx } = context(from, language, grants);
       const answers = [call(ctx, name, args)];
       if (ctx.previews.size > 0) answers.push(call(ctx, 'apply_change', { preview_id: 'id-1' }));
       for (const a of answers) expect(a.isError, a.text).toBeUndefined();
@@ -660,12 +688,16 @@ describe('an activity the assistant may not see', () => {
     });
 
   it.each([
-    ['en', /hike|3 h /i],
+    ['en', /hike|3 h [a-z]/i],
     ['hu', /hike|túra|3 órás/i],
   ] as const)('is in neither text nor data, in %s', (language, named) => {
     // With access each of these answers names it
     for (const answer of said(language, DEFAULT_GRANTS)) expect(answer).toMatch(named);
-    for (const answer of said(language, HIDDEN)) expect(answer).not.toMatch(named);
+    const hidden = [...said(language, HIDDEN), ...said(language, HIDDEN, PLAN_CALLS, easedData())];
+    for (const answer of hidden) {
+      expect(answer).not.toMatch(named);
+      expect(answer).not.toMatch(/"(activityId|ratio)"/);
+    }
   });
 
   it('is only "an activity" on its card', () => {
