@@ -7,7 +7,8 @@ import { LANGUAGES, textFor } from './text.js';
 
 const languages = Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[];
 
-// How a value is read aloud, which decides its ending: src/hu/grammar.test.ts
+// How a value is read aloud, which decides its ending, and the names in every case: grammar.test.ts of
+// Hungarian and German
 const NOT_TEXT_FILES = ['grammar.ts'];
 
 const NOT_TEXT = new Set([
@@ -46,7 +47,7 @@ function textsIn(file: ts.SourceFile): Said[] {
   const texts: Said[] = [];
   const add = (...pieces: string[]) => texts.push({ text: pieces.join('…'), pieces });
   const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node) || ts.isTypeNode(node)) return;
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isTypeNode(node)) return;
     if (ts.isCaseClause(node)) return node.statements.forEach(visit);
     if (ts.isPropertyAssignment(node)) return visit(node.initializer);
     if (ts.isElementAccessExpression(node)) return visit(node.expression);

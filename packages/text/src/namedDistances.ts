@@ -14,6 +14,16 @@ export const standardRace = (metres: number): StandardDistance | undefined =>
 export const tuneUpDistance = (metres: number): StandardDistance | 'mile' | undefined =>
   Math.round(metres) === Math.round(MILE_M) ? 'mile' : standardRace(metres);
 
+// Where the names of 5K and 10K are in km: "10 km-es verseny" and "Wettkampf über 10 km" have their
+// length for a runner in km, "Félmaraton" and "Halbmarathon" do not
+export const raceNameHasLength = (
+  { distanceM }: { readonly distanceM: number },
+  unit: DistanceUnit,
+): boolean => {
+  const race = standardRace(distanceM);
+  return race === undefined || (unit === 'km' && race !== 'half' && race !== 'marathon');
+};
+
 // The race over about this distance: a result typed as 21.1 km is of a half marathon
 const raceNear = (metres: number): StandardDistance | undefined =>
   STANDARD_DISTANCES.find((d) => Math.abs(distanceMetres(d) - metres) < 50);

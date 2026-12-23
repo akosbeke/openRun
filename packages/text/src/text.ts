@@ -1,4 +1,11 @@
+import { changeText as germanChange } from './de/changes.js';
+import { exercise as germanExercise } from './de/exercises.js';
 import { germanFormat } from './de/format.js';
+import * as germanNames from './de/names.js';
+import { problemText as germanProblem } from './de/problems.js';
+import { reasonTexts as germanReasons } from './de/reasons.js';
+import { runName as germanRunName } from './de/runNames.js';
+import { watchStep as germanWatchStep } from './de/watch.js';
 import { adjustText } from './en/app/adjust.js';
 import { dataText } from './en/app/data.js';
 import { healthText } from './en/app/health.js';
@@ -146,37 +153,37 @@ export function hungarian(region?: string): Text {
 // region: as in english. Each area of `unfinished` is still in English; src/de replaces them one by one
 export function german(region?: string): Text {
   const format = germanFormat(region);
+  const { sessionName, tuneUpName } = germanNames.distanceNames(format);
   const unfinished = englishWith(format);
   return {
-    reason: unfinished.reason,
-    warnings: unfinished.warnings,
-    activityName: unfinished.activityName,
-    activityNoun: unfinished.activityNoun,
+    ...germanReasons(format),
+    activityName: germanNames.activityName,
+    activityNoun: germanNames.activityNoun,
     adjust: unfinished.adjust,
-    change: unfinished.change,
+    change: germanChange(format),
     coach: unfinished.coach,
     data: unfinished.data,
-    effortName: unfinished.effortName,
-    exercise: unfinished.exercise,
+    effortName: germanNames.EFFORT_NAMES,
+    exercise: germanExercise,
     format,
     health: unfinished.health,
     language: 'de',
-    phaseName: unfinished.phaseName,
+    phaseName: germanNames.PHASE_NAMES,
     plan: unfinished.plan,
-    problem: unfinished.problem,
+    problem: germanProblem(format),
     progress: unfinished.progress,
-    runName: unfinished.runName,
+    runName: germanRunName,
     server: unfinished.server,
-    sessionName: unfinished.sessionName,
+    sessionName,
     settings: unfinished.settings,
     setup: unfinished.setup,
     shared: unfinished.shared,
     shell: unfinished.shell,
-    sourceName: unfinished.sourceName,
-    stepName: unfinished.stepName,
-    tuneUpName: unfinished.tuneUpName,
+    sourceName: germanNames.sourceName,
+    stepName: germanNames.STEP_NAMES,
+    tuneUpName,
     watch: unfinished.watch,
-    watchStep: unfinished.watchStep,
+    watchStep: germanWatchStep(format),
     welcome: unfinished.welcome,
   };
 }

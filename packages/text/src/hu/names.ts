@@ -16,6 +16,8 @@ import { DISTANCES_IN_SENTENCE, DISTANCE_TITLES } from './distances.js';
 import { withEnding } from './grammar.js';
 import { runName } from './runNames.js';
 
+export { raceNameHasLength } from '../namedDistances.js';
+
 type NamedRace = { readonly distanceM: number; readonly name?: string };
 
 const RACES: Record<StandardDistance, string> = {
@@ -103,12 +105,6 @@ export const sourceName = ({ bundleId, app }: RunSource): string =>
   isAppleSource(bundleId) ? 'Edzés' : (app ?? bundleId);
 
 export const activityNoun = (type: ActivityType = 'other'): string => ACTIVITY_NOUNS[type];
-
-// "10 km-es verseny" has its length for a runner in km, "Félmaraton" does not
-export const raceNameHasLength = ({ distanceM }: NamedRace, unit: DistanceUnit): boolean => {
-  const race = standardRace(distanceM);
-  return race === undefined || (unit === 'km' && race !== 'half' && race !== 'marathon');
-};
 
 // The names that can hold a distance
 export function distanceNames(f: Format) {

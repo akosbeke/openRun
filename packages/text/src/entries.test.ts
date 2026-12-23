@@ -96,7 +96,7 @@ const ENGLISH_WORDS =
 // Those that a language has itself
 const OWN_WORDS: Record<Exclude<Known, 'en'>, readonly string[]> = {
   hu: ['a', 'is'],
-  de: ['an', 'in', 'pace', 'plan', 'training'],
+  de: ['an', 'in', 'pace', 'paces', 'plan', 'training'],
 };
 
 const englishWordIn = (language: Exclude<Known, 'en'>): RegExp => {

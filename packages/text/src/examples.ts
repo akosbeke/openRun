@@ -413,6 +413,7 @@ const CHANGES: { readonly [K in ChangeNote['kind']]: Some<ChangeNote & { readonl
   tuneUp: [
     { kind: 'tuneUp', date: '2026-12-27', distanceM: 5000 },
     { kind: 'tuneUp', date: '2026-12-27', distanceM: 21_097.5, name: NAMED },
+    { kind: 'tuneUp', date: '2026-12-27', distanceM: 1609 },
   ],
   goalTime: [{ kind: 'goalTime', timeS: 2980 }, { kind: 'goalTime' }],
   easeBackIn: [{ kind: 'easeBackIn' }],

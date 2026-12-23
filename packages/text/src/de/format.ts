@@ -3,6 +3,7 @@ import { dayOf, knownRegion, numbers } from '../format.js';
 import type { DateStyle, Format, NameLength } from '../format.js';
 import { hoursAndMinutesIn, measure, measuresIn, word } from '../measures.js';
 import type { MeasureWords } from '../measures.js';
+import { DISTANCE_TITLES } from './distances.js';
 
 type Names = Record<NameLength, string>;
 
@@ -49,8 +50,8 @@ const WORDS: MeasureWords = {
   race: {
     '5k': measure('5', 'km'),
     '10k': measure('10', 'km'),
-    half: word('Halbmarathon'),
-    marathon: word('Marathon'),
+    half: word(DISTANCE_TITLES.half),
+    marathon: word(DISTANCE_TITLES.marathon),
   },
 };
 
