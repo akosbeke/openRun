@@ -71,6 +71,26 @@ it('tells iOS that the phone decides again, also when the language stays the sam
   expect(setLanguage.mock.calls).toEqual([[{ ...ENGLISH, chosen: 'en' }], [ENGLISH]]);
 });
 
+it('gives iOS the German words and date in a development build that has German stored', () => {
+  localStorage.setItem(LANGUAGE_KEY, 'de');
+  open();
+  expect(document.documentElement.lang).toBe('de');
+  expect(setLanguage.mock.calls).toEqual([
+    [
+      {
+        language: 'de',
+        chosen: 'de',
+        missedRuns: {
+          title: 'Prüfe deine Einträge',
+          body: 'Bis {day}, {time} Uhr, hat openRun vielleicht Läufe verpasst. Prüfe, ob welche fehlen.',
+          dayFormat: 'EEEE, d. MMMM',
+          timeFormat: 'HH:mm',
+        },
+      },
+    ],
+  ]);
+});
+
 describe('German, which no native speaker has reviewed yet', () => {
   it.each([
     ['the device asks for it', () => undefined],

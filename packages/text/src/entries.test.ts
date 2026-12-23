@@ -180,7 +180,7 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
 
 // Words that an English sentence hardly does without
 const ENGLISH_WORDS =
-  'the and your you with from this for about or than a an to of in is not choose enter slower up week weeks day days plan race pace paces training runs running session sessions'.split(
+  'the and your you with from this for about or than a an to of in is not choose enter slower up week weeks day days plan race pace paces training run runs running easy long recovery session sessions'.split(
     ' ',
   );
 
@@ -190,9 +190,10 @@ const OWN_WORDS: Record<Translated, readonly string[]> = {
   de: ['a', 'an', 'in', 'pace', 'paces', 'plan', 'training'],
 };
 
+// A word before a dot and a letter is part of an address: "run.example.com"
 const englishWordIn = (language: Translated): RegExp => {
   const words = ENGLISH_WORDS.filter((word) => !OWN_WORDS[language].includes(word));
-  return new RegExp(`(?<!\\p{L})(?:${words.join('|')})(?!\\p{L})`, 'iu');
+  return new RegExp(`(?<!\\p{L})(?:${words.join('|')})(?!\\.?\\p{L})`, 'iu');
 };
 
 function sameAsEnglish(language: Known): string[] {
@@ -210,7 +211,9 @@ describe.each(languages)('every entry of a language: %s', (language) => {
     const wrong = entries.filter(
       ([, lines]) =>
         lines.length === 0 ||
-        lines.some((l) => l.trim() === '' || /undefined|null|NaN|Infinity|\[object| {2}/.test(l)),
+        lines.some(
+          (l) => l.trim() === '' || /undefined|null|NaN|Infinity|\[object| {2}|\.\./.test(l),
+        ),
     );
     expect(wrong).toEqual([]);
   });
@@ -244,6 +247,10 @@ it.each([
   ['de', 'Dein Training: Pace 5:30', false],
   ['de', 'Choose einen Tag', true],
   ['de', 'Slower als geplant', true],
+  ['de', 'Easy run am Samstag', true],
+  ['de', 'Recovery am Samstag', true],
+  ['de', 'Verbunden mit run.example.com', false],
+  ['hu', 'Long run szombaton', true],
 ] as const)('knows an English word from one of its own in %s: %s', (language, line, isEnglish) => {
   expect(englishWordIn(language).test(line)).toBe(isEnglish);
 });

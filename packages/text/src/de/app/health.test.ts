@@ -64,6 +64,9 @@ it('words each notification', () => {
     title: 'Laufband-Lauf eintragen',
     body: 'Trage die Geschwindigkeiten für dein Geh-Lauf-Training ein.',
   });
+  expect(notification.treadmill('easy').body).toBe(
+    'Trage die Geschwindigkeiten für deinen lockeren Lauf ein.',
+  );
   expect(notification.unlogged).toEqual({
     title: 'Dein Lauf ließ sich nicht eintragen',
     body: 'openRun konnte ihn nicht in deinen Plan einfügen. Trage ihn von Hand ein.',
