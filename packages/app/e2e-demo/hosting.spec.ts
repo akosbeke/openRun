@@ -1,4 +1,6 @@
-import { openExample, startPlan } from './helpers';
+import { readFile } from 'node:fs/promises';
+import { headersFile } from '../scripts/demoHosting';
+import { note, openExample, startPlan } from './helpers';
 import { expect, test } from './test';
 
 test('the site sends its policy with every file, and long caching only with the assets', async ({
@@ -15,7 +17,24 @@ test('the site sends its policy with every file, and long caching only with the 
     expect(headers['referrer-policy']).toBe('no-referrer');
     expect(headers['cache-control']?.includes('immutable')).toBe(path === script);
   }
+  // The host reads them from this file
+  const file = new URL('../dist-demo/_headers', import.meta.url);
+  expect(await readFile(file, 'utf8')).toBe(headersFile());
 });
+
+for (const [colorScheme, background] of [
+  ['light', 'rgb(243, 243, 241)'],
+  ['dark', 'rgb(14, 14, 16)'],
+] as const) {
+  test(`the page for a missing address leads to the demo, in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/404.html');
+    await expect(page.getByText("This page doesn't exist.")).toBeVisible();
+    await expect(page.locator('body')).toHaveCSS('background-color', background);
+    await page.getByRole('link', { name: 'Open the demo' }).click();
+    await expect(note(page)).toBeVisible();
+  });
+}
 
 test.describe('the policy', () => {
   test.use({ allowedErrors: /violates .* Content Security Policy/ });

@@ -191,7 +191,8 @@ export const YourPlans = ({
       {onNewPlan && (
         <>
           <Row title={words.newPlan} onClick={onNewPlan} />
-          <Row title={words.plans} href={toHash({ name: 'plans' }, date)} />
+          {/* The developer view */}
+          {!__DEMO__ && <Row title={words.plans} href={toHash({ name: 'plans' }, date)} />}
         </>
       )}
     </Panel>

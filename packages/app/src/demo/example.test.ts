@@ -43,15 +43,19 @@ describe.each<DistanceUnit>(['km', 'mi'])('the example in %s', (unit) => {
       expect(logOf(plan, must(runs[0]).id)).toBeUndefined();
     });
 
-    it('has the base plan finished, and misses one easy run two weeks ago', () => {
+    it('has the base plan finished with every run done, and misses one easy run two weeks ago', () => {
       const { doc } = example(today, unit);
       const plan = planOf(today, unit);
       expect(doc.pastPlans.map((p) => [p.id, p.outcome])).toEqual([[BASE_PLAN_ID, 'completed']]);
-      expect(must(doc.pastPlans[0]).plan.weeks).toHaveLength(6);
-      const missed = pastRuns(plan, today).filter((s) => {
-        const log = logOf(plan, s.id);
-        return log?.status !== 'done' || log.runId === undefined;
-      });
+      const base = must(doc.pastPlans[0]).plan;
+      expect(base.weeks).toHaveLength(6);
+      const missedOf = (p: Plan) =>
+        pastRuns(p, today).filter((s) => {
+          const log = logOf(p, s.id);
+          return log?.status !== 'done' || log.runId === undefined;
+        });
+      expect(missedOf(base)).toEqual([]);
+      const missed = missedOf(plan);
       expect(missed.map((s) => s.templateId)).toEqual(['easy']);
       const monday = must(weekOn(plan, today)).startDate;
       expect(must(weekOn(plan, must(missed[0]).date)).startDate).toBe(addDays(monday, -14));

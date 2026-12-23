@@ -2,10 +2,10 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 import pkg from './package.json' with { type: 'json' };
-import { demoHeaders } from './scripts/demoHeaders.ts';
+import { demoHosting } from './scripts/demoHosting.ts';
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), mode === 'demo' && demoHeaders()],
+  plugins: [react(), mode === 'demo' && demoHosting()],
   build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist' },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),

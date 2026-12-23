@@ -11,6 +11,7 @@ type Stored = {
 // What the pages of the example need to open
 export type Example = {
   readonly todayRun: string;
+  readonly oldestRun: string;
   readonly intervalRun: string; // a recorded run with paced reps
   readonly baseWorkout: string; // a session of the finished base plan
 };
@@ -46,6 +47,7 @@ export async function readExample(page: Page): Promise<Example> {
   };
   return {
     todayRun: idOf(sessions(current).find((s) => isRun(s) && s.date === day)),
+    oldestRun: idOf([...runs].sort((a, b) => a.date.localeCompare(b.date))[0]),
     intervalRun: idOf(runs.find((r) => r.planned?.reps.some((rep) => rep.kph !== undefined))),
     baseWorkout: idOf(sessions(base).find(isRun)),
   };

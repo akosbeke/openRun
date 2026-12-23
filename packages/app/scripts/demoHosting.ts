@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 
 const POLICY = [
@@ -41,11 +43,14 @@ export const headersFile = (): string =>
     ])
     .join('\n') + '\n';
 
-// The demo's headers: a file for its host, and the same ones from vite preview
-export const demoHeaders = (): Plugin => ({
-  name: 'demo-headers',
+// The files for the demo's host, and its headers from vite preview too
+export const demoHosting = (): Plugin => ({
+  name: 'demo-hosting',
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile() });
+    // Without it Cloudflare Pages answers a missing file with index.html
+    const source = readFileSync(new URL('../src/demo/404.html', import.meta.url), 'utf8');
+    this.emitFile({ type: 'asset', fileName: '404.html', source });
   },
   configurePreviewServer({ middlewares }) {
     middlewares.use((req, res, next) => {

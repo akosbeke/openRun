@@ -60,8 +60,9 @@ export const PAGES = {
   },
   activities: {
     hash: () => '/activities',
-    shows: (page, { plan }) => [
-      link(page, 'run/'),
+    shows: (page, { plan }, { oldestRun }) => [
+      // Activity lists only the latest
+      link(page, `run/${oldestRun}`),
       page.getByText(plan.session.kicker.strength, { exact: true }).first(),
     ],
     empty: (page, { progress }) => [page.getByText(progress.noRuns)],
@@ -165,5 +166,5 @@ export const PAGES = {
     shows: (page, { setup }) => [page.getByRole('heading', { name: setup.step.kind.title })],
     empty: () => [],
   },
-  plans: { exempt: 'The developer view: ready-made test plans, in English only' },
+  plans: { exempt: 'The developer view, which the demo does not link to' },
 } satisfies Record<Route['name'], DemoPage>;

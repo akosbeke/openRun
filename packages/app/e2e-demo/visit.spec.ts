@@ -41,12 +41,23 @@ test.describe('the first visit', () => {
     await expect(page.getByRole('heading', { name: 'Week 6', exact: true })).toBeVisible();
   });
 
+  test('Plan offers a new plan, and not the developer view', async ({ page }) => {
+    await openExample(page);
+    await tab(page, 'Plan').click();
+    const plans = page.getByRole('region', { name: 'Your plans' });
+    await expect(plans.getByRole('button', { name: 'New plan' })).toBeVisible();
+    await expect(page.locator('a[href*="#/plans"]')).toHaveCount(0);
+  });
+
   test('a recorded run has its reps, splits and heart rate chart', async ({ page }) => {
     await openExample(page);
     await tab(page, 'Activity').click();
     await page.getByRole('link', { name: /200\sm reps/ }).click();
     await expect(page.getByRole('region', { name: 'Plan vs actual' })).toContainText('Rep 1');
-    await expect(page.getByRole('region', { name: 'Splits' }).getByRole('row')).not.toHaveCount(1);
+    // Below the row of headings
+    await expect(
+      page.getByRole('region', { name: 'Splits' }).getByRole('row').nth(1),
+    ).toBeVisible();
     await expect(page.getByRole('img', { name: /^Heart rate over distance/ })).toBeVisible();
     const points = await page.locator('.hr-chart-line').getAttribute('points');
     expect(points?.split(' ').length).toBeGreaterThan(50);

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { headersFile, headersFor } from './demoHeaders';
+import { headersFile, headersFor } from './demoHosting';
 
 it('writes the file of Cloudflare Pages: a path, then its headers indented', () => {
   const lines = headersFile().split('\n');
