@@ -15,6 +15,11 @@ import { addDays, nextMonday, weekOn } from '../lib/dates';
 import { trackJson } from '../lib/trainingStore';
 import { DEMO_SOURCE, MAX_HR, RUNNER_AGE, localInstant, seeded, simulateRun } from './simulateRun';
 
+// The message is logged, so it holds no stored data
+export class NotMadeError extends Error {
+  override readonly name = 'NotMadeError';
+}
+
 export const RACE_PLAN_ID = 'demo-race';
 export const BASE_PLAN_ID = 'demo-base';
 
@@ -70,7 +75,7 @@ function requests(today: IsoDate, { baseStart, raceStart }: Starts) {
 }
 
 function chainOf({ chain }: TrainingDocument) {
-  if (!chain) throw new Error('The example has no plan');
+  if (!chain) throw new NotMadeError('the example has no plan');
   return chain;
 }
 
@@ -84,7 +89,7 @@ function missedId(race: Plan, monday: IsoDate): string {
   const missed = weekOn(race, addDays(monday, -14))?.sessions.find(
     (s) => s.kind === 'run' && s.templateId === 'easy',
   );
-  if (!missed) throw new Error('The example has no easy run to miss');
+  if (!missed) throw new NotMadeError('the example has no easy run to miss');
   return missed.id;
 }
 
@@ -93,7 +98,7 @@ function fastId(race: Plan, today: IsoDate): string {
   const fast = sessionsOf(race)
     .filter((s) => s.kind === 'run' && s.date < today && isQuality(race, s))
     .at(-1);
-  if (!fast) throw new Error('The example has no quality run to speed up');
+  if (!fast) throw new NotMadeError('the example has no quality run to speed up');
   return fast.id;
 }
 
@@ -155,7 +160,7 @@ export function buildExample({ today, unit }: { today: IsoDate; unit: DistanceUn
       date,
     );
     if (outcome.kind !== 'import' || outcome.warnings.length > 0 || outcome.logged.length !== 1) {
-      throw new Error(`The example run of ${date} was not imported cleanly`);
+      throw new NotMadeError(`the run of ${date} was not imported cleanly`);
     }
     records.push(...outcome.records);
   };

@@ -1,8 +1,8 @@
 import { textFor } from '@openrun/text';
 import { expectNoSidewaysScroll, expectStill } from '../e2e/helpers';
-import { openExample, readExample } from './helpers';
+import { marker, openExample, readExample } from './helpers';
 import { PAGES } from './pages';
-import { expect, test } from './test';
+import { TOMORROW, expect, setDay, test } from './test';
 
 for (const [language, locale] of [
   ['en', 'en-IE'],
@@ -31,6 +31,12 @@ for (const [language, locale] of [
           await expect(page).toHaveURL((url) => url.hash.startsWith(hash));
         });
       }
+      if (language !== 'en') return;
+      await test.step('looking around was no change, so the next day makes it again', async () => {
+        await setDay(page, TOMORROW);
+        await page.reload();
+        await expect.poll(async () => (await marker(page)).day).toBe(TOMORROW);
+      });
     });
   });
 }

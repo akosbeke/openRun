@@ -13,13 +13,8 @@ import { createTrainingStore, loadTrainingDocument } from '../lib/trainingStore'
 import { UNIT_KEY, deviceUnit, loadUnit } from '../lib/unit';
 import { loadIndoor } from '../lib/watch/indoor';
 import { errorName } from '../lib/wipe/launch';
-import { buildExample } from './example';
+import { NotMadeError, buildExample } from './example';
 import { DEMO_KEY, exampleFingerprint, readMarker, saveMarker, clearedKeys } from './state';
-
-// The message is logged, so it holds no stored data
-class NotMadeError extends Error {
-  override readonly name = 'NotMadeError';
-}
 
 // The setup draft is the visitor's, not a part of the example
 const exampleKeys = () => clearedKeys().filter((key) => key !== DRAFT_KEY);

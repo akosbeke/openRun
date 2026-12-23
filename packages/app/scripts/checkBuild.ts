@@ -6,7 +6,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // The key of the demo's marker and the id of its example plan
-const DEMO_CODES = ['openrun-demo', 'demo-race'];
+export const DEMO_CODES = ['openrun-demo', 'demo-race'];
 
 export function checkBuild(dist: string): void {
   const files = readdirSync(dist, { recursive: true, withFileTypes: true })

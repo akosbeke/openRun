@@ -17,6 +17,8 @@ export default defineConfig({
   projects: [{ name: 'chromium' }],
   webServer: {
     command: `npm run build:demo && npx vite preview --mode demo --port ${PORT} --strictPort`,
+    // As the host gives the commit it builds from
+    env: { CF_PAGES_COMMIT_SHA: 'e2e-build' },
     url: `http://localhost:${PORT}`,
     // The build is part of the start
     timeout: 180_000,

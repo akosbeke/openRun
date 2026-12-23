@@ -789,7 +789,8 @@ read back runs, and says where to allow workouts on the Watch. Without a paired 
 
 ### Browser demo
 
-The public demo is the web app with an example runner. It adds only this, built from the parts above.
+The public demo is the web app with an example runner. It leaves out the developer's Plans page and
+has its own "not found" page. It adds only this, built from the parts above.
 
 - **The note on Today:** the first notice under the week strip, while the example is shown: a title
   in 600, "This is a demo", a sentence on where the data stays, **Start with your own plan** and

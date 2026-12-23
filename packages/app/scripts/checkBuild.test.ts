@@ -2,7 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { checkBuild } from './checkBuild';
+import { RACE_PLAN_ID } from '../src/demo/example';
+import { DEMO_KEY } from '../src/demo/state';
+import { DEMO_CODES, checkBuild } from './checkBuild';
 
 let dist: string;
 beforeEach(() => {
@@ -19,7 +21,11 @@ it('accepts a build without the demo', () => {
   expect(() => checkBuild(dist)).not.toThrow();
 });
 
-it.each(['openrun-demo', 'demo-race'])('refuses %s in any file, naming the file', (code) => {
+it('looks for the values that the demo has', () => {
+  expect(DEMO_CODES).toEqual([DEMO_KEY, RACE_PLAN_ID]);
+});
+
+it.each(DEMO_CODES)('refuses %s in any file, naming the file', (code) => {
   write('assets/app.js', 'start()');
   write('assets/launch.js', `save("${code}")`);
   expect(() => checkBuild(dist)).toThrow(`${join('assets', 'launch.js')} has ${code}`);

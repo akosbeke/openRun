@@ -13,9 +13,7 @@ import {
   you,
 } from '../e2e/helpers';
 import { demoGroup, marker, note, openExample, readExample, startPlan } from './helpers';
-import { expect, setDay, test } from './test';
-
-const TOMORROW = '2026-12-24';
+import { TOMORROW, expect, setDay, test } from './test';
 
 async function startOwn(page: Page) {
   await page.getByRole('button', { name: 'Start with your own plan' }).click();
@@ -186,6 +184,8 @@ test.describe('the next visit', () => {
   test('after a new build makes an untouched example again', async ({ page }) => {
     await openExample(page);
     const made = await marker(page);
+    // The commit that the host builds from
+    expect(made.build).toBe('e2e-build');
     await page.evaluate(
       (older) => localStorage.setItem('openrun-demo', older),
       JSON.stringify({ ...made, build: 'older' }),

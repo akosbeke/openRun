@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { skipSplash } from '../e2e/test';
 
 export const TODAY = '2026-12-23';
+export const TOMORROW = '2026-12-24';
 
 type Options = {
   // The errors in the console that a test sets off itself

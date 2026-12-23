@@ -17,6 +17,17 @@ vi.mock('./example', async (importOriginal) => {
   return { ...actual, buildExample: build };
 });
 
+// A run of the example that the app can't read
+const simulated = vi.hoisted(() => ({ broken: false }));
+vi.mock('./simulateRun', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./simulateRun')>();
+  const simulateRun: typeof actual.simulateRun = (session, options) => {
+    const made = actual.simulateRun(session, options);
+    return simulated.broken ? { ...made, run: { ...made.run, distanceM: NaN } } : made;
+  };
+  return { ...actual, simulateRun };
+});
+
 const TODAY = '2026-12-23';
 const TOMORROW = '2026-12-24';
 const AFTER_RACE = addDays(TODAY, 35);
@@ -70,6 +81,7 @@ function expectExampleOf(tab: Tab, today: IsoDate, unit: DistanceUnit = 'km') {
 
 beforeEach(() => {
   meanwhile.run = () => undefined;
+  simulated.broken = false;
   vi.stubGlobal('localStorage', new Storage());
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -404,5 +416,18 @@ describe('storage that refuses the example', () => {
     await launchDemo(TOMORROW);
     expect(stored()).toEqual(before);
     expect(console.error).toHaveBeenCalledOnce();
+  });
+
+  it('says which step of the example failed', async () => {
+    simulated.broken = true;
+    await launchDemo(TODAY);
+    expect(stored()).toEqual({ [FORMAT]: '5' });
+    expect(vi.mocked(console.error).mock.calls).toEqual([
+      [
+        expect.stringMatching(
+          /^Could not make the demo example: the run of \d{4}-\d\d-\d\d was not imported cleanly$/,
+        ),
+      ],
+    ]);
   });
 });
