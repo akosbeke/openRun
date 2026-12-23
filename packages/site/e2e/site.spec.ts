@@ -80,6 +80,21 @@ for (const width of [320, 390, 1280]) {
   });
 }
 
+// The window of a laptop's browser, without its tabs and bars
+for (const [width, height] of [
+  [1512, 835],
+  [1440, 765],
+  [1280, 650],
+  [1366, 625],
+] as const) {
+  test(`shows the whole week without scrolling in ${width} x ${height} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    for (const link of await week(page).getByRole('link').all())
+      await expect(link).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test('every day of the week leads to its section', async ({ page }) => {
   await page.goto('/');
   const links = week(page).getByRole('link');
