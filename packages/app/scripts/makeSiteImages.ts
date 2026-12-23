@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // Writes the website's pictures: a day of the browser demo on a phone, and copies of the README's
 // images and the app's icons. Run with Node 24: npm run site:images -w @plansays/app
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { capturePhone, withDemo } from './demoShot.ts';
@@ -18,7 +18,6 @@ const COPIES = {
 };
 
 for (const [from, to] of Object.entries(COPIES)) {
-  mkdirSync(dirname(join(SITE, to)), { recursive: true });
   copyFileSync(join(ROOT, from), join(SITE, to));
 }
 await withDemo(async (browser, url) => {

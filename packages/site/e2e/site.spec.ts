@@ -38,11 +38,22 @@ async function expectNoSidewaysScroll(page: Page) {
   }));
   expect(content).toBe(screen);
   // Text cut off inside a panel would not make the page scroll
-  const cutOff = await page.evaluate(() =>
-    [...document.querySelectorAll('h1, h2, h3, p, a, li')]
-      .filter((el) => el.getBoundingClientRect().right > innerWidth)
-      .map((el) => el.textContent),
-  );
+  const cutOff = await page.evaluate(() => {
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const found: string[] = [];
+    // Read out only, so clipped on purpose
+    const isHidden = (el: Element | null): boolean =>
+      el !== null && (getComputedStyle(el).clipPath !== 'none' || isHidden(el.parentElement));
+    while (texts.nextNode()) {
+      const parent = texts.currentNode.parentElement;
+      if (!parent || isHidden(parent)) continue;
+      range.selectNodeContents(texts.currentNode);
+      const edge = (parent.closest('.panel, .change') ?? document.body).getBoundingClientRect();
+      if (range.getBoundingClientRect().right > edge.right) found.push(range.toString());
+    }
+    return found;
+  });
   expect(cutOff).toEqual([]);
 }
 
@@ -56,7 +67,7 @@ for (const width of [320, 360, 390, 760, 1280]) {
   });
 }
 
-for (const width of [390, 1280]) {
+for (const width of [320, 390, 1280]) {
   test(`fits ${width} px with text at twice the size`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     const client = await page.context().newCDPSession(page);
@@ -82,6 +93,39 @@ test('every day of the week leads to its section', async ({ page }) => {
     await expect(section.getByRole('heading', { level: 2 })).toHaveCount(1);
   }
 });
+
+test('the days have their full names for a screen reader on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const links = week(page).getByRole('link');
+  for (const [i, day] of DAYS.entries())
+    await expect(links.nth(i)).toHaveAccessibleName(new RegExp(`^${day} (Rest|.*\\skm)$`));
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`shows where the keyboard is on every link, in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    for (const path of ['/', '/404.html']) {
+      await page.goto(path);
+      const count = await page.getByRole('link').count();
+      for (let i = 0; i < count; i++) {
+        await page.keyboard.press('Tab');
+        const focus = await page.evaluate(() => {
+          const el = document.activeElement ?? document.body;
+          const { outlineColor, outlineStyle } = getComputedStyle(el);
+          const behind = el.parentElement?.closest('.panel') ?? document.body;
+          return {
+            name: el.textContent,
+            isLink: el.matches('a'),
+            isSeen:
+              outlineStyle === 'solid' && outlineColor !== getComputedStyle(behind).backgroundColor,
+          };
+        });
+        expect(focus).toMatchObject({ isLink: true, isSeen: true });
+      }
+    }
+  });
+}
 
 test("a divider marks its own day in the day's colour", async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });

@@ -139,6 +139,11 @@ p {
   border-radius: 26px;
 }
 
+/* Its own text colour is that of the page around it */
+.button:focus-visible {
+  outline-color: var(--ink);
+}
+
 .intro {
   display: grid;
   gap: 24px;
@@ -209,7 +214,6 @@ h1 {
 }
 
 .bar.strength {
-  flex: none;
   height: clamp(12px, 1.8vw, 22px);
   background: var(--ink);
   border-radius: clamp(6px, 0.8vw, 10px);
@@ -281,7 +285,7 @@ h1 {
   color: var(--ink-2);
 }
 
-.day :is(.two, .words) p {
+.day .two p {
   font-size: clamp(1.125rem, 1.6vw, 1.3125rem);
   line-height: 1.45;
 }
@@ -403,8 +407,7 @@ figcaption {
 /* Thursday */
 
 .tempo {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
   padding: 0;
   overflow: hidden;
   background: var(--fill-4);
@@ -641,7 +644,6 @@ footer {
 
 @media (max-width: 47.5em) {
   .two,
-  .tempo,
   .ways li {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -681,5 +683,16 @@ footer {
 
   .to {
     grid-column: 2;
+  }
+}
+
+/* A narrow phone with large text */
+@media (max-width: 15em) {
+  .change-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .to {
+    grid-column: 1;
   }
 }

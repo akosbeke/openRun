@@ -19,14 +19,16 @@ const POLICY = [
 // Every rule that matches a path applies. Cache-Control stands only at the assets, whose names
 // change with their content: Cloudflare Pages has the browser check everything else again, and
 // would join two values
-const RULES: HeaderRules = {
+export const hostRules = (policy: string): HeaderRules => ({
   '/*': {
-    'Content-Security-Policy': POLICY,
+    'Content-Security-Policy': policy,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
   },
   '/assets/*': { 'Cache-Control': 'public, max-age=31536000, immutable' },
-};
+});
+
+const RULES = hostRules(POLICY);
 
 export const headersFor = (path: string, rules = RULES): Record<string, string> =>
   Object.assign(
