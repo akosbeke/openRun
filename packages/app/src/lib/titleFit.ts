@@ -26,13 +26,21 @@ export function useTitleFit(
       fitted = lineHeight();
     };
     fit();
-    if (typeof ResizeObserver === 'undefined') return;
+    // Until the web font is there, the title is measured in another one. Older browsers can't tell
+    const fonts = document.fonts as FontFaceSet | undefined;
+    fonts?.addEventListener('loadingdone', fit);
     // Fitting changes the height, so only a new width or text size counts
-    const observer = new ResizeObserver(() => {
-      if (el.clientWidth !== width || lineHeight() !== fitted) fit();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(() => {
+            if (el.clientWidth !== width || lineHeight() !== fitted) fit();
+          });
+    observer?.observe(el);
+    return () => {
+      fonts?.removeEventListener('loadingdone', fit);
+      observer?.disconnect();
+    };
   }, [title, small, maxLines]);
   return ref;
 }
