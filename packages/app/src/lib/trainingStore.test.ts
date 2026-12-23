@@ -1,13 +1,13 @@
-import { generatePlan, watchWorkout } from '@openrun/engine';
-import type { IsoDate, RunRecord, RunSession } from '@openrun/engine';
+import { generatePlan, watchWorkout } from '@plansays/engine';
+import type { IsoDate, RunRecord, RunSession } from '@plansays/engine';
 import {
   applyOperation,
   emptyDocument,
   makeOperation,
   rebuildNext,
   newChainState,
-} from '@openrun/training';
-import type { ImportInput, OperationBody, TrainingDocument } from '@openrun/training';
+} from '@plansays/training';
+import type { ImportInput, OperationBody, TrainingDocument } from '@plansays/training';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import { ACTIVITIES_KEY } from './activityStore';

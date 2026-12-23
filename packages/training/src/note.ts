@@ -1,4 +1,4 @@
-import { FEET_PER_METRE, InvalidRequestError, windowEnd } from '@openrun/engine';
+import { FEET_PER_METRE, InvalidRequestError, windowEnd } from '@plansays/engine';
 import type {
   ActivityType,
   ChangeNote,
@@ -6,7 +6,7 @@ import type {
   Plan,
   RunSession,
   Session,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { PlanChangeBody } from './operation.js';
 
 export type NoteExtra = {

@@ -1,4 +1,4 @@
-import type { TrackPoint } from '@openrun/engine';
+import type { TrackPoint } from '@plansays/engine';
 import { expect, it, vi } from 'vitest';
 import type { Client } from '../lib/sync/client';
 import { serverTracks } from './tracks';

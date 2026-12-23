@@ -1,6 +1,6 @@
-import type { IsoDate } from '@openrun/engine';
-import { emptyDocument } from '@openrun/training';
-import type { TrainingDocument } from '@openrun/training';
+import type { IsoDate } from '@plansays/engine';
+import { emptyDocument } from '@plansays/training';
+import type { TrainingDocument } from '@plansays/training';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import exampleJson from '../lib/export/example-export.json';
 import { chainOf } from '../lib/export/collect';

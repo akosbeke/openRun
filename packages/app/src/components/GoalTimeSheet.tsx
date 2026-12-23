@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import type { Plan } from '@openrun/engine';
+import type { Plan } from '@plansays/engine';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';

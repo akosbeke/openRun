@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { applyOperation, emptyDocument, makeOperation } from '@openrun/training';
+import { applyOperation, emptyDocument, makeOperation } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Saved } from '../trainingStore';
 import type { ConnectFlow } from './appSync';

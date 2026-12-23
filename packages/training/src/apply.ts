@@ -13,7 +13,7 @@ import {
   unlinkLog,
   withCopies,
   withRepKph,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivityRecord,
   ChangeNote,
@@ -24,7 +24,7 @@ import type {
   RunRecord,
   RunSummary,
   SessionLog,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import {
   advance,
   dismissGoal,

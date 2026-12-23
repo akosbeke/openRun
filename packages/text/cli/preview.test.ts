@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { fileURLToPath } from 'node:url';
-import { InvalidRequestError, PlanTooLongError, generatePlan } from '@openrun/engine';
-import type { PlanRequest } from '@openrun/engine';
+import { InvalidRequestError, PlanTooLongError, generatePlan } from '@plansays/engine';
+import type { PlanRequest } from '@plansays/engine';
 import { RUNNERS } from '../../engine/src/fixtures/runners.js';
 import { errorText, formatPlan, main } from './preview.js';
 

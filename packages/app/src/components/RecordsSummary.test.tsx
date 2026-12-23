@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import { RECORD_DISTANCES_M, summarize } from '@openrun/engine';
-import type { PersonalRecords, RunRecord, RunSummary } from '@openrun/engine';
+import { RECORD_DISTANCES_M, summarize } from '@plansays/engine';
+import type { PersonalRecords, RunRecord, RunSummary } from '@plansays/engine';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { RecordsSummary } from './RecordsSummary';

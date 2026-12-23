@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
-import type { IsoDate, PlanRequest } from '@openrun/engine';
-import { makeOperation } from '@openrun/training';
-import type { OperationBody } from '@openrun/training';
+import type { IsoDate, PlanRequest } from '@plansays/engine';
+import { makeOperation } from '@plansays/training';
+import type { OperationBody } from '@plansays/training';
 import { fixturePlans } from './plans';
 
 type StoredOperation = Exclude<OperationBody, { op: 'recordRuns' | 'deleteRuns' | 'importRuns' }>;

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { OFFERED, textFor } from '@openrun/text';
+import { OFFERED, textFor } from '@plansays/text';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LANGUAGE_KEY, languageOf, loadLanguage } from './language';
 import { readStorage } from './storage';
@@ -34,9 +34,9 @@ beforeEach(() => {
   document.documentElement.lang = 'en';
 });
 afterEach(() => {
-  window.openrunSplash?.ready();
-  delete window.openrunSplash;
-  delete window.openrunPhone;
+  window.plansaysSplash?.ready();
+  delete window.plansaysSplash;
+  delete window.plansaysPhone;
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -47,7 +47,7 @@ it.each(OFFERED)('says what the text package says: %s', (language) => {
   const { slow: takesLong, failed, tryAgain } = textFor(language).shell.start;
   localStorage.setItem(LANGUAGE_KEY, language);
   expect(slow()).toEqual([takesLong, tryAgain]);
-  window.openrunSplash?.fail();
+  window.plansaysSplash?.fail();
   expect(shown()).toEqual([failed, tryAgain]);
   expect(document.documentElement.lang).toBe(language);
 });
@@ -92,6 +92,6 @@ it.each([
   [{ languages: ['hu-HU'], chosen: 'de' }, GERMAN],
 ])('in the iOS app it follows what the phone says: %j', (phone, words) => {
   device(['en-IE']);
-  window.openrunPhone = phone;
+  window.plansaysPhone = phone;
   expect(slow()).toEqual(words);
 });

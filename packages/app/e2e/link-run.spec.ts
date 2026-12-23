@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { checkRunRecord, generatePlan, summarize } from '@openrun/engine';
-import type { RunSession } from '@openrun/engine';
-import { textFor } from '@openrun/text';
+import { checkRunRecord, generatePlan, summarize } from '@plansays/engine';
+import type { RunSession } from '@plansays/engine';
+import { textFor } from '@plansays/text';
 import type { Page } from '@playwright/test';
 import { runPanel, storedPlan, tab } from './helpers';
 import fixture from '../src/test/fixtures/run.json' with { type: 'json' };

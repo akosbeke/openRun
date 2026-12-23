@@ -323,7 +323,7 @@ describe('Settings', () => {
   it('links to the source code', () => {
     show();
     const link = screen.getByRole('link', { name: 'Source code and licence MPL-2.0' });
-    expect(link.getAttribute('href')).toBe('https://github.com/akosbeke/openRun');
+    expect(link.getAttribute('href')).toBe('https://github.com/akosbeke/plan-says-run');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noreferrer');
   });

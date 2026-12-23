@@ -20,7 +20,7 @@ import {
   type AssistantTokens,
   type TestServer,
 } from './test-helpers.js';
-import { DEFAULT_GRANTS } from '@openrun/coach';
+import { DEFAULT_GRANTS } from '@plansays/coach';
 import { createAssistant } from './assistants.js';
 import { FetchRefusedError } from './safeFetch.js';
 

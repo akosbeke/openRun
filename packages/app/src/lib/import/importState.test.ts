@@ -1,8 +1,8 @@
-import { logSession, moveSession } from '@openrun/engine';
-import type { IsoDate, RunSession, SessionLog } from '@openrun/engine';
+import { logSession, moveSession } from '@plansays/engine';
+import type { IsoDate, RunSession, SessionLog } from '@plansays/engine';
 import { vi } from 'vitest';
-import { pruneImportState } from '@openrun/training';
-import type { ImportState } from '@openrun/training';
+import { pruneImportState } from '@plansays/training';
+import type { ImportState } from '@plansays/training';
 import { fixturePlans } from '../../test/plans';
 import { IMPORT_KEY, loadImportState, pendingTreadmill, saveImportState } from './importState';
 

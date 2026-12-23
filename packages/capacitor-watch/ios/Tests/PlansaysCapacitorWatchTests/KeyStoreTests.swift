@@ -1,9 +1,16 @@
 import Security
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
+
+// Apart from the tests below, which are skipped where the Keychain is closed
+final class KeyStoreNameTests: XCTestCase {
+    func testKeepsTheNameThatStoredKeysHave() {
+        XCTAssertEqual(KeyStore().service, "org.openrun.server")
+    }
+}
 
 final class KeyStoreTests: XCTestCase {
-    private let store = KeyStore(service: "org.openrun.server.tests", account: "device-key")
+    private let store = KeyStore(service: "run.plansays.server.tests", account: "device-key")
 
     override func setUpWithError() throws {
         do {

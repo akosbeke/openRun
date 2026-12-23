@@ -1,5 +1,5 @@
-import { WEEKDAYS, kphPer } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, StepGoal, Weekday } from '@openrun/engine';
+import { WEEKDAYS, kphPer } from '@plansays/engine';
+import type { DistanceUnit, IsoDate, StepGoal, Weekday } from '@plansays/engine';
 
 // A formatted value cut into numbers and words, so that a screen can set them apart
 export type Measure = readonly { readonly text: string; readonly num: boolean }[];

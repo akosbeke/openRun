@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import type { ExportNote, Text } from '@openrun/text';
+import type { ExportNote, Text } from '@plansays/text';
 import { localToday } from '../dates';
 import { readStorage, trackStore } from '../storage';
 import { useText } from '../text';

@@ -1,7 +1,7 @@
 import type { FC } from 'react';
-import { WATCH_DAYS } from '@openrun/engine';
-import type { IsoDate, RunSession } from '@openrun/engine';
-import type { WatchRunStatus } from '@openrun/text';
+import { WATCH_DAYS } from '@plansays/engine';
+import type { IsoDate, RunSession } from '@plansays/engine';
+import type { WatchRunStatus } from '@plansays/text';
 import { addDays } from '../lib/dates';
 import { useText } from '../lib/text';
 import type { WatchState } from '../lib/watch/sync';

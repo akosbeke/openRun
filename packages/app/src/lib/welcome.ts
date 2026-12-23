@@ -1,14 +1,14 @@
 declare global {
   interface Window {
     // Set by the iOS UI tests (CapacitorView) to skip the welcome pages
-    openrunSkipWelcome?: boolean;
+    plansaysSkipWelcome?: boolean;
   }
 }
 
 export const WELCOME_KEY = 'openrun.welcomed';
 
 export function isWelcomed(storage: Pick<Storage, 'getItem'>): boolean {
-  return window.openrunSkipWelcome === true || storage.getItem(WELCOME_KEY) !== null;
+  return window.plansaysSkipWelcome === true || storage.getItem(WELCOME_KEY) !== null;
 }
 
 export function markWelcomed(storage: Pick<Storage, 'setItem'>): void {

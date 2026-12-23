@@ -1,4 +1,4 @@
-import type { AccountProblem, Text } from '@openrun/text';
+import type { AccountProblem, Text } from '@plansays/text';
 import {
   checkPassword,
   deleteAccount,

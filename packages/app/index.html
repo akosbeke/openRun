@@ -146,7 +146,7 @@
     <script>
       (() => {
         const splash = document.getElementById('splash');
-        if (window.openrunSkipSplash) {
+        if (window.plansaysSkipSplash) {
           splash.remove();
           return;
         }
@@ -171,7 +171,7 @@
           },
         };
         // Picks as src/lib/language.ts does. The iOS app keeps the choice in a file, so it hands it over
-        const phone = window.openrunPhone;
+        const phone = window.plansaysPhone;
         const stored = () => {
           try {
             return localStorage.getItem('openrun.language');
@@ -238,7 +238,7 @@
             requestAnimationFrame(() => requestAnimationFrame(resolve)),
           ).then(() => launchScreen.postMessage('drawn'));
         }
-        window.openrunSplash = { fail, ready, shown };
+        window.plansaysSplash = { fail, ready, shown };
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>

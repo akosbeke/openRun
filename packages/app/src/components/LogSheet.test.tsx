@@ -1,7 +1,7 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { PlanInvariantError, logFor, logSession, pacedReps } from '@openrun/engine';
-import type { DistanceUnit, Plan, RunSession, SessionLog } from '@openrun/engine';
+import { PlanInvariantError, logFor, logSession, pacedReps } from '@plansays/engine';
+import type { DistanceUnit, Plan, RunSession, SessionLog } from '@plansays/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
 import { TextContext } from '../lib/text';

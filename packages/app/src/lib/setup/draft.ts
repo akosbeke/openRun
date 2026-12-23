@@ -9,8 +9,8 @@ import type {
   StrengthPrefs,
   Style,
   Weekday,
-} from '@openrun/engine';
-import type { SetupStep } from '@openrun/text';
+} from '@plansays/engine';
+import type { SetupStep } from '@plansays/text';
 
 export const SETUP_STEPS = [
   'kind',

@@ -1,6 +1,6 @@
 import type { FC } from 'react';
-import { unbroken } from '@openrun/text';
-import type { LostData } from '@openrun/text';
+import { unbroken } from '@plansays/text';
+import type { LostData } from '@plansays/text';
 import type { Missing } from '../lib/export/collect';
 import { localToday } from '../lib/dates';
 import type { RestoreSummary } from '../lib/restore/merge';

@@ -1,6 +1,6 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import {
   applyOperation,
   changeNote,
@@ -8,8 +8,8 @@ import {
   makeOperation,
   newChainState,
   proposalOf,
-} from '@openrun/training';
-import type { Operation, PlanChangeBody, TrainingDocument } from '@openrun/training';
+} from '@plansays/training';
+import type { Operation, PlanChangeBody, TrainingDocument } from '@plansays/training';
 import { vi } from 'vitest';
 import type { Sync } from '../lib/sync/controller';
 import type { QueueEntry } from '../lib/sync/types';

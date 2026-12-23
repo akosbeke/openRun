@@ -9,7 +9,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
-  delete window.openrunPhone;
+  delete window.plansaysPhone;
 });
 
 it.each([
@@ -27,7 +27,7 @@ it.each([
 // The web view gives only the first language of the phone
 it('takes the languages of the phone from the iOS app', () => {
   deviceList(['fr-FR']);
-  window.openrunPhone = { languages: ['fr-FR', 'hu-HU'], chosen: 'en' };
+  window.plansaysPhone = { languages: ['fr-FR', 'hu-HU'], chosen: 'en' };
   expect(languageOf('device')).toBe('hu');
 });
 

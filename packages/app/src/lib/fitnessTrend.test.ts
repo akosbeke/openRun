@@ -1,7 +1,7 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { describe, expect, it } from 'vitest';
-import { vdotFromResult } from '@openrun/engine';
-import type { FitnessEntry } from '@openrun/engine';
+import { vdotFromResult } from '@plansays/engine';
+import type { FitnessEntry } from '@plansays/engine';
 import { tenKChange, trendPath, trendPoints, trendTicks } from './fitnessTrend';
 
 const text = textFor('en');

@@ -466,7 +466,7 @@ legend.setup-label {
   font-weight: 400;
 }
 
-/* Welcome: each part of openRun keeps its colour, on page 1 and in its Not now sheet */
+/* Welcome: each part of Plan Says Run keeps its colour, on page 1 and in its Not now sheet */
 :is(.welcome-icon, .welcome-without) {
   &[data-part='plan'] {
     --part: var(--effort-2);

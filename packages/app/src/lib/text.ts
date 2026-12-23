@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
-import { textFor } from '@openrun/text';
-import type { Text } from '@openrun/text';
+import { textFor } from '@plansays/text';
+import type { Text } from '@plansays/text';
 import type { LanguageChoice } from './language';
 
 // Set by LanguageProvider, with the region of the device, which the numbers and dates follow

@@ -28,7 +28,7 @@ async function openSlowly(page: Page) {
   await page.route(ENTRY, () => {});
   // The page does not finish loading without its script
   await page.goto('/', { waitUntil: 'commit' });
-  await page.waitForFunction(() => window.openrunSplash);
+  await page.waitForFunction(() => window.plansaysSplash);
 }
 
 const lightAnimations = (page: Page) =>
@@ -185,11 +185,11 @@ for (const [theme, system, bg, ink] of [
 test('an app that is ready after a message gets the logo back', async ({ page }) => {
   await openSlowly(page);
   await page.clock.runFor(500);
-  await page.evaluate(() => window.openrunSplash?.fail());
+  await page.evaluate(() => window.plansaysSplash?.fail());
   await expect(page.getByRole('status')).toContainText(FAILED);
   await expect(logo(page)).toBeHidden();
 
-  await page.evaluate(() => window.openrunSplash?.ready());
+  await page.evaluate(() => window.plansaysSplash?.ready());
   await expect(message(page)).toBeEmpty();
   await expect(logo(page)).toBeVisible();
 });
@@ -197,7 +197,7 @@ test('an app that is ready after a message gets the logo back', async ({ page })
 test('once the app is ready, neither time nor an error brings a message', async ({ page }) => {
   await openSlowly(page);
   await page.evaluate(() => {
-    window.openrunSplash?.ready();
+    window.plansaysSplash?.ready();
     // As from a script that does not load: it does not bubble
     document.body.dispatchEvent(new Event('error'));
   });
@@ -223,13 +223,13 @@ test('in the app the still logo shows at once and reports that it is drawn', asy
   // Some frames of the stopped clock
   await page.clock.runFor(50);
   expect(await posted()).toEqual(['drawn']);
-  expect(await page.evaluate(() => window.openrunSplash?.shown)).toBe('gone');
+  expect(await page.evaluate(() => window.plansaysSplash?.shown)).toBe('gone');
   await page.clock.runFor(450);
   await expect(splash(page)).toHaveAttribute('data-state', 'laps');
 });
 
 test('a page told to skip the loading screen has none', async ({ page }) => {
-  await page.addInitScript(() => Object.assign(window, { openrunSkipSplash: true }));
+  await page.addInitScript(() => Object.assign(window, { plansaysSkipSplash: true }));
   await openWithoutApp(page);
   await expect(page.locator('#root')).toBeAttached();
   await expect(splash(page)).toHaveCount(0);
@@ -475,7 +475,7 @@ test('an app that is ready in the middle of a lap lets it end before the final l
   await recordSplash(page, { hold: 'light' });
   const loadApp = await openLate(page);
   await page.evaluate(() => {
-    const api = window.openrunSplash;
+    const api = window.plansaysSplash;
     if (!api) throw new Error('There is no loading screen');
     const { ready } = api;
     api.ready = () => {
@@ -572,7 +572,7 @@ test('the app opens after the slow message', async ({ page }) => {
     await route.continue();
   });
   await page.reload({ waitUntil: 'commit' });
-  await page.waitForFunction(() => window.openrunSplash);
+  await page.waitForFunction(() => window.plansaysSplash);
   await page.clock.runFor(10_000);
   await expect(message(page)).toContainText(SLOW);
 

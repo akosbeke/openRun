@@ -8,9 +8,9 @@
     "target": "ES2022",
     "types": ["vitest/globals"],
     "paths": {
-      "@openrun/engine": ["../engine/src/index.ts"],
-      "@openrun/text": ["../text/src/index.ts"],
-      "@openrun/training": ["../training/src/index.ts"]
+      "@plansays/engine": ["../engine/src/index.ts"],
+      "@plansays/text": ["../text/src/index.ts"],
+      "@plansays/training": ["../training/src/index.ts"]
     },
     "skipLibCheck": true
   },

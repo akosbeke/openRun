@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
-import { AppSettings } from '@openrun/capacitor-watch';
-import type { Language, Text } from '@openrun/text';
+import { AppSettings } from '@plansays/capacitor-watch';
+import type { Language, Text } from '@plansays/text';
 import type { LanguageChoice } from './language';
 
 // iOS writes the day and the time itself, as it posts the notification while the app may not run.

@@ -52,7 +52,7 @@ const plugins = vi.hoisted(() => ({
   status: vi.fn(async () => ({ supported: false, authorization: 'notDetermined' })),
   replaceAll: vi.fn(async () => ({ scheduled: [] })),
 }));
-vi.mock('@openrun/capacitor-watch', () => ({
+vi.mock('@plansays/capacitor-watch', () => ({
   RunImport: { reset: plugins.reset },
   AppSettings: { setTheme: plugins.setTheme },
   WatchScheduler: { status: plugins.status, replaceAll: plugins.replaceAll },

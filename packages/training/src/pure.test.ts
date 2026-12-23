@@ -15,7 +15,7 @@ const IMPORT =
 const importsOf = (text: string): string[] =>
   [...text.matchAll(IMPORT)].map((m) => m[2] ?? m[4] ?? m[6] ?? `import(${m[7]})`);
 
-const ALLOWED = /^(@openrun\/engine$|\.\.?\/)/;
+const ALLOWED = /^(@plansays\/engine$|\.\.?\/)/;
 
 describe('the training package is pure', () => {
   it('has source files to check', () => {
@@ -30,7 +30,7 @@ describe('the training package is pure', () => {
 
   it('finds imports in every form', () => {
     const text = [
-      `import { a } from '@openrun/engine';`,
+      `import { a } from '@plansays/engine';`,
       `import type { B } from "./b.js";`,
       `export * from './c.js';`,
       `import 'node:fs';`,
@@ -43,7 +43,7 @@ describe('the training package is pure', () => {
       `const i = { path: 'args.change.from', key: 'from' };`,
     ].join('\n');
     expect(importsOf(text)).toEqual([
-      '@openrun/engine',
+      '@plansays/engine',
       './b.js',
       './c.js',
       'node:fs',

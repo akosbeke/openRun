@@ -6,7 +6,7 @@ final class SetupTests: XCTestCase {
     }
 
     func testFreshInstallReachesToday() {
-        let app = OpenRunApp.launchFresh()
+        let app = PlanSaysRunApp.launchFresh()
         createBasePlan(app)
 
         XCTAssertTrue(
@@ -38,7 +38,7 @@ final class SetupTests: XCTestCase {
     // itself is checked on the phone
     func testTheSwipeBackIsOnOnlyWhereBackGoesBack() {
         let app = XCUIApplication()
-        app.launchArguments = OpenRunApp.arguments() + ["-showSwipeBack", "YES"]
+        app.launchArguments = PlanSaysRunApp.arguments() + ["-showSwipeBack", "YES"]
         app.launch()
         let swipe = app.otherElements["swipeBack"]
         XCTAssertTrue(swipe.waitForExistence(timeout: 20), "The app shows no swipe state")
@@ -83,10 +83,10 @@ final class SetupTests: XCTestCase {
 
     // Also shows that the locale launchFresh() sets reaches the app's region
     func testTheRegionPicksTheUnitTheAppStartsIn() {
-        let app = OpenRunApp.launchFresh(locale: "en_US")
+        let app = PlanSaysRunApp.launchFresh(locale: "en_US")
         expectUnit(app, "miles")
 
-        app.launchArguments = OpenRunApp.arguments()
+        app.launchArguments = PlanSaysRunApp.arguments()
         app.launch()
         expectUnit(app, "km")
     }

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { FC, ReactNode } from 'react';
-import { unbroken } from '@openrun/text';
+import { unbroken } from '@plansays/text';
 import { OWN_WORDS } from '../../lib/ownWords';
 import { unbrokenNode } from '../../lib/unbroken';
 

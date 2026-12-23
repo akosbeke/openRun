@@ -1,7 +1,7 @@
-import { PlanTooShortError, generatePlan } from '@openrun/engine';
-import type * as Engine from '@openrun/engine';
-import type { PlanRequest } from '@openrun/engine';
-import { textFor } from '@openrun/text';
+import { PlanTooShortError, generatePlan } from '@plansays/engine';
+import type * as Engine from '@plansays/engine';
+import type { PlanRequest } from '@plansays/engine';
+import { textFor } from '@plansays/text';
 import { vi } from 'vitest';
 import type { SetupDraft } from './draft';
 import { draftToRequest } from './draft';
@@ -12,7 +12,7 @@ const text = textFor('en');
 const engine = vi.hoisted(() => ({
   fail: undefined as ((r: PlanRequest) => Error | undefined) | undefined,
 }));
-vi.mock('@openrun/engine', async (importOriginal) => {
+vi.mock('@plansays/engine', async (importOriginal) => {
   const actual = await importOriginal<typeof Engine>();
   return {
     ...actual,

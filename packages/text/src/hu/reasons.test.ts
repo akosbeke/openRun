@@ -1,5 +1,5 @@
-import { InvalidRequestError, generatePlan, withUnit } from '@openrun/engine';
-import type { DistanceUnit, PlanRequest, Reason, ReasonCode } from '@openrun/engine';
+import { InvalidRequestError, generatePlan, withUnit } from '@plansays/engine';
+import type { DistanceUnit, PlanRequest, Reason, ReasonCode } from '@plansays/engine';
 import { RUNNERS } from '../../../engine/src/fixtures/runners.js';
 import { hungarianFormat } from './format.js';
 import { reasonTexts } from './reasons.js';

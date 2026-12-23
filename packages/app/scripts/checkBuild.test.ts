@@ -9,7 +9,7 @@ import { DEMO_CODES, SERVED_CODES, checkBuild } from './checkBuild';
 
 let dist: string;
 beforeEach(() => {
-  dist = mkdtempSync(join(tmpdir(), 'openrun-dist-'));
+  dist = mkdtempSync(join(tmpdir(), 'plansays-dist-'));
   mkdirSync(join(dist, 'assets'));
 });
 afterEach(() => rmSync(dist, { recursive: true }));

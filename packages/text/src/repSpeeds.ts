@@ -1,4 +1,4 @@
-import type { DistanceUnit, PlannedRep } from '@openrun/engine';
+import type { DistanceUnit, PlannedRep } from '@plansays/engine';
 import type { Format } from './format.js';
 
 type Band = PlannedRep['band'];

@@ -1,4 +1,4 @@
-import type { DistanceUnit } from '@openrun/engine';
+import type { DistanceUnit } from '@plansays/engine';
 import { applyOperation } from './apply.js';
 import { checkDocument } from './check.js';
 import type { TrainingDocument } from './document.js';
@@ -28,7 +28,7 @@ const change = (kind: PlanChange['op']) => {
 const json = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
 
 describe('changeNote', () => {
-  // The server and the restore must take every change openRun makes
+  // The server and the restore must take every change Plan Says Run makes
   it.each(changes.map((f) => [f.op.op, f] as const))(
     'the note of %s passes the checks of an operation and of a document',
     (_, fixture) => {

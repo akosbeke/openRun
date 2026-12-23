@@ -1,4 +1,4 @@
-import type { FitnessCause, PaceSession, RaceResult } from '@openrun/engine';
+import type { FitnessCause, PaceSession, RaceResult } from '@plansays/engine';
 import type { FitnessSource } from '../../codes.js';
 import { textFor } from '../../text.js';
 

@@ -25,7 +25,7 @@ type Params = Record<string, unknown>;
 type ServerInfo = { name: string; title?: string; version: string };
 
 // What a host with none of its own says it is
-const TEST_SERVER: ServerInfo = { name: 'openrun-coach-test', version: '0.2.0' };
+const TEST_SERVER: ServerInfo = { name: 'plansays-coach-test', version: '0.2.0' };
 
 export type ProtocolOptions = { serverInfo?: ServerInfo };
 

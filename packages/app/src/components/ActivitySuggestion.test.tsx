@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { activitySuggestion, easeForActivity, shortenForActivity } from '@openrun/engine';
-import type { ActivityRecord, IsoDate, Plan } from '@openrun/engine';
+import { activitySuggestion, easeForActivity, shortenForActivity } from '@plansays/engine';
+import type { ActivityRecord, IsoDate, Plan } from '@plansays/engine';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { fixturePlans } from '../test/plans';

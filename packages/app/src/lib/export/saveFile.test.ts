@@ -15,7 +15,7 @@ vi.mock('@capacitor/filesystem', () => ({
 const native = vi.hoisted(() => ({ on: true }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.on } }));
 const settings = vi.hoisted(() => ({ shareFile: vi.fn() }));
-vi.mock('@openrun/capacitor-watch', () => ({ AppSettings: settings }));
+vi.mock('@plansays/capacitor-watch', () => ({ AppSettings: settings }));
 
 const FILE = { name: 'openrun.json', type: 'application/json' } as const;
 const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;

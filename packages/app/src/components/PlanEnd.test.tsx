@@ -1,10 +1,10 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { followOn, generatePlan, logSession } from '@openrun/engine';
-import type { Plan, Reason, RunSession } from '@openrun/engine';
+import { followOn, generatePlan, logSession } from '@plansays/engine';
+import type { Plan, Reason, RunSession } from '@plansays/engine';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
-import type { ArchivedPlan } from '@openrun/training';
+import type { ArchivedPlan } from '@plansays/training';
 import { toHash } from '../lib/route';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans, raceChain } from '../test/plans';

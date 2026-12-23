@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { generatePlan } from '@openrun/engine';
-import type { Session } from '@openrun/engine';
+import { generatePlan } from '@plansays/engine';
+import type { Session } from '@plansays/engine';
 import { historyEntries, storedPlan, tab } from './helpers';
 import { expect, test } from './test';
 

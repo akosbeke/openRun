@@ -1,4 +1,4 @@
-import { InvalidRequestError } from '@openrun/engine';
+import { InvalidRequestError } from '@plansays/engine';
 
 export type JsonSchema = {
   type: 'object' | 'string' | 'number' | 'integer' | 'boolean' | 'array';

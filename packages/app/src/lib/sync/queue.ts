@@ -1,5 +1,5 @@
-import { EngineError } from '@openrun/engine';
-import type { RefusalReason, SyncedChange } from '@openrun/text';
+import { EngineError } from '@plansays/engine';
+import type { RefusalReason, SyncedChange } from '@plansays/text';
 import {
   MissingUnitError,
   NoGoalRaceError,
@@ -7,8 +7,8 @@ import {
   applyOperation,
   fingerprint,
   needsExpect,
-} from '@openrun/training';
-import type { Operation, TrainingDocument } from '@openrun/training';
+} from '@plansays/training';
+import type { Operation, TrainingDocument } from '@plansays/training';
 import type { LogPage, SendAnswer } from './client';
 import type { Hold, QueueEntry, SyncState } from './types';
 

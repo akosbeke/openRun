@@ -8,8 +8,8 @@ import {
   generatePlan,
   metresPer,
   withUnit,
-} from '@openrun/engine';
-import type { DistanceUnit, Plan } from '@openrun/engine';
+} from '@plansays/engine';
+import type { DistanceUnit, Plan } from '@plansays/engine';
 import { PlanOverview } from '../../../components/PlanOverview';
 import { ReplaceSheet } from '../../../components/ReplaceSheet';
 import { Button } from '../../../components/ui/Button';
@@ -27,7 +27,7 @@ import { faultOf, useLoggedFault } from '../../../lib/problemMessage';
 import { setupMessage } from '../../../lib/setup/errors';
 import { stepForField } from '../../../lib/setup/steps';
 import type { AnswerStep } from '../../../lib/setup/steps';
-import type { Text } from '@openrun/text';
+import type { Text } from '@plansays/text';
 import { useText } from '../../../lib/text';
 import { useUnit } from '../../../lib/unit';
 import { SetupFrame } from '../SetupFrame';

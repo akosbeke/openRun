@@ -1,5 +1,5 @@
-import { ENGINE_VERSION, EngineError, countsForPaceCheck, watchWorkout } from '@openrun/engine';
-import type { IsoDate, RunSession } from '@openrun/engine';
+import { ENGINE_VERSION, EngineError, countsForPaceCheck, watchWorkout } from '@plansays/engine';
+import type { IsoDate, RunSession } from '@plansays/engine';
 import { MissingUnitError, applyOperation } from './apply.js';
 import { NoGoalRaceError } from './chain.js';
 import { checkDocument } from './check.js';

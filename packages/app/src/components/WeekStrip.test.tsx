@@ -1,6 +1,6 @@
-import { textFor } from '@openrun/text';
-import { logSession } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession } from '@openrun/engine';
+import { textFor } from '@plansays/text';
+import { logSession } from '@plansays/engine';
+import type { IsoDate, Plan, RunSession } from '@plansays/engine';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addDays, planRange, sessionsOn } from '../lib/dates';

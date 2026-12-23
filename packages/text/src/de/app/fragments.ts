@@ -1,4 +1,4 @@
-import type { SkipReason } from '@openrun/engine';
+import type { SkipReason } from '@plansays/engine';
 import { ago } from '../../ago.js';
 import type { NearDay } from '../../codes.js';
 import { pluralIn } from '../../plural.js';

@@ -1,7 +1,7 @@
 import { useImperativeHandle, useState } from 'react';
 import type { Ref } from 'react';
 import { flushSync } from 'react-dom';
-import { chainEnd } from '@openrun/engine';
+import { chainEnd } from '@plansays/engine';
 import type {
   ActivityRecord,
   ActivitySession,
@@ -11,9 +11,9 @@ import type {
   Session,
   StrengthSession,
   Week,
-} from '@openrun/engine';
-import { unbroken } from '@openrun/text';
-import type { SessionState, Text } from '@openrun/text';
+} from '@plansays/engine';
+import { unbroken } from '@plansays/text';
+import type { SessionState, Text } from '@plansays/text';
 import { addDays, weekEnd } from '../lib/dates';
 import { dayLabel, mainSession, sessionSeconds, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';

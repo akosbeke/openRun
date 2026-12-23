@@ -33,8 +33,8 @@ To only look at the server on your own computer, skip step 2. It then runs at
 ## 1. Get the files
 
 ```
-git clone https://github.com/akosbeke/openRun.git
-cd openRun/packages/server
+git clone https://github.com/akosbeke/plan-says-run.git
+cd plan-says-run/packages/server
 ```
 
 Run every later command from this folder, `packages/server`.
@@ -200,7 +200,9 @@ As a second safety net, each runner can export their own training in the app, un
 
 1. Back up, as above.
 2. Note the version you have, in case you need to go back: `git rev-parse HEAD`
-3. Get the new version and start it:
+3. Only if you set the server up while the app was called openRun, stop it under its old name:
+   `docker compose -p openrun down`. Your training is in the `data` folder and stays.
+4. Get the new version and start it:
 
 ```
 git pull
@@ -213,7 +215,8 @@ which one to update, and changes wait on the phone until then.
 
 **To go back,** an older server can't open an upgraded database, so you need the backup as well. Run
 `git checkout <the version you noted>`, then follow [Restore](#restore-a-backup). A newer app may ask for
-a newer server until you update again. To follow new versions again later, run
+a newer server until you update again. To go back to a version from when the app was called openRun, first
+run `docker compose -p plan-says-run down`. To follow new versions again later, run
 `git checkout main`.
 
 ## Restore a backup
@@ -394,7 +397,7 @@ stays.
 Until Plan Says Run is in the App Store, you build the app on a Mac with Xcode, [Node](https://nodejs.org) 24
 and an Apple account.
 
-1. Get the files as in step 1 of this guide. In the top folder, `openRun`, run:
+1. Get the files as in step 1 of this guide. In the top folder, `plan-says-run`, run:
 
 ```
 npm ci
@@ -406,7 +409,7 @@ npm run ios:sync
 
 ```
 DEVELOPMENT_TEAM = ABCDE12345
-PRODUCT_BUNDLE_IDENTIFIER = org.openrun.app.yourname
+PRODUCT_BUNDLE_IDENTIFIER = run.plansays.app.yourname
 ```
 
 3. Open `packages/app/ios/App/App.xcodeproj` in Xcode, choose your connected iPhone at the top and

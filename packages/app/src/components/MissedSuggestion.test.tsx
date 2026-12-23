@@ -5,8 +5,8 @@ import {
   generatePlan,
   logSession,
   missedSuggestion,
-} from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+} from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { FIXTURES } from '../lib/planSource';

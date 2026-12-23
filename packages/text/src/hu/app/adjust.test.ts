@@ -1,4 +1,4 @@
-import type { ActivitySession, RaceSession, RunSession, Session } from '@openrun/engine';
+import type { ActivitySession, RaceSession, RunSession, Session } from '@plansays/engine';
 import { textFor } from '../../text.js';
 
 const { adjust } = textFor('hu');

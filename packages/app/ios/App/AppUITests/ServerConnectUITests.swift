@@ -1,6 +1,6 @@
 import XCTest
 
-// Connects to the openRun server scripts/ios-simtest.sh starts in Docker, with the address and the
+// Connects to the Plan Says Run server scripts/ios-simtest.sh starts in Docker, with the address and the
 // runner's sign-in it passes. The script then checks that the server holds the skip. The relaunch
 // proves the key comes back from the Keychain: a sync without it ends in "Disconnected".
 final class ServerConnectUITests: XCTestCase {
@@ -10,9 +10,9 @@ final class ServerConnectUITests: XCTestCase {
 
     func testConnectAndSendAChange() throws {
         let env = ProcessInfo.processInfo.environment
-        let server = try XCTUnwrap(env["OPENRUN_TEST_SERVER"], "Run this through scripts/ios-simtest.sh, which starts the server")
-        let runner = try XCTUnwrap(env["OPENRUN_TEST_RUNNER"])
-        let password = try XCTUnwrap(env["OPENRUN_TEST_PASSWORD"])
+        let server = try XCTUnwrap(env["PLANSAYS_TEST_SERVER"], "Run this through scripts/ios-simtest.sh, which starts the server")
+        let runner = try XCTUnwrap(env["PLANSAYS_TEST_RUNNER"])
+        let password = try XCTUnwrap(env["PLANSAYS_TEST_PASSWORD"])
         let host = try XCTUnwrap(URLComponents(string: server).flatMap { c in c.host.map { "\($0):\(c.port ?? 80)" } })
 
         let app = openSettingsPage("Your server")
@@ -94,7 +94,7 @@ final class ServerConnectUITests: XCTestCase {
     }
 
     // The first of the candidates to show up. The sheet's page belongs to Safari's view service, which
-    // some iOS versions show in openRun's tree.
+    // some iOS versions show in Plan Says Run's tree.
     private func sheetElement(
         _ app: XCUIApplication, _ candidates: [(XCUIElement.ElementType, String)], timeout: TimeInterval
     ) -> XCUIElement? {

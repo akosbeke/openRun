@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import type { ActivityRecord, IsoDate, RunSummary } from '@openrun/engine';
+import type { ActivityRecord, IsoDate, RunSummary } from '@plansays/engine';
 import { ActivityRow } from '../components/ActivityRow';
 import { ImportFailedNotice } from '../components/ImportFailedNotice';
 import { RunRow } from '../components/RunRow';

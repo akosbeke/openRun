@@ -1,4 +1,4 @@
-import type { ChangeNote, IsoDate, Problem, StandardDistance } from '@openrun/engine';
+import type { ChangeNote, IsoDate, Problem, StandardDistance } from '@plansays/engine';
 
 // What the app has words for and the engine has no type for
 

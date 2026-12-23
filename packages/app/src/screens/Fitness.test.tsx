@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import { vdotFromResult } from '@openrun/engine';
-import type { FitnessEntry } from '@openrun/engine';
+import { vdotFromResult } from '@plansays/engine';
+import type { FitnessEntry } from '@plansays/engine';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { Fitness } from './Fitness';
 

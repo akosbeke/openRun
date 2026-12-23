@@ -15,7 +15,7 @@ import {
   problemOf,
   recalibrate,
   withUnit,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   DistanceUnit,
   IsoDate,
@@ -23,7 +23,7 @@ import type {
   PlanRequest,
   Problem,
   RaceResult,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { ArchivedPlan } from './archive.js';
 import { newChainState, newPlanState, updatePlan } from './plan.js';
 import type { ChainState, PlanState } from './plan.js';

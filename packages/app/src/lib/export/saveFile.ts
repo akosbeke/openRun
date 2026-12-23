@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
-import { AppSettings } from '@openrun/capacitor-watch';
+import { AppSettings } from '@plansays/capacitor-watch';
 import { isNotFound } from '../fileStorage';
 
 export type ExportFile = {

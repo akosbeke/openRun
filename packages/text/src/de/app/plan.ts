@@ -1,4 +1,4 @@
-import type { DistanceUnit, PaceZones, PhaseName, Problem, Week } from '@openrun/engine';
+import type { DistanceUnit, PaceZones, PhaseName, Problem, Week } from '@plansays/engine';
 import type { PlanText } from '../../en/app/plan.js';
 import type { Shared } from '../../en/app/shared.js';
 import type { ProblemText } from '../../en/problems.js';

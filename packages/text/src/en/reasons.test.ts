@@ -3,8 +3,8 @@ import {
   InvalidRequestError,
   LOADED_WEEKS_BEFORE_CUTBACK,
   generatePlan,
-} from '@openrun/engine';
-import type { Reason, ReasonCode } from '@openrun/engine';
+} from '@plansays/engine';
+import type { Reason, ReasonCode } from '@plansays/engine';
 import { benchmarkRequest } from '../../../engine/src/fixtures/requests.js';
 import { textFor } from '../text.js';
 

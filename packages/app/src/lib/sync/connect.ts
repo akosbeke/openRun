@@ -1,6 +1,6 @@
-import type { TrackPoint } from '@openrun/engine';
-import type { ConnectProblem } from '@openrun/text';
-import type { TrainingDocument } from '@openrun/training';
+import type { TrackPoint } from '@plansays/engine';
+import type { ConnectProblem } from '@plansays/text';
+import type { TrainingDocument } from '@plansays/training';
 import type { PlanStorage } from '../planStore';
 import { loadTrack } from '../runStore';
 import type { TrackStore } from '../trackStore';
@@ -41,6 +41,7 @@ export type ConnectDeps = {
   ) => Promise<void>;
 };
 
+// The app and every server know each other by these, from when the app was called openRun
 const CLIENT_ID = 'openrun-app';
 const REDIRECT_URI = 'openrun://connected';
 const CALLBACK_SCHEME = 'openrun';

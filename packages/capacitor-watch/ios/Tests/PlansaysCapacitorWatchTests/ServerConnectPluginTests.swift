@@ -1,6 +1,6 @@
 import Capacitor
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 final class ServerConnectPluginTests: XCTestCase {
     private func rejectCode(_ method: String, _ options: [String: Any], _ run: (ServerConnectPlugin, CAPPluginCall) -> Void) throws -> String? {

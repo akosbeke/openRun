@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import type { DistanceUnit } from '@openrun/engine';
+import type { DistanceUnit } from '@plansays/engine';
 import { useText } from '../../../lib/text';
 import { fromKm, toKm, useUnit } from '../../../lib/unit';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';

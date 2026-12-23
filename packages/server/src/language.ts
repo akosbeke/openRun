@@ -1,4 +1,4 @@
-import { OFFERED, pickLanguage, textFor, type Text } from '@openrun/text';
+import { OFFERED, pickLanguage, textFor, type Text } from '@plansays/text';
 import type { Database } from './db.js';
 import type { Request } from './http.js';
 
@@ -23,7 +23,7 @@ export function cleanLocale(raw: unknown): string | undefined {
   }
 }
 
-/** The first of the tags in a language openRun has. */
+/** The first of the tags in a language Plan Says Run has. */
 function firstOffered(tags: readonly string[]): string | undefined {
   for (const tag of tags) {
     const locale = cleanLocale(tag);
@@ -59,11 +59,11 @@ function byWeight(header: string): string[] {
     .map(({ tag }) => tag);
 }
 
-/** The locale the browser wants most, of those in a language openRun has. */
+/** The locale the browser wants most, of those in a language Plan Says Run has. */
 export const browserLocale = (req: Request): string | undefined =>
   firstOffered(byWeight(req.headers['accept-language'] ?? ''));
 
-/** The locale a page is shown in, when it is in a language openRun has. */
+/** The locale a page is shown in, when it is in a language Plan Says Run has. */
 export const pageLocale = (req: Request): string | undefined =>
   askedLocale(req) ?? browserLocale(req);
 

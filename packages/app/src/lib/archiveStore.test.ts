@@ -1,5 +1,5 @@
-import { logSession } from '@openrun/engine';
-import type { IsoDate } from '@openrun/engine';
+import { logSession } from '@plansays/engine';
+import type { IsoDate } from '@plansays/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import {
@@ -12,7 +12,7 @@ import {
   loadWholeArchive,
   setArchivedResult,
 } from './archiveStore';
-import type { ArchivedPlan } from '@openrun/training';
+import type { ArchivedPlan } from '@plansays/training';
 import { REJECTED_KEY } from './planStore';
 
 const memoryStorage = (entries: Record<string, string> = {}) => {

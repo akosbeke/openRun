@@ -41,7 +41,7 @@ export async function startTestServer(
   if (opts.webAppDir !== undefined && !webApp) {
     throw new Error(`No index.html in ${opts.webAppDir}`);
   }
-  const dataDir = await mkdtemp(join(tmpdir(), 'openrun-server-'));
+  const dataDir = await mkdtemp(join(tmpdir(), 'plansays-server-'));
   const file = join(dataDir, 'openrun.db');
   opts.seed?.(file);
   const db = openDatabase(file);

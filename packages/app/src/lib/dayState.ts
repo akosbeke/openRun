@@ -1,4 +1,4 @@
-import { activityDone, logFor } from '@openrun/engine';
+import { activityDone, logFor } from '@plansays/engine';
 import type {
   ActivityRecord,
   DistanceUnit,
@@ -6,9 +6,9 @@ import type {
   Plan,
   RaceResult,
   Session,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { addDays, nearDay, planRange, sessionsOn } from './dates';
-import type { SessionState, Text } from '@openrun/text';
+import type { SessionState, Text } from '@plansays/text';
 import { sized } from './format';
 import { dayEffort } from './session';
 

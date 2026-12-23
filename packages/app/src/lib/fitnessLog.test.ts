@@ -1,5 +1,5 @@
-import type { FitnessEntry, Plan } from '@openrun/engine';
-import { fitnessAfter } from '@openrun/training';
+import type { FitnessEntry, Plan } from '@plansays/engine';
+import { fitnessAfter } from '@plansays/training';
 import { afterEach, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import { FITNESS_KEY, FITNESS_REJECTED_KEY, loadFitnessLog, saveFitnessLog } from './fitnessLog';

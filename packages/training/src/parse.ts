@@ -12,7 +12,7 @@ import {
   isStepLabel,
   isoDate,
   validateRequest,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivitySuggestion,
   ChangeNote,
@@ -29,12 +29,12 @@ import type {
   WatchStep,
   WatchWorkout,
   Weekday,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { Operation, OperationBody, PlanChange } from './operation.js';
 import { isRecord } from './read.js';
 import type { FoundTrackPoint, ImportInput, ImportState } from './runImport.js';
 
-// An operation from outside that is not one openRun makes. The message names the path
+// An operation from outside that is not one Plan Says Run makes. The message names the path
 export class InvalidOperationError extends Error {
   override readonly name = 'InvalidOperationError';
   constructor(
@@ -553,7 +553,7 @@ export const needsExpect = (op: Operation): boolean =>
 
 const VERSION = /^\d+\.\d+\.\d+$/;
 
-// The server's boundary check: an operation openRun could have made, with unknown fields dropped
+// The server's boundary check: an operation Plan Says Run could have made, with unknown fields dropped
 export function parseOperation(v: unknown, serverToday: IsoDate): Operation {
   const o = object(v, 'operation');
   const kind = o.op;

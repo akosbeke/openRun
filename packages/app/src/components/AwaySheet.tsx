@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { TRIP_MAX_DAYS } from '@openrun/engine';
-import type { IsoDate, Plan, Trip } from '@openrun/engine';
+import { TRIP_MAX_DAYS } from '@plansays/engine';
+import type { IsoDate, Plan, Trip } from '@plansays/engine';
 import type { Propose } from '../lib/planStore';
 import { startMessage, useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';

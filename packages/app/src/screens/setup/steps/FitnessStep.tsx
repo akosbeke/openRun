@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { STANDARD_DISTANCES, distanceMetres } from '@openrun/engine';
-import type { StandardDistance } from '@openrun/engine';
-import type { ResultForm, Text } from '@openrun/text';
+import { STANDARD_DISTANCES, distanceMetres } from '@plansays/engine';
+import type { StandardDistance } from '@plansays/engine';
+import type { ResultForm, Text } from '@plansays/text';
 import { Button } from '../../../components/ui/Button';
 import { Hint } from '../../../components/ui/Hint';
 import { isValidIsoDate, localToday } from '../../../lib/dates';

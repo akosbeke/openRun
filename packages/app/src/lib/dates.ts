@@ -1,4 +1,4 @@
-import { daysBetween, doneDays } from '@openrun/engine';
+import { daysBetween, doneDays } from '@plansays/engine';
 import type {
   IsoDate,
   Plan,
@@ -7,8 +7,8 @@ import type {
   Session,
   TuneUpSession,
   Week,
-} from '@openrun/engine';
-import type { NearDay } from '@openrun/text';
+} from '@plansays/engine';
+import type { NearDay } from '@plansays/text';
 
 const DAY_MS = 86_400_000;
 

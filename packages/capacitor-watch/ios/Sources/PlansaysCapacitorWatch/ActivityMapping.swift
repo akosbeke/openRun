@@ -1,6 +1,6 @@
 import HealthKit
 
-// openRun's activity type for a Health workout; nil for a run. Every case not named here is
+// Plan Says Run's activity type for a Health workout; nil for a run. Every case not named here is
 // `other`, so a type added in a later iOS is kept and never dropped.
 func activityType(_ type: HKWorkoutActivityType) -> String? {
     switch type {

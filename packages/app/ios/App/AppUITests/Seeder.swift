@@ -2,7 +2,7 @@ import XCTest
 
 // Drives the HealthSeeder app (installed by scripts/ios-simtest.sh) to write test runs into Health.
 enum Seeder {
-    static let bundleId = "org.openrun.healthseeder"
+    static let bundleId = "run.plansays.healthseeder"
 
     static func run(_ scenario: String, file: StaticString = #filePath, line: UInt = #line) {
         launch(["-scenario", scenario], expecting: scenario, file: file, line: line)

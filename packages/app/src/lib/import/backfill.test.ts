@@ -1,4 +1,4 @@
-import type { NativeHistoryRun, RunImportPlugin } from '@openrun/capacitor-watch';
+import type { NativeHistoryRun, RunImportPlugin } from '@plansays/capacitor-watch';
 import { afterEach, beforeEach, expectTypeOf, vi } from 'vitest';
 import { BACKFILL_KEY, BACKFILL_PAGE, backfillPage, loadBackfill, saveBackfill } from './backfill';
 import type { BackfillState } from './backfill';

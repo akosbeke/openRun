@@ -1,4 +1,4 @@
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import { BackLink } from '../components/BackLink';
 import { ExportRows } from '../components/ExportRows';
 import { Icon } from '../components/ui/Icon';

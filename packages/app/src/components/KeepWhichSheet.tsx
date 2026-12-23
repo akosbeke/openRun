@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { unbroken } from '@openrun/text';
-import type { ConnectProblem } from '@openrun/text';
+import { unbroken } from '@plansays/text';
+import type { ConnectProblem } from '@plansays/text';
 import { minutesSince } from '../lib/dates';
 import type { ConnectResult } from '../lib/sync/connect';
 import type { Summary, SyncState } from '../lib/sync/types';

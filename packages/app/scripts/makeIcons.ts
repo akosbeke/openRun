@@ -1,6 +1,6 @@
 /// <reference types="node" />
 // Writes brand/logo.svg and the icons from the master drawing in iconSvg(), the PNGs with Playwright's Chromium.
-// Run with Node 24: npm run icons -w @openrun/app
+// Run with Node 24: npm run icons -w @plansays/app
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

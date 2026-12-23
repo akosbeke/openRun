@@ -1,4 +1,4 @@
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import { BackLink } from '../components/BackLink';
 import { ServerGroup } from '../components/ServerGroup';
 import type { ServerSync } from '../components/ServerGroup';

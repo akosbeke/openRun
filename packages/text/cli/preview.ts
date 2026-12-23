@@ -7,8 +7,8 @@ import {
   generatePlan,
   metresPer,
   weekdayOf,
-} from '@openrun/engine';
-import type { DistanceUnit, Plan, Session, Week } from '@openrun/engine';
+} from '@plansays/engine';
+import type { DistanceUnit, Plan, Session, Week } from '@plansays/engine';
 import { textFor } from '../src/text.js';
 
 const text = textFor('en');

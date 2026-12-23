@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { styleOn } from '@openrun/engine';
-import type { IsoDate, Plan, Style } from '@openrun/engine';
+import { styleOn } from '@plansays/engine';
+import type { IsoDate, Plan, Style } from '@plansays/engine';
 import { ChoiceGroup, ChoiceRow } from '../screens/setup/ChoiceRow';
 import { DIFFICULTIES, VOLUMES } from '../screens/setup/styleOptions';
 import { changeMondays } from '../lib/dates';

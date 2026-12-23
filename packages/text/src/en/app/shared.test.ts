@@ -1,4 +1,4 @@
-import type { PlanRequest } from '@openrun/engine';
+import type { PlanRequest } from '@plansays/engine';
 import { RUNNERS } from '../../../../engine/src/fixtures/runners.js';
 import type { Measure } from '../../format.js';
 import type { Rich } from '../../rich.js';

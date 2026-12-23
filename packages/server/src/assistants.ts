@@ -1,4 +1,4 @@
-import { DEFAULT_GRANTS, type Grants } from '@openrun/coach';
+import { DEFAULT_GRANTS, type Grants } from '@plansays/coach';
 import { grantedScope, touchClient } from './clients.js';
 import type { Config } from './config.js';
 import type { Database } from './db.js';

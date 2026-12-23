@@ -10,8 +10,8 @@ import {
   hotDay,
   logFor,
   logSession,
-} from '@openrun/engine';
-import type { IsoDate, Plan, Proposal, RaceResult, SessionLog } from '@openrun/engine';
+} from '@plansays/engine';
+import type { IsoDate, Plan, Proposal, RaceResult, SessionLog } from '@plansays/engine';
 import { afterEach, vi } from 'vitest';
 import { fixturePlans, milesPlan, repeatedWeekPlan, withActivity, withTuneUp } from '../test/plans';
 import {
@@ -23,8 +23,8 @@ import {
   readChecked,
   rebuildNext,
   setRaceResult,
-} from '@openrun/training';
-import type { ArchivedPlan, ChainState, PlanState } from '@openrun/training';
+} from '@plansays/training';
+import type { ArchivedPlan, ChainState, PlanState } from '@plansays/training';
 import { PLAN_KEY, REJECTED_KEY, loadPlan, newId, saveChain } from './planStore';
 import { addDays, findSession } from './dates';
 

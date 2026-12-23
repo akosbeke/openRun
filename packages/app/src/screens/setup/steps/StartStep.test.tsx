@@ -1,12 +1,12 @@
 import { fireEvent, screen } from '@testing-library/react';
-import { PlanInvariantError } from '@openrun/engine';
+import { PlanInvariantError } from '@plansays/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { continueButton, expectHiddenLabel, isDisabled, renderStep } from '../../../test/setupFlow';
 
 const engine = vi.hoisted(() => ({ fail: undefined as Error | undefined }));
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@plansays/engine')>();
   return {
     ...actual,
     generatePlan: (...args: Parameters<typeof actual.generatePlan>) => {

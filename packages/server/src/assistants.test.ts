@@ -1,4 +1,4 @@
-import { DEFAULT_GRANTS, type Grants } from '@openrun/coach';
+import { DEFAULT_GRANTS, type Grants } from '@plansays/coach';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -35,7 +35,7 @@ let db: Database;
 let accountId: number;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'openrun-assistants-'));
+  dir = mkdtempSync(join(tmpdir(), 'plansays-assistants-'));
   db = openDatabase(join(dir, 'openrun.db'));
   accountId = addAccount('Ada');
 });

@@ -1,5 +1,5 @@
-import { metresPer } from '@openrun/engine';
-import type { DistanceUnit, Split } from '@openrun/engine';
+import { metresPer } from '@plansays/engine';
+import type { DistanceUnit, Split } from '@plansays/engine';
 import type { Format } from './format.js';
 
 // A split that shows as 1.00 has its number, like every full km or mile

@@ -1,4 +1,4 @@
-import type { RunNameId } from '@openrun/engine';
+import type { RunNameId } from '@plansays/engine';
 import { runNameFor } from '../wordFor.js';
 
 export const RUN_NAMES: Record<RunNameId, string> = {

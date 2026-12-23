@@ -1,13 +1,13 @@
-import { summarize } from '@openrun/engine';
-import type { RunRecord } from '@openrun/engine';
+import { summarize } from '@plansays/engine';
+import type { RunRecord } from '@plansays/engine';
 import {
   applyOperation,
   emptyDocument,
   fingerprint,
   makeOperation,
   newChainState,
-} from '@openrun/training';
-import type { Operation, TrainingDocument } from '@openrun/training';
+} from '@plansays/training';
+import type { Operation, TrainingDocument } from '@plansays/training';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import runFixture from '../test/fixtures/run.json';
@@ -206,7 +206,7 @@ it('goes to the sign-in page, without the app, when nobody is signed in', async 
 
 it('says that it could not start when the server cannot be read', async () => {
   const fail = vi.fn();
-  vi.stubGlobal('openrunSplash', { fail, ready: vi.fn() });
+  vi.stubGlobal('plansaysSplash', { fail, ready: vi.fn() });
   const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   instead = () => json(500, {});
   await load();

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { linkableRuns, logFor } from '@openrun/engine';
+import { linkableRuns, logFor } from '@plansays/engine';
 import type {
   DistanceUnit,
   IsoDate,
@@ -8,8 +8,8 @@ import type {
   RunSummary,
   Session,
   SessionLog,
-} from '@openrun/engine';
-import type { Text } from '@openrun/text';
+} from '@plansays/engine';
+import type { Text } from '@plansays/text';
 import { sessionsOn } from '../lib/dates';
 import { mainSession, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';

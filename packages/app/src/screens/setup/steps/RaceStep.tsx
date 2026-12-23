@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { STANDARD_DISTANCES } from '@openrun/engine';
-import type { Distance } from '@openrun/engine';
+import { STANDARD_DISTANCES } from '@plansays/engine';
+import type { Distance } from '@plansays/engine';
 import { Hint } from '../../../components/ui/Hint';
 import { isValidIsoDate } from '../../../lib/dates';
 import type { SetupDraft } from '../../../lib/setup/draft';

@@ -7,6 +7,7 @@ struct KeychainError: Error {
 
 // The device key for the runner's server: a Keychain generic password that stays on this phone
 struct KeyStore {
+    // Named when the app was called openRun; a new name would leave a stored key behind
     var service = "org.openrun.server"
     var account = "device-key"
 

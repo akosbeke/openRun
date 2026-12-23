@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { cleanName } from './accounts.js';
-import type { Grants } from '@openrun/coach';
+import type { Grants } from '@plansays/coach';
 import {
   assistantsFull,
   createAssistant,

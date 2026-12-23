@@ -1,4 +1,4 @@
-import { WEEKDAYS, countsForPaceCheck, plannedId, sourceOf, weekdayOf } from '@openrun/engine';
+import { WEEKDAYS, countsForPaceCheck, plannedId, sourceOf, weekdayOf } from '@plansays/engine';
 import type {
   ActivityRecord,
   DistanceUnit,
@@ -8,9 +8,9 @@ import type {
   RunRecord,
   RunSession,
   Weekday,
-} from '@openrun/engine';
-import { applyOperation, emptyDocument, makeOperation } from '@openrun/training';
-import type { Outcome, OperationBody, TrainingDocument } from '@openrun/training';
+} from '@plansays/engine';
+import { applyOperation, emptyDocument, makeOperation } from '@plansays/training';
+import type { Outcome, OperationBody, TrainingDocument } from '@plansays/training';
 import { addDays, nextMonday, weekOn } from '../lib/dates';
 import { trackJson } from '../lib/trainingStore';
 import { DEMO_SOURCE, MAX_HR, RUNNER_AGE, localInstant, seeded, simulateRun } from './simulateRun';

@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { ENGINE_VERSION } from '@openrun/engine';
-import type { IsoDate, PlanRequest, RunRecord, RunSession, TrackPoint } from '@openrun/engine';
-import * as training from '@openrun/training';
+import { ENGINE_VERSION } from '@plansays/engine';
+import type { IsoDate, PlanRequest, RunRecord, RunSession, TrackPoint } from '@plansays/engine';
+import * as training from '@plansays/training';
 import {
   applyOperation,
   emptyDocument,
@@ -11,7 +11,7 @@ import {
   type Operation,
   type OperationBody,
   type TrainingDocument,
-} from '@openrun/training';
+} from '@plansays/training';
 import { MAX_BODY_BYTES, MAX_UPLOAD_BYTES } from './http.js';
 import { PasswordHasher } from './passwords.js';
 import { hashSecret } from './secrets.js';
@@ -28,7 +28,7 @@ import {
 } from './test-helpers.js';
 
 // Passes through to the real engine; one test makes it return a document that does not check
-vi.mock('@openrun/training', async (original) => {
+vi.mock('@plansays/training', async (original) => {
   const actual = await original<typeof training>();
   return { ...actual, applyOperation: vi.fn(actual.applyOperation) };
 });

@@ -1,5 +1,5 @@
-import { checkActivityRecord, checkRunRecord, resolveZones } from '@openrun/engine';
-import type { Plan, RaceSession, Session, TuneUpSession } from '@openrun/engine';
+import { checkActivityRecord, checkRunRecord, resolveZones } from '@plansays/engine';
+import type { Plan, RaceSession, Session, TuneUpSession } from '@plansays/engine';
 import { loadHr, planOf } from './data.js';
 import { ACTIVITIES, ENGLISH, RUNS, TODAY, noPlanData, raceData } from './fixtures.test-helpers.js';
 import { runnerText, sessionLine } from './text.js';

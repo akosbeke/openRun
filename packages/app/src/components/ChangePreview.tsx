@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import type { Plan, PlanDiff, Proposal, Session } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import type { Plan, PlanDiff, Proposal, Session } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { weekOn } from '../lib/dates';
 import { tapHaptic } from '../lib/haptics';
 import { sessionBars } from '../lib/session';

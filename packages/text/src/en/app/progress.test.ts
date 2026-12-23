@@ -1,4 +1,4 @@
-import type { VolumePeriod } from '@openrun/engine';
+import type { VolumePeriod } from '@plansays/engine';
 import { textFor } from '../../text.js';
 
 const { progress } = textFor('en');

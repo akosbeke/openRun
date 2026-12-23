@@ -1,6 +1,6 @@
 import WatchConnectivity
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 private final class FakeSession: PairingSession {
     var delegate: WCSessionDelegate?

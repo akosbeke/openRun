@@ -1,4 +1,4 @@
-import type { DistanceUnit, IsoDate, PlanRequest } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, PlanRequest } from '@plansays/engine';
 import type { Format } from './format.js';
 
 // end: none for a plan with an open end

@@ -1,4 +1,4 @@
-import type { Problem, ProblemCode } from '@openrun/engine';
+import type { Problem, ProblemCode } from '@plansays/engine';
 import { textFor } from '../text.js';
 
 type ParamsOf<C extends ProblemCode> =

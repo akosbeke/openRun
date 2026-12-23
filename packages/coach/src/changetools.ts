@@ -11,7 +11,7 @@ import {
   recalibrate,
   shortenLimits,
   skipSuggestion,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivityType,
   ChangeNote,
@@ -25,15 +25,15 @@ import type {
   Style,
   Trip,
   Weekday,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import {
   NoPlanError,
   applyOperation,
   changeNote,
   makeOperation,
   proposalOf,
-} from '@openrun/training';
-import type { NoteExtra, Operation, TrainingDocument } from '@openrun/training';
+} from '@plansays/training';
+import type { NoteExtra, Operation, TrainingDocument } from '@plansays/training';
 import { historyOf, loadHr, planOf, unitOf } from './data.js';
 import type { Category, CoachData, Grants } from './data.js';
 import {

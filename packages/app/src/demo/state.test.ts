@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { emptyDocument } from '@openrun/training';
+import { emptyDocument } from '@plansays/training';
 import { addDays } from '../lib/dates';
 import { launchDemo, openTab, ownPlan, stored } from '../test/demo';
 

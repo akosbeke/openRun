@@ -4,8 +4,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { generatePlan } from '@openrun/engine';
-import type { PlanRequest } from '@openrun/engine';
+import { generatePlan } from '@plansays/engine';
+import type { PlanRequest } from '@plansays/engine';
 
 // openrun.format as the app writes it; without it the data would look like a test version's
 export const STORED_FORMAT = '5';

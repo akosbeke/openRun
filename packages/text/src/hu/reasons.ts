@@ -2,7 +2,7 @@ import {
   InvalidRequestError,
   LOADED_WEEKS_BEFORE_CUTBACK,
   REALIGN_MAX_DAYS_OFF,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivityType,
   IsoDate,
@@ -12,7 +12,7 @@ import type {
   StrengthPlacement,
   StrengthSession,
   StyleBasis,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { Format } from '../format.js';
 import { listIn } from '../list.js';
 import { reasonMeasures } from '../reasonMeasures.js';

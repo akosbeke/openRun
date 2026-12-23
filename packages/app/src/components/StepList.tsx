@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import type { Block, RunSession, Step } from '@openrun/engine';
+import type { Block, RunSession, Step } from '@plansays/engine';
 import { goesByEffort, stepGoalParts, stepName, stepSections, stepTarget } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useText } from '../lib/text';

@@ -1,4 +1,4 @@
-import type { DistanceUnit, IsoDate, VolumeBucket, VolumePeriod } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, VolumeBucket, VolumePeriod } from '@plansays/engine';
 import type { Format } from '../../format.js';
 import { recordDistance } from '../../namedDistances.js';
 import type { Plural } from '../../plural.js';

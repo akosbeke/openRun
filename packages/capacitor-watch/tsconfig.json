@@ -8,7 +8,7 @@
     "target": "ES2022",
     "lib": ["ES2022", "DOM"],
     "types": ["vitest/globals"],
-    "paths": { "@openrun/engine": ["../engine/src/index.ts"] },
+    "paths": { "@plansays/engine": ["../engine/src/index.ts"] },
     "skipLibCheck": true
   },
   "include": ["src", "vitest.config.ts"]

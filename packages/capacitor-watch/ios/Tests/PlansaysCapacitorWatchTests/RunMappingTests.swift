@@ -1,6 +1,6 @@
 import HealthKit
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 private let t0 = Date(timeIntervalSince1970: 1_000_000)
 

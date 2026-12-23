@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { unbroken } from '@openrun/text';
+import { unbroken } from '@plansays/text';
 import { OWN_WORDS } from '../../lib/ownWords';
 
 // The sub line stands outside the label, so a tap on it changes nothing

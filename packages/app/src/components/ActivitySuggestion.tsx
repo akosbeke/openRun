@@ -1,6 +1,6 @@
 import type { FC } from 'react';
-import { activitySuggestion } from '@openrun/engine';
-import type { ActivityRecord, IsoDate, LoadHr, Plan } from '@openrun/engine';
+import { activitySuggestion } from '@plansays/engine';
+import type { ActivityRecord, IsoDate, LoadHr, Plan } from '@plansays/engine';
 import type { DismissArgs, Propose } from '../lib/planStore';
 import { useText } from '../lib/text';
 import { Button } from './ui/Button';

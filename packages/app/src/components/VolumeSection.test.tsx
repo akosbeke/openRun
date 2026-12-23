@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import { shiftPeriod } from '@openrun/engine';
-import type { VolumeRun } from '@openrun/engine';
+import { shiftPeriod } from '@plansays/engine';
+import type { VolumeRun } from '@plansays/engine';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { VolumeSection } from './VolumeSection';
 import type { ProgressView } from './VolumeSection';

@@ -1,6 +1,6 @@
-import type { Session } from '@openrun/engine';
+import type { Session } from '@plansays/engine';
 
-// For a name of openRun's own, which breaks at a syllable outside English. Never on what the
+// For a name of Plan Says Run's own, which breaks at a syllable outside English. Never on what the
 // runner typed
 export const OWN_WORDS = 'own-words';
 

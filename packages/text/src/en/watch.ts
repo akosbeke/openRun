@@ -1,4 +1,4 @@
-import type { StepCode, StepLabel } from '@openrun/engine';
+import type { StepCode, StepLabel } from '@plansays/engine';
 import type { Format } from '../format.js';
 import { STEP_NAMES } from './names.js';
 

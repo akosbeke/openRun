@@ -13,8 +13,8 @@ import {
   readableLog,
   validateRequest,
   withConditions,
-} from '@openrun/engine';
-import type { ChangeNote, Plan, PlanRequest, RaceResult, RunNameId } from '@openrun/engine';
+} from '@plansays/engine';
+import type { ChangeNote, Plan, PlanRequest, RaceResult, RunNameId } from '@plansays/engine';
 import type { ArchivedPlan } from './archive.js';
 import { MAX_HISTORY } from './plan.js';
 import type { ChainState, HistoryEntry } from './plan.js';

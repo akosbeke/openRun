@@ -1,5 +1,5 @@
-import type { DistanceUnit, IsoDate, PlanRequest } from '@openrun/engine';
-import type { Operation, TrainingDocument } from '@openrun/training';
+import type { DistanceUnit, IsoDate, PlanRequest } from '@plansays/engine';
+import type { Operation, TrainingDocument } from '@plansays/training';
 
 export type Connection = {
   readonly address: string; // origin, no trailing slash

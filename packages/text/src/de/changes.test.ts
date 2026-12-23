@@ -1,4 +1,4 @@
-import type { ActivityType, ChangeNote, DistanceUnit } from '@openrun/engine';
+import type { ActivityType, ChangeNote, DistanceUnit } from '@plansays/engine';
 import { changeText } from './changes.js';
 import { germanFormat } from './format.js';
 

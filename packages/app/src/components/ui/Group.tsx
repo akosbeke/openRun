@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { unbroken } from '@openrun/text';
+import { unbroken } from '@plansays/text';
 import { Panel } from './Panel';
 
 export function Group({

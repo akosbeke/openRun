@@ -1,4 +1,4 @@
-import type { DistanceUnit, Problem, ProblemDate } from '@openrun/engine';
+import type { DistanceUnit, Problem, ProblemDate } from '@plansays/engine';
 import type { Format } from '../format.js';
 import { goalPaceLimits, limitTexts, repSpeedLimits } from '../limits.js';
 import type { Plural } from '../plural.js';

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { EngineError, problemOf } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, Problem, ProblemCode } from '@openrun/engine';
-import type { Text } from '@openrun/text';
-import { describeError } from '@openrun/training';
+import { EngineError, problemOf } from '@plansays/engine';
+import type { DistanceUnit, IsoDate, Plan, Problem, ProblemCode } from '@plansays/engine';
+import type { Text } from '@plansays/text';
+import { describeError } from '@plansays/training';
 import { useText } from './text';
 import { useUnit } from './unit';
 

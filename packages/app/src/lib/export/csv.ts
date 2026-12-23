@@ -1,6 +1,6 @@
-import { averagePaceS, hrSummary } from '@openrun/engine';
-import type { RunSummary } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import { averagePaceS, hrSummary } from '@plansays/engine';
+import type { RunSummary } from '@plansays/engine';
+import type { Text } from '@plansays/text';
 import { trackOf } from './json';
 import type { ExportContext } from './json';
 

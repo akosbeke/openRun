@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import type { Plan } from '@openrun/engine';
+import type { Plan } from '@plansays/engine';
 import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import type { IconName } from './ui/Icon';

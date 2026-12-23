@@ -1,6 +1,6 @@
 import HealthKit
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 final class ActivityMappingTests: XCTestCase {
     func testRunningIsNotAnActivity() {

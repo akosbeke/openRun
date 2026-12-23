@@ -15,7 +15,7 @@ body {
   /* The whole shorthand: on iOS html has the system's text style, which body would inherit */
   font: 400 calc(16 * var(--u)) / normal var(--font-text);
   -webkit-font-smoothing: antialiased;
-  /* A soft hyphen counts only in openRun's own names, below: sentences keep their words whole */
+  /* A soft hyphen counts only in Plan Says Run's own names, below: sentences keep their words whole */
   hyphens: none;
 }
 
@@ -29,7 +29,7 @@ ol {
   padding: 0;
 }
 
-/* Names of openRun's own, in narrow rows and titles: a long word breaks at a syllable, in every
+/* Names of Plan Says Run's own, in narrow rows and titles: a long word breaks at a syllable, in every
    language but English. Not on what the runner typed, nor on sentences */
 .own-words:not(:lang(en)) {
   hyphens: auto;

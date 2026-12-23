@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { FC } from 'react';
-import type { ActivityRecord, IsoDate, RunSummary } from '@openrun/engine';
+import type { ActivityRecord, IsoDate, RunSummary } from '@plansays/engine';
 import { BackToActivity } from '../components/BackToActivity';
 import { pastRows } from '../components/PastRows';
 import type { PastRow } from '../components/PastRows';

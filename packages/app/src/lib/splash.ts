@@ -36,7 +36,7 @@ export async function endSplash(
 ): Promise<void> {
   if (started) return;
   started = true;
-  window.openrunSplash?.ready();
+  window.plansaysSplash?.ready();
   if (!view) return finish();
 
   const splash = document.getElementById('splash');
@@ -62,7 +62,7 @@ export async function endSplash(
       document.addEventListener('keydown', onKey, { capture: true });
       document.addEventListener('visibilitychange', onVisibility);
       const animate = async () => {
-        await window.openrunSplash?.shown?.catch(logError);
+        await window.plansaysSplash?.shown?.catch(logError);
         if (ended) return;
         limit = setTimeout(() => {
           logError(new DOMException('The loading screen did not end', 'TimeoutError'));

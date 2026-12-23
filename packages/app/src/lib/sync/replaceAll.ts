@@ -1,5 +1,5 @@
-import type { TrackPoint } from '@openrun/engine';
-import type { TrainingDocument } from '@openrun/training';
+import type { TrackPoint } from '@plansays/engine';
+import type { TrainingDocument } from '@plansays/training';
 import { restartApp } from '../restart';
 import { logFailure, putTracksBack } from '../restore/run';
 import { holdStorage, storedKeys } from '../storage';

@@ -1,4 +1,4 @@
-import type { ActivityRecord } from '@openrun/engine';
+import type { ActivityRecord } from '@plansays/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACTIVITIES_KEY, deleteActivities, loadActivities, saveActivities } from './activityStore';
 

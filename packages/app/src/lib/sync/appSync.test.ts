@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { emptyDocument } from '@openrun/training';
+import { emptyDocument } from '@plansays/training';
 import { exportEverything } from '../export/useExport';
 import { saveFile } from '../export/saveFile';
 import { appConnectFlow, createConnectDeps, exportPhoneTraining } from './appSync';

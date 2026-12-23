@@ -1,4 +1,4 @@
-import type { DistanceUnit, ResolvedZones } from '@openrun/engine';
+import type { DistanceUnit, ResolvedZones } from '@plansays/engine';
 import type { Device, ThemeChoice } from '../../codes.js';
 import type { PlanText } from './plan.js';
 import { zonesText } from './settingsZones.js';

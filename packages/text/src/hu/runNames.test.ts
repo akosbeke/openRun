@@ -1,5 +1,5 @@
-import { InvalidRequestError, RUN_NAME_IDS } from '@openrun/engine';
-import type { RunNameId } from '@openrun/engine';
+import { InvalidRequestError, RUN_NAME_IDS } from '@plansays/engine';
+import type { RunNameId } from '@plansays/engine';
 import { RUN_NAMES, runName } from './runNames.js';
 
 // Written out again on purpose: swapped names would pass every other test

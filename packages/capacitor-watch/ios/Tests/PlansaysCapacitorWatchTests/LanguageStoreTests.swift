@@ -1,7 +1,7 @@
 import Capacitor
 import JavaScriptCore
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 extension NativeLanguage {
     // As the app hands it over
@@ -52,12 +52,12 @@ final class LanguageStoreTests: XCTestCase {
         page.evaluateScript("var window = this")
         page.evaluateScript(try store.pageScript(phone: ["de-DE", "hu-HU"]))
         XCTAssertEqual(
-            page.evaluateScript("JSON.stringify(openrunPhone)").toString(), #"{"languages":["de-DE","hu-HU"]}"#)
+            page.evaluateScript("JSON.stringify(plansaysPhone)").toString(), #"{"languages":["de-DE","hu-HU"]}"#)
 
         try store.set(.hungarian)
         page.evaluateScript(try store.pageScript(phone: ["en-IE"]))
-        XCTAssertEqual(page.evaluateScript("openrunPhone.chosen").toString(), "hu")
-        XCTAssertEqual(page.evaluateScript("openrunPhone.languages.join()").toString(), "en-IE")
+        XCTAssertEqual(page.evaluateScript("plansaysPhone.chosen").toString(), "hu")
+        XCTAssertEqual(page.evaluateScript("plansaysPhone.languages.join()").toString(), "en-IE")
         XCTAssertNil(page.exception)
     }
 

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { logSession, pacedReps, repeatWeek, summarize } from '@openrun/engine';
+import { logSession, pacedReps, repeatWeek, summarize } from '@plansays/engine';
 import type {
   DistanceUnit,
   HrSetting,
@@ -8,7 +8,7 @@ import type {
   RunSession,
   Session,
   SessionLog,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import {
   applyOperation,
   emptyDocument,
@@ -17,10 +17,10 @@ import {
   newChainState,
   proposalOf,
   setRaceResult,
-} from '@openrun/training';
-import type { ChainState, OperationBody, PlanChangeBody } from '@openrun/training';
-import { textFor } from '@openrun/text';
-import type { Language } from '@openrun/text';
+} from '@plansays/training';
+import type { ChainState, OperationBody, PlanChangeBody } from '@plansays/training';
+import { textFor } from '@plansays/text';
+import type { Language } from '@plansays/text';
 import { useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { vi } from 'vitest';

@@ -1,6 +1,6 @@
-import { averagePaceS, isAppleSource } from '@openrun/engine';
-import type { IsoDate, RunSummary } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import { averagePaceS, isAppleSource } from '@plansays/engine';
+import type { IsoDate, RunSummary } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { climbText } from '../lib/format';
 import { toHash } from '../lib/route';
 import { OWN_WORDS } from '../lib/ownWords';

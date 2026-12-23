@@ -1,6 +1,6 @@
-import { textFor } from '@openrun/text';
-import * as engine from '@openrun/engine';
-import type { PlanRequest } from '@openrun/engine';
+import { textFor } from '@plansays/text';
+import * as engine from '@plansays/engine';
+import type { PlanRequest } from '@plansays/engine';
 import { afterEach, vi } from 'vitest';
 import { FIXTURES, describeRequest, generateFromJson } from './planSource';
 

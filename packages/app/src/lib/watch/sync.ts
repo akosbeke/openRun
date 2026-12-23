@@ -1,13 +1,13 @@
-import { RUN_NAME_IDS, chainEnd, isStepLabel, plannedId, watchSchedule } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, WatchStep, WatchWorkout } from '@openrun/engine';
+import { RUN_NAME_IDS, chainEnd, isStepLabel, plannedId, watchSchedule } from '@plansays/engine';
+import type { DistanceUnit, IsoDate, Plan, WatchStep, WatchWorkout } from '@plansays/engine';
 import type {
   NativeStep,
   NativeWorkout,
   ScheduledWorkout,
   WatchSchedulerPlugin,
-} from '@openrun/capacitor-watch';
-import type { Language, Text, WatchErrorCode } from '@openrun/text';
-import { IMPORT_KEEP_DAYS } from '@openrun/training';
+} from '@plansays/capacitor-watch';
+import type { Language, Text, WatchErrorCode } from '@plansays/text';
+import { IMPORT_KEEP_DAYS } from '@plansays/training';
 import type { PlanStorage } from '../planStore';
 import { addDays, findSession } from '../dates';
 

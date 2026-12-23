@@ -1,6 +1,6 @@
-import { textFor } from '@openrun/text';
-import { logSession } from '@openrun/engine';
-import type { IsoDate, Plan, RaceResult, RunSession, Session } from '@openrun/engine';
+import { textFor } from '@plansays/text';
+import { logSession } from '@plansays/engine';
+import type { IsoDate, Plan, RaceResult, RunSession, Session } from '@plansays/engine';
 import { describe, expect, it } from 'vitest';
 import { fixturePlans, withActivity, withTuneUp } from '../test/plans';
 import { addDays, planRange } from './dates';

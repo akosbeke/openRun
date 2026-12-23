@@ -7,7 +7,7 @@ import {
   logFor,
   pacedReps,
   stepSpeed,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   DistanceUnit,
   IsoDate,
@@ -16,9 +16,9 @@ import type {
   SessionLog,
   SkipReason,
   TreadmillEntry,
-} from '@openrun/engine';
-import { unbroken } from '@openrun/text';
-import type { Format } from '@openrun/text';
+} from '@plansays/engine';
+import { unbroken } from '@plansays/text';
+import type { Format } from '@plansays/text';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';

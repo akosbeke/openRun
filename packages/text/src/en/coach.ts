@@ -1,4 +1,4 @@
-import type { ActivitySuggestion, TuneUpSession } from '@openrun/engine';
+import type { ActivitySuggestion, TuneUpSession } from '@plansays/engine';
 import { coachLines } from '../coachLines.js';
 import type { Format } from '../format.js';
 import { comparedWithRun } from './app/adjustSuggestion.js';

@@ -1,6 +1,6 @@
-import { fitnessBasis } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
-import type { FitnessSource, Text } from '@openrun/text';
+import { fitnessBasis } from '@plansays/engine';
+import type { DistanceUnit, IsoDate, Plan } from '@plansays/engine';
+import type { FitnessSource, Text } from '@plansays/text';
 
 function fitnessSource(plan: Plan, result: ReturnType<typeof fitnessBasis>): FitnessSource {
   if (plan.profile.vdotEstimated || !result) return { from: 'level' };

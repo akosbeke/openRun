@@ -1,9 +1,9 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { HEAT_MIN_C, HEAT_PACE_CUTOFF_C, conditionsOn, floorF } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
-import type { PlanChangeBody } from '@openrun/training';
+import { HEAT_MIN_C, HEAT_PACE_CUTOFF_C, conditionsOn, floorF } from '@plansays/engine';
+import type { IsoDate, Plan, RunSession } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
+import type { PlanChangeBody } from '@plansays/training';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { OFFERED, textFor } from '@openrun/text';
+import { OFFERED, textFor } from '@plansays/text';
 import { expect, it } from 'vitest';
 import { FORMATS } from '../src/lib/nativeLanguage';
 
@@ -42,7 +42,7 @@ it('lists every language in the Xcode project, and puts the texts in the app', (
 
 it('has the English notification in iOS until the app has handed over its words', () => {
   const swift = readFileSync(
-    `${ios}../../../capacitor-watch/ios/Sources/OpenrunCapacitorWatch/LanguageStore.swift`,
+    `${ios}../../../capacitor-watch/ios/Sources/PlansaysCapacitorWatch/LanguageStore.swift`,
     'utf8',
   );
   const { title, body } = textFor('en').health.notification.missedRuns;

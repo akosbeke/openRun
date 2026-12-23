@@ -9,7 +9,7 @@ import {
   resolveZones,
   strengthChecklist,
   unitSplits,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivityRecord,
   FitnessEntry,
@@ -18,7 +18,7 @@ import type {
   RunSession,
   StrengthSession,
   Week,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, loadHr, planOf } from './data.js';
 import type { CoachData, Grants } from './data.js';

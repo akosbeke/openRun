@@ -1,4 +1,4 @@
-import { checkRunRecord, logSession, summarize } from '@openrun/engine';
+import { checkRunRecord, logSession, summarize } from '@plansays/engine';
 import type {
   ActivityRecord,
   IsoDate,
@@ -7,7 +7,7 @@ import type {
   RunPlanned,
   RunSummary,
   TrackPoint,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { fixturePlans, withRunLoggedFrom } from '../../test/plans';
@@ -20,7 +20,7 @@ import {
   loadArchive,
   loadWholeArchive,
 } from '../archiveStore';
-import type { ArchivedPlan, ChainState } from '@openrun/training';
+import type { ArchivedPlan, ChainState } from '@plansays/training';
 import { localToday } from '../dates';
 import { chainOf, collectExport } from '../export/collect';
 import type { ExportTraining } from '../export/collect';

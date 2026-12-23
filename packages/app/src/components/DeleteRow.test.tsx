@@ -1,4 +1,4 @@
-import type { FitnessEntry, IsoDate } from '@openrun/engine';
+import type { FitnessEntry, IsoDate } from '@plansays/engine';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveFitnessLog } from '../lib/fitnessLog';

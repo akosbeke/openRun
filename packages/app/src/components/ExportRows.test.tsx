@@ -1,11 +1,11 @@
-import { checkRunRecord, summarize } from '@openrun/engine';
-import type { FitnessEntry, IsoDate } from '@openrun/engine';
-import type { RestoreProblem } from '@openrun/text';
+import { checkRunRecord, summarize } from '@plansays/engine';
+import type { FitnessEntry, IsoDate } from '@plansays/engine';
+import type { RestoreProblem } from '@plansays/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { archivePlan } from '../lib/archiveStore';
-import { newChainState } from '@openrun/training';
-import type { ArchivedPlan } from '@openrun/training';
+import { newChainState } from '@plansays/training';
+import type { ArchivedPlan } from '@plansays/training';
 import { saveFitnessLog } from '../lib/fitnessLog';
 import { newId, saveChain } from '../lib/planStore';
 import type { RestoreSummary } from '../lib/restore/merge';

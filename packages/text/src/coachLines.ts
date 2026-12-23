@@ -1,4 +1,4 @@
-import { plannedKph } from '@openrun/engine';
+import { plannedKph } from '@plansays/engine';
 import type {
   DistanceUnit,
   Effort,
@@ -10,7 +10,7 @@ import type {
   StrengthSession,
   TuneUpSession,
   ZoneLimits,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { Format } from './format.js';
 import { namedByDistance, sessionSize } from './sessionSize.js';
 

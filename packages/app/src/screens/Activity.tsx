@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { ComponentProps, FC } from 'react';
-import { periodVolume } from '@openrun/engine';
+import { periodVolume } from '@plansays/engine';
 import type {
   ActivityRecord,
   FitnessEntry,
   IsoDate,
   PersonalRecords,
   RunSummary,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { FitnessSummary } from '../components/FitnessSummary';
 import { HealthHistoryCard } from '../components/HealthHistoryCard';
 import { pastRows } from '../components/PastRows';

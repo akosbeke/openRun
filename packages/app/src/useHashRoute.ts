@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import { followPlace, goToHash, openPlace, replaceHash, scrollToPlace } from './lib/navigation';
 import type { NavKind } from './lib/navigation';
 import { focusPage, focusPressed } from './lib/pageFocus';

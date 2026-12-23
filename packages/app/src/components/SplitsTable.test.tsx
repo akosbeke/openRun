@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { MILE_M, unitSplits } from '@openrun/engine';
-import type { TrackPoint } from '@openrun/engine';
+import { MILE_M, unitSplits } from '@plansays/engine';
+import type { TrackPoint } from '@plansays/engine';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { renderInRegion } from '../test/region';
 import { SplitsTable } from './SplitsTable';

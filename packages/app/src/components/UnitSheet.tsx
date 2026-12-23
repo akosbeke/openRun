@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan } from '@plansays/engine';
 import { changeMondays } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
 import { replanMessages, useProblem } from '../lib/problemMessage';

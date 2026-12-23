@@ -9,12 +9,12 @@ import {
   addActivity,
   logSession,
   pacedReps,
-} from '@openrun/engine';
-import type { ActivityRecord, ChangeNote, Plan, RunRecord, RunSession } from '@openrun/engine';
-import { textFor } from '@openrun/text';
-import type { Language } from '@openrun/text';
-import { applyOperation } from '@openrun/training';
-import type { ArchivedPlan, HistoryEntry } from '@openrun/training';
+} from '@plansays/engine';
+import type { ActivityRecord, ChangeNote, Plan, RunRecord, RunSession } from '@plansays/engine';
+import { textFor } from '@plansays/text';
+import type { Language } from '@plansays/text';
+import { applyOperation } from '@plansays/training';
+import type { ArchivedPlan, HistoryEntry } from '@plansays/training';
 import { describe, expect, it } from 'vitest';
 import { planOf } from './data.js';
 import type { CoachData } from './data.js';

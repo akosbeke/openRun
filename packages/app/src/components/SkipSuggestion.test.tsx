@@ -5,8 +5,8 @@ import {
   goAway,
   logSession,
   skipSuggestion,
-} from '@openrun/engine';
-import type { IsoDate, Plan, SkipReason } from '@openrun/engine';
+} from '@plansays/engine';
+import type { IsoDate, Plan, SkipReason } from '@plansays/engine';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { sessionsOn } from '../lib/dates';

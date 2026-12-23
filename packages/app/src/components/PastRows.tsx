@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { ActivityRecord, IsoDate, RunSummary } from '@openrun/engine';
+import type { ActivityRecord, IsoDate, RunSummary } from '@plansays/engine';
 import { ActivityRow } from './ActivityRow';
 import { RunRow } from './RunRow';
 

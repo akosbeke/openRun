@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { generatePlan, logSession } from '@openrun/engine';
-import type { DistanceUnit, Plan } from '@openrun/engine';
+import { generatePlan, logSession } from '@plansays/engine';
+import type { DistanceUnit, Plan } from '@plansays/engine';
 import type { Page } from '@playwright/test';
 import { expectNoSidewaysScroll, expectStill, storedPlan, weekDays } from './helpers';
 import { expect, test } from './test';

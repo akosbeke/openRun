@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PlanInvariantError, recalibrate } from '@openrun/engine';
-import type { Proposal } from '@openrun/engine';
+import { PlanInvariantError, recalibrate } from '@plansays/engine';
+import type { Proposal } from '@plansays/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { expectNoKm, renderInMiles } from '../test/miles';
@@ -8,8 +8,8 @@ import { fixturePlans } from '../test/plans';
 import { RaceTimeSheet } from './RaceTimeSheet';
 
 // An engine bug cannot be reached with a valid plan, so the operation is made to throw one
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const engine = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@plansays/engine')>();
   return { ...engine, recalibrate: vi.fn(engine.recalibrate) };
 });
 

@@ -1,10 +1,10 @@
-import { OFFERED, pickLanguage } from '@openrun/text';
-import type { Language } from '@openrun/text';
+import { OFFERED, pickLanguage } from '@plansays/text';
+import type { Language } from '@plansays/text';
 import type { readStorage, writeStorage } from './storage';
 
 export const LANGUAGE_KEY = 'openrun.language';
 
-// device: the first language of the phone or browser that openRun has
+// device: the first language of the phone or browser that Plan Says Run has
 export type LanguageChoice = 'device' | Language;
 
 type Read = Pick<typeof readStorage, 'getItem'>;
@@ -23,7 +23,7 @@ export function saveLanguage(storage: typeof writeStorage, choice: LanguageChoic
 }
 
 // In the iOS app navigator.languages has only the first language of the phone
-const deviceLanguages = () => window.openrunPhone?.languages ?? navigator.languages;
+const deviceLanguages = () => window.plansaysPhone?.languages ?? navigator.languages;
 
 export const languageOf = (choice: LanguageChoice): Language =>
   choice === 'device' ? pickLanguage(deviceLanguages()) : choice;

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { unbroken } from '@openrun/text';
+import { unbroken } from '@plansays/text';
 
 // For a component that shows a text or anything else
 export const unbrokenNode = (node: ReactNode): ReactNode =>

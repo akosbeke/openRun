@@ -22,7 +22,7 @@ services:
     volumes:
       - $TMP/data:/data
 EOF
-compose() { docker compose -p openrun-smoke -f docker-compose.yml -f "$TMP/compose.override.yml" "$@"; }
+compose() { docker compose -p plansays-smoke -f docker-compose.yml -f "$TMP/compose.override.yml" "$@"; }
 
 cleanup() {
   compose down --volumes >/dev/null 2>&1 || true

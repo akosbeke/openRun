@@ -13,7 +13,7 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   };
 });
 const region = vi.hoisted(() => vi.fn(async (): Promise<{ region?: string }> => ({})));
-vi.mock('@openrun/capacitor-watch', () => ({
+vi.mock('@plansays/capacitor-watch', () => ({
   RunImport: { reset: vi.fn(async () => undefined) },
   AppSettings: {
     region,

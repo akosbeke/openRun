@@ -80,7 +80,7 @@ describe('connector process', () => {
       ],
     );
     expect(first.code).toBe(0);
-    expect(at(first.replies, 0).result.serverInfo.name).toBe('openrun-coach-test');
+    expect(at(first.replies, 0).result.serverInfo.name).toBe('plansays-coach-test');
     expect(at(first.replies, 1).result.tools.map((t: { name: string }) => t.name)).toContain(
       'apply_change',
     );

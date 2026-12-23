@@ -1,4 +1,4 @@
-import type { Plan } from '@openrun/engine';
+import type { Plan } from '@plansays/engine';
 import { emptyDocument } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { fingerprint, fnv1a64 } from './fingerprint.js';

@@ -1,5 +1,5 @@
-import type { Access, Category, Grants } from '@openrun/coach';
-import type { Text } from '@openrun/text';
+import type { Access, Category, Grants } from '@plansays/coach';
+import type { Text } from '@plansays/text';
 import { MAX_ASSISTANTS, assistantsFull } from '../assistants.js';
 import { CATEGORIES, UNNAMED, parseScopes } from '../clients.js';
 import { html, page, type Html } from '../html.js';

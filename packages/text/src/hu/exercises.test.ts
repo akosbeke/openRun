@@ -1,5 +1,5 @@
 import { EXERCISES } from '../../../engine/src/strengthLibrary.js';
-import type { ExerciseId } from '@openrun/engine';
+import type { ExerciseId } from '@plansays/engine';
 import { exercise } from './exercises.js';
 
 // Written out again on purpose: swapped names would pass every other test

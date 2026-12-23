@@ -1,6 +1,6 @@
-import type { Plan } from '@openrun/engine';
-import { advance, lineUp, newChainState, rebuildNext } from '@openrun/training';
-import type { ArchivedPlan, ChainState } from '@openrun/training';
+import type { Plan } from '@plansays/engine';
+import { advance, lineUp, newChainState, rebuildNext } from '@plansays/training';
+import type { ArchivedPlan, ChainState } from '@plansays/training';
 import { describe, expect, it } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import { archivePlan, loadArchive } from './archiveStore';

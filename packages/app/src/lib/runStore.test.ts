@@ -1,5 +1,5 @@
-import { checkRunRecord, summarize } from '@openrun/engine';
-import type { RunRecord } from '@openrun/engine';
+import { checkRunRecord, summarize } from '@plansays/engine';
+import type { RunRecord } from '@plansays/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../test/fixtures/run.json';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY, loadRuns, loadTrack, sweepTracks } from './runStore';

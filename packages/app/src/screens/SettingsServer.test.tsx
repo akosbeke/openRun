@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ServerSync } from '../components/ServerGroup';
 import type { SyncStatus } from '../lib/sync/controller';

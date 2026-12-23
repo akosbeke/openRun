@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { dismissPaceSuggestion, paceCheck, recalibrate } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import { dismissPaceSuggestion, paceCheck, recalibrate } from '@plansays/engine';
+import type { Plan } from '@plansays/engine';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { toHash } from '../lib/route';

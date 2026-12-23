@@ -1,11 +1,11 @@
-import { checkRunRecord, summarize } from '@openrun/engine';
-import type { Plan, RunSummary, SessionLog } from '@openrun/engine';
+import { checkRunRecord, summarize } from '@plansays/engine';
+import type { Plan, RunSummary, SessionLog } from '@plansays/engine';
 import { describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { fixturePlans } from '../../test/plans';
-import type { ArchivedPlan } from '@openrun/training';
-import { textFor } from '@openrun/text';
-import type { Text } from '@openrun/text';
+import type { ArchivedPlan } from '@plansays/training';
+import { textFor } from '@plansays/text';
+import type { Text } from '@plansays/text';
 import { collectExport } from './collect';
 import type { ExportSnapshot, Missing } from './collect';
 import { csvChunks } from './csv';

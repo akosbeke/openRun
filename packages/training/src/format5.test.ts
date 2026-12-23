@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync, readdirSync } from 'node:fs';
-import { CHANGE_NOTE_KINDS, PROBLEM_CODES, RUN_NAME_IDS, readProblem } from '@openrun/engine';
-import type { Plan, PlanKind, PlanRecord, Problem, Reason, ReasonCode } from '@openrun/engine';
+import { CHANGE_NOTE_KINDS, PROBLEM_CODES, RUN_NAME_IDS, readProblem } from '@plansays/engine';
+import type { Plan, PlanKind, PlanRecord, Problem, Reason, ReasonCode } from '@plansays/engine';
 import { checkDocument } from './check.js';
 import type { Operation } from './operation.js';
 import { OPERATION_KINDS, parseOperation } from './parse.js';

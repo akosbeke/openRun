@@ -4,7 +4,7 @@
 // counts, codes (a NearDay, a distance) or a PlanRequest, and has ": string" as its result when it
 // picks between texts. A piece of a sentence is in fragments.ts, for the entries of this package only.
 // Counts: a whole text per form, with plural. Lists: list. A link or bold word: Rich (src/rich.ts).
-import { distanceMetres } from '@openrun/engine';
+import { distanceMetres } from '@plansays/engine';
 import type {
   DistanceUnit,
   IsoDate,
@@ -12,7 +12,7 @@ import type {
   PlanRequest,
   SkipReason,
   Style,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { NearDay, Place, ResultForm, StepGroup } from '../../codes.js';
 import type { Format, Measure } from '../../format.js';
 import type { Plural, PluralForms } from '../../plural.js';

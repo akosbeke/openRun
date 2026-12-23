@@ -1,5 +1,5 @@
-import type { DistanceUnit, Session } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import type { DistanceUnit, Session } from '@plansays/engine';
+import type { Text } from '@plansays/text';
 
 // Text from the runner or another app, as data on one line: quoted, control characters as spaces
 export function runnerText(text: string, max = 100): string {
@@ -14,7 +14,7 @@ export const sentence = (text: string): string => (text.endsWith('.') ? text : `
 export const NO_MAX_HR =
   "No max heart rate in Plan Says Run yet: set one in Plan Says Run's settings to see zones in bpm.";
 
-// A name the runner typed is quoted as data; every other name is openRun's own
+// A name the runner typed is quoted as data; every other name is Plan Says Run's own
 export const quotedName = <T extends { readonly name?: string }>(named: T): T =>
   named.name === undefined ? named : { ...named, name: runnerText(named.name) };
 

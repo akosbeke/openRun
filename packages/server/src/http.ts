@@ -5,7 +5,7 @@ import type {
   ServerResponse,
 } from 'node:http';
 import { performance } from 'node:perf_hooks';
-import { InvalidDocumentError, InvalidOperationError } from '@openrun/training';
+import { InvalidDocumentError, InvalidOperationError } from '@plansays/training';
 import type { Html } from './html.js';
 
 export const MAX_BODY_BYTES = 8 * 1024 * 1024;

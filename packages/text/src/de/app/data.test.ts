@@ -1,4 +1,4 @@
-import type { Problem } from '@openrun/engine';
+import type { Problem } from '@plansays/engine';
 import type { SyncedOperation } from '../../codes.js';
 import { textFor } from '../../text.js';
 

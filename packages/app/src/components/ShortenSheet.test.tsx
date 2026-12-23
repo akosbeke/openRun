@@ -1,7 +1,7 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PlanInvariantError, generatePlan, shortenSession } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import { PlanInvariantError, generatePlan, shortenSession } from '@plansays/engine';
+import type { Plan } from '@plansays/engine';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
@@ -14,8 +14,8 @@ import { ShortenSheet } from './ShortenSheet';
 const text = textFor('en');
 
 // An engine bug cannot be reached with a valid plan, so the operation is made to throw one
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const engine = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@plansays/engine')>();
   return { ...engine, shortenSession: vi.fn(engine.shortenSession) };
 });
 

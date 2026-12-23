@@ -1,5 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
-import type { IsoDate, Plan } from '@openrun/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import { vi } from 'vitest';
 import { addDays, planRange } from './lib/dates';
 import { fixturePlans } from './test/plans';

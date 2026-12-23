@@ -1,4 +1,4 @@
-import type { RunSummary, TrackPoint } from '@openrun/engine';
+import type { RunSummary, TrackPoint } from '@plansays/engine';
 import { loadTrack } from '../runStore';
 import type { TrackStore } from '../trackStore';
 import type { ExportSnapshot, Missing } from './collect';

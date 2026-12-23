@@ -1,4 +1,4 @@
-import type { Text } from '@openrun/text';
+import type { Text } from '@plansays/text';
 import { statusRow } from '../components/ServerGroup';
 import type { StatusRow } from '../components/ServerGroup';
 import type { Sync, SyncStatus } from '../lib/sync/controller';

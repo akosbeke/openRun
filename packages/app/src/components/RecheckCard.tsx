@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { applyOperation, fingerprint, proposalOf } from '@openrun/training';
-import type { DistanceUnit, IsoDate, PlanRequest, Proposal } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
-import type { SyncedChange } from '@openrun/text';
-import type { Operation, TrainingDocument } from '@openrun/training';
+import { applyOperation, fingerprint, proposalOf } from '@plansays/training';
+import type { DistanceUnit, IsoDate, PlanRequest, Proposal } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
+import type { SyncedChange } from '@plansays/text';
+import type { Operation, TrainingDocument } from '@plansays/training';
 import type { Sync } from '../lib/sync/controller';
 import { changeOf, isRefusal } from '../lib/sync/queue';
 import { useText } from '../lib/text';

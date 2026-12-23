@@ -42,7 +42,7 @@ final class WelcomeTests: XCTestCase {
 
     private func launchWelcome() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = OpenRunApp.arguments(skipWelcome: false)
+        app.launchArguments = PlanSaysRunApp.arguments(skipWelcome: false)
         app.launch()
         XCTAssertTrue(
             app.webViews.staticTexts["How Plan Says Run works"].waitForExistence(timeout: 20),

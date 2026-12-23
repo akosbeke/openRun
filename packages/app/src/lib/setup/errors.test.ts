@@ -1,5 +1,5 @@
-import { InvalidRequestError } from '@openrun/engine';
-import { textFor } from '@openrun/text';
+import { InvalidRequestError } from '@plansays/engine';
+import { textFor } from '@plansays/text';
 import { setupMessage } from './errors';
 
 describe('setupMessage', () => {

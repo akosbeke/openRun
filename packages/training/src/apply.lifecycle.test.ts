@@ -1,5 +1,5 @@
-import { InvalidRequestError, generatePlan } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, PlanRequest, RaceResult } from '@openrun/engine';
+import { InvalidRequestError, generatePlan } from '@plansays/engine';
+import type { DistanceUnit, IsoDate, Plan, PlanRequest, RaceResult } from '@plansays/engine';
 import { applyOperation } from './apply.js';
 import { LinedStartError, rebuildNext } from './chain.js';
 import { emptyDocument } from './document.js';

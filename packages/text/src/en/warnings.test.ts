@@ -1,5 +1,5 @@
-import { generatePlan, withUnit } from '@openrun/engine';
-import type { PlanRequest, Reason } from '@openrun/engine';
+import { generatePlan, withUnit } from '@plansays/engine';
+import type { PlanRequest, Reason } from '@plansays/engine';
 import { RUNNERS } from '../../../engine/src/fixtures/runners.js';
 import { textFor } from '../text.js';
 

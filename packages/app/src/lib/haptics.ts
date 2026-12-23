@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { AppSettings } from '@openrun/capacitor-watch';
+import { AppSettings } from '@plansays/capacitor-watch';
 
 // A light tap under the finger; nothing on the web
 export function tapHaptic() {

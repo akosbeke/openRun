@@ -1,4 +1,4 @@
-import { InvalidRequestError } from '@openrun/engine';
+import { InvalidRequestError } from '@plansays/engine';
 import { checkArgs } from './schema.js';
 import type { JsonSchema } from './schema.js';
 

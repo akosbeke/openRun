@@ -1,4 +1,4 @@
-import { ACTIVITY_TYPES, InvalidRequestError, RUN_NAME_IDS } from '@openrun/engine';
+import { ACTIVITY_TYPES, InvalidRequestError, RUN_NAME_IDS } from '@plansays/engine';
 import type {
   ActivityType,
   RaceSession,
@@ -6,7 +6,7 @@ import type {
   Session,
   StrengthKind,
   TuneUpSession,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { germanFormat } from './format.js';
 import {
   activityNounOf,

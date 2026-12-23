@@ -2,7 +2,7 @@ import XCTest
 
 // Fresh state comes from scripts/ios-simtest.sh, which reinstalls App before
 // each test method. Keep to one launchFresh() per test.
-enum OpenRunApp {
+enum PlanSaysRunApp {
     // The region decides the unit the app starts in, and the tests expect km whatever the simulator's region.
     // They read the English texts, whatever the simulator's language.
     // The tests tap right after the launch, and a tap would only end the loading screen.
@@ -62,7 +62,7 @@ extension XCTestCase {
 
     // The script put a plan into the app, so it opens on Today with the Apple Watch sheet up
     func launchWithPlan() -> XCUIApplication {
-        let app = OpenRunApp.launchFresh()
+        let app = PlanSaysRunApp.launchFresh()
         XCTAssertTrue(
             watchSheetTitle(app).waitForExistence(timeout: 20),
             "The Apple Watch permission sheet did not appear; was the plan written by scripts/ios-simtest.sh?")

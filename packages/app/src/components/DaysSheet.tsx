@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { WEEKDAYS, runDaysOn, sameRunDays } from '@openrun/engine';
-import type { IsoDate, Plan, RunDays, Weekday } from '@openrun/engine';
+import { WEEKDAYS, runDaysOn, sameRunDays } from '@plansays/engine';
+import type { IsoDate, Plan, RunDays, Weekday } from '@plansays/engine';
 import { DayPicker, toggleDay } from '../screens/setup/DayPicker';
 import { Stepper } from '../screens/setup/Stepper';
 import { changeMondays } from '../lib/dates';

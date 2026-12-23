@@ -1,6 +1,6 @@
-import type { IsoDate, RunRecord, TrackPoint } from '@openrun/engine';
-import { applyOperation, emptyDocument, fingerprint, makeOperation } from '@openrun/training';
-import type { Operation, OperationBody, TrainingDocument } from '@openrun/training';
+import type { IsoDate, RunRecord, TrackPoint } from '@plansays/engine';
+import { applyOperation, emptyDocument, fingerprint, makeOperation } from '@plansays/training';
+import type { Operation, OperationBody, TrainingDocument } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';

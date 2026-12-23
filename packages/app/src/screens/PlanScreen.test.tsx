@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import { generatePlan } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import type { ComponentProps } from 'react';
 import { afterEach, vi } from 'vitest';
 import { findSession, raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
-import type { ArchivedPlan, HistoryEntry } from '@openrun/training';
+import type { ArchivedPlan, HistoryEntry } from '@plansays/training';
 import { toHash } from '../lib/route';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { customRacePlan, fixturePlans, raceChain } from '../test/plans';

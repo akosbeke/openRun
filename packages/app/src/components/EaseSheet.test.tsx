@@ -1,13 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { EaseWindow, Proposal } from '@openrun/engine';
-import { PlanInvariantError, easeOff } from '@openrun/engine';
+import type { EaseWindow, Proposal } from '@plansays/engine';
+import { PlanInvariantError, easeOff } from '@plansays/engine';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { fixturePlans } from '../test/plans';
 import { EaseSheet } from './EaseSheet';
 
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const engine = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@plansays/engine')>();
   return { ...engine, easeOff: vi.fn(engine.easeOff) };
 });
 

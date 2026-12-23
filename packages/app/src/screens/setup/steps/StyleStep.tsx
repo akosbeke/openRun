@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
-import { recommendStyle } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import { recommendStyle } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { draftToRequest } from '../../../lib/setup/draft';
 import { useText } from '../../../lib/text';
 import { useUnit } from '../../../lib/unit';

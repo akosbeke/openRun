@@ -6,7 +6,7 @@ import type {
   PlanRequest,
   Problem,
   Week,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { Amount } from '../../codes.js';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';

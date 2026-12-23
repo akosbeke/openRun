@@ -1,6 +1,6 @@
-import { chainEnd } from '@openrun/engine';
-import type { IsoDate } from '@openrun/engine';
-import type { ArchivedPlan } from '@openrun/training';
+import { chainEnd } from '@plansays/engine';
+import type { IsoDate } from '@plansays/engine';
+import type { ArchivedPlan } from '@plansays/training';
 import { unitOf } from './data.js';
 import { goalText } from './plantools.js';
 import { READ_ONLY } from './tool.js';

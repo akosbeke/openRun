@@ -1,5 +1,5 @@
-import { stepDurationS } from '@openrun/engine';
-import type { Profile, RunSession, ShapeBar, Step } from '@openrun/engine';
+import { stepDurationS } from '@plansays/engine';
+import type { Profile, RunSession, ShapeBar, Step } from '@plansays/engine';
 
 export function shapeBars(s: RunSession, profile: Profile): readonly ShapeBar[] {
   const bar = (step: Step): ShapeBar => ({

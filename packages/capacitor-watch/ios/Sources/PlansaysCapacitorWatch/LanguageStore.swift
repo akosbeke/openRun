@@ -69,6 +69,6 @@ public final class LanguageStore {
             let chosen: String?
         }
         let phone = try JSONEncoder().encode(Phone(languages: languages, chosen: words.chosen))
-        return "window.openrunPhone = \(String(decoding: phone, as: UTF8.self))"
+        return "window.plansaysPhone = \(String(decoding: phone, as: UTF8.self))"
     }
 }

@@ -97,5 +97,5 @@ async function start() {
 
 start().catch((e: unknown) => {
   console.error(`Could not start: ${errorName(e)}`);
-  window.openrunSplash?.fail();
+  window.plansaysSplash?.fail();
 });

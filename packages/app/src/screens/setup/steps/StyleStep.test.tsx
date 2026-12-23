@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react';
-import { recommendStyle } from '@openrun/engine';
-import { textFor } from '@openrun/text';
+import { recommendStyle } from '@plansays/engine';
+import { textFor } from '@plansays/text';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { draftToRequest } from '../../../lib/setup/draft';
 import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';

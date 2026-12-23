@@ -1,4 +1,4 @@
-import type { ZoneLimits } from '@openrun/engine';
+import type { ZoneLimits } from '@plansays/engine';
 
 type FiveZones = readonly [string, string, string, string, string];
 

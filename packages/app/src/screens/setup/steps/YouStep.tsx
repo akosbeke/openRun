@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import type { Level } from '@openrun/engine';
+import type { Level } from '@plansays/engine';
 import { useText } from '../../../lib/text';
 import { useUnit } from '../../../lib/unit';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';

@@ -2,10 +2,10 @@
 # Simulator UI tests. Usage: scripts/ios-simtest.sh [TestClass | TestClass/testMethod]
 # Each test method runs in its own xcodebuild invocation on a freshly
 # reinstalled App that already holds a plan, except in the tests of setup; then its file checks
-# run. HealthSeeder is built and installed first. ServerConnectUITests gets an openRun server in
+# run. HealthSeeder is built and installed first. ServerConnectUITests gets a Plan Says Run server in
 # Docker on a fresh data folder (port SIMTEST_SERVER_PORT, default 18081), stopped on exit.
 # The tests are shared between SIMTEST_SIMULATORS simulators (default 2): the booted iPhone and
-# copies of it named "openRun simtest N", which are created once and shut down after the run.
+# copies of it named "Plan Says Run simtest N", which are created once and shut down after the run.
 # A failed test doesn't stop the others; the run then ends with a list of them and exit status 1.
 # Needs Node 24 and a booted iPhone simulator; Docker too for ServerConnectUITests.
 set -euo pipefail
@@ -38,7 +38,7 @@ if [ "$node_major" != "24" ]; then
   exit 1
 fi
 
-copy_name="openRun simtest"
+copy_name="Plan Says Run simtest"
 udid="$(xcrun simctl list devices booted | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' || true)"
 if [ -z "$udid" ]; then
   echo "No booted iPhone simulator; boot one first (xcrun simctl boot <name>)" >&2
@@ -164,7 +164,7 @@ check_file() {
   [ -e "$1" ] || { echo "Missing file: $1" >&2; exit 1; }
 }
 
-# File checks per test, run right after it passes, against openRun's data container.
+# File checks per test, run right after it passes, against Plan Says Run's data container.
 check_files() {
   local data
   data="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
@@ -224,7 +224,7 @@ server_tmp=""
 runner_name="Runner"
 runner_password="simulator test password"
 server_compose() {
-  PORT="$server_port" PUBLIC_URL="$server_url" TRUST_PROXY=false docker compose -p openrun-simtest \
+  PORT="$server_port" PUBLIC_URL="$server_url" TRUST_PROXY=false docker compose -p plansays-simtest \
     -f "$root/packages/server/docker-compose.yml" -f "$server_tmp/compose.override.yml" "$@"
 }
 
@@ -242,20 +242,20 @@ start_server() {
   # Published on this Mac's loopback only, not on the network
   printf 'services:\n  server:\n    ports: !override\n      - "127.0.0.1:%s:%s"\n    volumes:\n      - %s/data:/data\n' \
     "$server_port" "$server_port" "$server_tmp" >"$server_tmp/compose.override.yml"
-  echo "Starting the openRun server on $server_url"
+  echo "Starting the Plan Says Run server on $server_url"
   server_compose up -d --build
   local ok=false setup_url="" code status
   for _ in $(seq 1 30); do
     curl -sf "$server_url/health" >/dev/null && { ok=true; break; }
     sleep 1
   done
-  $ok || { echo "The openRun server did not answer on $server_url/health" >&2; exit 1; }
+  $ok || { echo "The Plan Says Run server did not answer on $server_url/health" >&2; exit 1; }
   for _ in $(seq 1 10); do
     setup_url="$(server_compose logs server | grep -o "$server_url/setup?code=[A-Za-z0-9_-]*" | tail -1 || true)"
     [ -n "$setup_url" ] && break
     sleep 1
   done
-  [ -n "$setup_url" ] || { echo "No setup link in the openRun server's log" >&2; exit 1; }
+  [ -n "$setup_url" ] || { echo "No setup link in the Plan Says Run server's log" >&2; exit 1; }
   code="${setup_url##*code=}"
   local jar="$server_tmp/cookies"
   status="$(curl -s -o /dev/null -w '%{http_code}' -c "$jar" -b "$jar" "$setup_url")"
@@ -264,15 +264,15 @@ start_server() {
     --data-urlencode "code=$code" --data-urlencode "name=$runner_name" \
     --data-urlencode "password=$runner_password" "$server_url/setup")"
   [ "$status" = 303 ] || { echo "Creating the runner on the server answered $status" >&2; exit 1; }
-  export TEST_RUNNER_OPENRUN_TEST_SERVER="$server_url"
-  export TEST_RUNNER_OPENRUN_TEST_RUNNER="$runner_name"
-  export TEST_RUNNER_OPENRUN_TEST_PASSWORD="$runner_password"
+  export TEST_RUNNER_PLANSAYS_TEST_SERVER="$server_url"
+  export TEST_RUNNER_PLANSAYS_TEST_RUNNER="$runner_name"
+  export TEST_RUNNER_PLANSAYS_TEST_PASSWORD="$runner_password"
 }
 
 stop_server() {
   [ -n "$server_tmp" ] || return 0
   local problem
-  problem="$(server_compose down --volumes 2>&1 >/dev/null)" || echo "Warning: could not stop the openRun server (Compose project openrun-simtest): $problem" >&2
+  problem="$(server_compose down --volumes 2>&1 >/dev/null)" || echo "Warning: could not stop the Plan Says Run server (Compose project plansays-simtest): $problem" >&2
   rm -rf "$server_tmp" || echo "Warning: could not remove $server_tmp" >&2
 }
 

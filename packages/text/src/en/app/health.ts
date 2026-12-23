@@ -1,4 +1,4 @@
-import type { IsoDate, PaceSuggestion, RunNameId } from '@openrun/engine';
+import type { IsoDate, PaceSuggestion, RunNameId } from '@plansays/engine';
 import type { Format } from '../../format.js';
 import { runNameInSentence } from '../runNames.js';
 import type { PlanText } from './plan.js';
@@ -34,7 +34,7 @@ export function healthText(f: Format, { session }: PlanText) {
       whereToChange: `iOS doesn't tell apps whether you allowed this. To check or change it, go to ${HEALTH_ACCESS}.`,
     },
 
-    // The runs from before openRun, in Activity
+    // The runs from before Plan Says Run, in Activity
     history: {
       ask: {
         title: 'See your past runs',

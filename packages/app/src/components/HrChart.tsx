@@ -1,4 +1,4 @@
-import type { TrackPoint } from '@openrun/engine';
+import type { TrackPoint } from '@plansays/engine';
 import { useText } from '../lib/text';
 import { Figures } from './ui/Figures';
 

@@ -1,5 +1,5 @@
-import type { StrengthItem } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import type { StrengthItem } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { OWN_WORDS } from '../lib/ownWords';
 import { useText } from '../lib/text';
 import { Panel } from './ui/Panel';

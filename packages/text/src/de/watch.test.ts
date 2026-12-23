@@ -1,4 +1,4 @@
-import type { StepCode, StepLabel } from '@openrun/engine';
+import type { StepCode, StepLabel } from '@plansays/engine';
 import { germanFormat } from './format.js';
 import { watchStep } from './watch.js';
 

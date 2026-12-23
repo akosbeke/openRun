@@ -1,5 +1,5 @@
-import { ACTIVITY_TYPES } from '@openrun/engine';
-import type { ActivityType, ChangeNote, DistanceUnit } from '@openrun/engine';
+import { ACTIVITY_TYPES } from '@plansays/engine';
+import type { ActivityType, ChangeNote, DistanceUnit } from '@plansays/engine';
 import { changeText } from './changes.js';
 import { hungarianFormat } from './format.js';
 

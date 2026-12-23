@@ -1,4 +1,4 @@
-import { addActivity } from '@openrun/engine';
+import { addActivity } from '@plansays/engine';
 import type {
   ActivitySuggestion,
   IsoDate,
@@ -6,9 +6,9 @@ import type {
   RunSession,
   Session,
   StrengthSession,
-} from '@openrun/engine';
-import { changeNote, proposalOf } from '@openrun/training';
-import type { NoteExtra, PlanChangeBody } from '@openrun/training';
+} from '@plansays/engine';
+import { changeNote, proposalOf } from '@plansays/training';
+import type { NoteExtra, PlanChangeBody } from '@plansays/training';
 import { DEFAULT_GRANTS, planOf } from './data.js';
 import { ENGLISH as text, TODAY, raceData } from './fixtures.test-helpers.js';
 import { changeLabel, changedCategories, sharedNote, undoLabel } from './operation.js';

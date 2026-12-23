@@ -1,4 +1,4 @@
-import type { DistanceUnit, IsoDate } from '@openrun/engine';
+import type { DistanceUnit, IsoDate } from '@plansays/engine';
 import type { ChangeText } from '../en/changes.js';
 import type { Format } from '../format.js';
 import { tuneUpDistance } from '../namedDistances.js';

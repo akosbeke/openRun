@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { checkRunRecord, generatePlan, logSession, summarize } from '@openrun/engine';
-import type { Session } from '@openrun/engine';
-import { UNIT_PATTERN } from '@openrun/text';
+import { checkRunRecord, generatePlan, logSession, summarize } from '@plansays/engine';
+import type { Session } from '@plansays/engine';
+import { UNIT_PATTERN } from '@plansays/text';
 import type { Page } from '@playwright/test';
 import { expectNoSidewaysScroll, expectStill, frames, storedPlan } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
@@ -193,7 +193,7 @@ const badTexts = (page: Page) =>
           break;
         }
       }
-      // Outside English openRun's own names break at a syllable, which leaves at least 4 letters on
+      // Outside English Plan Says Run's own names break at a syllable, which leaves at least 4 letters on
       // each side. A browser without hyphenation breaks them anywhere, so there they are not judged
       const isOwn = parent.closest('.own-words:not(:lang(en))') !== null;
       for (const { 0: word, index } of hyphenates && isOwn

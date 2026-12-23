@@ -1,6 +1,6 @@
-import { generatePlan } from '@openrun/engine';
-import { textFor } from '@openrun/text';
-import type { DistanceUnit, Effort, Profile, RunSession, Session, Step } from '@openrun/engine';
+import { generatePlan } from '@plansays/engine';
+import { textFor } from '@plansays/text';
+import type { DistanceUnit, Effort, Profile, RunSession, Session, Step } from '@plansays/engine';
 import { fixturePlans, withTuneUp } from '../test/plans';
 import { raceSession } from './dates';
 import {

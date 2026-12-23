@@ -1,4 +1,4 @@
-import type { Text } from '@openrun/text';
+import type { Text } from '@plansays/text';
 import type { AppDeps } from '../app.js';
 import { html, page, type Html } from '../html.js';
 import { htmlReply, redirect, type Handler, type Reply, type Request } from '../http.js';

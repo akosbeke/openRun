@@ -56,7 +56,7 @@ async function openBlocked() {
   expect(localStorage.length).toBe(0);
   return full;
 }
-// The runner comes back to openRun
+// The runner comes back to Plan Says Run
 const comeBack = () => act(async () => void document.dispatchEvent(new Event('visibilitychange')));
 
 it('says at launch that nothing is saved without the format, and saves once it can', async () => {

@@ -1,5 +1,5 @@
 {
-  "name": "@openrun/app",
+  "name": "@plansays/app",
   "version": "0.3.0",
   "license": "MPL-2.0",
   "private": true,
@@ -22,7 +22,7 @@
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
     "@eslint/js": "^10.0.1",
-    "@openrun/server": "*",
+    "@plansays/server": "*",
     "@playwright/test": "^1.66.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
@@ -42,9 +42,9 @@
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/ios": "^9.2.0",
     "@fontsource/inter": "^5.3.1",
-    "@openrun/capacitor-watch": "*",
-    "@openrun/text": "*",
-    "@openrun/training": "*",
+    "@plansays/capacitor-watch": "*",
+    "@plansays/text": "*",
+    "@plansays/training": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }

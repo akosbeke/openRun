@@ -1,5 +1,5 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
-import type { WatchStep, WatchWorkout } from '@openrun/engine';
+import type { WatchStep, WatchWorkout } from '@plansays/engine';
 
 export type WatchAuthorization = 'notDetermined' | 'denied' | 'restricted' | 'authorized';
 export interface WatchStatus {
@@ -92,7 +92,7 @@ export interface RunImportPlugin {
   requestHistoryAuthorization(): Promise<RunImportStatus>;
   setEnabled(options: { enabled: boolean }): Promise<void>;
   // Forgets everything about imported runs and treats Health as never asked, until one of the
-  // request methods is called again; also removes openRun's notifications
+  // request methods is called again; also removes Plan Says Run's notifications
   reset(): Promise<void>;
   // Rejects with code 'locked' while the phone is locked and HealthKit cannot be read; failed
   // counts the workouts skipped this pass because their plan could not be read; unreadable lists
@@ -150,7 +150,7 @@ export interface NativeLanguage {
 }
 export interface AppSettingsPlugin {
   setTheme(options: { theme: Theme }): Promise<void>;
-  // Kept until the next call. The page gets chosen as window.openrunPhone at the next launch
+  // Kept until the next call. The page gets chosen as window.plansaysPhone at the next launch
   setLanguage(options: NativeLanguage): Promise<void>;
   setStatusBar(options: { style: StatusBarStyle }): Promise<void>;
   // A light haptic tap

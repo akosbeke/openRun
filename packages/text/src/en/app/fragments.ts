@@ -1,11 +1,11 @@
-import { distanceMetres } from '@openrun/engine';
+import { distanceMetres } from '@plansays/engine';
 import type {
   Distance,
   DistanceUnit,
   ProblemCode,
   SkipReason,
   StrengthSession,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { ago } from '../../ago.js';
 import type { NearDay } from '../../codes.js';
 import type { Format } from '../../format.js';

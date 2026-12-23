@@ -1,5 +1,5 @@
 {
-  "name": "@openrun/server",
+  "name": "@plansays/server",
   "version": "0.3.0",
   "license": "MPL-2.0",
   "private": true,
@@ -17,15 +17,15 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "build": "npm run build -w @openrun/coach && tsc -p tsconfig.build.json",
+    "build": "npm run build -w @plansays/coach && tsc -p tsconfig.build.json",
     "start": "npm run build && node dist/src/main.js",
     "smoke": "bash scripts/smoke.sh"
   },
   "dependencies": {
-    "@openrun/coach": "*",
-    "@openrun/engine": "*",
-    "@openrun/text": "*",
-    "@openrun/training": "*"
+    "@plansays/coach": "*",
+    "@plansays/engine": "*",
+    "@plansays/text": "*",
+    "@plansays/training": "*"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

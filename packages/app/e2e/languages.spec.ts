@@ -1,5 +1,5 @@
-import { LANGUAGE_NAMES, textFor } from '@openrun/text';
-import type { Language, Text } from '@openrun/text';
+import { LANGUAGE_NAMES, textFor } from '@plansays/text';
+import type { Language, Text } from '@plansays/text';
 import type { Page } from '@playwright/test';
 import { expectStep } from './helpers';
 import exported from '../src/lib/export/example-export.json' with { type: 'json' };

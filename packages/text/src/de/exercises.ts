@@ -1,4 +1,4 @@
-import type { ExerciseId } from '@openrun/engine';
+import type { ExerciseId } from '@plansays/engine';
 
 const EXERCISE_NAMES: Record<ExerciseId, string> = {
   'back-squat': 'Kniebeuge mit Langhantel',

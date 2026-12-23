@@ -1,5 +1,5 @@
-import { logFor, logSession } from '@openrun/engine';
-import type { IsoDate, RunSession, SessionLog } from '@openrun/engine';
+import { logFor, logSession } from '@plansays/engine';
+import type { IsoDate, RunSession, SessionLog } from '@plansays/engine';
 import { fixturePlans } from './plans.test-helpers.js';
 import { newChainState } from './plan.js';
 import { IMPORT_KEEP_DAYS, applyDeletions, importRuns, pruneImportState } from './runImport.js';

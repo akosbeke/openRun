@@ -1,6 +1,6 @@
 import type { FC } from 'react';
-import { STRENGTH_MINUTES } from '@openrun/engine';
-import type { StrengthPrefs, Weekday } from '@openrun/engine';
+import { STRENGTH_MINUTES } from '@plansays/engine';
+import type { StrengthPrefs, Weekday } from '@plansays/engine';
 import { Hint } from '../../../components/ui/Hint';
 import { useText } from '../../../lib/text';
 import { ChoiceGroup, ChoiceRow } from '../ChoiceRow';

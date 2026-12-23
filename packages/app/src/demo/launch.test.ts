@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DistanceUnit, IsoDate } from '@openrun/engine';
-import { rebuildNext } from '@openrun/training';
+import type { DistanceUnit, IsoDate } from '@plansays/engine';
+import { rebuildNext } from '@plansays/training';
 import { addDays, sessionsOn } from '../lib/dates';
 import { launchDemo, ownPlan, requestFrom, stored, storedWith } from '../test/demo';
 import { RACE_PLAN_ID, buildExample } from './example';

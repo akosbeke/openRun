@@ -1,8 +1,8 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { ALTITUDE_PACE_CUTOFF_M, FEET_PER_METRE, ceilingFt, daysBetween } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import { ALTITUDE_PACE_CUTOFF_M, FEET_PER_METRE, ceilingFt, daysBetween } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import type { Propose } from '../lib/planStore';
 import { startMessage, useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';

@@ -27,7 +27,7 @@ const SHORT_DATES: Record<Exclude<Language, 'en'>, RegExp> = {
   de: new RegExp(`(\\d\\.) (?=(?:${shortNames(GERMAN_MONTHS)})(?!\\p{L}))`, 'gu'),
 };
 
-// Where a word of openRun's own may break when a browser finds no good place: not every one finds the
+// Where a word of Plan Says Run's own may break when a browser finds no good place: not every one finds the
 // syllables after a no-break space, and "Schwellen-" would lose its hyphen to the next line
 const SYLLABLE = /(\u00a0mérföl(?=desek)|Schwel(?=len-))/g;
 

@@ -1,4 +1,4 @@
-import type { IsoDate, VolumePeriod } from '@openrun/engine';
+import type { IsoDate, VolumePeriod } from '@plansays/engine';
 import type { Format, NameLength } from './format.js';
 
 export type Span = { readonly start: IsoDate; readonly end: IsoDate };

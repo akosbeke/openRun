@@ -1,5 +1,5 @@
 import type { FC, ReactNode } from 'react';
-import { unbroken } from '@openrun/text';
+import { unbroken } from '@plansays/text';
 import { IconButton } from '../../components/ui/Button';
 import { onFirstClick } from '../../lib/navigation';
 import { OWN_WORDS } from '../../lib/ownWords';
@@ -8,7 +8,7 @@ import { useText } from '../../lib/text';
 export type FrameProps = {
   eyebrow: string;
   title: string;
-  ownWords?: boolean; // the title is openRun's own, nothing the runner typed
+  ownWords?: boolean; // the title is Plan Says Run's own, nothing the runner typed
   why?: string | undefined;
   position: number;
   total: number;

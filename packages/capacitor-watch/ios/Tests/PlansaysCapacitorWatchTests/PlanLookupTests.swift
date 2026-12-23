@@ -1,6 +1,6 @@
 import HealthKit
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 final class PlanLookupTests: XCTestCase {
     func testAPlanIsFound() async throws {

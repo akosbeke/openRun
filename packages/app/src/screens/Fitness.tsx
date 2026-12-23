@@ -1,6 +1,6 @@
 import type { FC } from 'react';
-import type { FitnessEntry, IsoDate } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import type { FitnessEntry, IsoDate } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { BackToActivity } from '../components/BackToActivity';
 import { RaceEstimates } from '../components/FitnessSummary';
 import { PageHeader } from '../components/ui/PageHeader';

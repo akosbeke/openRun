@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import { vdotFromResult } from '@openrun/engine';
-import type { FitnessEntry } from '@openrun/engine';
+import { vdotFromResult } from '@plansays/engine';
+import type { FitnessEntry } from '@plansays/engine';
 import { FitnessSummary } from './FitnessSummary';
 
 const at = (date: FitnessEntry['date'], timeS: number): FitnessEntry => ({

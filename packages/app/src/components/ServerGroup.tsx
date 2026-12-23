@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { Text } from '@openrun/text';
+import type { Text } from '@plansays/text';
 import { minutesSince } from '../lib/dates';
 import type { ConnectFlow } from '../lib/sync/appSync';
 import type { ConnectResult } from '../lib/sync/connect';

@@ -1,4 +1,4 @@
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import { tapHaptic } from '../lib/haptics';
 import { scrollToTop } from '../lib/navigation';
 import { toHash } from '../lib/route';

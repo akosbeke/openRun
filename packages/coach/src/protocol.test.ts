@@ -6,7 +6,7 @@ import { handleMessage, serveLine } from './protocol.js';
 
 const VERSION_KEY = 'io.modelcontextprotocol/protocolVersion';
 const INFO_KEY = 'io.modelcontextprotocol/serverInfo';
-const SERVER_INFO = { name: 'openrun-coach-test', version: '0.2.0' };
+const SERVER_INFO = { name: 'plansays-coach-test', version: '0.2.0' };
 
 const ctx = (grants: Grants = DEFAULT_GRANTS): CoachContext => ({
   data: raceData(),

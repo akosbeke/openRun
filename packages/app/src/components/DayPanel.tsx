@@ -5,7 +5,7 @@ import type {
   IsoDate,
   RunSummary,
   Session,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { nextRunAfter, sessionsOn } from '../lib/dates';
 import { dayTitle, mainSession, restLine, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';

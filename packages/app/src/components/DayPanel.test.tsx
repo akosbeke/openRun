@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
-import { generatePlan, hrSummary, logSession, summarize } from '@openrun/engine';
-import { textFor, unbroken } from '@openrun/text';
+import { generatePlan, hrSummary, logSession, summarize } from '@plansays/engine';
+import { textFor, unbroken } from '@plansays/text';
 import type {
   ActivityRecord,
   IsoDate,
@@ -8,7 +8,7 @@ import type {
   RunRecord,
   RunSession,
   SessionLog,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { vi } from 'vitest';
 import { addDays, raceSession, sessionsOn } from '../lib/dates';
 import type { DayContext } from '../lib/dayState';

@@ -1,4 +1,4 @@
-import type { DistanceUnit, RaceSession, Session, TuneUpSession } from '@openrun/engine';
+import type { DistanceUnit, RaceSession, Session, TuneUpSession } from '@plansays/engine';
 import type { Format } from './format.js';
 
 export type Unbroken = { readonly unbroken?: boolean };

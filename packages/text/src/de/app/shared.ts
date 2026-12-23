@@ -1,5 +1,5 @@
-import { distanceMetres } from '@openrun/engine';
-import type { PlanKind, SkipReason, Style } from '@openrun/engine';
+import { distanceMetres } from '@plansays/engine';
+import type { PlanKind, SkipReason, Style } from '@plansays/engine';
 import type { NearDay, Place, ResultForm, StepGroup } from '../../codes.js';
 import type { Shared } from '../../en/app/shared.js';
 import type { Format, Measure } from '../../format.js';

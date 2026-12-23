@@ -1,5 +1,5 @@
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 private let day: TimeInterval = 24 * 60 * 60
 private let t0 = Date(timeIntervalSince1970: 1_000_000_000)

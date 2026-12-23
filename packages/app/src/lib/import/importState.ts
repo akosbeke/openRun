@@ -1,6 +1,6 @@
-import { EFFORT_RANGE, logFor, runByPlannedId } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
-import type { ImportState } from '@openrun/training';
+import { EFFORT_RANGE, logFor, runByPlannedId } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
+import type { ImportState } from '@plansays/training';
 import { isValidIsoDate } from '../dates';
 import type { PlanStorage } from '../planStore';
 

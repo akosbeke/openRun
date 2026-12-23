@@ -1,6 +1,6 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, logSession, summarize } from '@openrun/engine';
+import { generatePlan, logSession, summarize } from '@plansays/engine';
 import type {
   ActivityRecord,
   IsoDate,
@@ -9,7 +9,7 @@ import type {
   RunSession,
   SessionLog,
   Session,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';

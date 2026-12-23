@@ -1,4 +1,4 @@
-import type { IsoDate, Plan, RaceResult } from '@openrun/engine';
+import type { IsoDate, Plan, RaceResult } from '@plansays/engine';
 import type { HistoryEntry } from './plan.js';
 
 export type ArchivedPlan = {

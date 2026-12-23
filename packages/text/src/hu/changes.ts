@@ -1,4 +1,4 @@
-import type { ActivityType, DistanceUnit, IsoDate } from '@openrun/engine';
+import type { ActivityType, DistanceUnit, IsoDate } from '@plansays/engine';
 import type { ChangeText } from '../en/changes.js';
 import type { Format } from '../format.js';
 import { article, onDay, withEnding } from './grammar.js';

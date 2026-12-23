@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { ACTIVITY_TYPES } from '@openrun/engine';
-import type { ActivityRecord } from '@openrun/engine';
+import { ACTIVITY_TYPES } from '@plansays/engine';
+import type { ActivityRecord } from '@plansays/engine';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { ActivityRow } from './ActivityRow';
 

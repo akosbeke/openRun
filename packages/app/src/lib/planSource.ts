@@ -4,9 +4,9 @@ import {
   generatePlan,
   validateRequest,
   withUnit,
-} from '@openrun/engine';
-import type { Distance, DistanceUnit, Plan, PlanRequest } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+} from '@plansays/engine';
+import type { Distance, DistanceUnit, Plan, PlanRequest } from '@plansays/engine';
+import type { Text } from '@plansays/text';
 
 const IDS = [
   'benchmark',

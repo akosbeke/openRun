@@ -1,5 +1,5 @@
-import type { TrackPoint } from '@openrun/engine';
-import type { TrainingDocument } from '@openrun/training';
+import type { TrackPoint } from '@plansays/engine';
+import type { TrainingDocument } from '@plansays/training';
 import { localToday } from '../dates';
 import { collectExport, withoutLanguage } from '../export/collect';
 import type { Missing } from '../export/collect';

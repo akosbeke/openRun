@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { AppSettings, type StatusBarStyle } from '@openrun/capacitor-watch';
+import { AppSettings, type StatusBarStyle } from '@plansays/capacitor-watch';
 
 function barHeight(): number {
   const { documentElement } = document;

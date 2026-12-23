@@ -1,4 +1,4 @@
-import type { PlanRequest } from '@openrun/engine';
+import type { PlanRequest } from '@plansays/engine';
 import { RUNNERS } from '../../../../engine/src/fixtures/runners.js';
 import type { LostData } from '../../codes.js';
 import { textFor } from '../../text.js';

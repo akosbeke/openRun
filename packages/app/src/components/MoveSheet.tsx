@@ -1,6 +1,6 @@
 import type { FC } from 'react';
-import { logFor } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
+import { logFor } from '@plansays/engine';
+import type { IsoDate, Plan, RunSession, StrengthSession } from '@plansays/engine';
 import { addDays, weekEnd } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';

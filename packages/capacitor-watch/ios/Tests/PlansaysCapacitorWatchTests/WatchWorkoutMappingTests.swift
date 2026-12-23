@@ -1,7 +1,7 @@
 import HealthKit
 import WorkoutKit
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 // Produced by the engine: watchWorkout(<benchmark session 2026-11-26-run-1>, 'outdoor' | 'treadmill').
 private let outdoorJSON = """

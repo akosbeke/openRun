@@ -7,8 +7,8 @@ import {
   checkTrack,
   isOpenEndedBase,
   readProblem,
-} from '@openrun/engine';
-import type { ActivityRecord, DistanceUnit, Plan, RunSummary, TrackPoint } from '@openrun/engine';
+} from '@plansays/engine';
+import type { ActivityRecord, DistanceUnit, Plan, RunSummary, TrackPoint } from '@plansays/engine';
 import type { ArchivedPlan } from './archive.js';
 import type { TrainingDocument } from './document.js';
 import { MAX_HISTORY } from './plan.js';

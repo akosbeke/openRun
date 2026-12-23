@@ -5,15 +5,15 @@ import type {
   Problem,
   RunRecord,
   RunSummary,
-} from '@openrun/engine';
-import { applyOperation, fitnessAfter, rebuildNext, seedFitnessLog } from '@openrun/training';
+} from '@plansays/engine';
+import { applyOperation, fitnessAfter, rebuildNext, seedFitnessLog } from '@plansays/training';
 import type {
   ChainState,
   ImportState,
   Operation,
   Outcome,
   TrainingDocument,
-} from '@openrun/training';
+} from '@plansays/training';
 import { deleteActivities, loadActivities, saveActivities } from './activityStore';
 import {
   archivePlan,

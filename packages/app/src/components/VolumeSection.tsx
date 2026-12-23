@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { FC } from 'react';
-import { periodVolume, shiftPeriod } from '@openrun/engine';
-import type { IsoDate, VolumePeriod, VolumeRun } from '@openrun/engine';
+import { periodVolume, shiftPeriod } from '@plansays/engine';
+import type { IsoDate, VolumePeriod, VolumeRun } from '@plansays/engine';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { IconButton } from './ui/Button';

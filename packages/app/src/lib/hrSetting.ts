@@ -1,6 +1,6 @@
-import { InvalidRequestError, checkHrSetting } from '@openrun/engine';
-import type { HrSetting, IsoDate } from '@openrun/engine';
-import { describeError } from '@openrun/training';
+import { InvalidRequestError, checkHrSetting } from '@plansays/engine';
+import type { HrSetting, IsoDate } from '@plansays/engine';
+import { describeError } from '@plansays/training';
 import type { PlanStorage } from './planStore';
 
 export const HR_KEY = 'openrun.hr';

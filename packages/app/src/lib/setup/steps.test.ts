@@ -1,4 +1,4 @@
-import type { PlanKind } from '@openrun/engine';
+import type { PlanKind } from '@plansays/engine';
 import { draftToRequest } from './draft';
 import type { SetupDraft } from './draft';
 import {

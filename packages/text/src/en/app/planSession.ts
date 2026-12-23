@@ -4,7 +4,7 @@ import type {
   StrengthItem,
   StrengthSession,
   TuneUpSession,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { SessionState } from '../../codes.js';
 import type { Format, Measure } from '../../format.js';
 import type { Plural } from '../../plural.js';

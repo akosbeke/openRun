@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RunImport } from '@openrun/capacitor-watch';
-import { makeOperation } from '@openrun/training';
+import { RunImport } from '@plansays/capacitor-watch';
+import { makeOperation } from '@plansays/training';
 import { localToday } from '../dates';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { flushStorage, readWriteStorage } from '../storage';
@@ -18,7 +18,7 @@ type Options = {
   runsUnwritten: TrainingStore['runsUnwritten'];
 };
 
-// Reads the runs in Health from before openRun, a page at a time, on start and on resume until
+// Reads the runs in Health from before Plan Says Run, a page at a time, on start and on resume until
 // all are read. A failure stops it until the next start or resume.
 export function useBackfill({ active, storedIds, dispatchRuns, runsUnwritten }: Options): {
   progress: { read: number; total: number; at?: string } | undefined;

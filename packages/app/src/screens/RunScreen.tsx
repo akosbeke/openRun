@@ -8,7 +8,7 @@ import {
   runBestEfforts,
   timeInZones,
   unitSplits,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   IsoDate,
   PersonalRecords,
@@ -20,8 +20,8 @@ import type {
   RunSummary,
   SessionLog,
   TrackPoint,
-} from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+} from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { BackToActivity } from '../components/BackToActivity';
 import { HrChart } from '../components/HrChart';
 import { LinkSheet } from '../components/LinkSheet';

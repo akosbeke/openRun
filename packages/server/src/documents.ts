@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { RunRecord, TrackPoint } from '@openrun/engine';
-import { checkDocument, type TrainingDocument } from '@openrun/training';
+import type { RunRecord, TrackPoint } from '@plansays/engine';
+import { checkDocument, type TrainingDocument } from '@plansays/training';
 import type { Database } from './db.js';
 
 /** Where an account's history stands: `generation` is new whenever the document row is created. */

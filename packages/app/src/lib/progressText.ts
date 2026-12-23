@@ -1,6 +1,6 @@
-import { isAppleSource } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, RunSummary, VolumeRun } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import { isAppleSource } from '@plansays/engine';
+import type { DistanceUnit, IsoDate, RunSummary, VolumeRun } from '@plansays/engine';
+import type { Text } from '@plansays/text';
 
 export function monthLine(
   runs: readonly VolumeRun[],

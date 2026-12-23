@@ -7,8 +7,8 @@ import {
   logSession,
   pacedReps,
   repeatWeek,
-} from '@openrun/engine';
-import type { IsoDate, Plan, PlannedActivity, RunSession } from '@openrun/engine';
+} from '@plansays/engine';
+import type { IsoDate, Plan, PlannedActivity, RunSession } from '@plansays/engine';
 import { FIXTURES } from '../lib/planSource';
 import type { FixtureId } from '../lib/planSource';
 

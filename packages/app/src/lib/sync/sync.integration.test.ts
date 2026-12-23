@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { IsoDate, RunRecord, TrackPoint } from '@openrun/engine';
+import type { IsoDate, RunRecord, TrackPoint } from '@plansays/engine';
 import {
   Browser,
   connectDevice,
@@ -7,10 +7,10 @@ import {
   setUpAdmin,
   signUpRunner,
   startTestServer,
-} from '@openrun/server/test-helpers';
-import type { TestServer } from '@openrun/server/test-helpers';
-import { applyOperation, fingerprint, makeOperation, proposalOf } from '@openrun/training';
-import type { Operation, OperationBody, TrainingDocument } from '@openrun/training';
+} from '@plansays/server/test-helpers';
+import type { TestServer } from '@plansays/server/test-helpers';
+import { applyOperation, fingerprint, makeOperation, proposalOf } from '@plansays/training';
+import type { Operation, OperationBody, TrainingDocument } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { heldOn } from '../../components/RecheckCard';
 import { chainOf, collectExport } from '../export/collect';

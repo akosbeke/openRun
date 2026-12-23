@@ -1,4 +1,4 @@
-import { isAppleSource } from '@openrun/engine';
+import { isAppleSource } from '@plansays/engine';
 import type {
   ActivityType,
   DistanceUnit,
@@ -8,7 +8,7 @@ import type {
   Session,
   StandardDistance,
   Step,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { Format } from '../format.js';
 import { standardRace, tuneUpDistance } from '../namedDistances.js';
 import type { NamedRace } from '../namedDistances.js';

@@ -1,7 +1,7 @@
-import type { RunRecord, TrackPoint } from '@openrun/engine';
-import type { SyncedChange } from '@openrun/text';
-import { applyOperation, fingerprint } from '@openrun/training';
-import type { Operation, TrainingDocument } from '@openrun/training';
+import type { RunRecord, TrackPoint } from '@plansays/engine';
+import type { SyncedChange } from '@plansays/text';
+import { applyOperation, fingerprint } from '@plansays/training';
+import type { Operation, TrainingDocument } from '@plansays/training';
 import type { PlanStorage } from '../planStore';
 import { trackJson } from '../trainingStore';
 import type { TrainingStore } from '../trainingStore';

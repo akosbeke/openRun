@@ -1,5 +1,5 @@
-import { ACTIVITY_TYPES, generatePlan } from '@openrun/engine';
-import type { Session } from '@openrun/engine';
+import { ACTIVITY_TYPES, generatePlan } from '@plansays/engine';
+import type { Session } from '@plansays/engine';
 import { benchmarkRequest } from '../../../engine/src/fixtures/requests.js';
 import { textFor } from '../text.js';
 import { distanceNames } from './names.js';

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { unbroken } from '@openrun/text';
+import { unbroken } from '@plansays/text';
 import { OWN_WORDS } from '../../lib/ownWords';
 
 export const PageHeader = ({
@@ -11,7 +11,7 @@ export const PageHeader = ({
 }: {
   back: ReactNode;
   title?: string;
-  ownWords?: boolean; // the title is openRun's own, nothing the runner typed
+  ownWords?: boolean; // the title is Plan Says Run's own, nothing the runner typed
   sub?: string;
   action?: ReactNode;
 }) => (

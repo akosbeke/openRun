@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { COACH_TOOLS, listTools, type Grants } from '@openrun/coach';
-import { InvalidRequestError } from '@openrun/engine';
-import type { IsoDate, PlanRequest, Session } from '@openrun/engine';
-import * as training from '@openrun/training';
+import { COACH_TOOLS, listTools, type Grants } from '@plansays/coach';
+import { InvalidRequestError } from '@plansays/engine';
+import type { IsoDate, PlanRequest, Session } from '@plansays/engine';
+import * as training from '@plansays/training';
 import {
   applyOperation,
   emptyDocument,
@@ -12,7 +12,7 @@ import {
   type Operation,
   type OperationBody,
   type TrainingDocument,
-} from '@openrun/training';
+} from '@plansays/training';
 import { PasswordHasher } from './passwords.js';
 import { SERVER_VERSION } from './sync.js';
 import {
@@ -26,7 +26,7 @@ import {
 } from './test-helpers.js';
 
 // Passes through to the real engine; one test makes it refuse at apply time
-vi.mock('@openrun/training', async (original) => {
+vi.mock('@plansays/training', async (original) => {
   const actual = await original<typeof training>();
   return { ...actual, applyOperation: vi.fn(actual.applyOperation) };
 });

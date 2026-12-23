@@ -2,7 +2,7 @@ import { isChangingPage } from './pageTransition';
 import { parseHash } from './route';
 import { followSheets, isSheetOpen } from './sheets';
 import type { Route } from './route';
-import type { Place as NamedPlace, SetupStep } from '@openrun/text';
+import type { Place as NamedPlace, SetupStep } from '@plansays/text';
 
 export type NavKind = 'push' | 'pop' | 'tab' | 'replace';
 

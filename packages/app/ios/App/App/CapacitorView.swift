@@ -1,6 +1,6 @@
 import SwiftUI
 import Capacitor
-import OpenrunCapacitorWatch
+import PlansaysCapacitorWatch
 import WebKit
 import os
 
@@ -39,11 +39,11 @@ final class ThemedBridgeViewController: CAPBridgeViewController {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "skipWelcome") {
             content.addUserScript(WKUserScript(
-                source: "window.openrunSkipWelcome = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                source: "window.plansaysSkipWelcome = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         }
         if UserDefaults.standard.bool(forKey: "skipSplash") {
             content.addUserScript(WKUserScript(
-                source: "window.openrunSkipSplash = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+                source: "window.plansaysSkipSplash = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
             return
         }
         #endif
@@ -159,7 +159,7 @@ final class LaunchCover: UIView, WKScriptMessageHandlerWithReply {
 // history. The app has no Forward, so the swipe from the right edge stays off.
 // The content controller keeps its handler, so this must not keep the web view
 final class SwipeBack: NSObject, WKScriptMessageHandler {
-    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "openRun", category: "SwipeBack")
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Plan Says Run", category: "SwipeBack")
     private let backs: [UIScreenEdgePanGestureRecognizer]
     private let forwards: [UIScreenEdgePanGestureRecognizer]
     #if DEBUG

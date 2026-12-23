@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { RunImport } from '@openrun/capacitor-watch';
-import type { RunImportStatus } from '@openrun/capacitor-watch';
+import { RunImport } from '@plansays/capacitor-watch';
+import type { RunImportStatus } from '@plansays/capacitor-watch';
 
 export type HistoryAccess = 'unavailable' | 'notAsked' | 'asked';
 

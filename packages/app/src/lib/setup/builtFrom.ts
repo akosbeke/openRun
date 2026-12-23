@@ -1,5 +1,5 @@
-import type { DistanceUnit, PlanRequest } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import type { DistanceUnit, PlanRequest } from '@plansays/engine';
+import type { Text } from '@plansays/text';
 import { draftToRequest } from './draft';
 import type { SetupDraft } from './draft';
 import { stepsFor } from './steps';

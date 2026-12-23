@@ -7,7 +7,7 @@ import {
   runDaysOn,
   strengthChecklist,
   windowEnd,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   Block,
   DistanceUnit,
@@ -19,10 +19,10 @@ import type {
   Step,
   Week,
   ZoneLimits,
-} from '@openrun/engine';
-import type { StepGroup, Text } from '@openrun/text';
-import { changeNote } from '@openrun/training';
-import type { PlanChangeBody } from '@openrun/training';
+} from '@plansays/engine';
+import type { StepGroup, Text } from '@plansays/text';
+import { changeNote } from '@plansays/training';
+import type { PlanChangeBody } from '@plansays/training';
 import { historyOf, planOf, unitOf } from './data.js';
 import { contextOf, sharedNote } from './operation.js';
 import { READ_ONLY } from './tool.js';

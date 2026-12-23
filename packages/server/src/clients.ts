@@ -1,4 +1,4 @@
-import { DEFAULT_GRANTS, type Access, type Category, type Grants } from '@openrun/coach';
+import { DEFAULT_GRANTS, type Access, type Category, type Grants } from '@plansays/coach';
 import type { Database } from './db.js';
 import { HttpError, json, type Reply, type Request, type Router } from './http.js';
 import { CLIENT_ID, CLIENT_NAME, REDIRECT_URI } from './oauth.js';

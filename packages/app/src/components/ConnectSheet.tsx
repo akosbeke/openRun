@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import type { ConnectProblem } from '@openrun/text';
+import type { ConnectProblem } from '@plansays/text';
 import type { ConnectResult } from '../lib/sync/connect';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';

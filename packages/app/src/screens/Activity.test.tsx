@@ -1,8 +1,14 @@
 import type { ComponentProps } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { render, screen, within } from '@testing-library/react';
-import { countedRuns, personalRecords, summarize, vdotFromResult } from '@openrun/engine';
-import type { ActivityRecord, FitnessEntry, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
+import { countedRuns, personalRecords, summarize, vdotFromResult } from '@plansays/engine';
+import type {
+  ActivityRecord,
+  FitnessEntry,
+  IsoDate,
+  RunRecord,
+  RunSummary,
+} from '@plansays/engine';
 import { vi } from 'vitest';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';

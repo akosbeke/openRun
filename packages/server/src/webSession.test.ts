@@ -1,10 +1,10 @@
-import type { TrackPoint } from '@openrun/engine';
+import type { TrackPoint } from '@plansays/engine';
 import {
   applyOperation,
   emptyDocument,
   makeOperation,
   type OperationBody,
-} from '@openrun/training';
+} from '@plansays/training';
 import { PasswordHasher } from './passwords.js';
 import { hashSecret } from './secrets.js';
 import {

@@ -1,4 +1,4 @@
-import type { TrainingDocument } from '@openrun/training';
+import type { TrainingDocument } from '@plansays/training';
 import { ACTIVITIES_KEY, saveActivities } from '../activityStore';
 import { ARCHIVE_KEY, ARCHIVE_REJECTED_KEY, archiveKey, archivePlan } from '../archiveStore';
 import { FITNESS_KEY, FITNESS_REJECTED_KEY, saveFitnessLog } from '../fitnessLog';
