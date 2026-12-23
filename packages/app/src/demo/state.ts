@@ -85,7 +85,8 @@ const findRace = (doc: TrainingDocument): StoredPlan | undefined =>
 
 const followsByItself = (plan: Plan) => plan.request.kind === 'recovery' || isOpenEndedBase(plan);
 
-// A plan the visitor started or lined up. A recovery and easy running follow the race by themselves
+// A plan the visitor started. One only lined up is a change to the example. A recovery and easy
+// running follow the race by themselves
 function hasOwnPlan(doc: TrainingDocument): boolean {
   const { chain, pastPlans } = doc;
   const currentIsOwn =
