@@ -273,10 +273,10 @@ describe('the pages of setup', () => {
       },
     });
     expect(tooFewDays(2, 1)).toBe(
-      'Für 2 Einheiten brauchst du 2 Tage, du hast aber nur 1 Tag ausgewählt. Nimm einen Tag dazu oder trainiere seltener Kraft.',
+      'Für 2 Einheiten brauchst du 2 Tage, du hast aber nur 1 Tag ausgewählt. Nimm einen Tag dazu oder mach seltener Krafttraining.',
     );
     expect(tooFewDays(4, 2)).toBe(
-      'Für 4 Einheiten brauchst du 4 Tage, du hast aber nur 2 Tage ausgewählt. Nimm einen Tag dazu oder trainiere seltener Kraft.',
+      'Für 4 Einheiten brauchst du 4 Tage, du hast aber nur 2 Tage ausgewählt. Nimm einen Tag dazu oder mach seltener Krafttraining.',
     );
   });
 

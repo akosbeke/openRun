@@ -27,7 +27,7 @@ export const WELCOME: Text['welcome'] = {
     healthWithoutWatch:
       'Läufe, die du mit anderen Apps aufzeichnest, kommen über Health dazu. Du kannst sie dann mit deinem Plan verknüpfen.',
     privacy:
-      'Deine Läufe bleiben auf diesem Telefon oder auf deinem eigenen Server. Nichts geht irgendwo anders hin.',
+      'Deine Läufe bleiben auf diesem Telefon oder auf deinem eigenen Server. Sonst gehen sie nirgendwohin.',
     asksNext: (watch) =>
       watch
         ? 'Als Nächstes fragt iOS nach dem Zugriff: zuerst für die Watch, dann für Health.'
@@ -39,12 +39,12 @@ export const WELCOME: Text['welcome'] = {
     title: 'Ohne Zugriff fortfahren?',
     allow: 'Zugriff erlauben',
     watch: [
-      { mark: 'strong', text: 'Ohne die Watch' },
+      { mark: 'strong', text: 'Ohne Zugriff auf die Watch' },
       ' kommen deine Einheiten nicht auf deine Apple Watch.',
     ],
     health: [
-      { mark: 'strong', text: 'Ohne Health' },
-      ' kommen beendete Läufe nicht zurück, deshalb kann sich dein Plan nicht selbst anpassen. Du trägst Läufe von Hand ein.',
+      { mark: 'strong', text: 'Ohne Zugriff auf Health' },
+      ' sieht openRun deine beendeten Läufe nicht, deshalb kann sich dein Plan nicht selbst anpassen. Du trägst Läufe von Hand ein.',
     ],
     later: (watch) =>
       watch
@@ -68,7 +68,7 @@ export const WELCOME: Text['welcome'] = {
           'Verbinde einen Server, den du selbst betreibst, damit dein Training synchron bleibt.',
       },
       file: {
-        label: 'Aus einer früheren Datei',
+        label: 'Aus einer Datei wiederherstellen',
         detail:
           'Stelle einen Export wieder her, den openRun auf einem anderen Telefon erstellt hat.',
       },

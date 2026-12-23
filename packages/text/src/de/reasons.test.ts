@@ -96,7 +96,7 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
   TAPER_WEEK: [
     [NONE, 'Vor dem Wettkampf sinkt der Umfang, damit du ausgeruht an den Start gehst.'],
   ],
-  RACE_DAY: [[NONE, 'Wettkampftag. Alles im Plan führt hierher.']],
+  RACE_DAY: [[NONE, 'Wettkampftag. Auf diesen Tag arbeitet der ganze Plan hin.']],
   RACE_FORECAST: [
     [
       { weeks: 1 },
@@ -226,13 +226,13 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
   START_VOLUME_RAISED: [
     [
       { fromKm: 4.5, toKm: 7.5, stated: true },
-      'Der Plan beginnt mit etwa 7,5 km pro Woche statt mit 4,5 km, wie von dir angegeben. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
-      'Der Plan beginnt mit etwa 4,7 mi pro Woche statt mit 2,8 mi, wie von dir angegeben. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
+      'Der Plan beginnt mit etwa 7,5 km pro Woche statt mit den 4,5 km, die du angegeben hast. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
+      'Der Plan beginnt mit etwa 4,7 mi pro Woche statt mit den 2,8 mi, die du angegeben hast. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
     ],
     [
       { fromKm: 8, toKm: 10, stated: false },
-      'Der Plan beginnt mit etwa 10 km pro Woche statt mit 8 km, wie auf deinem Niveau üblich. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
-      'Der Plan beginnt mit etwa 6,2 mi pro Woche statt mit 5 mi, wie auf deinem Niveau üblich. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
+      'Der Plan beginnt mit etwa 10 km pro Woche statt mit den 8 km, die auf deinem Niveau üblich sind. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
+      'Der Plan beginnt mit etwa 6,2 mi pro Woche statt mit den 5 mi, die auf deinem Niveau üblich sind. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
     ],
   ],
   QUALITY_FIT_TO_WEEK: [

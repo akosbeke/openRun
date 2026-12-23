@@ -146,7 +146,7 @@ export function sessionText(f: Format): PlanText['session'] {
       more: 'Mehr',
       whereYouRun: 'Wo du läufst',
       where: { outdoor: 'Draußen', treadmill: 'Laufband' },
-      steps: 'Schritte',
+      steps: 'Ablauf',
       why: 'Warum diese Einheit',
       editLog: 'Bearbeiten',
       viewRun: 'Lauf ansehen',
@@ -163,7 +163,7 @@ export function sessionText(f: Format): PlanText['session'] {
         : [
             'Erledigt',
             ...(where ? [WHERE[where]] : []),
-            ...(effort === undefined ? [] : [`Intensität ${effort}`]),
+            ...(effort === undefined ? [] : [`Anstrengung ${effort}`]),
           ]
       ).join(' · '),
     logRun: 'Lauf eintragen',

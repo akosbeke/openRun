@@ -15,7 +15,7 @@ it('lists what can be changed about the plan', () => {
       sub: 'Davor Tapering, danach Erholung',
       noRace: 'Nur für Pläne mit Hauptwettkampf.',
     },
-    activity: { title: 'Aktivität hinzufügen', sub: 'Eine Wanderung, eine Radtour, ein Skitag' },
+    activity: { title: 'Aktivität hinzufügen', sub: 'Eine Wanderung, eine Radfahrt, ein Skitag' },
     raceTime: { title: 'Wettkampfzeit aktualisieren', sub: 'Deine Paces richten sich danach' },
     goalTime: { title: 'Zielzeit', sub: 'Für den Wettkampftag. Deine Paces bleiben gleich' },
     days: { title: 'Lauftage ändern', sub: 'Tage, langer Lauf, Läufe pro Woche' },
@@ -129,7 +129,7 @@ it('has whole sentences for each unit', () => {
     },
   });
   expect(adjust.shorten.length).toEqual({ km: 'Länge in km', mi: 'Länge in Meilen' });
-  expect(adjust.shorten.minutes).toBe('Länge in Minuten');
+  expect(adjust.shorten.minutes).toBe('Dauer in Minuten');
 });
 
 const run: RunSession = {

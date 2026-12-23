@@ -23,7 +23,7 @@ it('explains how openRun works', () => {
     healthWithoutWatch:
       'Läufe, die du mit anderen Apps aufzeichnest, kommen über Health dazu. Du kannst sie dann mit deinem Plan verknüpfen.',
     privacy:
-      'Deine Läufe bleiben auf diesem Telefon oder auf deinem eigenen Server. Nichts geht irgendwo anders hin.',
+      'Deine Läufe bleiben auf diesem Telefon oder auf deinem eigenen Server. Sonst gehen sie nirgendwohin.',
   });
 });
 
@@ -44,12 +44,12 @@ it('says what is missing without access, the first words in bold', () => {
   expect(without.title).toBe('Ohne Zugriff fortfahren?');
   expect(without.allow).toBe('Zugriff erlauben');
   expect(without.watch).toEqual([
-    { mark: 'strong', text: 'Ohne die Watch' },
+    { mark: 'strong', text: 'Ohne Zugriff auf die Watch' },
     ' kommen deine Einheiten nicht auf deine Apple Watch.',
   ]);
   expect(without.health).toEqual([
-    { mark: 'strong', text: 'Ohne Health' },
-    ' kommen beendete Läufe nicht zurück, deshalb kann sich dein Plan nicht selbst anpassen. Du trägst Läufe von Hand ein.',
+    { mark: 'strong', text: 'Ohne Zugriff auf Health' },
+    ' sieht openRun deine beendeten Läufe nicht, deshalb kann sich dein Plan nicht selbst anpassen. Du trägst Läufe von Hand ein.',
   ]);
   expect([without.later(true), without.later(false)]).toEqual([
     'Du kannst trotzdem einen Plan erstellen und beides später in den Einstellungen erlauben.',
@@ -74,7 +74,7 @@ it('asks where the training is kept', () => {
           'Verbinde einen Server, den du selbst betreibst, damit dein Training synchron bleibt.',
       },
       file: {
-        label: 'Aus einer früheren Datei',
+        label: 'Aus einer Datei wiederherstellen',
         detail:
           'Stelle einen Export wieder her, den openRun auf einem anderen Telefon erstellt hat.',
       },

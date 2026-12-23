@@ -9,7 +9,7 @@ const NAMES: Record<RunNameId, string> = {
   'fartlek-light': 'Leichtes Fahrtspiel',
   'hill-sprints': 'Kurze Bergsprints',
   'fartlek-structured': 'Strukturiertes Fahrtspiel',
-  'hill-repeats': 'Bergläufe',
+  'hill-repeats': 'Bergintervalle',
   'reps-200': '200er-Wiederholungen',
   'reps-400': '400er-Wiederholungen',
   'intervals-800': '800er-Intervalle',

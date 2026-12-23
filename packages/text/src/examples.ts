@@ -492,9 +492,17 @@ const WATCH_STEPS: { readonly [C in StepCode]: Some<[StepLabel & { readonly step
     [{ step: 'warmup', kph: 9.5, unit: 'km' }],
     [{ step: 'warmup', maxKph: 9.7, unit: 'km' }],
   ],
-  run: [[{ step: 'run' }], [{ step: 'run', kph: 11.4, unit: 'km' }]],
+  run: [
+    [{ step: 'run' }],
+    [{ step: 'run', kph: 11.4, unit: 'km' }],
+    [{ step: 'run', maxKph: 11.4, unit: 'km' }],
+  ],
   walk: [[{ step: 'walk' }], [{ step: 'walk', kph: 5.5, unit: 'km' }]],
-  recover: [[{ step: 'recover' }], [{ step: 'recover', kph: 8, unit: 'km' }]],
+  recover: [
+    [{ step: 'recover' }],
+    [{ step: 'recover', kph: 8, unit: 'km' }],
+    [{ step: 'recover', maxKph: 8, unit: 'km' }],
+  ],
   cooldown: [
     [{ step: 'cooldown' }],
     [{ step: 'cooldown', kph: 9.5, unit: 'km' }],

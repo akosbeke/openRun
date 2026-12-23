@@ -55,7 +55,7 @@ it('says why a page is not shown', () => {
   const { message } = server;
   expect(message.notFound).toEqual({
     title: 'Nicht gefunden',
-    text: 'Dieser Link funktioniert nicht: Er wurde vielleicht schon benutzt, ist abgelaufen oder falsch eingegeben.',
+    text: 'Dieser Link funktioniert nicht. Vielleicht wurde er schon benutzt, ist abgelaufen oder wurde falsch eingegeben.',
   });
   expect(message.refused).toEqual({
     title: 'Formular abgelehnt',
@@ -100,7 +100,7 @@ it('connects a device', () => {
   expect(connect.action).toBe('Verbinden');
   expect(connect.device.title).toBe('Gerät verbinden');
   expect(connect.device.asks('iPhone', 'Anna')).toBe(
-    'Die openRun-App auf „iPhone“ möchte sich mit dem Konto „Anna“ verbinden. Sie kann dann dein Training auf diesem Server lesen und ändern.',
+    'Die openRun-App auf dem Gerät „iPhone“ möchte sich mit dem Konto „Anna“ verbinden. Sie kann dann dein Training auf diesem Server lesen und ändern.',
   );
   expect(connect.device.onlyIfYou).toBe(
     'Verbinde das Gerät nur, wenn du das Verbinden gerade selbst in der openRun-App gestartet hast.',

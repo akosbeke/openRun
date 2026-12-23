@@ -11,7 +11,7 @@ const base = RUNNERS.baseOpenEnded as PlanRequest;
 
 it('says what a connected server does, and whose it is', () => {
   expect(server.note).toBe(
-    'Synchronisiert, wenn du openRun öffnest, und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
+    'Synchronisiert wird beim Öffnen von openRun und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
   );
   expect(server.signedInAs('Ana')).toBe('Angemeldet als „Ana“');
 });
@@ -80,7 +80,7 @@ describe('the sync status', () => {
       },
       choose: {
         title: 'Welches Training behalten?',
-        sub: 'Das Training auf deinem Server wurde von einem anderen Gerät ersetzt.',
+        sub: 'Das Training auf deinem Server wurde von einem anderen Gerät aus ersetzt.',
       },
     });
   });

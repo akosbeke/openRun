@@ -55,10 +55,10 @@ it('words each notification', () => {
   const { notification } = health;
   expect(notification.effort('easy')).toEqual({
     title: 'Wie hat es sich angefühlt?',
-    body: 'Trage die Intensität für deinen lockeren Lauf ein.',
+    body: 'Trage ein, wie anstrengend dein lockerer Lauf war.',
   });
   expect(notification.effort('reps-400').body).toBe(
-    'Trage die Intensität für deine 400er-Wiederholungen ein.',
+    'Trage ein, wie anstrengend deine 400er-Wiederholungen waren.',
   );
   expect(notification.treadmill('run-walk')).toEqual({
     title: 'Laufband-Lauf eintragen',
@@ -71,18 +71,18 @@ it('words each notification', () => {
   expect(notification.paces).toEqual({
     up: {
       title: 'Neuer Pace-Vorschlag',
-      body: 'Deine letzten Läufe sprechen für schnellere Paces. Sieh sie dir an.',
+      body: 'Deine letzten Läufe sprechen für schnellere Paces. Sieh dir den Vorschlag an.',
     },
     down: {
       title: 'Neuer Pace-Vorschlag',
-      body: 'Deine letzten Läufe sprechen für langsamere Paces. Sieh sie dir an.',
+      body: 'Deine letzten Läufe sprechen für langsamere Paces. Sieh dir den Vorschlag an.',
     },
   });
 });
 
 it('explains to iOS what Health is read for', () => {
   expect(health.purpose).toBe(
-    'openRun liest deine Läufe und anderen Trainings mit Herzfrequenz und Intensität, um sie einzutragen und deine Paces zu prüfen, und dein Geburtsdatum, um deine maximale Herzfrequenz zu schätzen.',
+    'openRun liest deine Läufe und anderen Trainings mit Herzfrequenz und Anstrengung, um sie einzutragen und deine Paces zu prüfen, und dein Geburtsdatum, um deine maximale Herzfrequenz zu schätzen.',
   );
 });
 

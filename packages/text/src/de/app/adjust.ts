@@ -42,7 +42,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
       },
       activity: {
         title: plan.today.addActivity,
-        sub: 'Eine Wanderung, eine Radtour, ein Skitag',
+        sub: 'Eine Wanderung, eine Radfahrt, ein Skitag',
       },
       raceTime: { title: 'Wettkampfzeit aktualisieren', sub: 'Deine Paces richten sich danach' },
       goalTime: {
@@ -156,7 +156,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
 
     shorten: {
       length: { km: 'Länge in km', mi: 'Länge in Meilen' },
-      minutes: 'Länge in Minuten',
+      minutes: 'Dauer in Minuten',
       between: (range, unit) =>
         `Zwischen ${'leastM' in range ? distances(range, unit) : times(range)}`,
       enterBetween: (range, unit) => `Gib eine Länge zwischen ${distances(range, unit)} ein.`,

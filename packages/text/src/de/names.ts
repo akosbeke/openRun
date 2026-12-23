@@ -38,7 +38,8 @@ export const PHASE_NAMES: Record<PhaseName, string> = {
 export const STEP_NAMES: Record<Step['kind'], string> = {
   run: 'Laufen',
   walk: 'Gehen',
-  recover: 'Pause',
+  // Always jogged: a rest that is walked has the kind walk
+  recover: 'Trabpause',
 };
 
 const ACTIVITY_NAMES: Record<ActivityType, string> = {

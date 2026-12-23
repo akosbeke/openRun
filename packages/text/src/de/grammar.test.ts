@@ -112,7 +112,7 @@ describe('session names in a sentence', () => {
       'dein strukturiertes Fahrtspiel',
       'deinem strukturierten Fahrtspiel',
     ],
-    'hill-repeats': ['die Bergläufe', 'deine Bergläufe', 'deinen Bergläufen'],
+    'hill-repeats': ['die Bergintervalle', 'deine Bergintervalle', 'deinen Bergintervallen'],
     'reps-200': [
       'die 200er-Wiederholungen',
       'deine 200er-Wiederholungen',

@@ -82,7 +82,7 @@ export function serverPages(f: Format): Text['server'] {
     message: {
       notFound: {
         title: 'Nicht gefunden',
-        text: 'Dieser Link funktioniert nicht: Er wurde vielleicht schon benutzt, ist abgelaufen oder falsch eingegeben.',
+        text: 'Dieser Link funktioniert nicht. Vielleicht wurde er schon benutzt, ist abgelaufen oder wurde falsch eingegeben.',
       },
       refused: {
         title: 'Formular abgelehnt',
@@ -116,7 +116,7 @@ export function serverPages(f: Format): Text['server'] {
       device: {
         title: 'Gerät verbinden',
         asks: (device, account) =>
-          `Die openRun-App auf „${device}“ möchte sich mit dem Konto „${account}“ verbinden. Sie kann dann dein Training auf diesem Server lesen und ändern.`,
+          `Die openRun-App auf dem Gerät „${device}“ möchte sich mit dem Konto „${account}“ verbinden. Sie kann dann dein Training auf diesem Server lesen und ändern.`,
         onlyIfYou:
           'Verbinde das Gerät nur, wenn du das Verbinden gerade selbst in der openRun-App gestartet hast.',
       },

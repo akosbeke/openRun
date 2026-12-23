@@ -211,8 +211,8 @@ it('gives the details of a plan', () => {
   expect(hrZone(3)).toBe('Zone 3');
   expect(vdot(42, false)).toBe('VDOT 42,0');
   expect(vdot(41.96, true)).toBe('VDOT 42,0 (geschätzt)');
-  expect(plan.climb(42.4, 'km')).toBe('42 m bergauf');
-  expect(plan.climb(42.4, 'mi')).toBe('139 ft bergauf');
+  expect(plan.climb(42.4, 'km')).toBe('42 m Anstieg');
+  expect(plan.climb(42.4, 'mi')).toBe('139 ft Anstieg');
 });
 
 it('asks before it undoes more than one change', () => {

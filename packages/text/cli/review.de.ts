@@ -78,11 +78,6 @@ export const GERMAN: ReviewWords = {
     },
     { entry: 'format.heartRate', or: '152 S/min' },
     {
-      entry: 'runName.hill-repeats',
-      or: 'Bergintervalle',
-      note: '„Berglauf“ heißt auch ein Wettkampf am Berg.',
-    },
-    {
       entry: 'runName.reps-200',
       or: '200-m-Wiederholungen',
       note: 'So auch bei 400 m, 800 m und 1.000 m.',
@@ -116,8 +111,8 @@ export const GERMAN: ReviewWords = {
     { entry: 'plan.rest.afterHardDay', or: 'Gestern war hart. In der Pause wirst du stärker.' },
     {
       entry: 'plan.climb',
-      or: '42 Höhenmeter',
-      note: '„Höhenmeter“ passt nicht, wenn die Höhe in Fuß angegeben ist.',
+      or: '42 m bergauf',
+      note: '„42 Höhenmeter“ passt nicht, wenn die Höhe in Fuß angegeben ist.',
     },
     {
       entry: 'plan.week.adjustment.easing',
@@ -128,9 +123,15 @@ export const GERMAN: ReviewWords = {
     // Changing the plan
     { entry: 'adjust.option.altitude.title', or: 'Training in der Höhe' },
     {
+      entry: 'adjust.startMonday',
+      english: 'Mon 21 Dec (next week)',
+      or: 'Mo, 21. Dez. (nächste Woche)',
+      note: 'In einem Auswahlfeld mit der Beschriftung „Beginn“. Auf schmalen Telefonen ist der andere Vorschlag zu lang.',
+    },
+    {
       entry: 'adjust.suggestion.activity.question',
       or: 'Lauf leichter machen?',
-      note: 'Nach einer anstrengenden Wanderung oder Radtour.',
+      note: 'Nach einer anstrengenden Wanderung oder Radfahrt.',
     },
     {
       entry: 'adjust.suggestion.missed.ranThem',
@@ -153,6 +154,15 @@ export const GERMAN: ReviewWords = {
       note: 'Button unter der Vorschau einer Änderung.',
     },
 
+    // Exercises
+    { entry: 'exercise.single-leg-balance-reach', or: 'Einbeinstand mit Vorstrecken' },
+    { entry: 'exercise.copenhagen-plank', or: 'Copenhagen Plank' },
+    {
+      entry: 'exercise.plank-shoulder-tap',
+      or: 'Unterarmstütz mit Schultertippen',
+      note: 'Die Hände stützen, eine tippt abwechselnd an die andere Schulter.',
+    },
+
     // Runs, settings and the server
     { entry: 'progress.run.figure.averagePace', or: 'Pace im Schnitt' },
     {
@@ -164,6 +174,11 @@ export const GERMAN: ReviewWords = {
       entry: 'watch.run.notAuthorized',
       or: 'Erlaube openRun in der Watch-App: Apps › Training › Verbundene Anwendungen.',
       note: 'Bitte auf einem deutschen iPhone nachsehen, wie der letzte Punkt heißt.',
+    },
+    {
+      entry: 'health.access.whereToChange',
+      or: 'iOS verrät Apps nicht, ob du das erlaubt hast. Hier kannst du es prüfen oder ändern: iOS-Einstellungen › Apps › Health › Datenzugriff und Geräte › openRun.',
+      note: 'Bitte auf einem deutschen iPhone nachsehen, wie „Datenzugriff & Geräte“ dort heißt.',
     },
     {
       entry: 'data.server.status.choose.title',

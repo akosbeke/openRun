@@ -170,6 +170,6 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       keep: 'Beibehalten',
     },
 
-    climb: (metres, unit) => `${f.climb(metres, unit)} bergauf`,
+    climb: (metres, unit) => `${f.climb(metres, unit)} Anstieg`,
   };
 }

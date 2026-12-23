@@ -125,7 +125,7 @@ export function paceCheckText(f: Format): Text['progress']['paceCheck'] {
     // Under a narrow column of the chart
     effort: (effort) => `${effort}/10`,
     session: ({ date, effort, fastestKph, slowestKph }, { minKph, maxKph }, unit) => {
-      const rated = effort === undefined ? 'ohne Intensität' : `Intensität ${effort}`;
+      const rated = effort === undefined ? 'ohne Anstrengungswert' : `Anstrengung ${effort}`;
       return `${day(date)}, ${rated}: ${speeds(slowestKph, fastestKph, unit)}, Zielbereich ${speeds(minKph, maxKph, unit)}`;
     },
   };

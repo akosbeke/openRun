@@ -157,7 +157,7 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'TAPER_WEEK':
         return 'Vor dem Wettkampf sinkt der Umfang, damit du ausgeruht an den Start gehst.';
       case 'RACE_DAY':
-        return 'Wettkampftag. Alles im Plan führt hierher.';
+        return 'Wettkampftag. Auf diesen Tag arbeitet der ganze Plan hin.';
       case 'RACE_FORECAST': {
         const { weeks } = reason.params;
         return plural(weeks, {
@@ -239,8 +239,8 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
         const { fromKm, toKm, stated } = reason.params;
         const given = measures.distance(fromKm, unit);
         const from = stated
-          ? `${given}, wie von dir angegeben`
-          : `${given}, wie auf deinem Niveau üblich`;
+          ? `den ${given}, die du angegeben hast`
+          : `den ${given}, die auf deinem Niveau üblich sind`;
         return `Der Plan beginnt mit etwa ${measures.distance(toKm, unit)} pro Woche statt mit ${from}. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.`;
       }
       case 'RUN_WALK_WEEK':

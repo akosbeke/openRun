@@ -300,7 +300,7 @@ export function setupText(f: Format, { nearDayTitle }: Shared): Text['setup'] {
       days: 'Mögliche Krafttage',
       tooFewDays: (sessions, picked) => {
         const days = plural(picked, { one: `${picked} Tag`, other: `${picked} Tage` });
-        return `Für ${sessions} Einheiten brauchst du ${sessions} Tage, du hast aber nur ${days} ausgewählt. Nimm einen Tag dazu oder trainiere seltener Kraft.`;
+        return `Für ${sessions} Einheiten brauchst du ${sessions} Tage, du hast aber nur ${days} ausgewählt. Nimm einen Tag dazu oder mach seltener Krafttraining.`;
       },
       legDay: 'Wann ist Beintag?',
       legDayOption: LEG_DAYS,

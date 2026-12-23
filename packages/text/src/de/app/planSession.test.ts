@@ -269,7 +269,7 @@ describe("a session's panel and page", () => {
       more: 'Mehr',
       whereYouRun: 'Wo du läufst',
       where: { outdoor: 'Draußen', treadmill: 'Laufband' },
-      steps: 'Schritte',
+      steps: 'Ablauf',
       why: 'Warum diese Einheit',
       editLog: 'Bearbeiten',
       viewRun: 'Lauf ansehen',
@@ -315,14 +315,14 @@ describe("a session's panel and page", () => {
 
   it('writes an exercise', () => {
     expect(words.strengthItem({ exerciseId: 'plank', sets: 3, seconds: 40 })).toBe(
-      'Plank 3 × 40 s',
+      'Unterarmstütz 3 × 40 s',
     );
     expect(
       words.strengthItem(
         { exerciseId: 'plank', sets: 4, reps: 8, perSide: true },
         { unbroken: true },
       ),
-    ).toBe('Plank 4\u00a0×\u00a08 pro Seite');
+    ).toBe('Unterarmstütz 4\u00a0×\u00a08 pro Seite');
   });
 
   it.each<[Partial<SessionLog>, string]>([
@@ -330,9 +330,9 @@ describe("a session's panel and page", () => {
     [{ status: 'done', where: 'outdoors' }, 'Erledigt · draußen'],
     [
       { status: 'done', where: 'treadmill', effort: 4 },
-      'Erledigt · auf dem Laufband · Intensität 4',
+      'Erledigt · auf dem Laufband · Anstrengung 4',
     ],
-    [{ status: 'done', effort: 10 }, 'Erledigt · Intensität 10'],
+    [{ status: 'done', effort: 10 }, 'Erledigt · Anstrengung 10'],
     [{ status: 'skipped' }, 'Ausgelassen'],
     [{ status: 'skipped', skipReason: 'ill' }, 'Ausgelassen · krank'],
     [{ status: 'skipped', skipReason: 'injured' }, 'Ausgelassen · verletzt'],

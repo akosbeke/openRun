@@ -143,7 +143,7 @@ describe('what a step is run to', () => {
       goal: { type: 'time', seconds: 90 },
       target: { hrZone: 1, effort: 1 },
     };
-    expect(coach.step(jog, 'km', limits)).toBe('Pause 90 s, Pulszone 1: bis 120 bpm');
+    expect(coach.step(jog, 'km', limits)).toBe('Trabpause 90 s, Pulszone 1: bis 120 bpm');
   });
 });
 

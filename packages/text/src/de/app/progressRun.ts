@@ -15,7 +15,7 @@ const VERDICTS: Record<RepVerdict, string> = {
 
 const STAYS_IN_ACTIVITY = 'Der Lauf bleibt unter „Aktivität“.';
 
-const TRACK_REMOVED = 'Seine Strecke und seine Herzfrequenz werden entfernt.';
+const TRACK_REMOVED = 'Strecke und Herzfrequenz dieses Laufs werden entfernt.';
 
 // The page of a run
 export function progressRunText(
@@ -29,9 +29,9 @@ export function progressRunText(
       time: figure.time,
       averagePace: 'Ø Pace',
       averageHr: 'Ø Puls',
-      effort: figure.effort,
-      climb: 'Bergauf',
-      descent: 'Bergab',
+      effort: 'Anstrengung',
+      climb: 'Anstieg',
+      descent: 'Abstieg',
     },
     effort: (effort) => f.measureParts(String(effort), '/10'),
     planned: 'Geplant',
@@ -49,7 +49,7 @@ export function progressRunText(
 
     splits: {
       heading: 'Zwischenzeiten',
-      unit: { km: 'Km', mi: 'Meile' },
+      unit: { km: 'km', mi: 'Meile' },
       pace: figure.pace,
       hr: figure.heartRate,
       name: splitName(f),

@@ -45,7 +45,7 @@ it('says what each permission is for', () => {
       title: 'Läufe auf deiner Apple Watch',
       body: [
         'openRun liest deine beendeten Läufe ein und trägt sie in deinen Plan ein.',
-        'Einheiten auf deiner Watch bleiben aus. Erlaube sie in der Watch-App: Apps › Training › Verbundene Apps.',
+        'Auf deine Watch kommen weiterhin keine Einheiten. Erlaube sie in der Watch-App: Apps › Training › Verbundene Apps.',
       ],
     },
     noWatch: {

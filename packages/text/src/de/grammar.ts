@@ -92,7 +92,7 @@ const RUN_NOUNS: Record<RunNameId, Noun> = {
   'fartlek-light': { gender: 'neuter', adjectives: ['leicht'], noun: 'Fahrtspiel' },
   'hill-sprints': { gender: 'plural', adjectives: ['kurz'], noun: 'Bergsprints' },
   'fartlek-structured': { gender: 'neuter', adjectives: ['strukturiert'], noun: 'Fahrtspiel' },
-  'hill-repeats': { gender: 'plural', noun: 'Bergläufe', dative: 'Bergläufen' },
+  'hill-repeats': { gender: 'plural', noun: 'Bergintervalle', dative: 'Bergintervallen' },
   'reps-200': { gender: 'plural', noun: '200er-Wiederholungen' },
   'reps-400': { gender: 'plural', noun: '400er-Wiederholungen' },
   'intervals-800': { gender: 'plural', noun: '800er-Intervalle', dative: '800er-Intervallen' },

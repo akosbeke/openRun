@@ -153,7 +153,7 @@ it('says what a delete takes and what stays', () => {
       iPhone: 'Wird von diesem iPhone gelöscht',
       browser: 'Wird aus diesem Browser gelöscht',
     },
-    what: 'Deine Pläne, Läufe, dein Formverlauf und deine Einstellungen',
+    what: 'Deine Pläne, deine Läufe, dein Formverlauf und deine Einstellungen',
     fromWatch: 'Wird von deiner Watch entfernt',
     watchWhat: 'Die Einheiten, die openRun geplant hat',
     kept: 'Wird nicht gelöscht',

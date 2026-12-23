@@ -109,7 +109,7 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
       'shared.distanceTitle.marathon',
       'shared.place.plan',
     ],
-    ['gyms and physios use the English name', 'exercise.clamshell', 'exercise.plank'],
+    ['gyms and physios use the English name', 'exercise.clamshell'],
     [
       'a name',
       'data.exports.json.format',
@@ -132,7 +132,6 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
       'a unit',
       'format.paceUnit',
       'format.speedUnit',
-      'progress.run.splits.unit.km',
       'settings.unit.option.km',
       'settings.zones.unit',
     ],

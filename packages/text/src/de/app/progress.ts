@@ -10,13 +10,13 @@ import { DISTANCE_TITLES } from '../distances.js';
 import { fitnessText, paceCheckText } from './progressFitness.js';
 import { progressRunText } from './progressRun.js';
 
-const ALL_TIME = 'Insgesamt';
+const ALL_TIME = 'Gesamt';
 
 const PERIODS: Record<VolumePeriod, string> = {
   week: 'Woche',
   month: 'Monat',
   year: 'Jahr',
-  all: 'Alles',
+  all: ALL_TIME,
 };
 
 const BAR_UNITS: Record<DistanceUnit, string> = { km: 'Kilometer', mi: 'Meilen' };

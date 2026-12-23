@@ -3,6 +3,7 @@ import type { ProblemText } from '../en/problems.js';
 import type { Format } from '../format.js';
 import { goalPaceLimits, limitTexts, repSpeedLimits } from '../limits.js';
 import { pluralIn } from '../plural.js';
+import { capital } from './grammar.js';
 
 // All neuter: "… ist ungültig. Wähle ein anderes."
 const DATES: Record<ProblemDate, string> = {
@@ -50,7 +51,7 @@ export function problemText(f: Format): ProblemText {
       case 'bad-date':
         return `${DATES[problem.params.date]} ist ungültig. Wähle ein anderes.`;
       case 'date-year':
-        return `${DATES[problem.params.date]} liegt zu weit in der Zukunft. Wähle ein Datum bis spätestens ${problem.params.maxYear}.`;
+        return `${DATES[problem.params.date]} liegt zu weit in der Zukunft. Wähle ein Datum spätestens im Jahr ${problem.params.maxYear}.`;
       case 'date-past':
         return `${DATES[problem.params.date]} liegt in der Vergangenheit. Wähle ein Datum ab heute.`;
       case 'date-outside-plan':
@@ -97,7 +98,7 @@ export function problemText(f: Format): ProblemText {
       case 'long-run-day':
         return 'Dein langer Lauf muss an einem der Tage sein, an denen du laufen kannst.';
       case 'strength-exceeds-days':
-        return 'Du hast mehr Krafteinheiten pro Woche als Tage dafür. Nimm einen Tag dazu oder trainiere seltener Kraft.';
+        return 'Du hast mehr Krafteinheiten pro Woche als Tage dafür. Nimm einen Tag dazu oder mach seltener Krafttraining.';
       case 'no-layout':
         return plural(problem.params.runs, {
           one: `${problem.params.runs} Lauf pro Woche passt nicht auf die Tage, an denen du laufen kannst. Wähle andere Tage oder lauf seltener.`,
@@ -148,7 +149,7 @@ export function problemText(f: Format): ProblemText {
         return 'An diesem Tag ist schon eine Einheit eingetragen. Wähle einen anderen Tag.';
 
       case 'only-run':
-        return `Nur einen Lauf kannst du ${DO[problem.params.action]}.`;
+        return `${capital(DO[problem.params.action])} kannst du nur Läufe.`;
       case 'time-trial':
         return `Einen Testlauf kannst du nicht ${DO[problem.params.action]}.`;
       case 'session-logged':
@@ -169,12 +170,12 @@ export function problemText(f: Format): ProblemText {
         return 'So kurz kann dieses Geh-Lauf-Training nicht werden. Gib eine längere Zeit ein.';
 
       case 'trip-end-before-start':
-        return 'Eine Reise kann nicht vor ihrem Beginn enden.';
+        return 'Deine Zeit unterwegs kann nicht vor ihrem Beginn enden.';
       case 'trip-too-long':
-        return `Eine Reise kann höchstens ${problem.params.days} Tage dauern. Wenn du länger weg bist, starte einen neuen Plan.`;
+        return `Du kannst höchstens ${problem.params.days} Tage unterwegs sein. Wenn du länger weg bist, starte einen neuen Plan.`;
       case 'trip-on-race':
       case 'trip-on-tune-up':
-        return 'Der Wettkampftag darf nicht in deine Reise fallen.';
+        return 'Der Wettkampftag darf nicht in die Zeit fallen, in der du unterwegs bist.';
       case 'ease-days':
         return `Wähle zwischen ${problem.params.min} und ${problem.params.max} Tagen.`;
       case 'ease-back-kind':
@@ -252,7 +253,7 @@ export function problemText(f: Format): ProblemText {
       case 'activity-after-plan':
         return 'Dieses Datum liegt nach dem Ende deines Plans. Wähle ein früheres Datum.';
       case 'only-activity':
-        return 'Nur eine geplante Aktivität lässt sich entfernen.';
+        return 'Entfernen kannst du nur geplante Aktivitäten.';
 
       case 'birth-date':
         return 'Prüfe das Geburtsdatum.';
@@ -295,9 +296,9 @@ export function problemText(f: Format): ProblemText {
       case 'skip-reason-missing':
         return 'Wähle einen Grund für das Auslassen.';
       case 'effort-missing':
-        return 'Trage die Intensität dieses Laufs ein.';
+        return 'Wie anstrengend war dieser Lauf? Trage einen Wert ein.';
       case 'effort-range':
-        return `Wähle eine Intensität von ${problem.params.min} bis ${problem.params.max}.`;
+        return `Wähle eine Anstrengung von ${problem.params.min} bis ${problem.params.max}.`;
       case 'rep-speeds-missing':
         return 'Trage die Geschwindigkeit jeder Wiederholung ein.';
       case 'rep-speeds-not-asked':

@@ -30,7 +30,7 @@ it('says since when all time counts', () => {
 it('has the labels of Activity', () => {
   const { allTime, figure, noRuns, recent, seeAll } = progress;
   expect({ allTime, figure, noRuns, recent, seeAll }).toEqual({
-    allTime: 'Insgesamt',
+    allTime: 'Gesamt',
     figure: { runs: 'Läufe', distance: 'Distanz', time: 'Zeit' },
     noRuns: 'Noch keine Läufe.',
     recent: 'Zuletzt',
@@ -46,7 +46,7 @@ describe('volume', () => {
     expect(progress.volume).toMatchObject({
       heading: 'Umfang',
       period: 'Zeitraum',
-      periodOption: { week: 'Woche', month: 'Monat', year: 'Jahr', all: 'Alles' },
+      periodOption: { week: 'Woche', month: 'Monat', year: 'Jahr', all: 'Gesamt' },
       previous: 'Vorheriger Zeitraum',
       next: 'Nächster Zeitraum',
     });
@@ -56,7 +56,7 @@ describe('volume', () => {
     ['week', '7.–13. Dez.'],
     ['month', 'Dezember 2026'],
     ['year', '2026'],
-    ['all', 'Insgesamt'],
+    ['all', 'Gesamt'],
   ])('a %s is titled %s', (period, said) => {
     expect(title(period, span)).toBe(said);
   });

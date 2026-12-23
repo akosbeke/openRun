@@ -10,9 +10,9 @@ it('has the labels of the page', () => {
       time: 'Zeit',
       averagePace: 'Ø Pace',
       averageHr: 'Ø Puls',
-      effort: 'Intensität',
-      climb: 'Bergauf',
-      descent: 'Bergab',
+      effort: 'Anstrengung',
+      climb: 'Anstieg',
+      descent: 'Abstieg',
     },
     planned: 'Geplant',
     trackUnreadable: 'Die Details dieses Laufs ließen sich nicht lesen.',
@@ -25,7 +25,7 @@ it('has the labels of the page', () => {
     },
     splits: {
       heading: 'Zwischenzeiten',
-      unit: { km: 'Km', mi: 'Meile' },
+      unit: { km: 'km', mi: 'Meile' },
       pace: 'Pace',
       hr: 'Puls',
     },
@@ -100,7 +100,7 @@ it('says what deleting a run does, linked or not', () => {
   expect(run.delete.title).toBe('Diesen Lauf löschen?');
   expect(run.delete.confirm).toBe('Löschen');
   expect(run.delete.body(true)).toBe(
-    'Seine Strecke und seine Herzfrequenz werden entfernt. Die Einheit bleibt erledigt.',
+    'Strecke und Herzfrequenz dieses Laufs werden entfernt. Die Einheit bleibt erledigt.',
   );
-  expect(run.delete.body(false)).toBe('Seine Strecke und seine Herzfrequenz werden entfernt.');
+  expect(run.delete.body(false)).toBe('Strecke und Herzfrequenz dieses Laufs werden entfernt.');
 });

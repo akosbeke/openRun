@@ -44,7 +44,7 @@ export function serverText(
   unreadableHere: string,
 ): Text['data']['server'] {
   return {
-    note: 'Synchronisiert, wenn du openRun öffnest, und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
+    note: 'Synchronisiert wird beim Öffnen von openRun und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
     signedInAs: (account) => `Angemeldet als „${account}“`,
 
     status: {
@@ -91,7 +91,7 @@ export function serverText(
       },
       choose: {
         title: WHICH_TO_KEEP,
-        sub: 'Das Training auf deinem Server wurde von einem anderen Gerät ersetzt.',
+        sub: 'Das Training auf deinem Server wurde von einem anderen Gerät aus ersetzt.',
       },
     },
     action: {

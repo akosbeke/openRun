@@ -79,7 +79,7 @@ describe('words for a code', () => {
     expect(STEP_NAMES).toEqual<Record<Step['kind'], string>>({
       run: 'Laufen',
       walk: 'Gehen',
-      recover: 'Pause',
+      recover: 'Trabpause',
     });
   });
 

@@ -11,7 +11,7 @@ describe('German Watch step names', () => {
       'Einlaufen',
       'Laufen',
       'Gehen',
-      'Pause',
+      'Trabpause',
       'Auslaufen',
     ]);
   });
@@ -21,22 +21,22 @@ describe('German Watch step names', () => {
       'Einlaufen 11,4 km/h',
       'Laufen 11,4 km/h',
       'Gehen 11,4 km/h',
-      'Pause 11,4 km/h',
+      'Trabpause 11,4 km/h',
       'Auslaufen 11,4 km/h',
     ]);
     expect(name({ step: 'run', kph: 11.748, unit: 'mi' })).toBe('Laufen 7,3 mph');
     expect(name({ step: 'run', kph: 12, unit: 'km' })).toBe('Laufen 12,0 km/h');
   });
 
-  it('words a highest speed as "max"', () => {
+  it('words a highest speed as "max."', () => {
     expect(STEPS.map((step) => name({ step, maxKph: 12, unit: 'km' }))).toEqual([
-      'Einl. max 12,0 km/h',
-      'Laufen max 12,0 km/h',
-      'Gehen max 12,0 km/h',
-      'Pause max 12,0 km/h',
-      'Ausl. max 12,0 km/h',
+      'Einl. max. 12,0 km/h',
+      'Lauf max. 12,0 km/h',
+      'Gehen max. 12,0 km/h',
+      'Trab max. 12,0 km/h',
+      'Ausl. max. 12,0 km/h',
     ]);
-    expect(name({ step: 'warmup', maxKph: 3600 / 370, unit: 'mi' })).toBe('Einl. max 6,0 mph');
+    expect(name({ step: 'warmup', maxKph: 3600 / 370, unit: 'mi' })).toBe('Einl. max. 6,0 mph');
   });
 
   // The Watch shows a step's name on one line

@@ -150,17 +150,17 @@ describe('the pace check', () => {
   const session = { date: '2026-12-03', effort: 7, fastestKph: 13.4, slowestKph: 12.5 };
   it('describes a session', () => {
     expect(paceCheck.session(session, band, 'km')).toBe(
-      '3. Dez., Intensität 7: 12,5–13,4 km/h, Zielbereich 12,0–13,0 km/h',
+      '3. Dez., Anstrengung 7: 12,5–13,4 km/h, Zielbereich 12,0–13,0 km/h',
     );
     expect(paceCheck.session(session, band, 'mi')).toBe(
-      '3. Dez., Intensität 7: 7,8–8,3 mph, Zielbereich 7,5–8,1 mph',
+      '3. Dez., Anstrengung 7: 7,8–8,3 mph, Zielbereich 7,5–8,1 mph',
     );
   });
 
   it('describes a session of one speed, without an effort', () => {
     const steady = { date: '2026-12-03', fastestKph: 12.5, slowestKph: 12.5 };
     expect(paceCheck.session(steady, band, 'km')).toBe(
-      '3. Dez., ohne Intensität: 12,5 km/h, Zielbereich 12,0–13,0 km/h',
+      '3. Dez., ohne Anstrengungswert: 12,5 km/h, Zielbereich 12,0–13,0 km/h',
     );
   });
 });

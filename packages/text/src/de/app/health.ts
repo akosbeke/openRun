@@ -13,12 +13,18 @@ const FILLS_IN = 'Die Läufe erscheinen nach und nach. Du kannst openRun weiter 
 
 const yourRun = (run: RunNameId): string => inForm(runNoun(run), 'your', 'accusative');
 
+// "dein lockerer Lauf war", "deine 400er-Wiederholungen waren"
+const yourRunWas = (run: RunNameId): string => {
+  const noun = runNoun(run);
+  return `${inForm(noun, 'your', 'nominative')} ${noun.gender === 'plural' ? 'waren' : 'war'}`;
+};
+
 // Apple Health: the access, past runs, and what the import of finished runs says
 export function healthText(f: Format, { session }: PlanText): Text['health'] {
   return {
     title: 'Apple Health',
     purpose:
-      'openRun liest deine Läufe und anderen Trainings mit Herzfrequenz und Intensität, um sie einzutragen und deine Paces zu prüfen, und dein Geburtsdatum, um deine maximale Herzfrequenz zu schätzen.',
+      'openRun liest deine Läufe und anderen Trainings mit Herzfrequenz und Anstrengung, um sie einzutragen und deine Paces zu prüfen, und dein Geburtsdatum, um deine maximale Herzfrequenz zu schätzen.',
     access: {
       asked: 'Angefragt',
       allow: 'Erlauben',
@@ -56,7 +62,7 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
     notification: {
       effort: (run) => ({
         title: session.howDidItFeel,
-        body: `Trage die Intensität für ${yourRun(run)} ein.`,
+        body: `Trage ein, wie anstrengend ${yourRunWas(run)}.`,
       }),
       treadmill: (run) => ({
         title: 'Laufband-Lauf eintragen',
@@ -69,11 +75,11 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
       paces: {
         up: {
           title: PACES,
-          body: 'Deine letzten Läufe sprechen für schnellere Paces. Sieh sie dir an.',
+          body: 'Deine letzten Läufe sprechen für schnellere Paces. Sieh dir den Vorschlag an.',
         },
         down: {
           title: PACES,
-          body: 'Deine letzten Läufe sprechen für langsamere Paces. Sieh sie dir an.',
+          body: 'Deine letzten Läufe sprechen für langsamere Paces. Sieh dir den Vorschlag an.',
         },
       },
       missedRuns: {

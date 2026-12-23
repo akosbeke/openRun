@@ -26,7 +26,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'date-year': [
     [
       { date: 'race', maxYear: 9000 },
-      'Das Wettkampfdatum liegt zu weit in der Zukunft. Wähle ein Datum bis spätestens 9000.',
+      'Das Wettkampfdatum liegt zu weit in der Zukunft. Wähle ein Datum spätestens im Jahr 9000.',
     ],
   ],
   'date-past': [
@@ -116,7 +116,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'strength-exceeds-days': [
     [
       NONE,
-      'Du hast mehr Krafteinheiten pro Woche als Tage dafür. Nimm einen Tag dazu oder trainiere seltener Kraft.',
+      'Du hast mehr Krafteinheiten pro Woche als Tage dafür. Nimm einen Tag dazu oder mach seltener Krafttraining.',
     ],
   ],
   'no-layout': [
@@ -183,8 +183,8 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   ],
 
   'only-run': [
-    [{ action: 'shorten' }, 'Nur einen Lauf kannst du kürzen.'],
-    [{ action: 'ease' }, 'Nur einen Lauf kannst du leichter machen.'],
+    [{ action: 'shorten' }, 'Kürzen kannst du nur Läufe.'],
+    [{ action: 'ease' }, 'Leichter machen kannst du nur Läufe.'],
   ],
   'time-trial': [
     [{ action: 'shorten' }, 'Einen Testlauf kannst du nicht kürzen.'],
@@ -206,15 +206,19 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [NONE, 'So kurz kann dieses Geh-Lauf-Training nicht werden. Gib eine längere Zeit ein.'],
   ],
 
-  'trip-end-before-start': [[NONE, 'Eine Reise kann nicht vor ihrem Beginn enden.']],
+  'trip-end-before-start': [[NONE, 'Deine Zeit unterwegs kann nicht vor ihrem Beginn enden.']],
   'trip-too-long': [
     [
       { days: 28 },
-      'Eine Reise kann höchstens 28 Tage dauern. Wenn du länger weg bist, starte einen neuen Plan.',
+      'Du kannst höchstens 28 Tage unterwegs sein. Wenn du länger weg bist, starte einen neuen Plan.',
     ],
   ],
-  'trip-on-race': [[NONE, 'Der Wettkampftag darf nicht in deine Reise fallen.']],
-  'trip-on-tune-up': [[NONE, 'Der Wettkampftag darf nicht in deine Reise fallen.']],
+  'trip-on-race': [
+    [NONE, 'Der Wettkampftag darf nicht in die Zeit fallen, in der du unterwegs bist.'],
+  ],
+  'trip-on-tune-up': [
+    [NONE, 'Der Wettkampftag darf nicht in die Zeit fallen, in der du unterwegs bist.'],
+  ],
   'ease-days': [[{ min: 3, max: 14 }, 'Wähle zwischen 3 und 14 Tagen.']],
   'ease-back-kind': [
     [NONE, 'Langsam wieder einsteigen geht nur bei einem Wettkampfplan oder einem Grundlagenplan.'],
@@ -319,7 +323,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'activity-after-plan': [
     [NONE, 'Dieses Datum liegt nach dem Ende deines Plans. Wähle ein früheres Datum.'],
   ],
-  'only-activity': [[NONE, 'Nur eine geplante Aktivität lässt sich entfernen.']],
+  'only-activity': [[NONE, 'Entfernen kannst du nur geplante Aktivitäten.']],
 
   'birth-date': [[NONE, 'Prüfe das Geburtsdatum.']],
   'max-hr-range': [
@@ -360,8 +364,8 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     ],
   ],
   'skip-reason-missing': [[NONE, 'Wähle einen Grund für das Auslassen.']],
-  'effort-missing': [[NONE, 'Trage die Intensität dieses Laufs ein.']],
-  'effort-range': [[{ min: 1, max: 10 }, 'Wähle eine Intensität von 1 bis 10.']],
+  'effort-missing': [[NONE, 'Wie anstrengend war dieser Lauf? Trage einen Wert ein.']],
+  'effort-range': [[{ min: 1, max: 10 }, 'Wähle eine Anstrengung von 1 bis 10.']],
   'rep-speeds-missing': [[NONE, 'Trage die Geschwindigkeit jeder Wiederholung ein.']],
   'rep-speeds-not-asked': [
     [NONE, 'Dieser Lauf braucht keine Geschwindigkeiten für Wiederholungen.'],

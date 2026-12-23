@@ -46,7 +46,7 @@ export const WATCH: Text['watch'] = {
       title: ON_YOUR_WATCH,
       body: [
         'openRun liest deine beendeten Läufe ein und trägt sie in deinen Plan ein.',
-        `Einheiten auf deiner Watch bleiben aus. Erlaube sie in der Watch-App: ${WATCH_ACCESS}.`,
+        `Auf deine Watch kommen weiterhin keine Einheiten. Erlaube sie in der Watch-App: ${WATCH_ACCESS}.`,
       ],
     },
     noWatch: {
