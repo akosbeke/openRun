@@ -2,10 +2,17 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 import pkg from './package.json' with { type: 'json' };
+import { demoHosting } from './scripts/demoHosting.ts';
 
-export default defineConfig({
-  plugins: [react()],
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), mode === 'demo' && demoHosting()],
+  build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist' },
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __DEMO__: JSON.stringify(mode === 'demo'),
+    // Set by Cloudflare Pages
+    __BUILD_ID__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA ?? 'local'),
+  },
   resolve: {
     alias: {
       '@openrun/coach': fileURLToPath(new URL('../coach/src/index.ts', import.meta.url)),
@@ -18,6 +25,6 @@ export default defineConfig({
     globals: true,
     environment: 'happy-dom',
     setupFiles: ['src/test/setup.ts'],
-    exclude: [...configDefaults.exclude, 'e2e/**'],
+    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-demo/**'],
   },
-});
+}));

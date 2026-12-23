@@ -38,6 +38,9 @@ export function fnv1a64(s: string): string {
   return [h3, h2, h1, h0].map((h) => h.toString(16).padStart(4, '0')).join('');
 }
 
+// Equal for values that JSON stores as equal
+export const contentHash = (v: unknown): string => fnv1a64(canonical(v));
+
 // A phone and a server on different versions make the same training with another version in it
 const unversioned = (plan: Plan) => ({ ...plan, engineVersion: undefined });
 
@@ -57,4 +60,4 @@ const hashed = ({ current, next, nextError, extendError, ...rest }: ChainState) 
 // The plan state only: runs, activities, settings and the fitness log can change in between
 // without a previewed plan change needing a re-check
 export const fingerprint = (doc: TrainingDocument): string =>
-  fnv1a64(canonical(doc.chain ? hashed(doc.chain) : null));
+  contentHash(doc.chain ? hashed(doc.chain) : null);

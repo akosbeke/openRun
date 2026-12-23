@@ -410,3 +410,10 @@ describe('Settings data row', () => {
     );
   });
 });
+
+it('shows the group it is given first', () => {
+  show({ demo: <p>The demo group</p> });
+  expect(screen.getByText('The demo group').nextElementSibling).toBe(
+    screen.getByRole('region', { name: 'You' }),
+  );
+});

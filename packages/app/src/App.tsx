@@ -33,6 +33,8 @@ import type {
 } from '@openrun/engine';
 import { BackLink } from './components/BackLink';
 import { ChangePreview } from './components/ChangePreview';
+import { DemoGroup } from './components/DemoGroup';
+import { DemoNote } from './components/DemoNote';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
 import type { RunLinkRequest } from './components/LinkSheet';
@@ -45,6 +47,7 @@ import type { ProgressView } from './components/VolumeSection';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { Icon } from './components/ui/Icon';
 import { Notice } from './components/ui/Notice';
+import { demoGroupView, demoView, resetExample, startOwnPlan } from './demo/state';
 import { loadArchive, loadArchived } from './lib/archiveStore';
 import {
   LinedStartError,
@@ -926,6 +929,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}
             raceResult={recoveryResult}
+            note={
+              __DEMO__ && demoView(doc) === 'example' ? (
+                <DemoNote onStart={() => startOwnPlan('example')} />
+              ) : undefined
+            }
             recheck={
               syncStatus?.kind === 'recheck'
                 ? {
@@ -1092,6 +1100,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             }}
             version={__APP_VERSION__}
             server={{ ...server, flow: connectFlow }}
+            demo={
+              __DEMO__ ? (
+                <DemoGroup
+                  view={demoGroupView({ doc, invalid: loaded.invalid })}
+                  onStart={startOwnPlan}
+                  onReset={resetExample}
+                />
+              ) : undefined
+            }
           />
         )}
         {route.name === 'settingsServer' && native && (
@@ -1104,7 +1121,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             serverAddress={server.sync?.connection()?.address}
           />
         )}
-        {route.name === 'plans' && plan && (
+        {!__DEMO__ && route.name === 'plans' && plan && (
           <Picker
             back={
               <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>

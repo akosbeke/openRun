@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@openrun/engine';
 import type { Theme } from '@openrun/capacitor-watch';
 import { LANGUAGE_NAMES } from '@openrun/text';
@@ -150,6 +151,7 @@ export type SettingsProps = {
   onLanguage(language: LanguageChoice): void;
   version: string;
   server: ServerSync;
+  demo?: ReactNode; // the browser demo's group
 };
 
 export function Settings({
@@ -173,6 +175,7 @@ export function Settings({
   onLanguage,
   version,
   server,
+  demo,
 }: SettingsProps) {
   const { health: healthWords, language: spoken, settings: words, shared } = useText();
   const [healthOpen, setHealthOpen] = useState(false);
@@ -196,6 +199,7 @@ export function Settings({
         }
         title={shared.place.settings}
       />
+      {demo}
       <Group label={words.group.you}>
         <UnitControl
           unit={unit}

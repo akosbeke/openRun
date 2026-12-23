@@ -787,6 +787,23 @@ Settings, a sheet explains it before iOS asks. When the Watch permission is refu
 read back runs, and says where to allow workouts on the Watch. Without a paired Apple Watch the sheet is
 "Your finished runs" and asks for Health alone.
 
+### Browser demo
+
+The public demo is the web app with an example runner. It leaves out the developer's Plans page and
+has its own "not found" page. It adds only this, built from the parts above.
+
+- **The note on Today:** the first notice under the week strip, while the example is shown: a title
+  in 600, "This is a demo", a sentence on where the data stays, **Start with your own plan** and
+  **Hide**. Once hidden it stays hidden in that browser.
+- **The Demo group** stands first in Settings: a sentence, then the rows **Start with your own plan**
+  (over the example only) and **Reset the example**. Under the panel: runs from the Watch and from
+  Health need the iPhone app. The sentence is the note's over the example; with an own plan, that it
+  is only in this browser and can be exported under Your data; without a plan, that what is entered
+  stays in this browser.
+- **Both actions ask first** in a sheet. A reset over an own plan says that the plan is deleted and
+  that this can't be undone. While the data is cleared the sheet is locked; if that fails, it stays
+  open and says that nothing was deleted.
+
 ### Plans and error pages
 
 - **Plans** is a page for developers: example plans as rows, and a box for a request as JSON.

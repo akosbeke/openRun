@@ -54,11 +54,14 @@ const files = import.meta.glob<unknown>('../../../engine/fixtures/*.json', {
   import: 'default',
 });
 
-export const FIXTURES: readonly { id: FixtureId; request: PlanRequest }[] = IDS.map((id) => {
-  const file = files[`../../../engine/fixtures/${id}.json`];
-  if (file === undefined) throw new Error(`Missing fixture file: ${id}.json`);
-  return { id, request: file as PlanRequest };
-});
+// None in the demo, so its build leaves the files out
+export const FIXTURES: readonly { id: FixtureId; request: PlanRequest }[] = __DEMO__
+  ? []
+  : IDS.map((id) => {
+      const file = files[`../../../engine/fixtures/${id}.json`];
+      if (file === undefined) throw new Error(`Missing fixture file: ${id}.json`);
+      return { id, request: file as PlanRequest };
+    });
 
 export function generateFromJson(json: string, unit: DistanceUnit): Generated {
   let parsed: PlanRequest;

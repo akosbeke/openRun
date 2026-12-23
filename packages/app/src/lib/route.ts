@@ -52,7 +52,8 @@ const isSetupStep = (s: string): s is SetupStep => (SETUP_STEPS as readonly stri
 
 function parseRoute(path: string): Route {
   if (path === '/plan') return { name: 'plan' };
-  if (path === '/plans') return { name: 'plans' };
+  // The demo has no developer view
+  if (path === '/plans' && !__DEMO__) return { name: 'plans' };
   if (path === '/insights') return { name: 'insights' };
   if (path === '/activity') return { name: 'activity' };
   if (path === '/activities') return { name: 'activities' };

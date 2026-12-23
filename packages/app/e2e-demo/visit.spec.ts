@@ -1,0 +1,197 @@
+import type { Page } from '@playwright/test';
+import {
+  cont,
+  createPlan,
+  expectStep,
+  expectToday,
+  runPanel,
+  start,
+  strengthOff,
+  style,
+  tab,
+  week,
+  you,
+} from '../e2e/helpers';
+import { demoGroup, marker, note, openExample, readExample, startPlan } from './helpers';
+import { TOMORROW, expect, setDay, test } from './test';
+
+async function startOwn(page: Page) {
+  await page.getByRole('button', { name: 'Start with your own plan' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Start my own plan' }).click();
+  await expectStep(page, 'kind');
+}
+
+async function reset(page: Page, warning: string) {
+  await demoGroup(page).getByRole('button', { name: 'Reset the example' }).click();
+  await expect(page.getByRole('dialog')).toContainText(warning);
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(page).toHaveURL(/#\/today$/);
+  await expect(note(page)).toBeVisible();
+  await expect(runPanel(page)).toBeVisible();
+}
+
+test.describe('the first visit', () => {
+  test('opens Today in the middle of the example, with an open run', async ({ page }) => {
+    await openExample(page);
+    await expect(note(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log run' })).toBeVisible();
+    await tab(page, 'Plan').click();
+    await expect(page.getByRole('heading', { name: 'Week 6', exact: true })).toBeVisible();
+  });
+
+  test('Plan offers a new plan, and not the developer view', async ({ page }) => {
+    await openExample(page);
+    await tab(page, 'Plan').click();
+    const plans = page.getByRole('region', { name: 'Your plans' });
+    await expect(plans.getByRole('button', { name: 'New plan' })).toBeVisible();
+    await expect(page.locator('a[href*="#/plans"]')).toHaveCount(0);
+  });
+
+  test('a recorded run has its reps, splits and heart rate chart', async ({ page }) => {
+    await openExample(page);
+    await tab(page, 'Activity').click();
+    await page.getByRole('link', { name: /200\sm reps/ }).click();
+    await expect(page.getByRole('region', { name: 'Plan vs actual' })).toContainText('Rep 1');
+    // Below the row of headings
+    await expect(
+      page.getByRole('region', { name: 'Splits' }).getByRole('row').nth(1),
+    ).toBeVisible();
+    await expect(page.getByRole('img', { name: /^Heart rate over distance/ })).toBeVisible();
+    const points = await page.locator('.hr-chart-line').getAttribute('points');
+    expect(points?.split(' ').length).toBeGreaterThan(50);
+  });
+
+  test.describe('from a region with miles', () => {
+    test.use({ locale: 'en-US' });
+
+    test('shows the example in miles', async ({ page }) => {
+      await openExample(page);
+      await expect(runPanel(page)).toContainText('/mi');
+      await expect(runPanel(page)).not.toContainText('km');
+    });
+  });
+});
+
+test.describe('the note and the Demo group', () => {
+  test('Hide lasts, and Settings still has the actions', async ({ page }) => {
+    await openExample(page);
+    await note(page).getByRole('button', { name: 'Hide' }).click();
+    await expect(note(page)).toHaveCount(0);
+    await page.reload();
+    await expect(runPanel(page)).toBeVisible();
+    await expect(note(page)).toHaveCount(0);
+
+    await page.goto('/#/settings');
+    await expect(demoGroup(page)).toContainText("You're looking at an example runner.");
+    await reset(page, 'The example runner starts fresh.');
+  });
+
+  test('an own plan replaces the example until it is reset', async ({ page }) => {
+    await openExample(page);
+    await startOwn(page);
+    // Before the plan is made there is none
+    await page.goto('/#/settings');
+    await expect(demoGroup(page)).toContainText('What you enter stays in this browser');
+    await expect(
+      demoGroup(page).getByRole('button', { name: 'Start with your own plan' }),
+    ).toHaveCount(0);
+
+    await page.goto('/#/setup/kind');
+    await page.getByRole('button', { name: /^Start running/ }).click();
+    await cont(page);
+    await you(page);
+    await week(page);
+    await page.getByRole('button', { name: /^Not yet/ }).click();
+    await cont(page);
+    await start(page);
+    await strengthOff(page);
+    await style(page);
+    await createPlan(page);
+    await expectToday(page);
+    await expect(note(page)).toHaveCount(0);
+
+    // Not made again by a later launch
+    await setDay(page, TOMORROW);
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(note(page)).toHaveCount(0);
+    await page.goto('/#/settings');
+    await expect(demoGroup(page)).toContainText('Your plan is only in this browser.');
+    await reset(page, 'Your plan and everything you entered are deleted');
+  });
+
+  test('without a plan a reset says that what was entered goes', async ({ page }) => {
+    await openExample(page);
+    await startOwn(page);
+    await page.goto('/#/settings');
+    await reset(page, 'Anything you entered is deleted');
+  });
+
+  test('after Delete all data the app stays empty', async ({ page }) => {
+    await openExample(page);
+    await page.goto('/#/settings/data');
+    await page.getByRole('button', { name: 'Delete my data' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete everything' }).click();
+    await expect(startPlan(page)).toBeVisible();
+    await setDay(page, TOMORROW);
+    await page.reload();
+    await expect(startPlan(page)).toBeVisible();
+    await expect(note(page)).toHaveCount(0);
+  });
+});
+
+test.describe('the next visit', () => {
+  test('on a later day makes an untouched example again', async ({ page }) => {
+    await openExample(page);
+    await setDay(page, TOMORROW);
+    await page.reload();
+    // The first example has a rest day here
+    await expect(runPanel(page)).toBeVisible();
+    expect((await marker(page)).day).toBe(TOMORROW);
+  });
+
+  test('on a later day keeps an example with a logged run', async ({ page }) => {
+    await openExample(page);
+    const { todayRun } = await readExample(page);
+    await page.getByRole('button', { name: 'Log run' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Log run' });
+    await sheet.getByRole('group', { name: 'Effort' }).getByRole('button', { name: '4' }).click();
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(sheet).toBeHidden();
+
+    await setDay(page, TOMORROW);
+    await page.reload();
+    await expect(note(page)).toBeVisible();
+    await expect(runPanel(page)).toHaveCount(0);
+    await page.goto(`/#/workout/${todayRun}`);
+    await expect(page.getByText(/^Done · .*effort 4$/)).toBeVisible();
+  });
+
+  test('on a later day keeps an example with a run moved to the treadmill', async ({ page }) => {
+    await openExample(page);
+    const { todayRun } = await readExample(page);
+    await runPanel(page).click();
+    const treadmill = page.getByRole('button', { name: 'Treadmill' });
+    await treadmill.click();
+    await expect(treadmill).toHaveAttribute('aria-pressed', 'true');
+
+    await setDay(page, TOMORROW);
+    await page.goto('about:blank');
+    await page.goto(`/#/workout/${todayRun}`);
+    await expect(treadmill).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('after a new build makes an untouched example again', async ({ page }) => {
+    await openExample(page);
+    const made = await marker(page);
+    // The commit that the host builds from
+    expect(made.build).toBe('e2e-build');
+    await page.evaluate(
+      (older) => localStorage.setItem('openrun-demo', older),
+      JSON.stringify({ ...made, build: 'older' }),
+    );
+    await page.reload();
+    await expect(runPanel(page)).toBeVisible();
+    expect(await marker(page)).toEqual(made);
+  });
+});

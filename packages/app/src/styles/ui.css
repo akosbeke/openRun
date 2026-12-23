@@ -344,6 +344,11 @@ label.row-title {
   padding: var(--space-2) 0;
 }
 
+/* A sentence among rows gets the air its lines don't bring */
+p.row {
+  padding: var(--space-3) 0;
+}
+
 /* A row brings its own height, so the panel's padding shrinks beside it */
 .panel:has(> :is(.row, .rows, .past-run-list):first-child) {
   padding-top: 4px;
@@ -491,6 +496,11 @@ label.row-title {
 
 .notice-text > h1 {
   font: inherit;
+}
+
+.notice-title {
+  font: inherit;
+  font-weight: 600;
 }
 
 .notice-actions {

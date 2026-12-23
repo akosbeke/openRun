@@ -77,6 +77,7 @@ const READS_A_MESSAGE: Record<string, string> = {
   './import/activityImport.ts': 'console only',
   './import/importState.ts': 'console only',
   './restore/run.ts': 'console only',
+  '../demo/launch.ts': 'console only',
 };
 
 describe('the sentences of the app', () => {
