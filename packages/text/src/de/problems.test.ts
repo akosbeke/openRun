@@ -166,7 +166,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [{ until: '2027-05-02' }, 'Wähle einen Tag bis zum 2. Mai, dann endet dieser Plan.'],
   ],
   'move-race': [[NONE, 'Ein Wettkampf lässt sich nicht verschieben.']],
-  'move-tune-up': [[NONE, 'Ein Vorbereitungswettkampf lässt sich nicht verschieben.']],
+  'move-tune-up': [[NONE, 'Ein Testwettkampf lässt sich nicht verschieben.']],
   'move-activity': [
     [
       NONE,
@@ -177,9 +177,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'move-same-day': [[NONE, 'Diese Einheit ist schon an diesem Tag. Wähle einen anderen Tag.']],
   'move-other-week': [[NONE, 'Eine Einheit lässt sich nur innerhalb ihrer Woche verschieben.']],
   'move-past-race': [[NONE, 'Wähle einen Tag vor deinem Wettkampf.']],
-  'move-on-tune-up': [
-    [NONE, 'An diesem Tag ist ein Vorbereitungswettkampf. Wähle einen anderen Tag.'],
-  ],
+  'move-on-tune-up': [[NONE, 'An diesem Tag ist ein Testwettkampf. Wähle einen anderen Tag.']],
   'move-on-logged': [
     [NONE, 'An diesem Tag ist schon eine Einheit eingetragen. Wähle einen anderen Tag.'],
   ],
@@ -270,10 +268,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
 
   'no-goal-race': [
     [{ for: 'goalTime' }, 'Eine Zielzeit gibt es nur in einem Plan mit Hauptwettkampf.'],
-    [
-      { for: 'tuneUp' },
-      'Einen Vorbereitungswettkampf gibt es nur in einem Plan mit Hauptwettkampf.',
-    ],
+    [{ for: 'tuneUp' }, 'Einen Testwettkampf gibt es nur in einem Plan mit Hauptwettkampf.'],
   ],
   'no-goal-time': [[NONE, 'Dein Plan hat keine Zielzeit, die sich entfernen lässt.']],
   'tune-up-near-race': [
@@ -288,7 +283,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'tune-up-near-another': [
     [
       { days: 7 },
-      'Wähle ein Datum, das mindestens eine Woche von deinem anderen Vorbereitungswettkampf entfernt ist.',
+      'Wähle ein Datum, das mindestens eine Woche von deinem anderen Testwettkampf entfernt ist.',
     ],
   ],
   'tune-up-on-log': [[NONE, 'An diesem Tag bist du schon gelaufen. Wähle ein anderes Datum.']],
@@ -313,7 +308,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [{ minChars: 1, maxChars: 60 }, 'Gib dem Wettkampf einen Namen mit 1 bis 60 Zeichen.'],
   ],
   'tune-up-no-fitness': [
-    [NONE, 'Dein Plan enthält keine Form, aus der sich eine Wettkampfzeit vorhersagen lässt.'],
+    [NONE, 'In deinem Plan fehlt ein Formwert, aus dem sich eine Wettkampfzeit vorhersagen lässt.'],
   ],
 
   'activity-minutes': [[{ min: 10, max: 1440 }, 'Gib eine Zeit zwischen 10 und 1440 Minuten ein.']],

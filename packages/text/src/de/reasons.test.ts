@@ -60,7 +60,7 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
     [{ nameId: 'long-easy', purpose: 'endurance' }, 'Langer Lauf: für mehr Ausdauer.'],
     [
       { nameId: 'long-fast-finish', purpose: 'raceSpecific' },
-      'Langer Lauf mit schnellem Ende: damit du die Intensität deines Wettkampfs übst.',
+      'Langer Lauf mit Endbeschleunigung: damit du die Intensität deines Wettkampfs übst.',
     ],
     [
       { nameId: 'recovery-run', purpose: 'recovery' },
@@ -271,9 +271,9 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
     [{ week: 3 }, 'Leichter, solange du nicht ganz fit bist. Lauf nach Gefühl, ohne Pace-Vorgabe.'],
   ],
   RETURN: [[{ week: 4 }, 'Langsamer Wiederaufbau nach der Trainingspause.']],
-  TUNE_UP: [[{ week: 5 }, 'Ein Vorbereitungswettkampf: Generalprobe und Formtest zugleich.']],
-  TUNE_UP_BEFORE: [[{ week: 5 }, 'Locker vor deinem Vorbereitungswettkampf.']],
-  TUNE_UP_AFTER: [[{ week: 6 }, 'Erholung nach deinem Vorbereitungswettkampf.']],
+  TUNE_UP: [[{ week: 5 }, 'Ein Testwettkampf: Generalprobe und Formtest zugleich.']],
+  TUNE_UP_BEFORE: [[{ week: 5 }, 'Locker vor deinem Testwettkampf.']],
+  TUNE_UP_AFTER: [[{ week: 6 }, 'Erholung nach deinem Testwettkampf.']],
   SHORTENED: [
     [{ week: 6, easy: false }, 'Auf deinen Wunsch kürzer als geplant.'],
     [

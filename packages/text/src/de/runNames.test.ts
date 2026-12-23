@@ -29,7 +29,7 @@ const NAMES: Record<RunNameId, string> = {
   'marathon-pace': 'Lauf im Marathontempo',
   'long-easy': 'Langer Lauf',
   'long-progressive': 'Progressiver langer Lauf',
-  'long-fast-finish': 'Langer Lauf mit schnellem Ende',
+  'long-fast-finish': 'Langer Lauf mit Endbeschleunigung',
   'long-mp-blocks': 'Langer Lauf mit Blöcken im Marathontempo',
   'time-trial-5k': 'Testlauf über 5 km',
   sharpener: 'Kurze Einheit in der Wettkampfwoche',

@@ -212,11 +212,11 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'RETURN':
         return 'Langsamer Wiederaufbau nach der Trainingspause.';
       case 'TUNE_UP':
-        return 'Ein Vorbereitungswettkampf: Generalprobe und Formtest zugleich.';
+        return 'Ein Testwettkampf: Generalprobe und Formtest zugleich.';
       case 'TUNE_UP_BEFORE':
-        return 'Locker vor deinem Vorbereitungswettkampf.';
+        return 'Locker vor deinem Testwettkampf.';
       case 'TUNE_UP_AFTER':
-        return 'Erholung nach deinem Vorbereitungswettkampf.';
+        return 'Erholung nach deinem Testwettkampf.';
       case 'SHORTENED':
         return reason.params.easy
           ? 'Auf deinen Wunsch kürzer als geplant. Für den Hauptteil reicht es nicht mehr, deshalb ist es ein lockerer Lauf.'

@@ -131,7 +131,7 @@ const RUN_NOUNS: Record<RunNameId, Noun> = {
   'long-fast-finish': {
     gender: 'masculine',
     adjectives: ['lang'],
-    noun: 'Lauf mit schnellem Ende',
+    noun: 'Lauf mit Endbeschleunigung',
   },
   'long-mp-blocks': {
     gender: 'masculine',
@@ -207,11 +207,11 @@ const RACE_NOUNS: Record<StandardDistance, string> = {
 };
 
 const TUNE_UP_NOUNS: Record<StandardDistance | 'mile', string> = {
-  mile: 'Vorbereitungswettkampf über 1 Meile',
-  '5k': 'Vorbereitungswettkampf über 5 km',
-  '10k': 'Vorbereitungswettkampf über 10 km',
-  half: 'Vorbereitungswettkampf im Halbmarathon',
-  marathon: 'Vorbereitungswettkampf im Marathon',
+  mile: 'Testwettkampf über 1 Meile',
+  '5k': 'Testwettkampf über 5 km',
+  '10k': 'Testwettkampf über 10 km',
+  half: 'Testwettkampf im Halbmarathon',
+  marathon: 'Testwettkampf im Marathon',
 };
 
 // The nouns that can hold a distance or a name the runner typed
@@ -224,12 +224,10 @@ export function sessionNouns(f: Format) {
 
   const tuneUpNoun = ({ distanceM, name }: NamedRace, unit: DistanceUnit): Noun => {
     const race = tuneUpDistance(distanceM);
-    const noun = race
-      ? TUNE_UP_NOUNS[race]
-      : `Vorbereitungswettkampf über ${f.distance(distanceM, unit)}`;
+    const noun = race ? TUNE_UP_NOUNS[race] : `Testwettkampf über ${f.distance(distanceM, unit)}`;
     return {
       gender: 'masculine',
-      noun: name === undefined ? noun : `Vorbereitungswettkampf „${name}“`,
+      noun: name === undefined ? noun : `Testwettkampf „${name}“`,
     };
   };
 

@@ -45,7 +45,7 @@ export function changeText(f: Format): ChangeText {
       case 'tuneUp': {
         const race = tuneUpDistance(note.distanceM);
         const length = race ? DISTANCE_TITLES[race] : f.distance(note.distanceM, unit);
-        return `Vorbereitungswettkampf: ${note.name ?? length}, ${shortDate(note.date)}`;
+        return `Testwettkampf: ${note.name ?? length}, ${shortDate(note.date)}`;
       }
       case 'goalTime':
         return note.timeS === undefined

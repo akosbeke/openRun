@@ -37,7 +37,7 @@ const TITLES: [note: ChangeNote, km: string, mi?: string][] = [
   [shorten({ metres: 1000, unit: 'km' }), 'Lockeren Lauf auf 1 km kürzen'],
   [
     shorten({ metres: 5200, unit: 'km' }, 'long-fast-finish'),
-    'Langen Lauf mit schnellem Ende auf 5,2 km kürzen',
+    'Langen Lauf mit Endbeschleunigung auf 5,2 km kürzen',
   ],
   [shorten({ metres: 10_000, unit: 'km' }), 'Lockeren Lauf auf 10 km kürzen'],
   [shorten({ metres: 8046.72, unit: 'mi' }), 'Lockeren Lauf auf 5 mi kürzen'],
@@ -60,26 +60,20 @@ const TITLES: [note: ChangeNote, km: string, mi?: string][] = [
   [{ kind: 'style', from: '2027-02-01' }, 'Umfang und Schwierigkeit: ab 1. Febr.'],
   [{ kind: 'unit', unit: 'mi', from: '2026-12-14' }, 'Plan in Meilen: ab 14. Dez.'],
   [{ kind: 'unit', unit: 'km', from: '2026-12-14' }, 'Plan in Kilometern: ab 14. Dez.'],
-  [
-    { kind: 'tuneUp', date: '2027-01-02', distanceM: 5000 },
-    'Vorbereitungswettkampf: 5 km, 2. Jan.',
-  ],
-  [
-    { kind: 'tuneUp', date: '2027-01-02', distanceM: 1609 },
-    'Vorbereitungswettkampf: 1 Meile, 2. Jan.',
-  ],
+  [{ kind: 'tuneUp', date: '2027-01-02', distanceM: 5000 }, 'Testwettkampf: 5 km, 2. Jan.'],
+  [{ kind: 'tuneUp', date: '2027-01-02', distanceM: 1609 }, 'Testwettkampf: 1 Meile, 2. Jan.'],
   [
     { kind: 'tuneUp', date: '2027-01-02', distanceM: 8047 },
-    'Vorbereitungswettkampf: 8 km, 2. Jan.',
-    'Vorbereitungswettkampf: 5 mi, 2. Jan.',
+    'Testwettkampf: 8 km, 2. Jan.',
+    'Testwettkampf: 5 mi, 2. Jan.',
   ],
   [
     { kind: 'tuneUp', date: '2027-01-02', distanceM: 21_097.5 },
-    'Vorbereitungswettkampf: Halbmarathon, 2. Jan.',
+    'Testwettkampf: Halbmarathon, 2. Jan.',
   ],
   [
     { kind: 'tuneUp', date: '2027-01-02', distanceM: 21_097.5, name: 'Rund um Wien' },
-    'Vorbereitungswettkampf: Rund um Wien, 2. Jan.',
+    'Testwettkampf: Rund um Wien, 2. Jan.',
   ],
   [{ kind: 'goalTime', timeS: 3725 }, 'Zielzeit: 1:02:05'],
   [{ kind: 'goalTime' }, 'Zielzeit entfernt'],

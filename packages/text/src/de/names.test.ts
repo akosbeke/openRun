@@ -155,14 +155,14 @@ describe('race names', () => {
   });
 
   it.each([
-    [1609.344, 'Vorbereitungswettkampf über 1 Meile', 'Vorbereitungswettkampf über 1 Meile'],
-    [1609, 'Vorbereitungswettkampf über 1 Meile', 'Vorbereitungswettkampf über 1 Meile'],
-    [5000, 'Vorbereitungswettkampf über 5 km', 'Vorbereitungswettkampf über 5 km'],
-    [10_000, 'Vorbereitungswettkampf über 10 km', 'Vorbereitungswettkampf über 10 km'],
-    [21_097.5, 'Vorbereitungswettkampf im Halbmarathon', 'Vorbereitungswettkampf im Halbmarathon'],
-    [42_195, 'Vorbereitungswettkampf im Marathon', 'Vorbereitungswettkampf im Marathon'],
-    [7500, 'Vorbereitungswettkampf über 7,5 km', 'Vorbereitungswettkampf über 4,7 mi'],
-    [8047, 'Vorbereitungswettkampf über 8 km', 'Vorbereitungswettkampf über 5 mi'],
+    [1609.344, 'Testwettkampf über 1 Meile', 'Testwettkampf über 1 Meile'],
+    [1609, 'Testwettkampf über 1 Meile', 'Testwettkampf über 1 Meile'],
+    [5000, 'Testwettkampf über 5 km', 'Testwettkampf über 5 km'],
+    [10_000, 'Testwettkampf über 10 km', 'Testwettkampf über 10 km'],
+    [21_097.5, 'Testwettkampf im Halbmarathon', 'Testwettkampf im Halbmarathon'],
+    [42_195, 'Testwettkampf im Marathon', 'Testwettkampf im Marathon'],
+    [7500, 'Testwettkampf über 7,5 km', 'Testwettkampf über 4,7 mi'],
+    [8047, 'Testwettkampf über 8 km', 'Testwettkampf über 5 mi'],
   ])('names a tune-up of %d m', (distanceM, km, mi) => {
     expect(tuneUpName({ distanceM }, 'km')).toBe(km);
     expect(tuneUpName({ distanceM }, 'mi')).toBe(mi);
@@ -178,7 +178,7 @@ describe('session names', () => {
   it('names each kind of session', () => {
     expect(sessionName(run, 'km')).toBe('Lockerer Lauf');
     expect(sessionName(race, 'km')).toBe('Wettkampf über 10 km');
-    expect(sessionName(tuneUp, 'km')).toBe('Vorbereitungswettkampf über 5 km');
+    expect(sessionName(tuneUp, 'km')).toBe('Testwettkampf über 5 km');
     expect(sessionName(strength, 'km')).toBe('Krafttraining');
     expect(sessionName({ ...base, kind: 'activity', type: 'cycle', minutes: 60 }, 'km')).toBe(
       'Radfahren',
@@ -210,7 +210,7 @@ describe('whether a title says how long a race is', () => {
     ['Marathon', { ...race, distanceM: 42_195 }, false, false],
     ['Wettkampf über 15 km', { ...race, distanceM: 15_000 }, true, true],
     ['a typed name', { ...race, name: 'Wien' }, true, false],
-    ['Vorbereitungswettkampf über 5 km', tuneUp, true, false],
+    ['Testwettkampf über 5 km', tuneUp, true, false],
   ])('%s', (_name, session, km, mi) => {
     const has = titleHasLength(f, raceNameHasLength);
     expect([has(session, 'km'), has(session, 'mi')]).toEqual([km, mi]);

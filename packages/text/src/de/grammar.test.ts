@@ -189,9 +189,9 @@ describe('session names in a sentence', () => {
       'deinem progressiven langen Lauf',
     ],
     'long-fast-finish': [
-      'der lange Lauf mit schnellem Ende',
-      'deinen langen Lauf mit schnellem Ende',
-      'deinem langen Lauf mit schnellem Ende',
+      'der lange Lauf mit Endbeschleunigung',
+      'deinen langen Lauf mit Endbeschleunigung',
+      'deinem langen Lauf mit Endbeschleunigung',
     ],
     'long-mp-blocks': [
       'der lange Lauf mit Blöcken im Marathontempo',
@@ -244,15 +244,15 @@ describe('session names in a sentence', () => {
     ],
     [
       tuneUp,
-      'der Vorbereitungswettkampf über 5 km',
-      'deinen Vorbereitungswettkampf über 5 km',
-      'deinem Vorbereitungswettkampf über 5 km',
+      'der Testwettkampf über 5 km',
+      'deinen Testwettkampf über 5 km',
+      'deinem Testwettkampf über 5 km',
     ],
     [
       { ...tuneUp, name: 'Parkrun' },
-      'der Vorbereitungswettkampf „Parkrun“',
-      'deinen Vorbereitungswettkampf „Parkrun“',
-      'deinem Vorbereitungswettkampf „Parkrun“',
+      'der Testwettkampf „Parkrun“',
+      'deinen Testwettkampf „Parkrun“',
+      'deinem Testwettkampf „Parkrun“',
     ],
     [
       {
@@ -281,7 +281,7 @@ describe('session names in a sentence', () => {
 
   it('has the distance in the unit of the runner', () => {
     expect(title(raceNoun({ distanceM: 15_000 }, 'mi'))).toBe('Wettkampf über 9,3 mi');
-    expect(title(tuneUpNoun({ distanceM: 8047 }, 'mi'))).toBe('Vorbereitungswettkampf über 5 mi');
+    expect(title(tuneUpNoun({ distanceM: 8047 }, 'mi'))).toBe('Testwettkampf über 5 mi');
   });
 });
 

@@ -130,7 +130,7 @@ export function problemText(f: Format): ProblemText {
       case 'move-race':
         return 'Ein Wettkampf lässt sich nicht verschieben.';
       case 'move-tune-up':
-        return 'Ein Vorbereitungswettkampf lässt sich nicht verschieben.';
+        return 'Ein Testwettkampf lässt sich nicht verschieben.';
       case 'move-activity':
         return 'Eine geplante Aktivität lässt sich nicht verschieben. Entferne sie und füge sie neu hinzu.';
       case 'move-logged':
@@ -142,7 +142,7 @@ export function problemText(f: Format): ProblemText {
       case 'move-past-race':
         return 'Wähle einen Tag vor deinem Wettkampf.';
       case 'move-on-tune-up':
-        return 'An diesem Tag ist ein Vorbereitungswettkampf. Wähle einen anderen Tag.';
+        return 'An diesem Tag ist ein Testwettkampf. Wähle einen anderen Tag.';
       case 'move-on-logged':
         return 'An diesem Tag ist schon eine Einheit eingetragen. Wähle einen anderen Tag.';
 
@@ -219,7 +219,7 @@ export function problemText(f: Format): ProblemText {
       case 'no-goal-race':
         return problem.params.for === 'goalTime'
           ? 'Eine Zielzeit gibt es nur in einem Plan mit Hauptwettkampf.'
-          : 'Einen Vorbereitungswettkampf gibt es nur in einem Plan mit Hauptwettkampf.';
+          : 'Einen Testwettkampf gibt es nur in einem Plan mit Hauptwettkampf.';
       case 'no-goal-time':
         return 'Dein Plan hat keine Zielzeit, die sich entfernen lässt.';
       case 'tune-up-near-race':
@@ -229,7 +229,7 @@ export function problemText(f: Format): ProblemText {
       case 'tune-up-in-taper':
         return 'Wähle ein Datum vor dem Beginn deines Taperings.';
       case 'tune-up-near-another':
-        return `Wähle ein Datum, das mindestens ${timeSpan(problem.params.days)} von deinem anderen Vorbereitungswettkampf entfernt ist.`;
+        return `Wähle ein Datum, das mindestens ${timeSpan(problem.params.days)} von deinem anderen Testwettkampf entfernt ist.`;
       case 'tune-up-on-log':
         return 'An diesem Tag bist du schon gelaufen. Wähle ein anderes Datum.';
       case 'tune-up-after-hard-day':
@@ -240,7 +240,7 @@ export function problemText(f: Format): ProblemText {
       case 'tune-up-name':
         return `Gib dem Wettkampf einen Namen mit ${problem.params.minChars} bis ${problem.params.maxChars} Zeichen.`;
       case 'tune-up-no-fitness':
-        return 'Dein Plan enthält keine Form, aus der sich eine Wettkampfzeit vorhersagen lässt.';
+        return 'In deinem Plan fehlt ein Formwert, aus dem sich eine Wettkampfzeit vorhersagen lässt.';
 
       case 'activity-minutes':
         return `Gib eine Zeit zwischen ${problem.params.min} und ${problem.params.max} Minuten ein.`;
