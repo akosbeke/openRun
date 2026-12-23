@@ -151,7 +151,7 @@ describe('a launch in a browser', () => {
   it.each([
     ['of the device', ['hu-HU', 'en'], undefined, 'hu'],
     ['chosen in the app', ['hu-HU'], 'en', 'en'],
-    ['of the device, not one this version does not know', ['hu-HU'], 'de', 'hu'],
+    ['of the device, not one this version does not know', ['hu-HU'], 'fr', 'hu'],
   ])('starts in the language %s', async (_, languages, chosen, language) => {
     const spy = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
     seedWeb({ ...OLD, ...(chosen !== undefined && { 'openrun.language': chosen }) });

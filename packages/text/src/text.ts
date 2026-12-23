@@ -1,3 +1,4 @@
+import { germanFormat } from './de/format.js';
 import { adjustText } from './en/app/adjust.js';
 import { dataText } from './en/app/data.js';
 import { healthText } from './en/app/health.js';
@@ -48,13 +49,12 @@ import { reasonTexts as hungarianReasons } from './hu/reasons.js';
 import { runName as hungarianRunName } from './hu/runNames.js';
 import { serverPages as hungarianServer } from './hu/server.js';
 import { watchStep as hungarianWatchStep } from './hu/watch.js';
+import type { Format } from './format.js';
 import type { Language } from './languages.js';
 import { listIn } from './list.js';
 import { pluralIn } from './plural.js';
 
-// region: such as "DE", for the formats of numbers and dates
-export function english(region?: string) {
-  const format = englishFormat(region);
+function englishWith(format: Format) {
   const { sessionName, tuneUpName } = distanceNames(format);
   const plural = pluralIn('en');
   // Not the region's: the US would add a comma before "and"
@@ -97,7 +97,10 @@ export function english(region?: string) {
   };
 }
 
-export type Text = ReturnType<typeof english>;
+export type Text = ReturnType<typeof englishWith>;
+
+// region: such as "DE", for the formats of numbers and dates
+export const english = (region?: string): Text => englishWith(englishFormat(region));
 
 // region: as in english
 export function hungarian(region?: string): Text {
@@ -140,7 +143,48 @@ export function hungarian(region?: string): Text {
   };
 }
 
-export const LANGUAGES = { en: english, hu: hungarian } satisfies Record<Language, unknown>;
+// region: as in english. Each area of `unfinished` is still in English; src/de replaces them one by one
+export function german(region?: string): Text {
+  const format = germanFormat(region);
+  const unfinished = englishWith(format);
+  return {
+    reason: unfinished.reason,
+    warnings: unfinished.warnings,
+    activityName: unfinished.activityName,
+    activityNoun: unfinished.activityNoun,
+    adjust: unfinished.adjust,
+    change: unfinished.change,
+    coach: unfinished.coach,
+    data: unfinished.data,
+    effortName: unfinished.effortName,
+    exercise: unfinished.exercise,
+    format,
+    health: unfinished.health,
+    language: 'de',
+    phaseName: unfinished.phaseName,
+    plan: unfinished.plan,
+    problem: unfinished.problem,
+    progress: unfinished.progress,
+    runName: unfinished.runName,
+    server: unfinished.server,
+    sessionName: unfinished.sessionName,
+    settings: unfinished.settings,
+    setup: unfinished.setup,
+    shared: unfinished.shared,
+    shell: unfinished.shell,
+    sourceName: unfinished.sourceName,
+    stepName: unfinished.stepName,
+    tuneUpName: unfinished.tuneUpName,
+    watch: unfinished.watch,
+    watchStep: unfinished.watchStep,
+    welcome: unfinished.welcome,
+  };
+}
+
+export const LANGUAGES = { en: english, hu: hungarian, de: german } satisfies Record<
+  Language,
+  unknown
+>;
 
 export function textFor(language: keyof typeof LANGUAGES, region?: string): Text {
   return LANGUAGES[language](region);

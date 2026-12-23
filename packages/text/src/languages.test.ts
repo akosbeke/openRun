@@ -1,8 +1,16 @@
 import { LANGUAGE_NAMES, OFFERED, pickLanguage } from './languages.js';
+import { LANGUAGES } from './text.js';
 
 describe('languages', () => {
   it('offers each language under its own name', () => {
     expect(OFFERED.map((language) => LANGUAGE_NAMES[language])).toEqual(['English', 'Magyar']);
+  });
+
+  it('has German, which no runner is offered before its review', () => {
+    expect(Object.keys(LANGUAGES)).toEqual(Object.keys(LANGUAGE_NAMES));
+    expect(LANGUAGE_NAMES.de).toBe('Deutsch');
+    expect(pickLanguage(['de-DE'])).toBe('en');
+    expect(pickLanguage(['de', 'hu'])).toBe('hu');
   });
 
   it.each<[readonly string[], string]>([

@@ -3,12 +3,15 @@ import { EXAMPLES } from './examples.js';
 import { LANGUAGES, textFor } from './text.js';
 import type { Text } from './text.js';
 
-type Offered = keyof typeof LANGUAGES;
-const languages = Object.keys(LANGUAGES) as Offered[];
+type Known = keyof typeof LANGUAGES;
+const languages = Object.keys(LANGUAGES) as Known[];
+// Read beside English. German joins once src/de has every area
+type Translated = Exclude<Known, 'en' | 'de'>;
+const translated: readonly Translated[] = ['hu'];
 const english = entriesOf(textFor('en'));
 
 // The entries that read as in English on purpose. entry[n]: only its nth example
-const SAME_AS_ENGLISH: Record<Exclude<Offered, 'en'>, readonly [why: string, ...string[]][]> = {
+const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]> = {
   hu: [
     [
       'the word is used in Hungarian as well',
@@ -84,11 +87,24 @@ const SAME_AS_ENGLISH: Record<Exclude<Offered, 'en'>, readonly [why: string, ...
   ],
 };
 
-// Words that an English sentence hardly does without, and no other language has
-const ENGLISH_WORD =
-  /(?<!\p{L})(?:the|and|your|you|with|from|this|for|week|weeks|day|days|plan|race|pace|paces|training|runs|running|session|sessions)(?!\p{L})/iu;
+// Words that an English sentence hardly does without
+const ENGLISH_WORDS =
+  'the and your you with from this for about or than a an to of in is not choose enter slower up week weeks day days plan race pace paces training runs running session sessions'.split(
+    ' ',
+  );
 
-function sameAsEnglish(language: Offered): string[] {
+// Those that a language has itself
+const OWN_WORDS: Record<Exclude<Known, 'en'>, readonly string[]> = {
+  hu: ['a', 'is'],
+  de: ['an', 'in', 'pace', 'plan', 'training'],
+};
+
+const englishWordIn = (language: Exclude<Known, 'en'>): RegExp => {
+  const words = ENGLISH_WORDS.filter((word) => !OWN_WORDS[language].includes(word));
+  return new RegExp(`(?<!\\p{L})(?:${words.join('|')})(?!\\p{L})`, 'iu');
+};
+
+function sameAsEnglish(language: Known): string[] {
   return [...entriesOf(textFor(language))].flatMap(([entry, lines]) => {
     const said = english.get(entry) ?? [];
     const same = lines.flatMap((line, i) => (line === said[i] ? [`${entry}[${i}]`] : []));
@@ -115,18 +131,30 @@ describe.each(languages)('every entry of a language: %s', (language) => {
   });
 });
 
-describe.each(languages.filter((l) => l !== 'en'))('beside English: %s', (language) => {
+describe.each(translated)('beside English: %s', (language) => {
   it('is another text, unless it is listed', () => {
     const listed = SAME_AS_ENGLISH[language].flatMap(([, ...entries]) => entries);
     expect(sameAsEnglish(language).sort()).toEqual(listed.sort());
   });
 
   it('keeps no English word', () => {
+    const englishWord = englishWordIn(language);
     const kept = [...entriesOf(textFor(language))].flatMap(([entry, lines]) =>
-      lines.filter((line) => ENGLISH_WORD.test(line)).map((line) => `${entry}: ${line}`),
+      lines.filter((line) => englishWord.test(line)).map((line) => `${entry}: ${line}`),
     );
     expect(kept).toEqual([]);
   });
+});
+
+it.each([
+  ['hu', 'Válassz egy napot: or', true],
+  ['hu', 'A hosszú futás is jó', false],
+  ['de', 'Laufe an 3 Tagen in der Woche, wie im Plan', false],
+  ['de', 'Dein Training: Pace 5:30', false],
+  ['de', 'Choose einen Tag', true],
+  ['de', 'Slower als geplant', true],
+] as const)('knows an English word from one of its own in %s: %s', (language, line, isEnglish) => {
+  expect(englishWordIn(language).test(line)).toBe(isEnglish);
 });
 
 it('has an entry for every text', () => {

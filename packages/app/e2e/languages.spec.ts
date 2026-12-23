@@ -37,6 +37,7 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
     activities: ['HIIT', 'Pilates', 'snowboard', 'sport'],
     'spelled the same': ['app', 'Auto', 'be', 'is', 'max', 'most'],
   },
+  de: {},
 };
 // What the test typed, which stands in its own language
 const TYPED = [RACE, DRAFT.you.injuryNotes];

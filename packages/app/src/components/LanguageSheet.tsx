@@ -1,5 +1,5 @@
-import { LANGUAGE_NAMES, OFFERED } from '@openrun/text';
-import { languageOf } from '../lib/language';
+import { LANGUAGE_NAMES } from '@openrun/text';
+import { choiceName, choosableLanguages, languageOf } from '../lib/language';
 import type { LanguageChoice } from '../lib/language';
 import { useText } from '../lib/text';
 import { ChoiceGroup, ChoiceRow } from '../screens/setup/ChoiceRow';
@@ -38,10 +38,10 @@ export function LanguageSheet({
           selected={choice === 'device'}
           onSelect={() => onChange('device')}
         />
-        {OFFERED.map((language) => (
+        {choosableLanguages().map((language) => (
           <ChoiceRow
             key={language}
-            label={LANGUAGE_NAMES[language]}
+            label={choiceName(language)}
             lang={language}
             selected={choice === language}
             onSelect={() => onChange(language)}

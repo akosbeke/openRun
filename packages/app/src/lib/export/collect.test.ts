@@ -130,8 +130,18 @@ describe('collectExport', () => {
     expect(collectExport(storage, today).settings.language).toBeNull();
     storage.data.set(LANGUAGE_KEY, 'hu');
     expect(collectExport(storage, today).settings.language).toBe('hu');
-    storage.data.set(LANGUAGE_KEY, 'de');
+    storage.data.set(LANGUAGE_KEY, 'fr');
     expect(collectExport(storage, today).settings).not.toHaveProperty('language');
+  });
+
+  it('keeps a chosen language that this build does not offer', () => {
+    vi.stubEnv('DEV', false);
+    const storage = memoryStorage();
+    storage.data.set(LANGUAGE_KEY, 'de');
+    const { settings, missing } = collectExport(storage, today);
+    vi.unstubAllEnvs();
+    expect(settings.language).toBe('de');
+    expect(missing).toEqual([]);
   });
 
   it('writes nothing while collecting', () => {
@@ -314,7 +324,7 @@ describe('collectExport', () => {
     ],
     [{ kind: 'unit' }, (s: Storage) => s.data.set(UNIT_KEY, 'furlong')],
     [{ kind: 'theme' }, (s: Storage) => s.data.set(THEME_KEY, 'sepia')],
-    [{ kind: 'language' }, (s: Storage) => s.data.set(LANGUAGE_KEY, 'de')],
+    [{ kind: 'language' }, (s: Storage) => s.data.set(LANGUAGE_KEY, 'fr')],
     [{ kind: 'pastPlans' }, (s: Storage) => s.data.set(ARCHIVE_KEY, '{')],
     [{ kind: 'fitness' }, (s: Storage) => s.data.set(FITNESS_KEY, '{')],
     [{ kind: 'heartRate' }, (s: Storage) => s.data.set(HR_KEY, '{')],

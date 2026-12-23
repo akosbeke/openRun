@@ -594,6 +594,7 @@ export const EXAMPLES: Examples<Shown> = {
       [10_000, 'km'],
       [21_097.5, 'km'],
       [42_195, 'km'],
+      [21_097.5, 'mi'],
     ],
     volume: [
       [52_500, 'km'],

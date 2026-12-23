@@ -30,6 +30,8 @@ const device = (languages: readonly string[]) =>
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal('localStorage', new Storage());
+  // index.html is the same in every build, so it knows only what a release offers
+  vi.stubEnv('DEV', false);
   document.documentElement.lang = 'en';
 });
 afterEach(() => {
@@ -38,6 +40,7 @@ afterEach(() => {
   delete window.openrunPhone;
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   document.body.innerHTML = '';
 });
@@ -59,8 +62,12 @@ it.each([
   [undefined, [], ENGLISH],
   ['en', ['hu-HU'], ENGLISH],
   ['hu', ['en-IE'], HUNGARIAN],
-  // Not known to this version
+  // Not offered yet
   ['de', ['hu-HU'], HUNGARIAN],
+  ['de', ['de-DE'], ENGLISH],
+  [undefined, ['de-DE'], ENGLISH],
+  // Not known to this version
+  ['fr', ['hu-HU'], HUNGARIAN],
   ['HU', ['en-IE'], ENGLISH],
   ['toString', ['en-IE'], ENGLISH],
   ['', ['hu-HU'], HUNGARIAN],

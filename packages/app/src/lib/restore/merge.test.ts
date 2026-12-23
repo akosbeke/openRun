@@ -31,7 +31,7 @@ import { IMPORT_KEY } from '../import/importState';
 import { PLAN_KEY, saveChain } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY, loadRuns } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
-import { LANGUAGE_KEY } from '../language';
+import { LANGUAGE_KEY, loadLanguage } from '../language';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 import { INDOOR_KEY } from '../watch/indoor';
@@ -765,7 +765,7 @@ describe('mergeRestore: settings and working state', () => {
   it('keeps a setting the file lost, and rebuilds a lost fitness log', () => {
     const storage = memoryStorage();
     const file = fileOf((f) => {
-      f.settings = { unit: 'x', theme: 'x', language: 'de', heartRate: 'x' };
+      f.settings = { unit: 'x', theme: 'x', language: 'x', heartRate: 'x' };
       f.fitness = 'x';
     });
     const { changes } = merge(file, storage);
@@ -856,10 +856,23 @@ describe('mergeRestore: settings and working state', () => {
     const unknown = memoryStorage();
     unknown.data.set(LANGUAGE_KEY, 'hu');
     restore(
-      fileOf((f) => (f.settings.language = 'de')),
+      fileOf((f) => (f.settings.language = 'fr')),
       unknown,
     );
     expect(unknown.data.get(LANGUAGE_KEY)).toBe('hu');
+  });
+
+  it('keeps the language of the file for later when this build does not offer it', () => {
+    vi.stubEnv('DEV', false);
+    const device = memoryStorage();
+    device.data.set(LANGUAGE_KEY, 'hu');
+    restore(
+      fileOf((f) => (f.settings.language = 'de')),
+      device,
+    );
+    expect(device.data.get(LANGUAGE_KEY)).toBe('de');
+    expect(loadLanguage(device)).toBe('device');
+    vi.unstubAllEnvs();
   });
 
   it('clears working state but not the Watch or backfill keys', () => {

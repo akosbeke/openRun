@@ -1,5 +1,12 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { LANGUAGE_KEY, languageOf, loadLanguage, saveLanguage } from './language';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  LANGUAGE_KEY,
+  choosableLanguages,
+  languageOf,
+  loadLanguage,
+  saveLanguage,
+  storedLanguage,
+} from './language';
 import { readStorage, writeStorage } from './storage';
 
 const deviceList = (list: readonly string[]) =>
@@ -8,6 +15,7 @@ const deviceList = (list: readonly string[]) =>
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   localStorage.clear();
   delete window.openrunPhone;
 });
@@ -46,13 +54,34 @@ it('keeps a choice, and forgets it when the device decides again', () => {
   expect(localStorage.getItem(LANGUAGE_KEY)).toBeNull();
 });
 
-it.each(['de', 'HU', 'device', 'toString', ''])(
+it.each(['fr', 'HU', 'device', 'toString', ''])(
   'follows the device when "%s" is stored, which this version does not know',
   (stored) => {
     localStorage.setItem(LANGUAGE_KEY, stored);
     expect(loadLanguage(readStorage)).toBe('device');
   },
 );
+
+describe('a language that is not reviewed yet', () => {
+  it('is not used in a release build, which keeps the stored choice', () => {
+    vi.stubEnv('DEV', false);
+    deviceList(['de-DE', 'hu']);
+    localStorage.setItem(LANGUAGE_KEY, 'de');
+    expect(loadLanguage(readStorage)).toBe('device');
+    expect(languageOf(loadLanguage(readStorage))).toBe('hu');
+    expect(storedLanguage(readStorage)).toBe('de');
+    expect(localStorage.getItem(LANGUAGE_KEY)).toBe('de');
+    expect(choosableLanguages()).toEqual(['en', 'hu']);
+  });
+
+  it('can be chosen in a development build, and is never taken from the device', () => {
+    deviceList(['de-DE', 'hu']);
+    expect(languageOf('device')).toBe('hu');
+    localStorage.setItem(LANGUAGE_KEY, 'de');
+    expect(languageOf(loadLanguage(readStorage))).toBe('de');
+    expect(choosableLanguages()).toEqual(['en', 'hu', 'de']);
+  });
+});
 
 it('follows the device when the storage cannot be read, and says when it cannot be written', () => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);

@@ -27,9 +27,9 @@ ol {
   padding: 0;
 }
 
-/* Names of openRun's own, in narrow rows and titles: a long Hungarian word breaks at a syllable. Not on
-   what the runner typed, nor on sentences */
-.own-words:lang(hu) {
+/* Names of openRun's own, in narrow rows and titles: a long word breaks at a syllable, in every
+   language but English. Not on what the runner typed, nor on sentences */
+.own-words:not(:lang(en)) {
   hyphens: auto;
   -webkit-hyphenate-limit-before: 4;
   -webkit-hyphenate-limit-after: 4;

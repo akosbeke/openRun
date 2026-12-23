@@ -1,6 +1,7 @@
 import type { Session } from '@openrun/engine';
 
-// For a name of openRun's own, which breaks at a syllable in Hungarian. Never on what the runner typed
+// For a name of openRun's own, which breaks at a syllable outside English. Never on what the
+// runner typed
 export const OWN_WORDS = 'own-words';
 
 export const typedName = (session: Session): boolean =>

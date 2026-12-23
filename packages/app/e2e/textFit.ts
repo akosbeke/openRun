@@ -175,9 +175,11 @@ const badTexts = (page: Page) =>
           break;
         }
       }
-      // In Hungarian openRun's own names break at a syllable. A browser without its hyphenation breaks
+      // Outside English openRun's own names break at a syllable. A browser without hyphenation breaks
       // them anywhere, so a break inside .own-words is not judged
-      const words = parent.closest('.own-words:lang(hu)') ? [] : text.matchAll(/[^\s\-–/·]+/g);
+      const words = parent.closest('.own-words:not(:lang(en))')
+        ? []
+        : text.matchAll(/[^\s\-–/·]+/g);
       for (const { 0: word, index } of words) {
         const start = (node.textContent ?? '').indexOf(text) + index;
         // The first word of the race is wider than a title has room for
