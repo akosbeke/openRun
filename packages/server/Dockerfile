@@ -9,6 +9,7 @@ COPY packages/coach/package.json packages/coach/
 COPY packages/engine/package.json packages/engine/
 COPY packages/training/package.json packages/training/
 COPY packages/server/package.json packages/server/
+COPY packages/site/package.json packages/site/
 COPY packages/text/package.json packages/text/
 RUN npm ci --ignore-scripts -w @plansays/engine -w @plansays/training -w @plansays/text -w @plansays/coach -w @plansays/server -w @plansays/app -w @plansays/capacitor-watch
 COPY packages/engine packages/engine
@@ -33,6 +34,7 @@ COPY packages/coach/package.json packages/coach/
 COPY packages/engine/package.json packages/engine/
 COPY packages/training/package.json packages/training/
 COPY packages/server/package.json packages/server/
+COPY packages/site/package.json packages/site/
 COPY packages/text/package.json packages/text/
 RUN npm ci --ignore-scripts --omit=dev -w @plansays/server && npm cache clean --force
 COPY --from=build /app/packages/engine/dist packages/engine/dist

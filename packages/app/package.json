@@ -18,6 +18,7 @@
     "format:check": "prettier --check .",
     "icons": "node scripts/makeIcons.ts",
     "readme:image": "node scripts/makeReadmeImage.ts",
+    "site:images": "node scripts/makeSiteImages.ts",
     "ios:sync": "npm run build && cap sync ios"
   },
   "devDependencies": {
