@@ -7,7 +7,7 @@ it('lists what can be changed about the plan', () => {
   expect(adjust.title).toBe('Plan anpassen');
   expect(adjust.note).toBe('Du siehst jede Änderung, bevor sie übernommen wird.');
   expect(adjust.option).toEqual({
-    away: { title: 'Unterwegs', sub: 'Leichtere Tage davor und danach' },
+    away: { title: 'Unterwegs', sub: 'Pause oder lockere Läufe, danach sanfter Wiedereinstieg' },
     altitude: { title: 'Höhenaufenthalt', sub: 'Langsamere Paces in der Höhe' },
     ease: { title: 'Nicht ganz fit', sub: 'Leichtere Einheiten für 3–14 Tage' },
     tuneUp: {

@@ -4,7 +4,7 @@ import { fixturePlans } from '../test/plans';
 import { AdjustSheet } from './AdjustSheet';
 
 const OPTIONS = [
-  ['Going away', 'Eases the days around it'],
+  ['Going away', 'Rest or easy runs, then a gentle return'],
   ['At altitude', 'Eases the paces up high'],
   ['Not feeling 100%', 'Easier sessions for 3–14 days'],
   ['Add a tune-up race', 'Taper and recover around it'],

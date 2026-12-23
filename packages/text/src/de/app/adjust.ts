@@ -32,7 +32,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
     title: plan.adjust,
     note: 'Du siehst jede Änderung, bevor sie übernommen wird.',
     option: {
-      away: { title: 'Unterwegs', sub: 'Leichtere Tage davor und danach' },
+      away: { title: 'Unterwegs', sub: 'Pause oder lockere Läufe, danach sanfter Wiedereinstieg' },
       altitude: { title: 'Höhenaufenthalt', sub: 'Langsamere Paces in der Höhe' },
       ease: { title: 'Nicht ganz fit', sub: 'Leichtere Einheiten für 3–14 Tage' },
       tuneUp: {
