@@ -8,6 +8,7 @@ import { expect, test } from './test';
 import {
   DATA,
   DRAFT,
+  LONG_NAMES,
   RACE,
   SETUP_STEPS,
   done,
@@ -250,18 +251,26 @@ for (const language of TRANSLATED)
             expect(words.size).toBeGreaterThan(2);
             expect([...words].filter((word) => english.has(word) && !known.has(word))).toEqual([]);
             await expectFits(page, [16, 19]);
-            if (screen.hash.startsWith('/setup/')) {
-              await page.setViewportSize({ width: 320, height: 568 });
-              await expectFits(page, [16]);
-              await expectLabelsFit(page, 1);
-            }
-            if (screen.hash.startsWith('/today')) {
-              await page.setViewportSize({ width: 320, height: 568 });
-              await expectFits(page, [16]);
-            }
+            await page.setViewportSize({ width: 320, height: 568 });
+            await expectFits(page, [16]);
+            if (screen.hash.startsWith('/setup/')) await expectLabelsFit(page, 1);
             if (TABS.includes(screen.hash) && !screen.to) await expectLabelsFit(page, TABS.length);
             await page.setViewportSize({ width: 375, height: 812 });
             await expectFits(page, [24, 32]);
           });
       });
+
+    test('the longest names of sessions fit', async ({ page }) => {
+      await seed(page, DATA);
+      await page.goto('/');
+      await store(page, LONG_NAMES.data);
+      const hashes = LONG_NAMES.sessions.flatMap((s) => [`/today?date=${s.date}`, workout(s)]);
+      for (const hash of ['/plan', ...hashes])
+        await test.step(hash, async () => {
+          await show(page, { name: hash, hash }, language, 320);
+          await expectFits(page, [16]);
+          await page.setViewportSize({ width: 360, height: 780 });
+          await expectFits(page, [16]);
+        });
+    });
   });

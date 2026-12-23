@@ -36,6 +36,14 @@ ol {
   hyphenate-limit-chars: 12 4 4;
 }
 
+/* In the narrowest rows a word takes three lines, and what is left after its first break counts as a
+   word of its own */
+@media (width < 340px) {
+  :is(.plan-day-name, .past-run-name).own-words:not(:lang(en)) {
+    hyphenate-limit-chars: 8 4 4;
+  }
+}
+
 /* In ink, as colour means effort. Away from the control, so it also shows around one filled with ink */
 :focus-visible {
   outline: 2px solid var(--ink);

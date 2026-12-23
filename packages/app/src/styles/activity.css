@@ -427,6 +427,17 @@
   padding-left: var(--space-2);
 }
 
+/* On the narrowest phones a long result goes under its check */
+@media (width < 340px) {
+  .activity .table.rep-table * + :is(th, td) {
+    padding-left: var(--space-1);
+  }
+
+  .activity .rep-table td:last-child {
+    white-space: normal;
+  }
+}
+
 :root[data-text='large'] .activity .table-dense * + :is(th, td) {
   padding-left: var(--space-1);
 }
