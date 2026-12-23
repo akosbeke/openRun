@@ -278,6 +278,7 @@ it('asks about a run to log', () => {
     addPacesHint: 'A tempójavaslatok ezeket is figyelembe veszik.',
     faster: 'Gyorsabb',
     slower: 'Lassabb',
+    effort: 'Intenzitás',
     reason: 'Miért maradt ki?',
   });
   expect([1, 5, 12].map(rep)).toEqual(['1. ismétlés', '5. ismétlés', '12. ismétlés']);

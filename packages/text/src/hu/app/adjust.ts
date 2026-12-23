@@ -174,6 +174,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
       rep: (n) => `${n}. ismétlés`,
       faster: 'Gyorsabb',
       slower: 'Lassabb',
+      effort: plan.session.figure.effort,
       reason: 'Miért maradt ki?',
     },
 

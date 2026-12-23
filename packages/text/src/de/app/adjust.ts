@@ -183,6 +183,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
       rep: (n) => `${n}. Wiederholung`,
       faster: 'Schneller',
       slower: 'Langsamer',
+      effort: 'Anstrengung',
       reason: 'Grund',
     },
 

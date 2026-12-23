@@ -194,6 +194,8 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
       rep: (n: number) => `Rep ${n}`,
       faster: 'Faster',
       slower: 'Slower',
+      // How hard the run felt, 1 to 10. A planned effort is plan.session.figure.effort
+      effort: 'Effort',
       reason: 'Reason',
     },
 

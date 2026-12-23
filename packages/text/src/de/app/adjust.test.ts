@@ -276,6 +276,7 @@ it('asks about a run to log', () => {
     addPacesHint: 'Sie zählen für deine Pace-Vorschläge.',
     faster: 'Schneller',
     slower: 'Langsamer',
+    effort: 'Anstrengung',
     reason: 'Grund',
   });
   expect([1, 5, 12].map(rep)).toEqual(['1. Wiederholung', '5. Wiederholung', '12. Wiederholung']);
