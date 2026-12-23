@@ -157,7 +157,7 @@ export const Today: FC<{
   const main = mainSession(sessionsOn(shown, date));
   const runId = main && logFor(shown, main.id)?.runId;
   return (
-    <div className="today">
+    <div className="today columns">
       <ScreenHeader
         title={dayTitle(date, today, text)}
         sub={text.format.date(date, 'full')}
@@ -221,34 +221,38 @@ export const Today: FC<{
         </Notice>
       ) : (
         <>
-          <DayPanel
-            ctx={ctx}
-            date={date}
-            run={runs.find((r) => r.id === runId)}
-            add={
-              date >= today && (
-                <button type="button" className="add-activity" onClick={() => setAdding(true)}>
-                  <Icon name="plus" size={20} />
-                  {text.plan.today.addActivity}
-                </button>
-              )
-            }
-          />
-          <DayRows
-            key={date}
-            ctx={ctx}
-            plan={plan}
-            date={date}
-            pendingTreadmill={pendingTreadmill}
-            indoor={indoor}
-            runIds={runs.map((r) => r.id)}
-            onLog={onLog}
-            counted={counted}
-            takenRunIds={takenRunIds}
-            onLink={onLink}
-            watch={watch}
-            onTurnOn={onTurnOn}
-          />
+          <div className="column">
+            <DayPanel
+              ctx={ctx}
+              date={date}
+              run={runs.find((r) => r.id === runId)}
+              add={
+                date >= today && (
+                  <button type="button" className="add-activity" onClick={() => setAdding(true)}>
+                    <Icon name="plus" size={20} />
+                    {text.plan.today.addActivity}
+                  </button>
+                )
+              }
+            />
+          </div>
+          <div className="column">
+            <DayRows
+              key={date}
+              ctx={ctx}
+              plan={plan}
+              date={date}
+              pendingTreadmill={pendingTreadmill}
+              indoor={indoor}
+              runIds={runs.map((r) => r.id)}
+              onLog={onLog}
+              counted={counted}
+              takenRunIds={takenRunIds}
+              onLink={onLink}
+              watch={watch}
+              onTurnOn={onTurnOn}
+            />
+          </div>
         </>
       )}
       {adding && (

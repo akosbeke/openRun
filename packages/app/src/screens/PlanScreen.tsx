@@ -143,7 +143,7 @@ export const PlanScreen: FC<
   if (readOnly) {
     const { id: planId, title, outcome, pendingIds, end, archivedOn, goalResult } = readOnly;
     return (
-      <div className="plan">
+      <div className="plan columns">
         <PageHeader
           back={
             <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>
@@ -157,27 +157,31 @@ export const PlanScreen: FC<
             ...(outcome ? [text.plan.past.outcome[outcome]] : []),
           ].join(' · ')}
         />
-        <PlanOverview
-          plan={plan}
-          shown={plan}
-          current={archivedOn === undefined ? weekOn(plan, today)?.index : undefined}
-          onWeek={showWeek}
-        />
-        <PlanWeeks
-          ref={weeks}
-          plan={plan}
-          ctx={{
-            plan,
-            today: archivedOn !== undefined && archivedOn < today ? archivedOn : today,
-            pendingIds,
-            goalResult,
-          }}
-          href={(id) => toHash({ name: 'pastWorkout', plan: planId, id }, date)}
-          activities={activities}
-          until={end}
-          readOnly
-        />
-        <PlanDetails plan={plan} />
+        <div className="column">
+          <PlanOverview
+            plan={plan}
+            shown={plan}
+            current={archivedOn === undefined ? weekOn(plan, today)?.index : undefined}
+            onWeek={showWeek}
+          />
+          <PlanWeeks
+            ref={weeks}
+            plan={plan}
+            ctx={{
+              plan,
+              today: archivedOn !== undefined && archivedOn < today ? archivedOn : today,
+              pendingIds,
+              goalResult,
+            }}
+            href={(id) => toHash({ name: 'pastWorkout', plan: planId, id }, date)}
+            activities={activities}
+            until={end}
+            readOnly
+          />
+        </div>
+        <div className="column">
+          <PlanDetails plan={plan} />
+        </div>
       </div>
     );
   }
@@ -200,7 +204,7 @@ export const PlanScreen: FC<
   const end = chainEnd(plan, next);
   const changeProps = { plan, today, pendingIds, propose, onClose: close };
   return (
-    <div className="plan">
+    <div className="plan columns">
       <ScreenHeader
         title={text.shared.place.plan}
         sub={headerLine(plan, today, unit, text)}
@@ -212,33 +216,37 @@ export const PlanScreen: FC<
           />
         }
       />
-      <PlanOverview
-        plan={plan}
-        shown={shown}
-        current={today > end ? undefined : weekOn(shown, today)?.index}
-        today={today}
-        fitnessHref={toHash({ name: 'insights' }, date)}
-        onWeek={showWeek}
-      />
-      <PlanWeeks
-        ref={weeks}
-        plan={shown}
-        ctx={{ plan: shown, today, pendingIds, goalResult }}
-        href={(id) => toHash({ name: 'workout', id }, date)}
-        activities={activities}
-        until={shown === plan ? undefined : end}
-      />
-      <YourPlans
-        plan={plan}
-        date={date}
-        chain={chain}
-        archive={archive}
-        onNewPlan={onNewPlan}
-        onLineUp={onLineUp}
-        onRemoveLined={onRemoveLined}
-      />
-      <History history={history} today={today} onUndo={onUndo} />
-      <PlanDetails plan={plan} />
+      <div className="column">
+        <PlanOverview
+          plan={plan}
+          shown={shown}
+          current={today > end ? undefined : weekOn(shown, today)?.index}
+          today={today}
+          fitnessHref={toHash({ name: 'insights' }, date)}
+          onWeek={showWeek}
+        />
+        <PlanWeeks
+          ref={weeks}
+          plan={shown}
+          ctx={{ plan: shown, today, pendingIds, goalResult }}
+          href={(id) => toHash({ name: 'workout', id }, date)}
+          activities={activities}
+          until={shown === plan ? undefined : end}
+        />
+      </div>
+      <div className="column">
+        <YourPlans
+          plan={plan}
+          date={date}
+          chain={chain}
+          archive={archive}
+          onNewPlan={onNewPlan}
+          onLineUp={onLineUp}
+          onRemoveLined={onRemoveLined}
+        />
+        <History history={history} today={today} onUndo={onUndo} />
+        <PlanDetails plan={plan} />
+      </div>
       {sheet === 'adjust' && (
         <AdjustSheet
           plan={plan}

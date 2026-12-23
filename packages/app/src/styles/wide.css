@@ -1,0 +1,150 @@
+/* Pages on a wide screen, but not on a phone on its side. On others a column is only a part of its page's one column */
+
+.column {
+  display: contents;
+}
+
+@media (width >= 900px) and (height >= 500px) {
+  :root {
+    --side: 216px;
+  }
+
+  .shell {
+    max-width: 560px;
+    padding-top: var(--space-8);
+  }
+
+  .shell:has(> .columns) {
+    max-width: 960px;
+  }
+
+  /* Beside the navigation, every page starts at the same place: where one in two columns is in the
+     middle of the window */
+  body:has(> #root > .tabbar) .shell {
+    --start: max(var(--side), calc((100% - 960px) / 2));
+    max-width: min(560px, calc(100% - var(--start)));
+    margin-left: var(--start);
+  }
+
+  body:has(> #root > .tabbar) .shell:has(> .columns) {
+    max-width: min(960px, calc(100% - var(--start)));
+  }
+
+  .tabbar {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    flex-direction: column;
+    gap: var(--space-1);
+    width: var(--side);
+    height: auto;
+    padding: var(--space-8) var(--space-4);
+    background: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .tabbar a {
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    min-height: 48px;
+    padding: 0 var(--space-4);
+    border-radius: 24px;
+    font-size: calc(16 * var(--u));
+    line-height: calc(20 * var(--u));
+  }
+
+  .tabbar a:hover {
+    color: var(--ink);
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .columns > :not(.column) {
+    grid-column: 1 / -1;
+  }
+
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  /* What is beside it takes the whole width. Not on Today, where a day without rows has an empty
+     panel: the day would change its size from one to the next */
+  .column:empty {
+    display: none;
+  }
+
+  .column:empty + .column,
+  .column:has(+ .column:empty) {
+    grid-column: 1 / -1;
+  }
+
+  /* As the top of its page is lower */
+  .setup {
+    min-height: calc(100vh - var(--space-8));
+  }
+
+  .workout-page.columns > .effort-hero {
+    grid-column: 1;
+    padding-top: var(--space-6);
+    border-radius: 36px;
+  }
+
+  /* No clock over it */
+  .workout-page.columns > .effort-hero::before {
+    display: none;
+  }
+
+  .workout-page.columns > .workout-body {
+    grid-column: 2;
+    padding: 0;
+  }
+
+  .shell:has(> .workout-page) {
+    padding: var(--space-8) 16px var(--space-6);
+  }
+
+  /* Its text grows with it */
+  .fitness-chart {
+    max-width: 400px;
+  }
+
+  /* A sheet is a dialog in the middle */
+  .sheet-backdrop {
+    align-items: center;
+  }
+
+  .sheet {
+    max-width: 480px;
+  }
+}
+
+/* The hero of a workout stays in view beside the steps, where the whole of it surely fits */
+@media (width >= 900px) and (height >= 700px) {
+  :root:not([data-text='large']) .workout-page.columns > .effort-hero {
+    position: sticky;
+    top: var(--space-8);
+  }
+}
+
+/* From the bottom of the window to its middle, and back */
+@media (width >= 900px) and (height >= 500px) and (prefers-reduced-motion: no-preference) {
+  .sheet-backdrop[data-pull='closing'] .sheet {
+    translate: 0 calc(50vh + 50%);
+  }
+
+  @starting-style {
+    .sheet {
+      translate: 0 calc(50vh + 50%);
+    }
+  }
+}

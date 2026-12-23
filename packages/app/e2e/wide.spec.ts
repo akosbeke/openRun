@@ -1,0 +1,81 @@
+import { createRacePlan, expectNoSidewaysScroll, runPanel, scrollY, tab } from './helpers';
+import { expect, test } from './test';
+
+test.describe('a wide window', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test.beforeEach(({ page }) => createRacePlan(page));
+
+  test('has the tabs at the side of every page, and none marked on a workout', async ({ page }) => {
+    await expect(tab(page, 'Today')).toHaveAttribute('aria-current', 'page');
+    await tab(page, 'Plan').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+    await page.getByRole('main').locator('a[href*="-run-"]').first().click();
+    await expect(page).toHaveURL(/#\/workout\//);
+    for (const name of ['Today', 'Plan', 'Activity'])
+      await expect(tab(page, name)).not.toHaveAttribute('aria-current');
+    await tab(page, 'Activity').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();
+  });
+
+  test('has the weeks of the plan beside its paces', async ({ page }) => {
+    await tab(page, 'Plan').click();
+    const weeks = await page.getByRole('list', { name: 'Week 1 days' }).boundingBox();
+    const paces = await page.getByText('Pace zones', { exact: true }).boundingBox();
+    if (!weeks || !paces) throw new Error('Plan has no weeks or paces');
+    expect(paces.x).toBeGreaterThan(weeks.x + weeks.width);
+    expect(await scrollY(page)).toBe(0);
+    await expectNoSidewaysScroll(page);
+  });
+
+  test('opens a sheet in the middle', async ({ page }) => {
+    await tab(page, 'Plan').click();
+    await page.getByRole('button', { name: 'Adjust plan' }).click();
+    const sheet = page.getByRole('dialog');
+    await expect
+      .poll(async () => {
+        const box = await sheet.boundingBox();
+        return box && Math.abs(box.y + box.height / 2 - 400) < 2 && box.x + box.width / 2;
+      })
+      .toBe(640);
+  });
+
+  test('shows every day of the week at the same width', async ({ page }) => {
+    // The plan can start in the middle of this one
+    const url = page.url();
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await expect(page).not.toHaveURL(url);
+    const days = page.getByRole('group', { name: 'Week' }).getByRole('button');
+    const widths = new Set<number | undefined>();
+    for (const day of await days.all()) {
+      await day.click();
+      await expect(day).toHaveAttribute('aria-pressed', 'true');
+      widths.add((await page.locator('.column').first().boundingBox())?.width);
+    }
+    expect([...widths]).toEqual([455]);
+  });
+
+  test('has no scrollbar on a short step of setup', async ({ page }) => {
+    await page.goto('/#/setup/kind');
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
+    const { high, shown } = await page.evaluate(() => ({
+      high: document.documentElement.scrollHeight,
+      shown: window.innerHeight,
+    }));
+    expect(high).toBe(shown);
+  });
+
+  test('is not for a phone on its side', async ({ page }) => {
+    await page.setViewportSize({ width: 932, height: 430 });
+    await runPanel(page).click();
+    await expect(page).toHaveURL(/#\/workout\//);
+    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+  });
+
+  test('becomes the phone layout when it gets narrow', async ({ page }) => {
+    await runPanel(page).click();
+    await expect(tab(page, 'Today')).toBeVisible();
+    await page.setViewportSize({ width: 800, height: 800 });
+    await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+  });
+});

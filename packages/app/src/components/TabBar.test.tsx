@@ -16,6 +16,12 @@ describe('TabBar', () => {
     expect(activity.getAttribute('aria-current')).toBe('page');
   });
 
+  it('marks no tab as open on another page', () => {
+    render(<TabBar active={undefined} date="2026-12-13" />);
+    for (const link of screen.getAllByRole('link'))
+      expect(link.getAttribute('aria-current')).toBeNull();
+  });
+
   it('gives a light tap on every tab', () => {
     render(<TabBar active="activity" date="2026-12-13" />);
     fireEvent.click(screen.getByRole('link', { name: 'Activity' }));

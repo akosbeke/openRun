@@ -12,7 +12,9 @@ for (const [language, locale] of [
   test.describe(`in ${language}`, () => {
     test.use({ locale });
 
-    test('every page has content and fits a phone', async ({ page }) => {
+    test('every page has content and fits a phone and a small computer window', async ({
+      page,
+    }) => {
       const text = textFor(language);
       await openExample(page);
       const example = await readExample(page);
@@ -27,6 +29,9 @@ for (const [language, locale] of [
           if ('check' in demoPage) await demoPage.check(page, text);
           await expectStill(page);
           await expectNoSidewaysScroll(page);
+          await page.setViewportSize({ width: 900, height: 800 });
+          await expectNoSidewaysScroll(page);
+          await page.setViewportSize({ width: 390, height: 844 });
           // Not sent on to another page
           await expect(page).toHaveURL((url) => url.hash.startsWith(hash));
         });

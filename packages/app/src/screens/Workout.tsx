@@ -155,7 +155,7 @@ function Page({
   const close = () => setSheet(undefined);
   const movable = session.kind === 'run' || session.kind === 'strength' ? session : undefined;
   return (
-    <div className="workout-page">
+    <div className="workout-page columns">
       <div {...fillProps('effort-hero', effort)} data-session={session.id}>
         <PageHeader
           back={

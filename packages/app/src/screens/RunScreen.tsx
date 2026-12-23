@@ -349,83 +349,89 @@ export function RunScreen({
   const effort = linked?.effort ?? run.effort;
   const splits = run.location === 'outdoor' ? unitSplits(points, unit) : [];
   return (
-    <div className="activity">
+    <div className="activity columns">
       <PageHeader
         back={<BackToActivity date={date} />}
         title={planned ? text.runName(planned.nameId) : text.shared.unplannedRun}
         ownWords
         sub={`${text.format.date(run.date, 'weekdayShort')} · ${words.location[run.location]}`}
       />
-      <Panel>
-        <Figures
-          columns={3}
-          figures={[
-            {
-              label: words.figure.distance,
-              value: text.format.runDistanceParts(run.distanceM, unit),
-            },
-            { label: words.figure.time, value: text.format.raceTimeParts(run.movingS) },
-            {
-              label: words.figure.averagePace,
-              value:
-                pace === undefined
-                  ? [{ text: '–', num: true }]
-                  : text.format.paceWithUnitParts(pace, unit),
-            },
-            ...(hr
-              ? [{ label: words.figure.averageHr, value: text.format.heartRateParts(hr.avg) }]
-              : []),
-            ...(effort === undefined
-              ? []
-              : [{ label: words.figure.effort, value: words.effort(effort) }]),
-            ...(run.ascentM === undefined
-              ? []
-              : [{ label: words.figure.climb, value: text.format.climbParts(run.ascentM, unit) }]),
-            ...(run.descentM === undefined
-              ? []
-              : [
-                  {
-                    label: words.figure.descent,
-                    value: text.format.climbParts(run.descentM, unit),
-                  },
-                ]),
-          ]}
-        />
-        {planned?.shape && (
-          <div className="planned-shape">
-            <p className="figure-label">{words.planned}</p>
-            <WorkoutShape bars={planned.shape} size="panel" />
-          </div>
-        )}
-      </Panel>
-      {planned?.reps.some((r) => r.kph !== undefined) && <Reps planned={planned} />}
-      {track.kind === 'unreadable' && (
+      <div className="column">
         <Panel>
-          <p className="activity-text">{words.trackUnreadable}</p>
-        </Panel>
-      )}
-      {splits.length > 0 && (
-        <Panel title={words.splits.heading} label={words.splits.heading}>
-          <SplitsTable splits={splits} />
-        </Panel>
-      )}
-      <BestEfforts run={run} track={points} records={records} />
-      {hr && (
-        <Panel title={words.heartRate.heading} label={words.heartRate.heading}>
-          <HrChart
-            track={points}
-            over={run.location === 'outdoor' ? 'distance' : 'time'}
-            avg={hr.avg}
-            max={hr.max}
+          <Figures
+            columns={3}
+            figures={[
+              {
+                label: words.figure.distance,
+                value: text.format.runDistanceParts(run.distanceM, unit),
+              },
+              { label: words.figure.time, value: text.format.raceTimeParts(run.movingS) },
+              {
+                label: words.figure.averagePace,
+                value:
+                  pace === undefined
+                    ? [{ text: '–', num: true }]
+                    : text.format.paceWithUnitParts(pace, unit),
+              },
+              ...(hr
+                ? [{ label: words.figure.averageHr, value: text.format.heartRateParts(hr.avg) }]
+                : []),
+              ...(effort === undefined
+                ? []
+                : [{ label: words.figure.effort, value: words.effort(effort) }]),
+              ...(run.ascentM === undefined
+                ? []
+                : [
+                    { label: words.figure.climb, value: text.format.climbParts(run.ascentM, unit) },
+                  ]),
+              ...(run.descentM === undefined
+                ? []
+                : [
+                    {
+                      label: words.figure.descent,
+                      value: text.format.climbParts(run.descentM, unit),
+                    },
+                  ]),
+            ]}
           />
+          {planned?.shape && (
+            <div className="planned-shape">
+              <p className="figure-label">{words.planned}</p>
+              <WorkoutShape bars={planned.shape} size="panel" />
+            </div>
+          )}
         </Panel>
-      )}
-      {hr && <ZonesSection track={points} zones={zones} date={date} />}
-      <Panel>
-        <Row title={words.source} value={text.sourceName(run.source)} />
-      </Panel>
-      {plan && !deleting && <PlannedLink {...link} run={run} plan={plan} linked={linked} />}
-      <DeleteRun linked={linked !== undefined} onDelete={onDelete} />
+        {planned?.reps.some((r) => r.kph !== undefined) && <Reps planned={planned} />}
+        {track.kind === 'unreadable' && (
+          <Panel>
+            <p className="activity-text">{words.trackUnreadable}</p>
+          </Panel>
+        )}
+        {splits.length > 0 && (
+          <Panel title={words.splits.heading} label={words.splits.heading}>
+            <SplitsTable splits={splits} />
+          </Panel>
+        )}
+      </div>
+      <div className="column">
+        <BestEfforts run={run} track={points} records={records} />
+        {hr && (
+          <Panel title={words.heartRate.heading} label={words.heartRate.heading}>
+            <HrChart
+              track={points}
+              over={run.location === 'outdoor' ? 'distance' : 'time'}
+              avg={hr.avg}
+              max={hr.max}
+            />
+          </Panel>
+        )}
+        {hr && <ZonesSection track={points} zones={zones} date={date} />}
+        <Panel>
+          <Row title={words.source} value={text.sourceName(run.source)} />
+        </Panel>
+        {plan && !deleting && <PlannedLink {...link} run={run} plan={plan} linked={linked} />}
+        <DeleteRun linked={linked !== undefined} onDelete={onDelete} />
+      </div>
     </div>
   );
 }
