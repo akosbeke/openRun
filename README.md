@@ -23,7 +23,8 @@ points to collect. Your training stays on your phone, or on your own server if y
 
 ## What it does
 
-- **Plans for your goal.** From 5K to marathon, a base without a race, or an easy return.
+- **Plans for your goal.** From your first run/walk to a marathon, a base without a race, or an easy
+  return.
 - **Tells you why.** Every session says what it is for.
 - **Adapts, but asks first.** Missed a week, unwell, travelling, a hot day? It suggests a change
   and you decide.
