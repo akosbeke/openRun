@@ -1,6 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { use } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LANGUAGE_KEY } from '../lib/language';
 import { LanguageContext } from '../lib/text';
 import type { LanguageSetting } from '../lib/text';
@@ -50,6 +50,7 @@ beforeEach(() => {
   setLanguage.mockResolvedValue(undefined);
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
   localStorage.clear();
   vi.resetAllMocks();
@@ -68,6 +69,23 @@ it('tells iOS that the phone decides again, also when the language stays the sam
   open();
   act(() => void setting?.choose('device'));
   expect(setLanguage.mock.calls).toEqual([[{ ...ENGLISH, chosen: 'en' }], [ENGLISH]]);
+});
+
+describe('German, which no native speaker has reviewed yet', () => {
+  it.each([
+    ['the device asks for it', () => undefined],
+    // Also after a restore, which stores the language of its file: merge.test.ts
+    ['it is stored', () => localStorage.setItem(LANGUAGE_KEY, 'de')],
+  ])('reaches no runner of a release build when %s', (_, given) => {
+    vi.stubEnv('DEV', false);
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE', 'de']);
+    given();
+    open();
+    expect(document.documentElement.lang).toBe('en');
+    // What the server is told
+    expect(setting?.locale).toBe('en-IE');
+    expect(setLanguage.mock.calls).toEqual([[ENGLISH]]);
+  });
 });
 
 it('logs it when iOS does not take the words', async () => {

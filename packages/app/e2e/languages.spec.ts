@@ -1,4 +1,4 @@
-import { LANGUAGE_NAMES, OFFERED, textFor } from '@openrun/text';
+import { LANGUAGE_NAMES, textFor } from '@openrun/text';
 import type { Language, Text } from '@openrun/text';
 import type { Page } from '@playwright/test';
 import { expectStep } from './helpers';
@@ -23,8 +23,9 @@ import {
 
 test.use({ timezoneId: 'Europe/Berlin', reducedMotion: 'reduce' });
 
-type Translated = Exclude<Language, 'en'>;
-const isTranslated = (language: Language): language is Translated => language !== 'en';
+// German too, which the development build of these tests has before runners can choose it
+const TRANSLATED = ['hu', 'de'] as const satisfies readonly Language[];
+type Translated = (typeof TRANSLATED)[number];
 
 // Words that are right in English too, beside single letters
 const SAME: Record<Translated, Record<string, readonly string[]>> = {
@@ -37,7 +38,34 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
     activities: ['HIIT', 'Pilates', 'snowboard', 'sport'],
     'spelled the same': ['app', 'Auto', 'be', 'is', 'max', 'most'],
   },
-  de: {},
+  de: {
+    units: ['km', 'min', 'bpm'],
+    names: ['openRun', 'openGym', 'VDOT', 'MPL', 'JSON', 'CSV'],
+    // Runners use the English word
+    'terms of runners': ['Pace', 'Paces', 'Pace-Check', 'Tempo'],
+    distances: ['Marathon'],
+    months: ['Jan', 'Nov'],
+    activities: ['HIIT', 'Pilates', 'Yoga', 'Cardio', 'Kettlebells'],
+    exercises: ['Suitcase Hold', 'Rollout'],
+    'spelled the same': [
+      'an',
+      'App',
+      'Browser',
+      'Details',
+      'in',
+      'Max',
+      'Minute',
+      'Name',
+      'Open Source',
+      'optional',
+      'Plan',
+      'so',
+      'System',
+      'Tracking',
+      'Training',
+      'Zone',
+    ],
+  },
 };
 // What the test typed, which stands in its own language
 const TYPED = [RACE, DRAFT.you.injuryNotes];
@@ -119,6 +147,8 @@ const SCREENS: Record<string, readonly Screen[]> = {
     '/today',
     '/today?date=2026-12-14',
     '/today?date=2026-12-16',
+    // A long weekday beside the way back to today
+    '/today?date=2026-12-17',
     '/today?date=2026-12-18',
     '/today?date=2027-01-24',
     '/plan',
@@ -201,7 +231,7 @@ async function show(page: Page, { hash, to }: Screen, language: Language, width:
   await expect(page.getByRole('dialog')).toHaveCount(1);
 }
 
-for (const language of OFFERED.filter(isTranslated))
+for (const language of TRANSLATED)
   test.describe(LANGUAGE_NAMES[language], () => {
     test.use({ locale: language });
     const known = wordsOf(Object.values(SAME[language]).flat());
@@ -224,6 +254,10 @@ for (const language of OFFERED.filter(isTranslated))
               await page.setViewportSize({ width: 320, height: 568 });
               await expectFits(page, [16]);
               await expectLabelsFit(page, 1);
+            }
+            if (screen.hash.startsWith('/today')) {
+              await page.setViewportSize({ width: 320, height: 568 });
+              await expectFits(page, [16]);
             }
             if (TABS.includes(screen.hash) && !screen.to) await expectLabelsFit(page, TABS.length);
             await page.setViewportSize({ width: 375, height: 812 });

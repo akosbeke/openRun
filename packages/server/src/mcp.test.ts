@@ -366,6 +366,14 @@ describe("the runner's language on /mcp", () => {
     expect((await tool('plan_overview')).text).toContain(TUESDAY.hu);
   });
 
+  it('is English after an app has said German, which is not reviewed yet', async () => {
+    await startPlan();
+    await phoneSpeaks('de-DE');
+    const { text } = await tool('plan_overview');
+    // Its region still writes the numbers
+    expect(text).toContain('Easy run · 9,5 km');
+  });
+
   it('is each account’s own, also at the same moment', async () => {
     const boPhone = await connectDevice(server, { ...BO, deviceName: 'iPhone' });
     const bo = (await connectAssistant(server, BO)).access_token;

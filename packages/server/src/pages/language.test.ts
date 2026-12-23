@@ -19,6 +19,7 @@ import {
 const START = new Date('2026-12-20T08:00:00Z');
 const RUNNER = { name: 'Runner', password: 'runner password' };
 const HUNGARIAN = { 'Accept-Language': 'hu-HU,hu;q=0.9,en;q=0.8' };
+const GERMAN = { 'Accept-Language': 'de-DE,de;q=0.9' };
 const ENGLISH = { 'Accept-Language': 'en-US,en;q=0.9' };
 
 let server: TestServer;
@@ -324,6 +325,42 @@ describe('connecting from an app in Hungarian, in an English browser', () => {
     expect(page.page).not.toMatch(/script/i);
     await new Browser(server).get('/signin?ui_locales=hu-HU');
     expect(JSON.stringify(server.logs)).not.toMatch(/hu|script/);
+  });
+});
+
+describe('German, which no native speaker has reviewed yet', () => {
+  it('is on no page, for a German browser or an app that asks for it', async () => {
+    const code = await createInvite(admin);
+    const runner = await signUpRunner(server, admin, RUNNER);
+    const ui_locales = 'de-DE';
+    const pages = await Promise.all([
+      new Browser(server).get('/signin', GERMAN),
+      new Browser(server).get(`/signin?ui_locales=${ui_locales}`, GERMAN),
+      new Browser(server).get(`/invite?code=${code}`, GERMAN),
+      new Browser(server).post('/signin', { name: 'x', password: 'y' }, { headers: GERMAN }),
+    ]);
+    pages.push(await runner.get('/account', GERMAN));
+    pages.push(await runner.get(authorizePath(pkcePair().challenge, { ui_locales }), GERMAN));
+    const assistant = assistantPath(await registerAssistant('Claude'), { ui_locales });
+    pages.push(await runner.get(assistant, GERMAN));
+    for (const page of pages) expect((await shown(page)).lang).toBe('en');
+  });
+
+  it('is on no page of an account whose app said it', async () => {
+    const runner = await signUpRunner(server, admin, RUNNER);
+    const key = await connectDevice(server, { ...RUNNER, deviceName: 'iPhone' });
+    const synced = await fetch(`${server.url}/api/status`, {
+      headers: {
+        Authorization: `Bearer ${key}`,
+        'OpenRun-Client-Version': '0.3.0',
+        'OpenRun-Language': 'de-DE',
+      },
+    });
+    expect(synced.status).toBe(200);
+    expect(locale(RUNNER.name)).toBe('de-DE');
+    const account = await shown(await runner.get('/account', GERMAN));
+    expect(account.lang).toBe('en');
+    expect(account.page).toContain('Disconnect');
   });
 });
 
