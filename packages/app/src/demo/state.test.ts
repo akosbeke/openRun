@@ -13,6 +13,7 @@ const SETTINGS = {
   'openrun.language': 'hu',
   'openrun.unit': 'mi',
 };
+type Tab = Awaited<ReturnType<typeof openTab>>;
 const seed = (entries: Record<string, string>) => {
   for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
 };
@@ -102,7 +103,7 @@ describe('startOwnPlan and resetExample', () => {
     seed({ 'openrun.setupDraft': '{}', 'openrun.later': 'x', 'other.app': 'x' });
     const marker = localStorage.getItem(MARKER);
     const restart = vi.fn();
-    expect(await tab.startOwnPlan({ restart })).toBe(true);
+    expect(await tab.startOwnPlan('example', { restart })).toBe(true);
     expect(stored()).toEqual({ ...SETTINGS, [MARKER]: marker, 'other.app': 'x' });
     expect(restart.mock.calls).toEqual([['#/setup/kind']]);
     // Nothing is saved between the delete and the reload
@@ -110,8 +111,9 @@ describe('startOwnPlan and resetExample', () => {
   });
 
   it('starts an own plan without a marker, and no example is made after it', async () => {
-    seed({ ...SETTINGS, 'openrun.plan': 'x' });
-    await (await openTab()).startOwnPlan({ restart: vi.fn() });
+    const tab = await launchDemo(TODAY);
+    localStorage.removeItem(MARKER);
+    await tab.startOwnPlan('example', { restart: vi.fn() });
     const next = await launchDemo(TODAY);
     expect(next.load(TODAY).doc.chain).toBeUndefined();
   });
@@ -122,10 +124,47 @@ describe('startOwnPlan and resetExample', () => {
     tab.hideNote();
     seed({ 'openrun.setupDraft': '{}', 'other.app': 'x' });
     const restart = vi.fn();
-    expect(await tab.resetExample({ restart })).toBe(true);
+    expect(await tab.resetExample('example', { restart })).toBe(true);
     expect(stored()).toEqual({ ...SETTINGS, 'other.app': 'x' });
     expect(restart.mock.calls).toEqual([['#/today']]);
     expect((await launchDemo(TODAY)).isNoteHidden()).toBe(false);
+  });
+
+  describe.each(['startOwnPlan', 'resetExample'] as const)('%s in a tab left open', (action) => {
+    it.each([
+      ['an own plan', (tab: Tab) => tab.change(TODAY, ownPlan(TODAY))],
+      ['a plan that cannot be read', () => seed({ 'openrun.plan': 'nonsense' })],
+    ])('deletes nothing once another tab has stored %s, and shows Today', async (_, store) => {
+      const stale = await launchDemo(TODAY);
+      const other = await openTab();
+      store(other);
+      const before = stored();
+      const restart = vi.fn();
+      expect(await stale[action]('example', { restart })).toBe(true);
+      expect(stored()).toEqual(before);
+      expect(restart.mock.calls).toEqual([['#/today']]);
+      // The tab saves nothing old before the reload
+      expect(stale.writeStorage.setItem('openrun.plan', 'late')).toBe(false);
+    });
+
+    it('clears an example that another tab has changed', async () => {
+      const stale = await launchDemo(TODAY);
+      const other = await openTab();
+      other.change(TODAY, { op: 'setHr', args: { setting: { maxHr: 180 } } });
+      expect(await stale[action]('example', { restart: vi.fn() })).toBe(true);
+      expect(localStorage.getItem('openrun.plan')).toBeNull();
+    });
+  });
+
+  it('resets an own plan only where the own plan was shown', async () => {
+    const tab = await launchDemo(TODAY);
+    tab.change(TODAY, ownPlan(TODAY));
+    const before = stored();
+    await tab.resetExample('noPlan', { restart: vi.fn() });
+    expect(stored()).toEqual(before);
+    const next = await openTab();
+    expect(await next.resetExample('own', { restart: vi.fn() })).toBe(true);
+    expect(localStorage.getItem('openrun.plan')).toBeNull();
   });
 
   it.each(['startOwnPlan', 'resetExample'] as const)(
@@ -135,13 +174,13 @@ describe('startOwnPlan and resetExample', () => {
       const before = stored();
       const restart = vi.fn();
       const hold = tab.holdStorage();
-      expect(await tab[action]({ restart })).toBe(false);
+      expect(await tab[action]('example', { restart })).toBe(false);
       hold.release();
 
       const refused = vi.spyOn(Storage.prototype, 'removeItem').mockImplementationOnce(() => {
         throw new DOMException('denied', 'SecurityError');
       });
-      expect(await tab[action]({ restart })).toBe(false);
+      expect(await tab[action]('example', { restart })).toBe(false);
       refused.mockRestore();
       expect(stored()).toEqual(before);
       expect(restart).not.toHaveBeenCalled();

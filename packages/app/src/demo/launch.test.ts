@@ -308,10 +308,10 @@ describe('an example the visitor changed', () => {
 
   it('stays empty after starting an own plan, and is made again after a reset', async () => {
     const first = await launchDemo(TODAY);
-    await first.startOwnPlan({ restart: vi.fn() });
+    await first.startOwnPlan('example', { restart: vi.fn() });
     const second = await launchDemo(TOMORROW, 'build-2');
     expect(second.load(TOMORROW).doc.chain).toBeUndefined();
-    await second.resetExample({ restart: vi.fn() });
+    await second.resetExample('noPlan', { restart: vi.fn() });
     expectExampleOf(await launchDemo(TOMORROW), TOMORROW);
   });
 });

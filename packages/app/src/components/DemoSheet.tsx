@@ -4,8 +4,8 @@ import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
-// Asks before the demo's data is cleared. onConfirm: false when nothing was deleted; on success the
-// page reloads
+// Asks before the demo's data is cleared. onConfirm: false when that failed; otherwise the page
+// reloads
 export function DemoSheet({
   title,
   body,

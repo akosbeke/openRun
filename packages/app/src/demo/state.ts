@@ -2,13 +2,21 @@ import { isOpenEndedBase } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
 import { contentHash, isRecord } from '@openrun/training';
 import type { ArchivedPlan, TrainingDocument } from '@openrun/training';
+import { localToday } from '../lib/dates';
 import { LANGUAGE_KEY } from '../lib/language';
 import { restartAt } from '../lib/restart';
 import { setupHash } from '../lib/route';
-import { holdStorage, readStorage, storedKeys, writeStorage } from '../lib/storage';
+import {
+  holdStorage,
+  readStorage,
+  readWriteStorage,
+  storedKeys,
+  writeStorage,
+} from '../lib/storage';
 import type { StorageHold } from '../lib/storage';
 import { FORMAT_KEY } from '../lib/storedFormat';
 import { THEME_KEY } from '../lib/theme';
+import { loadTrainingDocument } from '../lib/trainingStore';
 import type { LoadedTraining } from '../lib/trainingStore';
 import { UNIT_KEY } from '../lib/unit';
 import { errorName } from '../lib/wipe/launch';
@@ -138,28 +146,37 @@ export const hideNote = (): boolean =>
 
 type Restart = { readonly restart?: (hash: string) => void };
 
-// After a success the storage stays on hold until the restart. On failure nothing is changed
+const storedView = (): DemoGroupView =>
+  demoGroupView(loadTrainingDocument(readWriteStorage, localToday(new Date())));
+
+// shown: what the runner was asked about. When another tab has stored something else since, nothing
+// is deleted and the restart shows it. After a success the storage stays on hold until the restart.
+// On failure nothing is changed
 async function clearAndRestart(
+  shown: DemoGroupView,
   changes: () => Parameters<StorageHold['commit']>[0],
   hash: string,
   { restart = restartAt }: Restart,
 ): Promise<boolean> {
   let hold: StorageHold | undefined;
+  let isAsked: boolean;
   try {
     hold = holdStorage();
-    await hold.commit(changes());
+    isAsked = storedView() === shown;
+    if (isAsked) await hold.commit(changes());
   } catch (e) {
     console.error(`Could not clear the demo: ${errorName(e)}`);
     hold?.release();
     return false;
   }
-  restart(hash);
+  restart(isAsked ? hash : '#/today');
   return true;
 }
 
-// False when nothing was deleted
-export const startOwnPlan = (options: Restart = {}): Promise<boolean> =>
+// False when it failed
+export const startOwnPlan = (shown: DemoGroupView, options: Restart = {}): Promise<boolean> =>
   clearAndRestart(
+    shown,
     () => ({
       // Without a marker the next launch would make an example
       set: new Map(readMarker() ? [] : [[DEMO_KEY, JSON.stringify(KEEP_ALL)]]),
@@ -169,9 +186,10 @@ export const startOwnPlan = (options: Restart = {}): Promise<boolean> =>
     options,
   );
 
-// False when nothing was deleted
-export const resetExample = (options: Restart = {}): Promise<boolean> =>
+// False when it failed
+export const resetExample = (shown: DemoGroupView, options: Restart = {}): Promise<boolean> =>
   clearAndRestart(
+    shown,
     () => ({ set: new Map(), remove: [...clearedKeys(), DEMO_KEY] }),
     '#/today',
     options,

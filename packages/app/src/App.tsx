@@ -931,7 +931,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             raceResult={recoveryResult}
             note={
               __DEMO__ && demoView(doc) === 'example' ? (
-                <DemoNote onStart={startOwnPlan} />
+                <DemoNote onStart={() => startOwnPlan('example')} />
               ) : undefined
             }
             recheck={

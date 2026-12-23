@@ -12,8 +12,8 @@ export function DemoGroup({
   onReset,
 }: {
   view: DemoGroupView;
-  onStart(): Promise<boolean>;
-  onReset(): Promise<boolean>;
+  onStart(view: DemoGroupView): Promise<boolean>;
+  onReset(view: DemoGroupView): Promise<boolean>;
 }) {
   const { group, note, start, reset } = useText().demo;
   const [asking, setAsking] = useState<'start' | 'reset'>();
@@ -27,9 +27,16 @@ export function DemoGroup({
         )}
         <Row title={reset.action} ownWords onClick={() => setAsking('reset')} />
       </Group>
-      {asking === 'start' && <DemoSheet {...start} onConfirm={onStart} onClose={close} />}
+      {asking === 'start' && (
+        <DemoSheet {...start} onConfirm={() => onStart(view)} onClose={close} />
+      )}
       {asking === 'reset' && (
-        <DemoSheet {...reset} body={reset.body[view]} onConfirm={onReset} onClose={close} />
+        <DemoSheet
+          {...reset}
+          body={reset.body[view]}
+          onConfirm={() => onReset(view)}
+          onClose={close}
+        />
       )}
     </>
   );

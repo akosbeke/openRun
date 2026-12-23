@@ -6,8 +6,8 @@ import { TextContext } from '../lib/text';
 import { DemoGroup } from './DemoGroup';
 
 const show = (view: DemoGroupView) => {
-  const onStart = vi.fn(() => Promise.resolve(true));
-  const onReset = vi.fn(() => Promise.resolve(true));
+  const onStart = vi.fn<(view: DemoGroupView) => Promise<boolean>>(() => Promise.resolve(true));
+  const onReset = vi.fn<(view: DemoGroupView) => Promise<boolean>>(() => Promise.resolve(true));
   render(<DemoGroup view={view} onStart={onStart} onReset={onReset} />);
   return { onStart, onReset };
 };
@@ -55,7 +55,7 @@ it.each([
   expect(onReset).not.toHaveBeenCalled();
   press('Reset the example');
   await act(async () => press('Reset'));
-  expect(onReset).toHaveBeenCalledTimes(1);
+  expect(onReset.mock.calls).toEqual([[view]]);
   expect(onStart).not.toHaveBeenCalled();
 });
 
@@ -63,7 +63,7 @@ it('asks before the own plan is started', async () => {
   const { onStart, onReset } = show('example');
   press('Start with your own plan');
   await act(async () => press('Start my own plan'));
-  expect(onStart).toHaveBeenCalledTimes(1);
+  expect(onStart.mock.calls).toEqual([['example']]);
   expect(onReset).not.toHaveBeenCalled();
 });
 
