@@ -138,6 +138,22 @@ test('a second error keeps the button and its focus', async ({ page }) => {
   await expect(tryAgain(page)).toBeFocused();
 });
 
+test('a size that changes as sizes are reported is no failed start', async ({ page }) => {
+  await openSlowly(page);
+  // As a title does that is fitted again when the window changes before the app is ready
+  const told = await page.evaluate(
+    () =>
+      new Promise<string>((resolve) => {
+        window.addEventListener('error', (e) => resolve(e.message), { once: true });
+        const box = document.body.appendChild(document.createElement('div'));
+        new ResizeObserver(() => (box.style.height = '10px')).observe(box);
+      }),
+  );
+  expect(told).toContain('ResizeObserver loop');
+  await expect(splash(page)).not.toHaveAttribute('data-failed');
+  await expect(message(page)).toBeEmpty();
+});
+
 test('with Reduce Motion a slow start keeps the logo still', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openSlowly(page);
