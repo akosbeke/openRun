@@ -15,6 +15,8 @@ body {
   /* The whole shorthand: on iOS html has the system's text style, which body would inherit */
   font: 400 calc(16 * var(--u)) / normal var(--font-text);
   -webkit-font-smoothing: antialiased;
+  /* A soft hyphen counts only in openRun's own names, below: sentences keep their words whole */
+  hyphens: none;
 }
 
 h1,
@@ -36,9 +38,9 @@ ol {
   hyphenate-limit-chars: 12 4 4;
 }
 
-/* In the narrowest rows a word takes three lines, and what is left after its first break counts as a
-   word of its own */
-@media (width < 340px) {
+/* In the rows of narrow phones shorter words don't fit either, and what is left after a first break
+   counts as a word of its own */
+@media (width < 375px) {
   :is(.plan-day-name, .past-run-name).own-words:not(:lang(en)) {
     hyphenate-limit-chars: 8 4 4;
   }
