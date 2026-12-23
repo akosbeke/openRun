@@ -10,6 +10,7 @@ export { PLAN_TOOLS } from './plantools.js';
 export { READ_TOOLS } from './readtools.js';
 export { CHANGE_TOOLS } from './changetools.js';
 export { COACH_INSTRUCTIONS } from './instructions.js';
+export { sentence } from './text.js';
 export { callTool, listTools } from './tool.js';
 export type { CoachContext, Tool, ToolAnnotations, ToolResult } from './tool.js';
 export {

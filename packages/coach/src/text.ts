@@ -8,6 +8,9 @@ export function runnerText(text: string, max = 100): string {
   return JSON.stringify(flat.length > max ? `${flat.slice(0, max - 1)}…` : flat);
 }
 
+// Ends with one full stop, also after a short date with its own: "Unterwegs: 14.–18. Dez."
+export const sentence = (text: string): string => (text.endsWith('.') ? text : `${text}.`);
+
 export const NO_MAX_HR =
   "No max heart rate in openRun yet: set one in openRun's settings to see zones in bpm.";
 

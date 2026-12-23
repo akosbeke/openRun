@@ -601,6 +601,21 @@ describe('a race name the runner typed', () => {
 });
 
 describe('apply_change', () => {
+  it.each([
+    ['en', 'Going away 14–18 Dec', 'Already applied: Going away 14–18 Dec.'],
+    ['hu', 'Távollét: dec. 14–18.', 'Already applied: Távollét: dec. 14–18.'],
+    ['de', 'Unterwegs: 14.–18. Dez.', 'Already applied: Unterwegs: 14.–18. Dez.'],
+  ] as const)('ends a saved change with one full stop, in %s', (language, label, text) => {
+    const trip = { start: '2026-12-14', end: '2026-12-18' } as const;
+    const note: ChangeNote = { kind: 'goAway', ...trip, running: 'none' };
+    const { ctx } = context(raceData(), language);
+    ctx.alreadyApplied = () => ({ note });
+    expect(call(ctx, 'apply_change', { preview_id: 'saved' })).toEqual({
+      text,
+      data: { label, note },
+    });
+  });
+
   it('names the change in the language of now, and saves the note that was previewed', () => {
     const { ctx, applied } = context(raceData());
     const preview = call(ctx, 'move_session', { sessionId: TEMPO, toDate: '2026-12-11' });
