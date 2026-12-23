@@ -2,7 +2,7 @@
 
 <a href="https://demo.plansays.run"><img src="docs/images/hero.png" alt="Plan Says Run, a running plan that adapts to you: a tempo run on the phone and the coming runs on an Apple Watch" width="100%"></a>
 
-<a href="https://github.com/akosbeke/plan-says-run/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/akosbeke/plan-says-run/ci.yml?branch=main&label=tests&style=flat-square&labelColor=141416&color=EC8350" alt="Tests"></a>
+<a href="https://github.com/akosbeke/plan-says-run/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/akosbeke/plan-says-run/ci.yml?branch=main&label=11%2C500%2B%20tests&style=flat-square&labelColor=141416&color=EC8350" alt="Tests: more than 11,500"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MPL--2.0-EC8350?style=flat-square&labelColor=141416&color=EC8350" alt="Licence: MPL-2.0"></a>
 
 **[Try the demo](https://demo.plansays.run)** · [Run your own server](docs/SELF_HOSTING.md) · [Build the iPhone app](docs/SELF_HOSTING.md#build-the-iphone-app)
