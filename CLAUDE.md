@@ -56,7 +56,9 @@ npm run dev           # web app dev server (Vite)
 npm run typecheck     # tsc --noEmit
 npm run lint          # eslint .
 npm run format:check  # prettier --check .
-npm run build         # build every workspace
+npm run build         # build every workspace (Node 24)
+npm run build:demo -w @openrun/app  # build the public browser demo into packages/app/dist-demo
+npm run e2e:demo -w @openrun/app    # browser tests of the demo only; npm run e2e runs them too
 npm run preview -- <request.json>  # print a plan as a table (add --why for reasons)
 npm run icons -w @openrun/app  # make the logo, app icons, browser icons and launch logo from scripts/makeIcons.ts (Node 24)
 npm run ios:sync      # build the web app and copy it into the iOS project (Node 24)
@@ -75,6 +77,7 @@ Device builds: put your `DEVELOPMENT_TEAM` and a unique `PRODUCT_BUNDLE_IDENTIFI
 ### Constraints (decided, do not revisit without the user)
 
 - **Works everywhere:** the app must work on Android and in any browser, not only on iPhone.
+- **The browser demo keeps up:** a feature that works in a browser also shows in the demo (live from `main` on Cloudflare Pages); extend the example in `packages/app/src/demo` when it needs data. When stored data is read differently, check that an untouched example is still made again on a new day.
 - **openGym is reference only.** `reference/openGym` is AGPL. Read it for ideas and architecture; never copy its code, so openRun stays free to ship on the App Store.
 - **Not a Runna clone.** Take functionality, never Runna's look, copy, names, session names, coach personas or assets. Screenshots in `reference/screenshots` show features, not layouts.
 - **No Strava API.** Its terms ban AI use of the data. Activities come from HealthKit (later intervals.icu or FIT files).
