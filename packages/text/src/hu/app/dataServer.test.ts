@@ -67,7 +67,7 @@ describe('the sync status', () => {
       },
       broken: {
         title: 'Szinkronizálási hiba',
-        sub: 'Hiba történt egy módosítás küldésekor. A módosítás ezen a telefonon marad.',
+        sub: 'Hiba történt a szervereddel való adatcsere közben. A módosításaid ezen a telefonon maradnak.',
       },
       stopped: {
         title: 'Szinkronizálási hiba',

@@ -24,6 +24,7 @@
   "dependencies": {
     "@openrun/coach": "*",
     "@openrun/engine": "*",
+    "@openrun/text": "*",
     "@openrun/training": "*"
   },
   "devDependencies": {

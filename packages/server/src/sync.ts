@@ -282,7 +282,9 @@ function sendReply(req: Request, result: SendResult): Reply {
         req.error = errorName(error);
         return json(422, { status: 'refused', error: { name: error.name } });
       }
-      req.error = `${error.name}: ${describeError(error)}`;
+      // An engine error's message can quote the training; those of the others never do
+      const why = error instanceof EngineError ? describeError(error) : error.message;
+      req.error = `${error.name}: ${why}`;
       const problem = error instanceof EngineError ? { problem: problemOf(error) } : {};
       return json(422, {
         status: 'refused',

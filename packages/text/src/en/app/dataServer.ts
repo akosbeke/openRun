@@ -89,7 +89,7 @@ export function serverText(
       tooLarge: { title: "Can't sync a change", sub: "It's too large for your server." },
       broken: {
         title: "Can't sync",
-        sub: 'Something went wrong sending a change. It stays on this phone.',
+        sub: 'Something went wrong talking to your server. Your changes stay on this phone.',
       },
       stopped: {
         title: "Can't sync",

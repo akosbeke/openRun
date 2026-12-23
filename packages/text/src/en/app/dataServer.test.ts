@@ -62,7 +62,7 @@ describe('the sync status', () => {
     });
     expect(broken).toEqual({
       title: "Can't sync",
-      sub: 'Something went wrong sending a change. It stays on this phone.',
+      sub: 'Something went wrong talking to your server. Your changes stay on this phone.',
     });
     expect(stopped).toEqual({
       title: "Can't sync",

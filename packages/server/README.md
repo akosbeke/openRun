@@ -61,6 +61,14 @@ Changing the password on `/account` keeps every connected device. After changing
 leaked, also disconnect the devices on `/account`. A password reset by the admin disconnects all of
 them.
 
+## Languages
+
+Pages are in English or Hungarian: the browser's language, or the app's when the app opens them to
+connect. An assistant gets sentences, dates and numbers in the language the runner's app last synced
+with, before that in the browser's from their first sign-in. English is used when neither is known.
+The admin pages, first-run setup, the log, tool names and instructions for the assistant are always
+English.
+
 ## Assistants
 
 An AI assistant can connect to the server and read and change a runner's training. The server's

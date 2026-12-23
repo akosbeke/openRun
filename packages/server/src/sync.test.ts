@@ -420,6 +420,7 @@ describe('an operation', () => {
     expect(res.status).toBe(422);
     expect(res.body.error.name).toBe('NoPlanError');
     expect(res.body.error).not.toHaveProperty('problem');
+    expect(server.logs.at(-1)?.error).toBe('NoPlanError: There is no plan to change');
     expect(count(server.db, 'documents')).toBe(0);
   });
 
