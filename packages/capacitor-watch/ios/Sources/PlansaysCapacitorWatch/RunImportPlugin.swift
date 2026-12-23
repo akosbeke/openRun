@@ -662,9 +662,10 @@ public class RunImportPlugin: CAPPlugin, CAPBridgedPlugin {
 
 extension RunImportStore {
     // Not Library/openrun: the web app loads every file in that folder as its own storage.
+    // Named when the app was called openRun; a new name would lose what is stored.
     static let shared = RunImportStore(
         directory: FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("plansays-native", isDirectory: true),
+            .appendingPathComponent("openrun-native", isDirectory: true),
         onRecover: { before in
             NSLog("RunImport: the import state file was unreadable; moved aside and started over")
             let notice = recoveryNotice(

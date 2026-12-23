@@ -76,7 +76,7 @@ final class RunImportStoreTests: XCTestCase {
 
     func testSharedStoreLivesOutsideTheWebStorageFolder() {
         let path = RunImportStore.shared.file.path
-        XCTAssertTrue(path.hasSuffix("/Library/plansays-native/run-import.json"), path)
+        XCTAssertTrue(path.hasSuffix("/Library/openrun-native/run-import.json"), path)
     }
 
     private func writeFile(_ text: String) throws {

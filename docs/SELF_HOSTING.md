@@ -200,7 +200,9 @@ As a second safety net, each runner can export their own training in the app, un
 
 1. Back up, as above.
 2. Note the version you have, in case you need to go back: `git rev-parse HEAD`
-3. Get the new version and start it:
+3. Only if you set the server up while the app was called openRun, stop it under its old name:
+   `docker compose -p openrun down`. Your training is in the `data` folder and stays.
+4. Get the new version and start it:
 
 ```
 git pull
@@ -213,11 +215,9 @@ which one to update, and changes wait on the phone until then.
 
 **To go back,** an older server can't open an upgraded database, so you need the backup as well. Run
 `git checkout <the version you noted>`, then follow [Restore](#restore-a-backup). A newer app may ask for
-a newer server until you update again. To follow new versions again later, run
+a newer server until you update again. To go back to a version from when the app was called openRun, first
+run `docker compose -p plan-says-run down`. To follow new versions again later, run
 `git checkout main`.
-
-If you set the server up while the app was called openRun, stop it once under its old name before the
-update: `docker compose -p openrun down`. Your training is in the `data` folder and stays.
 
 ## Restore a backup
 
