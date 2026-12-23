@@ -5,6 +5,7 @@ import type { ProblemText } from '../../en/problems.js';
 import type { Format } from '../../format.js';
 import { pluralIn } from '../../plural.js';
 import { PHASE_NAMES } from '../names.js';
+import { weeksText } from './fragments.js';
 import { sessionText } from './planSession.js';
 
 // In the chart, for a phase too short for its name
@@ -41,7 +42,6 @@ const PACE_ZONES: Record<keyof PaceZones, string> = {
 };
 
 const plural = pluralIn('de');
-const weeks = (n: number) => plural(n, { one: `${n} Woche`, other: `${n} Wochen` });
 
 // Today, the plan and the pages of its workouts
 export function planText(f: Format, { planName }: Shared, problemText: ProblemText): PlanText {
@@ -90,7 +90,7 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       // The date has its year when that is not today's
       race: (request, date, today, unit) =>
         `${planName(request, unit)}, ${f.date(date, date.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'dayMonthYear')}`,
-      weeks: (request, n, unit) => `${planName(request, unit)}, ${weeks(n)}`,
+      weeks: (request, n, unit) => `${planName(request, unit)}, ${weeksText(n)}`,
       openEnded: (request, unit) => `${planName(request, unit)}, ohne Enddatum`,
     },
     adjust: 'Plan anpassen',
@@ -126,7 +126,7 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       heading: 'Nächster Plan',
       setUp: 'Nächsten Plan einrichten',
       change: 'Ändern',
-      recovery: (n) => `Regeneration, ${weeks(n)}`,
+      recovery: (n) => `Regeneration, ${weeksText(n)}`,
       easyRunning: 'Lockere Läufe, bis du ein Ziel wählst',
       starts: (request, start, unit) =>
         `${planName(request, unit)}, Start am ${f.date(start, 'short')}`,

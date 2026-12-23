@@ -196,8 +196,8 @@
   margin-left: auto;
 }
 
-/* The options go under a title whose words don't fit beside them */
-.row:has(> .segments) {
+/* The options or a button go under a title whose words don't fit beside them */
+.row:has(> :is(.segments, .button)) {
   flex-wrap: wrap;
 }
 
@@ -207,11 +207,6 @@
 
 :root[data-text='large'] .segments button {
   padding: 0 var(--space-1);
-}
-
-/* A button goes under a title whose words don't fit beside it */
-:root:not([data-text='large']) .row:has(> .button) {
-  flex-wrap: wrap;
 }
 
 .row:has(> .button) > .row-text {

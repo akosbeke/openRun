@@ -18,6 +18,7 @@ import { reasonMeasures } from '../reasonMeasures.js';
 import type { Text } from '../text.js';
 import { warningLines, weekNumbers } from '../weekWarnings.js';
 import type { WeekWarning } from '../weekWarnings.js';
+import { weeksText } from './app/fragments.js';
 import {
   activityNounOf,
   inForm,
@@ -177,15 +178,11 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       }
       case 'RUN_WALK_PLAN_SUGGESTED': {
         const { weeksNeeded, weeksAvailable } = reason.params;
-        const needed = plural(weeksNeeded, {
-          one: `${weeksNeeded} Woche`,
-          other: `${weeksNeeded} Wochen`,
-        });
         const left =
           weeksAvailable === 0
             ? 'ist aber keine mehr frei'
             : `ist aber nur Platz für ${weeksAvailable}`;
-        return `Bis du durchgehend laufen kannst, dauert es etwa ${needed}, vor dem Wettkampf ${left}. Mit einem Geh-Lauf-Plan vorab fährst du besser.`;
+        return `Bis du durchgehend laufen kannst, dauert es etwa ${weeksText(weeksNeeded)}, vor dem Wettkampf ${left}. Mit einem Geh-Lauf-Plan vorab fährst du besser.`;
       }
       case 'QUALITY_REDUCED':
       case 'STRENGTH_DOWNGRADED':

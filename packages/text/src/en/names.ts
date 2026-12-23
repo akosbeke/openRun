@@ -11,11 +11,10 @@ import type {
 } from '@openrun/engine';
 import type { Format } from '../format.js';
 import { standardRace, tuneUpDistance } from '../namedDistances.js';
+import type { NamedRace } from '../namedDistances.js';
 import { unbroken } from '../unbroken.js';
 import { DISTANCE_LABELS, DISTANCE_TITLES } from './distances.js';
 import { lowerFirst, runName, runNameInSentence } from './runNames.js';
-
-type NamedRace = { readonly distanceM: number; readonly name?: string };
 
 const RACES: Record<StandardDistance, string> = {
   '5k': '5K race',

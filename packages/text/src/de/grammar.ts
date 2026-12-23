@@ -8,6 +8,7 @@ import type {
 } from '@openrun/engine';
 import type { Format } from '../format.js';
 import { standardRace, tuneUpDistance } from '../namedDistances.js';
+import type { NamedRace } from '../namedDistances.js';
 import { runNameFor, strengthWordFor } from '../wordFor.js';
 
 // The names of sessions and activities inside a sentence, where the article and the adjectives change:
@@ -19,10 +20,10 @@ import { runNameFor, strengthWordFor } from '../wordFor.js';
 // article: sessionNoun puts it in quotes after a noun of ours, "deinen Wettkampf „Rund um Wien“".
 // Weekdays need no table: "am Samstag", "auf Samstag", "seit Samstag".
 
-export type Gender = 'masculine' | 'feminine' | 'neuter' | 'plural';
+type Gender = 'masculine' | 'feminine' | 'neuter' | 'plural';
 export type Case = 'nominative' | 'accusative' | 'dative';
 // a: "ein", which a plural goes without
-export type Determiner = 'the' | 'a' | 'your' | 'none';
+type Determiner = 'the' | 'a' | 'your' | 'none';
 
 export type Noun = {
   readonly gender: Gender;
@@ -196,8 +197,6 @@ export const strengthNounWithIntensity = ({ type, intensity }: StrengthKind): No
   ...strengthNoun(type),
   adjectives: [strengthWordFor(INTENSITIES, intensity, 'intensity')],
 });
-
-type NamedRace = { readonly distanceM: number; readonly name?: string };
 
 const RACE_NOUNS: Record<StandardDistance, string> = {
   '5k': 'Wettkampf über 5 km',

@@ -8,6 +8,7 @@ import type { PluralForms } from '../../plural.js';
 import { DISTANCE_LABELS, DISTANCE_TITLES } from '../distances.js';
 import { distanceNames } from '../names.js';
 import { PICK_MONDAY } from '../problems.js';
+import { daysText } from './fragments.js';
 
 const PLACE_NAMES: Record<Place, string> = {
   today: 'Heute',
@@ -139,10 +140,8 @@ export function sharedText(f: Format): Shared {
       more: 'Mehr Läufe',
       available: 'Mögliche Lauftage',
       longRun: 'Tag des langen Laufs',
-      tooFew: (runs, picked) => {
-        const days = plural(picked, { one: `${picked} Tag`, other: `${picked} Tage` });
-        return `Für ${runs} Läufe brauchst du ${runs} Tage, du hast aber nur ${days} ausgewählt. Nimm einen Tag dazu oder lauf seltener.`;
-      },
+      tooFew: (runs, picked) =>
+        `Für ${runs} Läufe brauchst du ${runs} Tage, du hast aber nur ${daysText(picked)} ausgewählt. Nimm einen Tag dazu oder lauf seltener.`,
     },
 
     goalTimeHint: 'Das willst du am Wettkampftag laufen. Deine Paces ändern sich dadurch nicht.',

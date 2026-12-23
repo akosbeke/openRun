@@ -5,6 +5,7 @@ import type { Format } from '../../format.js';
 import { pluralIn } from '../../plural.js';
 import type { Rich } from '../../rich.js';
 import type { Text } from '../../text.js';
+import { daysText, weeksText } from './fragments.js';
 import { builtFromText } from './setupBuiltFrom.js';
 
 type Choice = { readonly label: string; readonly detail: string };
@@ -189,7 +190,6 @@ const optional = (label: string): Rich<'optional'> => [
 ];
 
 const plural = pluralIn('de');
-const weeks = (n: number) => plural(n, { one: `${n} Woche`, other: `${n} Wochen` });
 
 // The questions a new plan is made from, and its preview
 export function setupText(f: Format, { nearDayTitle }: Shared): Text['setup'] {
@@ -228,7 +228,7 @@ export function setupText(f: Format, { nearDayTitle }: Shared): Text['setup'] {
       lowerCeiling: 'Niedrigere Obergrenze',
       higherCeiling: 'Höhere Obergrenze',
       length: 'Dauer',
-      weeks,
+      weeks: weeksText,
       openEnded: {
         label: 'Ohne Enddatum',
         detail: 'Läuft weiter, bis du einen anderen Plan startest.',
@@ -278,7 +278,7 @@ export function setupText(f: Format, { nearDayTitle }: Shared): Text['setup'] {
     start: {
       date: 'Startdatum',
       choice: START_CHOICES,
-      planLength: weeks,
+      planLength: weeksText,
       noStartFits: [
         'Zu diesem Wettkampf passt kein Startdatum. ',
         { mark: 'link', text: 'Wettkampfdatum ändern' },
@@ -298,10 +298,8 @@ export function setupText(f: Format, { nearDayTitle }: Shared): Text['setup'] {
       fewerSessions: 'Weniger Einheiten',
       moreSessions: 'Mehr Einheiten',
       days: 'Mögliche Krafttage',
-      tooFewDays: (sessions, picked) => {
-        const days = plural(picked, { one: `${picked} Tag`, other: `${picked} Tage` });
-        return `Für ${sessions} Einheiten brauchst du ${sessions} Tage, du hast aber nur ${days} ausgewählt. Nimm einen Tag dazu oder mach seltener Krafttraining.`;
-      },
+      tooFewDays: (sessions, picked) =>
+        `Für ${sessions} Einheiten brauchst du ${sessions} Tage, du hast aber nur ${daysText(picked)} ausgewählt. Nimm einen Tag dazu oder mach seltener Krafttraining.`,
       legDay: 'Wann ist Beintag?',
       legDayOption: LEG_DAYS,
     },
@@ -309,7 +307,7 @@ export function setupText(f: Format, { nearDayTitle }: Shared): Text['setup'] {
     preview: {
       create: 'Plan erstellen',
       dates: f.dateRange,
-      planLength: weeks,
+      planLength: weeksText,
       openEnded: 'ohne Enddatum',
       warnings: 'Hinweise',
       builtFrom: 'Deine Angaben',

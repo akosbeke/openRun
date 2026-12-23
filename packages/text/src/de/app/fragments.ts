@@ -23,6 +23,12 @@ export const SKIP_REASONS_IN_SENTENCE: Record<SkipReason, string> = {
 
 const plural = pluralIn('de');
 
+// In the nominative and the accusative
+export const daysText = (n: number): string => plural(n, { one: `${n} Tag`, other: `${n} Tage` });
+
+export const weeksText = (n: number): string =>
+  plural(n, { one: `${n} Woche`, other: `${n} Wochen` });
+
 // "vor 5 Minuten"
 export function agoText(minutes: number): string {
   const since = ago(minutes);
