@@ -1121,7 +1121,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             serverAddress={server.sync?.connection()?.address}
           />
         )}
-        {route.name === 'plans' && plan && (
+        {!__DEMO__ && route.name === 'plans' && plan && (
           <Picker
             back={
               <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>

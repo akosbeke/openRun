@@ -1,7 +1,10 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
+import { runPanel } from '../e2e/helpers';
 import { headersFile } from '../scripts/demoHosting';
 import { note, openExample, startPlan } from './helpers';
 import { expect, test } from './test';
+
+const dist = new URL('../dist-demo/', import.meta.url);
 
 test('the site sends its policy with every file, and long caching only with the assets', async ({
   page,
@@ -18,8 +21,29 @@ test('the site sends its policy with every file, and long caching only with the 
     expect(headers['cache-control']?.includes('immutable')).toBe(path === script);
   }
   // The host reads them from this file
-  const file = new URL('../dist-demo/_headers', import.meta.url);
-  expect(await readFile(file, 'utf8')).toBe(headersFile());
+  expect(await readFile(new URL('_headers', dist), 'utf8')).toBe(headersFile());
+});
+
+test('the site has neither the developer view nor its example plans', async ({ page }) => {
+  // Its address opens Today, as an unknown one does
+  for (const path of ['/#/unknown', '/#/plans']) {
+    await page.goto('about:blank');
+    await page.goto(path);
+    await expect(runPanel(page)).toBeVisible();
+  }
+
+  const fixture = new URL('../../engine/fixtures/firstMarathonInjury.json', import.meta.url);
+  // Words that only this example plan has
+  const { injuryNotes } = JSON.parse(await readFile(fixture, 'utf8')).runner;
+  expect(injuryNotes).toMatch(/\w/);
+  const assets = new URL('assets/', dist);
+  const scripts = (await readdir(assets)).filter((name) => name.endsWith('.js'));
+  expect(scripts).not.toEqual([]);
+  for (const name of scripts) {
+    const code = await readFile(new URL(name, assets), 'utf8');
+    for (const words of [injuryNotes, 'Developer view'])
+      expect(code.includes(words), `${name} has "${words}"`).toBe(false);
+  }
 });
 
 for (const [colorScheme, background] of [

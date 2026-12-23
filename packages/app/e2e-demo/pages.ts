@@ -166,5 +166,5 @@ export const PAGES = {
     shows: (page, { setup }) => [page.getByRole('heading', { name: setup.step.kind.title })],
     empty: () => [],
   },
-  plans: { exempt: 'The developer view, which the demo does not link to' },
+  plans: { exempt: 'The developer view, which the demo build leaves out' },
 } satisfies Record<Route['name'], DemoPage>;
