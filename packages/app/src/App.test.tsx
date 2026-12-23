@@ -280,7 +280,12 @@ beforeEach(() => {
   runImport.foundActivities.mockResolvedValue({ activities: [] });
   runImport.efforts.mockResolvedValue({ efforts: [] });
 });
-afterEach(() => {
+afterEach(async () => {
+  vi.useRealTimers();
+  // A findBy can end a test before React runs the effects of what it found. They run here, and what
+  // they start ends, while the mocks still answer
+  cleanup();
+  await new Promise((resolve) => setTimeout(resolve));
   native.on = false;
   native.platform = 'ios';
   delete window.openrunSkipWelcome;
@@ -293,7 +298,6 @@ afterEach(() => {
   vi.resetAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 // The words Plan › History shows
