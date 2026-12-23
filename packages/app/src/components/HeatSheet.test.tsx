@@ -94,7 +94,9 @@ describe('HeatSheet', () => {
     const { propose, onClose } = show();
     type('12');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('Enter a temperature from 16 °C to 50 °C.');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Enter a temperature from 16\u00a0°C to 50\u00a0°C.',
+    );
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -103,7 +105,9 @@ describe('HeatSheet', () => {
     show(benchmark, TODAY, renderInMiles);
     type('50');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('Enter a temperature from 60 °F to 122 °F.');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Enter a temperature from 60\u00a0°F to 122\u00a0°F.',
+    );
   });
 
   it('offers no Preview until a whole number is typed', () => {

@@ -67,6 +67,29 @@ test.describe('settings', () => {
     ).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('a chosen language is there at once and after a reload', async ({ page }) => {
+    await createRacePlan(page);
+    await page.goto('/#/settings');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+    await page.getByRole('button', { name: /^Language English/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Magyar' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Beállítások' })).toBeAttached();
+    await page.getByRole('button', { name: 'Kész' }).click();
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expectRowsFit(page);
+    await expectNoSidewaysScroll(page);
+
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'hu');
+    await page.getByRole('button', { name: 'Nyelv Magyar' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^Mint a böngészőben/ })
+      .click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+
   test('heart rate zones opens Zones and returns to Settings', async ({ page }) => {
     await createRacePlan(page);
     await page.goto('/#/settings');

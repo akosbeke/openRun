@@ -1,4 +1,6 @@
+import { unbroken } from '@openrun/text';
 import type { Measure as MeasureParts } from '@openrun/text';
+import { OWN_WORDS } from '../../lib/ownWords';
 import { Measure } from '../Measure';
 
 // A value that starts with a word, such as "about" or "no faster than", has it beside the label
@@ -15,8 +17,10 @@ export const Figures = ({ figures, columns }: { figures: readonly Figure[]; colu
       );
       return (
         <div key={label ?? i} className="figure">
-          <span className="figure-label">
-            {[...(label === undefined ? [] : [label]), ...words(value.slice(0, first))].join(' ')}
+          <span className={`figure-label ${OWN_WORDS}`}>
+            {unbroken(
+              [...(label === undefined ? [] : [label]), ...words(value.slice(0, first))].join(' '),
+            )}
           </span>{' '}
           <span className="figure-value">
             <Measure parts={value.slice(first)} />

@@ -1,13 +1,24 @@
 import { createContext, useContext } from 'react';
 import { textFor } from '@openrun/text';
 import type { Text } from '@openrun/text';
+import type { LanguageChoice } from './language';
 
-// The language of the app's text
-export const LANGUAGE = 'en';
-
-// What the error page falls back to
-export const DEFAULT_TEXT = textFor(LANGUAGE);
-// Set at launch with the region of the device, which the numbers and dates follow
-export const TextContext = createContext<Text>(DEFAULT_TEXT);
+// Set by LanguageProvider, with the region of the device, which the numbers and dates follow
+export const TextContext = createContext<Text>(textFor('en'));
 
 export const useText = (): Text => useContext(TextContext);
+
+export type LanguageSetting = {
+  readonly choice: LanguageChoice;
+  // Returns whether the choice was kept
+  choose(choice: LanguageChoice): boolean;
+};
+
+export const LanguageContext = createContext<LanguageSetting>({
+  choice: 'device',
+  choose() {
+    throw new Error('No LanguageProvider to choose a language in');
+  },
+});
+
+export const useLanguageSetting = (): LanguageSetting => useContext(LanguageContext);

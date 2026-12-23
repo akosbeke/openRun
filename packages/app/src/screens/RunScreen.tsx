@@ -21,6 +21,7 @@ import type {
   SessionLog,
   TrackPoint,
 } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { BackToActivity } from '../components/BackToActivity';
 import { HrChart } from '../components/HrChart';
 import { LinkSheet } from '../components/LinkSheet';
@@ -38,7 +39,7 @@ import { Row } from '../components/ui/Row';
 import { findSession } from '../lib/dates';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { toHash } from '../lib/route';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
@@ -46,7 +47,7 @@ import type { TrackState } from '../lib/useRunTrack';
 
 function Reps({ planned }: { planned: RunPlanned }) {
   const unit = useUnit();
-  const { adjust, format, progress } = useText();
+  const { format, progress } = useText();
   const { reps } = progress.run;
   return (
     <Panel title={reps.heading} label={reps.heading}>
@@ -72,7 +73,7 @@ function Reps({ planned }: { planned: RunPlanned }) {
           {repResults(planned).map((rep, i) => (
             <tr key={i} role="row">
               <th scope="row" role="rowheader">
-                {adjust.log.rep(i + 1)}
+                {reps.name(i + 1)}
               </th>
               <td role="cell">{rep.kph === undefined ? '–' : format.pace(3600 / rep.kph, unit)}</td>
               <td className="table-faint" role="cell">
@@ -175,8 +176,7 @@ function UnlinkRun({
   const [open, setOpen] = useState(false);
   const { progress, shared } = useText();
   const { unlink } = progress.run;
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   const close = () => {
     setOpen(false);
     setError(undefined);
@@ -186,7 +186,7 @@ function UnlinkRun({
       onUnlink();
       close();
     } catch (e) {
-      setError(problemMessage(e));
+      setError(e);
     }
   };
   return (
@@ -208,7 +208,7 @@ function UnlinkRun({
             </>
           }
         >
-          <p className="body">{unlink.body(planned, attached)}</p>
+          <p className="body">{unbroken(unlink.body(planned, attached))}</p>
         </SheetForm>
       )}
     </>
@@ -308,7 +308,7 @@ function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Prom
             </>
           }
         >
-          <p className="body">{words.body(linked)}</p>
+          <p className="body">{unbroken(words.body(linked))}</p>
         </SheetForm>
       )}
     </div>
@@ -353,6 +353,7 @@ export function RunScreen({
       <PageHeader
         back={<BackToActivity date={date} />}
         title={planned ? text.runName(planned.nameId) : text.shared.unplannedRun}
+        ownWords
         sub={`${text.format.date(run.date, 'weekdayShort')} · ${words.location[run.location]}`}
       />
       <Panel>

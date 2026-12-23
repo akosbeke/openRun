@@ -119,6 +119,7 @@ const TODAY: Rows = {
   minutes: [
     [[5], '5_min'],
     [[75], '75_min'],
+    [[12.5], '12.5_min'],
   ],
   speedCeiling: [
     [[370, 'km'], 'up to 9.7_km/h'],
@@ -216,7 +217,7 @@ const TODAY: Rows = {
     [['2026-12-23', '2026-12-29'], '23–29 Dec'],
     [['2026-11-30', '2026-12-06'], '30 Nov–6 Dec'],
     [['2026-12-30', '2027-01-03'], '30 Dec–3 Jan'],
-    [['2026-12-01', '2027-12-03'], '1–3 Dec'],
+    [['2026-12-01', '2027-12-03'], '1 Dec 2026–3 Dec 2027'],
   ],
 };
 
@@ -361,6 +362,7 @@ describe('formats by region', () => {
     expect(f('US').dateRange('2026-12-21', '2026-12-21')).toBe('Dec 21');
     expect(f('US').dateRange('2026-12-21', '2026-12-24')).toBe('Dec 21–24');
     expect(f('US').dateRange('2026-12-30', '2027-01-03')).toBe('Dec 30–Jan 3');
+    expect(f('US').dateRange('2026-12-01', '2027-12-03')).toBe('Dec 1, 2026–Dec 3, 2027');
   });
 
   it('never changes a pace or a time', () => {

@@ -10,7 +10,7 @@ const sheet = (
 describe('RaceResultSheet', () => {
   it('names the race by its distance in km', () => {
     render(sheet);
-    expect(screen.getByRole('button', { name: '10 km' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '10\u00a0km' })).toBeTruthy();
   });
 
   it('names a standard race by name in miles', () => {

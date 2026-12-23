@@ -1,4 +1,4 @@
-import { MILE_M, distanceMetres, isAppleSource } from '@openrun/engine';
+import { isAppleSource } from '@openrun/engine';
 import type {
   ActivityType,
   DistanceUnit,
@@ -6,31 +6,23 @@ import type {
   PhaseName,
   RunSource,
   Session,
+  StandardDistance,
   Step,
 } from '@openrun/engine';
 import type { Format } from '../format.js';
+import { standardRace, tuneUpDistance } from '../namedDistances.js';
+import { unbroken } from '../unbroken.js';
 import { DISTANCE_LABELS, DISTANCE_TITLES } from './distances.js';
 import { lowerFirst, runName, runNameInSentence } from './runNames.js';
 
 type NamedRace = { readonly distanceM: number; readonly name?: string };
 
-const byMetres = (names: readonly (readonly [metres: number, name: string])[]) =>
-  new Map(names.map(([metres, name]) => [Math.round(metres), name]));
-
-const RACES = byMetres([
-  [distanceMetres('5k'), '5K race'],
-  [distanceMetres('10k'), '10K race'],
-  [distanceMetres('half'), DISTANCE_TITLES.half],
-  [distanceMetres('marathon'), DISTANCE_TITLES.marathon],
-]);
-
-const TUNE_UPS = byMetres([
-  [MILE_M, DISTANCE_LABELS.mile],
-  [distanceMetres('5k'), DISTANCE_LABELS['5k']],
-  [distanceMetres('10k'), DISTANCE_LABELS['10k']],
-  [distanceMetres('half'), DISTANCE_LABELS.half],
-  [distanceMetres('marathon'), DISTANCE_LABELS.marathon],
-]);
+const RACES: Record<StandardDistance, string> = {
+  '5k': '5K race',
+  '10k': '10K race',
+  half: DISTANCE_TITLES.half,
+  marathon: DISTANCE_TITLES.marathon,
+};
 
 export const EFFORT_NAMES: Record<Effort, string> = {
   1: 'Recovery',
@@ -111,24 +103,21 @@ export const sourceName = ({ bundleId, app }: RunSource): string =>
 
 export const activityNoun = (type: ActivityType = 'other'): string => ACTIVITY_NOUNS[type];
 
-// A name can hold a measure: "200 m reps", or a race the runner named. Keeps each number on one line
-// with its unit, and sets with their reps
-const unbroken = (name: string): string =>
-  name
-    .replace(/(\d) (?=(?:\/?(?:km|mi)|m|min|s|h|bpm|mph)\b|×)/g, '$1\u00a0')
-    .replace(/× (?=\d)/g, '×\u00a0');
-
 // "15 km race" has its length, "Half marathon" does not
 export const raceNameHasLength = ({ distanceM }: NamedRace): boolean =>
-  !RACES.has(Math.round(distanceM));
+  standardRace(distanceM) === undefined;
 
 // The names that can hold a distance
 export function distanceNames(f: Format) {
-  const raceName = ({ distanceM, name }: NamedRace, unit: DistanceUnit): string =>
-    name ?? RACES.get(Math.round(distanceM)) ?? `${f.distance(distanceM, unit)} race`;
+  const raceName = ({ distanceM, name }: NamedRace, unit: DistanceUnit): string => {
+    const race = standardRace(distanceM);
+    return name ?? (race ? RACES[race] : `${f.distance(distanceM, unit)} race`);
+  };
 
-  const tuneUpName = ({ distanceM, name }: NamedRace, unit: DistanceUnit): string =>
-    name ?? `Tune-up ${TUNE_UPS.get(Math.round(distanceM)) ?? f.distance(distanceM, unit)}`;
+  const tuneUpName = ({ distanceM, name }: NamedRace, unit: DistanceUnit): string => {
+    const race = tuneUpDistance(distanceM);
+    return name ?? `Tune-up ${race ? DISTANCE_LABELS[race] : f.distance(distanceM, unit)}`;
+  };
 
   const sessionName = (s: Session, unit: DistanceUnit): string => {
     switch (s.kind) {

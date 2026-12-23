@@ -139,12 +139,12 @@ describe('ServerGroup, connected', () => {
   it('up to date: the account, when it last synced, and Sync now', () => {
     const { props } = show({ kind: 'upToDate', at: '2026-12-16T11:58:00Z' });
     expect(rowText('run.example.com')).toContain('Signed in as Ana');
-    expect(rowText('Up to date')).toContain('Synced 2 minutes ago');
+    expect(rowText('Up to date')).toContain('Synced 2\u00a0minutes ago');
     fireEvent.click(group().getByRole('button', { name: 'Sync now' }));
     expect(props.sync?.syncNow).toHaveBeenCalledOnce();
     group().getByRole('button', { name: 'Disconnect' });
     group().getByText(
-      'Syncs when openRun opens and after each change. Theme, text size and Watch settings stay on this phone.',
+      'Syncs when openRun opens and after each change. Theme, language, text size and Watch settings stay on this phone.',
     );
   });
 

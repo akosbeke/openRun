@@ -1,5 +1,6 @@
 import SwiftUI
 import Capacitor
+import OpenrunCapacitorWatch
 import WebKit
 import os
 
@@ -28,6 +29,13 @@ final class ThemedBridgeViewController: CAPBridgeViewController {
         guard let webView else { fatalError("Capacitor loaded without a web view") }
         let content = webView.configuration.userContentController
         content.add(SwipeBack(on: webView), contentWorld: .page, name: "swipeBack")
+        do {
+            content.addUserScript(WKUserScript(
+                source: try LanguageStore.shared.pageScript(phone: Locale.preferredLanguages),
+                injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        } catch {
+            fatalError("The languages of the phone are not text: \(error)")
+        }
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "skipWelcome") {
             content.addUserScript(WKUserScript(

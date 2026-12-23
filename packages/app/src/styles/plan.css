@@ -330,6 +330,25 @@ button.chart-week {
   white-space: nowrap;
 }
 
+/* With large text its beats go under it when they don't fit beside it */
+:root[data-text='large'] .plan-hr-zones :is(tbody, tr) {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+:root[data-text='large'] .plan-hr-zones tr {
+  gap: 0 var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+}
+
+:root[data-text='large'] .plan-hr-zones :is(th, td) {
+  height: auto;
+  white-space: nowrap;
+}
+
 /* The pace check */
 
 .pace-status {

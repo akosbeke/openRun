@@ -195,7 +195,7 @@ describe('MoveSheet', () => {
         onClose={vi.fn()}
       />,
     );
-    expect(days().at(-1)?.textContent).toContain('9.3 mi race');
+    expect(days().at(-1)?.textContent).toContain('9.3\u00a0mi race');
     expectNoKm();
   });
 });

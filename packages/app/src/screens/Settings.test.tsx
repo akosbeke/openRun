@@ -27,6 +27,8 @@ const show = (overrides: Partial<Props> = {}) => {
     health: { access: 'notAsked', readBackAsked: true, onAllow: vi.fn() },
     theme: 'system',
     onTheme: vi.fn(),
+    language: 'device',
+    onLanguage: vi.fn(),
     version: '0.1.0',
     server: {
       sync: undefined,
@@ -80,6 +82,28 @@ describe('Settings', () => {
       const group = screen.getByRole('link', { name }).closest('.group');
       expect(group?.querySelector('h2')).toBeNull();
     }
+  });
+
+  it.each([
+    [true, 'device', 'Language English Same as phone'],
+    [false, 'device', 'Language English Same as browser'],
+    [true, 'hu', 'Language Magyar'],
+  ] as const)('shows the language (iPhone: %s, chosen: %s)', (native, language, row) => {
+    show({ native, language });
+    const own = within(screen.getByRole('button', { name: row })).getByText(/English|Magyar/);
+    expect(own.closest('[lang]')?.getAttribute('lang')).toBe(language === 'hu' ? 'hu' : 'en');
+  });
+
+  it('opens the languages, beside the theme', () => {
+    const { onLanguage } = show();
+    const row = screen.getByRole('button', { name: /^Language/ });
+    expect(row.closest('.group')?.querySelector('h2')?.textContent).toBe('Appearance');
+    fireEvent.click(row);
+    const sheet = within(screen.getByRole('dialog', { name: 'Language' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Magyar' }));
+    expect(onLanguage).toHaveBeenCalledExactlyOnceWith('hu');
+    fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('goes back to Today', () => {

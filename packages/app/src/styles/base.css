@@ -27,6 +27,15 @@ ol {
   padding: 0;
 }
 
+/* Names of openRun's own, in narrow rows and titles: a long Hungarian word breaks at a syllable. Not on
+   what the runner typed, nor on sentences */
+.own-words:lang(hu) {
+  hyphens: auto;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+  hyphenate-limit-chars: 12 4 4;
+}
+
 /* In ink, as colour means effort. Away from the control, so it also shows around one filled with ink */
 :focus-visible {
   outline: 2px solid var(--ink);

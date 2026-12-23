@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import type { IsoDate, RaceResult } from '@openrun/engine';
 import type { DraftResult } from '../lib/setup/draft';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ResultFields } from '../screens/setup/steps/FitnessStep';
@@ -21,8 +21,7 @@ export const RaceResultSheet: FC<{
   const unit = useUnit();
   const { adjust, format, shared } = useText();
   const [result, setResult] = useState<DraftResult>();
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
 
   const submit = () => {
     if (result?.date === undefined) throw new Error('Save needs a complete result');
@@ -30,7 +29,7 @@ export const RaceResultSheet: FC<{
       onSave({ distanceM: result.distanceM, timeS: result.timeS, date: result.date });
       onClose();
     } catch (e) {
-      setError(problemMessage(e));
+      setError(e);
     }
   };
 

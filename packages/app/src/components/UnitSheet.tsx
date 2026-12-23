@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import type { DistanceUnit, IsoDate, Plan } from '@openrun/engine';
 import { changeMondays } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
-import { replanMessages, useProblemMessage } from '../lib/problemMessage';
+import { replanMessages, useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import { StartMonday } from './StartMonday';
@@ -22,8 +22,7 @@ export const UnitSheet: FC<{
   const mondays = changeMondays(plan, today, pendingIds);
   const [picked, setPicked] = useState<IsoDate>();
   const text = useText();
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   // A run imported while the sheet is open can take the picked Monday away
   const from = picked !== undefined && mondays.includes(picked) ? picked : mondays[0];
   if (from === undefined) return null;
@@ -33,7 +32,7 @@ export const UnitSheet: FC<{
       propose({ op: 'changeUnit', args: { from, unit } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, replanMessages(text, unit)));
+      setError(e, (words) => replanMessages(words, unit));
     }
   };
 

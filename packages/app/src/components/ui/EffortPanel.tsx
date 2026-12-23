@@ -1,10 +1,13 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Effort } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
+import { OWN_WORDS } from '../../lib/ownWords';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 
-// A title that needs more than two lines at full size gets the smaller one
+// A title that needs more than two lines at full size gets the smaller one, as does a title with a
+// word wider than its line
 function useTitleFit(title: string) {
   const ref = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
@@ -18,7 +21,10 @@ function useTitleFit(title: string) {
       el.classList.remove('hero-title-small');
       // Rounded: descenders make the scroll height a little more than its lines
       const lines = Math.round(el.scrollHeight / lineHeight());
-      el.classList.toggle('hero-title-small', lines > 2);
+      el.classList.add('hero-title-whole-words');
+      const wide = el.scrollWidth > el.clientWidth;
+      el.classList.remove('hero-title-whole-words');
+      el.classList.toggle('hero-title-small', lines > 2 || wide);
       fitted = lineHeight();
     };
     fit();
@@ -50,6 +56,7 @@ export function HeroHead({
   glyph,
   icon,
   title,
+  ownWords = false,
   sub,
   page = false,
 }: {
@@ -57,6 +64,7 @@ export function HeroHead({
   glyph?: ReactNode;
   icon?: IconName | undefined;
   title: string;
+  ownWords?: boolean; // the title is openRun's own, nothing the runner typed
   sub?: string | undefined;
   page?: boolean;
 }) {
@@ -74,10 +82,10 @@ export function HeroHead({
         {icon !== undefined && <Icon name={icon} />}
       </div>
       <div className="hero-text">
-        <Title className="hero-title" ref={titleRef}>
-          {title}
+        <Title className={ownWords ? `hero-title ${OWN_WORDS}` : 'hero-title'} ref={titleRef}>
+          {unbroken(title)}
         </Title>
-        {sub !== undefined && <p className="hero-sub">{sub}</p>}
+        {sub !== undefined && <p className="hero-sub">{unbroken(sub)}</p>}
       </div>
     </>
   );
@@ -91,6 +99,7 @@ export function EffortPanel({
   glyph,
   icon,
   title,
+  ownWords = false,
   sub,
   href,
   session,
@@ -101,6 +110,7 @@ export function EffortPanel({
   glyph?: ReactNode;
   icon: IconName;
   title: string;
+  ownWords?: boolean;
   sub?: string;
   href?: string;
   session?: string;
@@ -109,7 +119,14 @@ export function EffortPanel({
   const fill = fillProps('effort-panel', effort);
   const content = (
     <>
-      <HeroHead kicker={kicker} glyph={glyph} icon={icon} title={title} sub={sub} />
+      <HeroHead
+        kicker={kicker}
+        glyph={glyph}
+        icon={icon}
+        title={title}
+        ownWords={ownWords}
+        sub={sub}
+      />
       {children}
     </>
   );

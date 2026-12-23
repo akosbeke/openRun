@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { unbroken } from '@openrun/text';
 import {
   easeOff,
   removeActivity,
@@ -308,7 +309,7 @@ describe('Workout', () => {
     const race = raceSession(plan);
     if (!race) throw new Error('expected a race');
     const { container } = render(<Workout plan={plan} date={race.date} id={race.id} {...props} />);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Fut</b>\n10 km');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('<b>Fut</b>\n10\u00a0km');
     expect(container.querySelector('b')).toBeNull();
   });
 
@@ -658,9 +659,9 @@ describe('Workout linking a run', () => {
     });
     expect(screen.getByRole('button', { name: 'Log run' })).toBeTruthy();
     expect(rows(openSheet())).toEqual([
-      'Thu 26 Nov 27:30 5.00 km',
-      'Thu 26 Nov 27:30 · Strava 5.10 km',
-      'Tue 24 Nov 40:00 6.20 km',
+      'Thu 26 Nov 27:30 5.00\u00a0km',
+      'Thu 26 Nov 27:30 · Strava 5.10\u00a0km',
+      'Tue 24 Nov 40:00 6.20\u00a0km',
     ]);
   });
 
@@ -703,7 +704,7 @@ describe('Workout linking a run', () => {
   it('offers a run on an open session still ahead, without Log run', () => {
     open({ id: AHEAD, runs: [runOn('w1', '2026-12-11')] });
     expect(screen.queryByRole('button', { name: 'Log run' })).toBeNull();
-    expect(rows(openSheet())).toEqual(['Fri 11 Dec 27:30 5.00 km']);
+    expect(rows(openSheet())).toEqual(['Fri 11 Dec 27:30 5.00\u00a0km']);
   });
 
   it('shows the log of a session still ahead with its run, without Edit', () => {
@@ -762,7 +763,7 @@ describe('Workout for a tune-up', () => {
 
   it('shows its name, distance and predicted time under a Tune-up label', () => {
     showTuneUp(tuned(5000), '2026-12-11');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Parkrun\n5 km');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Parkrun\n5\u00a0km');
     expect(kicker()).toBe('Tune-up');
     expect(screen.getByText('Predicted').parentElement?.textContent).toMatch(
       /^Predicted \d+:\d{2}$/,
@@ -842,9 +843,9 @@ describe('Workout for the goal race', () => {
     const onRaceResult = showRace(race.date);
     fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
     const sheet = screen.getByRole('dialog', { name: 'Your race result' });
-    expect(within(sheet).getByRole('button', { name: '10 km' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    expect(
+      within(sheet).getByRole('button', { name: '10\u00a0km' }).getAttribute('aria-pressed'),
+    ).toBe('true');
     const distances = within(sheet).getByRole('group', { name: 'Result distance' });
     expect(within(distances).getAllByRole('button')).toHaveLength(1);
     fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '49:30' } });
@@ -1225,7 +1226,7 @@ describe('Workout in miles', () => {
     const { rerender } = renderInMiles(
       <WithIndoor plan={benchmark} date="2026-12-01" id={intervals().id} {...props} />,
     );
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/\n\d+(\.\d)? mi$/);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/\n\d+(\.\d)?\smi$/);
     const steps = screen.getByRole('region', { name: 'Steps' });
     expect(within(steps).getAllByText(/\/mi$/).length).toBeGreaterThan(0);
     expectNoKm();
@@ -1244,7 +1245,7 @@ describe('Workout in miles', () => {
     const race = raceSession(plan);
     if (!race) throw new Error('expected a race');
     renderInMiles(<Workout plan={plan} date={race.date} id={race.id} {...props} />);
-    expect(title()).toBe('9.3 mi race');
+    expect(title()).toBe('9.3\u00a0mi race');
     expect(figures().some((f) => f?.startsWith('Distance'))).toBe(false);
     expectNoKm();
   });
@@ -1254,7 +1255,7 @@ describe('Workout hero', () => {
   const CRUISE = '2026-11-26-run-1';
   const cruise = sessions.find((s): s is RunSession => s.id === CRUISE);
   if (!cruise) throw new Error('expected the cruise session');
-  const name = `${text.runName(cruise.nameId)}\n${text.plan.session.size(cruise, 'km')}`;
+  const name = `${text.runName(cruise.nameId)}\n${unbroken(text.plan.session.size(cruise, 'km'))}`;
   const open = (over: Partial<ComponentProps<typeof Workout>> = {}) =>
     render(
       <Workout
@@ -1291,7 +1292,7 @@ describe('Workout hero', () => {
   it('shows what was recorded for a done run, in its colour', () => {
     open({ plan: logged({ where: 'outdoors', runId: 'w1' }), runs: [recorded('w1')] });
     expect(kicker()).toBe('Done');
-    expect(title()).toBe(`${text.runName(cruise.nameId)}\n5.00 km`);
+    expect(title()).toBe(`${text.runName(cruise.nameId)}\n5.00\u00a0km`);
     expect(figures()).toEqual(['Time 27:30', 'Pace 5:30 /km']);
     expect(hero().style.background).toBe('var(--fill-4)');
   });

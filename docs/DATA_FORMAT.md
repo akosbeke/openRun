@@ -42,8 +42,8 @@ The rules for versions:
 - Dates are ISO: `2026-12-15` for a day, `2026-12-15T07:00:00.000Z` for an instant (UTC).
   In a file to restore, an instant may also have an offset, such as `+01:00`, but not leave out the
   zone.
-- A field marked optional is left out when it has no value. It is never `null`, with the two
-  exceptions marked below (`settings.unit` and `training`).
+- A field marked optional is left out when it has no value. It is never `null`, with the three
+  exceptions marked below (`settings.unit`, `settings.language` and `training`).
 - The file is UTF-8 JSON. Each run and each activity is on one line of its own, so a large file can be
   read line by line.
 - What openRun names itself is stored as a code, not as a text: a planned run has a `nameId`, a change a
@@ -77,7 +77,7 @@ The fields come in this order.
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `unit`      | `"km"`, `"mi"`, or `null` when the runner never chose one.                                                                                                                                       |
 | `theme`     | `"system"`, `"light"` or `"dark"`.                                                                                                                                                               |
-| `language`  | Optional. The language the runner chose, as a language tag such as `"hu"`. Reserved: version 5 never writes it, and a restore ignores it.                                                        |
+| `language`  | Optional. The language the runner chose, as a language tag: `"en"` or `"hu"`; `null` when the app follows the device. Left out when it isn't known, as in earlier files. A restore then keeps the setting of the device, also for a tag it doesn't know. |
 | `heartRate` | Optional parts: `birthDate` (date), `maxHr` (bpm), `restHr` (resting bpm, 30-100; 60 is used when it is missing), `limits` (four numbers: the upper bpm of zones 1-4). `{}` when nothing is set. |
 
 ### `training`
@@ -262,6 +262,7 @@ past plan, and none when they concern the current or next plan.
 | `fitness`     |          |         | The fitness history could not be read. `fitness` is empty.                                                                                       |
 | `unit`        |          |         | The unit setting could not be read. `settings.unit` is `null`.                                                                                   |
 | `theme`       |          |         | The theme setting could not be read. `settings.theme` is `"system"`.                                                                             |
+| `language`    |          |         | The language setting could not be read. `settings.language` is left out.                                                                         |
 | `heartRate`   |          |         | The heart-rate settings could not be read. `settings.heartRate` is `{}`.                                                                         |
 | `runs`        |          |         | The list of runs could not be read. `runs` is empty.                                                                                             |
 | `run`         |          | yes     | That many runs could not be read and are left out.                                                                                               |
@@ -321,9 +322,10 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
   unless it is the same plan. `training.next` is built again from the plan before it, with its `log`
   kept. If the file's plan has ended since, openRun moves on to the plan that follows, and the ended
   one goes to past plans.
-- **Settings and fitness history:** replaced by the file's. `unit`, `theme` or `heartRate` stays as it
-  is on the device when the file's value couldn't be read. A fitness history that couldn't be read is
-  built again from the plans.
+- **Settings and fitness history:** replaced by the file's. `unit`, `theme`, `language` or
+  `heartRate` stays as it is on the device when the file's value couldn't be read. So does `language`
+  when the file has none. A fitness history that couldn't be read is built again from the
+  plans.
 - **Runs:** merged by `id`; none that can be read is deleted. For a run in both, the device's copy is
   kept. The file only fills in a missing `effort`, `steps`, `planned`, `ascentM`, `descentM` or track.
 - **Activities:** merged by `id`; none that can be read is deleted. For an activity in both, the

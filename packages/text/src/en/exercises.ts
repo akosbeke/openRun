@@ -1,6 +1,6 @@
 import type { ExerciseId } from '@openrun/engine';
 
-const EXERCISE_NAMES: Record<ExerciseId, string> = {
+export const EXERCISE_NAMES: Record<ExerciseId, string> = {
   'back-squat': 'Back squat',
   'leg-press': 'Leg press',
   'goblet-squat': 'Goblet squat',

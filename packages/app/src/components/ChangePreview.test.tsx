@@ -59,7 +59,9 @@ describe('ChangePreview', () => {
   it('shows the label and the week it changes', () => {
     show(swap());
     expect(screen.getByText('Week 6')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Move 800 m intervals to Saturday' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Move 800\u00a0m intervals to Saturday' }),
+    ).toBeTruthy();
   });
 
   it('lists only changed days, before and after', () => {

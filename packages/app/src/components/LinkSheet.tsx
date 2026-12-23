@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import type { Text } from '@openrun/text';
 import { isAppleSource, logFor, needsSpeeds } from '@openrun/engine';
 import type { DistanceUnit, Plan, RunSession, RunSummary, TreadmillEntry } from '@openrun/engine';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { LogSheet } from './LogSheet';
 import { SheetForm } from './SheetForm';
 import { Row } from './ui/Row';
@@ -49,8 +49,7 @@ export const LinkSheet: FC<{
   onClose: () => void;
 }> = ({ title, plan, rows, onLink, onClose }) => {
   const [asking, setAsking] = useState<LinkRow>();
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
 
   if (asking) {
     const { session, run } = asking;
@@ -77,7 +76,7 @@ export const LinkSheet: FC<{
       onLink({ runId: run.id, sessionId: session.id });
       onClose();
     } catch (e) {
-      setError(problemMessage(e));
+      setError(e);
     }
   };
 

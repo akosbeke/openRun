@@ -1,8 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { unbroken } from '@openrun/text';
 import { addActivity } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import type { ActivityType, IsoDate, Plan } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import { vi } from 'vitest';
 import { raceSession } from '../lib/dates';
+import { TextContext } from '../lib/text';
 import { proposing } from '../test/propose';
 import { fixturePlans, withActivity } from '../test/plans';
 import { ActivitySheet } from './ActivitySheet';
@@ -98,6 +101,24 @@ describe('ActivitySheet', () => {
     expect(select().value).toBe('hike');
   });
 
+  it('sorts by the alphabet of the language of the app', () => {
+    // In Hungarian "cs" is a letter after "c"
+    const names: Partial<Record<ActivityType, string>> = { hike: 'Csapat', walk: 'Cukor' };
+    const sorted = (language: 'en' | 'hu') => {
+      const text = { ...textFor(language), activityName: (t: ActivityType) => names[t] ?? 'Z' };
+      render(
+        <TextContext.Provider value={text}>
+          <ActivitySheet today={TODAY} until={DAY} propose={vi.fn()} onClose={vi.fn()} />
+        </TextContext.Provider>,
+      );
+      const shown = [...(screen.getByRole('combobox') as HTMLSelectElement).options];
+      cleanup();
+      return shown.slice(0, 2).map((o) => o.textContent);
+    };
+    expect(sorted('en')).toEqual(['Csapat', 'Cukor']);
+    expect(sorted('hu')).toEqual(['Cukor', 'Csapat']);
+  });
+
   it('starts on the day it is opened for, or on no day', () => {
     show(benchmark, DAY);
     expect((screen.getByLabelText('Date') as HTMLInputElement).value).toBe(DAY);
@@ -139,7 +160,7 @@ describe('ActivitySheet', () => {
     show();
     fill(date, minutes);
     fireEvent.click(submit());
-    expect(screen.getByRole('alert').textContent).toBe(message);
+    expect(screen.getByRole('alert').textContent).toBe(unbroken(message));
   });
 
   it('leaves a run that is done and waiting for import where it is', () => {

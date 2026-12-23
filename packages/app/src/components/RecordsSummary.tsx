@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
@@ -45,11 +46,11 @@ export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => 
       {pending ? (
         <p className="activity-text">{words.pending}</p>
       ) : (
-        <table className="table">
+        <table className="table records-table">
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
-                <th scope="row">{r.name}</th>
+                <th scope="row">{unbroken(r.name)}</th>
                 <td className={r.run ? undefined : 'table-faint'}>{r.value}</td>
                 <td className="table-faint">{r.run ? words.date(r.run.date, today) : ''}</td>
               </tr>

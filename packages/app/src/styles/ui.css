@@ -161,6 +161,7 @@
 
 .segments {
   display: flex;
+  flex-wrap: wrap;
   background: var(--inset);
   border-radius: 22px;
 }
@@ -188,6 +189,16 @@
 
 .row > .segments {
   flex: none;
+  margin-left: auto;
+}
+
+/* The options go under a title whose words don't fit beside them */
+.row:has(> .segments) {
+  flex-wrap: wrap;
+}
+
+.row:has(> .segments) > .row-text {
+  min-width: min-content;
 }
 
 :root[data-text='large'] .segments button {
@@ -471,6 +482,10 @@ label.row-title {
   width: auto;
 }
 
+:root[data-text='large'] .notice-actions > .button {
+  padding-inline: var(--space-2);
+}
+
 /* Groups: a label, a panel of rows and a note */
 
 .group-label {
@@ -579,6 +594,12 @@ label.row-title {
   overflow-wrap: break-word;
 }
 
+/* Only while the title is measured */
+.hero-title-whole-words {
+  hyphens: none !important;
+  overflow-wrap: normal;
+}
+
 .hero-title-small {
   font-size: calc(38 * var(--u-big));
   line-height: calc(40 * var(--u-big));
@@ -588,6 +609,7 @@ label.row-title {
   font-size: calc(16 * var(--u));
   line-height: calc(22 * var(--u));
   font-weight: 500;
+  overflow-wrap: break-word;
 }
 
 :is(.effort-panel, .effort-hero):not(.on-fill) {
@@ -690,6 +712,10 @@ label.row-title {
 :root[data-text='large'] .figures {
   display: flex;
   flex-direction: column;
+}
+
+:root[data-text='large'] .figure-value {
+  white-space: normal;
 }
 
 /* A table: the cells in ink, the faint ones in ink-2 */

@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@openrun/engine';
 import type { Theme } from '@openrun/capacitor-watch';
+import { LANGUAGE_NAMES } from '@openrun/text';
 import type { WatchRefusal } from '@openrun/text';
 import { BackLink } from '../components/BackLink';
+import { LanguageSheet } from '../components/LanguageSheet';
 import { statusRow } from '../components/ServerGroup';
 import type { ServerSync } from '../components/ServerGroup';
 import { SheetForm } from '../components/SheetForm';
@@ -16,6 +18,7 @@ import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { SwitchRow } from '../components/ui/Switch';
 import type { HistoryAccess } from '../lib/import/useHealthHistory';
+import type { LanguageChoice } from '../lib/language';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { planCanFollow } from '../lib/unit';
@@ -75,6 +78,7 @@ function WatchSetting({
   ) : (
     <Row
       title={words.title}
+      ownWords
       sub={
         <>
           <span className="row-sub-line">{words.refused[row.reason]}</span>{' '}
@@ -142,6 +146,8 @@ export type SettingsProps = {
   };
   theme: Theme;
   onTheme(theme: Theme): void;
+  language: LanguageChoice;
+  onLanguage(language: LanguageChoice): void;
   version: string;
   server: ServerSync;
 };
@@ -163,12 +169,15 @@ export function Settings({
   health,
   theme,
   onTheme,
+  language,
+  onLanguage,
   version,
   server,
 }: SettingsProps) {
-  const { health: healthWords, settings: words, shared } = useText();
+  const { health: healthWords, language: spoken, settings: words, shared } = useText();
   const [healthOpen, setHealthOpen] = useState(false);
   const [unitOpen, setUnitOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
   const canFollow = useMemo(
     () => plan !== undefined && planCanFollow(plan, unit, today, pendingIds),
     [plan, unit, today, pendingIds],
@@ -204,6 +213,7 @@ export function Settings({
         )}
         <Row
           title={words.zonesRow.title}
+          ownWords
           sub={zones && words.zonesRow.from[zones.maxHrFrom]}
           value={zones ? words.zonesRow.max(zones.maxHr) : words.zonesRow.notSet}
           href={toHash({ name: 'zones' }, date)}
@@ -220,6 +230,7 @@ export function Settings({
           {showHealth && (
             <Row
               title={healthWords.title}
+              ownWords
               value={readBackAsked ? healthWords.access.asked : healthWords.access.allow}
               onClick={readBackAsked ? () => setHealthOpen(true) : health.onAllow}
             />
@@ -230,6 +241,7 @@ export function Settings({
         <Group>
           <Row
             title={shared.place.server}
+            ownWords
             value={<ServerValue server={server} />}
             href={toHash({ name: 'settingsServer' }, date)}
           />
@@ -238,6 +250,7 @@ export function Settings({
       <Group label={words.group.appearance}>
         <Row
           title={words.theme.label}
+          ownWords
           end={
             <Segmented
               label={words.theme.label}
@@ -247,12 +260,33 @@ export function Settings({
             />
           }
         />
+        <Row
+          title={words.language.label}
+          ownWords
+          sub={
+            language === 'device' ? <span lang={spoken}>{LANGUAGE_NAMES[spoken]}</span> : undefined
+          }
+          value={
+            language === 'device' ? (
+              words.language.sameAs[native ? 'iPhone' : 'browser']
+            ) : (
+              <span lang={language}>{LANGUAGE_NAMES[language]}</span>
+            )
+          }
+          onClick={() => setLanguageOpen(true)}
+        />
       </Group>
       <Group>
-        <Row title={shared.place.data} href={toHash({ name: 'settingsData' }, date)} />
+        <Row title={shared.place.data} ownWords href={toHash({ name: 'settingsData' }, date)} />
       </Group>
       <Group label={words.group.about}>
-        <Row title={words.source.title} value={words.source.licence} href={SOURCE} external />
+        <Row
+          title={words.source.title}
+          ownWords
+          value={words.source.licence}
+          href={SOURCE}
+          external
+        />
       </Group>
       <p className="settings-footer">{words.footer(version)}</p>
       {unitOpen && canFollow && plan !== undefined && (
@@ -263,6 +297,14 @@ export function Settings({
           pendingIds={pendingIds}
           propose={propose}
           onClose={() => setUnitOpen(false)}
+        />
+      )}
+      {languageOpen && (
+        <LanguageSheet
+          native={native}
+          choice={language}
+          onChange={onLanguage}
+          onClose={() => setLanguageOpen(false)}
         />
       )}
       {healthOpen && access !== undefined && (

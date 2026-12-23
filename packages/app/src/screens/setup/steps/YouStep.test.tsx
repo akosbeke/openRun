@@ -24,7 +24,7 @@ describe('YouStep', () => {
 
   it('needs an ability and an injury answer before Continue', () => {
     const { draft } = renderStep('you', { kind: 'race' });
-    press('Regular You run most weeks and can do 5 km comfortably.');
+    press('Regular You run most weeks and can do 5\u00a0km comfortably.');
     expect(draft().you?.level).toBe(3);
     expect(isDisabled(continueButton())).toBe(true);
     press('No');
@@ -55,10 +55,10 @@ describe('YouStep', () => {
     const style = { volume: 'progressive', difficulty: 'challenging' } as const;
     const you = { level: 3, injuryHistory: false } as const;
     const { draft } = renderStep('you', { kind: 'race', you, style });
-    press('Regular You run most weeks and can do 5 km comfortably.');
+    press('Regular You run most weeks and can do 5\u00a0km comfortably.');
     press('No');
     expect(draft().style).toEqual(style);
-    press('Advanced You regularly run 10 km+ and do some structured sessions.');
+    press('Advanced You regularly run 10\u00a0km+ and do some structured sessions.');
     expect(draft().style).toBeUndefined();
   });
 

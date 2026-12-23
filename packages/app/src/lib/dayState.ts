@@ -88,7 +88,7 @@ export function barHeight(seconds: number, longest: number): number {
 
 export function dayTitle(date: IsoDate, today: IsoDate, text: Text): string {
   const near = nearDay(date, today);
-  return near ? text.shared.nearDayTitle[near] : text.format.date(date, 'dayName');
+  return near ? text.shared.nearDayTitle[near] : text.shared.weekdayTitle(date);
 }
 
 export function dayLabel(

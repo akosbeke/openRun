@@ -3,7 +3,7 @@ import type { ContextType, ReactNode } from 'react';
 import { PLAN_KEY } from '../lib/planStore';
 import { clearDraft } from '../lib/setup/storage';
 import { flushStorage, writeStorage } from '../lib/storage';
-import { DEFAULT_TEXT, TextContext } from '../lib/text';
+import { TextContext } from '../lib/text';
 import { errorName } from '../lib/wipe/launch';
 import { Button } from './ui/Button';
 import { Notice } from './ui/Notice';
@@ -28,7 +28,7 @@ type State = { failed: boolean; notReset: boolean };
 
 export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   static override contextType = TextContext;
-  declare context: ContextType<typeof TextContext> | undefined;
+  declare context: ContextType<typeof TextContext>;
   override state: State = { failed: false, notReset: false };
 
   static getDerivedStateFromError(): Partial<State> {
@@ -41,8 +41,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   override render() {
     if (!this.state.failed) return this.props.children;
-    // Whatever broke, this page has its words
-    const words = (this.context ?? DEFAULT_TEXT).shell.error;
+    const words = this.context.shell.error;
     return (
       <main className="shell">
         <div className="plan">

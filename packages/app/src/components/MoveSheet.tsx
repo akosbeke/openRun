@@ -1,10 +1,9 @@
-import { useState } from 'react';
 import type { FC } from 'react';
 import { logFor } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
 import { addDays, weekEnd } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -53,8 +52,7 @@ export const MoveSheet: FC<{
 }> = ({ plan, session, today, until, propose, onMoved, onClose }) => {
   const unit = useUnit();
   const text = useText();
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   const week = weekOf(plan, session);
   const monday = addDays(weekEnd(week), -6);
   const days = moveDays(plan, session, today, until);
@@ -71,7 +69,7 @@ export const MoveSheet: FC<{
       propose({ op: 'moveSession', args: { sessionId: session.id, toDate } }, { afterApply });
       onClose();
     } catch (e) {
-      setError(problemMessage(e));
+      setError(e);
     }
   };
 

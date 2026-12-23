@@ -92,7 +92,7 @@ describe('Fitness', () => {
     const rows = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual([
       'Update paces from training 1 Dec · Estimated from your level 52:01',
-      'Update race time: 10 km in 52:51 14 Nov · Time trial: 10K in 52:51 52:51',
+      'Update race time: 10\u00a0km in 52:51 14 Nov · Time trial: 10K in 52:51 52:51',
       'Plan started 22 Sep · 10K in 55:00, entered by you 55:00',
     ]);
   });

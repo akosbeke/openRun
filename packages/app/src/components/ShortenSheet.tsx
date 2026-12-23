@@ -2,9 +2,10 @@ import { useId, useState } from 'react';
 import type { FC } from 'react';
 import { metresPer, shortenLimits } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, ShortenTarget } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { parseDecimal } from '../lib/decimalInput';
 import type { Propose } from '../lib/planStore';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -34,8 +35,7 @@ export const ShortenSheet: FC<{
   const [text, setText] = useState(
     metres ? format.distanceNumber(metres.mostM, unit) : String(Math.round(currentS / 60)),
   );
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   const hintId = useId();
 
   const value = parseDecimal(text) ?? NaN;
@@ -49,18 +49,17 @@ export const ShortenSheet: FC<{
       propose({ op: 'shortenSession', args: { sessionId: session.id, target } });
       onClose();
     } catch (e) {
-      const enter = metres && words.enterBetween(metres, unit);
-      const own =
-        enter === undefined
-          ? {}
-          : {
-              'shorten-not-positive': enter,
-              'shorten-no-distance': enter,
-              'shorten-not-shorter': enter,
-              'shorten-min-distance': enter,
-              'shorten-min-run-walk': enter,
-            };
-      setError(problemMessage(e, own));
+      setError(e, ({ adjust }) => {
+        if (metres === undefined) return {};
+        const enter = adjust.shorten.enterBetween(metres, unit);
+        return {
+          'shorten-not-positive': enter,
+          'shorten-no-distance': enter,
+          'shorten-not-shorter': enter,
+          'shorten-min-distance': enter,
+          'shorten-min-run-walk': enter,
+        };
+      });
     }
   };
 
@@ -97,7 +96,7 @@ export const ShortenSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            {words.between(metres ?? { leastS: minS, mostS: currentS }, unit)}
+            {unbroken(words.between(metres ?? { leastS: minS, mostS: currentS }, unit))}
           </span>
         </div>
       </div>

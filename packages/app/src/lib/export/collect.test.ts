@@ -11,6 +11,7 @@ import { FITNESS_KEY, saveFitnessLog } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
 import { PLAN_KEY, newId, saveChain } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
+import { LANGUAGE_KEY } from '../language';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 import { collectExport, hasOtherData } from './collect';
@@ -104,10 +105,11 @@ describe('collectExport', () => {
     saveFitnessLog(storage, fitness);
     storage.data.set(UNIT_KEY, 'mi');
     storage.data.set(THEME_KEY, 'dark');
+    storage.data.set(LANGUAGE_KEY, 'hu');
     storage.data.set(HR_KEY, JSON.stringify({ maxHr: 190 }));
     const snapshot = collectExport(storage, today);
     expect(snapshot).toEqual({
-      settings: { unit: 'mi', theme: 'dark', heartRate: { maxHr: 190 } },
+      settings: { unit: 'mi', theme: 'dark', language: 'hu', heartRate: { maxHr: 190 } },
       training: {
         id: chain.currentId,
         plan,
@@ -121,6 +123,15 @@ describe('collectExport', () => {
       activities: [hike],
       missing: [],
     });
+  });
+
+  it('has the chosen language, null for that of the device, and none that it cannot read', () => {
+    const storage = memoryStorage();
+    expect(collectExport(storage, today).settings.language).toBeNull();
+    storage.data.set(LANGUAGE_KEY, 'hu');
+    expect(collectExport(storage, today).settings.language).toBe('hu');
+    storage.data.set(LANGUAGE_KEY, 'de');
+    expect(collectExport(storage, today).settings).not.toHaveProperty('language');
   });
 
   it('writes nothing while collecting', () => {
@@ -185,7 +196,12 @@ describe('collectExport', () => {
     const snapshot = collectExport(memoryStorage(), today);
     expect(snapshot.training).toBeNull();
     expect(snapshot.missing).toEqual([]);
-    expect(snapshot.settings).toEqual({ unit: null, theme: 'system', heartRate: {} });
+    expect(snapshot.settings).toEqual({
+      unit: null,
+      theme: 'system',
+      language: null,
+      heartRate: {},
+    });
   });
 
   it.each([
@@ -298,6 +314,7 @@ describe('collectExport', () => {
     ],
     [{ kind: 'unit' }, (s: Storage) => s.data.set(UNIT_KEY, 'furlong')],
     [{ kind: 'theme' }, (s: Storage) => s.data.set(THEME_KEY, 'sepia')],
+    [{ kind: 'language' }, (s: Storage) => s.data.set(LANGUAGE_KEY, 'de')],
     [{ kind: 'pastPlans' }, (s: Storage) => s.data.set(ARCHIVE_KEY, '{')],
     [{ kind: 'fitness' }, (s: Storage) => s.data.set(FITNESS_KEY, '{')],
     [{ kind: 'heartRate' }, (s: Storage) => s.data.set(HR_KEY, '{')],

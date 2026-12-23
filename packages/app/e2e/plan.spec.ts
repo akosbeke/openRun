@@ -17,12 +17,12 @@ const fixture = JSON.parse(
 );
 
 // 24 weeks, the longest plan, with the first run of this week done
-function longPlan(unit: DistanceUnit): Plan {
+function longPlan(unit: DistanceUnit, name = LONG_NAME): Plan {
   const plan = generatePlan({
     ...fixture,
     unit,
     startDate: '2026-11-02',
-    race: { ...fixture.race, name: LONG_NAME },
+    race: { ...fixture.race, name },
   });
   const run = plan.weeks[19]?.sessions.find((s) => s.kind === 'run');
   if (!run) throw new Error('Week 20 has no run');
@@ -136,4 +136,38 @@ test.describe('the Plan tab', () => {
     const offset = button.y + button.height / 2 - (lines[0] ?? NaN);
     expect(Math.abs(offset)).toBeLessThanOrEqual(4);
   });
+});
+
+test('in Hungarian only the names of openRun get hyphens', async ({ page }) => {
+  const typed = 'Szigetszentmiklósi Félmaratonfesztivál';
+  await page.clock.setFixedTime(new Date(`${TODAY}T10:00:00`));
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.addInitScript(
+    (stored) => {
+      for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value);
+    },
+    {
+      ...Object.fromEntries(
+        Object.entries(storedPlan(longPlan('km', typed))).map(([k, v]) => [k, JSON.stringify(v)]),
+      ),
+      'openrun.language': 'hu',
+    },
+  );
+  const race = longPlan('km', typed)
+    .weeks.flatMap((w) => w.sessions)
+    .find((s) => s.kind === 'race');
+  if (!race) throw new Error('The plan has no race');
+
+  await page.goto('/#/plan');
+  const names = page.locator('.plan-day-name');
+  await expect(names.filter({ hasText: 'Küszöbtempós ezresek' }).first()).toHaveCSS(
+    'hyphens',
+    'auto',
+  );
+  await expect(names.filter({ hasText: typed })).toHaveCSS('hyphens', 'manual');
+  await expect(page.locator('.screen-header').getByText(typed)).toHaveCSS('hyphens', 'manual');
+
+  await page.goto(`/#/workout/${race.id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(typed);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('hyphens', 'manual');
 });

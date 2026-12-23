@@ -1,11 +1,14 @@
 import { EngineError, InvalidRequestError, PlanInvariantError } from '@openrun/engine';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { vi } from 'vitest';
-import { useProblemMessage } from './problemMessage';
+import { useProblem } from './problemMessage';
 import type { OwnMessages } from './problemMessage';
 
-const say = (e: unknown, own?: OwnMessages) =>
-  renderHook(() => useProblemMessage()).result.current(e, own);
+const say = (e: unknown, own?: OwnMessages) => {
+  const { result } = renderHook(() => useProblem());
+  act(() => result.current[1](e, own && (() => own)));
+  return result.current[0];
+};
 const GENERAL = "This change can't be applied. Your plan is unchanged.";
 
 const tooLong = new InvalidRequestError('trip.end', 'a trip lasts at most 28 days', {
@@ -13,7 +16,7 @@ const tooLong = new InvalidRequestError('trip.end', 'a trip lasts at most 28 day
   params: { days: 28 },
 });
 
-describe('useProblemMessage', () => {
+describe('useProblem', () => {
   it('words the problem and logs nothing', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(say(tooLong)).toBe('A trip can be up to 28 days. For longer, start a new plan.');
@@ -46,6 +49,15 @@ describe('useProblemMessage', () => {
       logged.mockRestore();
     },
   );
+
+  it('has no sentence before a problem or once it is cleared', () => {
+    const { result } = renderHook(() => useProblem());
+    expect(result.current[0]).toBeUndefined();
+    act(() => result.current[1](tooLong));
+    expect(result.current[0]).toBeDefined();
+    act(() => result.current[1](undefined));
+    expect(result.current[0]).toBeUndefined();
+  });
 
   it('rethrows what is not an engine error', () => {
     expect(() => say(new TypeError('boom'))).toThrow(TypeError);

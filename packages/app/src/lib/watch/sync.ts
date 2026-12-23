@@ -6,11 +6,10 @@ import type {
   ScheduledWorkout,
   WatchSchedulerPlugin,
 } from '@openrun/capacitor-watch';
-import type { Text, WatchErrorCode } from '@openrun/text';
+import type { Language, Text, WatchErrorCode } from '@openrun/text';
 import { IMPORT_KEEP_DAYS } from '@openrun/training';
 import type { PlanStorage } from '../planStore';
 import { addDays, findSession } from '../dates';
-import { LANGUAGE } from '../text';
 
 export const SYNC_KEY = 'openrun.watch.sync';
 export const SENT_KEY = 'openrun.watch.sent';
@@ -121,6 +120,7 @@ function recordSent(
   today: IsoDate,
   scheduled: readonly ScheduledWorkout[],
   workouts: readonly WatchWorkout[],
+  language: Language,
 ): void {
   const sent: Sent = Object.fromEntries(
     Object.entries(loadSent(storage)).filter(
@@ -132,7 +132,7 @@ function recordSent(
     if (workout === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
     const session = scheduledSession(plans, sessionId);
     if (session === undefined) throw new Error(`The watch scheduled unknown session ${sessionId}`);
-    sent[planId] = { plannedId: plannedId(session), workout, language: LANGUAGE };
+    sent[planId] = { plannedId: plannedId(session), workout, language };
   }
   storage.setItem(SENT_KEY, JSON.stringify(sent));
 }
@@ -179,12 +179,14 @@ export function createWatchSync({ plugin, storage, now, text }: Deps) {
     const workouts = watchSchedule(plans, today, indoor, unit).filter(
       (w) => !skip.includes(w.sessionId),
     );
+    // The runner can change the language while the workouts are sent
+    const words = text();
     // Only a plugin rejection becomes a stored error; a broken reply still throws
     const result: SyncResult = await plugin
-      .replaceAll({ workouts: workouts.map((w) => nativeWorkout(w, text())) })
+      .replaceAll({ workouts: workouts.map((w) => nativeWorkout(w, words)) })
       .then(
         ({ scheduled }) => {
-          recordSent(storage, plans, today, scheduled, workouts);
+          recordSent(storage, plans, today, scheduled, workouts, words.language);
           return { at: now().toISOString(), sessionIds: scheduled.map((s) => s.sessionId) };
         },
         (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),

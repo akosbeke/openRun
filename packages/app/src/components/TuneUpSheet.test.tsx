@@ -35,15 +35,15 @@ const distances = () =>
 describe('TuneUpSheet', () => {
   it('offers only distances shorter than the main race', () => {
     show(fixturePlans.half205Hilly);
-    expect(distances()).toEqual(['1 mile', '5K', '10K', 'Other']);
+    expect(distances()).toEqual(['1\u00a0mile', '5K', '10K', 'Other']);
   });
 
   it('offers 1 mile, 5K and Other for a 10K race, and 1 mile and Other for a 5K race', () => {
     show();
-    expect(distances()).toEqual(['1 mile', '5K', 'Other']);
+    expect(distances()).toEqual(['1\u00a0mile', '5K', 'Other']);
     cleanup();
     show(fixturePlans.beginner5k);
-    expect(distances()).toEqual(['1 mile', 'Other']);
+    expect(distances()).toEqual(['1\u00a0mile', 'Other']);
   });
 
   it('name prefills from the distance until edited', () => {
@@ -52,7 +52,7 @@ describe('TuneUpSheet', () => {
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('');
     pick('5K');
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tune-up 5K');
-    pick('1 mile');
+    pick('1\u00a0mile');
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Tune-up 1 mile');
     type('Name', 'Parkrun');
     pick('5K');
@@ -248,7 +248,7 @@ describe('TuneUpSheet', () => {
       : base;
     show(plan);
     type('Date', date);
-    pick('1 mile');
+    pick('1\u00a0mile');
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(line);
   });
@@ -309,7 +309,7 @@ describe('TuneUpSheet', () => {
     type('Other distance in miles', '0.3');
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(
-      'Pick a distance of at least 0.7 mi, shorter than your race.',
+      'Pick a distance of at least 0.7\u00a0mi, shorter than your race.',
     );
     pick('5K');
     type('Goal time', '5:00');
@@ -335,7 +335,7 @@ describe('TuneUpSheet', () => {
     type('Other distance in miles', '0.62');
     fireEvent.click(submit());
     expect(screen.getByRole('alert').textContent).toBe(
-      'Pick a distance of at least 0.7 mi, shorter than your race.',
+      'Pick a distance of at least 0.7\u00a0mi, shorter than your race.',
     );
     expect(proposed).not.toHaveBeenCalled();
     type('Other distance in miles', '0.7');

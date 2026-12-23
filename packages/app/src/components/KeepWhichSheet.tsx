@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
+import { unbroken } from '@openrun/text';
 import type { ConnectProblem } from '@openrun/text';
 import { minutesSince } from '../lib/dates';
 import type { ConnectResult } from '../lib/sync/connect';
@@ -81,7 +82,7 @@ export const KeepWhichSheet: FC<{
               title={words.side[side].title}
               sub={
                 <>
-                  <span className="row-sub-line">{has({ phone, server }[side])}</span>
+                  <span className="row-sub-line">{unbroken(has({ phone, server }[side]))}</span>
                   <span className="row-sub-line">{words.side[side].replaces}</span>
                 </>
               }

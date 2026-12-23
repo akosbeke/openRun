@@ -1,9 +1,7 @@
 import {
-  FEET_PER_METRE,
   InvalidRequestError,
   LOADED_WEEKS_BEFORE_CUTBACK,
   REALIGN_MAX_DAYS_OFF,
-  metresPer,
 } from '@openrun/engine';
 import type {
   DistanceUnit,
@@ -19,8 +17,10 @@ import type {
 import type { Format } from '../format.js';
 import type { List } from '../list.js';
 import type { Plural } from '../plural.js';
+import { reasonMeasures } from '../reasonMeasures.js';
 import { warningLines, weekNumbers } from '../weekWarnings.js';
 import type { WeekWarning } from '../weekWarnings.js';
+import { strengthWordFor } from '../wordFor.js';
 import { INTENSITIES_IN_SENTENCE } from './app/fragments.js';
 import { activityNoun } from './names.js';
 import { runName } from './runNames.js';
@@ -35,15 +35,16 @@ const PHASE_TEXT: Record<PhaseName, string> = {
   recovery: 'Recovery weeks let your body absorb the race with short, easy running.',
 };
 
+// After the name of a session, which can be plural
 const PURPOSE_TEXT: Record<Purpose, string> = {
-  vo2max: 'raises your aerobic ceiling (VO2max)',
-  threshold: 'lifts the pace you can hold for a long time (threshold)',
-  speed: 'sharpens speed and running economy',
-  endurance: 'builds endurance',
-  raceSpecific: 'practises the effort of your race',
-  recovery: 'helps you recover while keeping you moving',
-  aerobic: 'builds your aerobic base at an easy effort',
-  test: 'measures your current fitness',
+  vo2max: 'raise your aerobic ceiling (VO2max)',
+  threshold: 'lift the pace you can hold for a long time (threshold)',
+  speed: 'sharpen speed and running economy',
+  endurance: 'build endurance',
+  raceSpecific: 'practise the effort of your race',
+  recovery: 'help you recover while keeping you moving',
+  aerobic: 'build your aerobic base at an easy effort',
+  test: 'measure your current fitness',
 };
 
 const STRENGTH_TEXT: Record<StrengthSession['type'], string> = {
@@ -78,30 +79,16 @@ const STYLE_TEXT: Record<StyleBasis, string> = {
   experienced: 'You have a solid running base, so volume grows steadily with more hard sessions.',
 };
 
-// The words for a code, which in a stored plan may be one this version does not know
-function wordsFor<Code extends string>(
-  words: Record<Code, string>,
-  code: Code,
-  what: string,
-): string {
-  if (!Object.hasOwn(words, code)) {
-    throw new InvalidRequestError('reason.params', `names an unknown strength ${what}`);
-  }
-  return words[code];
-}
-
 const strengthInSentence = (type: StrengthKind['type']): string =>
-  wordsFor(STRENGTH_IN_SENTENCE, type, 'type');
+  strengthWordFor(STRENGTH_IN_SENTENCE, type, 'type');
 
 // { type: 'lower', intensity: 'moderate' } -> "moderate lower-body strength"
 const strengthLabel = ({ type, intensity }: StrengthKind): string =>
-  `${wordsFor(INTENSITIES_IN_SENTENCE, intensity, 'intensity')} ${strengthInSentence(type)}`;
+  `${strengthWordFor(INTENSITIES_IN_SENTENCE, intensity, 'intensity')} ${strengthInSentence(type)}`;
 
 export function reasonTexts(f: Format, plural: Plural, list: List) {
   const dayName = (date: IsoDate) => f.date(date, 'dayName');
-  // 16.1 -> "16.1 km" or "10 mi"
-  const distanceText = (km: number, unit: DistanceUnit): string =>
-    f.measure(f.trimmed(Math.round((km * 10000) / metresPer(unit)) / 10, 1), unit);
+  const measures = reasonMeasures(f);
 
   const hardSessions = (n: number) =>
     plural(n, { one: `${n} hard session`, other: `${n} hard sessions` });
@@ -162,7 +149,7 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
         return PHASE_TEXT[reason.params.phase];
       case 'SESSION_PURPOSE': {
         const { nameId, purpose } = reason.params;
-        return `${runName(nameId)} ${PURPOSE_TEXT[purpose]}.`;
+        return `${runName(nameId)}: the aim is to ${PURPOSE_TEXT[purpose]}.`;
       }
       case 'CUTBACK_WEEK':
         return `A lighter week after ${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks lets your body absorb the training.`;
@@ -254,11 +241,11 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
         return `A planned ${activityNoun(reason.params.type)}. It doesn't count toward your running volume.`;
       case 'START_VOLUME_RAISED': {
         const { fromKm, toKm, stated } = reason.params;
-        const given = distanceText(fromKm, unit);
+        const given = measures.distance(fromKm, unit);
         const from = stated
           ? `the ${given} you gave`
           : `the ${given} a week your level usually starts from`;
-        return `The plan starts at about ${distanceText(toKm, unit)} a week instead of ${from}, the least your weekly runs need at a useful easy length.`;
+        return `The plan starts at about ${measures.distance(toKm, unit)} a week instead of ${from}, the least your weekly runs need at a useful easy length.`;
       }
       case 'RUN_WALK_WEEK':
         return `Run/walk week ${reason.params.row}: the running share grows a little each week.`;
@@ -281,18 +268,14 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
       }
       case 'HOT_DAY': {
         const { celsius, pct, paces } = reason.params;
-        const heat =
-          unit === 'mi'
-            ? f.temperature(Math.round((celsius * 9) / 5 + 32), 'F')
-            : f.temperature(celsius, 'C');
+        const heat = measures.heat(celsius, unit);
         return paces
           ? `Paces eased by ${f.trimmed(pct, 1)}% for ${heat} heat.`
           : `Too hot for pace targets at ${heat}: run by effort and heart rate.`;
       }
       case 'ALTITUDE': {
         const { metres, pct, paces, reps } = reason.params;
-        const height =
-          unit === 'mi' ? f.elevation(metres * FEET_PER_METRE, 'ft') : f.elevation(metres, 'm');
+        const height = measures.altitude(metres, unit);
         return paces
           ? `Paces eased by ${f.trimmed(pct, 1)}% for ${height} altitude.${reps ? ' Short fast reps keep their speed.' : ''}`
           : `At ${height} pace targets stop being useful: run by effort and heart rate.`;

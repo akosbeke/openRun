@@ -210,7 +210,7 @@ describe('Today', () => {
       runs: [other, summarize(record)],
     });
     await act(async () => undefined);
-    expect(dayPanel().textContent).toBe(`${text.runName(cruise.nameId)}\n5.00 km`);
+    expect(dayPanel().textContent).toBe(`${text.runName(cruise.nameId)}\n5.00\u00a0km`);
     expect(screen.getByText('27:30')).toBeTruthy();
   });
 });
@@ -380,7 +380,7 @@ describe('Today rows under the panel', () => {
     const links = screen.getAllByRole('link', { name: /Strength/ });
     expect(links).toHaveLength(1);
     expect(links[0]?.textContent).toContain('Upper body');
-    expect(links[0]?.textContent).toContain(`${strength.minutes} min`);
+    expect(links[0]?.textContent).toContain(`${strength.minutes}\u00a0min`);
   });
 
   it('shows a further run of the day as a row with a link', () => {
@@ -713,7 +713,7 @@ describe('Today with a run of another app', () => {
   it('offers to link a run made on the day of the session', () => {
     const onLink = vi.fn();
     show(RUN_DAY, { counted: [other], onLink });
-    expect(row()?.textContent).toContain('8.20 km · 42:00 · Runner');
+    expect(row()?.textContent).toContain('8.20\u00a0km · 42:00 · Runner');
     fireEvent.click(row() as HTMLElement);
     const sheet = screen.getByRole('dialog', { name: 'Link a run' });
     fireEvent.click(within(within(sheet).getByRole('list')).getByRole('button'));

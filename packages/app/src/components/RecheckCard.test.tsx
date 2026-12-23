@@ -106,7 +106,9 @@ describe('RecheckPreview', () => {
     // On the phone's plan Saturday's easy run would come to Thursday; on the server's it is gone
     expect(proposalOf(phone, heldBody, { today }, []).diff.days[0]?.after).not.toEqual([]);
     expect(rows[0]?.querySelector('.preview-after')?.textContent).toBe('Rest');
-    expect(screen.getByRole('heading', { name: 'Move 800 m intervals to Saturday' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Move 800\u00a0m intervals to Saturday' }),
+    ).toBeTruthy();
     expect(
       screen.getByText(
         'Your plan changed on another device since you made this. This is what it does now.',

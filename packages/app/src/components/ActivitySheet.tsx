@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { ACTIVITY_TYPES } from '@openrun/engine';
+import { ACTIVITY_TYPES, InvalidRequestError } from '@openrun/engine';
 import type { ActivityType, Effort, IsoDate } from '@openrun/engine';
 import type { Propose } from '../lib/planStore';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
@@ -24,16 +24,17 @@ export const ActivitySheet: FC<{
   propose: Propose;
   onClose: () => void;
 }> = ({ today, date: initial = '', until, propose, onClose }) => {
-  const { activityName, adjust, plan, shared } = useText();
+  const { activityName, adjust, language, plan, shared } = useText();
   const words = adjust.activity;
   const { activityEffort, figure } = plan.session;
-  const types = [...ACTIVITY_TYPES].sort((a, b) => activityName(a).localeCompare(activityName(b)));
+  const types = [...ACTIVITY_TYPES].sort((a, b) =>
+    activityName(a).localeCompare(activityName(b), language),
+  );
   const [type, setType] = useState<ActivityType>('hike');
   const [date, setDate] = useState(initial);
   const [minutes, setMinutes] = useState('');
   const [effort, setEffort] = useState<Choice>();
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
 
   const whole = /^\d+$/.test(minutes.trim()) ? Number(minutes.trim()) : 0;
   const valid = date !== '' && whole > 0;
@@ -46,12 +47,13 @@ export const ActivitySheet: FC<{
     };
 
   const submit = () => {
-    // The plan's days after `until` are hidden behind its follower's
-    if (date > until) {
-      setError(adjust.dateProblem['date-outside-plan']);
-      return;
-    }
     try {
+      // The plan's days after `until` are hidden behind its follower's
+      if (date > until)
+        throw new InvalidRequestError('activity.date', 'must fall within the plan', {
+          code: 'date-outside-plan',
+          params: { date: 'date' },
+        });
       const activity = {
         date,
         type,
@@ -61,7 +63,7 @@ export const ActivitySheet: FC<{
       propose({ op: 'addActivity', args: { activity } });
       onClose();
     } catch (e) {
-      setError(problemMessage(e, adjust.dateProblem));
+      setError(e, (words) => words.adjust.dateProblem);
     }
   };
 

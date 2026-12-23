@@ -10,8 +10,8 @@ const { shared } = textFor('en');
 const words = (value: Measure) => value.map((part) => part.text).join(' ');
 
 // Fails the type check when an entry's type is its English words, which no other language could fill.
-// format is left out: it holds the decimal separator, a code
-const inAnyLanguage: AnyLanguage<Omit<Text, 'format'>> = textFor('en');
+// format and language are left out: they hold codes, the decimal separator and the language
+const inAnyLanguage: AnyLanguage<Omit<Text, 'format' | 'language'>> = textFor('en');
 
 describe('text of the app', () => {
   it('has a shape every language can fill', () => {
@@ -78,6 +78,10 @@ describe('race distances', () => {
       marathon: 'Marathon',
     });
   });
+});
+
+it('names a day in a title', () => {
+  expect(shared.weekdayTitle('2026-12-21')).toBe('Monday');
 });
 
 describe('raceCountdown', () => {

@@ -167,6 +167,7 @@ describe('what a plan is built from', () => {
     [0, 'Run/walk, starting before you can run without stopping.'],
     [1, 'Run/walk, you can run 1 min without stopping.'],
     [2, 'Run/walk, you can run 2 min without stopping.'],
+    [12.5, 'Run/walk, you can run 12.5 min without stopping.'],
   ])('running for %s minutes', (minutes, said) => {
     expect(builtFrom.runWalk(minutes)).toBe(said);
   });

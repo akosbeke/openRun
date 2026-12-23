@@ -15,6 +15,7 @@ import { mainSession, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { toHash } from '../lib/route';
+import { typedName } from '../lib/ownWords';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
@@ -62,7 +63,8 @@ function SessionRow({
   return (
     <Row
       icon={session.kind === 'strength' ? 'strength' : 'activity'}
-      title={words.nameAndSize(session, unit, { unbroken: true })}
+      title={words.nameAndSize(session, unit)}
+      ownWords={!typedName(session)}
       {...(sub !== undefined && { sub })}
       href={toHash({ name: 'workout', id: session.id }, date)}
     />
@@ -123,6 +125,7 @@ export function DayRows({
           <Row
             icon="plus"
             title={text.plan.session.linkRun}
+            ownWords
             sub={
               linkable.length > 1
                 ? text.plan.session.runsOnDay(linkable.length)

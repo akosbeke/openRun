@@ -3,7 +3,7 @@
   "version": 5,
   "exportedAt": "2026-12-16T09:30:00.000Z",
   "appVersion": "0.2.0",
-  "settings": { "unit": "mi", "theme": "system", "heartRate": { "maxHr": 190 } },
+  "settings": { "unit": "mi", "theme": "system", "language": null, "heartRate": { "maxHr": 190 } },
   "training": {
     "id": "plan-race-2",
     "plan": {

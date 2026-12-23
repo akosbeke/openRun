@@ -11,6 +11,7 @@ import { dayTitle, mainSession, restLine, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { toHash } from '../lib/route';
 import { dayEffort } from '../lib/session';
+import { nameClass } from '../lib/ownWords';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph, ActivityRow } from './ActivityRow';
@@ -50,7 +51,7 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
     <a {...fillProps('next-run', dayEffort(next, ctx.plan.profile))} href={workoutHref(next, date)}>
       <span className="next-run-text">
         <span className="next-run-day">{dayTitle(next.date, ctx.today, text)}</span>{' '}
-        <span className="next-run-name">
+        <span className={nameClass('next-run-name', next)}>
           {text.plan.session.nameAndSize(next, unit, { unbroken: true })}
         </span>
       </span>
@@ -76,7 +77,9 @@ function PlannedRow({ ctx, session }: { ctx: DayContext; session: ActivitySessio
           <ActivityGlyph type={session.type} />
         </span>
         <span className="past-run-main">
-          <span className="past-run-name">{text.sessionName(session, unit)}</span>{' '}
+          <span className={nameClass('past-run-name', session)}>
+            {text.sessionName(session, unit)}
+          </span>{' '}
           {note !== undefined && <span className="past-run-date">{note}</span>}
         </span>{' '}
         <span className="past-run-stats">
@@ -145,7 +148,12 @@ export function DayPanel({
       {main ? (
         <SessionPanel ctx={ctx} date={date} session={main} run={run} />
       ) : (
-        <EffortPanel icon="rest" title={text.plan.rest.title} sub={restLine(date, ctx, text)} />
+        <EffortPanel
+          icon="rest"
+          title={text.plan.rest.title}
+          ownWords
+          sub={restLine(date, ctx, text)}
+        />
       )}
       {own}
       {add}

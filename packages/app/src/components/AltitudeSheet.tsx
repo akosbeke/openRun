@@ -2,8 +2,9 @@ import { useId, useState } from 'react';
 import type { FC } from 'react';
 import { ALTITUDE_PACE_CUTOFF_M, FEET_PER_METRE, ceilingFt, daysBetween } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import type { Propose } from '../lib/planStore';
-import { startMessage, useProblemMessage } from '../lib/problemMessage';
+import { startMessage, useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -24,8 +25,7 @@ export const AltitudeSheet: FC<{
   const [start, setStart] = useState('');
   const [end, setEnd] = useState('');
   const [text, setText] = useState('');
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   const hintId = useId();
 
   const elevation = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
@@ -41,15 +41,15 @@ export const AltitudeSheet: FC<{
       propose({ op: 'atAltitude', args: { stay } }, { value: elevation });
       onClose();
     } catch (e) {
-      const atStart = startMessage(plan, start, today, words);
-      setError(
-        problemMessage(e, {
+      setError(e, (text) => {
+        const atStart = startMessage(plan, start, today, text);
+        return {
           'bad-date': atStart,
           'date-year': atStart,
           'date-past': atStart,
           'date-outside-plan': atStart,
-        }),
-      );
+        };
+      });
     }
   };
 
@@ -104,7 +104,7 @@ export const AltitudeSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            {adjust.altitude.hint(noPaces, symbol)}
+            {unbroken(adjust.altitude.hint(noPaces, symbol))}
           </span>
         </div>
       </div>

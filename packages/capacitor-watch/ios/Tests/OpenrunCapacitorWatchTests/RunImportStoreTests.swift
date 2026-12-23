@@ -169,10 +169,27 @@ final class RunImportStoreTests: XCTestCase {
 
     func testRecoveryNoticeNamesTheTimeAndDay() {
         // 2026-12-13 13:02 UTC is 14:02 in Berlin.
-        let notice = recoveryNotice(
-            before: Date(timeIntervalSince1970: 1_797_166_920), timeZone: TimeZone(identifier: "Europe/Berlin")!)
-        XCTAssertEqual(notice.title, "Check your run log")
-        XCTAssertEqual(notice.body, "openRun may have missed runs before 14:02 on Sunday 13 December. Check your log.")
+        let before = Date(timeIntervalSince1970: 1_797_166_920)
+        let berlin = TimeZone(identifier: "Europe/Berlin")!
+        let english = recoveryNotice(before: before, timeZone: berlin, words: .english)
+        XCTAssertEqual(english.title, "Check your run log")
+        XCTAssertEqual(
+            english.body, "openRun may have missed runs before 14:02 on Sunday 13 December. Check your log.")
+
+        let hungarian = recoveryNotice(before: before, timeZone: berlin, words: .hungarian)
+        XCTAssertEqual(hungarian.title, "Nézd át a naplódat")
+        XCTAssertEqual(
+            hungarian.body,
+            "Lehet, hogy néhány futásod hiányzik az openRunból. Ellenőrizd a naplódat eddig az időpontig: december 13., vasárnap, 14:02.")
+    }
+
+    func testRecoveryNoticeWritesAMorningHourAsTheWordsSay() {
+        // 2026-12-13 08:05 UTC is 9:05 in Berlin.
+        let before = Date(timeIntervalSince1970: 1_797_149_100)
+        let berlin = TimeZone(identifier: "Europe/Berlin")!
+        let body = { (words: NativeLanguage) in recoveryNotice(before: before, timeZone: berlin, words: words).body }
+        XCTAssertTrue(body(.english).contains("before 09:05 on"), body(.english))
+        XCTAssertTrue(body(.hungarian).contains(", 9:05."), body(.hungarian))
     }
 
     func testAResetForgetsEverythingAndAsksAgain() throws {

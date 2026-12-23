@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
+import { unbroken } from '@openrun/text';
 import { Panel } from './Panel';
 
 export function Group({
@@ -20,7 +21,7 @@ export function Group({
         </h2>
       )}
       <Panel>{children}</Panel>
-      {note !== undefined && <p className="group-note">{note}</p>}
+      {note !== undefined && <p className="group-note">{unbroken(note)}</p>}
     </section>
   );
 }

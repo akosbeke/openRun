@@ -1,0 +1,232 @@
+import { LANGUAGE_NAMES, OFFERED, textFor } from '@openrun/text';
+import type { Language, Text } from '@openrun/text';
+import type { Page } from '@playwright/test';
+import { expectStep } from './helpers';
+import exported from '../src/lib/export/example-export.json' with { type: 'json' };
+import run from '../src/test/fixtures/run.json' with { type: 'json' };
+import { expect, test } from './test';
+import {
+  DATA,
+  DRAFT,
+  RACE,
+  SETUP_STEPS,
+  done,
+  expectFits,
+  expectLabelsFit,
+  hard,
+  open,
+  race,
+  seed,
+  strength,
+  workout,
+} from './textFit';
+
+test.use({ timezoneId: 'Europe/Berlin', reducedMotion: 'reduce' });
+
+type Translated = Exclude<Language, 'en'>;
+const isTranslated = (language: Language): language is Translated => language !== 'en';
+
+// Words that are right in English too, beside single letters
+const SAME: Record<Translated, Record<string, readonly string[]>> = {
+  hu: {
+    units: ['km', 'mi', 'bpm'],
+    names: ['openRun', 'openGym', 'VDOT', 'MPL', 'JSON', 'CSV'],
+    // Runners use the English word
+    'terms of runners': ['taper', 'fartlek'],
+    months: ['jan', 'nov', 'dec', 'december'],
+    activities: ['HIIT', 'Pilates', 'snowboard', 'sport'],
+    'spelled the same': ['app', 'Auto', 'be', 'is', 'max', 'most'],
+  },
+};
+// What the test typed, which stands in its own language
+const TYPED = [RACE, DRAFT.you.injuryNotes];
+
+const wordsOf = (texts: readonly string[]) =>
+  new Set(texts.flatMap((text) => text.match(/\p{L}{2,}/gu) ?? []).map((w) => w.toLowerCase()));
+
+// The words on screen, also those a screen reader says. A language's own name stands in itself
+async function shownWords(page: Page) {
+  const texts = await page.locator('#root').evaluate((root) => {
+    const own = (el: Element) => el.closest('[lang]') !== document.documentElement;
+    const found = [...root.querySelectorAll('[aria-label], [placeholder], [alt]')].flatMap((el) =>
+      ['aria-label', 'placeholder', 'alt'].map((name) => el.getAttribute(name) ?? ''),
+    );
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode())
+      if (node.parentElement && !own(node.parentElement)) found.push(node.textContent ?? '');
+    return found;
+  });
+  const plain = texts.map((text) => text.replaceAll('\u00a0', ' '));
+  return wordsOf(plain.map((text) => TYPED.reduce((t, typed) => t.replaceAll(typed, ' '), text)));
+}
+
+type Screen = {
+  name: string;
+  hash: string;
+  data?: Record<string, unknown>;
+  // Opens the sheet to look at, from the page
+  to?: (page: Page, text: Text) => Promise<void>;
+};
+
+const tap = (page: Page, name: string) =>
+  page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+
+const adjust =
+  (option?: keyof Text['adjust']['option']) =>
+  async (page: Page, { adjust, plan }: Text) => {
+    await tap(page, plan.adjust);
+    if (option !== undefined) await tap(page, adjust.option[option].title);
+  };
+
+const session =
+  (option?: keyof Text['adjust']['sessionOption']) =>
+  async (page: Page, { adjust, plan }: Text) => {
+    await tap(page, plan.session.page.more);
+    if (option !== undefined) await tap(page, adjust.sessionOption[option].title);
+  };
+
+const page = (hash: string): Screen => ({ name: hash, hash });
+const sheet = (name: string, hash: string, to: NonNullable<Screen['to']>): Screen => ({
+  name,
+  hash,
+  to,
+});
+const setup = (step: string, kind: string): Screen => ({
+  name: `setup: ${step}`,
+  hash: `/setup/${step}`,
+  data: { 'openrun.setupDraft': { ...DRAFT, kind } },
+});
+const empty = (hash: string): Screen => ({ name: `no plan: ${hash}`, hash, data: {} });
+
+// An export with more to say: a run and a setting that can't be read, and a gap of its own
+const FILE = JSON.stringify({
+  ...exported,
+  settings: { ...exported.settings, theme: 'sepia' },
+  runs: [...exported.runs, {}],
+  missing: [{ kind: 'track', id: 'run-outdoor' }],
+});
+
+// Left out: /plans, the picker of test plans for developers, which stays English
+const SCREENS: Record<string, readonly Screen[]> = {
+  'setup and an app without a plan': [
+    ...['/today', '/plan', '/activity'].map(empty),
+    ...Object.entries(SETUP_STEPS).flatMap(([kind, steps]) =>
+      steps.map((step) => setup(step, kind)),
+    ),
+  ],
+  pages: [
+    '/today',
+    '/today?date=2026-12-14',
+    '/today?date=2026-12-16',
+    '/today?date=2026-12-18',
+    '/today?date=2027-01-24',
+    '/plan',
+    '/activity',
+    '/activities',
+    `/run/${run.id}`,
+    '/records',
+    '/fitness',
+    '/insights',
+    '/zones',
+    '/settings',
+    // In a browser it shows Settings; SettingsServer.test.tsx has the page itself
+    '/settings/server',
+    '/settings/data',
+    ...[hard, done, strength, race].map(workout),
+  ].map(page),
+  // The server and which training to keep are only on the iPhone: KeepWhichSheet.test.tsx
+  sheets: [
+    sheet('Adjust', '/plan', adjust()),
+    sheet('Race time', '/plan', adjust('raceTime')),
+    sheet('Days', '/plan', adjust('days')),
+    sheet('Style', '/plan', adjust('style')),
+    sheet('Activity', '/plan', adjust('activity')),
+    sheet('Hot day', workout(hard), session('heat')),
+    sheet('Hot day, refused', workout(hard), async (page, text) => {
+      await session('heat')(page, text);
+      await page.getByRole('dialog').getByRole('textbox').fill('70');
+      await tap(page, text.adjust.preview);
+      await expect(page.getByRole('alert')).toBeVisible();
+    }),
+    sheet('Altitude', '/plan', adjust('altitude')),
+    sheet('Session', workout(hard), session()),
+    sheet('Shorten', workout(hard), session('shorten')),
+    sheet('Move', workout(hard), session('move')),
+    sheet('A change', workout(hard), async (page, text) => {
+      await session('move')(page, text);
+      await page
+        .getByRole('dialog')
+        .getByRole('listitem')
+        .locator('button:enabled')
+        .first()
+        .click();
+      await expect(page.getByRole('button', { name: text.adjust.proposal.apply })).toBeVisible();
+    }),
+    sheet('Log', '/today', (page, text) => tap(page, text.plan.session.logRun)),
+    sheet('Delete', '/settings/data', (page, { data }) => tap(page, data.remove.title)),
+    sheet('Restore', '/settings/data', (page) =>
+      page.locator('input[type="file"]').setInputFiles({
+        name: 'openrun.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(FILE),
+      }),
+    ),
+  ],
+};
+
+// The pages with the tab bar
+const TABS = ['/today', '/plan', '/activity'];
+
+// What the phone holds from here on, instead of what it had
+const store = (page: Page, data: Record<string, unknown>) =>
+  page.evaluate(
+    (items) => {
+      localStorage.clear();
+      for (const [key, value] of Object.entries(items))
+        localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    },
+    { 'openrun.unit': 'km', 'openrun.format': '5', ...data },
+  );
+
+async function show(page: Page, { hash, to }: Screen, language: Language, width: number) {
+  await page.setViewportSize({ width, height: 780 });
+  // Kept at the next start, after which the app takes it up
+  await page.evaluate((chosen) => localStorage.setItem('openrun.language', chosen), language);
+  await open(page, hash);
+  await expect(page.locator('html')).toHaveAttribute('lang', language);
+  if (hash.startsWith('/setup/')) await expectStep(page, hash.replace('/setup/', ''));
+  if (!to) return;
+  await to(page, textFor(language));
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+}
+
+for (const language of OFFERED.filter(isTranslated))
+  test.describe(LANGUAGE_NAMES[language], () => {
+    test.use({ locale: language });
+    const known = wordsOf(Object.values(SAME[language]).flat());
+
+    for (const [name, screens] of Object.entries(SCREENS))
+      test(`every text fits and none is English: ${name}`, async ({ page }) => {
+        await seed(page, DATA);
+        await page.goto('/');
+        for (const screen of screens)
+          await test.step(screen.name, async () => {
+            if (screen.data) await store(page, screen.data);
+            await show(page, screen, 'en', 360);
+            const english = await shownWords(page);
+            await show(page, screen, language, 360);
+            const words = await shownWords(page);
+            expect(words.size).toBeGreaterThan(2);
+            expect([...words].filter((word) => english.has(word) && !known.has(word))).toEqual([]);
+            await expectFits(page, [16, 19]);
+            if (screen.hash.startsWith('/setup/')) {
+              await page.setViewportSize({ width: 320, height: 568 });
+              await expectFits(page, [16]);
+              await expectLabelsFit(page, 1);
+            }
+            if (TABS.includes(screen.hash) && !screen.to) await expectLabelsFit(page, TABS.length);
+            await page.setViewportSize({ width: 375, height: 812 });
+            await expectFits(page, [24, 32]);
+          });
+      });
+  });

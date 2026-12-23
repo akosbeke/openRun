@@ -179,7 +179,7 @@ describe('YourPlans past plans', () => {
     const [abandoned, completed] = rows;
     expect(abandoned?.textContent).toMatch(/^Recovery plan .* · Abandoned · /);
     expect(completed?.textContent?.trim()).toBe(
-      `10 km race 23 Nov–24 Jan · Completed · 19 km of ${text.format.distance(plannedM, 'km')} · Race ${text.format.raceTime(2980)}`,
+      `10\u00a0km race 23 Nov–24 Jan · Completed · 19\u00a0km of ${text.format.unbroken.distance(plannedM, 'km')} · Race ${text.format.raceTime(2980)}`,
     );
   });
 
@@ -224,7 +224,7 @@ describe('YourPlans', () => {
   it('shows past plans in miles', () => {
     renderInMiles(yourPlans(benchmark, { archive: archiveOf(archivedPlan('a1', benchmark)) }));
     expect(within(region('Past plans')).getByRole('link').textContent?.trim()).toMatch(
-      /^10K race .* · 0 mi of \d+(\.\d)? mi$/,
+      /^10K race .* · 0\u00a0mi of \d+(\.\d)?\u00a0mi$/,
     );
     expectNoKm();
   });

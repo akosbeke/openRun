@@ -15,9 +15,9 @@ import './styles/activity.css';
 import './styles/motion.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { textFor } from '@openrun/text';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { LanguageProvider } from './components/LanguageProvider';
 import { SplashEnd } from './components/SplashEnd';
 import { clearExports } from './lib/export/saveFile';
 import { readRegion } from './lib/region';
@@ -26,7 +26,6 @@ import { watchStatusBar } from './lib/statusBar';
 import { initStorage, readStorage, readWriteStorage, trackStore } from './lib/storage';
 import { checkStoredFormat, secureStoredFormat } from './lib/storedFormat';
 import type { StoredFormat } from './lib/storedFormat';
-import { LANGUAGE, TextContext } from './lib/text';
 import { watchTextSize } from './lib/textSize';
 import { applyTheme, loadTheme } from './lib/theme';
 import { errorName } from './lib/wipe/launch';
@@ -70,9 +69,9 @@ async function start() {
   watchTextSize();
   createRoot(root).render(
     <StrictMode>
-      <TextContext.Provider value={textFor(LANGUAGE, region())}>
+      <LanguageProvider region={region()}>
         <Root format={format} wiped={wiped} />
-      </TextContext.Provider>
+      </LanguageProvider>
       {/* Outside the boundary, so an error page ends the loading screen too */}
       <SplashEnd />
     </StrictMode>,

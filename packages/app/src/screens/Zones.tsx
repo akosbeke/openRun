@@ -15,7 +15,7 @@ import { BackToActivity } from '../components/BackToActivity';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 
 // The control that caused an error, which stands under it
@@ -37,8 +37,8 @@ export function Zones({
 }) {
   const words = useText().settings.zones;
   const { maxHr, restHr: rest } = words;
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<{ text: string; at: ErrorPlace }>();
+  const [problem, setProblem] = useProblem();
+  const [error, setError] = useState<{ at: ErrorPlace; unsaved: boolean }>();
   const zones = resolveZones(setting, healthBirthDate, today);
   const restHr = setting.restHr ?? DEFAULT_REST_HR;
 
@@ -48,11 +48,12 @@ export function Zones({
     try {
       next = edit();
     } catch (e) {
-      setError({ text: problemMessage(e, { general: words.notSaved }), at });
+      setProblem(e, ({ settings }) => ({ general: settings.zones.notSaved }));
+      setError({ at, unsaved: false });
       return false;
     }
     const saved = onSave(next);
-    setError(saved ? undefined : { text: words.saveFailed, at });
+    setError(saved ? undefined : { at, unsaved: true });
     return saved;
   };
 
@@ -72,7 +73,7 @@ export function Zones({
     error !== undefined &&
     place(error.at) === at && (
       <p role="alert" className="activity-error">
-        {error.text}
+        {error.unsaved ? words.saveFailed : problem}
       </p>
     );
 

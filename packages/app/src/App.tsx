@@ -91,7 +91,7 @@ import { retryStoredFormat } from './lib/storedFormat';
 import { appConnectFlow } from './lib/sync/appSync';
 import type { RefusedChange } from './lib/sync/queue';
 import { useSync } from './lib/sync/useSync';
-import { useText } from './lib/text';
+import { useLanguageSetting, useText } from './lib/text';
 import { createTrainingStore, loadTrainingDocument } from './lib/trainingStore';
 import type { Saved, TrainingStore } from './lib/trainingStore';
 import { UnitContext, deviceUnit } from './lib/unit';
@@ -212,6 +212,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A plan picked from the fixtures, waiting for the runner to agree to abandon the current one
   const [replacing, setReplacing] = useState<Loaded>();
   const [unsaved, setUnsaved] = useState(false);
+  // Its own, as a later save of the training doesn't save the language, nor the other way round
+  const [languageUnsaved, setLanguageUnsaved] = useState(false);
   // The Activity period, kept while the runner opens a run or the records and comes back
   const [progressView, setProgressView] = useState<ProgressView>(() => ({
     period: 'month',
@@ -271,6 +273,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const [regionUnit, setRegionUnit] = useState<DistanceUnit>('km');
   const unit = doc.unit ?? regionUnit;
   const [theme, setTheme] = useState(() => loadTheme(readStorage));
+  const { choice: language, choose: chooseLanguage } = useLanguageSetting();
   const native = Capacitor.isNativePlatform();
   const noPage =
     (loadedPlan === undefined && needsPlan(route)) || (unreadable && route.name === 'setup');
@@ -508,6 +511,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         await flushStorage();
         // Of an earlier try: everything is saved now
         setWriteFailed(false);
+        setLanguageUnsaved(false);
         report(saved);
       } finally {
         setBlocked(undefined);
@@ -849,7 +853,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       ? [notice('noPlan', noPlanNotice)]
       : []),
     // The notices above say that nothing is saved
-    ...(!saves ? [] : unsaved || writeFailed ? [notice('unsaved', words.unsaved)] : []),
+    ...(saves && (unsaved || languageUnsaved || writeFailed)
+      ? [notice('unsaved', words.unsaved)]
+      : []),
     // The plan and archive notices already cover a change whose plan was not saved
     ...(saves && logUnsaved && !(unsaved || writeFailed || archiveFailed)
       ? [notice('logUnsaved', words.logUnsaved)]
@@ -1073,6 +1079,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onTheme={(next) => {
               applyTheme(next);
               setTheme(next);
+            }}
+            language={language}
+            onLanguage={(next) => {
+              setLanguageUnsaved(!chooseLanguage(next));
             }}
             version={__APP_VERSION__}
             server={{ ...server, flow: connectFlow }}

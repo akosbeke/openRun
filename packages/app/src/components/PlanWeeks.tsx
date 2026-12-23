@@ -12,6 +12,7 @@ import type {
   StrengthSession,
   Week,
 } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import type { SessionState, Text } from '@openrun/text';
 import { addDays, weekEnd } from '../lib/dates';
 import { dayLabel, mainSession, sessionSeconds, sessionState } from '../lib/dayState';
@@ -20,6 +21,7 @@ import { activitySize, sized } from '../lib/format';
 import { keepHere, keptHere } from '../lib/navigation';
 import { toHash } from '../lib/route';
 import { changedForActivity, dayEffort, sessionBars } from '../lib/session';
+import { nameClass } from '../lib/ownWords';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph } from './ActivityRow';
@@ -80,7 +82,7 @@ function ActivityLines({ activities }: { activities: readonly ActivityRecord[] }
   const text = useText();
   return activities.map((a) => (
     <span key={a.id} className="plan-day-note">
-      {`${text.activityName(a.type)} · ${activitySize(a, unit, text)}`}
+      {unbroken(`${text.activityName(a.type)} · ${activitySize(a, unit, text)}`)}
     </span>
   ));
 }
@@ -131,11 +133,13 @@ function SessionDay({
         />
       )}
       <span className="plan-day-text">
-        <span className="plan-day-name">{text.sessionName(session, unit)}</span>
-        {said !== undefined && <span className="plan-day-note">{said}</span>}
+        <span className={nameClass('plan-day-name', session)}>
+          {unbroken(text.sessionName(session, unit))}
+        </span>
+        {said !== undefined && <span className="plan-day-note">{unbroken(said)}</span>}
         <ActivityLines activities={activities} />
       </span>
-      <span className="plan-day-size">{text.plan.session.size(session, unit)}</span>
+      <span className="plan-day-size">{unbroken(text.plan.session.size(session, unit))}</span>
       <span className={done ? 'plan-day-mark plan-day-done' : 'plan-day-mark'}>
         <Icon name={done ? 'check' : 'chevron'} size={18} />
       </span>
@@ -219,7 +223,7 @@ function WeekPanel({
         <h2 id={`week-${index}`} className="plan-week-title">
           {words.title(index)}
         </h2>
-        <span className="plan-week-volume">{weekVolume(week, ctx, unit, text)}</span>
+        <span className="plan-week-volume">{unbroken(weekVolume(week, ctx, unit, text))}</span>
       </div>
       <p className="plan-week-sub">{sub.filter(Boolean).join(' · ')}</p>
       <ul className="plan-week-days" aria-label={words.days(index)}>

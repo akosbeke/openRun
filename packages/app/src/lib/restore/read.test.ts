@@ -84,12 +84,25 @@ describe('readRestoreFile', () => {
     expect(read({ ...clone(), version })).toBe('older');
   });
 
-  it('ignores the language in the settings', () => {
+  it('reads the language, which is null for that of the device', () => {
     const file = clone();
+    expect(readFile(file).snapshot.settings.language).toBeNull();
+    expect(readFile(file).unreadable).toEqual([]);
     file.settings.language = 'hu';
     const result = readFile(file);
+    expect(result.snapshot.settings.language).toBe('hu');
     expect(result.unreadable).toEqual([]);
-    expectRestOf(result, []);
+    expectRestOf(result, ['settings']);
+  });
+
+  it('has no language when the file has none, as before there was a choice', () => {
+    const file = clone();
+    delete file.settings.language;
+    const result = readFile(file);
+    expect(result.snapshot.settings).not.toHaveProperty('language');
+    expect(result.lost.size).toBe(0);
+    expect(result.unreadable).toEqual([]);
+    expectRestOf(result, ['settings']);
   });
 
   it('names activities that are missing', () => {
@@ -376,6 +389,7 @@ describe('readRestoreFile', () => {
 
   it.each([
     ['theme', { theme: 'sepia' }],
+    ['language', { language: 'de' }],
     ['heartRate', { heartRate: { maxHr: 9999 } }],
     ['unit', { unit: 'furlong' }],
   ])('loses a setting that fails its check (%s)', (kind, edit) => {
@@ -613,6 +627,7 @@ describe('readRestoreFile', () => {
     ['unit', { toString: 'x' }],
     ['theme', ['dark']],
     ['theme', { toString: 'x' }],
+    ['language', ['hu']],
   ])('loses the %s setting when it is %j and not text', (kind, value) => {
     const file = clone();
     file.settings[kind] = value;

@@ -134,6 +134,7 @@ export type LostData =
   | 'fitness'
   | 'unit'
   | 'theme'
+  | 'language'
   | 'heartRate'
   | 'runs'
   | 'activities'

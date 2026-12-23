@@ -17,9 +17,10 @@ import type {
   SkipReason,
   TreadmillEntry,
 } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import type { Format } from '@openrun/text';
 import type { PendingTreadmill } from '../lib/import/importState';
-import { useProblemMessage } from '../lib/problemMessage';
+import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
@@ -136,8 +137,7 @@ export const LogSheet: FC<
   // In km/h whatever the unit, as a log takes a speed run outdoors only on the km/h grid
   const plannedOutdoors = pacedReps(run, 'km').map((r) => r.plannedKph);
   const [outdoorKph, setOutdoorKph] = useState<readonly number[]>(savedOutdoors ?? plannedOutdoors);
-  const problemMessage = useProblemMessage();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useProblem();
   const outdoors = where === 'outdoors';
   const hasReps = status === 'done' && countsForPaceCheck(run);
   const showReps = hasReps && (!outdoors || withPaces);
@@ -178,7 +178,7 @@ export const LogSheet: FC<
       else onLog(logEntry());
       onClose();
     } catch (e) {
-      setError(problemMessage(e));
+      setError(e);
     }
   };
 
@@ -249,7 +249,9 @@ export const LogSheet: FC<
             return (
               <li key={i}>
                 <div className="log-rep" role="group" aria-label={words.rep(i + 1)}>
-                  <span className="log-rep-goal">{text.format.stepGoal(rep.goal, unit)}</span>
+                  <span className="log-rep-goal">
+                    {unbroken(text.format.stepGoal(rep.goal, unit))}
+                  </span>
                   <div className="stepper">
                     <button
                       type="button"
@@ -259,12 +261,14 @@ export const LogSheet: FC<
                       −
                     </button>
                     <output className="stepper-value log-rep-speed">
-                      {outdoors
-                        ? text.format.paceWithUnit(3600 / kph, unit)
-                        : text.format.measure(
-                            text.format.speedNumber(kph, unit),
-                            text.format.speedUnit(unit),
-                          )}
+                      {unbroken(
+                        outdoors
+                          ? text.format.paceWithUnit(3600 / kph, unit)
+                          : text.format.measure(
+                              text.format.speedNumber(kph, unit),
+                              text.format.speedUnit(unit),
+                            ),
+                      )}
                     </output>
                     <button
                       type="button"

@@ -1,10 +1,14 @@
 import type { ReactNode, Ref } from 'react';
+import { unbroken } from '@openrun/text';
+import { OWN_WORDS } from '../../lib/ownWords';
+import { unbrokenNode } from '../../lib/unbroken';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 
 type RowContent = {
   icon?: IconName;
   title: string;
+  ownWords?: boolean; // the title is openRun's own, nothing the runner typed
   sub?: ReactNode;
   value?: ReactNode;
   end?: ReactNode;
@@ -33,6 +37,7 @@ type RowAction =
 export function Row({
   icon,
   title,
+  ownWords = false,
   sub,
   value,
   end,
@@ -53,10 +58,10 @@ export function Row({
         </span>
       )}
       <span className="row-text">
-        <span className="row-title">{title}</span>{' '}
-        {sub !== undefined && <span className="row-sub">{sub}</span>}
+        <span className={ownWords ? `row-title ${OWN_WORDS}` : 'row-title'}>{unbroken(title)}</span>{' '}
+        {sub !== undefined && <span className="row-sub">{unbrokenNode(sub)}</span>}
       </span>{' '}
-      {value !== undefined && <span className="row-value">{value}</span>}
+      {value !== undefined && <span className="row-value">{unbrokenNode(value)}</span>}
       {end ??
         (opens && (
           <span className="row-chevron">

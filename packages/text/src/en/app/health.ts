@@ -21,6 +21,9 @@ const FILLS_IN = "Runs fill in as they're read; you can keep using openRun.";
 export function healthText(f: Format, { session }: PlanText) {
   return {
     title: 'Apple Health',
+    // Shown by iOS when it asks for the access. The InfoPlist.strings of the iOS app have a copy
+    purpose:
+      'openRun reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.',
     // The row in Settings and its sheet
     access: {
       asked: 'Asked',
@@ -72,6 +75,12 @@ export function healthText(f: Format, { session }: PlanText) {
         body: "openRun couldn't fit it into your plan. Log it by hand.",
       },
       paces: PACE_NOTIFICATIONS,
+      // The iOS app lost its record of the runs it has read
+      missedRuns: {
+        title: 'Check your run log',
+        body: (time: string, day: string): string =>
+          `openRun may have missed runs before ${time} on ${day}. Check your log.`,
+      },
     },
   };
 }

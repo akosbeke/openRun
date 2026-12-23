@@ -17,6 +17,7 @@ import { sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { dayEffort, mainPaceParts, otherReasons, purposeOf } from '../lib/session';
 import type { Mode } from '../lib/session';
+import { typedName } from '../lib/ownWords';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { useRunTrack } from '../lib/useRunTrack';
@@ -34,6 +35,7 @@ export interface SessionHero {
   glyph?: ReactNode;
   mark?: 'check' | 'flag';
   title: string;
+  ownWords: boolean; // the title is openRun's own, nothing the runner typed
   sub?: string;
   // The reason that sub gives, when it gives one
   reason?: Reason;
@@ -118,6 +120,7 @@ export function useSessionHero(
   const recorded = session.kind === 'run' && state === 'done' ? run : undefined;
   const track = useRunTrack(recorded);
   const { profile } = ctx.plan;
+  const ownWords = !typedName(session);
   switch (session.kind) {
     case 'run': {
       if (state === 'skipped') {
@@ -125,6 +128,7 @@ export function useSessionHero(
         return {
           kicker: words.state.skipped,
           title: words.title(session, unit),
+          ownWords,
           ...(reason !== undefined && { sub: text.shared.skipReasonTitle[reason] }),
           figures: [],
         };
@@ -137,6 +141,7 @@ export function useSessionHero(
           state === 'done' || state === 'waiting' ? words.state[state] : text.effortName[effort],
         ...(state === 'done' && { mark: 'check' }),
         title: words.title(session, unit, recorded?.distanceM),
+        ownWords,
         ...(purpose && { sub: text.reason(purpose, unit), reason: purpose }),
         bars: shapeBars(session, profile),
         figures: [
@@ -152,6 +157,7 @@ export function useSessionHero(
         kicker: session.date === ctx.today ? words.kicker.raceDay : words.kicker.race,
         mark: 'flag',
         title: words.title(session, unit),
+        ownWords,
         figures: raceFigures(session, text),
       };
     case 'tuneUp':
@@ -160,12 +166,14 @@ export function useSessionHero(
         kicker: words.kicker.tuneUp,
         mark: 'flag',
         title: words.title(session, unit),
+        ownWords,
         figures: [[{ value: words.tuneUpTarget(session) }]],
       };
     case 'strength':
       return {
         kicker: words.kicker.strength,
         title: words.strengthTitle[session.type],
+        ownWords,
         sub: words.strengthLength(session),
         figures: [],
       };
@@ -177,6 +185,7 @@ export function useSessionHero(
         glyph: <ActivityGlyph type={session.type} size={18} />,
         ...(done && { mark: 'check' }),
         title: text.activityName(session.type),
+        ownWords,
         ...(why && { sub: text.reason(why, unit), reason: why }),
         figures: [
           [

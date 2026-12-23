@@ -85,7 +85,9 @@ describe('AltitudeSheet', () => {
     show();
     stay('2026-12-14', '2026-12-20', '900');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('Enter an elevation from 1,001 to 5,000 m.');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Enter an elevation from 1,001 to 5,000\u00a0m.',
+    );
   });
 
   it('gives the range in whole feet that map inside it for a miles runner', () => {
@@ -94,7 +96,7 @@ describe('AltitudeSheet', () => {
     fireEvent.click(preview());
     // m = round(ft / 3.28084): 3,283 ft rounds to 1,001 m and 16,405 ft to 5,000 m
     expect(screen.getByRole('alert').textContent).toBe(
-      'Enter an elevation from 3,283 to 16,405 ft.',
+      'Enter an elevation from 3,283 to 16,405\u00a0ft.',
     );
   });
 

@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { textFor } from '@openrun/text';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectResult } from '../lib/sync/connect';
+import { TextContext } from '../lib/text';
 import { KeepWhichSheet } from './KeepWhichSheet';
 import { planNamed } from '../test/plans';
 
@@ -60,11 +62,36 @@ describe('KeepWhichSheet', () => {
       "This phone's 10K plan, Sun 11 Apr 2027 · 12 runsReplaces what's on the server.",
     );
     expect(choice(/The server's/).textContent?.trim()).toBe(
-      "The server's Half marathon, Sun 2 May 2027 · 1 run · changed 3 hours agoReplaces what's on this phone.",
+      "The server's Half marathon, Sun 2 May 2027 · 1 run · changed 3\u00a0hours agoReplaces what's on this phone.",
     );
     screen.getByText(
       "The one you don't keep is saved as an export file first, through the share sheet.",
     );
+  });
+
+  it('says it all in Hungarian', () => {
+    render(
+      <TextContext.Provider value={textFor('hu')}>
+        <KeepWhichSheet
+          phone={{ ...phone, plan: planNamed('Balaton') }}
+          server={{ ...server, plan: planNamed('Velence') }}
+          choose={vi.fn()}
+          onConnected={vi.fn()}
+          onCancel={vi.fn()}
+          cancelFailed=""
+        />
+      </TextContext.Provider>,
+    );
+    screen.getByRole('dialog', { name: 'Melyik edzésadatokat tartod meg?' });
+    screen.getByText(/^Ezen a telefonon és a szervereden is vannak edzésadatok\./);
+    expect(choice(/^A telefonon lévőket/).textContent?.trim()).toBe(
+      'A telefonon lévőket Balaton, 2027. ápr.\u00a011., vasárnap · 12 futásEzek felülírják a szerveren lévőket.',
+    );
+    expect(choice(/^A szerveren lévőket/).textContent?.trim()).toBe(
+      'A szerveren lévőket Velence, 2027. máj.\u00a02., vasárnap · 1 futás · módosítva: 3\u00a0órájaEzek felülírják a telefonon lévőket.',
+    );
+    screen.getByText(/^Amelyiket nem tartod meg, azt előbb exportfájlba mentjük/);
+    screen.getByRole('button', { name: 'Mégse' });
   });
 
   it('which-to-keep calls finishChoice with the picked side', async () => {

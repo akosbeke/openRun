@@ -1,7 +1,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { textFor } from '@openrun/text';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ServerSync } from '../components/ServerGroup';
 import type { SyncStatus } from '../lib/sync/controller';
+import { TextContext } from '../lib/text';
 import { SettingsServer } from './SettingsServer';
 
 const connection = { address: 'https://run.example.com', account: 'Ana', generation: 'gen-1' };
@@ -52,6 +54,29 @@ describe('SettingsServer', () => {
     screen.getByText('Up to date');
     screen.getByRole('button', { name: 'Sync now' });
     screen.getByText('Disconnect');
+  });
+
+  it('speaks Hungarian, with and without a server', () => {
+    const show = (status: SyncStatus | undefined) =>
+      render(
+        <TextContext.Provider value={textFor('hu')}>
+          <SettingsServer date="2026-12-15" server={serverSync(status)} />
+        </TextContext.Provider>,
+      );
+    show(undefined);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Saját szerver');
+    screen.getByRole('link', { name: 'Vissza a beállításokhoz' });
+    screen.getByText('Csatlakozás szerverhez');
+    screen.getByText('Nem kötelező. Szerver nélkül minden ezen a telefonon marad.');
+    screen.getByText(/^Ha saját szervert üzemeltetsz/);
+    cleanup();
+
+    show({ kind: 'upToDate' });
+    screen.getByText('Bejelentkezve: Ana');
+    screen.getByText('Naprakész');
+    screen.getByRole('button', { name: 'Szinkronizálás' });
+    screen.getByText('Leválasztás');
+    screen.getByText(/^Az openRun megnyitásakor és minden módosítás után szinkronizál\./);
   });
 
   it('opens a sheet from the page', () => {

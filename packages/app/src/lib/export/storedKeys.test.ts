@@ -3,6 +3,7 @@ import { ACTIVITIES_KEY } from '../activityStore';
 import { ARCHIVE_KEY } from '../archiveStore';
 import { FITNESS_KEY } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
+import { LANGUAGE_KEY } from '../language';
 import { PLAN_KEY } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { THEME_KEY } from '../theme';
@@ -17,6 +18,7 @@ const EXPORTED = [
   'openrun.track.',
   UNIT_KEY,
   THEME_KEY,
+  LANGUAGE_KEY,
   HR_KEY,
 ];
 

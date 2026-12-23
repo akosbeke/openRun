@@ -72,3 +72,17 @@ it('words each notification', () => {
     },
   });
 });
+
+it('explains to iOS what Health is read for', () => {
+  expect(health.purpose).toBe(
+    'openRun reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.',
+  );
+});
+
+it('says from when on runs may be missing', () => {
+  const { title, body } = health.notification.missedRuns;
+  expect([title, body('14:02', 'Sunday 13 December')]).toEqual([
+    'Check your run log',
+    'openRun may have missed runs before 14:02 on Sunday 13 December. Check your log.',
+  ]);
+});

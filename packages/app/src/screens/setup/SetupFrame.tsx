@@ -1,4 +1,5 @@
 import type { FC, ReactNode } from 'react';
+import { unbroken } from '@openrun/text';
 import { IconButton } from '../../components/ui/Button';
 import { onFirstClick } from '../../lib/navigation';
 import { useText } from '../../lib/text';
@@ -45,8 +46,8 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
       </div>
       <div className="setup-head">
         <p className="setup-eyebrow">{eyebrow}</p>
-        <h1 className="page-title">{title}</h1>
-        {why !== undefined && <p className="setup-why">{why}</p>}
+        <h1 className="page-title">{unbroken(title)}</h1>
+        {why !== undefined && <p className="setup-why">{unbroken(why)}</p>}
       </div>
       <div className="setup-body">{children}</div>
       <div className="setup-footer">{footer}</div>

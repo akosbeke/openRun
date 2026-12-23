@@ -1,4 +1,4 @@
-import { textFor } from '@openrun/text';
+import { textFor, unbroken } from '@openrun/text';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { PlanInvariantError, generatePlan } from '@openrun/engine';
 import type { Reason } from '@openrun/engine';
@@ -72,9 +72,9 @@ describe('PreviewStep', () => {
     expect(chart.queryByRole('button')).toBeNull();
     expect(chart.getByRole('img', { name: 'Race' })).toBeTruthy();
     expect(screen.queryByText('Race in')).toBeNull();
-    const title = screen.getByRole('heading', { level: 1, name: '10 km race' });
+    const title = screen.getByRole('heading', { level: 1, name: '10\u00a0km race' });
     expect(title.nextElementSibling?.textContent).toMatch(
-      new RegExp(`^23 Nov – 24 Jan · ${weeks} weeks · \\d+ km$`),
+      new RegExp(`^23 Nov – 24 Jan · ${weeks} weeks · \\d+\u00a0km$`),
     );
   });
 
@@ -88,7 +88,7 @@ describe('PreviewStep', () => {
       { ...draft, race: { ...draft.race, distance: { customM: 12_500 } } },
       { region: 'DE' },
     );
-    expect(screen.getByRole('heading', { level: 1, name: '12,5 km race' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: '12,5\u00a0km race' })).toBeTruthy();
   });
 
   it('creates no plan on the second click of a double one, which was for Continue', () => {
@@ -106,7 +106,7 @@ describe('PreviewStep', () => {
     const facts = builtFrom(draft, 'km', text);
     expect(within(list).getAllByRole('link')).toHaveLength(facts.length);
     for (const { step, text: fact } of facts) {
-      const link = within(list).getByRole('link', { name: fact });
+      const link = within(list).getByRole('link', { name: unbroken(fact) });
       expect(link.getAttribute('href')).toBe(`#/setup/${step}`);
     }
   });
@@ -282,7 +282,7 @@ describe('PreviewStep', () => {
     renderStep('preview', { ...draft, fitness }, { unit: 'mi' });
     expect(screen.getByText(/ weeks · \d+ mi$/)).toBeTruthy();
     expect(
-      screen.getByRole('link', { name: /20 mi a week, longest run 6\.84 mi\.$/ }),
+      screen.getByRole('link', { name: /20\u00a0mi a week, longest run 6\.84\u00a0mi\.$/ }),
     ).toBeTruthy();
     expectNoKm();
   });

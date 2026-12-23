@@ -64,6 +64,8 @@ describe('exporting the server’s training', () => {
     };
     expect(file.format).toBe('openrun-export');
     expect(file.settings.unit).toBe('mi');
+    // The server doesn't know it, so a restore leaves that of the phone
+    expect(file.settings).not.toHaveProperty('language');
     expect(file.training.id).toBe(training.id);
     expect(file.runs.map((r) => [r.id, r.track])).toEqual([['server-run', track]]);
     expect(file.missing).toEqual([]);

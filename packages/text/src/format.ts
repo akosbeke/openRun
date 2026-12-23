@@ -1,4 +1,4 @@
-import { kphPer } from '@openrun/engine';
+import { WEEKDAYS, kphPer } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, StepGoal, Weekday } from '@openrun/engine';
 
 // A formatted value cut into numbers and words, so that a screen can set them apart
@@ -85,7 +85,7 @@ export interface Format extends Numbers, Measures<string>, MeasureParts {
   readonly distanceNumber: (metres: number, unit: DistanceUnit) => string;
   readonly volumeNumber: (metres: number, unit: DistanceUnit) => string;
   readonly vdot: (vdot: number) => string;
-  // Of a clock with 24 hours: "09:05"
+  // Of a clock with 24 hours: "09:05", in Hungarian "9:05"
   readonly timeOfDay: (hours: number, minutes: number) => string;
   readonly date: (iso: IsoDate, style: DateStyle) => string;
   readonly dateRange: (start: IsoDate, end: IsoDate) => string;
@@ -135,6 +135,28 @@ export function numbers(locale: string): Numbers {
   const made = NUMBERS.get(locale) ?? makeNumbers(locale);
   NUMBERS.set(locale, made);
   return made;
+}
+
+// month: 0 is January
+export type Day = {
+  readonly day: number;
+  readonly month: number;
+  readonly year: number;
+  readonly weekday: Weekday;
+};
+
+// A day that does not exist rolls over, not throws: a page can show it next to its problem. A month
+// alone, such as 2026-12, is its first day
+export function dayOf(iso: IsoDate): Day {
+  const at = new Date(
+    Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8)) || 1),
+  );
+  return {
+    day: at.getUTCDate(),
+    month: at.getUTCMonth(),
+    year: at.getUTCFullYear(),
+    weekday: WEEKDAYS[(at.getUTCDay() + 6) % 7] as Weekday,
+  };
 }
 
 export const pad2 = (n: number): string => String(n).padStart(2, '0');

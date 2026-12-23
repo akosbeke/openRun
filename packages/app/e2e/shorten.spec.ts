@@ -30,13 +30,13 @@ test.describe('shortening a session', () => {
     await sheet.getByRole('button', { name: 'Preview' }).click();
 
     const preview = page.getByRole('dialog', { name: 'Proposed change' });
-    await expect(preview).toContainText(new RegExp(`Shorten .+ to ${shorter} (km|mi|min)`));
+    await expect(preview).toContainText(new RegExp(`Shorten .+ to ${shorter}\\s(km|mi|min)`));
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
     expect(page.url()).toBe(url);
     await expect(heading).not.toHaveText(before);
-    const size = Number(/([\d.]+) (?:km|mi|min)/.exec(await heading.innerText())?.[1]);
+    const size = Number(/([\d.]+)\s(?:km|mi|min)/.exec(await heading.innerText())?.[1]);
     expect(Math.abs(size - shorter)).toBeLessThanOrEqual(1);
     await page.goto('/#/plan');
     await expect(historyEntries(page)).toHaveText(/^Shorten /);

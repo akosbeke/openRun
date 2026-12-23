@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { unbroken } from '@openrun/text';
 import { Sheet } from './Sheet';
 
 // onClose: undefined while the sheet cannot be closed
@@ -20,13 +21,13 @@ export const SheetForm = ({
   <Sheet title={title} onClose={onClose}>
     <div className="sheet-form">
       <header>
-        <h2 className="sheet-title">{title}</h2>
-        {sub !== undefined && <p className="sheet-sub">{sub}</p>}
+        <h2 className="sheet-title">{unbroken(title)}</h2>
+        {sub !== undefined && <p className="sheet-sub">{unbroken(sub)}</p>}
       </header>
       {children}
       {error !== undefined && (
         <p role="alert" className="sheet-message">
-          {error}
+          {unbroken(error)}
         </p>
       )}
       {actions !== null && <div className="sheet-actions">{actions}</div>}

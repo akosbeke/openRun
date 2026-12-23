@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import type { DistanceUnit, IsoDate, PaceZones, Plan } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import type { Text } from '@openrun/text';
 import { followerStart } from '@openrun/training';
 import type { ArchivedPlan, ChainState } from '@openrun/training';
@@ -29,7 +30,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 const Status = ({ text }: { text: string }) => (
   <p role="status" className="plan-text">
-    {text}
+    {unbroken(text)}
   </p>
 );
 
@@ -266,7 +267,7 @@ export function PlanDetails({ plan }: { plan: Plan }) {
             <ul>
               {text.warnings(plan.warnings, unit).map((line, i) => (
                 <li key={i} className="plan-text">
-                  {line}
+                  {unbroken(line)}
                 </li>
               ))}
             </ul>

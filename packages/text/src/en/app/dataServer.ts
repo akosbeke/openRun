@@ -55,7 +55,7 @@ export function serverText(
   };
 
   return {
-    note: 'Syncs when openRun opens and after each change. Theme, text size and Watch settings stay on this phone.',
+    note: 'Syncs when openRun opens and after each change. Theme, language, text size and Watch settings stay on this phone.',
     signedInAs: (account: string) => `Signed in as ${account}`,
 
     status: {

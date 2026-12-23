@@ -228,7 +228,7 @@ describe('a day', () => {
     const race = row(
       /^Saturday 19 December, Parkrun, Tune-up · Predicted \d+:\d\d, 5 km, planned$/,
     );
-    expect(race.textContent).toMatch(/Parkrun.*Tune-up · Predicted \d+:\d\d.*5 km/);
+    expect(race.textContent).toMatch(/Parkrun.*Tune-up · Predicted \d+:\d\d.*5\u00a0km/);
   });
 
   it('a rest day says Rest and opens Today on that date', () => {

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { EngineError, problemOf } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, Problem, ProblemCode } from '@openrun/engine';
 import type { Text } from '@openrun/text';
@@ -10,6 +10,8 @@ import { useUnit } from './unit';
 export type OwnMessages = {
   readonly [C in ProblemCode]?: string | ((problem: Extract<Problem, { code: C }>) => string);
 };
+
+type OwnMessagesIn = (text: Text) => OwnMessages;
 
 function wordProblem(
   problem: Problem,
@@ -64,12 +66,24 @@ export function useLoggedFault(fault: string | undefined): void {
   }, [fault]);
 }
 
-export function useProblemMessage(): (e: unknown, own?: OwnMessages) => string {
+// The refusal on screen and what sets it; undefined clears it. The error is kept, not its sentence,
+// so the sentence follows the language. own: the sentences the screen keeps for itself
+export function useProblem(): readonly [
+  sentence: string | undefined,
+  show: (e: unknown, own?: OwnMessagesIn) => void,
+] {
   const text = useText();
   const unit = useUnit();
-  return (e, own) => {
+  const [shown, setShown] = useState<{ e: EngineError; own?: OwnMessagesIn }>();
+  const show = (e: unknown, own?: OwnMessagesIn) => {
+    if (e === undefined) {
+      setShown(undefined);
+      return;
+    }
+    if (!(e instanceof EngineError)) throw e;
     const fault = faultOf(e);
     if (fault !== undefined) console.error(fault);
-    return errorText(e, text, unit, own);
+    setShown({ e, ...(own && { own }) });
   };
+  return [shown && errorText(shown.e, text, unit, shown.own?.(text)), show];
 }

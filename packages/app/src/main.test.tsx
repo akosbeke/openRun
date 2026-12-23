@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { use } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import exampleJson from './lib/export/example-export.json';
@@ -18,6 +18,7 @@ vi.mock('@openrun/capacitor-watch', () => ({
   AppSettings: {
     region,
     setTheme: vi.fn(async () => undefined),
+    setLanguage: vi.fn(async () => undefined),
     setStatusBar: vi.fn(async () => undefined),
   },
   WatchScheduler: { status: async () => ({ supported: false, authorization: 'notDetermined' }) },
@@ -85,6 +86,7 @@ const restart = vi.hoisted(() => ({ restartApp: vi.fn() }));
 vi.mock('./lib/restart', () => restart);
 
 const OLD_TITLE = 'This data is from an earlier openRun';
+const OLD_TITLE_HU = 'Ezek az adatok egy korábbi openRunból származnak';
 const NEWER_TITLE = 'This data is from a newer openRun';
 const RESET = 'Delete and set up again';
 const OLD = {
@@ -144,6 +146,34 @@ describe('a launch in a browser', () => {
     expect(app.rendered.mock.calls[0]).toEqual([distance]);
     expect(region).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+
+  it.each([
+    ['of the device', ['hu-HU', 'en'], undefined, 'hu'],
+    ['chosen in the app', ['hu-HU'], 'en', 'en'],
+    ['of the device, not one this version does not know', ['hu-HU'], 'de', 'hu'],
+  ])('starts in the language %s', async (_, languages, chosen, language) => {
+    const spy = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
+    seedWeb({ ...OLD, ...(chosen !== undefined && { 'openrun.language': chosen }) });
+    await launch();
+    const title = language === 'hu' ? OLD_TITLE_HU : OLD_TITLE;
+    screen.getByRole('heading', { level: 1, name: title });
+    expect(document.documentElement.lang).toBe(language);
+    spy.mockRestore();
+  });
+
+  it('is in the language of the device again after a delete', async () => {
+    seedWeb({ ...OLD, 'openrun.language': 'hu' });
+    await launch();
+    screen.getByRole('heading', { level: 1, name: OLD_TITLE_HU });
+    fireEvent.click(screen.getByRole('button', { name: 'Törlés és újbóli beállítás' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Minden adat törlése' }),
+    );
+    await waitFor(() => expect(restart.restartApp).toHaveBeenCalledOnce());
+    expect(web()).not.toHaveProperty('openrun.language');
+    await launch();
+    expect(document.documentElement.lang).toBe('en');
   });
 
   it('sweeps orphan tracks of marked data', async () => {
@@ -287,6 +317,13 @@ describe('a launch on iOS', () => {
       expect(files).toEqual(before);
     },
   );
+
+  it('starts in the language chosen on the phone', async () => {
+    seedFiles({ ...OLD, 'openrun.language': 'hu' });
+    await launch();
+    screen.getByRole('heading', { level: 1, name: OLD_TITLE_HU });
+    expect(document.documentElement.lang).toBe('hu');
+  });
 
   it('keeps the format through a restore that finishes at the next launch', async () => {
     await launch();

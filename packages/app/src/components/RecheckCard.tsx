@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { applyOperation, fingerprint, proposalOf } from '@openrun/training';
 import type { DistanceUnit, IsoDate, PlanRequest, Proposal } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import type { SyncedChange } from '@openrun/text';
 import type { Operation, TrainingDocument } from '@openrun/training';
 import type { Sync } from '../lib/sync/controller';
@@ -132,7 +133,7 @@ export const RecheckPreview: FC<{
       {held.kind === 'start' ? (
         <>
           <p className="preview-warnings">{preview.why}</p>
-          <p className="body">{words.start(held.request, held.unit)}</p>
+          <p className="body">{unbroken(words.start(held.request, held.unit))}</p>
         </>
       ) : (
         <p className="preview-warnings">{words.notShown}</p>

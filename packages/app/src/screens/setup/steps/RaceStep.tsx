@@ -58,7 +58,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
           onChange={(e) => set('date', isValidIsoDate(e.target.value) ? e.target.value : undefined)}
         />
       </label>
-      <ChoiceGroup label={words.distance} columns={5}>
+      <ChoiceGroup label={words.distance} chips>
         {STANDARD_DISTANCES.map((id) => (
           <ChoiceRow
             key={id}
@@ -92,7 +92,7 @@ export const RaceStep: FC<StepProps> = ({ draft, update }) => {
           }}
         />
       )}
-      <ChoiceGroup label={words.course} columns={3}>
+      <ChoiceGroup label={words.course} chips>
         {COURSES.map((id) => (
           <ChoiceRow
             key={id}

@@ -10,13 +10,14 @@ final class RunScreenTests: XCTestCase {
         let app = importScenarios(["noHeartRate", "outdoorRun", "indoorRun"])
         let web = app.webViews
         XCTAssertTrue(web.staticTexts["5.00 km"].waitForExistence(timeout: 30), "The outdoor run is not listed")
-        XCTAssertTrue(web.staticTexts["27:30 · 5:30 /km"].exists, "The outdoor run's duration and pace are wrong")
+        // "." for the no-break space between a number and its unit, which a label may show as a plain one
+        XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "27:30 · 5:30./km")).firstMatch.exists, "The outdoor run's duration and pace are wrong")
         XCTAssertTrue(web.staticTexts["6.00 km"].waitForExistence(timeout: 10), "The indoor run is not listed")
-        XCTAssertTrue(web.staticTexts["36:00 · 6:00 /km"].exists, "The indoor run's duration and pace are wrong")
+        XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "36:00 · 6:00./km")).firstMatch.exists, "The indoor run's duration and pace are wrong")
         XCTAssertTrue(web.staticTexts["4.00 km"].waitForExistence(timeout: 10), "The run without heart rate is not listed")
         let climbs = web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "climb"))
         XCTAssertTrue(
-            web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "120 m climb")).firstMatch.exists,
+            web.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*120.m climb.*")).firstMatch.exists,
             "The outdoor run's climb is missing from its row")
         XCTAssertEqual(climbs.count, 1, "Only the outdoor run has a climb")
         screenshot("import-activity")
