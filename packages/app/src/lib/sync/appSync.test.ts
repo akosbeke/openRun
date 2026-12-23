@@ -23,16 +23,18 @@ describe('the connect flow’s client', () => {
   it('a session call carries the key it was given, not the Keychain’s', async () => {
     serverConnect.getKey.mockResolvedValue({ key: 'keychain-key' });
     const fetch = vi.fn<typeof globalThis.fetch>(() =>
-      Promise.resolve(new Response(JSON.stringify({ app: 'openrun', server: '0.2.0' }))),
+      Promise.resolve(new Response(JSON.stringify({ app: 'openrun', server: '0.3.0' }))),
     );
     vi.stubGlobal('fetch', fetch);
     const deps = createConnectDeps(
       { doc: () => emptyDocument },
       { exportPhone: vi.fn(), exportServer: vi.fn() },
+      () => 'hu-HU',
     );
     await deps.client('https://run.example.com', 'flow-key').status();
     const headers = fetch.mock.calls.at(-1)?.[1]?.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer flow-key');
+    expect(headers['OpenRun-Language']).toBe('hu-HU');
     expect(serverConnect.getKey).not.toHaveBeenCalled();
   });
 });
@@ -68,7 +70,7 @@ describe('a cancelled share while connecting', () => {
       ),
     );
     vi.stubGlobal('fetch', fetch);
-    const flow = appConnectFlow({ doc: () => emptyDocument }, '1.0.0')(vi.fn());
+    const flow = appConnectFlow({ doc: () => emptyDocument }, '1.0.0', () => 'en-IE')(vi.fn());
     await flow.resumeChoice({
       address: 'https://run.example.com',
       account: 'Runner',

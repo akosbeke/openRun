@@ -16,12 +16,14 @@ export function createAppSync(
   state: SyncState,
   store: Pick<TrainingStore, 'doc' | 'replace'>,
   waiting: () => readonly string[],
+  language: () => string,
 ): Sync {
   return createSync(state, {
     client: createClient({
       address: state.connection.address,
       key: async () => (await ServerConnect.getKey()).key,
       waiting,
+      language,
     }),
     storage: readWriteStorage,
     store,
@@ -43,15 +45,17 @@ export class ExportFailedError extends Error {
 export function createConnectDeps(
   store: Pick<TrainingStore, 'doc'>,
   exports: Pick<ConnectDeps, 'exportPhone' | 'exportServer'>,
+  language: () => string,
 ): ConnectDeps {
   return {
-    client: (address, key) => createClient({ address, key: async () => key }),
+    client: (address, key) => createClient({ address, key: async () => key, language }),
     plugin: ServerConnect,
     store,
     storage: readWriteStorage,
     tracks: trackStore(),
     now: () => new Date().toISOString(),
     newId: () => crypto.randomUUID(),
+    language,
     ...exports,
     replaceAll,
   };
@@ -83,11 +87,15 @@ export async function exportPhoneTraining(appVersion: string): Promise<boolean> 
 
 // onGaps: the export of the server's training misses a track
 export const appConnectFlow =
-  (store: Pick<TrainingStore, 'doc'>, appVersion: string) =>
+  (store: Pick<TrainingStore, 'doc'>, appVersion: string, language: () => string) =>
   (onGaps: () => void): ConnectFlow =>
     flowOf(
-      createConnectDeps(store, {
-        exportPhone: () => exportPhoneTraining(appVersion),
-        exportServer: (doc, tracks) => exportServerTraining(doc, tracks, new Date(), onGaps),
-      }),
+      createConnectDeps(
+        store,
+        {
+          exportPhone: () => exportPhoneTraining(appVersion),
+          exportServer: (doc, tracks) => exportServerTraining(doc, tracks, new Date(), onGaps),
+        },
+        language,
+      ),
     );

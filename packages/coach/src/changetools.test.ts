@@ -31,7 +31,7 @@ import { describe, expect, it } from 'vitest';
 import { CHANGE_TOOLS } from './changetools.js';
 import { DEFAULT_GRANTS, planOf } from './data.js';
 import type { CoachData, Grants } from './data.js';
-import { ACTIVITIES, TODAY, noPlanData, raceData } from './fixtures.test-helpers.js';
+import { ACTIVITIES, ENGLISH, TODAY, noPlanData, raceData } from './fixtures.test-helpers.js';
 import { COACH_INSTRUCTIONS, COACH_TOOLS } from './index.js';
 import { PreviewBook } from './preview.js';
 import type { Preview } from './preview.js';
@@ -48,7 +48,14 @@ const context = (
   apply: (p: Preview) => string = () => 'applied',
 ): CoachContext => {
   let n = 0;
-  return { data, grants, now: NOW, previews: new PreviewBook(() => `id-${++n}`), apply };
+  return {
+    data,
+    text: ENGLISH,
+    grants,
+    now: NOW,
+    previews: new PreviewBook(() => `id-${++n}`),
+    apply,
+  };
 };
 
 const call = (ctx: CoachContext, name: string, args: unknown = {}) =>
@@ -420,7 +427,7 @@ describe('suggestions and accept_suggestion', () => {
     expect(result.text).toContain(
       'activity: Your 3 h hike today was harder than your workout tomorrow.',
     );
-    expect(result.text).toContain('missed: You’ve missed 8 runs since Thu 26 Nov.');
+    expect(result.text).toContain("missed: You've missed 8 runs since Thu 26 Nov.");
     expect(result.data).toMatchObject({
       suggestions: [{ id: 'activity', choices: ['shorten', 'ease'] }, { id: 'missed' }],
     });
@@ -489,7 +496,7 @@ describe('suggestions and accept_suggestion', () => {
     if (!suggestion) throw new Error('fixture has no pace suggestion');
     const data = raceData({ plan, today, activities: [] });
     expect(call(context(data), 'suggestions').text).toContain(
-      `pace: The last sessions look easier than planned. Accepting updates paces to VDOT ${suggestion.toVdot.toFixed(1)}.`,
+      `pace: Your last sessions look easier than planned. Update paces to VDOT ${suggestion.toVdot.toFixed(1)}? Accepting updates the paces.`,
     );
     const ctx = context(data);
     expect(call(ctx, 'accept_suggestion', { id: 'pace' }).data).toMatchObject({

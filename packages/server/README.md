@@ -4,10 +4,11 @@ An optional, self-hosted server for openRun: accounts by invite, and sync of eac
 between their devices. The app works without it.
 
 Not ready for real use before v1. The database upgrades itself when the server starts after an update.
-Back up `./data` first (see Back up): an upgrade can't be undone.
+Back up `./data` first (see Back up): an upgrade can't be undone. An older version refuses to start on
+the upgraded database, so going back means restoring the backup.
 
-Server 0.2.0 and app 0.2.0 need each other: update both. An older app can't sync with this server, and a
-newer app asks for a server update.
+The server and the app must both be 0.2.0 or later: update both. An older app can't sync with this
+server, and the app asks for an update of an older server.
 
 Training saved by a server older than 0.2.0 can't be upgraded. The server then changes nothing and
 stops, and Compose starts it again and again. `docker compose logs server` repeats this line:
@@ -60,6 +61,14 @@ account page (`/account`).
 Changing the password on `/account` keeps every connected device. After changing a password that
 leaked, also disconnect the devices on `/account`. A password reset by the admin disconnects all of
 them.
+
+## Languages
+
+Pages are in English or Hungarian: the browser's language, or the app's when the app opens them to
+connect. An assistant gets sentences, dates and numbers in the language the runner's app last synced
+with, before that in the browser's from their first sign-in. English is used when neither is known.
+The admin pages, first-run setup, the log, tool names and instructions for the assistant are always
+English.
 
 ## Assistants
 

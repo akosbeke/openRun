@@ -77,6 +77,20 @@ it('logs it when iOS does not take the words', async () => {
   await vi.waitFor(() => expect(error).toHaveBeenCalledOnce());
 });
 
+it('names the language in use with the region of the device', () => {
+  open();
+  expect(setting?.locale).toBe('en-IE');
+  act(() => void setting?.choose('hu'));
+  expect(setting?.locale).toBe('hu-IE');
+  cleanup();
+  render(
+    <LanguageProvider region={undefined}>
+      <Page />
+    </LanguageProvider>,
+  );
+  expect(setting?.locale).toBe('hu');
+});
+
 it('gives a browser nothing', () => {
   native.on = false;
   open();

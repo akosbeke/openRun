@@ -82,6 +82,10 @@ const WHERE: Record<NonNullable<SessionLog['where']>, string> = {
   outdoors: 'outdoors',
 };
 
+// Between other facts
+export const strengthInLabel = ({ type, intensity }: StrengthSession): string =>
+  `${STRENGTH_IN_LABEL[type]}, ${INTENSITIES_IN_SENTENCE[intensity]}`;
+
 // A session of the plan: in rows and labels, on its panel and on its page
 export function sessionText(f: Format, plural: Plural) {
   const { sessionName, unbrokenSessionName } = distanceNames(f);
@@ -101,8 +105,7 @@ export function sessionText(f: Format, plural: Plural) {
         : `Tune-up · Predicted ${f.raceTime(targetTimeS)}`,
     strengthNote: ({ type, intensity }) =>
       `${STRENGTH[type]}, ${INTENSITIES_IN_SENTENCE[intensity]}`,
-    strengthInLabel: ({ type, intensity }) =>
-      `${STRENGTH_IN_LABEL[type]}, ${INTENSITIES_IN_SENTENCE[intensity]}`,
+    strengthInLabel,
     activity: {
       planned: 'Planned',
       done: 'Done',

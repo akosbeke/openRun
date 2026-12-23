@@ -127,6 +127,7 @@ CREATE INDEX assistant_tokens_expiry ON assistant_tokens (expires_at);
 `,
   // The schema stays; from this version on the training is in the format of export version 5
   '',
+  'ALTER TABLE accounts ADD COLUMN locale TEXT',
 ];
 const FIRST_READABLE_VERSION = 3;
 

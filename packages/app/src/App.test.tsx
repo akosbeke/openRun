@@ -42,6 +42,7 @@ import { IMPORT_KEY } from './lib/import/importState';
 import { IMPORT_FAILED_KEY } from './lib/import/importStatus';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
 import { readWriteStorage, writeStorage } from './lib/storage';
+import { LanguageProvider } from './components/LanguageProvider';
 import { appConnectFlow } from './lib/sync/appSync';
 import type { ConnectFlow } from './lib/sync/appSync';
 import { documentKeys } from './lib/sync/documentKeys';
@@ -108,7 +109,11 @@ const runImport = vi.hoisted(() => ({
   foundActivities: vi.fn(),
   efforts: vi.fn(),
 }));
-const appSettings = vi.hoisted(() => ({ region: vi.fn(), tap: vi.fn(async () => {}) }));
+const appSettings = vi.hoisted(() => ({
+  region: vi.fn(),
+  setLanguage: vi.fn(),
+  tap: vi.fn(async () => {}),
+}));
 vi.mock('@openrun/capacitor-watch', () => ({
   WatchScheduler: watchPlugin,
   RunImport: runImport,
@@ -275,7 +280,12 @@ beforeEach(() => {
   runImport.foundActivities.mockResolvedValue({ activities: [] });
   runImport.efforts.mockResolvedValue({ efforts: [] });
 });
-afterEach(() => {
+afterEach(async () => {
+  vi.useRealTimers();
+  // A findBy can end a test before React runs the effects of what it found. They run here, and what
+  // they start ends, while the mocks still answer
+  cleanup();
+  await new Promise((resolve) => setTimeout(resolve));
   native.on = false;
   native.platform = 'ios';
   delete window.openrunSkipWelcome;
@@ -288,7 +298,6 @@ afterEach(() => {
   vi.resetAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  vi.useRealTimers();
 });
 
 // The words Plan › History shows
@@ -4332,6 +4341,20 @@ describe('App sync', () => {
     expect(localStorage.getItem(SYNC_KEY)).toBeNull();
   });
 
+  it('with no server, a new language is sent nowhere', async () => {
+    appSettings.setLanguage.mockResolvedValue(undefined);
+    window.location.hash = '#/settings?date=2026-12-11';
+    render(
+      <LanguageProvider region="IE">
+        <App />
+      </LanguageProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Language/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Magyar' }));
+    await act(() => Promise.resolve());
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('connected, a change is sent after it applies', async () => {
     connect();
     const doc = confirmedDoc();
@@ -4359,6 +4382,42 @@ describe('App sync', () => {
       body: { base: 3, operation: { op: 'setUnit', args: { unit: 'mi' } } },
     });
     expect(storedSync().queue).toEqual([]);
+  });
+
+  it('connected, tells a server that knows it the language in use and the region', async () => {
+    connect();
+    appSettings.setLanguage.mockResolvedValue(undefined);
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).endsWith('/health')
+        ? new Response(JSON.stringify({ app: 'openrun', server: '0.3.0' }))
+        : new Response(JSON.stringify({ operations: [], more: false })),
+    );
+    const languages = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([input]) => !String(input).endsWith('/health'))
+        .map(([, init]) => new Headers(init?.headers).get('OpenRun-Language'));
+    window.location.hash = '#/settings?date=2026-12-11';
+    render(
+      <LanguageProvider region="IE">
+        <App />
+      </LanguageProvider>,
+    );
+    await waitFor(() => expect(languages()).toEqual(['en-IE']));
+    const choose = (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: /^Language/ }));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
+    };
+    // The same language as the phone's: nothing to tell
+    choose('English');
+    await act(() => Promise.resolve());
+    choose('Magyar');
+    await waitFor(() => expect(languages()).toEqual(['en-IE', 'hu-IE']));
+    // The flow a connect starts with, on the server's own page
+    window.location.hash = '#/settings/server?date=2026-12-11';
+    await waitFor(() => expect(appConnectFlow).toHaveBeenCalled());
+    const [, , language] = vi.mocked(appConnectFlow).mock.lastCall ?? [];
+    expect(language?.()).toBe('hu-IE');
   });
 
   it('connected, imported runs and a change made while they save are sent in the order they apply', async () => {

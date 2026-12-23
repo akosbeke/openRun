@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
+import { textFor } from '@openrun/text';
 import { DEFAULT_GRANTS, PreviewBook, serveLine } from '../src/index.js';
 import type { Access, Category, CoachContext, Grants } from '../src/index.js';
 import { readExport } from './readExport.js';
@@ -88,6 +89,7 @@ function main(): void {
 
   const ctx: CoachContext = {
     data: loaded.data,
+    text: textFor('en'),
     grants: args.grants,
     get now() {
       return new Date();

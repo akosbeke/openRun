@@ -192,7 +192,7 @@ describe('ServerGroup, connected', () => {
   it('broken: Try again syncs', () => {
     const { props } = show({ kind: 'broken', reason: 'invalid' });
     expect(rowText("Can't sync")).toContain(
-      'Something went wrong sending a change. It stays on this phone.',
+      'Something went wrong talking to your server. Your changes stay on this phone.',
     );
     fireEvent.click(group().getByRole('button', { name: 'Try again' }));
     expect(props.sync?.syncNow).toHaveBeenCalledOnce();

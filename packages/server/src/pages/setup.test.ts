@@ -115,7 +115,9 @@ describe('the setup link', () => {
   it('asks for a username and says it is unique', async () => {
     const page = await (await new Browser(server).get(`/setup?code=${server.setupCode}`)).text();
     expect(page).toContain('<label for="name">Username</label>');
-    expect(page).toContain("You sign in with this. It can't be the same as another runner's.");
+    expect(page).toContain(
+      'You sign in with this. It can&#39;t be the same as another runner&#39;s.',
+    );
   });
 
   it('refuses a post from another site', async () => {

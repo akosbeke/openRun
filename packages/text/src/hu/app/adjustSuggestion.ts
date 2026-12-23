@@ -42,15 +42,29 @@ const SKIP_ACTIONS: Record<SkipSuggestion['kind'], string> = {
   easing: 'Pár könnyebb nap',
 };
 
+// "A tegnapi 3 órás túra megterhelőbb volt, mint a mára tervezett hosszú futás." activity: "3 órás túra"
+export const comparedWithRun = (
+  activity: string,
+  {
+    when,
+    comparison,
+    run,
+    runDay,
+  }: Pick<ActivitySuggestion, 'when' | 'comparison' | 'run' | 'runDay'>,
+): string =>
+  `${ACTIVITY_DAYS[when]} ${activity} ${COMPARISONS[comparison]} ${PLANNED_FOR[runDay]} ${RUNS_IN_SENTENCE[run]}.`;
+
 // The cards that offer a change
 export function suggestionText(f: Format): Text['adjust']['suggestion'] {
   const { sessionName } = distanceNames(f);
   return {
     activity: {
       title: 'Megterhelő tevékenység',
-      // "A tegnapi 3 órás túra megterhelőbb volt, mint a mára tervezett hosszú futás."
-      summary: ({ type, durationS }, { when, comparison, run, runDay }) =>
-        `${ACTIVITY_DAYS[when]} ${withEnding(f.hoursMinutes(durationS), '-s')} ${activityNoun(type)} ${COMPARISONS[comparison]} ${PLANNED_FOR[runDay]} ${RUNS_IN_SENTENCE[run]}.`,
+      summary: ({ type, durationS }, suggestion) =>
+        comparedWithRun(
+          `${withEnding(f.hoursMinutes(durationS), '-s')} ${activityNoun(type)}`,
+          suggestion,
+        ),
       question: 'Legyen könnyebb a futás?',
       shorten: 'Rövidítés',
       ease: 'Könnyítés',

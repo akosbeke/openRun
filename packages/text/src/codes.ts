@@ -157,4 +157,17 @@ export type WatchPermission = 'workoutsAndRuns' | 'watchDenied' | 'noWatch';
 // Where the training lives after the welcome
 export type TrainingPlace = 'phone' | 'server' | 'file';
 
+// What an assistant can be given access to on the runner's own server, and how much of it
+export type AccessCategory = 'plan' | 'runs' | 'fitness' | 'profile' | 'strength';
+export type Access = 'none' | 'see' | 'change';
+
+// What is wrong with a username or a password on the pages of the server
+export type AccountProblem =
+  | {
+      readonly code:
+        'noName' | 'nameCharacters' | 'nameTaken' | 'wrongPassword' | 'wrongCurrentPassword';
+    }
+  | { readonly code: 'nameTooLong'; readonly most: number }
+  | { readonly code: 'passwordTooShort'; readonly least: number };
+
 export type ThemeChoice = 'system' | 'light' | 'dark';

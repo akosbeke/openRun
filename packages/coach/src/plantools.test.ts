@@ -12,19 +12,20 @@ import type { Plan, RunSession, Step } from '@openrun/engine';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, planOf } from './data.js';
 import type { CoachData } from './data.js';
-import { noPlanData, raceData } from './fixtures.test-helpers.js';
+import { ENGLISH, noPlanData, raceData } from './fixtures.test-helpers.js';
 import { PLAN_TOOLS } from './plantools.js';
 import { PreviewBook } from './preview.js';
 import { callTool } from './tool.js';
-import { NO_MAX_HR, paceRangeText, speedText, text } from './text.js';
+import { NO_MAX_HR } from './text.js';
 
-const explain = text.reason;
+const { format, reason: explain } = ENGLISH;
 
 const call = (data: CoachData, name: string, args: unknown = {}, grants = DEFAULT_GRANTS) =>
   callTool(
     PLAN_TOOLS,
     {
       data,
+      text: ENGLISH,
       grants,
       now: new Date('2026-12-09T10:00:00Z'),
       previews: new PreviewBook(() => 'id'),
@@ -61,6 +62,9 @@ describe('plan read tools', () => {
       expect(t.description.length).toBeGreaterThanOrEqual(40);
     }
     expect(PLAN_TOOLS[2]?.description).toMatch(/never compute your own/);
+    expect(PLAN_TOOLS[1]?.description).toMatch(
+      /A trip not said to have easy runs means no running/,
+    );
   });
 
   it('says there is no plan for every tool, without an error', () => {
@@ -187,26 +191,26 @@ describe('plan read tools', () => {
           '\n',
         );
       const w3 = noteText('2026-12-07');
-      expect(w3).toContain('Hot day Thu 10 Dec: 30 °C');
-      expect(w3).toContain('At altitude 2000 m');
+      expect(w3).toContain('Hot on 10 Dec: 30 °C');
+      expect(w3).toContain('At 2,000 m 11–14 Dec');
       const w4 = noteText('2026-12-14');
-      expect(w4).toContain('At altitude 2000 m');
-      expect(w4).not.toContain('Hot day');
+      expect(w4).toContain('At 2,000 m 11–14 Dec');
+      expect(w4).not.toContain('Hot');
       const w5 = noteText('2026-12-21');
-      expect(w5).toContain('Away 22–24 Dec, no running');
-      expect(w5).toContain('Week is away');
-      expect(w5).not.toContain('At altitude');
+      expect(w5).toContain('Going away 22–24 Dec');
+      expect(w5).toMatch(/^Away$/m);
+      expect(w5).not.toContain('At ');
       const miNotes = (
         call(raceData({ plan, unit: 'mi' }), 'plan_week', { date: '2026-12-07' }).data as {
           notes: string[];
         }
       ).notes.join('\n');
-      expect(miNotes).toContain('Hot day Thu 10 Dec: 86 °F');
-      expect(miNotes).toContain('At altitude 6562 ft');
+      expect(miNotes).toContain('Hot on 10 Dec: 86 °F');
+      expect(miNotes).toContain('At 6,562 ft 11–14 Dec');
       const w6 = noteText('2026-12-28');
-      expect(w6).toContain('Eased 28–30 Dec');
-      expect(w6).toContain('Week is eased');
-      expect(w6).not.toContain('Away');
+      expect(w6).toContain('Not feeling 100% · 3 days from 28 Dec');
+      expect(w6).toMatch(/^Easing off$/m);
+      expect(w6).not.toMatch(/away/i);
       expect(noteText('2026-11-23')).toBe('');
     });
 
@@ -249,11 +253,11 @@ describe('plan read tools', () => {
         slow: number;
       };
       const km = call(data, 'session_detail', { sessionId: run.id });
-      expect(km.text).toContain(paceRangeText(pace, 'km'));
-      expect(km.text).toContain(speedText(plannedKph(pace, 'km'), 'km'));
+      expect(km.text).toContain(format.paceRange(pace, 'km'));
+      expect(km.text).toContain(`treadmill ${plannedKph(pace, 'km').toFixed(1)} km/h`);
       expect(km.text).toMatch(/\d+ ×:/);
       const mi = call(raceData({ unit: 'mi' }), 'session_detail', { sessionId: run.id });
-      expect(mi.text).toContain(paceRangeText(pace, 'mi'));
+      expect(mi.text).toContain(format.paceRange(pace, 'mi'));
       expect(mi.text).toContain('/mi');
       expect(mi.text).not.toContain('/km');
     });

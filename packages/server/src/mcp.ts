@@ -17,7 +17,8 @@ import { requireAssistant } from './assistants.js';
 import type { Database } from './db.js';
 import { loadDocument, readTrack, type Stored } from './documents.js';
 import { HttpError, errorName, json, type Reply, type Request, type Router } from './http.js';
-import { applyForAccount } from './sync.js';
+import { accountText } from './language.js';
+import { SERVER_VERSION, applyForAccount } from './sync.js';
 import { accountToday, accountWaiting } from './today.js';
 import { issuer } from './wellKnown.js';
 
@@ -121,7 +122,7 @@ function accountData(db: Database, accountId: number, now: Date) {
       },
     },
   };
-  return { stored, data };
+  return { stored, data, text: accountText(db, accountId) };
 }
 
 /** The change this assistant saved under a preview id, for a retried apply. */
@@ -243,6 +244,9 @@ export function registerMcp(router: Router, deps: AppDeps): void {
       get data() {
         return account().data;
       },
+      get text() {
+        return account().text;
+      },
       grants: assistant.grants,
       now,
       previews,
@@ -252,8 +256,9 @@ export function registerMcp(router: Router, deps: AppDeps): void {
         req.error = errorName(e);
       },
     };
-    const reply = handleMessage(ctx, message, { serverName: 'openrun' }) as
-      { id: Id; error?: { code: number }; result?: { isError?: boolean } } | undefined;
+    const reply = handleMessage(ctx, message, {
+      serverInfo: { name: 'openrun', version: SERVER_VERSION },
+    }) as { id: Id; error?: { code: number }; result?: { isError?: boolean } } | undefined;
     if (previews.size === 0) books.delete(assistant.deviceId);
     if (!reply) throw new Error('A request got no reply');
     const code = reply.error?.code;

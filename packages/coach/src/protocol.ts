@@ -7,8 +7,6 @@ import type { CoachContext } from './tool.js';
 
 export const COACH_TOOLS = [...PLAN_TOOLS, ...READ_TOOLS, ...CHANGE_TOOLS];
 
-const SERVER_VERSION = '0.2.0';
-const TEST_SERVER_NAME = 'openrun-coach-test';
 export const LEGACY_VERSION = '2025-11-25';
 export const SUPPORTED_VERSIONS: readonly string[] = ['2026-07-28', LEGACY_VERSION];
 export const VERSION_KEY = 'io.modelcontextprotocol/protocolVersion';
@@ -26,7 +24,10 @@ type Id = string | number | null;
 type Params = Record<string, unknown>;
 type ServerInfo = { name: string; version: string };
 
-export type ProtocolOptions = { serverName?: string };
+// What a host with none of its own says it is
+const TEST_SERVER: ServerInfo = { name: 'openrun-coach-test', version: '0.2.0' };
+
+export type ProtocolOptions = { serverInfo?: ServerInfo };
 
 class RpcError extends Error {
   constructor(
@@ -141,7 +142,7 @@ function result(ctx: CoachContext, info: ServerInfo, method: string, params: Par
 export function handleMessage(
   ctx: CoachContext,
   message: unknown,
-  { serverName = TEST_SERVER_NAME }: ProtocolOptions = {},
+  { serverInfo = TEST_SERVER }: ProtocolOptions = {},
 ): object | undefined {
   if (!isRecord(message) || typeof message.method !== 'string') {
     return fail(null, INVALID_REQUEST, 'Invalid request');
@@ -155,9 +156,8 @@ export function handleMessage(
   if (message.params !== undefined && !isRecord(message.params)) {
     return fail(id, INVALID_PARAMS, 'params must be an object');
   }
-  const info = { name: serverName, version: SERVER_VERSION };
   try {
-    return reply(id, { result: result(ctx, info, message.method, message.params ?? {}) });
+    return reply(id, { result: result(ctx, serverInfo, message.method, message.params ?? {}) });
   } catch (e) {
     if (e instanceof RpcError) return fail(id, e.code, e.message, e.data);
     ctx.onError?.(e);

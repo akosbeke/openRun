@@ -173,7 +173,7 @@ describe('the document', () => {
     const status = await call('GET', '/api/status', ada);
     expect(status).toEqual({
       status: 200,
-      body: { server: '0.2.0', engine: ENGINE_VERSION, minimumClient: '0.2.0', account: 'Ada' },
+      body: { server: '0.3.0', engine: ENGINE_VERSION, minimumClient: '0.2.0', account: 'Ada' },
     });
 
     const upload = uploadDoc();
@@ -420,6 +420,7 @@ describe('an operation', () => {
     expect(res.status).toBe(422);
     expect(res.body.error.name).toBe('NoPlanError');
     expect(res.body.error).not.toHaveProperty('problem');
+    expect(server.logs.at(-1)?.error).toBe('NoPlanError: There is no plan to change');
     expect(count(server.db, 'documents')).toBe(0);
   });
 
@@ -896,7 +897,7 @@ describe('CORS for the app', () => {
     expect(res.headers.get('access-control-allow-origin')).toBe(APP);
     expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, DELETE');
     expect(res.headers.get('access-control-allow-headers')).toBe(
-      'Authorization, Content-Type, OpenRun-Client-Version, OpenRun-Time-Zone, OpenRun-Waiting',
+      'Authorization, Content-Type, OpenRun-Client-Version, OpenRun-Language, OpenRun-Time-Zone, OpenRun-Waiting',
     );
     expect(res.headers.get('access-control-max-age')).toBe('600');
     expect(res.headers.get('access-control-allow-credentials')).toBeNull();
@@ -913,7 +914,7 @@ describe('CORS for the app', () => {
       },
     });
     expect(res.headers.get('access-control-allow-headers')).toBe(
-      'Authorization, Content-Type, OpenRun-Client-Version, OpenRun-Time-Zone, OpenRun-Waiting, openrun-future, OpenRun-Two-2, openrun-waiting',
+      'Authorization, Content-Type, OpenRun-Client-Version, OpenRun-Language, OpenRun-Time-Zone, OpenRun-Waiting, openrun-future, OpenRun-Two-2, openrun-waiting',
     );
   });
 
@@ -1174,5 +1175,33 @@ describe("the runner's time zone and waiting runs", () => {
       'OpenRun-Time-Zone': 'Europe/Budapest',
     });
     expect(res.status).toBe(200);
+  });
+});
+
+describe("the runner's language", () => {
+  const V = { 'OpenRun-Client-Version': '0.2.0' };
+  const stored = () =>
+    server.db.prepare("SELECT locale FROM accounts WHERE name = 'Ada'").get()?.['locale'];
+  const sync = (language?: string) =>
+    call('GET', '/api/status', ada, undefined, {
+      ...V,
+      ...(language !== undefined && { 'OpenRun-Language': language }),
+    });
+
+  it('is the one of the latest sync, whatever was stored before', async () => {
+    server.db.exec("UPDATE accounts SET locale = 'en-US'");
+    await sync('hu-HU');
+    expect(stored()).toBe('hu-HU');
+    await sync('en-ie');
+    expect(stored()).toBe('en-IE');
+  });
+
+  it('stays when an old app sends none, or an app sends no language', async () => {
+    await sync('hu-HU');
+    for (const bad of [undefined, '', 'hu_HU', '<b>', 'x'.repeat(5000)]) {
+      expect((await sync(bad)).status).toBe(200);
+      expect(stored()).toBe('hu-HU');
+    }
+    expect(JSON.stringify(server.logs)).not.toContain('hu');
   });
 });

@@ -273,7 +273,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const [regionUnit, setRegionUnit] = useState<DistanceUnit>('km');
   const unit = doc.unit ?? regionUnit;
   const [theme, setTheme] = useState(() => loadTheme(readStorage));
-  const { choice: language, choose: chooseLanguage } = useLanguageSetting();
+  const { choice: language, choose: chooseLanguage, locale } = useLanguageSetting();
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
+  const localeNow = useCallback(() => localeRef.current, []);
   const native = Capacitor.isNativePlatform();
   const noPage =
     (loadedPlan === undefined && needsPlan(route)) || (unreadable && route.name === 'setup');
@@ -311,6 +314,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       doc: store.doc,
       replace: (next, tracks) => reported(store.replace(next, tracks)),
     },
+    localeNow,
     useCallback(() => waitingRef.current, []),
   );
   const { sync, status: syncStatus } = server;
@@ -321,8 +325,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const [refused, setRefused] = useState<readonly RefusedChange[]>([]);
   const { connecting } = server;
   const connectFlow = useMemo(
-    () => (onGaps: () => void) => connecting(appConnectFlow(store, __APP_VERSION__)(onGaps)),
-    [connecting, store],
+    () => (onGaps: () => void) =>
+      connecting(appConnectFlow(store, __APP_VERSION__, localeNow)(onGaps)),
+    [connecting, store, localeNow],
   );
   // An operation that left the training as it was, such as an advance with nothing to pass, is
   // not sent
@@ -558,8 +563,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setGoalTimeOpen(false);
   }, [page]);
 
-  // Before the launch advance, so the server's changes come in before it is sent. An error is
-  // reported through the controller's onError
+  // Before the launch advance, so the server's changes come in before it is sent. Again when the
+  // language changes, which the server hears with a sync. An error is reported through the
+  // controller's onError
   useEffect(() => {
     if (sync === undefined) return;
     const syncNow = () => void sync.syncNow().catch(() => undefined);
@@ -569,7 +575,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [sync]);
+  }, [sync, locale]);
 
   // Each change the server refused shows once, until the app restarts
   useEffect(() => {

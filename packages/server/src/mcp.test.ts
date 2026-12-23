@@ -14,6 +14,7 @@ import {
   type TrainingDocument,
 } from '@openrun/training';
 import { PasswordHasher } from './passwords.js';
+import { SERVER_VERSION } from './sync.js';
 import {
   connectAssistant,
   connectDevice,
@@ -125,9 +126,9 @@ async function tool(
 
 const make = (body: OperationBody): Operation => makeOperation(body, { today: TODAY, at: AT }, []);
 
-async function phoneSend(op: Operation): Promise<number> {
+async function phoneSend(op: Operation, key = phone): Promise<number> {
   const status = await fetch(`${server.url}/api/document`, {
-    headers: { Authorization: `Bearer ${phone}`, 'OpenRun-Client-Version': '0.2.0' },
+    headers: { Authorization: `Bearer ${key}`, 'OpenRun-Client-Version': '0.2.0' },
   });
   const stored =
     status.status === 200
@@ -141,7 +142,7 @@ async function phoneSend(op: Operation): Promise<number> {
   const res = await fetch(`${server.url}/api/operations`, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${phone}`,
+      Authorization: `Bearer ${key}`,
       'OpenRun-Client-Version': '0.2.0',
       'Content-Type': 'application/json',
     },
@@ -156,8 +157,20 @@ async function phoneSend(op: Operation): Promise<number> {
   return res.status;
 }
 
-const startPlan = () =>
-  phoneSend(make({ op: 'startPlan', args: { request: REQUEST, id: 'p1', unit: 'km' } }));
+const startPlan = (key = phone) =>
+  phoneSend(make({ op: 'startPlan', args: { request: REQUEST, id: 'p1', unit: 'km' } }), key);
+
+/** The phone syncs in a language, which the account then keeps. */
+async function phoneSpeaks(language: string, key = phone): Promise<void> {
+  const res = await fetch(`${server.url}/api/status`, {
+    headers: {
+      Authorization: `Bearer ${key}`,
+      'OpenRun-Client-Version': '0.2.0',
+      'OpenRun-Language': language,
+    },
+  });
+  expect(res.status).toBe(200);
+}
 
 const version = () =>
   (server.db.prepare('SELECT version FROM documents').get() as { version: number } | undefined)
@@ -242,7 +255,7 @@ describe('the /mcp transport', () => {
     const res = await post(rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {} }));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/^application\/json/);
-    expect(res.body.result.serverInfo.name).toBe('openrun');
+    expect(res.body.result.serverInfo).toEqual({ name: 'openrun', version: SERVER_VERSION });
     expect(res.body.result.instructions).toContain('open openRun to put it on their Watch');
     expect(res.headers.get('mcp-session-id')).toBeNull();
   });
@@ -337,6 +350,74 @@ describe('the /mcp transport', () => {
     const line = server.logs.filter((l) => l.path === '/mcp').at(-1);
     expect(line).toMatchObject({ method: 'POST', status: 200, rpc: 'tools/call session_detail' });
     expect(JSON.stringify(server.logs)).not.toContain('secret-session-id');
+  });
+});
+
+describe("the runner's language on /mcp", () => {
+  const TUESDAY = {
+    en: 'Tue 8 Dec: Easy run · 9.5 km',
+    hu: 'dec. 8., kedd: Könnyű futás · 9,5 km',
+  };
+
+  it('is English until an app has said another', async () => {
+    await startPlan();
+    expect((await tool('plan_overview')).text).toContain(TUESDAY.en);
+    await phoneSpeaks('hu-HU');
+    expect((await tool('plan_overview')).text).toContain(TUESDAY.hu);
+  });
+
+  it('is each account’s own, also at the same moment', async () => {
+    const boPhone = await connectDevice(server, { ...BO, deviceName: 'iPhone' });
+    const bo = (await connectAssistant(server, BO)).access_token;
+    await startPlan();
+    await startPlan(boPhone);
+    await phoneSpeaks('hu-HU');
+    await phoneSpeaks('en-GB', boPhone);
+    const answers = await Promise.all(
+      [token, bo, token, bo].map((key) => tool('plan_overview', {}, key)),
+    );
+    const languages = answers.map(({ text }) => [
+      text.includes(TUESDAY.hu),
+      text.includes(TUESDAY.en),
+    ]);
+    const [hungarian, english] = [
+      [true, false],
+      [false, true],
+    ];
+    expect(languages).toEqual([hungarian, english, hungarian, english]);
+  });
+
+  it('can change between a preview and its apply, which saves the same note', async () => {
+    await startPlan();
+    await phoneSpeaks('hu-HU');
+    const move = { sessionId: '2026-12-10-run-1', toDate: '2026-12-11' };
+    const preview = await tool('move_session', move);
+    expect(preview.text.split('\n')[0]).toBe('Áthelyezés péntekre: Folyamatos tempófutás');
+    const id = /Preview id: (\S+)$/.exec(preview.text)?.[1] ?? '';
+    await phoneSpeaks('en-GB');
+    expect(await tool('apply_change', { preview_id: id })).toEqual({
+      text: 'Applied: Move Continuous tempo to Friday. It reaches the Watch once the runner opens openRun.',
+      isError: false,
+    });
+    const saved = server.db.prepare('SELECT operation FROM operations WHERE op_id = ?').get(id) as {
+      operation: string;
+    };
+    expect(JSON.parse(saved.operation)).toMatchObject({
+      entry: {
+        id,
+        note: {
+          kind: 'move',
+          session: 'tempo-continuous',
+          fromDate: '2026-12-10',
+          toDate: '2026-12-11',
+        },
+      },
+    });
+    await phoneSpeaks('hu-HU');
+    expect((await tool('apply_change', { preview_id: id })).text).toBe(
+      'Already applied: Áthelyezés péntekre: Folyamatos tempófutás.',
+    );
+    expect(JSON.stringify(server.logs)).not.toMatch(/hu-HU|en-GB|tempo|péntek/i);
   });
 });
 

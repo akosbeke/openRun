@@ -22,17 +22,24 @@ import type {
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, loadHr, planOf } from './data.js';
 import type { CoachData, Grants } from './data.js';
-import { ACTIVITIES, RUNS, noPlanData, raceData } from './fixtures.test-helpers.js';
+import {
+  ACTIVITIES,
+  ENGLISH as text,
+  RUNS,
+  noPlanData,
+  raceData,
+} from './fixtures.test-helpers.js';
 import { READ_TOOLS } from './readtools.js';
 import { PreviewBook } from './preview.js';
 import { callTool, listTools } from './tool.js';
-import { NO_MAX_HR, paceText, text, timeText } from './text.js';
+import { NO_MAX_HR } from './text.js';
 
 const call = (data: CoachData, name: string, args: unknown = {}, grants: Grants = DEFAULT_GRANTS) =>
   callTool(
     READ_TOOLS,
     {
       data,
+      text,
       grants,
       now: new Date('2026-12-09T10:00:00Z'),
       previews: new PreviewBook(() => 'id'),
@@ -73,8 +80,8 @@ describe('runs read tools', () => {
     const one = call(data, 'list_runs', { limit: 1 });
     expect((one.data as { runs: unknown[] }).runs).toHaveLength(1);
     const pace = averagePaceS(hrRun, 'km') as number;
-    expect(all.text).toContain(paceText(pace, 'km'));
-    expect(all.text).toContain(timeText(900));
+    expect(all.text).toContain(text.format.paceWithUnit(pace, 'km'));
+    expect(all.text).toContain('3 km in 15:00');
   });
 
   it('filters runs by inclusive dates and names a bad date', () => {

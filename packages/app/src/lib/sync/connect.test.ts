@@ -168,6 +168,7 @@ function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Pr
       return Promise.resolve(true);
     }),
     replaceAll,
+    language: () => 'hu-HU',
   } satisfies ConnectDeps;
   return { client, plugin, storage, replaceAll, deps, calls, bearers };
 }
@@ -202,7 +203,12 @@ describe('hasTraining', () => {
 describe('signing in', () => {
   it('the authorize address carries client, redirect, state, S256 challenge and device name', () => {
     const url = new URL(
-      authorizeUrl(address, { state: 's-1', challenge: 'c-1', deviceName: 'iPhone' }),
+      authorizeUrl(address, {
+        state: 's-1',
+        challenge: 'c-1',
+        deviceName: 'iPhone',
+        locale: 'hu-HU',
+      }),
     );
     expect(url.origin + url.pathname).toBe(`${address}/authorize`);
     expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -213,6 +219,7 @@ describe('signing in', () => {
       code_challenge: 'c-1',
       code_challenge_method: 'S256',
       device_name: 'iPhone',
+      ui_locales: 'hu-HU',
     });
   });
 

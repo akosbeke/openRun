@@ -62,6 +62,10 @@ export const HUNGARIAN: ReviewWords = {
     error: 'Hibaoldal',
     formats: 'Számok, mértékegységek, dátumok',
     outside: 'Indulás, és amit az iOS mutat',
+    serverSignIn: 'A szerver oldalai: bejelentkezés, meghívó, jelszó',
+    serverConnect: 'A szerver oldalai: csatlakoztatás',
+    serverAccount: 'A szerver oldalai: a fiókod',
+    assistant: 'Amit az asszisztens mutat neked',
   },
   unsure: [
     // The words the user was asked about
@@ -276,5 +280,36 @@ export const HUNGARIAN: ReviewWords = {
     { entry: 'format.paceCeiling', or: '6:10 /km-nél nem gyorsabb' },
     { entry: 'format.speedCeiling', or: 'max. 9,7 km/h' },
     { entry: 'format.about', or: 'nagyjából 45 perc' },
+
+    // The server's pages and the assistant
+    {
+      entry: 'server.connect.action',
+      or: 'Engedélyezés',
+      note: 'Gomb: egy eszköz vagy egy asszisztens hozzáférést kap a fiókodhoz.',
+    },
+    {
+      entry: 'server.connect.device.onlyIfYou',
+      or: 'Csak akkor folytasd, ha az imént te kezdtél el csatlakozni az openRun appból.',
+    },
+    { entry: 'server.connect.assistant.mayUse', or: 'Mit használhat?' },
+    {
+      entry: 'server.connect.assistant.category.profile',
+      or: 'Rólad',
+      note: 'Szint, életkor, pulzus, korábbi sérülések.',
+    },
+    { entry: 'server.message.refused.title', or: 'Az űrlapot nem fogadtuk el' },
+    {
+      entry: 'server.newPassword.disconnects',
+      or: 'Ha új jelszót állítasz be, a fiókhoz csatlakoztatott összes eszköz és asszisztens leválik. A fiók: Anna.',
+    },
+    {
+      entry: 'server.account.delete.sub',
+      or: 'Ezzel az edzésadataidat, a módosítások előzményeit, az eszközeidet és az asszisztenseidet is törlöd erről a szerverről.',
+    },
+    {
+      entry: 'coach.linedUpRebuilt',
+      or: 'A már beállított következő terved is újraszámolódik.',
+    },
+    { entry: 'coach.newFitness', or: 'Az edzettséged mostantól VDOT 44,6.' },
   ],
 };

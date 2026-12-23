@@ -1,6 +1,8 @@
+import type { Text } from '@openrun/text';
 import type { AppDeps } from '../app.js';
 import { html, page, type Html } from '../html.js';
 import { htmlReply, redirect, type Handler, type Reply, type Request } from '../http.js';
+import { ENGLISH, keepLanguage, pageText } from '../language.js';
 import { MIN_PASSWORD_LENGTH, PasswordHasherBusyError, type PasswordHasher } from '../passwords.js';
 import { RateLimiter, clientAddress, networkOf } from '../rateLimit.js';
 import { formTokenMatches, readSession, type Session } from '../sessions.js';
@@ -43,27 +45,39 @@ class Stop extends Error {
   }
 }
 
-/** Wraps a page handler so its checks can stop it with an answer. */
-export function pageHandler(handler: Handler): Handler {
+type PageHandler = (req: Request, text: Text) => Reply | Promise<Reply>;
+
+/** Gives a page handler the visitor's language, and lets its checks stop it with an answer. */
+export function pageHandler(handler: PageHandler, textOf = pageText): Handler {
   return async (req) => {
+    const text = textOf(req);
     try {
-      return await handler(req);
+      return await handler(req, text);
     } catch (e) {
       if (e instanceof Stop) return e.reply;
-      if (e instanceof PasswordHasherBusyError) return busy();
+      if (e instanceof PasswordHasherBusyError) return busy(text);
       throw e;
     }
   };
 }
 
+/** For the pages that stay English whatever the visitor's language. */
+export const englishPage = (handler: PageHandler): Handler => pageHandler(handler, () => ENGLISH);
+
 export function stop(reply: Reply): never {
   throw new Stop(reply);
 }
 
-export function messagePage(status: number, title: string, text: string, extra?: Html): Reply {
+export function messagePage(
+  { language }: Text,
+  status: number,
+  { title, text }: { title: string; text: string },
+  extra?: Html,
+): Reply {
   return htmlReply(
     status,
     page(
+      language,
       title,
       html`<main>
         <h1>${title}</h1>
@@ -74,20 +88,17 @@ export function messagePage(status: number, title: string, text: string, extra?:
   );
 }
 
-export const notFound = () =>
-  messagePage(404, 'Not found', 'This link does not work: it may be used, expired or mistyped.');
+export const notFound = (text: Text) => messagePage(text, 404, text.server.message.notFound);
 
-export const forbidden = () =>
-  messagePage(
-    403,
-    'Form refused',
-    'This form came from another site or an old page. Go back, reload the page and try again.',
-  );
+export const forbidden = (text: Text) => messagePage(text, 403, text.server.message.refused);
 
-export const busy = () => messagePage(503, 'Busy', 'The server is busy, try again in a moment.');
+export const busy = (text: Text) => messagePage(text, 503, text.server.message.busy);
 
-export const tooManyTries = () =>
-  messagePage(429, 'Too many tries', 'Wait 15 minutes, then try again.');
+/** The minutes a limiter counts tries for. */
+export const waitMinutes = (limiter: RateLimiter) => limiter.windowMs / 60_000;
+
+export const tooManyTries = (text: Text, limiter: RateLimiter) =>
+  messagePage(text, 429, text.server.message.tooManyTries(waitMinutes(limiter)));
 
 /**
  * Runs a password check counted as a failure until it turns out right, so parallel tries can't
@@ -121,13 +132,17 @@ export function networkKey(deps: AppDeps, req: Request): string {
 }
 
 /** Refuses a post whose Origin is not this server's own address. */
-function checkOrigin(deps: AppDeps, req: Request): void {
-  if (req.headers.origin !== deps.config.publicUrl.origin) stop(forbidden());
+function checkOrigin(deps: AppDeps, req: Request, text: Text): void {
+  if (req.headers.origin !== deps.config.publicUrl.origin) stop(forbidden(text));
 }
 
 /** A form posted from this server's own pages by a visitor who may be signed out. */
-export async function publicForm(deps: AppDeps, req: Request): Promise<URLSearchParams> {
-  checkOrigin(deps, req);
+export async function publicForm(
+  deps: AppDeps,
+  req: Request,
+  text: Text,
+): Promise<URLSearchParams> {
+  checkOrigin(deps, req, text);
   return req.form();
 }
 
@@ -135,11 +150,12 @@ export async function publicForm(deps: AppDeps, req: Request): Promise<URLSearch
 export async function sessionForm(
   deps: AppDeps,
   req: Request,
+  text: Text,
 ): Promise<{ session: Session; form: URLSearchParams }> {
-  checkOrigin(deps, req);
-  const session = readSession(deps, req) ?? stop(redirect('/signin'));
+  checkOrigin(deps, req, text);
+  const session = readSession(deps, req) ?? stop(redirect(keepLanguage(req, '/signin')));
   const form = await req.form();
-  if (!formTokenMatches(session, form.get('token'))) stop(forbidden());
+  if (!formTokenMatches(session, form.get('token'))) stop(forbidden(text));
   return { session, form };
 }
 
@@ -158,13 +174,9 @@ export function safeNext(next: string | null): string {
 }
 
 /** A database id from a path parameter, or a 404. */
-export function idParam(req: Request, name = 'id'): number {
-  const value = req.params[name] ?? '';
-  return /^[1-9]\d{0,14}$/.test(value) ? Number(value) : stop(notFound());
-}
-
-export function formatTime(iso: string | null): string {
-  return iso ? `${iso.slice(0, 16).replace('T', ' ')} UTC` : 'never';
+export function idParam(req: Request, text: Text): number {
+  const value = req.params['id'] ?? '';
+  return /^[1-9]\d{0,14}$/.test(value) ? Number(value) : stop(notFound(text));
 }
 
 export function tokenField(session: Session): Html {
@@ -184,8 +196,8 @@ export function button(session: Session, action: string, label: string): Html {
 }
 
 // new: on the pages that create an account, which also say the name is unique
-export function nameField(value = '', { new: creating = false } = {}): Html {
-  return html`<label for="name">Username</label>
+export function nameField({ server }: Text, value = '', { new: creating = false } = {}): Html {
+  return html`<label for="name">${server.field.username}</label>
     <input
       id="name"
       name="name"
@@ -195,12 +207,7 @@ export function nameField(value = '', { new: creating = false } = {}): Html {
       ${creating && html`aria-describedby="name-hint"`}
       required
     />
-    ${
-      creating &&
-      html`<p id="name-hint" class="hint">
-        You sign in with this. It can't be the same as another runner's.
-      </p>`
-    }`;
+    ${creating && html`<p id="name-hint" class="hint">${server.field.usernameHint}</p>`}`;
 }
 
 export function passwordField(

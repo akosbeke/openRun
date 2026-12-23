@@ -1,6 +1,7 @@
 export { textFor } from './text.js';
 export type { Text } from './text.js';
 export type {
+  AccountProblem,
   Amount,
   ConnectProblem,
   ExportNote,

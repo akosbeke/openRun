@@ -248,7 +248,7 @@ describe('the token endpoint', () => {
     expect(answer.access_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const status = await apiGet(server, '/api/status', answer.access_token);
     expect(status.status).toBe(200);
-    expect(await status.json()).toMatchObject({ server: '0.2.0' });
+    expect(await status.json()).toMatchObject({ server: '0.3.0' });
   });
 
   it('stores the key only as its hash, with the device name and client', async () => {
@@ -463,7 +463,7 @@ describe('an assistant’s authorise page', () => {
     const text = (await res.text()).replace(/\s+/g, ' ');
     expect(text).toContain('<h1>Connect an assistant</h1>');
     expect(text).toContain(
-      '&lt;b&gt;openRun app&lt;/b&gt; wants to read and change your training. The name comes from the assistant and isn’t checked.',
+      '“&lt;b&gt;openRun app&lt;/b&gt;” wants to read and change your training. The name comes from the assistant and isn’t checked.',
     );
     expect(text).not.toContain('<b>openRun');
     expect(text).toContain('After you connect, you go back to assistant.example:8443.');
@@ -774,7 +774,7 @@ describe('an assistant with a client metadata document', () => {
 
   it('shows the name from the document and issues a code', async () => {
     const res = await docRunner.get(docPath());
-    expect(await res.text()).toContain('Doc Assistant wants to read and change your training.');
+    expect(await res.text()).toContain('“Doc Assistant” wants to read and change your training.');
     expect(fetchDocument).toHaveBeenCalledWith(DOC_URL);
     const back = await pressConsent(docRunner, docPath());
     expect(back.searchParams.get('iss')).toBe(docServer.url);

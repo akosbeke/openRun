@@ -1,5 +1,6 @@
 import { InvalidRequestError } from '@openrun/engine';
 import type { ChangeNote } from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import type { Access, Category, CoachData, Grants } from './data.js';
 import type { Preview, PreviewBook } from './preview.js';
 import { checkArgs } from './schema.js';
@@ -9,6 +10,8 @@ export type ToolResult = { text: string; data?: unknown; isError?: true };
 
 export type CoachContext = {
   data: CoachData;
+  // In the runner's language; labels and guidance for the assistant itself are English
+  text: Text;
   grants: Grants;
   now: Date;
   previews: PreviewBook;

@@ -35,6 +35,8 @@ const op = (unit: 'km' | 'mi') =>
 const saved: Saved = { saved: true, archiveFailed: false, logUnsaved: false };
 const store = { doc: () => emptyDocument, replace: () => Promise.resolve(saved) };
 
+const language = () => 'en-IE';
+
 beforeEach(() => {
   localStorage.clear();
   serverConnect.deleteKey.mockResolvedValue(undefined);
@@ -49,7 +51,7 @@ describe('useSync', () => {
   it('has no sync on the web, even with a stored state', () => {
     native.on = false;
     localStorage.setItem(SYNC_KEY, JSON.stringify(state));
-    const { result } = renderHook(() => useSync(store));
+    const { result } = renderHook(() => useSync(store, language));
     expect(result.current.sync).toBeUndefined();
     expect(result.current.status).toBeUndefined();
   });
@@ -57,29 +59,49 @@ describe('useSync', () => {
   it('has no sync when the stored state cannot be read, and says so', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     localStorage.setItem(SYNC_KEY, '{');
-    const { result } = renderHook(() => useSync(store));
+    const { result } = renderHook(() => useSync(store, language));
     expect(result.current.sync).toBeUndefined();
     expect(warn).toHaveBeenCalledWith('The sync state could not be read, so nothing is synced');
   });
 
   it('starts from the stored state and shows its status', () => {
     localStorage.setItem(SYNC_KEY, JSON.stringify(state));
-    const { result } = renderHook(() => useSync(store));
+    const { result } = renderHook(() => useSync(store, language));
     expect(result.current.sync?.connection()).toEqual(state.connection);
     expect(result.current.status).toEqual({ kind: 'upToDate' });
   });
 
   it('connect starts a sync from the given state; a second connect is refused', () => {
-    const { result } = renderHook(() => useSync(store));
+    const { result } = renderHook(() => useSync(store, language));
     expect(result.current.status).toBeUndefined();
     act(() => result.current.connect(state));
     expect(result.current.sync?.connection()).toEqual(state.connection);
     expect(() => result.current.connect(state)).toThrow('A server is already connected');
   });
 
+  it('connect starts a sync that sends the runner’s language', async () => {
+    serverConnect.getKey.mockResolvedValue({ key: 'key' });
+    const sent: (string | null)[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        if (input.endsWith('/health')) {
+          return new Response(JSON.stringify({ app: 'openrun', server: '0.3.0' }));
+        }
+        sent.push(new Headers(init?.headers).get('OpenRun-Language'));
+        return new Response(JSON.stringify({ operations: [], more: false }));
+      }),
+    );
+    const { result } = renderHook(() => useSync(store, language));
+    act(() => result.current.connect(state));
+    await act(() => result.current.sync?.syncNow() ?? Promise.resolve());
+    expect(sent).toEqual(['en-IE']);
+    vi.unstubAllGlobals();
+  });
+
   it('connect replaces a sync whose key was removed on the server', async () => {
     localStorage.setItem(SYNC_KEY, JSON.stringify(state));
-    const { result } = renderHook(() => useSync(store));
+    const { result } = renderHook(() => useSync(store, language));
     await act(() => result.current.sync?.disconnect() ?? Promise.resolve());
     expect(result.current.status?.kind).toBe('disconnected');
     const next = { ...state, connection: { ...state.connection, account: 'another' } };
@@ -100,7 +122,7 @@ describe('useSync', () => {
       shown = applyOperation(shown, op).doc;
       result.current.sync?.changed(op);
     };
-    const { result } = renderHook(() => useSync(live));
+    const { result } = renderHook(() => useSync(live, language));
     result.current.sync?.retire();
     change(op('mi'));
     // What the upload sent; only the change after it is new to the server
@@ -124,7 +146,7 @@ describe('useSync', () => {
   it('a change made while a first connect runs reaches the new sync, after the upload', async () => {
     let shown = emptyDocument;
     const live = { doc: () => shown, replace: () => Promise.resolve(saved) };
-    const { result } = renderHook(() => useSync(live));
+    const { result } = renderHook(() => useSync(live, language));
     const change = (op: ReturnType<typeof makeOperation>) => {
       shown = applyOperation(shown, op).doc;
       result.current.changed(op);
@@ -153,7 +175,7 @@ describe('useSync', () => {
   });
 
   it('a change made with no sync and no connect running is not kept', () => {
-    const { result } = renderHook(() => useSync(store));
+    const { result } = renderHook(() => useSync(store, language));
     result.current.changed(op('mi'));
     act(() => result.current.connect(state));
     expect(result.current.sync?.waiting()).toBe(0);
@@ -161,7 +183,7 @@ describe('useSync', () => {
 
   it('connect drops the changes when the server’s training replaced the phone’s', () => {
     localStorage.setItem(SYNC_KEY, JSON.stringify(state));
-    const { result } = renderHook(() => useSync(store));
+    const { result } = renderHook(() => useSync(store, language));
     result.current.sync?.retire();
     result.current.sync?.changed(op('mi'));
     const next: SyncState = {
@@ -175,7 +197,7 @@ describe('useSync', () => {
 
   it('disconnect deletes the key and leaves no sync and no status', async () => {
     localStorage.setItem(SYNC_KEY, JSON.stringify(state));
-    const { result } = renderHook(() => useSync(store));
+    const { result } = renderHook(() => useSync(store, language));
     await act(() => result.current.disconnect());
     await waitFor(() => expect(result.current.status).toBeUndefined());
     expect(result.current.sync).toBeUndefined();

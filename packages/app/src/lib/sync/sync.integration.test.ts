@@ -100,6 +100,7 @@ type Phone = {
   offline: boolean;
   // What /health says of the server when it is not this build
   oldServer?: string | undefined;
+  language: string;
   // The requests to the API, by method and path
   requests: string[];
   // Answers to sent changes the server handled that are lost on the way back
@@ -124,12 +125,14 @@ afterEach(async () => {
 });
 
 const clientOf = (
-  phone: Pick<Phone, 'offline'> & Partial<Pick<Phone, 'lose' | 'oldServer' | 'requests'>>,
+  phone: Pick<Phone, 'offline'> &
+    Partial<Pick<Phone, 'language' | 'lose' | 'oldServer' | 'requests'>>,
   key: () => string | undefined,
 ) =>
   createClient({
     address: server.url,
     key: async () => key(),
+    ...(phone.language !== undefined && { language: () => phone.language ?? '' }),
     async fetch(input, init) {
       if (phone.offline) throw new TypeError('offline');
       const { pathname } = new URL(String(input));
@@ -167,6 +170,7 @@ async function newPhone(
     tracks: webTrackStore({ ...storage, keys: () => [...entries.keys()] }),
     key: undefined,
     offline: false,
+    language: 'hu-HU',
     requests: [],
     lose: 0,
     sync: undefined,
@@ -270,6 +274,7 @@ const connectDeps = (phone: Phone): ConnectDeps => ({
     return Promise.resolve(true);
   },
   replaceAll: replaceAllOf(phone),
+  language: () => phone.language,
 });
 
 // As the app does after a connect: a download restarted it, an upload goes on with the state
@@ -383,6 +388,17 @@ describe('sync against the real server', () => {
     phone.requests.length = 0;
     expect(await finishChoice('phone', connectDeps(phone))).toMatchObject({ kind: 'failed' });
     expect(phone.requests).toEqual([]);
+  });
+
+  it('the server knows the language from the connect on, and the one chosen later', async () => {
+    const locale = () =>
+      server.db.prepare('SELECT locale FROM accounts WHERE name = ?').get(RUNNER.name)?.['locale'];
+    const phone = await phoneWith(example, exampleTracks);
+    expect(runner.lastPage).toContain('<html lang="hu">');
+    expect(locale()).toBe('hu-HU');
+    phone.language = 'en-DE';
+    await phone.sync.syncNow();
+    expect(locale()).toBe('en-DE');
   });
 
   it("an empty account takes the phone's training", async () => {

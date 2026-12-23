@@ -43,9 +43,10 @@ import {
   type Request,
   type Router,
 } from './http.js';
+import { cleanLocale } from './language.js';
 import { accountToday, parseWaiting, validTimeZone } from './today.js';
 
-export const SERVER_VERSION = '0.2.0';
+export const SERVER_VERSION = '0.3.0';
 export const MIN_CLIENT_VERSION = '0.2.0';
 
 const PAGE_OPERATIONS = 500;
@@ -96,12 +97,14 @@ function api(deps: AppDeps, handler: ApiHandler): Handler {
 /** Stores what the phone reports about itself; a problem is the message for a 400. */
 function recordPhoneContext(deps: AppDeps, req: Request, accountId: number): string | undefined {
   const zone = validTimeZone(req.headers['openrun-time-zone']);
+  const locale = cleanLocale(req.headers['openrun-language']);
   const header = req.headers['openrun-waiting'];
   const waiting = typeof header === 'string' ? parseWaiting(header) : undefined;
   if (typeof header === 'string' && !waiting) {
     return 'OpenRun-Waiting is not a list of at most 100 run ids';
   }
   if (zone) deps.db.prepare('UPDATE accounts SET time_zone = ? WHERE id = ?').run(zone, accountId);
+  if (locale) deps.db.prepare('UPDATE accounts SET locale = ? WHERE id = ?').run(locale, accountId);
   if (waiting) {
     deps.db
       .prepare('UPDATE accounts SET waiting = ? WHERE id = ?')
@@ -279,7 +282,9 @@ function sendReply(req: Request, result: SendResult): Reply {
         req.error = errorName(error);
         return json(422, { status: 'refused', error: { name: error.name } });
       }
-      req.error = `${error.name}: ${describeError(error)}`;
+      // An engine error's message can quote the training; those of the others never do
+      const why = error instanceof EngineError ? describeError(error) : error.message;
+      req.error = `${error.name}: ${why}`;
       const problem = error instanceof EngineError ? { problem: problemOf(error) } : {};
       return json(422, {
         status: 'refused',

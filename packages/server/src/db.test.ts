@@ -134,6 +134,26 @@ describe('migrations', () => {
     expect(version(db)).toEqual({ user_version: MIGRATIONS.length });
   });
 
+  it('gives the accounts of server 0.2.0 no language, and keeps them with their training', () => {
+    db.close();
+    const file = join(dir, 'before.db');
+    openDatabase(file, MIGRATIONS.slice(0, 3)).close();
+    const old = new DatabaseSync(file);
+    old.exec(
+      `INSERT INTO accounts (name, password_hash, is_admin, created_at, time_zone)
+         VALUES ('ada', 'x', 1, 'now', 'Europe/Budapest');
+       INSERT INTO documents (account_id, generation, document, version, updated_at)
+         VALUES (1, 'g', '{}', 7, 'now')`,
+    );
+    old.close();
+    db = openDatabase(file);
+    expect(db.prepare('SELECT name, time_zone, locale FROM accounts').all()).toEqual([
+      { name: 'ada', time_zone: 'Europe/Budapest', locale: null },
+    ]);
+    expect(db.prepare('SELECT version FROM documents').all()).toEqual([{ version: 7 }]);
+    expect(version(db)).toEqual({ user_version: 4 });
+  });
+
   it('runs only the migrations above the stored version', () => {
     db.close();
     const file = join(dir, 'twice.db');

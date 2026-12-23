@@ -212,6 +212,7 @@ const APP_HEADERS = [
   'Authorization',
   'Content-Type',
   'OpenRun-Client-Version',
+  'OpenRun-Language',
   'OpenRun-Time-Zone',
   'OpenRun-Waiting',
 ];

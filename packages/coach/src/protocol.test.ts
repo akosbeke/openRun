@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COACH_INSTRUCTIONS, COACH_TOOLS, DEFAULT_GRANTS, PreviewBook } from './index.js';
 import type { CoachContext, Grants } from './index.js';
-import { raceData } from './fixtures.test-helpers.js';
+import { ENGLISH, raceData } from './fixtures.test-helpers.js';
 import { handleMessage, serveLine } from './protocol.js';
 
 const VERSION_KEY = 'io.modelcontextprotocol/protocolVersion';
@@ -10,6 +10,7 @@ const SERVER_INFO = { name: 'openrun-coach-test', version: '0.2.0' };
 
 const ctx = (grants: Grants = DEFAULT_GRANTS): CoachContext => ({
   data: raceData(),
+  text: ENGLISH,
   grants,
   now: new Date('2026-12-09T10:00:00Z'),
   previews: new PreviewBook(() => 'id-1'),
@@ -249,13 +250,13 @@ describe('modern era (_meta protocol version)', () => {
 });
 
 describe('handleMessage', () => {
-  it('answers a parsed request with a reply object under the given server name', () => {
+  it('answers a parsed request with a reply object as the server given', () => {
     const res = handleMessage(
       ctx(),
       { jsonrpc: '2.0', id: 2, method: 'server/discover', params: modern('2026-07-28') },
-      { serverName: 'openrun' },
+      { serverInfo: { name: 'openrun', version: '0.3.0' } },
     ) as { result: { _meta: Record<string, unknown> } };
-    expect(res.result._meta[INFO_KEY]).toEqual({ name: 'openrun', version: '0.2.0' });
+    expect(res.result._meta[INFO_KEY]).toEqual({ name: 'openrun', version: '0.3.0' });
   });
 
   it('returns nothing for a notification and an invalid-request error for a non-request', () => {

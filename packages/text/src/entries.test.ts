@@ -67,6 +67,7 @@ const SAME_AS_ENGLISH: Record<Exclude<Offered, 'en'>, readonly [why: string, ...
       'format.temperature',
       'format.date.day',
       'health.history.reading.count',
+      'coach.target[0]',
       'plan.session.size[0]',
       'progress.run.effort',
       'progress.run.reps.target',

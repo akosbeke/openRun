@@ -5,7 +5,7 @@ import type { Grants } from './data.js';
 import { PreviewBook } from './preview.js';
 import { callTool, listTools } from './tool.js';
 import type { CoachContext, Tool } from './tool.js';
-import { raceData } from './fixtures.test-helpers.js';
+import { ENGLISH, raceData } from './fixtures.test-helpers.js';
 import { COACH_TOOLS } from './index.js';
 
 const base = {
@@ -33,6 +33,7 @@ const grants = (g: Partial<Grants>): Grants => ({ ...DEFAULT_GRANTS, ...g });
 const names = (list: Tool[]) => list.map((t) => t.name);
 const ctx = (g: Grants = DEFAULT_GRANTS): CoachContext => ({
   data: raceData(),
+  text: ENGLISH,
   grants: g,
   now: new Date('2026-12-09T10:00:00Z'),
   previews: new PreviewBook(() => 'id'),

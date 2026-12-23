@@ -72,6 +72,7 @@ describe('ConnectSheet', () => {
       tracks: { read: () => Promise.resolve(undefined) },
       now: () => '2026-12-16T09:30:00.000Z',
       newId: () => 'state-1',
+      language: () => 'en',
       exportPhone: unused,
       exportServer: unused,
       replaceAll: unused,
