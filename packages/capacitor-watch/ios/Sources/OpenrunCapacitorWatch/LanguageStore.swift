@@ -6,8 +6,9 @@ struct NativeLanguage: Codable, Equatable {
         let title: String
         // Holds {time} and {day}
         let body: String
-        // A DateFormatter pattern
+        // DateFormatter patterns. Words stored by an earlier version have no timeFormat
         let dayFormat: String
+        let timeFormat: String?
     }
 
     let language: String
@@ -21,11 +22,17 @@ struct NativeLanguage: Codable, Equatable {
         missedRuns: MissedRuns(
             title: "Check your run log",
             body: "openRun may have missed runs before {time} on {day}. Check your log.",
-            dayFormat: "EEEE d MMMM"))
+            dayFormat: "EEEE d MMMM", timeFormat: "HH:mm"))
+}
+
+enum NativeLanguageError: Error {
+    case notJSON
 }
 
 extension NativeLanguage {
     init(_ options: [String: Any]) throws {
+        // JSONSerialization raises an exception Swift can't catch
+        guard JSONSerialization.isValidJSONObject(options) else { throw NativeLanguageError.notJSON }
         self = try JSONDecoder().decode(Self.self, from: JSONSerialization.data(withJSONObject: options))
     }
 }

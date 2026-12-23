@@ -27,9 +27,15 @@ it('has no other permission text, and falls back to English', () => {
 it('lists every language in the Xcode project, and puts the texts in the app', () => {
   const regions = /knownRegions = \(([^)]*)\)/.exec(project)?.[1]?.match(/\w+/g);
   expect(regions?.filter((region) => region !== 'Base').sort()).toEqual([...OFFERED].sort());
-  for (const language of OFFERED) {
-    expect(project).toContain(`path = ${language}.lproj/InfoPlist.strings;`);
-  }
+  // The file of each language, by its id in the project
+  const files = [
+    ...project.matchAll(/(\w+) \/\* .* \*\/ = {.*path = (\w+)\.lproj\/InfoPlist\.strings;/g),
+  ];
+  const inApp = /InfoPlist\.strings \*\/ = {\s*isa = PBXVariantGroup;\s*children = \(([^)]*)\)/
+    .exec(project)?.[1]
+    ?.match(/\w+(?= \/\*)/g)
+    ?.map((id) => files.find(([, file]) => file === id)?.[2]);
+  expect(inApp?.sort()).toEqual([...OFFERED].sort());
   expect(project).toContain('/* InfoPlist.strings in Resources */,');
 });
 

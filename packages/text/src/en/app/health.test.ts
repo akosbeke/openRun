@@ -75,7 +75,7 @@ it('words each notification', () => {
 
 it('explains to iOS what Health is read for', () => {
   expect(health.purpose).toBe(
-    'openRun reads your runs and other workouts, with heart rate, to log them and check your paces, and your date of birth to estimate your maximum heart rate.',
+    'openRun reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.',
   );
 });
 

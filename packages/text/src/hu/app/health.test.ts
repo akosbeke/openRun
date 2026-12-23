@@ -79,7 +79,7 @@ it('words each notification', () => {
 
 it('explains to iOS what Health is read for', () => {
   expect(health.purpose).toBe(
-    'Az openRun azért olvassa be a futásaidat és a többi edzésedet a pulzusoddal együtt, hogy naplózza őket, és ellenőrizze a tempóidat, a születési dátumodat pedig azért, hogy megbecsülje a maximális pulzusodat.',
+    'Az openRun azért olvassa be a futásaidat és a többi edzésedet a pulzusoddal és az edzés intenzitásával együtt, hogy naplózza őket, és ellenőrizze a tempóidat, a születési dátumodat pedig azért, hogy megbecsülje a maximális pulzusodat.',
   );
 });
 
@@ -87,6 +87,6 @@ it('says from when on runs may be missing', () => {
   const { title, body } = health.notification.missedRuns;
   expect([title, body('14:02', 'december 13., vasárnap')]).toEqual([
     'Nézd át a naplódat',
-    'Az openRunból hiányozhat néhány futásod a következő időpont előttről: december 13., vasárnap, 14:02. Nézd át a naplódat.',
+    'Lehet, hogy néhány futásod hiányzik az openRunból. Ellenőrizd a naplódat eddig az időpontig: december 13., vasárnap, 14:02.',
   ]);
 });

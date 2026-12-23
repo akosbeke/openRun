@@ -23,7 +23,7 @@ export function healthText(f: Format, { session }: PlanText) {
     title: 'Apple Health',
     // Shown by iOS when it asks for the access. The InfoPlist.strings of the iOS app have a copy
     purpose:
-      'openRun reads your runs and other workouts, with heart rate, to log them and check your paces, and your date of birth to estimate your maximum heart rate.',
+      'openRun reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.',
     // The row in Settings and its sheet
     access: {
       asked: 'Asked',

@@ -180,7 +180,16 @@ final class RunImportStoreTests: XCTestCase {
         XCTAssertEqual(hungarian.title, "Nézd át a naplódat")
         XCTAssertEqual(
             hungarian.body,
-            "Az openRunból hiányozhat néhány futásod a következő időpont előttről: december 13., vasárnap, 14:02. Nézd át a naplódat.")
+            "Lehet, hogy néhány futásod hiányzik az openRunból. Ellenőrizd a naplódat eddig az időpontig: december 13., vasárnap, 14:02.")
+    }
+
+    func testRecoveryNoticeWritesAMorningHourAsTheWordsSay() {
+        // 2026-12-13 08:05 UTC is 9:05 in Berlin.
+        let before = Date(timeIntervalSince1970: 1_797_149_100)
+        let berlin = TimeZone(identifier: "Europe/Berlin")!
+        let body = { (words: NativeLanguage) in recoveryNotice(before: before, timeZone: berlin, words: words).body }
+        XCTAssertTrue(body(.english).contains("before 09:05 on"), body(.english))
+        XCTAssertTrue(body(.hungarian).contains(", 9:05."), body(.hungarian))
     }
 
     func testAResetForgetsEverythingAndAsksAgain() throws {

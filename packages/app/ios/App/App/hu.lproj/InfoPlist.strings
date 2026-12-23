@@ -1,2 +1,2 @@
 /* health.purpose of packages/text */
-NSHealthShareUsageDescription = "Az openRun azért olvassa be a futásaidat és a többi edzésedet a pulzusoddal együtt, hogy naplózza őket, és ellenőrizze a tempóidat, a születési dátumodat pedig azért, hogy megbecsülje a maximális pulzusodat.";
+NSHealthShareUsageDescription = "Az openRun azért olvassa be a futásaidat és a többi edzésedet a pulzusoddal és az edzés intenzitásával együtt, hogy naplózza őket, és ellenőrizze a tempóidat, a születési dátumodat pedig azért, hogy megbecsülje a maximális pulzusodat.";

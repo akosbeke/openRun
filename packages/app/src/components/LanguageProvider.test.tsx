@@ -20,14 +20,16 @@ const ENGLISH = {
     title: 'Check your run log',
     body: 'openRun may have missed runs before {time} on {day}. Check your log.',
     dayFormat: 'EEEE d MMMM',
+    timeFormat: 'HH:mm',
   },
 };
 const HUNGARIAN = {
   language: 'hu',
   missedRuns: {
     title: 'Nézd át a naplódat',
-    body: 'Az openRunból hiányozhat néhány futásod a következő időpont előttről: {day}, {time}. Nézd át a naplódat.',
+    body: 'Lehet, hogy néhány futásod hiányzik az openRunból. Ellenőrizd a naplódat eddig az időpontig: {day}, {time}.',
     dayFormat: 'MMMM d., EEEE',
+    timeFormat: 'H:mm',
   },
 };
 

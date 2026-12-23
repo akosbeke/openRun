@@ -14,9 +14,10 @@ final class RunScreenTests: XCTestCase {
         XCTAssertTrue(web.staticTexts["6.00 km"].waitForExistence(timeout: 10), "The indoor run is not listed")
         XCTAssertTrue(web.staticTexts["36:00 · 6:00 /km"].exists, "The indoor run's duration and pace are wrong")
         XCTAssertTrue(web.staticTexts["4.00 km"].waitForExistence(timeout: 10), "The run without heart rate is not listed")
+        // The page keeps a number and its unit on one line with a no-break space
         let climbs = web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "climb"))
         XCTAssertTrue(
-            web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "120 m climb")).firstMatch.exists,
+            web.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "120\u{00A0}m climb")).firstMatch.exists,
             "The outdoor run's climb is missing from its row")
         XCTAssertEqual(climbs.count, 1, "Only the outdoor run has a climb")
         screenshot("import-activity")

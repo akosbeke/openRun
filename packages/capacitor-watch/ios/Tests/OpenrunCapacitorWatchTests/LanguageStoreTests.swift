@@ -9,8 +9,8 @@ extension NativeLanguage {
         language: "hu", chosen: "hu",
         missedRuns: MissedRuns(
             title: "Nézd át a naplódat",
-            body: "Az openRunból hiányozhat néhány futásod a következő időpont előttről: {day}, {time}. Nézd át a naplódat.",
-            dayFormat: "MMMM d., EEEE"))
+            body: "Lehet, hogy néhány futásod hiányzik az openRunból. Ellenőrizd a naplódat eddig az időpontig: {day}, {time}.",
+            dayFormat: "MMMM d., EEEE", timeFormat: "H:mm"))
 }
 
 final class LanguageStoreTests: XCTestCase {
@@ -40,6 +40,22 @@ final class LanguageStoreTests: XCTestCase {
     func testSpeaksEnglishWhenTheStoredWordsCannotBeRead() {
         defaults.set(Data("{\"language\":\"hu\"}".utf8), forKey: "openrun.language")
         XCTAssertEqual(LanguageStore(defaults: defaults).words, .english)
+    }
+
+    // Stored by a version before timeFormat
+    func testReadsStoredWordsWithoutATimeFormat() {
+        let stored = #"{"language":"hu","missedRuns":{"title":"T","body":"{day}, {time}","dayFormat":"MMMM d."}}"#
+        defaults.set(Data(stored.utf8), forKey: "openrun.language")
+        let words = LanguageStore(defaults: defaults).words
+        XCTAssertEqual(words.missedRuns.title, "T")
+        let notice = recoveryNotice(
+            before: Date(timeIntervalSince1970: 1_797_149_100), timeZone: TimeZone(identifier: "Europe/Berlin")!,
+            words: words)
+        XCTAssertEqual(notice.body, "december 13., 09:05")
+    }
+
+    func testRefusesWhatIsNotJSON() {
+        XCTAssertThrowsError(try NativeLanguage(["language": "hu", "missedRuns": Date()]))
     }
 
     func testTellsThePageTheLanguagesOfThePhoneAndTheChosenOne() throws {
@@ -72,12 +88,12 @@ final class LanguageStoreTests: XCTestCase {
     }
 
     func testReadsTheWordsOfTheApp() throws {
-        let words = ["title": "T", "body": "B {day} {time}", "dayFormat": "EEEE"]
+        let words = ["title": "T", "body": "B {day} {time}", "dayFormat": "EEEE", "timeFormat": "H:mm"]
         let sent: [String: Any] = ["language": "hu", "missedRuns": words]
         XCTAssertEqual(
             try NativeLanguage(sent),
             NativeLanguage(
                 language: "hu", chosen: nil,
-                missedRuns: .init(title: "T", body: "B {day} {time}", dayFormat: "EEEE")))
+                missedRuns: .init(title: "T", body: "B {day} {time}", dayFormat: "EEEE", timeFormat: "H:mm")))
     }
 }

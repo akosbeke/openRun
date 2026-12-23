@@ -141,11 +141,12 @@ export type Theme = 'system' | 'light' | 'dark';
 // The colour of the clock and the icons beside it; default follows the theme
 export type StatusBarStyle = 'default' | 'light' | 'dark';
 // What iOS says without the app. chosen: the language chosen in Settings, absent when the phone
-// decides; body holds {time} and {day}, the day written in dayFormat, a DateFormatter pattern
+// decides; body holds {time} and {day}, written in timeFormat and dayFormat, DateFormatter
+// patterns
 export interface NativeLanguage {
   language: string;
   chosen?: string;
-  missedRuns: { title: string; body: string; dayFormat: string };
+  missedRuns: { title: string; body: string; dayFormat: string; timeFormat: string };
 }
 export interface AppSettingsPlugin {
   setTheme(options: { theme: Theme }): Promise<void>;

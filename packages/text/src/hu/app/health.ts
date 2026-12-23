@@ -16,7 +16,7 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
   return {
     title: 'Apple Egészség',
     purpose:
-      'Az openRun azért olvassa be a futásaidat és a többi edzésedet a pulzusoddal együtt, hogy naplózza őket, és ellenőrizze a tempóidat, a születési dátumodat pedig azért, hogy megbecsülje a maximális pulzusodat.',
+      'Az openRun azért olvassa be a futásaidat és a többi edzésedet a pulzusoddal és az edzés intenzitásával együtt, hogy naplózza őket, és ellenőrizze a tempóidat, a születési dátumodat pedig azért, hogy megbecsülje a maximális pulzusodat.',
     access: {
       asked: 'Már kértük',
       allow: 'Engedélyezés',
@@ -73,7 +73,7 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
       missedRuns: {
         title: 'Nézd át a naplódat',
         body: (time, day) =>
-          `Az openRunból hiányozhat néhány futásod a következő időpont előttről: ${day}, ${time}. Nézd át a naplódat.`,
+          `Lehet, hogy néhány futásod hiányzik az openRunból. Ellenőrizd a naplódat eddig az időpontig: ${day}, ${time}.`,
       },
     },
   };
