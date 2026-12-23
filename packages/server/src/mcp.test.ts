@@ -255,7 +255,11 @@ describe('the /mcp transport', () => {
     const res = await post(rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {} }));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/^application\/json/);
-    expect(res.body.result.serverInfo).toEqual({ name: 'Plan Says Run', version: SERVER_VERSION });
+    expect(res.body.result.serverInfo).toEqual({
+      name: 'openrun',
+      title: 'Plan Says Run',
+      version: SERVER_VERSION,
+    });
     expect(res.body.result.instructions).toContain('open Plan Says Run to put it on their Watch');
     expect(res.headers.get('mcp-session-id')).toBeNull();
   });

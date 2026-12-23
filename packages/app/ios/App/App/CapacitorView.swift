@@ -159,7 +159,7 @@ final class LaunchCover: UIView, WKScriptMessageHandlerWithReply {
 // history. The app has no Forward, so the swipe from the right edge stays off.
 // The content controller keeps its handler, so this must not keep the web view
 final class SwipeBack: NSObject, WKScriptMessageHandler {
-    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Plan Says Run", category: "SwipeBack")
+    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "openRun", category: "SwipeBack")
     private let backs: [UIScreenEdgePanGestureRecognizer]
     private let forwards: [UIScreenEdgePanGestureRecognizer]
     #if DEBUG

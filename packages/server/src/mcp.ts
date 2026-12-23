@@ -258,7 +258,7 @@ export function registerMcp(router: Router, deps: AppDeps): void {
       },
     };
     const reply = handleMessage(ctx, message, {
-      serverInfo: { name: 'Plan Says Run', version: SERVER_VERSION },
+      serverInfo: { name: 'openrun', title: 'Plan Says Run', version: SERVER_VERSION },
     }) as { id: Id; error?: { code: number }; result?: { isError?: boolean } } | undefined;
     if (previews.size === 0) books.delete(assistant.deviceId);
     if (!reply) throw new Error('A request got no reply');
