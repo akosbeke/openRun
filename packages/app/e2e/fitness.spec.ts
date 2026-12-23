@@ -31,7 +31,7 @@ test.describe('fitness', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Fitness' })).toBeVisible();
     await expect(page.getByRole('img', { name: /^Estimated 10K/ })).toBeVisible();
     await expect(
-      page.getByRole('listitem').filter({ hasText: /Update race time: 10 km in 48:30/ }),
+      page.getByRole('listitem').filter({ hasText: /Update race time: 10\skm in 48:30/ }),
     ).toBeVisible();
     await expect(tabs).toBeHidden();
 

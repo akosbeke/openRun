@@ -33,11 +33,11 @@ test.describe('hot day', () => {
     await sheet.getByRole('button', { name: 'Preview' }).click();
 
     const preview = page.getByRole('dialog', { name: 'Proposed change' });
-    await expect(preview).toContainText(/Hot (today|on .+): 30 °C/);
+    await expect(preview).toContainText(/Hot (today|on .+): 30\s°C/);
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(page.getByText(/Paces eased by [\d.]+% for 30 °C heat\./)).toBeVisible();
+    await expect(page.getByText(/Paces eased by [\d.]+% for 30\s°C heat\./)).toBeVisible();
     expect(await slowestPace(page, run.id)).toBeGreaterThan(before);
     await page.goto('/#/plan');
     await expect(historyEntries(page)).toHaveText(/^Hot /);
@@ -82,12 +82,12 @@ test.describe('at altitude', () => {
     await sheet.getByRole('button', { name: 'Preview' }).click();
 
     const preview = page.getByRole('dialog', { name: 'Proposed change' });
-    await expect(preview).toContainText(/At 2,000 m /);
+    await expect(preview).toContainText(/At 2,000\sm /);
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.goto(`/#/workout/${encodeURIComponent(run.id)}`);
-    await expect(page.getByText(/Paces eased by 6% for 2,000 m altitude\./)).toBeVisible();
+    await expect(page.getByText(/Paces eased by 6% for 2,000\sm altitude\./)).toBeVisible();
     await expect.poll(() => slowestPace(page, run.id)).toBeGreaterThan(before);
   });
 });
