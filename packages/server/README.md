@@ -64,11 +64,11 @@ them.
 
 ## Languages
 
-Pages are in English or Hungarian: the browser's language, or the app's when the app opens them to
-connect. An assistant gets sentences, dates and numbers in the language the runner's app last synced
-with, before that in the browser's from their first sign-in. English is used when neither is known.
-The admin pages, first-run setup, the log, tool names and instructions for the assistant are always
-English.
+Pages are in English, Hungarian or German: the browser's language, or the app's when the app opens
+them to connect. An assistant gets sentences, dates and numbers in the language the runner's app
+last synced with, before that in the browser's from their first sign-in. English is used when
+neither is known. The admin pages, first-run setup, the log, tool names and instructions for the
+assistant are always English.
 
 ## Assistants
 

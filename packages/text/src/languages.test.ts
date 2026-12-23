@@ -3,21 +3,21 @@ import { LANGUAGES } from './text.js';
 
 describe('languages', () => {
   it('offers each language under its own name', () => {
-    expect(OFFERED.map((language) => LANGUAGE_NAMES[language])).toEqual(['English', 'Magyar']);
-  });
-
-  it('has German, which no runner is offered before its review', () => {
-    expect(Object.keys(LANGUAGES)).toEqual(Object.keys(LANGUAGE_NAMES));
-    expect(LANGUAGE_NAMES.de).toBe('Deutsch');
-    expect(pickLanguage(['de-DE'])).toBe('en');
-    expect(pickLanguage(['de', 'hu'])).toBe('hu');
+    expect(OFFERED.map((language) => LANGUAGE_NAMES[language])).toEqual([
+      'English',
+      'Magyar',
+      'Deutsch',
+    ]);
+    expect(Object.keys(LANGUAGES)).toEqual(OFFERED);
   });
 
   it.each<[readonly string[], string]>([
     [['hu'], 'hu'],
     [['hu-HU', 'en-US'], 'hu'],
     [['en-HU', 'hu-HU'], 'en'],
-    [['de-DE', 'hu-RO', 'en'], 'hu'],
+    [['de-DE', 'hu-RO', 'en'], 'de'],
+    [['de_AT'], 'de'],
+    [['fr-FR', 'hu-RO', 'de'], 'hu'],
     [['HU_hu'], 'hu'],
     [['hu-Latn-HU'], 'hu'],
     [['fr'], 'en'],

@@ -227,7 +227,7 @@ describe('connecting from an app in Hungarian, in an English browser', () => {
   it('stays Hungarian for an assistant that asks for it, up to too many tries', async () => {
     const runner = await signUpRunner(server, admin, RUNNER);
     const id = await registerAssistant('Claude” <b>');
-    const asks = { ui_locales: 'de hu-HU' };
+    const asks = { ui_locales: 'fr hu-HU' };
     const consent = await shown(await runner.get(assistantPath(id, asks), ENGLISH));
     expect(consent).toMatchObject({ status: 200, lang: 'hu' });
     expect(consent.page).toContain('edzésadataidat: „Claude” &lt;b&gt;”.');
@@ -328,39 +328,22 @@ describe('connecting from an app in Hungarian, in an English browser', () => {
   });
 });
 
-describe('German, which no native speaker has reviewed yet', () => {
-  it('is on no page, for a German browser or an app that asks for it', async () => {
+describe('German', () => {
+  it('is on every page of a runner, for a German browser or an app that asks for it', async () => {
     const code = await createInvite(admin);
     const runner = await signUpRunner(server, admin, RUNNER);
     const ui_locales = 'de-DE';
     const pages = await Promise.all([
       new Browser(server).get('/signin', GERMAN),
-      new Browser(server).get(`/signin?ui_locales=${ui_locales}`, GERMAN),
+      new Browser(server).get(`/signin?ui_locales=${ui_locales}`, ENGLISH),
       new Browser(server).get(`/invite?code=${code}`, GERMAN),
       new Browser(server).post('/signin', { name: 'x', password: 'y' }, { headers: GERMAN }),
     ]);
     pages.push(await runner.get('/account', GERMAN));
-    pages.push(await runner.get(authorizePath(pkcePair().challenge, { ui_locales }), GERMAN));
+    pages.push(await runner.get(authorizePath(pkcePair().challenge, { ui_locales }), ENGLISH));
     const assistant = assistantPath(await registerAssistant('Claude'), { ui_locales });
-    pages.push(await runner.get(assistant, GERMAN));
-    for (const page of pages) expect((await shown(page)).lang).toBe('en');
-  });
-
-  it('is on no page of an account whose app said it', async () => {
-    const runner = await signUpRunner(server, admin, RUNNER);
-    const key = await connectDevice(server, { ...RUNNER, deviceName: 'iPhone' });
-    const synced = await fetch(`${server.url}/api/status`, {
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'OpenRun-Client-Version': '0.3.0',
-        'OpenRun-Language': 'de-DE',
-      },
-    });
-    expect(synced.status).toBe(200);
-    expect(locale(RUNNER.name)).toBe('de-DE');
-    const account = await shown(await runner.get('/account', GERMAN));
-    expect(account.lang).toBe('en');
-    expect(account.page).toContain('Disconnect');
+    pages.push(await runner.get(assistant, ENGLISH));
+    for (const page of pages) expect((await shown(page)).lang).toBe('de');
   });
 });
 
@@ -447,7 +430,7 @@ describe('the language kept on the account', () => {
   it('is stored when an account without one signs in', async () => {
     expect(locale(ADMIN.name)).toBeNull();
     await new Browser(server).post('/signin', ADMIN);
-    await new Browser(server).post('/signin', ADMIN, { headers: { 'Accept-Language': 'de-DE' } });
+    await new Browser(server).post('/signin', ADMIN, { headers: { 'Accept-Language': 'fr-FR' } });
     expect(locale(ADMIN.name)).toBeNull();
     await new Browser(server).post('/signin', { ...ADMIN, password: 'x' }, english);
     expect(locale(ADMIN.name)).toBeNull();

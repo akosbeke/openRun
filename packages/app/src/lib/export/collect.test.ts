@@ -134,16 +134,6 @@ describe('collectExport', () => {
     expect(collectExport(storage, today).settings).not.toHaveProperty('language');
   });
 
-  it('keeps a chosen language that this build does not offer', () => {
-    vi.stubEnv('DEV', false);
-    const storage = memoryStorage();
-    storage.data.set(LANGUAGE_KEY, 'de');
-    const { settings, missing } = collectExport(storage, today);
-    vi.unstubAllEnvs();
-    expect(settings.language).toBe('de');
-    expect(missing).toEqual([]);
-  });
-
   it('writes nothing while collecting', () => {
     const storage = memoryStorage();
     saveChain(storage, withHistory());

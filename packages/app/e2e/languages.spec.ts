@@ -24,7 +24,6 @@ import {
 
 test.use({ timezoneId: 'Europe/Berlin', reducedMotion: 'reduce' });
 
-// German too, which the development build of these tests has before runners can choose it
 const TRANSLATED = ['hu', 'de'] as const satisfies readonly Language[];
 type Translated = (typeof TRANSLATED)[number];
 

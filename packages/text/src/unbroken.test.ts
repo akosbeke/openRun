@@ -32,8 +32,12 @@ it.each([
   expect(unbroken(words.replaceAll('_', ' '))).toBe(kept(words));
 });
 
-it('lets a long word after a number break at a syllable', () => {
-  expect(unbroken('Küszöbtempós 1,5 mérföldesek')).toBe('Küszöbtempós 1,5\u00a0mérföl\u00addesek');
+it.each([
+  ['Küszöbtempós 1,5 mérföldesek', 'Küszöbtempós 1,5\u00a0mérföl\u00addesek'],
+  ['Schwellen-Kilometer', 'Schwel\u00adlen-Kilometer'],
+  ['Deine Schwellen-Meilen', 'Deine Schwel\u00adlen-Meilen'],
+])('shows a syllable of a word that some browsers break wrongly: %s', (text, shown) => {
+  expect(unbroken(text)).toBe(shown);
 });
 
 it.each([

@@ -4,7 +4,6 @@ import { LanguageSheet } from './LanguageSheet';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
 });
 
 const show = (native: boolean, choice: 'device' | 'en' | 'hu' = 'device') => {
@@ -22,28 +21,16 @@ it.each([
 ])(
   'offers the language of the device and each language by its own name (iPhone: %s)',
   (native, same) => {
-    vi.stubEnv('DEV', false);
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['hu-HU']);
     const { options } = show(native);
     expect(options.map((o) => [o.textContent, o.getAttribute('aria-pressed')])).toEqual([
       [`${same}Magyar`, 'true'],
       ['English', 'false'],
       ['Magyar', 'false'],
+      ['Deutsch', 'false'],
     ]);
   },
 );
-
-it('also offers a development build the languages that are not reviewed', () => {
-  const { onChange, sheet, options } = show(false);
-  expect(options.map((o) => o.textContent)).toEqual([
-    'Same as browserEnglish',
-    'English',
-    'Magyar',
-    'Deutsch (not reviewed)',
-  ]);
-  fireEvent.click(sheet.getByRole('button', { name: 'Deutsch (not reviewed)' }));
-  expect(onChange).toHaveBeenCalledExactlyOnceWith('de');
-});
 
 it('says each name in its own language to a screen reader', () => {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['hu-HU']);

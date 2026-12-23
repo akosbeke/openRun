@@ -1,7 +1,7 @@
 export type Language = 'en' | 'hu' | 'de';
 
-// What runners can choose. German joins once a native speaker has reviewed it
-export const OFFERED: readonly Language[] = ['en', 'hu'];
+// What runners can choose, in this order
+export const OFFERED: readonly Language[] = ['en', 'hu', 'de'];
 
 // Each in its own language, so that a runner finds it whatever the app speaks now
 export const LANGUAGE_NAMES: Record<Language, string> = {

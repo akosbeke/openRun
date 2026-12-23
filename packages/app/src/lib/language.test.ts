@@ -1,12 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  LANGUAGE_KEY,
-  choosableLanguages,
-  languageOf,
-  loadLanguage,
-  saveLanguage,
-  storedLanguage,
-} from './language';
+import { afterEach, expect, it, vi } from 'vitest';
+import { LANGUAGE_KEY, languageOf, loadLanguage, saveLanguage } from './language';
 import { readStorage, writeStorage } from './storage';
 
 const deviceList = (list: readonly string[]) =>
@@ -15,14 +8,14 @@ const deviceList = (list: readonly string[]) =>
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
   localStorage.clear();
   delete window.openrunPhone;
 });
 
 it.each([
   [['hu-HU', 'en'], 'hu'],
-  [['de-DE', 'hu'], 'hu'],
+  [['de-DE', 'hu'], 'de'],
+  [['fr-FR', 'hu'], 'hu'],
   [['en-IE', 'hu'], 'en'],
   [['fr-FR'], 'en'],
   [[], 'en'],
@@ -33,8 +26,8 @@ it.each([
 
 // The web view gives only the first language of the phone
 it('takes the languages of the phone from the iOS app', () => {
-  deviceList(['de-DE']);
-  window.openrunPhone = { languages: ['de-DE', 'hu-HU'], chosen: 'en' };
+  deviceList(['fr-FR']);
+  window.openrunPhone = { languages: ['fr-FR', 'hu-HU'], chosen: 'en' };
   expect(languageOf('device')).toBe('hu');
 });
 
@@ -61,27 +54,6 @@ it.each(['fr', 'HU', 'device', 'toString', ''])(
     expect(loadLanguage(readStorage)).toBe('device');
   },
 );
-
-describe('a language that is not reviewed yet', () => {
-  it('is not used in a release build, which keeps the stored choice', () => {
-    vi.stubEnv('DEV', false);
-    deviceList(['de-DE', 'hu']);
-    localStorage.setItem(LANGUAGE_KEY, 'de');
-    expect(loadLanguage(readStorage)).toBe('device');
-    expect(languageOf(loadLanguage(readStorage))).toBe('hu');
-    expect(storedLanguage(readStorage)).toBe('de');
-    expect(localStorage.getItem(LANGUAGE_KEY)).toBe('de');
-    expect(choosableLanguages()).toEqual(['en', 'hu']);
-  });
-
-  it('can be chosen in a development build, and is never taken from the device', () => {
-    deviceList(['de-DE', 'hu']);
-    expect(languageOf('device')).toBe('hu');
-    localStorage.setItem(LANGUAGE_KEY, 'de');
-    expect(languageOf(loadLanguage(readStorage))).toBe('de');
-    expect(choosableLanguages()).toEqual(['en', 'hu', 'de']);
-  });
-});
 
 it('follows the device when the storage cannot be read, and says when it cannot be written', () => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
