@@ -307,11 +307,6 @@ export const HUNGARIAN: ReviewWords = {
       or: 'Ezzel az edzésadataidat, a módosítások előzményeit, az eszközeidet és az asszisztenseidet is törlöd erről a szerverről.',
     },
     {
-      entry: 'coach.targetChange.tuneUpTime',
-      or: 'Versenyidő: 24:10 → 23:50',
-      note: 'Felkészülési verseny: a saját célidőd vagy a becsült idő.',
-    },
-    {
       entry: 'coach.linedUpRebuilt',
       or: 'A már beállított következő terved is újraszámolódik.',
     },

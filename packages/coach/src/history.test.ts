@@ -6,7 +6,7 @@ import type { ArchivedPlan } from '@openrun/training';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, planOf } from './data.js';
 import type { CoachData, Grants } from './data.js';
-import { noPlanData, raceData } from './fixtures.test-helpers.js';
+import { ENGLISH, noPlanData, raceData } from './fixtures.test-helpers.js';
 import { PreviewBook } from './preview.js';
 import { READ_TOOLS } from './readtools.js';
 import { callTool, listTools } from './tool.js';
@@ -16,6 +16,7 @@ const call = (data: CoachData, grants: Grants = DEFAULT_GRANTS) =>
     READ_TOOLS,
     {
       data,
+      text: ENGLISH,
       grants,
       now: new Date('2026-12-09T10:00:00Z'),
       previews: new PreviewBook(() => 'id'),

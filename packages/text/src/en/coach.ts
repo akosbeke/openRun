@@ -1,4 +1,4 @@
-import type { ActivitySuggestion } from '@openrun/engine';
+import type { ActivitySuggestion, TuneUpSession } from '@openrun/engine';
 import { coachLines } from '../coachLines.js';
 import type { Format } from '../format.js';
 import { comparedWithRun } from './app/adjustSuggestion.js';
@@ -7,6 +7,8 @@ import type { PlanText } from './app/plan.js';
 import { strengthInLabel } from './app/planSession.js';
 import { EFFORT_NAMES, STEP_NAMES, distanceNames } from './names.js';
 import { runName } from './runNames.js';
+
+type TuneUpTime = Pick<TuneUpSession, 'targetTimeS' | 'goal'>;
 
 // What an assistant shows the runner and the app has no words for. A name the runner typed comes
 // quoted, in the session or the label
@@ -37,8 +39,8 @@ export function coachText(f: Format, { rest, session }: PlanText) {
       goalTime: (beforeS: number | undefined, afterS: number | undefined): string =>
         `Goal time: ${time(beforeS)} → ${time(afterS)}`,
       // The runner's goal for a tune-up race, or the predicted time
-      tuneUpTime: (beforeS: number, afterS: number) =>
-        `Target time: ${f.raceTime(beforeS)} → ${f.raceTime(afterS)}`,
+      tuneUpTime: (before: TuneUpTime, after: TuneUpTime) =>
+        `Target time: ${f.raceTime(before.targetTimeS)} → ${f.raceTime(after.targetTimeS)}`,
     },
     linedUpRebuilt: 'Your lined-up plan is rebuilt to follow.',
     newFitness: (vdot: number) => `Your fitness value becomes VDOT ${f.vdot(vdot)}.`,

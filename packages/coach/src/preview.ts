@@ -1,10 +1,17 @@
 import { InvalidRequestError, deepEqual } from '@openrun/engine';
-import type { ChangeNote, DistanceUnit, Proposal, Session } from '@openrun/engine';
+import type {
+  ChangeNote,
+  DistanceUnit,
+  Proposal,
+  RunSession,
+  Session,
+  Step,
+} from '@openrun/engine';
+import type { Text } from '@openrun/text';
 import type { ChainState, Operation, TrainingDocument } from '@openrun/training';
 import { planOf, unitOf } from './data.js';
 import type { Category, CoachData } from './data.js';
-import { targetText } from './plantools.js';
-import { dateText, sessionLine, text, timeText, vdotText } from './text.js';
+import { quotedSession } from './text.js';
 
 export type Preview = {
   id: string;
@@ -21,42 +28,54 @@ export type Preview = {
 const EXPIRES_AFTER_MS = 30 * 60 * 1000;
 const MAX_PREVIEWS = 20;
 
-// What a session is run to: the main step's target, or a race's goal or target time
-function keyTarget(s: Session, unit: DistanceUnit): { name: string; text: string } | undefined {
-  switch (s.kind) {
-    case 'run': {
-      const steps = s.blocks.flatMap((b) => b.steps);
-      const main = steps.find((step) => step.kind === 'run') ?? s.warmup;
-      return main && { name: text.runName(s.nameId), text: targetText(main.target, unit) };
-    }
-    case 'race':
-      return {
-        name: 'Goal time',
-        text: s.goalTimeS === undefined ? 'none' : timeText(s.goalTimeS),
-      };
-    case 'tuneUp':
-      return { name: 'Target time', text: timeText(s.targetTimeS) };
-    default:
-      return undefined;
+// What a session is run to, when that changes: the target of a run's main step, or a race's time
+function targetChange(
+  { coach, format }: Text,
+  was: Session,
+  is: Session,
+  unit: DistanceUnit,
+): string | undefined {
+  if (was.kind === 'run' && is.kind === 'run') {
+    const [before, after] = [mainStep(was)?.target, mainStep(is)?.target];
+    return before && after && coach.target(before, unit) !== coach.target(after, unit)
+      ? coach.targetChange.run(is.nameId, before, after, unit)
+      : undefined;
   }
+  const time = (timeS: number | undefined) =>
+    timeS === undefined ? undefined : format.raceTime(timeS);
+  if (was.kind === 'race' && is.kind === 'race') {
+    return time(was.goalTimeS) !== time(is.goalTimeS)
+      ? coach.targetChange.goalTime(was.goalTimeS, is.goalTimeS)
+      : undefined;
+  }
+  if (was.kind === 'tuneUp' && is.kind === 'tuneUp') {
+    return time(was.targetTimeS) !== time(is.targetTimeS)
+      ? coach.targetChange.tuneUpTime(was, is)
+      : undefined;
+  }
+  return undefined;
 }
 
+const mainStep = (s: RunSession): Step | undefined =>
+  s.blocks.flatMap((b) => b.steps).find((step) => step.kind === 'run') ?? s.warmup;
+
 // A session that keeps its line can still change its target (heat, altitude, a goal time)
-function targetLines(
+const targetLines = (
+  text: Text,
   before: readonly Session[],
   after: readonly Session[],
   unit: DistanceUnit,
-): string[] {
-  return after.flatMap((s) => {
+): string[] =>
+  after.flatMap((s) => {
     const was = before.find((b) => b.id === s.id);
-    const [from, to] = [was && keyTarget(was, unit), keyTarget(s, unit)];
-    return from && to && from.text !== to.text ? [`  ${to.name}: ${from.text} → ${to.text}`] : [];
+    const line = was && targetChange(text, was, s, unit);
+    return line === undefined ? [] : [`  ${line}`];
   });
-}
 
 // The label names the change; each changed day follows, then what else it changes in the
-// document after it
+// document after it. All of it is for the runner, in their language
 export function previewSummary(
+  text: Text,
   proposal: Proposal,
   data: CoachData,
   label: string,
@@ -65,32 +84,21 @@ export function previewSummary(
   const plan = planOf(data);
   if (!plan) throw new Error('A preview needs a plan');
   const unit = unitOf(data);
-  // sessionLine starts with the date; the day line names the date once
-  const side = (sessions: readonly Session[]) =>
-    sessions.length === 0
-      ? 'Rest'
-      : sessions
-          .map((s) => {
-            const line = sessionLine(s, unit);
-            return line.slice(line.indexOf(': ') + 2);
-          })
-          .join(' + ');
   const lines = [label];
-  for (const d of proposal.diff.days) {
-    const [before, after] = [side(d.before), side(d.after)];
+  for (const { date, before, after } of proposal.diff.days) {
     lines.push(
-      `${dateText(d.date, 'day')}: ${before === after ? before : `${before} → ${after}`}`,
-      ...targetLines(d.before, d.after, unit),
+      text.coach.day(date, before.map(quotedSession), after.map(quotedSession), unit),
+      ...targetLines(text, before, after, unit),
     );
   }
   lines.push(...proposal.warnings.map((reason) => text.reason(reason, unit)));
   const { doc } = data;
   if (doc.chain?.next && !deepEqual(doc.chain.next.plan, after.chain?.next?.plan)) {
-    lines.push('Your lined-up plan is rebuilt to follow.');
+    lines.push(text.coach.linedUpRebuilt);
   }
   const vdot = after.fitness.at(-1)?.vdot;
   if (vdot !== undefined && vdot !== (doc.fitness.at(-1)?.vdot ?? plan.profile.vdot)) {
-    lines.push(`Your fitness value becomes VDOT ${vdotText(vdot)}.`);
+    lines.push(text.coach.newFitness(vdot));
   }
   return lines.join('\n');
 }

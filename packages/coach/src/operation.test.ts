@@ -10,9 +10,8 @@ import type {
 import { changeNote, proposalOf } from '@openrun/training';
 import type { NoteExtra, PlanChangeBody } from '@openrun/training';
 import { DEFAULT_GRANTS, planOf } from './data.js';
-import { TODAY, raceData } from './fixtures.test-helpers.js';
+import { ENGLISH as text, TODAY, raceData } from './fixtures.test-helpers.js';
 import { changeLabel, changedCategories, sharedNote, undoLabel } from './operation.js';
-import { text } from './text.js';
 
 const data = raceData();
 const plan = planOf(data) as Plan;
@@ -125,7 +124,7 @@ describe('changeLabel', () => {
     unit: 'km' | 'mi' = 'km',
     p: Plan = plan,
     extra: NoteExtra = {},
-  ) => changeLabel(changeNote(body, p, unit, extra), { unit, today: TODAY });
+  ) => changeLabel(text, changeNote(body, p, unit, extra), { unit, today: TODAY });
 
   it('names a move by session and weekday', () => {
     expect(label({ op: 'moveSession', args: { sessionId: run.id, toDate: '2026-12-19' } })).toBe(
@@ -230,9 +229,9 @@ describe('changeLabel', () => {
 
   it('names an undo by the change it undoes', () => {
     const context = { unit: 'km', today: TODAY } as const;
-    expect(undoLabel({ kind: 'easeBackIn' }, context)).toBe('Undo: "Ease back in"');
+    expect(undoLabel(text, { kind: 'easeBackIn' }, context)).toBe('Undo: "Ease back in"');
     const named = { kind: 'tuneUp', date: '2027-01-02', distanceM: 5000, name: 'A "B"' } as const;
-    expect(undoLabel(named, context)).toBe('Undo: "Tune-up race: A \\"B\\", 2 Jan"');
+    expect(undoLabel(text, named, context)).toBe('Undo: "Tune-up race: A \\"B\\", 2 Jan"');
   });
 
   it('leaves the activity a change was made after out without access to runs', () => {

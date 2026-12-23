@@ -1351,7 +1351,16 @@ export const EXAMPLES: Examples<Shown> = {
         [undefined, 2980],
         [2980, undefined],
       ],
-      tuneUpTime: [[1450, 1430]],
+      tuneUpTime: [
+        [
+          { targetTimeS: 1450, goal: true },
+          { targetTimeS: 1430, goal: true },
+        ],
+        [
+          { targetTimeS: 1450, goal: false },
+          { targetTimeS: 1430, goal: false },
+        ],
+      ],
     },
     newFitness: [[44.6]],
     undo: [[`"${NAMED}"`]],

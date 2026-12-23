@@ -47,7 +47,7 @@ import {
 import type { ChangeBody } from './operation.js';
 import { previewSummary } from './preview.js';
 import { dateArg } from './readtools.js';
-import { dateText, hoursMinutesText, sessionLine, text } from './text.js';
+import { quotedSession } from './text.js';
 import { CHANGES_PLAN, READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import type { JsonSchema } from './schema.js';
@@ -93,13 +93,16 @@ function proposalFor(
   return { proposed, diff: diffPlans(plan, proposed), warnings: [] };
 }
 
+const labelOfUndo = ({ data, text, grants }: CoachContext, entryId: string): string =>
+  undoLabel(text, sharedNote(historyEntry(historyOf(data), entryId).note, grants), contextOf(data));
+
 function previewChange(
   ctx: CoachContext,
   plan: Plan,
   body: ChangeBody,
   { note: given, own = ['plan'], ...extra }: PreviewOptions = {},
 ): ToolResult {
-  const { data, grants, previews } = ctx;
+  const { data, text, grants, previews } = ctx;
   const { doc, today, waiting } = data;
   const base = doc.chain;
   if (base === undefined) throw new NoPlanError();
@@ -114,17 +117,16 @@ function previewChange(
   let shown: { note?: ChangeNote } = {};
   let operation: Operation;
   if (body.op === 'undo') {
-    const { note } = historyEntry(historyOf(data), body.args.entryId);
-    label = undoLabel(sharedNote(note, grants), context);
+    label = labelOfUndo(ctx, body.args.entryId);
     operation = makeOperation(body, now, waiting);
   } else {
     const note = given ?? changeNote(body, plan, context.unit, extra);
-    label = changeLabel(note, context);
+    label = changeLabel(text, note, context);
     shown = { note };
     operation = makeOperation({ ...body, entry: { id, note } }, now, waiting);
   }
   const after = applyOperation(doc, operation).doc;
-  const summary = previewSummary(proposal, data, label, after);
+  const summary = previewSummary(text, proposal, data, label, after);
   previews.add({
     id,
     summary,
@@ -235,18 +237,10 @@ function activityCard(plan: Plan, data: CoachData) {
   return suggestion && activity ? { suggestion, activity } : undefined;
 }
 
-const COMPARISON_WORDS = {
-  harder: 'harder than',
-  aboutAs: 'about as hard as',
-  nearly: 'nearly as hard as',
-};
-const RUN_WORDS = { long: 'long run', quality: 'workout' };
-const SKIP_WORDS = { ill: 'ill', injured: 'injured', tiredOrSore: 'tired or sore' };
-
 function suggestions(ctx: CoachContext, plan: Plan): ToolResult {
-  const { data } = ctx;
+  const { data, text } = ctx;
   const { today } = data;
-  const unit = unitOf(data);
+  const said = text.adjust.suggestion;
   const cards: { id: string; text: string; [fact: string]: unknown }[] = [];
 
   const found = activityCard(plan, data);
@@ -254,13 +248,13 @@ function suggestions(ctx: CoachContext, plan: Plan): ToolResult {
     const { suggestion: s, activity } = found;
     const choices = [...(s.canShorten ? ['shorten'] : []), ...(s.canEase ? ['ease'] : [])];
     // The activity's type and length are runs data
-    const what =
+    const summary =
       ctx.grants.runs === 'none'
-        ? 'A recent activity'
-        : `Your ${hoursMinutesText(Math.max(1, Math.round(activity.durationS / 60)))} ${text.activityNoun(activity.type)}`;
+        ? text.coach.hiddenActivity(s)
+        : said.activity.summary(activity, s);
     cards.push({
       id: 'activity',
-      text: `${what} ${s.when} was ${COMPARISON_WORDS[s.comparison]} your ${RUN_WORDS[s.run]} ${s.runDay}. Choices: ${choices.join(', ')}.`,
+      text: `${summary} Choices: ${choices.join(', ')}.`,
       sessionId: s.sessionId,
       run: s.run,
       choices,
@@ -271,7 +265,7 @@ function suggestions(ctx: CoachContext, plan: Plan): ToolResult {
   if (missed) {
     cards.push({
       id: 'missed',
-      text: `${missed.fullWeek ? 'You’ve missed a week of runs.' : `You’ve missed ${missed.missed} runs since ${dateText(missed.since, 'day')}.`} Accepting eases back in.`,
+      text: `${said.missed.summary(missed)} Accepting eases back in.`,
       missed: missed.missed,
       since: missed.since,
       fullWeek: missed.fullWeek,
@@ -282,7 +276,7 @@ function suggestions(ctx: CoachContext, plan: Plan): ToolResult {
   if (pace) {
     cards.push({
       id: 'pace',
-      text: `The last sessions look ${pace.direction === 'up' ? 'easier' : 'harder'} than planned. Accepting updates paces to VDOT ${pace.toVdot.toFixed(1)}.`,
+      text: `${said.pace.summary(pace.direction, pace.toVdot)} Accepting updates the paces.`,
       direction: pace.direction,
       fromVdot: pace.fromVdot,
       toVdot: pace.toVdot,
@@ -299,7 +293,7 @@ function suggestions(ctx: CoachContext, plan: Plan): ToolResult {
         : `ease_off from ${skip.window.start} for ${skip.window.days} days`;
     cards.push({
       id: 'skip',
-      text: `Skipped ${sessionLine(skipped, unit)} · ${SKIP_WORDS[skip.reason]}. Nothing to accept; the runner may want ${offer}.`,
+      text: `${said.skip.summary(quotedSession(skipped), skip.reason, today, unitOf(data))} Nothing to accept; the runner may want ${offer}.`,
       sessionId: skip.sessionId,
       reason: skip.reason,
       ...(skip.kind === 'away' ? { trip: skip.trip } : { window: skip.window }),
@@ -370,15 +364,20 @@ function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResu
   if (saved) {
     if (saved.note === undefined) return { text: 'Already applied.' };
     const note = sharedNote(saved.note, ctx.grants);
-    const label = changeLabel(note, contextOf(ctx.data));
+    const label = changeLabel(ctx.text, note, contextOf(ctx.data));
     return { text: `Already applied: ${label}.`, data: { label, note } };
   }
   const preview = ctx.previews.take(id, ctx.data.doc.chain, ctx.now);
   const denied = deniedCategory(preview.categories, ctx.grants);
   if (denied) return notAllowed(denied);
   const { note, operation } = preview;
-  // Worded again, as the day can have changed since the preview
-  const label = note === undefined ? preview.label : changeLabel(note, contextOf(ctx.data));
+  // Worded again, as the day or the runner's language can have changed since the preview
+  const label =
+    operation.op === 'undo'
+      ? labelOfUndo(ctx, operation.args.entryId)
+      : note === undefined
+        ? preview.label
+        : changeLabel(ctx.text, note, contextOf(ctx.data));
   const named = { label, ...(note !== undefined && { note }) };
   // An activity suggestion holds how hard the activity was, which is runs data
   const hidden =

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { textFor } from '@openrun/text';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, historyOf, planOf, unitOf } from '../src/data.js';
 import { PLAN_TOOLS } from '../src/plantools.js';
@@ -163,6 +164,7 @@ describe('readExport', () => {
       PLAN_TOOLS,
       {
         data,
+        text: textFor('en'),
         grants: DEFAULT_GRANTS,
         now: new Date('2026-12-09T10:00:00Z'),
         previews: new PreviewBook(() => 'id'),

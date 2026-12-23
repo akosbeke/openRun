@@ -1,10 +1,10 @@
 import { InvalidRequestError, deepEqual } from '@openrun/engine';
 import type { ChangeNote, Proposal } from '@openrun/engine';
-import type { ChangeContext } from '@openrun/text';
+import type { ChangeContext, Text } from '@openrun/text';
 import type { HistoryEntry, OperationBody, PlanChangeBody } from '@openrun/training';
 import { unitOf } from './data.js';
 import type { Category, CoachData, Grants } from './data.js';
-import { quotedName, runnerText, text } from './text.js';
+import { quotedName, runnerText } from './text.js';
 
 // What a coach tool asks for: a plan change, or undoing one
 export type ChangeBody =
@@ -32,11 +32,11 @@ export const contextOf = (data: CoachData): ChangeContext => ({
 });
 
 // The words the app puts on a change, with a name the runner typed quoted as data
-export const changeLabel = (note: ChangeNote, context: ChangeContext): string =>
+export const changeLabel = (text: Text, note: ChangeNote, context: ChangeContext): string =>
   text.change(note.kind === 'tuneUp' ? quotedName(note) : note, context);
 
-export const undoLabel = (note: ChangeNote, context: ChangeContext): string =>
-  `Undo: ${runnerText(text.change(note, context))}`;
+export const undoLabel = (text: Text, note: ChangeNote, context: ChangeContext): string =>
+  text.coach.undo(runnerText(text.change(note, context)));
 
 // The activity a change was made after is runs data; the app puts its type in the note. The session
 // and its day are the plan's

@@ -122,6 +122,10 @@ describe('what a step is run to', () => {
     expect(coach.target({ hrZone, effort: 2 }, 'km', limits)).toBe(said);
   });
 
+  it('in miles', () => {
+    expect(coach.target({ paceCeiling: 330, effort: 2 }, 'mi')).toBe('no faster than 8:51 /mi');
+  });
+
   it('shows a step with its length, its target and the treadmill speed', () => {
     const rep: Step = {
       kind: 'run',
@@ -129,6 +133,7 @@ describe('what a step is run to', () => {
       target: { pace: { fast: 240, slow: 240 }, effort: 5 },
     };
     expect(coach.step(rep, 'km')).toBe('Run 800 m, 4:00–4:00 /km, treadmill 15.0 km/h');
+    expect(coach.step(rep, 'mi')).toBe('Run 800 m, 6:26–6:26 /mi, treadmill 9.3 mph');
     const jog: Step = {
       kind: 'recover',
       goal: { type: 'time', seconds: 90 },
@@ -145,7 +150,12 @@ it('shows a target that changes', () => {
   ).toBe('Easy run: no faster than 5:30 /km → HR zone 2');
   expect(targetChange.goalTime(undefined, 2980)).toBe('Goal time: none → 49:40');
   expect(targetChange.goalTime(3725, undefined)).toBe('Goal time: 1:02:05 → none');
-  expect(targetChange.tuneUpTime(1500, 1470)).toBe('Target time: 25:00 → 24:30');
+  expect(
+    targetChange.tuneUpTime({ ...tuneUp, goal: true }, { targetTimeS: 1470, goal: true }),
+  ).toBe('Target time: 25:00 → 24:30');
+  expect(targetChange.tuneUpTime(tuneUp, { targetTimeS: 1470, goal: false })).toBe(
+    'Target time: 25:00 → 24:30',
+  );
 });
 
 it('says what else a change does', () => {

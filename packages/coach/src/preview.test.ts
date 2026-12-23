@@ -4,9 +4,8 @@ import { applyOperation, makeOperation } from '@openrun/training';
 import type { ChainState, PlanChangeBody, TrainingDocument } from '@openrun/training';
 import { describe, expect, it } from 'vitest';
 import { planOf, unitOf } from './data.js';
-import { dateText, text } from './text.js';
 import { PreviewBook, previewSummary } from './preview.js';
-import { TODAY, raceData } from './fixtures.test-helpers.js';
+import { ENGLISH as text, TODAY, raceData } from './fixtures.test-helpers.js';
 
 const explain = text.reason;
 
@@ -37,7 +36,7 @@ const moved = appliedOf(moveBody);
 
 describe('previewSummary', () => {
   it('lists exactly the changed days of a move, in order, with →', () => {
-    const lines = previewSummary(move, data, 'Move', moved).split('\n');
+    const lines = previewSummary(text, move, data, 'Move', moved).split('\n');
     expect(lines[0]).toBe('Move');
     const dayLines = lines.slice(1, move.diff.days.length + 1);
     expect(move.diff.days.length).toBe(2);
@@ -48,33 +47,35 @@ describe('previewSummary', () => {
     expect(dayLines[0]).toContain(`${text.runName(run.nameId)} · `);
     expect(dayLines[0]).toContain(' + Strength · ');
     expect(dayLines.map((l) => l.slice(0, 10))).toEqual(
-      move.diff.days.map((d) => dateText(d.date, 'day')),
+      move.diff.days.map((d) => text.format.date(d.date, 'weekdayShort')),
     );
   });
 
   it('adds the engine warnings after the day lines', () => {
-    const lines = previewSummary(move, data, 'Move', moved).split('\n');
+    const lines = previewSummary(text, move, data, 'Move', moved).split('\n');
     expect(lines.slice(move.diff.days.length + 1)).toEqual(
       move.warnings.map((reason) => explain(reason, unitOf(data))),
     );
   });
 
   it('adds the follower line only when the applied document rebuilds the follower differently', () => {
-    expect(previewSummary(move, data, 'Move', moved)).not.toContain('lined-up');
+    expect(previewSummary(text, move, data, 'Move', moved)).not.toContain('lined-up');
     const withNext = raceData({ next: plan });
     expect(
-      previewSummary(move, withNext, 'Move', appliedOf(moveBody, withNext)).split('\n').at(-1),
+      previewSummary(text, move, withNext, 'Move', appliedOf(moveBody, withNext))
+        .split('\n')
+        .at(-1),
     ).toBe('Your lined-up plan is rebuilt to follow.');
   });
 
   it('states the new VDOT from the applied fitness log, and none when it stays', () => {
-    expect(previewSummary(move, data, 'Move', moved)).not.toContain('VDOT');
+    expect(previewSummary(text, move, data, 'Move', moved)).not.toContain('VDOT');
     const result = { distanceM: 10000, timeS: 2400, date: '2026-12-06' as IsoDate };
     const faster = appliedOf({ op: 'recalibrate', args: { result } });
     const vdot = faster.fitness.at(-1)?.vdot as number;
     expect(vdot).not.toBe(plan.profile.vdot);
     const proposal = recalibrate(plan, result, TODAY, []);
-    expect(previewSummary(proposal, data, 'Faster', faster).split('\n').at(-1)).toBe(
+    expect(previewSummary(text, proposal, data, 'Faster', faster).split('\n').at(-1)).toBe(
       `Your fitness value becomes VDOT ${vdot.toFixed(1)}.`,
     );
   });

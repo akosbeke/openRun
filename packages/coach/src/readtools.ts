@@ -1,5 +1,4 @@
 import {
-  FEET_PER_METRE,
   InvalidRequestError,
   activityLoad,
   countedRuns,
@@ -23,28 +22,17 @@ import type {
   Plan,
   RunSummary,
   SessionLog,
-  StrengthItem,
   StrengthSession,
   Week,
 } from '@openrun/engine';
+import type { Format, Text } from '@openrun/text';
 import { loadHr, planOf, unitOf } from './data.js';
 import type { CoachData } from './data.js';
 import { PAST_PLANS_TOOL } from './history.js';
 import { contextOf, sharedNote } from './operation.js';
 import { READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
-import {
-  NO_MAX_HR,
-  dateText,
-  distanceText,
-  paceText,
-  raceDistanceLabel,
-  runnerText,
-  speedText,
-  text,
-  timeText,
-  vdotText,
-} from './text.js';
+import { NO_MAX_HR, runnerText, sessionLine } from './text.js';
 
 const NO_PLAN = 'No plan in openRun yet.';
 // As long as the engine lets injury notes be
@@ -98,12 +86,13 @@ function inRange<T extends { date: string }>(
 const effortText = (effort: number | undefined) =>
   effort === undefined ? [] : [`Effort ${effort}/10`];
 
-function runLine(run: RunSummary, data: CoachData): string {
+function runLine(run: RunSummary, { data, text }: CoachContext): string {
+  const { format } = text;
   const unit = unitOf(data);
   const pace = averagePaceS(run, unit);
   return [
-    `${dateText(run.date, 'day')}: ${distanceText(run.distanceM, unit)} in ${timeText(run.movingS)}`,
-    pace === undefined ? undefined : `at ${paceText(pace, unit)}`,
+    `${format.date(run.date, 'weekdayShort')}: ${format.distance(run.distanceM, unit)} in ${format.raceTime(run.movingS)}`,
+    pace === undefined ? undefined : `at ${format.paceWithUnit(pace, unit)}`,
     runnerText(text.sourceName(run.source)),
     run.planned && runnerText(text.runName(run.planned.nameId)),
   ]
@@ -111,11 +100,12 @@ function runLine(run: RunSummary, data: CoachData): string {
     .join(' · ');
 }
 
-function listRuns(data: CoachData, args: Record<string, unknown>): ToolResult {
+function listRuns(ctx: CoachContext, args: Record<string, unknown>): ToolResult {
+  const { data, text } = ctx;
   const runs = inRange(data.doc.runs, args);
   if (runs.length === 0) return { text: 'No runs in this range.', data: { runs: [] } };
   return {
-    text: runs.map((r) => runLine(r, data)).join('\n'),
+    text: runs.map((r) => runLine(r, ctx)).join('\n'),
     data: {
       runs: runs.map((r) => ({
         id: r.id,
@@ -124,7 +114,9 @@ function listRuns(data: CoachData, args: Record<string, unknown>): ToolResult {
         movingS: r.movingS,
         averagePaceSPerKm: averagePaceS(r, unitOf(data)) ?? null,
         source: text.sourceName(r.source),
+        sourceId: r.source.bundleId,
         sessionName: r.planned ? text.runName(r.planned.nameId) : null,
+        nameId: r.planned?.nameId ?? null,
       })),
     },
   };
@@ -144,10 +136,15 @@ function linkedLog(data: CoachData, runId: string): { plan: Plan; log: SessionLo
   return undefined;
 }
 
-const heightText = (metres: number, unit: DistanceUnit): string =>
-  unit === 'mi' ? `${Math.round(metres * FEET_PER_METRE)} ft` : `${Math.round(metres)} m`;
+const speedText = (f: Format, kph: number, unit: DistanceUnit): string =>
+  f.measure(f.speedNumber(kph, unit), f.speedUnit(unit));
 
-function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
+const bestLine = ({ format }: Text, b: { distanceM: number; timeS: number }, unit: DistanceUnit) =>
+  `${format.raceDistance(b.distanceM, unit)}: ${format.raceTime(b.timeS)}`;
+
+function runDetail(ctx: CoachContext, args: Record<string, unknown>): ToolResult {
+  const { data, text } = ctx;
+  const { format } = text;
   const { today } = data;
   const unit = unitOf(data);
   const run = data.doc.runs.find((r) => r.id === args.runId);
@@ -171,19 +168,21 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
   const bests = runBestEfforts(run, track, personalRecords(countedRuns(data.doc.runs)));
 
   const lines = [
-    runLine(run, data),
+    runLine(run, ctx),
     `${run.location === 'outdoor' ? 'Outdoor' : 'Indoor'} run`,
-    ...(hr ? [`Heart rate: average ${hr.avg} bpm, max ${hr.max} bpm`] : []),
-    ...(run.ascentM !== undefined ? [`Ascent ${heightText(run.ascentM, unit)}`] : []),
-    ...(run.descentM !== undefined ? [`Descent ${heightText(run.descentM, unit)}`] : []),
+    ...(hr
+      ? [`Heart rate: average ${format.heartRate(hr.avg)}, max ${format.heartRate(hr.max)}`]
+      : []),
+    ...(run.ascentM !== undefined ? [`Ascent ${format.climb(run.ascentM, unit)}`] : []),
+    ...(run.descentM !== undefined ? [`Descent ${format.climb(run.descentM, unit)}`] : []),
     ...effortText(loggedEffort ?? run.effort),
   ];
   if (planned) lines.push(`Planned session: ${runnerText(text.runName(planned.nameId))}`);
   if (verdict) lines.push(`Verdict: ${verdict}`);
   reps.forEach((r, i) => {
-    const band = `${speedText(r.band.minKph, unit)}–${speedText(r.band.maxKph, unit)}`;
+    const band = `${speedText(format, r.band.minKph, unit)}–${speedText(format, r.band.maxKph, unit)}`;
     lines.push(
-      `Rep ${i + 1}: ${r.kph === undefined ? 'no speed' : speedText(r.kph, unit)} (target ${band})${r.verdict ? ` ${r.verdict}` : ''}`,
+      `Rep ${i + 1}: ${r.kph === undefined ? 'no speed' : speedText(format, r.kph, unit)} (target ${band})${r.verdict ? ` ${r.verdict}` : ''}`,
     );
   });
   if (splits.length > 0) {
@@ -191,20 +190,17 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
       'Splits:',
       ...splits.map(
         (s) =>
-          `${s.index}: ${paceText(s.paceS, unit)}${s.avgHr !== undefined ? ` · ${s.avgHr} bpm` : ''}${s.distanceM < 900 ? ` (${distanceText(s.distanceM, unit)})` : ''}`,
+          `${s.index}: ${format.paceWithUnit(s.paceS, unit)}${s.avgHr !== undefined ? ` · ${format.heartRate(s.avgHr)}` : ''}${s.distanceM < 900 ? ` (${format.distance(s.distanceM, unit)})` : ''}`,
       ),
     );
   }
   if (zones && zoneSeconds) {
     lines.push(
-      `Time in zones (limits ${zones.limits.join('/')} bpm): ${zoneSeconds.map((s, i) => `Z${i + 1} ${timeText(s)}`).join(', ')}`,
+      `Time in zones (limits ${zones.limits.join('/')} bpm): ${zoneSeconds.map((s, i) => `Z${i + 1} ${format.raceTime(s)}`).join(', ')}`,
     );
   }
   if (bests.length > 0) {
-    lines.push(
-      'Best efforts:',
-      ...bests.map((b) => `${raceDistanceLabel(b.distanceM, unit)}: ${timeText(b.timeS)}`),
-    );
+    lines.push('Best efforts:', ...bests.map((b) => bestLine(text, b, unit)));
   }
   return {
     text: lines.join('\n'),
@@ -217,7 +213,9 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
       elapsedS: run.elapsedS,
       averagePaceSPerKm: pace ?? null,
       source: text.sourceName(run.source),
+      sourceId: run.source.bundleId,
       sessionName: nameId === undefined ? null : text.runName(nameId),
+      nameId: nameId ?? null,
       ascentM: run.ascentM ?? null,
       descentM: run.descentM ?? null,
       hr: hr ?? null,
@@ -238,26 +236,28 @@ function runDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
   };
 }
 
-function activityLine(a: ActivityRecord, load: number, data: CoachData): string {
+function activityLine(a: ActivityRecord, load: number, { data, text }: CoachContext): string {
+  const { format } = text;
   return [
-    `${dateText(a.date, 'day')}: ${text.activityName(a.type)}`,
-    timeText(a.durationS),
-    a.distanceM !== undefined ? distanceText(a.distanceM, unitOf(data)) : undefined,
-    a.avgHr !== undefined ? `${a.avgHr} bpm` : undefined,
+    `${format.date(a.date, 'weekdayShort')}: ${text.activityName(a.type)}`,
+    format.raceTime(a.durationS),
+    a.distanceM !== undefined ? format.distance(a.distanceM, unitOf(data)) : undefined,
+    a.avgHr !== undefined ? format.heartRate(a.avgHr) : undefined,
     `load ${load}`,
   ]
     .filter((x) => x !== undefined)
     .join(' · ');
 }
 
-function listActivities(data: CoachData, args: Record<string, unknown>): ToolResult {
+function listActivities(ctx: CoachContext, args: Record<string, unknown>): ToolResult {
+  const { data } = ctx;
   const items = inRange(data.doc.activities, args);
   if (items.length === 0) return { text: 'No activities in this range.', data: { activities: [] } };
   const hr = loadHr(data);
   const vdot = planOf(data)?.profile.vdot;
   const rows = items.map((a) => ({ a, load: Math.round(activityLoad(a, hr, vdot)) }));
   return {
-    text: rows.map(({ a, load }) => activityLine(a, load, data)).join('\n'),
+    text: rows.map(({ a, load }) => activityLine(a, load, ctx)).join('\n'),
     data: {
       activities: rows.map(({ a, load }) => ({
         id: a.id,
@@ -272,7 +272,7 @@ function listActivities(data: CoachData, args: Record<string, unknown>): ToolRes
   };
 }
 
-function causeText(cause: FitnessCause, { data, grants }: CoachContext): string {
+function causeText(cause: FitnessCause, { data, grants, text }: CoachContext): string {
   switch (cause.kind) {
     case 'plan':
       return `plan started (${cause.planKind})`;
@@ -284,7 +284,8 @@ function causeText(cause: FitnessCause, { data, grants }: CoachContext): string 
 }
 
 function fitness(ctx: CoachContext): ToolResult {
-  const { data } = ctx;
+  const { data, grants, text } = ctx;
+  const { format } = text;
   const unit = unitOf(data);
   const vdot = data.doc.fitness.at(-1)?.vdot ?? planOf(data)?.profile.vdot;
   if (vdot === undefined) return { text: 'No fitness estimate in openRun yet.' };
@@ -294,26 +295,23 @@ function fitness(ctx: CoachContext): ToolResult {
     best ? [{ distanceM, timeS: best.timeS, date: best.run.date }] : [],
   );
   const lines = [
-    `Current VDOT: ${vdotText(vdot)}`,
+    `Current VDOT: ${format.vdot(vdot)}`,
     'Estimated race times at this fitness:',
-    ...estimates.map((e) => `${raceDistanceLabel(e.distanceM, unit)}: ${timeText(e.timeS)}`),
+    ...estimates.map((e) => bestLine(text, e, unit)),
   ];
   if (data.doc.fitness.length > 0) {
     lines.push(
       'Fitness log:',
       ...data.doc.fitness.map(
         (e) =>
-          `${dateText(e.date, 'short')}: VDOT ${vdotText(e.vdot)} · ${causeText(e.cause, ctx)}`,
+          `${format.date(e.date, 'short')}: VDOT ${format.vdot(e.vdot)} · ${causeText(e.cause, ctx)}`,
       ),
     );
   }
   if (bests.length > 0) {
     lines.push(
       'Best efforts across runs:',
-      ...bests.map(
-        (b) =>
-          `${raceDistanceLabel(b.distanceM, unit)}: ${timeText(b.timeS)} (${dateText(b.date, 'short')})`,
-      ),
+      ...bests.map((b) => `${bestLine(text, b, unit)} (${format.date(b.date, 'short')})`),
     );
   }
   return {
@@ -325,6 +323,8 @@ function fitness(ctx: CoachContext): ToolResult {
         date: e.date,
         vdot: e.vdot,
         cause: causeText(e.cause, ctx),
+        kind: e.cause.kind,
+        ...(e.cause.kind === 'change' && { note: sharedNote(e.cause.note, grants) }),
       })),
       bests,
     },
@@ -379,12 +379,7 @@ function profile(data: CoachData): ToolResult {
   };
 }
 
-function itemText(i: StrengthItem): string {
-  const amount = 'reps' in i ? `${i.reps}` : `${i.seconds} s`;
-  return `${text.exercise(i.exerciseId)} ${i.sets} × ${amount}${i.perSide ? ' per side' : ''}`;
-}
-
-function strengthWeek(data: CoachData, args: Record<string, unknown>): ToolResult {
+function strengthWeek({ data, text }: CoachContext, args: Record<string, unknown>): ToolResult {
   const { today } = data;
   const plan = planOf(data);
   if (!plan) return { text: NO_PLAN };
@@ -416,8 +411,8 @@ function strengthWeek(data: CoachData, args: Record<string, unknown>): ToolResul
     text: [
       `Week ${week.index}`,
       ...rows.flatMap(({ s, items }) => [
-        `${dateText(s.date, 'day')}: ${s.type} body, ${s.intensity}, ${s.minutes} min`,
-        ...items.map((i) => `- ${itemText(i)}`),
+        sessionLine(text, s, unitOf(data)),
+        ...items.map((i) => `- ${text.plan.session.strengthItem(i)}`),
       ]),
     ].join('\n'),
     data: {
@@ -447,7 +442,7 @@ export const READ_TOOLS: readonly Tool[] = [
     access: 'see',
     annotations: READ_ONLY,
     inputSchema: LIST_SCHEMA,
-    run: ({ data }, args) => listRuns(data, args),
+    run: listRuns,
   },
   {
     name: 'run_detail',
@@ -463,7 +458,7 @@ export const READ_TOOLS: readonly Tool[] = [
       required: ['runId'],
       additionalProperties: false,
     },
-    run: ({ data }, args) => runDetail(data, args),
+    run: runDetail,
   },
   {
     name: 'list_activities',
@@ -474,7 +469,7 @@ export const READ_TOOLS: readonly Tool[] = [
     access: 'see',
     annotations: READ_ONLY,
     inputSchema: LIST_SCHEMA,
-    run: ({ data }, args) => listActivities(data, args),
+    run: listActivities,
   },
   {
     name: 'fitness',
@@ -513,7 +508,7 @@ export const READ_TOOLS: readonly Tool[] = [
       },
       additionalProperties: false,
     },
-    run: ({ data }, args) => strengthWeek(data, args),
+    run: strengthWeek,
   },
   PAST_PLANS_TOOL,
 ];

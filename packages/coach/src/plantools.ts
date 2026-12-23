@@ -1,5 +1,4 @@
 import {
-  FEET_PER_METRE,
   InvalidRequestError,
   distanceMetres,
   logFor,
@@ -11,54 +10,25 @@ import {
 import type {
   Block,
   DistanceUnit,
-  HrZone,
   Plan,
-  PlanRequest,
-  ResolvedZones,
+  PlanRecord,
   RunSteps,
   Session,
   SessionLog,
   Step,
   Week,
+  ZoneLimits,
 } from '@openrun/engine';
+import type { StepGroup, Text } from '@openrun/text';
+import { changeNote } from '@openrun/training';
+import type { PlanChangeBody } from '@openrun/training';
 import { historyOf, planOf, unitOf } from './data.js';
-import type { CoachData } from './data.js';
 import { contextOf, sharedNote } from './operation.js';
 import { READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
-import {
-  NO_MAX_HR,
-  dateRangeText,
-  dateText,
-  distanceText,
-  durationText,
-  paceRangeText,
-  paceText,
-  raceDistanceLabel,
-  runnerText,
-  sessionLine,
-  speedText,
-  text,
-  timeText,
-  todayText,
-  vdotText,
-} from './text.js';
+import { NO_MAX_HR, runnerText, sessionLine } from './text.js';
 
 const NO_PLAN = 'No plan in openRun yet.';
-
-const KIND_NAMES: Record<Exclude<PlanRequest['kind'], 'race'>, string> = {
-  runWalk: 'Run/walk plan',
-  base: 'Base plan',
-  recovery: 'Recovery plan',
-};
-
-const ADJUSTMENT_NAMES: Record<NonNullable<Week['adjustment']>, string> = {
-  shortened: 'shortened',
-  away: 'away',
-  easing: 'eased',
-  tuneUp: 'tune-up',
-  return: 'easing back in',
-};
 
 const DAY_MS = 86_400_000;
 const addDays = (iso: string, days: number): string =>
@@ -75,18 +45,22 @@ const noPlan = (): ToolResult => ({ text: NO_PLAN });
 // Weeks are numbered by the engine index, which can start at 0 with a lead-in
 const lastWeek = (plan: Plan): number | undefined => plan.weeks.at(-1)?.index;
 
-export function goalText(plan: Plan, unit: DistanceUnit): { text: string; data: object } {
+export function goalText(
+  { format, shared }: Text,
+  plan: Plan,
+  unit: DistanceUnit,
+): { text: string; data: object } {
   const { request } = plan;
   if (request.kind !== 'race') {
-    return { text: KIND_NAMES[request.kind], data: { kind: request.kind } };
+    return { text: shared.planName(request, unit), data: { kind: request.kind } };
   }
   const { race } = request;
   const metres = distanceMetres(race.distance);
   const parts = [
     ...(race.name ? [`Runner's text: ${runnerText(race.name)}`] : []),
-    raceDistanceLabel(metres, unit),
-    dateText(race.date, 'day'),
-    ...(race.goalTimeS !== undefined ? [`goal time ${timeText(race.goalTimeS)}`] : []),
+    format.raceDistance(metres, unit),
+    format.date(race.date, 'weekdayShort'),
+    ...(race.goalTimeS !== undefined ? [`goal time ${format.raceTime(race.goalTimeS)}`] : []),
   ];
   return {
     text: `Race, ${parts.join(' · ')}`,
@@ -111,39 +85,43 @@ function statusText(log: SessionLog | undefined): string {
   return log.status === 'skipped' && log.skipReason ? `skipped (${log.skipReason})` : log.status;
 }
 
-const sessionData = (plan: Plan, s: Session, unit: DistanceUnit) => ({
+const sessionData = (text: Text, plan: Plan, s: Session, unit: DistanceUnit) => ({
   id: s.id,
   date: s.date,
   kind: s.kind,
-  line: sessionLine(s, unit),
+  nameId: s.kind === 'run' ? s.nameId : null,
+  line: sessionLine(text, s, unit),
   status: statusOf(plan, s),
 });
 
-function overview(data: CoachData): ToolResult {
+function overview({ data, text }: CoachContext): ToolResult {
+  const { format } = text;
   const { today } = data;
+  const todayLine = `Today is ${format.date(today, 'long')}.`;
   const plan = planOf(data);
   const unit = unitOf(data);
-  if (!plan) return { text: `${todayText(today)}\n${NO_PLAN}`, data: { today } };
-  const goal = goalText(plan, unit);
+  if (!plan) return { text: `${todayLine}\n${NO_PLAN}`, data: { today } };
+  const goal = goalText(text, plan, unit);
   const week = currentWeek(plan, today);
   const weekNumber = week?.index;
-  const lines = [todayText(today), `Goal: ${goal.text}`];
+  const lines = [todayLine, `Goal: ${goal.text}`];
   if (week) {
     lines.push(
-      `Now: ${text.phaseName[week.phase]} phase, week ${week.index} of ${lastWeek(plan)}${week.isCutback ? ' (cutback week)' : ''}`,
+      `Now: ${text.phaseName[week.phase]} phase, week ${week.index} of ${lastWeek(plan)}${week.isCutback ? ` (${text.plan.week.cutback})` : ''}`,
     );
   } else {
     const first = plan.weeks[0];
     lines.push(
       first && today < first.startDate
-        ? `Now: the plan starts on ${dateText(first.startDate, 'day')}`
+        ? `Now: the plan starts on ${format.date(first.startDate, 'weekdayShort')}`
         : 'Now: the plan has ended',
     );
   }
   const { vdot, paces } = plan.profile;
   if (vdot !== undefined && paces) {
+    const pace = (sPerKm: number) => format.paceWithUnit(sPerKm, unit);
     lines.push(
-      `VDOT ${vdotText(vdot)}${plan.profile.vdotEstimated ? ' (estimated)' : ''}. Paces: easy up to ${paceText(paces.easyCeiling, unit)}, marathon ${paceText(paces.marathon, unit)}, threshold ${paceText(paces.threshold, unit)}, interval ${paceText(paces.interval, unit)}, repetition ${paceText(paces.repetition, unit)}`,
+      `VDOT ${format.vdot(vdot)}${plan.profile.vdotEstimated ? ' (estimated)' : ''}. Paces: easy ${format.paceCeiling(paces.easyCeiling, unit)}, marathon ${pace(paces.marathon)}, threshold ${pace(paces.threshold)}, interval ${pace(paces.interval)}, repetition ${pace(paces.repetition)}`,
     );
   }
   const days = runDaysOn(plan, week?.startDate ?? today);
@@ -151,12 +129,12 @@ function overview(data: CoachData): ToolResult {
     `Run days: ${days.availableDays.join(', ')} (long run ${days.longRunDay}, ${days.runsPerWeek} runs a week)`,
   );
   if (week) {
-    lines.push('This week:', ...week.sessions.map((s) => sessionLine(s, unit)));
+    lines.push('This week:', ...week.sessions.map((s) => sessionLine(text, s, unit)));
   }
   const next = data.doc.chain?.next?.plan.request ?? plan.nextPlan;
   if (next) {
     lines.push(
-      `Next plan lined up: ${next.kind === 'race' ? 'race plan' : KIND_NAMES[next.kind]}, starting ${dateText(next.startDate, 'day')}`,
+      `Next plan lined up: ${next.kind === 'race' ? 'race plan' : text.shared.planName(next, unit)}, starting ${format.date(next.startDate, 'weekdayShort')}`,
     );
   }
   return {
@@ -181,60 +159,57 @@ function overview(data: CoachData): ToolResult {
       runDays: days.availableDays,
       longRunDay: days.longRunDay,
       runsPerWeek: days.runsPerWeek,
-      thisWeek: (week?.sessions ?? []).map((s) => sessionData(plan, s, unit)),
+      thisWeek: (week?.sessions ?? []).map((s) => sessionData(text, plan, s, unit)),
       next: next ? { kind: next.kind, startDate: next.startDate } : null,
     },
   };
 }
 
-// As the app's sheets: °F and ft for a runner in miles
-const temperatureText = (celsius: number, unit: DistanceUnit): string =>
-  unit === 'mi' ? `${Math.round((celsius * 9) / 5 + 32)} °F` : `${celsius} °C`;
-const elevationText = (metres: number, unit: DistanceUnit): string =>
-  unit === 'mi' ? `${Math.round(metres * FEET_PER_METRE)} ft` : `${metres} m`;
-
-function adjustmentNotes(plan: Plan, week: Week, unit: DistanceUnit): string[] {
-  const notes = week.adjustment ? [`Week is ${ADJUSTMENT_NAMES[week.adjustment]}`] : [];
-  for (const record of plan.adjustments ?? []) {
-    switch (record.kind) {
-      case 'heat':
-        if (inWeek(week, record.date)) {
-          notes.push(
-            `Hot day ${dateText(record.date, 'day')}: ${temperatureText(record.celsius, unit)}`,
-          );
-        }
-        break;
-      case 'altitude': {
-        const end = addDays(record.window.start, record.window.days - 1);
-        if (overlapsWeek(week, record.window.start, end)) {
-          notes.push(
-            `At altitude ${elevationText(record.metres, unit)}, ${dateRangeText(record.window.start, end)}`,
-          );
-        }
-        break;
-      }
-      case 'away':
-        if (overlapsWeek(week, record.trip.start, record.trip.end)) {
-          notes.push(
-            `Away ${dateRangeText(record.trip.start, record.trip.end)}, ${record.trip.running === 'none' ? 'no running' : 'easy running'}`,
-          );
-        }
-        break;
-      case 'easing': {
-        const end = addDays(record.window.start, record.window.days - 1);
-        if (overlapsWeek(week, record.window.start, end)) {
-          notes.push(`Eased ${dateRangeText(record.window.start, end)}`);
-        }
-        break;
-      }
-      default:
-        break;
+// The change behind a record that reaches into the week
+function changeInWeek(week: Week, record: PlanRecord): PlanChangeBody | undefined {
+  switch (record.kind) {
+    case 'heat': {
+      const { date, celsius } = record;
+      return inWeek(week, date) ? { op: 'hotDay', args: { day: { date, celsius } } } : undefined;
     }
+    case 'altitude': {
+      const { window, metres } = record;
+      return overlapsWeek(week, window.start, addDays(window.start, window.days - 1))
+        ? { op: 'atAltitude', args: { stay: { window, metres } } }
+        : undefined;
+    }
+    case 'away': {
+      const { trip } = record;
+      return overlapsWeek(week, trip.start, trip.end)
+        ? { op: 'goAway', args: { trip } }
+        : undefined;
+    }
+    case 'easing': {
+      const { window } = record;
+      return overlapsWeek(week, window.start, addDays(window.start, window.days - 1))
+        ? { op: 'easeOff', args: { window } }
+        : undefined;
+    }
+    default:
+      return undefined;
   }
-  return notes;
 }
 
-function weekDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
+// In the words the app puts on the week and on each change
+function adjustmentNotes({ data, text }: CoachContext, plan: Plan, week: Week): string[] {
+  const context = contextOf(data);
+  return [
+    ...(week.adjustment ? [text.plan.week.adjustment[week.adjustment]] : []),
+    ...(plan.adjustments ?? []).flatMap((record) => {
+      const body = changeInWeek(week, record);
+      return body ? [text.change(changeNote(body, plan, context.unit), context)] : [];
+    }),
+  ];
+}
+
+function weekDetail(ctx: CoachContext, args: Record<string, unknown>): ToolResult {
+  const { data, text } = ctx;
+  const { format } = text;
   const { today } = data;
   const plan = planOf(data);
   const unit = unitOf(data);
@@ -265,17 +240,17 @@ function weekDetail(data: CoachData, args: Record<string, unknown>): ToolResult 
     }
   }
   const { index } = week;
-  const notes = adjustmentNotes(plan, week, unit);
+  const notes = adjustmentNotes(ctx, plan, week);
   const size = [
-    ...(week.plannedDistanceM !== undefined ? [distanceText(week.plannedDistanceM, unit)] : []),
-    durationText(week.plannedDurationS),
+    ...(week.plannedDistanceM !== undefined ? [format.distance(week.plannedDistanceM, unit)] : []),
+    format.duration(week.plannedDurationS),
   ].join(', ');
   const lines = [
-    `Week ${index} of ${lastWeek(plan)}: ${dateRangeText(week.startDate, weekEnd(week))}, ${text.phaseName[week.phase]} phase${week.isCutback ? ', cutback week' : ''}`,
+    `Week ${index} of ${lastWeek(plan)}: ${format.dateRange(week.startDate, weekEnd(week))}, ${text.phaseName[week.phase]} phase${week.isCutback ? `, ${text.plan.week.cutback}` : ''}`,
     `Planned: ${size}`,
     ...notes.map((n) => `Note: ${n}`),
     ...week.sessions.map(
-      (s) => `${sessionLine(s, unit)} [${statusText(logFor(plan, s.id))}] (${s.id})`,
+      (s) => `${sessionLine(text, s, unit)} [${statusText(logFor(plan, s.id))}] (${s.id})`,
     ),
   ];
   return {
@@ -290,59 +265,21 @@ function weekDetail(data: CoachData, args: Record<string, unknown>): ToolResult 
       plannedDistanceM: week.plannedDistanceM ?? null,
       plannedDurationS: week.plannedDurationS,
       notes,
-      sessions: week.sessions.map((s) => sessionData(plan, s, unit)),
+      sessions: week.sessions.map((s) => sessionData(text, plan, s, unit)),
     },
   };
 }
 
-function zoneText(zone: HrZone, zones: ResolvedZones | undefined): string {
-  if (!zones) return `HR zone ${zone}`;
-  const { limits } = zones;
-  if (zone === 1) return `HR zone 1: up to ${limits[0]} bpm`;
-  if (zone === 5) return `HR zone 5: above ${limits[3]} bpm`;
-  return `HR zone ${zone}: ${(limits[zone - 2] as number) + 1}–${limits[zone - 1]} bpm`;
-}
-
-function stepGoalText(step: Step, unit: DistanceUnit): string {
-  const { goal } = step;
-  switch (goal.type) {
-    case 'distance': {
-      const m = Math.round(goal.metres);
-      return m < 1000 && (unit === 'km' || m % 100 === 0) ? `${m} m` : distanceText(m, unit);
-    }
-    case 'time':
-      return goal.seconds < 120 ? `${Math.round(goal.seconds)} s` : durationText(goal.seconds);
-    case 'open':
-      return 'open';
-  }
-}
-
-// A step's target without the treadmill speed: pace range, pace ceiling, HR zone or effort
-export function targetText(
-  { pace, paceCeiling, hrZone, effort }: Step['target'],
-  unit: DistanceUnit,
-  zones?: ResolvedZones,
-): string {
-  if (pace) return paceRangeText(pace, unit);
-  if (paceCeiling !== undefined) return `up to ${paceText(paceCeiling, unit)}`;
-  if (hrZone !== undefined) return zoneText(hrZone, zones);
-  return text.effortName[effort];
-}
-
-function stepData(step: Step, unit: DistanceUnit, zones: ResolvedZones | undefined) {
+function stepData({ coach, format }: Text, step: Step, unit: DistanceUnit, limits?: ZoneLimits) {
   const { pace, paceCeiling, hrZone, effort } = step.target;
-  const target = pace
-    ? `${targetText(step.target, unit)}, treadmill ${speedText(plannedKph(pace, unit), unit)}`
-    : targetText(step.target, unit, zones);
-  const goal = stepGoalText(step, unit);
   return {
-    text: `${text.stepName[step.kind]} ${goal}, ${target}`,
+    text: coach.step(step, unit, limits),
     data: {
       kind: step.kind,
       goal: step.goal,
-      goalText: goal,
+      goalText: format.stepGoal(step.goal, unit),
       effort,
-      target,
+      target: coach.target(step.target, unit, limits),
       paceFastSPerKm: pace?.fast ?? null,
       paceSlowSPerKm: pace?.slow ?? null,
       paceCeilingSPerKm: paceCeiling ?? null,
@@ -352,18 +289,19 @@ function stepData(step: Step, unit: DistanceUnit, zones: ResolvedZones | undefin
   };
 }
 
-function sectionsOf(steps: RunSteps, unit: DistanceUnit, zones: ResolvedZones | undefined) {
+function sectionsOf(text: Text, steps: RunSteps, unit: DistanceUnit, limits?: ZoneLimits) {
   const single = (step: Step): Block => ({ repeat: 1, steps: [step] });
-  const raw = [
-    ...(steps.warmup ? [{ title: 'Warm-up', blocks: [single(steps.warmup)] }] : []),
-    ...(steps.blocks.length > 0 ? [{ title: 'Main', blocks: steps.blocks }] : []),
-    ...(steps.cooldown ? [{ title: 'Cool-down', blocks: [single(steps.cooldown)] }] : []),
+  const raw: { group: StepGroup; blocks: readonly Block[] }[] = [
+    ...(steps.warmup ? [{ group: 'warmup' as const, blocks: [single(steps.warmup)] }] : []),
+    ...(steps.blocks.length > 0 ? [{ group: 'main' as const, blocks: steps.blocks }] : []),
+    ...(steps.cooldown ? [{ group: 'cooldown' as const, blocks: [single(steps.cooldown)] }] : []),
   ];
-  return raw.map((section) => ({
-    title: section.title,
-    blocks: section.blocks.map((b) => ({
+  return raw.map(({ group, blocks }) => ({
+    group,
+    title: text.shared.stepGroup[group],
+    blocks: blocks.map((b) => ({
       repeat: b.repeat,
-      steps: b.steps.map((step) => stepData(step, unit, zones)),
+      steps: b.steps.map((step) => stepData(text, step, unit, limits)),
     })),
   }));
 }
@@ -379,7 +317,7 @@ function sectionLines(sections: ReturnType<typeof sectionsOf>): string[] {
   ]);
 }
 
-// A step whose text names an HR zone: targetText shows a pace first
+// A step whose text names an HR zone: a pace comes first
 const hasZoneStep = (steps: RunSteps): boolean =>
   [steps.warmup, ...steps.blocks.flatMap((b) => b.steps), steps.cooldown].some(
     (step) =>
@@ -389,20 +327,21 @@ const hasZoneStep = (steps: RunSteps): boolean =>
       step.target.hrZone !== undefined,
   );
 
-function detailOf(data: CoachData, plan: Plan, s: Session) {
+function detailOf({ data, text }: CoachContext, plan: Plan, s: Session) {
+  const { format } = text;
   const unit = unitOf(data);
-  const zones = resolveZones(data.doc.hr, data.healthBirthDate, data.today);
+  const limits = resolveZones(data.doc.hr, data.healthBirthDate, data.today)?.limits;
   const log = logFor(plan, s.id);
   const why = s.why.map((r) => text.reason(r, unit));
-  const lines = [`${sessionLine(s, unit)} [${statusText(log)}] (${s.id})`];
+  const lines = [`${sessionLine(text, s, unit)} [${statusText(log)}] (${s.id})`];
   const extra: Record<string, unknown> = {};
   switch (s.kind) {
     case 'run': {
-      const sections = sectionsOf(s, unit, zones);
+      const sections = sectionsOf(text, s, unit, limits);
       lines.push(...sectionLines(sections));
       extra.sections = sections;
       if (s.baseSteps) {
-        const base = sectionsOf(s.baseSteps, unit, zones);
+        const base = sectionsOf(text, s.baseSteps, unit, limits);
         lines.push(
           'Slowed from the sea-level session. Without the slowdown it would be:',
           ...sectionLines(base),
@@ -412,23 +351,22 @@ function detailOf(data: CoachData, plan: Plan, s: Session) {
       break;
     }
     case 'race':
-      lines.push(`Target time ${timeText(s.targetTimeS)}`);
+      lines.push(`Target time ${format.raceTime(s.targetTimeS)}`);
       if (s.forecast) {
-        lines.push(`Forecast ${timeText(s.forecast.fastS)}–${timeText(s.forecast.slowS)}`);
+        lines.push(`Forecast ${format.raceRange(s.forecast.fastS, s.forecast.slowS)}`);
       }
       extra.targetTimeS = s.targetTimeS;
       break;
     case 'tuneUp':
-      lines.push(`${s.goal ? 'Goal' : 'Predicted'} time ${timeText(s.targetTimeS)}`);
+      lines.push(`${s.goal ? 'Goal' : 'Predicted'} time ${format.raceTime(s.targetTimeS)}`);
       extra.targetTimeS = s.targetTimeS;
       break;
     case 'strength': {
-      const items = strengthChecklist(plan, s.id).map(
-        (item) =>
-          `${text.exercise(item.exerciseId)} ${item.sets} × ${'reps' in item ? item.reps : `${item.seconds} s`}${item.perSide ? ' each side' : ''}`,
-      );
+      const exercises = strengthChecklist(plan, s.id);
+      const items = exercises.map((item) => text.plan.session.strengthItem(item));
       lines.push('Checklist:', ...items.map((i) => `  ${i}`));
       extra.checklist = items;
+      extra.exercises = exercises;
       break;
     }
     case 'activity':
@@ -437,11 +375,17 @@ function detailOf(data: CoachData, plan: Plan, s: Session) {
   if (why.length > 0) lines.push('Why:', ...why.map((w) => `  ${w}`));
   return {
     text: lines.join('\n'),
-    data: { ...sessionData(plan, s, unit), why, ...extra },
+    data: {
+      ...sessionData(text, plan, s, unit),
+      why,
+      whyCodes: s.why.map((r) => r.code),
+      ...extra,
+    },
   };
 }
 
-function sessionDetail(data: CoachData, args: Record<string, unknown>): ToolResult {
+function sessionDetail(ctx: CoachContext, args: Record<string, unknown>): ToolResult {
+  const { data } = ctx;
   const plan = planOf(data);
   if (!plan) return noPlan();
   const { sessionId, date } = args as { sessionId?: string; date?: string };
@@ -461,7 +405,7 @@ function sessionDetail(data: CoachData, args: Record<string, unknown>): ToolResu
         : `no session on ${date}`,
     );
   }
-  const details = found.map((s) => detailOf(data, plan, s));
+  const details = found.map((s) => detailOf(ctx, plan, s));
   const unresolved =
     !resolveZones(data.doc.hr, data.healthBirthDate, data.today) &&
     found.some(
@@ -475,7 +419,7 @@ function sessionDetail(data: CoachData, args: Record<string, unknown>): ToolResu
   };
 }
 
-function recentChanges({ data, grants }: CoachContext): ToolResult {
+function recentChanges({ data, grants, text }: CoachContext): ToolResult {
   if (!planOf(data)) return noPlan();
   const context = contextOf(data);
   const items = historyOf(data).map((h) => {
@@ -487,7 +431,8 @@ function recentChanges({ data, grants }: CoachContext): ToolResult {
   return {
     text: [
       ...items.map(
-        (i) => `${i.id}: ${runnerText(i.label)} (applied ${dateText(dayOf(i.appliedAt), 'short')})`,
+        (i) =>
+          `${i.id}: ${runnerText(i.label)} (applied ${text.format.date(dayOf(i.appliedAt), 'short')})`,
       ),
       'These can be undone with undo_change.',
     ].join('\n'),
@@ -505,7 +450,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
     access: 'see',
     annotations: READ_ONLY,
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    run: ({ data }) => overview(data),
+    run: overview,
   },
   {
     name: 'plan_week',
@@ -527,7 +472,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
       },
       additionalProperties: false,
     },
-    run: ({ data }, args) => weekDetail(data, args),
+    run: weekDetail,
   },
   {
     name: 'session_detail',
@@ -548,7 +493,7 @@ export const PLAN_TOOLS: readonly Tool[] = [
       },
       additionalProperties: false,
     },
-    run: ({ data }, args) => sessionDetail(data, args),
+    run: sessionDetail,
   },
   {
     name: 'recent_changes',

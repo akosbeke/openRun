@@ -11,6 +11,7 @@ import type {
   PlanRequest,
   RunRecord,
 } from '@openrun/engine';
+import { textFor } from '@openrun/text';
 import { emptyDocument, newChainState, rebuildNext } from '@openrun/training';
 import type { ArchivedPlan, HistoryEntry } from '@openrun/training';
 import type { CoachData } from './data.js';
@@ -39,6 +40,8 @@ const run = (id: string, date: string, distanceM: number, movingS: number): RunR
     { t: movingS, d: distanceM },
   ],
 });
+
+export const ENGLISH = textFor('en');
 
 export const RUNS: readonly RunRecord[] = [
   run('run-2', '2026-12-08', 6000, 1980),

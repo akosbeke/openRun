@@ -37,16 +37,14 @@ export interface CoachWords {
 export function coachLines(f: Format, words: CoachWords) {
   const size = sessionSize(f);
 
-  const note = (s: Session): string | undefined => {
-    if (s.kind === 'strength') return words.strength(s);
-    return s.kind === 'tuneUp' ? words.tuneUpTime(s) : undefined;
+  const note = (s: Session): string[] => {
+    if (s.kind === 'strength') return [words.strength(s)];
+    return s.kind === 'tuneUp' ? [words.tuneUpTime(s)] : [];
   };
   const withoutDay = (s: Session, unit: DistanceUnit): string =>
-    [
-      words.sessionName(s, unit),
-      ...(namedByDistance(s) ? [] : [size(s, unit)]),
-      ...[note(s)].filter((n) => n !== undefined),
-    ].join(' · ');
+    [words.sessionName(s, unit), ...(namedByDistance(s) ? [] : [size(s, unit)]), ...note(s)].join(
+      ' · ',
+    );
   const onDay = (date: IsoDate, what: string): string => `${f.date(date, 'weekdayShort')}: ${what}`;
 
   const heartRates = (zone: HrZone, limits: ZoneLimits): string => {

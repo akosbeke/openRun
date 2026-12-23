@@ -30,8 +30,8 @@ export function coachText(f: Format, { rest, session }: PlanText): Text['coach']
     targetChange: {
       run: runTargetChange,
       goalTime: (beforeS, afterS) => `Célidő: ${time(beforeS)} → ${time(afterS)}`,
-      tuneUpTime: (beforeS, afterS) =>
-        `Tervezett idő: ${f.raceTime(beforeS)} → ${f.raceTime(afterS)}`,
+      tuneUpTime: (before, after) =>
+        `${after.goal ? 'Célidő' : 'Becsült idő'}: ${f.raceTime(before.targetTimeS)} → ${f.raceTime(after.targetTimeS)}`,
     },
     linedUpRebuilt: 'A már beállított következő tervedet is ehhez igazítjuk.',
     newFitness: (vdot) => `Az edzettséged új értéke: VDOT ${f.vdot(vdot)}.`,
