@@ -14,7 +14,7 @@ it.each([
   ['Shorten Long run to 24_h 00_min'],
   ['heti 34_km, leghosszabb futás: 11_km.'],
   ['Korábban 15_km-nél kevesebbet futottál, 30_percet egyben.'],
-  ['12_órás futás, 1,5_mérföldesek, 40_mp'],
+  ['12_órás futás, 1,5_mérföldes, 40_mp'],
   ['Befejezve · 10,5_/_279,6_km · Versenyidő: 50:10'],
   ['4_×_5, 3_×_40_s'],
   ['Run/walk intervals until you can run 30_minutes.'],
@@ -30,6 +30,10 @@ it.each([
   ['4,8_% langsamer, um 14:05_Uhr'],
 ])('keeps numbers with their units: %s', (words) => {
   expect(unbroken(words.replaceAll('_', ' '))).toBe(kept(words));
+});
+
+it('lets a long word after a number break at a syllable', () => {
+  expect(unbroken('Küszöbtempós 1,5 mérföldesek')).toBe('Küszöbtempós 1,5\u00a0mérföl\u00addesek');
 });
 
 it.each([

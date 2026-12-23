@@ -197,7 +197,7 @@ const badTexts = (page: Page) =>
       // each side. A browser without hyphenation breaks them anywhere, so there they are not judged
       const isOwn = parent.closest('.own-words:not(:lang(en))') !== null;
       for (const { 0: word, index } of hyphenates && isOwn
-        ? (node.textContent ?? '').matchAll(/[\p{L}\d%-]+/gu)
+        ? (node.textContent ?? '').matchAll(/[\p{L}\d%\u00ad-]+/gu)
         : []) {
         const tops = [...word].map((_, i) => {
           range.setStart(node, index + i);
@@ -207,7 +207,10 @@ const badTexts = (page: Page) =>
         });
         const isCut = tops.some(
           (top, i) =>
-            i > 0 && top !== tops[i - 1] && word[i - 1] !== '-' && (i < 4 || word.length - i < 4),
+            i > 0 &&
+            top !== tops[i - 1] &&
+            !/[-\u00ad]/.test(word[i - 1] ?? '') &&
+            (i < 4 || word.length - i < 4),
         );
         if (isCut) bad.push(`"${word}" breaks inside a syllable in "${text}"`);
       }

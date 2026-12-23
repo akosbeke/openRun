@@ -27,10 +27,12 @@ const SHORT_DATES: Record<Exclude<Language, 'en'>, RegExp> = {
   de: new RegExp(`(\\d\\.) (?=(?:${shortNames(GERMAN_MONTHS)})(?!\\p{L}))`, 'gu'),
 };
 
+// Not every browser finds the syllables of a word that a no-break space ties to a number
+const LONG_AFTER_NUMBER = /(\u00a0mérföl)(?=desek)/g;
+
 // A sentence or a name with each number on one line with its unit, sets with their reps, what is done
 // with its total, and a month with its day
 export const unbroken = (text: string): string =>
-  [BEFORE_UNIT, AFTER_SIGN, ...Object.values(SHORT_DATES)].reduce(
-    (t, space) => t.replace(space, '$1\u00a0'),
-    text,
-  );
+  [BEFORE_UNIT, AFTER_SIGN, ...Object.values(SHORT_DATES)]
+    .reduce((t, space) => t.replace(space, '$1\u00a0'), text)
+    .replace(LONG_AFTER_NUMBER, '$1\u00ad');
