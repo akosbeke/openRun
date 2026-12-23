@@ -1,3 +1,4 @@
+import { unbroken } from '@openrun/text';
 import { useText } from '../lib/text';
 
 type Seconds = readonly [number, number, number, number, number];
@@ -38,7 +39,7 @@ export function ZoneBar({ seconds }: { seconds: Seconds }) {
               <span className="visually-hidden">{zones.name(i + 1)}</span>
             </span>
             <span>{format.raceTime(s)}</span>
-            <span className="zone-percent">{zones.share(percent[i] as number)}</span>
+            <span className="zone-percent">{unbroken(zones.share(percent[i] as number))}</span>
           </li>
         ))}
       </ul>

@@ -233,6 +233,22 @@ describe('EffortPanel', () => {
   });
 });
 
+describe('ScreenHeader', () => {
+  it('makes a title with a word wider than its line smaller, and a shorter one large again', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(150);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return (this.textContent ?? '').length * 20;
+    });
+    const isSmall = () => screen.getByRole('heading').classList.contains('screen-title-small');
+    const { rerender } = render(<ScreenHeader title="Wednesday" />);
+    expect(isSmall()).toBe(true);
+    rerender(<ScreenHeader title="Friday" />);
+    expect(isSmall()).toBe(false);
+  });
+});
+
 describe('Segmented', () => {
   const options = [
     { value: 'outdoor', label: 'Outdoor' },

@@ -90,6 +90,7 @@ export const Fitness: FC<{
                 <li key={i}>
                   <Row
                     title={fitness.cause(e.cause, { unit, today })}
+                    ownWords={e.cause.kind !== 'change'}
                     sub={`${text.format.date(e.date, 'short')} · ${fitness.basis(e.basis, unit)}`}
                     value={tenKEstimate(e, text)}
                   />

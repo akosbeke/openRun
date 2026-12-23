@@ -81,7 +81,7 @@
 
 .step-name {
   flex: 1;
-  min-width: 0;
+  min-width: min-content;
   font-size: calc(17 * var(--u));
   line-height: calc(22 * var(--u));
   font-weight: 600;

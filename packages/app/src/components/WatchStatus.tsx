@@ -36,6 +36,7 @@ export const WatchStatus: FC<{
         <Row
           icon="watch"
           title={watch.run.off}
+          ownWords
           end={
             <Button kind="quiet" onClick={onTurnOn}>
               {watch.turnOn}

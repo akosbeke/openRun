@@ -2,11 +2,13 @@ import type { FC, ReactNode } from 'react';
 import { unbroken } from '@openrun/text';
 import { IconButton } from '../../components/ui/Button';
 import { onFirstClick } from '../../lib/navigation';
+import { OWN_WORDS } from '../../lib/ownWords';
 import { useText } from '../../lib/text';
 
 export type FrameProps = {
   eyebrow: string;
   title: string;
+  ownWords?: boolean; // the title is openRun's own, nothing the runner typed
   why?: string | undefined;
   position: number;
   total: number;
@@ -17,6 +19,7 @@ export type FrameProps = {
 export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNode }> = ({
   eyebrow,
   title,
+  ownWords = false,
   why,
   position,
   total,
@@ -46,7 +49,7 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
       </div>
       <div className="setup-head">
         <p className="setup-eyebrow">{eyebrow}</p>
-        <h1 className="page-title">{unbroken(title)}</h1>
+        <h1 className={ownWords ? `page-title ${OWN_WORDS}` : 'page-title'}>{unbroken(title)}</h1>
         {why !== undefined && <p className="setup-why">{unbroken(why)}</p>}
       </div>
       <div className="setup-body">{children}</div>

@@ -139,6 +139,7 @@ export function PastPlanRows({ archive, date }: { archive: ArchiveList; date: Is
           <li key={entry.id}>
             <Row
               title={text.shared.planName(entry.plan.request, unit)}
+              ownWords={entry.plan.request.kind !== 'race'}
               sub={pastText(entry, unit, text)}
               href={toHash({ name: 'past', id: entry.id }, date)}
             />
@@ -199,7 +200,7 @@ export const YourPlans = ({
 
 const ZonePanel = ({
   title,
-  className = 'table',
+  className = '',
   rows,
 }: {
   title: string;
@@ -207,7 +208,7 @@ const ZonePanel = ({
   rows: readonly { key: string; name: string; value: string }[];
 }) => (
   <Panel title={title} label={title}>
-    <table className={className} aria-label={title}>
+    <table className={`table plan-zones ${className}`} aria-label={title}>
       <tbody>
         {rows.map(({ key, name, value }) => (
           <tr key={key}>
@@ -249,7 +250,7 @@ export function PlanDetails({ plan }: { plan: Plan }) {
       {hrZones && (
         <ZonePanel
           title={words.hrZones}
-          className="table table-tight plan-hr-zones"
+          className="table-tight plan-hr-zones"
           rows={hrZones.map((zone, i) => ({
             key: String(i),
             name: words.hrZone(i + 1),
