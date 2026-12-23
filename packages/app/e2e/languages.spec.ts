@@ -31,7 +31,7 @@ type Translated = (typeof TRANSLATED)[number];
 const SAME: Record<Translated, Record<string, readonly string[]>> = {
   hu: {
     units: ['km', 'mi', 'bpm'],
-    names: ['openRun', 'openGym', 'VDOT', 'MPL', 'JSON', 'CSV'],
+    names: ['openGym', 'VDOT', 'MPL', 'JSON', 'CSV'],
     // Runners use the English word
     'terms of runners': ['taper', 'fartlek'],
     months: ['jan', 'nov', 'dec', 'december'],
@@ -40,7 +40,7 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
   },
   de: {
     units: ['km', 'min', 'bpm'],
-    names: ['openRun', 'openGym', 'VDOT', 'MPL', 'JSON', 'CSV'],
+    names: ['openGym', 'VDOT', 'MPL', 'JSON', 'CSV'],
     // Runners use the English word
     'terms of runners': ['Pace', 'Paces', 'Pace-Check', 'Tempo'],
     distances: ['Marathon'],
@@ -69,6 +69,8 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
 };
 // What the test typed, which stands in its own language
 const TYPED = [RACE, DRAFT.you.injuryNotes];
+// The app's name is English in every language
+const APP_NAME = /Plan[ -]Says[ -]Run/g;
 
 const wordsOf = (texts: readonly string[]) =>
   new Set(texts.flatMap((text) => text.match(/\p{L}{2,}/gu) ?? []).map((w) => w.toLowerCase()));
@@ -85,7 +87,7 @@ async function shownWords(page: Page) {
       if (node.parentElement && !own(node.parentElement)) found.push(node.textContent ?? '');
     return found;
   });
-  const plain = texts.map((text) => text.replaceAll('\u00a0', ' '));
+  const plain = texts.map((text) => text.replaceAll('\u00a0', ' ').replace(APP_NAME, ' '));
   return wordsOf(plain.map((text) => TYPED.reduce((t, typed) => t.replaceAll(typed, ' '), text)));
 }
 

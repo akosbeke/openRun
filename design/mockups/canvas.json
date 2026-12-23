@@ -4,7 +4,7 @@
     "v": 1,
     "at": "2026-12-16T16:00:00Z"
   },
-  "title": "openRun: Colour of the day",
+  "title": "Plan Says Run: Colour of the day",
   "launch": {
     "view": "canvas"
   },
@@ -183,7 +183,7 @@
       "y": 9882,
       "w": 402,
       "h": 874,
-      "title": "Welcome: how openRun works",
+      "title": "Welcome: how Plan Says Run works",
       "radius": 44
     },
     "O2-Welcome-Server.dc.html": {

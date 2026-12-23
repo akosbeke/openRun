@@ -122,7 +122,7 @@ test.describe('restore', () => {
 
     await pickFile(page, '{"name":"something else"}');
 
-    await expect(page.getByRole('status')).toHaveText("This isn't an openRun export.");
+    await expect(page.getByRole('status')).toHaveText("This isn't a Plan Says Run export.");
     await expect(preview(page)).toHaveCount(0);
     expect(await storedData(page)).toEqual(before);
   });

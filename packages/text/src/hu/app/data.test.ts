@@ -61,7 +61,7 @@ it.each([
   [
     'iPhone',
     true,
-    'Az adataidat töröltük erről az iPhone-ról. Az órádon még maradhattak edzések. Az openRun továbbra is próbálja törölni őket.',
+    'Az adataidat töröltük erről az iPhone-ról. Az órádon még maradhattak edzések. A Plan Says Run továbbra is próbálja törölni őket.',
   ],
 ] as const)('says the data is deleted from the %s (Watch left: %s)', (device, watchLeft, said) => {
   expect(data.notice.deleted(device, watchLeft)).toBe(said);
@@ -72,12 +72,12 @@ it('says what could not be read, saved or deleted', () => {
     planUnreadable:
       'A mentett tervedet nem sikerült beolvasni. Ha szeretnéd, bármikor indíthatsz új tervet.',
     unreadable:
-      'Néhány mentett adatodat nem sikerült beolvasni. Semmi nem törlődött, de amit most módosítasz, nem mentjük el. Zárd be az openRunt, és nyisd meg újra.',
+      'Néhány mentett adatodat nem sikerült beolvasni. Semmi nem törlődött, de amit most módosítasz, nem mentjük el. Zárd be a Plan Says Runt, és nyisd meg újra.',
     notSaving: {
       blocked:
-        'Az openRun most nem tud menteni ezen az eszközön. Ha bezárod, a módosításaid elvesznek. Szabadíts fel egy kis helyet, aztán térj vissza ide.',
+        'A Plan Says Run most nem tud menteni ezen az eszközön. Ha bezárod, a módosításaid elvesznek. Szabadíts fel egy kis helyet, aztán térj vissza ide.',
       changed:
-        'Az openRunban egy másik lapon változott valami. Töltsd újra az oldalt, hogy lásd. Amit itt módosítasz, azt nem lehet elmenteni.',
+        'A Plan Says Runban egy másik lapon változott valami. Töltsd újra az oldalt, hogy lásd. Amit itt módosítasz, azt nem lehet elmenteni.',
     },
     unsaved: 'Nem sikerült menteni ezen az eszközön. Ha bezárod az appot, ez a módosítás elvész.',
     logUnsaved:
@@ -87,22 +87,22 @@ it('says what could not be read, saved or deleted', () => {
     resultUnarchived:
       'Az eredményedet a tervedben elmentettük, de a korábbi tervekhez nem sikerült hozzáadni.',
     deleteFailed:
-      'Az adataid törlését nem sikerült befejezni. Nyisd meg újra az openRunt, és újra megpróbáljuk.',
+      'Az adataid törlését nem sikerült befejezni. Nyisd meg újra a Plan Says Runt, és újra megpróbáljuk.',
   });
 });
 
 it('says that the stored data is of another version', () => {
   const { older, newer } = data.otherVersion;
-  expect(older.title).toBe('Ezek az adatok egy korábbi openRunból származnak');
+  expect(older.title).toBe('Ezek az adatok egy korábbi Plan Says Runból származnak');
   expect(older.body('browser')).toBe(
-    'A korábbi tesztverziók olyan formában mentették a terveket, amelyet ez a verzió nem tud beolvasni. Töröld az adatokat erről az eszközről, és állítsd be újra az openRunt.',
+    'A korábbi tesztverziók olyan formában mentették a terveket, amelyet ez a verzió nem tud beolvasni. Töröld az adatokat erről az eszközről, és állítsd be újra a Plan Says Runt.',
   );
   expect(older.body('iPhone')).toBe(
-    'A korábbi tesztverziók olyan formában mentették a terveket, amelyet ez a verzió nem tud beolvasni. Töröld az adatokat erről az eszközről, és állítsd be újra az openRunt. A futásaidat az Egészség appból újra be lehet olvasni.',
+    'A korábbi tesztverziók olyan formában mentették a terveket, amelyet ez a verzió nem tud beolvasni. Töröld az adatokat erről az eszközről, és állítsd be újra a Plan Says Runt. A futásaidat az Egészség appból újra be lehet olvasni.',
   );
   expect(older.action).toBe('Törlés és újbóli beállítás');
   expect(newer).toEqual({
-    title: 'Ezek az adatok egy újabb openRunból származnak',
-    body: 'Frissítsd az openRunt, hogy megnyithasd őket.',
+    title: 'Ezek az adatok egy újabb Plan Says Runból származnak',
+    body: 'Frissítsd a Plan Says Runt, hogy megnyithasd őket.',
   });
 });

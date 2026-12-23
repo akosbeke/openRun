@@ -28,10 +28,10 @@ describe('ConnectSheet', () => {
   it('asks for the server address and says where the sign-in happens', () => {
     show();
     screen.getByRole('heading', { name: 'Connect a server' });
-    screen.getByText('The address of your own openRun server.');
+    screen.getByText('The address of your own Plan Says Run server.');
     field();
     screen.getByText(
-      "You sign in on your server's own page next. openRun never sees your password.",
+      "You sign in on your server's own page next. Plan Says Run never sees your password.",
     );
     expect(continueButton().disabled).toBe(true);
   });
@@ -80,7 +80,9 @@ describe('ConnectSheet', () => {
     const { onResult } = show({ connect: (address) => connect(address, deps) });
     fireEvent.change(field(), { target: { value: 'https://not-openrun.example.com' } });
     fireEvent.click(continueButton());
-    await screen.findByText('No openRun server answered at this address. Check it and try again.');
+    await screen.findByText(
+      'No Plan Says Run server answered at this address. Check it and try again.',
+    );
     expect(plugin.signIn).not.toHaveBeenCalled();
     expect(onResult).not.toHaveBeenCalled();
     expect(continueButton().disabled).toBe(false);

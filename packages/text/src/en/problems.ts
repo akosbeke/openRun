@@ -64,7 +64,7 @@ export function problemText(f: Format, plural: Plural) {
         return `Enter a race distance of up to ${atMost(problem.params.maxM, unit)}.`;
       // The least distance depends on fitness, so it is not named
       case 'race-time-unknown':
-        return "openRun can't predict a time for this race distance. Enter another distance.";
+        return "Plan Says Run can't predict a time for this race distance. Enter another distance.";
       case 'goal-pace': {
         const { fast, slow } = goalPaceLimits(problem.params, unit);
         return `Enter a goal time that gives a pace from ${f.raceTime(fast)} to ${f.raceTime(slow)} per ${unit === 'mi' ? 'mile' : 'km'}.`;
@@ -96,7 +96,7 @@ export function problemText(f: Format, plural: Plural) {
       case 'result-time':
         return `Enter a result time of up to ${problem.params.maxS / 3600} hours.`;
       case 'result-unrealistic':
-        return "openRun can't work out paces from this distance and time. Check them both.";
+        return "Plan Says Run can't work out paces from this distance and time. Check them both.";
       case 'result-after-race':
         return "The result can't be from after your race day.";
       case 'result-is-goal-race':

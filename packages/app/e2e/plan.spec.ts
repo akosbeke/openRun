@@ -138,7 +138,7 @@ test.describe('the Plan tab', () => {
   });
 });
 
-test('in Hungarian only the names of openRun get hyphens', async ({ page }) => {
+test('in Hungarian only the names of Plan Says Run get hyphens', async ({ page }) => {
   const typed = 'Szigetszentmiklósi Félmaratonfesztivál';
   await page.clock.setFixedTime(new Date(`${TODAY}T10:00:00`));
   await page.setViewportSize({ width: 360, height: 740 });

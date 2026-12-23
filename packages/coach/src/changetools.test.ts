@@ -298,7 +298,7 @@ describe('change tools', () => {
 
   it('say there is no plan when there is none', () => {
     const result = call(context(noPlanData()), 'ease_off', { start: TODAY, days: 5 });
-    expect(result.text).toBe('No plan in openRun yet.');
+    expect(result.text).toBe('No plan in Plan Says Run yet.');
   });
 });
 

@@ -6,18 +6,18 @@ const texts = () => screen.getAllByRole('status').map((notice) => notice.textCon
 
 it('keeps a notice in place when its words change', () => {
   const { rerender } = render(
-    <AppNotices notices={[{ code: 'notSaving', text: "openRun can't save." }]} />,
+    <AppNotices notices={[{ code: 'notSaving', text: "Plan Says Run can't save." }]} />,
   );
   const [shown] = screen.getAllByRole('status');
   rerender(
     <AppNotices
       notices={[
-        { code: 'notSaving', text: 'Az openRun nem tud menteni.' },
-        { code: 'unsaved', text: 'Az openRun nem tud menteni.' },
+        { code: 'notSaving', text: 'A Plan Says Run nem tud menteni.' },
+        { code: 'unsaved', text: 'A Plan Says Run nem tud menteni.' },
       ]}
     />,
   );
-  expect(texts()).toEqual(['Az openRun nem tud menteni.', 'Az openRun nem tud menteni.']);
+  expect(texts()).toEqual(['A Plan Says Run nem tud menteni.', 'A Plan Says Run nem tud menteni.']);
   expect(screen.getAllByRole('status')[0]).toBe(shown);
 });
 

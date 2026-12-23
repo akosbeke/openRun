@@ -107,7 +107,7 @@ extension XCTestCase {
         var healthAnsweredAt: Date?
         // Since macOS 27.3 the simulator asks for the Watch before Health; deny it, as the simulator did before.
         // Answer it before the loop: its Allow button would pass for Health's or the notifications' one.
-        let watchAlert = springboard.alerts["Connect “openRun”?"]
+        let watchAlert = springboard.alerts["Connect “Plan Says Run”?"]
         if watchAlert.waitForExistence(timeout: 10) {
             watchAlert.buttons["Don’t Allow"].tap()
             XCTAssertTrue(watchAlert.waitForNonExistence(timeout: 5), "The Watch alert did not close")

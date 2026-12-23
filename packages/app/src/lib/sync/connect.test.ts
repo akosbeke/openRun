@@ -264,7 +264,7 @@ describe('signing in', () => {
     expect(replaceAll).not.toHaveBeenCalled();
   });
 
-  it('no openRun server at the address fails before the sign-in', async () => {
+  it('no Plan Says Run server at the address fails before the sign-in', async () => {
     const { client, plugin, deps } = setup({});
     client.probe.mockResolvedValue('other');
     const result = await connect(address, deps);

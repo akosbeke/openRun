@@ -17,7 +17,8 @@ function pastPlans({ data, text }: CoachContext): ToolResult {
   const entries = [...data.doc.pastPlans].sort(
     (a, b) => Date.parse(b.archivedAt) - Date.parse(a.archivedAt),
   );
-  if (entries.length === 0) return { text: 'No past plans in openRun yet.', data: { plans: [] } };
+  if (entries.length === 0)
+    return { text: 'No past plans in Plan Says Run yet.', data: { plans: [] } };
   const rows = entries.map((e) => ({
     e,
     goal: goalText(text, e.plan, unit),

@@ -107,10 +107,10 @@ describe('past_plans', () => {
 
   it('says so when there are no past plans, with or without a current plan', () => {
     expect(call(noPlanData())).toEqual({
-      text: 'No past plans in openRun yet.',
+      text: 'No past plans in Plan Says Run yet.',
       data: { plans: [] },
     });
-    expect(call(raceData()).text).toBe('No past plans in openRun yet.');
+    expect(call(raceData()).text).toBe('No past plans in Plan Says Run yet.');
   });
 
   it('needs fitness see', () => {

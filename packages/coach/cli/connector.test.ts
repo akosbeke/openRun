@@ -122,7 +122,7 @@ describe('connector process', () => {
 
     expect(applied.result.isError).toBe(false);
     expect(applied.result.content.map((c) => c.text).join('')).toMatch(
-      /^Not saved: this is openRun's test connector\. In the app this change would be "[^"]+"\. Nothing changed; later answers still see the old plan\.$/,
+      /^Not saved: this is Plan Says Run's test connector\. In the app this change would be "[^"]+"\. Nothing changed; later answers still see the old plan\.$/,
     );
     expect(week.result.content.map((c) => c.text).join('')).toContain('2026-12-11');
     expect(week.result.content.map((c) => c.text).join('')).not.toContain('2026-12-12');

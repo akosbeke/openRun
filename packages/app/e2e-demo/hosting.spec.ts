@@ -80,7 +80,7 @@ test.describe('without the example', () => {
   test.use({ splash: true });
 
   // The loading screen says so when the app can't start
-  const failed = "openRun couldn't start.";
+  const failed = "Plan Says Run couldn't start.";
 
   test.describe('as its code does not load', () => {
     test.use({ allowedErrors: /ERR_FAILED|Could not load the demo/ });

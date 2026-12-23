@@ -106,7 +106,7 @@ export function progressText(f: Format, plural: Plural, plan: PlanText, change: 
     },
 
     records: {
-      note: 'Your fastest time over each distance, found inside any outdoor run, from openRun or another app.',
+      note: 'Your fastest time over each distance, found inside any outdoor run, from Plan Says Run or another app.',
       treadmillNote: "Treadmill runs don't count: their distance comes from your wrist.",
       pending: 'Records show once every run has been read.',
       distance: (metres: number): string => DISTANCE_TITLES[recordDistance(metres)],

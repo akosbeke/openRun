@@ -191,10 +191,15 @@ const OWN_WORDS: Record<Translated, readonly string[]> = {
   de: ['a', 'an', 'in', 'pace', 'paces', 'plan', 'training'],
 };
 
+// The app's name is English in every language; Hungarian adds its endings to it
+const APP_NAME = /Plan[ -]Says[ -]Run/g;
+
 // A word before a dot and a letter is part of an address: "run.example.com"
-const englishWordIn = (language: Translated): RegExp => {
+const hasEnglishWord = (language: Translated, line: string): boolean => {
   const words = ENGLISH_WORDS.filter((word) => !OWN_WORDS[language].includes(word));
-  return new RegExp(`(?<!\\p{L})(?:${words.join('|')})(?!\\.?\\p{L})`, 'iu');
+  return new RegExp(`(?<!\\p{L})(?:${words.join('|')})(?!\\.?\\p{L})`, 'iu').test(
+    line.replace(APP_NAME, ''),
+  );
 };
 
 function sameAsEnglish(language: Known): string[] {
@@ -233,9 +238,8 @@ describe.each(translated)('beside English: %s', (language) => {
   });
 
   it('keeps no English word', () => {
-    const englishWord = englishWordIn(language);
     const kept = [...entriesOf(textFor(language))].flatMap(([entry, lines]) =>
-      lines.filter((line) => englishWord.test(line)).map((line) => `${entry}: ${line}`),
+      lines.filter((line) => hasEnglishWord(language, line)).map((line) => `${entry}: ${line}`),
     );
     expect(kept).toEqual([]);
   });
@@ -252,8 +256,11 @@ it.each([
   ['de', 'Recovery am Samstag', true],
   ['de', 'Verbunden mit run.example.com', false],
   ['hu', 'Long run szombaton', true],
+  ['hu', 'Nyisd meg a Plan Says Runt', false],
+  ['hu', 'A Plan Says Run szerint long run', true],
+  ['de', 'Dein Plan-Says-Run-Server', false],
 ] as const)('knows an English word from one of its own in %s: %s', (language, line, isEnglish) => {
-  expect(englishWordIn(language).test(line)).toBe(isEnglish);
+  expect(hasEnglishWord(language, line)).toBe(isEnglish);
 });
 
 it('has an entry for every text', () => {

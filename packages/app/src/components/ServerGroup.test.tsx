@@ -144,7 +144,7 @@ describe('ServerGroup, connected', () => {
     expect(props.sync?.syncNow).toHaveBeenCalledOnce();
     group().getByRole('button', { name: 'Disconnect' });
     group().getByText(
-      'Syncs when openRun opens and after each change. Theme, language, text size and Watch settings stay on this phone.',
+      'Syncs when Plan Says Run opens and after each change. Theme, language, text size and Watch settings stay on this phone.',
     );
   });
 
@@ -169,17 +169,17 @@ describe('ServerGroup, connected', () => {
   });
 
   it.each([
-    [0, 'Syncing starts again once your server runs a newer openRun.'],
-    [1, '1 change waits until your server runs a newer openRun.'],
-    [2, '2 changes wait until your server runs a newer openRun.'],
+    [0, 'Syncing starts again once your server runs a newer Plan Says Run.'],
+    [1, '1 change waits until your server runs a newer Plan Says Run.'],
+    [2, '2 changes wait until your server runs a newer Plan Says Run.'],
   ])('update your server: %i', (count, text) => {
     show({ kind: 'updateServer', count });
-    expect(rowText('Update your openRun server')).toContain(text);
+    expect(rowText('Update your Plan Says Run server')).toContain(text);
   });
 
-  it('update openRun', () => {
+  it('update Plan Says Run', () => {
     show({ kind: 'updateApp' });
-    expect(rowText('Update openRun')).toContain(
+    expect(rowText('Update Plan Says Run')).toContain(
       'Your server needs a newer app. Changes wait on this phone.',
     );
   });
@@ -302,7 +302,7 @@ describe('ServerGroup, connected', () => {
 });
 
 describe('ServerGroup, while stored files cannot be read', () => {
-  const NOTE = "Some stored files can't be read right now. Reopen openRun and try again.";
+  const NOTE = "Some stored files can't be read right now. Reopen Plan Says Run and try again.";
   const button = (name: string | RegExp) =>
     group().getByRole<HTMLButtonElement>('button', { name });
   beforeEach(() => void vi.spyOn(readStorage, 'loaded').mockReturnValue(false));

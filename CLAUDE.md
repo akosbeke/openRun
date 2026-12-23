@@ -1,10 +1,10 @@
-# openRun: Instructions
+# Plan Says Run: Instructions
 
 These instructions take precedence over skill defaults. Where a skill and this file disagree, follow this file.
 
 ## Project
 
-openRun is an open-source, non-commercial, self-hostable running coach. It covers the useful functionality of Runna, Garmin Coach and Apple Workouts with its own design. It generates a plan from a goal race, current fitness, schedule and level. It adapts the plan, sends structured workouts to the Apple Watch, and exposes an MCP server so an AI assistant can adjust the plan.
+Plan Says Run is an open-source, non-commercial, self-hostable running coach. It covers the useful functionality of Runna, Garmin Coach and Apple Workouts with its own design. It generates a plan from a goal race, current fitness, schedule and level. It adapts the plan, sends structured workouts to the Apple Watch, and exposes an MCP server so an AI assistant can adjust the plan.
 
 **Audience:** every runner, from beginner to elite, with any life pace. The user is one runner, not the target: a case the user doesn't have (missed weeks, illness, run/walk, high mileage) still gets designed for. Defaults suit the average runner at each level; the user's own habits are evidence, not the spec.
 
@@ -78,7 +78,7 @@ Device builds: put your `DEVELOPMENT_TEAM` and a unique `PRODUCT_BUNDLE_IDENTIFI
 
 - **Works everywhere:** the app must work on Android and in any browser, not only on iPhone.
 - **The browser demo keeps up:** a feature that works in a browser also shows in the demo (live from `main` on Cloudflare Pages); extend the example in `packages/app/src/demo` when it needs data. When stored data is read differently, check that an untouched example is still made again on a new day.
-- **openGym is reference only.** `reference/openGym` is AGPL. Read it for ideas and architecture; never copy its code, so openRun stays free to ship on the App Store.
+- **openGym is reference only.** `reference/openGym` is AGPL. Read it for ideas and architecture; never copy its code, so Plan Says Run stays free to ship on the App Store.
 - **Not a Runna clone.** Take functionality, never Runna's look, copy, names, session names, coach personas or assets. Screenshots in `reference/screenshots` show features, not layouts.
 - **No Strava API.** Its terms ban AI use of the data. Activities come from HealthKit (later intervals.icu or FIT files).
 - **No gamification or marketing:** no points, badges, referrals or upsells.

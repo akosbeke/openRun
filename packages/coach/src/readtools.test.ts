@@ -382,7 +382,7 @@ describe('fitness, profile and strength tools', () => {
     expect(r.text).toContain(`Max heart rate ${d.maxHr} bpm`);
   });
 
-  it('says to set a max heart rate in openRun when the profile has none', () => {
+  it('says to set a max heart rate in Plan Says Run when the profile has none', () => {
     expect(call(raceData(), 'profile').text).toContain(NO_MAX_HR);
     expect(call(raceData({ hr: { maxHr: 188 } }), 'profile').text).not.toContain(NO_MAX_HR);
   });

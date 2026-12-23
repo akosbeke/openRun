@@ -1,6 +1,6 @@
-# openRun: design plan
+# Plan Says Run: design plan
 
-How openRun looks and behaves. Features are in PRODUCT.md. This file covers the visual system,
+How Plan Says Run looks and behaves. Features are in PRODUCT.md. This file covers the visual system,
 the core components, and each screen.
 
 ## 1. Principles
@@ -195,7 +195,7 @@ between the two is empty, so the background shows through.
 - **VoiceOver** doesn't read the logo, and can read the page as soon as it is drawn.
 - **A slow start:** after 10 s, "This is taking longer than usual." stands under the logo, with "Try
   again". The laps go on, and the app still opens when it is ready.
-- **A failed start:** "openRun couldn't start." takes the place of the logo, with "Try again". It offers
+- **A failed start:** "Plan Says Run couldn't start." takes the place of the logo, with "Try again". It offers
   no reset, as the data may be fine. An error after the first page is drawn has the error page.
 
 ### Parts
@@ -690,7 +690,7 @@ Two pages on the first launch on iPhone, before Today (mockups O1, O2, O3, O8). 
 open on Today. After Delete my data they show again from page 1. Built like the setup pages, with
 the progress line but no close button.
 
-- **Page 1, "How openRun works":** three rows with a coloured icon each: your plan, on your Apple
+- **Page 1, "How Plan Says Run works":** three rows with a coloured icon each: your plan, on your Apple
   Watch, back from Apple Health. Under them the privacy line, behind a lock icon: "Your runs stay on
   this phone, or on your own server. Nothing goes anywhere else." The footer says what iOS asks next, above Continue
   and a quiet "Not now".
@@ -705,7 +705,7 @@ the progress line but no close button.
     Health read-back was asked and not reset since (or Health is unavailable). Delete my data resets the
     Health read-back, so page 1 shows again and its Continue turns it back on.
 - **Page 2, "Where should your training live?":** three choices, "This phone only" (chosen first),
-  "My openRun server" (the connect sheet) and "A file from before" (the restore preview), then
+  "My Plan Says Run server" (the connect sheet) and "A file from before" (the restore preview), then
   Continue. "You can change this later in Settings." A round back button returns to page 1 when
   page 1 was shown. Without page 1 it is the only page, and shows no progress line.
 - Health import and reading past runs wait until the welcome ends, and the Apple Watch sheet never
@@ -781,8 +781,8 @@ here. Back goes to Settings.
   (`--good`) when up to date, amber (`--warn`) for every waiting or blocked state, and grey when
   disconnected. It repeats the words and is never the only signal, so it is hidden from VoiceOver.
   States: Up to date ("Synced 5 min ago", Sync now), "N changes waiting" (Sync now; offline "Can't
-  reach the server", Try again), a change to check again on Today, "Update your openRun server",
-  "Update openRun", "Can't sync a change" (too large), "Can't sync", "Disconnected" (the key was
+  reach the server", Try again), a change to check again on Today, "Update your Plan Says Run server",
+  "Update Plan Says Run", "Can't sync a change" (too large), "Can't sync", "Disconnected" (the key was
   removed on the server, Connect) and "Which training to keep?" (Choose).
 - **Which training to keep?** A sheet with "This phone's" and "The server's", each with its summary and
   what it replaces. The one you don't keep is saved as an export file first. It opens after a
@@ -847,7 +847,7 @@ The server's own pages, plain HTML in its own style, not the app's screens.
 
 ## 6. On the watch (WorkoutKit)
 
-The Workout app controls the screens, so openRun can only shape:
+The Workout app controls the screens, so Plan Says Run can only shape:
 - **Names:** short and clear, e.g. "Tempo 2-1-1", "Long 16k".
 - **Step structure:** warm-up, repeat blocks and cool-down.
 - **Alerts:** outdoors, the pace range of each step that has one. On the treadmill the speed is in the

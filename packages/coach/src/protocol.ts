@@ -22,7 +22,7 @@ const UNSUPPORTED_VERSION = -32022;
 
 type Id = string | number | null;
 type Params = Record<string, unknown>;
-type ServerInfo = { name: string; version: string };
+type ServerInfo = { name: string; title?: string; version: string };
 
 // What a host with none of its own says it is
 const TEST_SERVER: ServerInfo = { name: 'openrun-coach-test', version: '0.2.0' };

@@ -12,7 +12,7 @@ test.describe('export', () => {
     await page.getByRole('button', { name: /^Export everything/ }).click();
     const file = await download;
 
-    expect(file.suggestedFilename()).toMatch(/^openrun-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(file.suggestedFilename()).toMatch(/^plan-says-run-\d{4}-\d{2}-\d{2}\.json$/);
     const data = JSON.parse(await readFile(await file.path(), 'utf8'));
     expect(data.format).toBe('openrun-export');
     expect(data.training.plan.request.kind).toBe('race');
@@ -27,7 +27,7 @@ test.describe('export', () => {
     await page.getByRole('button', { name: /^Export runs/ }).click();
     const file = await download;
 
-    expect(file.suggestedFilename()).toMatch(/^openrun-runs-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(file.suggestedFilename()).toMatch(/^plan-says-run-runs-\d{4}-\d{2}-\d{2}\.csv$/);
     const text = await readFile(await file.path(), 'utf8');
     expect(text.split(/\r?\n/)[0]).toBe(
       '﻿id,date,start,end,app,location,distance_m,moving_s,elapsed_s,avg_pace_s_per_km,avg_hr,max_hr,effort,session_name,ascent_m,descent_m',

@@ -27,7 +27,7 @@ it('names the groups and rows', () => {
     source: { title: 'Quellcode und Lizenz', licence: 'MPL-2.0' },
   });
   expect(settings.zonesRow.max(198)).toBe('Max. 198');
-  expect(settings.footer('0.1.0')).toBe('openRun 0.1.0 · Open Source · kein Tracking');
+  expect(settings.footer('0.1.0')).toBe('Plan Says Run 0.1.0 · Open Source · kein Tracking');
 });
 
 describe('heart rate zones', () => {
@@ -41,10 +41,10 @@ describe('heart rate zones', () => {
       saveFailed: 'Das Speichern auf diesem Gerät hat nicht geklappt.',
       notSaved: 'Diese Einstellung lässt sich nicht speichern.',
       intro:
-        'Die Zonen richten sich nach deiner maximalen Herzfrequenz. Gib dein Geburtsdatum ein, dann schätzt openRun sie. Oder gib deinen Maximalwert ein, wenn du ihn kennst.',
+        'Die Zonen richten sich nach deiner maximalen Herzfrequenz. Gib dein Geburtsdatum ein, dann schätzt Plan Says Run sie. Oder gib deinen Maximalwert ein, wenn du ihn kennst.',
       birthDate: 'Geburtsdatum',
       or: 'oder',
-      use: 'openRun teilt damit deine Läufe in Zonen ein und misst, wie anstrengend deine Aktivitäten waren. Die Angabe bleibt auf diesem Gerät oder auf deinem eigenen Server, wenn du einen verbindest.',
+      use: 'Plan Says Run teilt damit deine Läufe in Zonen ein und misst, wie anstrengend deine Aktivitäten waren. Die Angabe bleibt auf diesem Gerät oder auf deinem eigenen Server, wenn du einen verbindest.',
       maxHr: {
         label: 'Maximale Herzfrequenz',
         lower: 'Maximale Herzfrequenz senken',
@@ -94,6 +94,6 @@ describe('heart rate zones', () => {
 
 it('says where the heart rate is kept in the web view of a server', () => {
   expect(settings.zones.useOnServer).toBe(
-    'openRun teilt damit deine Läufe in Zonen ein und misst, wie anstrengend deine Aktivitäten waren. Die Angabe liegt auf deinem eigenen Server.',
+    'Plan Says Run teilt damit deine Läufe in Zonen ein und misst, wie anstrengend deine Aktivitäten waren. Die Angabe liegt auf deinem eigenen Server.',
   );
 });

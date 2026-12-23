@@ -43,8 +43,8 @@ describe('useExport', () => {
     await act(() => result.current.run('json'));
     await act(() => result.current.run('csv'));
     expect(save.mock.calls.map(([file]) => file)).toEqual([
-      { name: 'openrun-2026-12-16.json', type: 'application/json' },
-      { name: 'openrun-runs-2026-12-16.csv', type: 'text/csv' },
+      { name: 'plan-says-run-2026-12-16.json', type: 'application/json' },
+      { name: 'plan-says-run-runs-2026-12-16.csv', type: 'text/csv' },
     ]);
   });
 

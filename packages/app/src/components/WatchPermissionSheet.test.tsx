@@ -12,7 +12,7 @@ describe('WatchPermissionSheet', () => {
     expect(screen.getByRole('heading', { name: 'Runs on your Apple Watch' })).toBeTruthy();
     expect(
       screen.getByText(
-        'openRun puts your next week of runs on your Apple Watch, with pace alerts on reps, and reads back the runs you finish to log them.',
+        'Plan Says Run puts your next week of runs on your Apple Watch, with pace alerts on reps, and reads back the runs you finish to log them.',
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -26,7 +26,7 @@ describe('WatchPermissionSheet', () => {
     render(<WatchPermissionSheet watchDenied onContinue={vi.fn()} onNotNow={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Runs on your Apple Watch' })).toBeTruthy();
     expect(
-      screen.getByText('openRun reads back the runs you finish to log them in your plan.'),
+      screen.getByText('Plan Says Run reads back the runs you finish to log them in your plan.'),
     ).toBeTruthy();
     expect(
       screen.getByText(
@@ -43,7 +43,7 @@ describe('WatchPermissionSheet', () => {
     expect(screen.getByRole('heading', { name: 'Your finished runs' })).toBeTruthy();
     expect(
       screen.getByText(
-        'openRun reads the runs you finish from Apple Health, whichever app saved them there. You can then link each one to your plan.',
+        'Plan Says Run reads the runs you finish from Apple Health, whichever app saved them there. You can then link each one to your plan.',
       ),
     ).toBeTruthy();
     expect(document.body.textContent).not.toContain('Watch');

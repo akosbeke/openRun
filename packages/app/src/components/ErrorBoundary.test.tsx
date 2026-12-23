@@ -30,7 +30,7 @@ describe('ErrorBoundary', () => {
       'page-title',
     );
     const notice = screen.getByText(
-      "openRun can't show this page. Close it and open it again. If that doesn't help, resetting deletes the saved plan on this device.",
+      "Plan Says Run can't show this page. Close it and open it again. If that doesn't help, resetting deletes the saved plan on this device.",
     );
     expect(notice.closest('.notice')).toBeTruthy();
     expect(document.body.textContent).not.toContain('render failed');
@@ -63,7 +63,9 @@ describe('ErrorBoundary', () => {
         <Broken />
       </ErrorBoundary>,
     );
-    expect(screen.getByText("openRun can't show this page. Reload it to try again.")).toBeTruthy();
+    expect(
+      screen.getByText("Plan Says Run can't show this page. Reload it to try again."),
+    ).toBeTruthy();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Reload']);
   });
 
@@ -83,7 +85,7 @@ describe('ErrorBoundary', () => {
     );
     expect(
       screen.getByText(
-        "openRun can't show this page. Close it and open it again. If that doesn't help, resetting deletes the saved plan on this device.",
+        "Plan Says Run can't show this page. Close it and open it again. If that doesn't help, resetting deletes the saved plan on this device.",
       ),
     ).toBeTruthy();
     expect(document.body.textContent).not.toContain('no words for this');
@@ -125,7 +127,7 @@ describe('ErrorBoundary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset saved plan' }));
     expect(
       await screen.findByText(
-        "Couldn't reset. Nothing was changed. Close openRun and open it again.",
+        "Couldn't reset. Nothing was changed. Close Plan Says Run and open it again.",
       ),
     ).toBeTruthy();
     // The draft neither

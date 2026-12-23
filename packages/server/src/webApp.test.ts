@@ -239,9 +239,9 @@ describe('a server with the web view', () => {
 
   it('links to the app from the account page, in the runner’s language', async () => {
     for (const [language, words] of [
-      ['en', 'Open openRun'],
-      ['hu', 'Az openRun megnyitása'],
-      ['de', 'openRun öffnen'],
+      ['en', 'Open Plan Says Run'],
+      ['hu', 'A Plan Says Run megnyitása'],
+      ['de', 'Plan Says Run öffnen'],
     ]) {
       const page = await (await admin.get(`/account?ui_locales=${language}`)).text();
       expect(page).toContain(`<a href="/">${words}</a>`);

@@ -1,7 +1,7 @@
 import type { ReviewWords } from './review.sections.js';
 
 export const GERMAN: ReviewWords = {
-  title: 'Die deutschen Texte von openRun',
+  title: 'Die deutschen Texte von Plan Says Run',
   intro: [
     'Blass steht der englische Text, darunter oder daneben der deutsche. Wenn etwas nicht passt, reichen die Nummer der Zeile und der bessere Text, zum Beispiel: „12: Auslassen“.',
     'Namen, Daten und Zahlen sind nur Beispiele. Hängt ein Text von einer Zahl ab, stehen mehrere Beispiele in einer Zeile. Die Nummern bleiben gleich, auch wenn wir einen Text ändern.',
@@ -173,12 +173,12 @@ export const GERMAN: ReviewWords = {
     },
     {
       entry: 'watch.run.notAuthorized',
-      or: 'Erlaube openRun in der Watch-App: Apps › Training › Verbundene Anwendungen.',
+      or: 'Erlaube Plan Says Run in der Watch-App: Apps › Training › Verbundene Anwendungen.',
       note: 'Bitte auf einem deutschen iPhone nachsehen, wie der letzte Punkt heißt.',
     },
     {
       entry: 'health.access.whereToChange',
-      or: 'iOS verrät Apps nicht, ob du das erlaubt hast. Hier kannst du es prüfen oder ändern: iOS-Einstellungen › Apps › Health › Datenzugriff und Geräte › openRun.',
+      or: 'iOS verrät Apps nicht, ob du das erlaubt hast. Hier kannst du es prüfen oder ändern: iOS-Einstellungen › Apps › Health › Datenzugriff und Geräte › Plan Says Run.',
       note: 'Bitte auf einem deutschen iPhone nachsehen, wie „Datenzugriff & Geräte“ dort heißt.',
     },
     {

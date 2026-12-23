@@ -6,12 +6,12 @@ const WHAT_EACH_NEEDS = 'Itt látod, melyikhez mire van szükség az iPhone-odon
 export const WELCOME: Text['welcome'] = {
   how: {
     eyebrow: 'Üdvözlünk',
-    title: 'Így működik az openRun',
+    title: 'Így működik a Plan Says Run',
     why: (watch) => `${watch ? 'Három' : 'Két'} részből áll. ${WHAT_EACH_NEEDS}`,
     part: {
       plan: {
         title: 'A terved',
-        text: 'Válassz célt, és az openRun összeállítja a heteket. Még nincs terved? A futásaidat akkor is látod.',
+        text: 'Válassz célt, és a Plan Says Run összeállítja a heteket. Még nincs terved? A futásaidat akkor is látod.',
       },
       watch: {
         title: 'Az Apple Watchodon',
@@ -60,12 +60,12 @@ export const WELCOME: Text['welcome'] = {
         detail: 'Tiszta lappal indulsz. Minden ezen az iPhone-on marad.',
       },
       server: {
-        label: 'A saját openRun-szerveremen',
+        label: 'A saját Plan Says Run-szerveremen',
         detail: 'Csatlakozz a szerveredhez, hogy az edzésadataid szinkronban maradjanak.',
       },
       file: {
         label: 'Visszaállítás fájlból',
-        detail: 'Állítsd vissza egy másik telefon openRun-exportját.',
+        detail: 'Állítsd vissza egy másik telefon Plan Says Run-exportját.',
       },
     },
     pickFile: 'Válaszd ki a visszaállítandó fájlt',

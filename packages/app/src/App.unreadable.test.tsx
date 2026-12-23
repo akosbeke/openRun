@@ -18,7 +18,7 @@ vi.mock('./lib/storage', async (importOriginal) => {
 });
 
 const NOTICE =
-  "Some of your saved data couldn't be read. Nothing is deleted, and changes won't be saved. Close openRun and open it again.";
+  "Some of your saved data couldn't be read. Nothing is deleted, and changes won't be saved. Close Plan Says Run and open it again.";
 
 beforeEach(() => {
   vi.stubGlobal('localStorage', new Storage());
@@ -80,7 +80,7 @@ describe('stored data that could not be read', () => {
     const sheet = within(await screen.findByRole('dialog', { name: 'Delete my data' }));
     expect(
       sheet.getByText(
-        "Some of your data couldn't be read, but it is still here. Before you delete it, close openRun and open it again.",
+        "Some of your data couldn't be read, but it is still here. Before you delete it, close Plan Says Run and open it again.",
       ),
     ).toBeTruthy();
   });

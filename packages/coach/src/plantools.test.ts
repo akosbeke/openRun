@@ -69,7 +69,7 @@ describe('plan read tools', () => {
 
   it('says there is no plan for every tool, without an error', () => {
     for (const t of PLAN_TOOLS.filter((t) => t.name !== 'plan_overview')) {
-      expect(call(noPlanData(), t.name)).toEqual({ text: 'No plan in openRun yet.' });
+      expect(call(noPlanData(), t.name)).toEqual({ text: 'No plan in Plan Says Run yet.' });
     }
   });
 
@@ -79,7 +79,7 @@ describe('plan read tools', () => {
       expect(withPlan.text.startsWith('Today is Wed 9 Dec 2026.\n')).toBe(true);
       expect((withPlan.data as { today: string }).today).toBe('2026-12-09');
       expect(call(noPlanData(), 'plan_overview')).toEqual({
-        text: 'Today is Wed 9 Dec 2026.\nNo plan in openRun yet.',
+        text: 'Today is Wed 9 Dec 2026.\nNo plan in Plan Says Run yet.',
         data: { today: '2026-12-09' },
       });
     });

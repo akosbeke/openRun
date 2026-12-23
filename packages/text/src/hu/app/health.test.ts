@@ -8,24 +8,24 @@ it('explains the access to Health', () => {
     asked: 'Már kértük',
     allow: 'Engedélyezés',
     finishedRuns:
-      'Az openRun az Egészség appból olvassa be a befejezett futásaidat, hogy naplózza őket a tervedben.',
+      'A Plan Says Run az Egészség appból olvassa be a befejezett futásaidat, hogy naplózza őket a tervedben.',
     pastRuns: 'A korábbi futásaidat is beolvassa a naplóhoz.',
     whereToChange:
-      'Az iOS nem árulja el az appoknak, hogy engedélyezted-e. Itt nézheted meg vagy módosíthatod: iOS Beállítások › Appok › Egészség › Adatelérés és eszközök › openRun.',
+      'Az iOS nem árulja el az appoknak, hogy engedélyezted-e. Itt nézheted meg vagy módosíthatod: iOS Beállítások › Appok › Egészség › Adatelérés és eszközök › Plan Says Run.',
   });
 });
 
 it('asks for past runs, and says when there are none or they failed', () => {
   expect(health.history.ask).toEqual({
     title: 'Nézd meg a korábbi futásaidat',
-    body: 'Az openRun az Egészség app összes futását beolvassa, bármelyik app rögzítette őket, és bármilyen régiek is, hogy megmutassa az összesítéseidet és a rekordjaidat. Csak az edzéseket, a távot és a pulzust olvassa be, és ezek ezen a telefonon vagy a saját szervereden maradnak.',
+    body: 'A Plan Says Run az Egészség app összes futását beolvassa, bármelyik app rögzítette őket, és bármilyen régiek is, hogy megmutassa az összesítéseidet és a rekordjaidat. Csak az edzéseket, a távot és a pulzust olvassa be, és ezek ezen a telefonon vagy a saját szervereden maradnak.',
     action: 'Futásaim beolvasása',
   });
   expect(health.history.noneFound).toBe(
-    'Nem találtunk futást az Egészség appban. Ha nem engedélyezted, hogy az openRun beolvassa az edzéseket, itt kapcsolhatod be: iOS Beállítások › Appok › Egészség › Adatelérés és eszközök › openRun.',
+    'Nem találtunk futást az Egészség appban. Ha nem engedélyezted, hogy a Plan Says Run beolvassa az edzéseket, itt kapcsolhatod be: iOS Beállítások › Appok › Egészség › Adatelérés és eszközök › Plan Says Run.',
   );
   expect(health.history.failed).toBe(
-    'Néhány korábbi futást nem sikerült beolvasni. Az openRun a következő megnyitáskor újra megpróbálja.',
+    'Néhány korábbi futást nem sikerült beolvasni. A Plan Says Run a következő megnyitáskor újra megpróbálja.',
   );
 });
 
@@ -35,10 +35,10 @@ it('says how far reading past runs has got', () => {
   expect(reading.status).toBe('Futásaid beolvasása az Egészség appból');
   expect(reading.count(118, 262)).toBe('118/262');
   expect(reading.note(undefined)).toBe(
-    'A futások folyamatosan jelennek meg, közben használhatod az openRunt.',
+    'A futások folyamatosan jelennek meg, közben használhatod a Plan Says Runt.',
   );
   expect(reading.note('2025-05-20')).toBe(
-    'Most itt tart: 2025. május. A futások folyamatosan jelennek meg, közben használhatod az openRunt.',
+    'Most itt tart: 2025. május. A futások folyamatosan jelennek meg, közben használhatod a Plan Says Runt.',
   );
 });
 
@@ -63,7 +63,7 @@ it('words each notification', () => {
   });
   expect(notification.unlogged).toEqual({
     title: 'A futásodat nem sikerült naplózni',
-    body: 'Az openRun nem tudta beilleszteni a tervedbe. Naplózd kézzel.',
+    body: 'A Plan Says Run nem tudta beilleszteni a tervedbe. Naplózd kézzel.',
   });
   expect(notification.paces).toEqual({
     up: {
@@ -79,7 +79,7 @@ it('words each notification', () => {
 
 it('explains to iOS what Health is read for', () => {
   expect(health.purpose).toBe(
-    'Az openRun azért olvassa be a futásaidat és a többi edzésedet a pulzusoddal és az edzés intenzitásával együtt, hogy naplózza őket, és ellenőrizze a tempóidat, a születési dátumodat pedig azért, hogy megbecsülje a maximális pulzusodat.',
+    'A Plan Says Run azért olvassa be a futásaidat és a többi edzésedet a pulzusoddal és az edzés intenzitásával együtt, hogy naplózza őket, és ellenőrizze a tempóidat, a születési dátumodat pedig azért, hogy megbecsülje a maximális pulzusodat.',
   );
 });
 
@@ -87,6 +87,6 @@ it('says from when on runs may be missing', () => {
   const { title, body } = health.notification.missedRuns;
   expect([title, body('14:02', 'december 13., vasárnap')]).toEqual([
     'Nézd át a naplódat',
-    'Lehet, hogy néhány futásod hiányzik az openRunból. Ellenőrizd a naplódat eddig az időpontig: december 13., vasárnap, 14:02.',
+    'Lehet, hogy néhány futásod hiányzik a Plan Says Runból. Ellenőrizd a naplódat eddig az időpontig: december 13., vasárnap, 14:02.',
   ]);
 });

@@ -35,7 +35,7 @@ const DELETED: Record<Device, string> = {
 
 // A connect and a restore need everything stored here
 const UNREADABLE_HERE =
-  'Néhány mentett fájlt most nem lehet beolvasni. Nyisd meg újra az openRunt, és próbáld újra.';
+  'Néhány mentett fájlt most nem lehet beolvasni. Nyisd meg újra a Plan Says Runt, és próbáld újra.';
 
 const UNDONE: Record<Device, string> = {
   iPhone: 'Hiba történt, ezért ezen a telefonon visszavontuk.',
@@ -43,7 +43,7 @@ const UNDONE: Record<Device, string> = {
 };
 
 const OLD_DATA =
-  'A korábbi tesztverziók olyan formában mentették a terveket, amelyet ez a verzió nem tud beolvasni. Töröld az adatokat erről az eszközről, és állítsd be újra az openRunt.';
+  'A korábbi tesztverziók olyan formában mentették a terveket, amelyet ez a verzió nem tud beolvasni. Töröld az adatokat erről az eszközről, és állítsd be újra a Plan Says Runt.';
 
 // The runner's data: their server, export, restore and delete, and what could not be read or saved
 export function dataText(
@@ -74,12 +74,12 @@ export function dataText(
       planUnreadable:
         'A mentett tervedet nem sikerült beolvasni. Ha szeretnéd, bármikor indíthatsz új tervet.',
       unreadable:
-        'Néhány mentett adatodat nem sikerült beolvasni. Semmi nem törlődött, de amit most módosítasz, nem mentjük el. Zárd be az openRunt, és nyisd meg újra.',
+        'Néhány mentett adatodat nem sikerült beolvasni. Semmi nem törlődött, de amit most módosítasz, nem mentjük el. Zárd be a Plan Says Runt, és nyisd meg újra.',
       notSaving: {
         blocked:
-          'Az openRun most nem tud menteni ezen az eszközön. Ha bezárod, a módosításaid elvesznek. Szabadíts fel egy kis helyet, aztán térj vissza ide.',
+          'A Plan Says Run most nem tud menteni ezen az eszközön. Ha bezárod, a módosításaid elvesznek. Szabadíts fel egy kis helyet, aztán térj vissza ide.',
         changed:
-          'Az openRunban egy másik lapon változott valami. Töltsd újra az oldalt, hogy lásd. Amit itt módosítasz, azt nem lehet elmenteni.',
+          'A Plan Says Runban egy másik lapon változott valami. Töltsd újra az oldalt, hogy lásd. Amit itt módosítasz, azt nem lehet elmenteni.',
       },
       unsaved: 'Nem sikerült menteni ezen az eszközön. Ha bezárod az appot, ez a módosítás elvész.',
       logUnsaved:
@@ -89,10 +89,10 @@ export function dataText(
       resultUnarchived:
         'Az eredményedet a tervedben elmentettük, de a korábbi tervekhez nem sikerült hozzáadni.',
       deleteFailed:
-        'Az adataid törlését nem sikerült befejezni. Nyisd meg újra az openRunt, és újra megpróbáljuk.',
+        'Az adataid törlését nem sikerült befejezni. Nyisd meg újra a Plan Says Runt, és újra megpróbáljuk.',
       deleted: (device, watchLeft) =>
         watchLeft
-          ? `${DELETED[device]} Az órádon még maradhattak edzések. Az openRun továbbra is próbálja törölni őket.`
+          ? `${DELETED[device]} Az órádon még maradhattak edzések. A Plan Says Run továbbra is próbálja törölni őket.`
           : DELETED[device],
       refused: (made, reason, context, device) =>
         `Ezt a módosítást nem sikerült végrehajtani a szervereden lévő terven: „${changeName(made, context)}”. ${refusal(reason, context, device)}`,
@@ -100,7 +100,7 @@ export function dataText(
 
     otherVersion: {
       older: {
-        title: 'Ezek az adatok egy korábbi openRunból származnak',
+        title: 'Ezek az adatok egy korábbi Plan Says Runból származnak',
         body: (device) =>
           device === 'iPhone'
             ? `${OLD_DATA} A futásaidat az Egészség appból újra be lehet olvasni.`
@@ -108,8 +108,8 @@ export function dataText(
         action: 'Törlés és újbóli beállítás',
       },
       newer: {
-        title: 'Ezek az adatok egy újabb openRunból származnak',
-        body: 'Frissítsd az openRunt, hogy megnyithasd őket.',
+        title: 'Ezek az adatok egy újabb Plan Says Runból származnak',
+        body: 'Frissítsd a Plan Says Runt, hogy megnyithasd őket.',
       },
     },
   };

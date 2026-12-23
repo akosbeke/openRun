@@ -54,7 +54,7 @@ describe('a server that finds the database of a test version', () => {
       expect(process.exitCode).toBe(1);
       expect(error.mock.calls).toEqual([
         [
-          `The training data in ${dir} is from an earlier test version of openRun and can't be upgraded. Move the folder away and start with an empty one.`,
+          `The training data in ${dir} is from an earlier test version of Plan Says Run and can't be upgraded. Move the folder away and start with an empty one.`,
         ],
       ]);
     } finally {

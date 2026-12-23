@@ -185,7 +185,7 @@ describe('findClient', () => {
   it('knows the app as the first-party client', async () => {
     await expect(findClient(db, 'openrun-app', START)).resolves.toEqual({
       id: 'openrun-app',
-      name: 'openRun app',
+      name: 'Plan Says Run app',
       redirectUris: ['openrun://connected'],
       firstParty: true,
     });

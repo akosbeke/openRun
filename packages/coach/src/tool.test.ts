@@ -123,7 +123,7 @@ describe('callTool', () => {
     };
     const result = callTool([broken], ctx(), 'see_runs', {});
     expect(result).toEqual({
-      text: "Something went wrong in openRun's coach tools.",
+      text: "Something went wrong in Plan Says Run's coach tools.",
       isError: true,
     });
   });

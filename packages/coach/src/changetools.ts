@@ -52,7 +52,7 @@ import { CHANGES_PLAN, READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import type { JsonSchema } from './schema.js';
 
-const NO_PLAN = 'No plan in openRun yet.';
+const NO_PLAN = 'No plan in Plan Says Run yet.';
 const ASK = 'Show this to the runner and apply_change only after they say yes. Preview id:';
 
 const WEEKDAYS: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];

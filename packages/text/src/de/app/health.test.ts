@@ -8,24 +8,24 @@ it('explains the access to Health', () => {
     asked: 'Angefragt',
     allow: 'Erlauben',
     finishedRuns:
-      'openRun liest deine beendeten Läufe aus Apple Health und trägt sie in deinen Plan ein.',
-    pastRuns: 'Für „Aktivität“ liest openRun auch deine früheren Läufe.',
+      'Plan Says Run liest deine beendeten Läufe aus Apple Health und trägt sie in deinen Plan ein.',
+    pastRuns: 'Für „Aktivität“ liest Plan Says Run auch deine früheren Läufe.',
     whereToChange:
-      'iOS verrät Apps nicht, ob du das erlaubt hast. Hier kannst du es prüfen oder ändern: iOS-Einstellungen › Apps › Health › Datenzugriff & Geräte › openRun.',
+      'iOS verrät Apps nicht, ob du das erlaubt hast. Hier kannst du es prüfen oder ändern: iOS-Einstellungen › Apps › Health › Datenzugriff & Geräte › Plan Says Run.',
   });
 });
 
 it('asks for past runs, and says when there are none or they failed', () => {
   expect(health.history.ask).toEqual({
     title: 'Sieh dir deine früheren Läufe an',
-    body: 'openRun liest jeden Lauf in Apple Health, aus jeder App und so weit zurück, wie es geht, und zeigt dir deine Summen und Rekorde. Gelesen werden nur Trainings, Distanz und Herzfrequenz. Sie bleiben auf diesem Telefon oder auf deinem eigenen Server.',
+    body: 'Plan Says Run liest jeden Lauf in Apple Health, aus jeder App und so weit zurück, wie es geht, und zeigt dir deine Summen und Rekorde. Gelesen werden nur Trainings, Distanz und Herzfrequenz. Sie bleiben auf diesem Telefon oder auf deinem eigenen Server.',
     action: 'Meine Läufe lesen',
   });
   expect(health.history.noneFound).toBe(
-    'In Apple Health wurden keine Läufe gefunden. Falls du openRun nicht erlaubt hast, Trainings zu lesen, kannst du das hier einschalten: iOS-Einstellungen › Apps › Health › Datenzugriff & Geräte › openRun.',
+    'In Apple Health wurden keine Läufe gefunden. Falls du Plan Says Run nicht erlaubt hast, Trainings zu lesen, kannst du das hier einschalten: iOS-Einstellungen › Apps › Health › Datenzugriff & Geräte › Plan Says Run.',
   );
   expect(health.history.failed).toBe(
-    'Einige frühere Läufe ließen sich nicht lesen. openRun versucht es erneut, wenn du die App das nächste Mal öffnest.',
+    'Einige frühere Läufe ließen sich nicht lesen. Plan Says Run versucht es erneut, wenn du die App das nächste Mal öffnest.',
   );
 });
 
@@ -35,10 +35,10 @@ it('says how far reading past runs has got', () => {
   expect(reading.status).toBe('Deine Läufe werden aus Apple Health gelesen');
   expect(reading.count(118, 262)).toBe('118/262');
   expect(reading.note(undefined)).toBe(
-    'Die Läufe erscheinen nach und nach. Du kannst openRun weiter benutzen.',
+    'Die Läufe erscheinen nach und nach. Du kannst Plan Says Run weiter benutzen.',
   );
   expect(reading.note('2025-05-20')).toBe(
-    'Gerade bei Mai 2025. Die Läufe erscheinen nach und nach. Du kannst openRun weiter benutzen.',
+    'Gerade bei Mai 2025. Die Läufe erscheinen nach und nach. Du kannst Plan Says Run weiter benutzen.',
   );
 });
 
@@ -69,7 +69,7 @@ it('words each notification', () => {
   );
   expect(notification.unlogged).toEqual({
     title: 'Dein Lauf ließ sich nicht eintragen',
-    body: 'openRun konnte ihn nicht in deinen Plan einfügen. Trage ihn von Hand ein.',
+    body: 'Plan Says Run konnte ihn nicht in deinen Plan einfügen. Trage ihn von Hand ein.',
   });
   expect(notification.paces).toEqual({
     up: {
@@ -85,7 +85,7 @@ it('words each notification', () => {
 
 it('explains to iOS what Health is read for', () => {
   expect(health.purpose).toBe(
-    'openRun liest deine Läufe und anderen Trainings mit Herzfrequenz und Anstrengung, um sie einzutragen und deine Paces zu prüfen, und dein Geburtsdatum, um deine maximale Herzfrequenz zu schätzen.',
+    'Plan Says Run liest deine Läufe und anderen Trainings mit Herzfrequenz und Anstrengung, um sie einzutragen und deine Paces zu prüfen, und dein Geburtsdatum, um deine maximale Herzfrequenz zu schätzen.',
   );
 });
 
@@ -93,6 +93,6 @@ it('says from when on runs may be missing', () => {
   const { title, body } = health.notification.missedRuns;
   expect([title, body('14:02', 'Sonntag, 13. Dezember')]).toEqual([
     'Prüfe deine Einträge',
-    'Bis Sonntag, 13. Dezember, 14:02 Uhr, hat openRun vielleicht Läufe verpasst. Prüfe, ob welche fehlen.',
+    'Bis Sonntag, 13. Dezember, 14:02 Uhr, hat Plan Says Run vielleicht Läufe verpasst. Prüfe, ob welche fehlen.',
   ]);
 });

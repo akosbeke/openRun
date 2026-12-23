@@ -40,7 +40,8 @@ const UNDONE: Record<Device, string> = {
 };
 
 // A connect and a restore need everything stored here
-const UNREADABLE_HERE = "Some stored files can't be read right now. Reopen openRun and try again.";
+const UNREADABLE_HERE =
+  "Some stored files can't be read right now. Reopen Plan Says Run and try again.";
 
 const OLD_DATA =
   "Earlier test versions saved plans in a way this version can't read. Delete the data on this device and set up again.";
@@ -76,24 +77,24 @@ export function dataText(
     notice: {
       planUnreadable: "Your saved plan couldn't be read. Start a new plan when you're ready.",
       unreadable:
-        "Some of your saved data couldn't be read. Nothing is deleted, and changes won't be saved. Close openRun and open it again.",
+        "Some of your saved data couldn't be read. Nothing is deleted, and changes won't be saved. Close Plan Says Run and open it again.",
       // Nothing is saved: there is no room, or another tab saved meanwhile
       notSaving: {
         blocked:
-          "openRun can't save on this device right now. Changes will be lost when you close it. Free up some space, then come back.",
+          "Plan Says Run can't save on this device right now. Changes will be lost when you close it. Free up some space, then come back.",
         changed:
-          "openRun was changed in another tab. Reload to see it. Changes made here can't be saved.",
+          "Plan Says Run was changed in another tab. Reload to see it. Changes made here can't be saved.",
       },
       unsaved: "Couldn't save on this device. This change will be lost when you close the app.",
       logUnsaved: "Your fitness history couldn't be saved. It will be rebuilt from your plan.",
       archiveFailed:
         "Your finished plan couldn't be saved under Past plans. Free up space on this device or reopen the app to try again.",
       resultUnarchived: "Your result is saved on your plan but couldn't be added to Past plans.",
-      deleteFailed: "Couldn't finish deleting your data. Reopen openRun to try again.",
+      deleteFailed: "Couldn't finish deleting your data. Reopen Plan Says Run to try again.",
       // watchLeft: workouts may still be on the Watch
       deleted: (device: Device, watchLeft: boolean): string =>
         watchLeft
-          ? `${DELETED[device]} Workouts may still be on your Watch. openRun will keep trying to remove them.`
+          ? `${DELETED[device]} Workouts may still be on your Watch. Plan Says Run will keep trying to remove them.`
           : DELETED[device],
       // A change made here that is not on the server's plan
       // device: where the change was made
@@ -109,14 +110,14 @@ export function dataText(
     // The page in place of the app when another version stored the data
     otherVersion: {
       older: {
-        title: 'This data is from an earlier openRun',
+        title: 'This data is from an earlier Plan Says Run',
         body: (device: Device): string =>
           device === 'iPhone' ? `${OLD_DATA} Your runs can be read from Health again.` : OLD_DATA,
         action: 'Delete and set up again',
       },
       newer: {
-        title: 'This data is from a newer openRun',
-        body: 'Update openRun to open it.',
+        title: 'This data is from a newer Plan Says Run',
+        body: 'Update Plan Says Run to open it.',
       },
     },
   };

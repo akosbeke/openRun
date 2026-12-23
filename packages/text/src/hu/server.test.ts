@@ -75,7 +75,7 @@ it('says why a page is not shown', () => {
 it('invites a runner', () => {
   expect(server.invite).toEqual({
     pageTitle: 'Csatlakozás',
-    title: 'Csatlakozás ehhez az openRun-szerverhez',
+    title: 'Csatlakozás ehhez a Plan Says Run-szerverhez',
     sub: 'Válassz felhasználónevet és jelszót.',
     action: 'Fiók létrehozása',
   });
@@ -86,7 +86,7 @@ it('sets a new password from a link', () => {
   expect(newPassword.title).toBe('Új jelszó');
   expect(newPassword.sub('Anna')).toBe('Válassz új jelszót ehhez a fiókhoz: Anna.');
   expect(newPassword.madeByAdmin).toBe(
-    'Ezt a linket ennek az openRun-szervernek az adminja készítette.',
+    'Ezt a linket ennek a Plan Says Run-szervernek az adminja készítette.',
   );
   expect(newPassword.disconnects('Anna')).toBe(
     'Az új jelszó beállításakor minden eszközt és asszisztenst leválasztunk erről a fiókról: Anna.',
@@ -100,10 +100,10 @@ it('connects a device', () => {
   expect(connect.action).toBe('Csatlakoztatás');
   expect(connect.device.title).toBe('Eszköz csatlakoztatása');
   expect(connect.device.asks('iPhone', 'Anna')).toBe(
-    'Az openRun app csatlakozni szeretne ehhez a fiókhoz: Anna. Az eszköz neve: „iPhone”. Az app olvasni és módosítani tudja majd az edzésadataidat ezen a szerveren.',
+    'A Plan Says Run app csatlakozni szeretne ehhez a fiókhoz: Anna. Az eszköz neve: „iPhone”. Az app olvasni és módosítani tudja majd az edzésadataidat ezen a szerveren.',
   );
   expect(connect.device.onlyIfYou).toBe(
-    'Csak akkor csatlakoztasd, ha épp most te indítottad el a csatlakozást az openRun appban.',
+    'Csak akkor csatlakoztasd, ha épp most te indítottad el a csatlakozást a Plan Says Run appban.',
   );
 });
 
@@ -153,7 +153,7 @@ it('says why nothing can be connected', () => {
 it('shows the account', () => {
   const { account } = server;
   expect(account.title).toBe('Fiók');
-  expect(account.openApp).toBe('Az openRun megnyitása');
+  expect(account.openApp).toBe('A Plan Says Run megnyitása');
   expect(account.admin).toBe('Adminisztráció');
   expect(account.notice).toEqual({
     password: 'Megváltozott a jelszavad. A többi böngészőből kijelentkeztettünk.',

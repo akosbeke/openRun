@@ -228,7 +228,7 @@ describe('password-reset links', () => {
     const code = /\/invite\?code=([A-Za-z0-9_-]+)/.exec(await answer.text())?.[1] ?? '';
     const browser = new Browser(server);
     const text = await (await browser.get(`/invite?code=${code}`)).text();
-    expect(text).toContain('This link was made by the admin of this openRun server.');
+    expect(text).toContain('This link was made by the admin of this Plan Says Run server.');
     expect(text).toContain(
       'Setting a new password disconnects every device and assistant connected to Runner.',
     );

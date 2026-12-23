@@ -73,7 +73,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'race-time-unknown': [
     [
       NONE,
-      'openRun kann für diese Wettkampfdistanz keine Zeit vorhersagen. Gib eine andere Distanz ein.',
+      'Plan Says Run kann für diese Wettkampfdistanz keine Zeit vorhersagen. Gib eine andere Distanz ein.',
     ],
   ],
   'goal-pace': [
@@ -139,7 +139,10 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   ],
   'result-time': [[{ maxS: 172_800 }, 'Gib für das Ergebnis eine Zeit bis 48 Stunden ein.']],
   'result-unrealistic': [
-    [NONE, 'Aus dieser Distanz und Zeit kann openRun keine Paces berechnen. Prüfe beide Angaben.'],
+    [
+      NONE,
+      'Aus dieser Distanz und Zeit kann Plan Says Run keine Paces berechnen. Prüfe beide Angaben.',
+    ],
   ],
   'result-after-race': [
     [NONE, 'Das Ergebnis darf nicht aus der Zeit nach deinem Wettkampftag sein.'],

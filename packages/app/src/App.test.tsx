@@ -518,8 +518,8 @@ describe('App', () => {
   });
 
   it.each([
-    ['denied', 'openRun reads back the runs you finish to log them in your plan.'],
-    ['notDetermined', /^openRun puts your next week of runs on your Apple Watch/],
+    ['denied', 'Plan Says Run reads back the runs you finish to log them in your plan.'],
+    ['notDetermined', /^Plan Says Run puts your next week of runs on your Apple Watch/],
   ])('asks to read back runs with the watch permission %s', async (authorization, text) => {
     native.on = true;
     storeFixture('benchmark');
@@ -810,7 +810,7 @@ describe('App', () => {
     [
       true,
       'doneExceptWatch',
-      'Your data is deleted from this iPhone. Workouts may still be on your Watch. openRun will keep trying to remove them.',
+      'Your data is deleted from this iPhone. Workouts may still be on your Watch. Plan Says Run will keep trying to remove them.',
     ],
   ] as const)(
     'after Delete my data Today says the data is deleted (native: %s, %s)',
@@ -871,7 +871,7 @@ describe('App', () => {
     expect(notice.className).toBe('panel notice');
     within(notice).getByRole('heading', {
       level: 1,
-      name: "Couldn't finish deleting your data. Reopen openRun to try again.",
+      name: "Couldn't finish deleting your data. Reopen Plan Says Run to try again.",
     });
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByRole('navigation')).toBeNull();
@@ -3614,7 +3614,8 @@ describe('App Health history', () => {
   const ASK = 'See your past runs';
   const READING = 'Reading your runs from Apple Health';
   const NONE_FOUND = /^No runs were found in Apple Health/;
-  const FAILED = "Some past runs couldn't be read. openRun tries again next time you open it.";
+  const FAILED =
+    "Some past runs couldn't be read. Plan Says Run tries again next time you open it.";
 
   // Native with the watch allowed and an import pass that changes nothing
   const onPhone = (historyAsked: boolean) => {
@@ -3672,7 +3673,7 @@ describe('App Health history', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Read my runs' }));
     expect(await screen.findByText(READING)).toBeTruthy();
     expect(
-      screen.getByText("Runs fill in as they're read; you can keep using openRun."),
+      screen.getByText("Runs fill in as they're read; you can keep using Plan Says Run."),
     ).toBeTruthy();
   });
 
@@ -4766,7 +4767,7 @@ describe('App sync', () => {
 });
 
 describe('App welcome', () => {
-  const HOW = 'How openRun works';
+  const HOW = 'How Plan Says Run works';
   const WHERE = 'Where should your training live?';
   const WATCH_SHEET = 'Runs on your Apple Watch';
   const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
@@ -5020,7 +5021,7 @@ describe('App welcome', () => {
     }));
     render(<App />);
     await heading(WHERE);
-    fireEvent.click(screen.getByRole('radio', { name: /My openRun server/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /My Plan Says Run server/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     const sheet = within(screen.getByRole('dialog'));
     fireEvent.change(sheet.getByLabelText('Server address'), { target: { value: ADDRESS } });

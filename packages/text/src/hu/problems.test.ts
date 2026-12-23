@@ -71,7 +71,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     ],
   ],
   'race-time-unknown': [
-    [NONE, 'Erre a versenytávra az openRun nem tud időt becsülni. Adj meg másik távot.'],
+    [NONE, 'Erre a versenytávra a Plan Says Run nem tud időt becsülni. Adj meg másik távot.'],
   ],
   'goal-pace': [
     [
@@ -125,7 +125,10 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   ],
   'result-time': [[{ maxS: 172_800 }, 'Az eredmény ideje legfeljebb 48 óra lehet.']],
   'result-unrealistic': [
-    [NONE, 'Ebből a távból és időből az openRun nem tud tempókat számolni. Ellenőrizd mindkettőt.'],
+    [
+      NONE,
+      'Ebből a távból és időből a Plan Says Run nem tud tempókat számolni. Ellenőrizd mindkettőt.',
+    ],
   ],
   'result-after-race': [[NONE, 'Az eredmény nem lehet későbbi, mint a versenyed napja.']],
   'result-is-goal-race': [[NONE, 'Ez a célversenyed eredménye. A verseny saját oldalán add meg.']],

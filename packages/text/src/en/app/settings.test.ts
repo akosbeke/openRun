@@ -33,7 +33,7 @@ it('says what the zones come from', () => {
 });
 
 it('names the version in the footer', () => {
-  expect(settings.footer('0.1.0')).toBe('openRun 0.1.0 · open source · no tracking');
+  expect(settings.footer('0.1.0')).toBe('Plan Says Run 0.1.0 · open source · no tracking');
 });
 
 describe('heart rate zones', () => {
@@ -66,6 +66,6 @@ describe('heart rate zones', () => {
 
 it('says where the heart rate is kept in the web view of a server', () => {
   expect(settings.zones.useOnServer).toBe(
-    'openRun uses it to split your runs into zones and to measure your activities. It is kept on your own server.',
+    'Plan Says Run uses it to split your runs into zones and to measure your activities. It is kept on your own server.',
   );
 });

@@ -4,7 +4,7 @@ import type { Text } from '../../text.js';
 export const WELCOME: Text['welcome'] = {
   how: {
     eyebrow: 'Willkommen',
-    title: 'So funktioniert openRun',
+    title: 'So funktioniert Plan Says Run',
     why: (watch) =>
       watch
         ? 'Drei Teile, und was jeder davon von deinem iPhone braucht.'
@@ -12,7 +12,7 @@ export const WELCOME: Text['welcome'] = {
     part: {
       plan: {
         title: 'Dein Plan',
-        text: 'Wähle ein Ziel, und openRun stellt die Wochen zusammen. Noch kein Plan? Deine Läufe siehst du trotzdem.',
+        text: 'Wähle ein Ziel, und Plan Says Run stellt die Wochen zusammen. Noch kein Plan? Deine Läufe siehst du trotzdem.',
       },
       // „Training“ is Apple's name of the Workout app
       watch: {
@@ -44,7 +44,7 @@ export const WELCOME: Text['welcome'] = {
     ],
     health: [
       { mark: 'strong', text: 'Ohne Zugriff auf Health' },
-      ' sieht openRun deine beendeten Läufe nicht, deshalb kann sich dein Plan nicht selbst anpassen. Du trägst Läufe von Hand ein.',
+      ' sieht Plan Says Run deine beendeten Läufe nicht, deshalb kann sich dein Plan nicht selbst anpassen. Du trägst Läufe von Hand ein.',
     ],
     later: (watch) =>
       watch
@@ -63,14 +63,14 @@ export const WELCOME: Text['welcome'] = {
         detail: 'Du fängst neu an. Alles bleibt auf diesem iPhone.',
       },
       server: {
-        label: 'Auf meinem openRun-Server',
+        label: 'Auf meinem Plan-Says-Run-Server',
         detail:
           'Verbinde einen Server, den du selbst betreibst, damit dein Training synchron bleibt.',
       },
       file: {
         label: 'Aus einer Datei wiederherstellen',
         detail:
-          'Stelle einen Export wieder her, den openRun auf einem anderen Telefon erstellt hat.',
+          'Stelle einen Export wieder her, den Plan Says Run auf einem anderen Telefon erstellt hat.',
       },
     },
     pickFile: 'Datei zum Wiederherstellen auswählen',

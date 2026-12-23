@@ -173,13 +173,16 @@ function readList<T>(items: unknown, kind: string, check: (v: unknown) => T, ski
 }
 
 export function readExport(json: unknown, today: IsoDate): { data: CoachData; skipped: string[] } {
-  if (!isRecord(json) || json.format !== FORMAT) throw new Error('Not an openRun export file.');
+  if (!isRecord(json) || json.format !== FORMAT)
+    throw new Error('Not a Plan Says Run export file.');
   const { version } = json;
   if (!Number.isInteger(version) || (version as number) < 1) {
     throw new Error('Not a valid export version.');
   }
   if ((version as number) < FIRST_VERSION) {
-    throw new Error("This file is from an earlier test version of openRun and can't be read.");
+    throw new Error(
+      "This file is from an earlier test version of Plan Says Run and can't be read.",
+    );
   }
   if ((version as number) > LATEST_VERSION) {
     throw new Error(

@@ -58,7 +58,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/account');
   await giveTraining(page);
   problems.length = 0;
-  await page.getByRole('link', { name: 'Open openRun' }).click();
+  await page.getByRole('link', { name: 'Open Plan Says Run' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
   expect(problems).toEqual([]);
 });

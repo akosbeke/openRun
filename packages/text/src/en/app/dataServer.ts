@@ -17,24 +17,24 @@ const WHICH_TO_KEEP = 'Which training to keep?';
 
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress: 'Enter the address starting with https:// (http:// only for localhost or 127.0.0.1).',
-  noServer: 'No openRun server answered at this address. Check it and try again.',
+  noServer: 'No Plan Says Run server answered at this address. Check it and try again.',
   noSignIn: "The sign-in didn't finish. Try again.",
-  keyNotSaved: "openRun couldn't save the sign-in on this phone. Try again.",
+  keyNotSaved: "Plan Says Run couldn't save the sign-in on this phone. Try again.",
   exportFailed: "The export file couldn't be saved, so nothing was changed. Try again.",
   notReplaced: "The training on this phone couldn't be replaced, so nothing was changed.",
-  busy: 'openRun is already connecting. Wait for it to finish.',
+  busy: 'Plan Says Run is already connecting. Wait for it to finish.',
   unknown: "Couldn't connect. Try again.",
   // The answers of the server
   offline: "Your server couldn't be reached. Check your connection and try again.",
   unauthorized: "Your server didn't accept the sign-in. Connect again.",
-  invalid: "Your server sent an answer openRun can't read.",
-  updateApp: 'Update openRun to connect to this server.',
-  updateServer: 'Update your openRun server, then connect again.',
+  invalid: "Your server sent an answer Plan Says Run can't read.",
+  updateApp: 'Update Plan Says Run to connect to this server.',
+  updateServer: 'Update your Plan Says Run server, then connect again.',
   tooLarge: 'Your training is too large for this server.',
   notEmpty: 'The training on your server changed meanwhile. Try again.',
 };
 
-const NEWER_SERVER = 'Your server has a newer openRun.';
+const NEWER_SERVER = 'Your server has a newer Plan Says Run.';
 
 const NEW_PLANS: Record<Exclude<PlanKind, 'race'>, string> = {
   runWalk: 'a new run/walk plan',
@@ -65,7 +65,7 @@ export function serverText(
         });
 
   return {
-    note: 'Syncs when openRun opens and after each change. Theme, language, text size and Watch settings stay on this phone.',
+    note: 'Syncs when Plan Says Run opens and after each change. Theme, language, text size and Watch settings stay on this phone.',
     signedInAs: (account: string) => `Signed in as ${account}`,
 
     status: {
@@ -83,17 +83,17 @@ export function serverText(
           : "Can't reach the server. Your changes are safe on this phone.",
       checkAgain: 'Check a change again on Today.',
       updateServer: (n: number): { title: string; sub: string } => ({
-        title: 'Update your openRun server',
+        title: 'Update your Plan Says Run server',
         sub:
           n === 0
-            ? 'Syncing starts again once your server runs a newer openRun.'
+            ? 'Syncing starts again once your server runs a newer Plan Says Run.'
             : plural(n, {
-                one: `${n} change waits until your server runs a newer openRun.`,
-                other: `${n} changes wait until your server runs a newer openRun.`,
+                one: `${n} change waits until your server runs a newer Plan Says Run.`,
+                other: `${n} changes wait until your server runs a newer Plan Says Run.`,
               }),
       }),
       updateApp: {
-        title: 'Update openRun',
+        title: 'Update Plan Says Run',
         sub: 'Your server needs a newer app. Changes wait on this phone.',
       },
       tooLarge: { title: "Can't sync a change", sub: "It's too large for your server." },
@@ -176,9 +176,10 @@ export function serverText(
       title: 'Connect a server',
       optional: 'Optional. Without one, everything stays on this phone.',
       note: 'A server you run keeps your training, so your AI assistant and a browser can use it too.',
-      sub: 'The address of your own openRun server.',
+      sub: 'The address of your own Plan Says Run server.',
       address: 'Server address',
-      addressHint: "You sign in on your server's own page next. openRun never sees your password.",
+      addressHint:
+        "You sign in on your server's own page next. Plan Says Run never sees your password.",
       connecting: 'Connecting…',
       problem: { ...CONNECT_PROBLEMS, unreadableHere },
       cancelFailed: "Couldn't cancel. Try again.",

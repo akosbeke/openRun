@@ -208,7 +208,7 @@ function setup(start: Plan = plan, opts: { next?: Plan; today?: IsoDate } = {}) 
 const unlogged = (workoutId: string, date: IsoDate) => ({
   id: `unlogged-${workoutId}`,
   title: "Couldn't log your run",
-  body: "openRun couldn't fit it into your plan. Log it by hand.",
+  body: "Plan Says Run couldn't fit it into your plan. Log it by hand.",
   route: `#/plan?date=${date}`,
 });
 
@@ -849,7 +849,7 @@ describe('importPass', () => {
     expect(logFor(changed.plan, first.id)?.effort).toBe(8);
   });
 
-  it('leaves effort alone once the runner changed it in openRun', async () => {
+  it('leaves effort alone once the runner changed it in Plan Says Run', async () => {
     const t = setup();
     t.finds({ session: first, workoutId: 'w1', effort: 7 });
     await t.pass();

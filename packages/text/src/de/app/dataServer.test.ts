@@ -11,7 +11,7 @@ const base = RUNNERS.baseOpenEnded as PlanRequest;
 
 it('says what a connected server does, and whose it is', () => {
   expect(server.note).toBe(
-    'Synchronisiert wird beim Öffnen von openRun und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
+    'Synchronisiert wird beim Öffnen von Plan Says Run und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
   );
   expect(server.signedInAs('Ana')).toBe('Angemeldet als „Ana“');
 });
@@ -34,24 +34,27 @@ describe('the sync status', () => {
       0,
       'Keine Änderung wartet',
       'Der Server ist nicht erreichbar.',
-      'Sobald auf deinem Server ein neueres openRun läuft, wird wieder synchronisiert.',
+      'Sobald auf deinem Server ein neueres Plan Says Run läuft, wird wieder synchronisiert.',
     ],
     [
       1,
       '1 Änderung wartet',
       'Der Server ist nicht erreichbar. Deine Änderungen sind auf diesem Telefon sicher.',
-      '1 Änderung wartet, bis auf deinem Server ein neueres openRun läuft.',
+      '1 Änderung wartet, bis auf deinem Server ein neueres Plan Says Run läuft.',
     ],
     [
       2,
       '2 Änderungen warten',
       'Der Server ist nicht erreichbar. Deine Änderungen sind auf diesem Telefon sicher.',
-      '2 Änderungen warten, bis auf deinem Server ein neueres openRun läuft.',
+      '2 Änderungen warten, bis auf deinem Server ein neueres Plan Says Run läuft.',
     ],
   ])('%s changes', (n, waiting, offline, sub) => {
     expect(status.waiting(n)).toBe(waiting);
     expect(status.offline(n)).toBe(offline);
-    expect(status.updateServer(n)).toEqual({ title: 'Aktualisiere deinen openRun-Server', sub });
+    expect(status.updateServer(n)).toEqual({
+      title: 'Aktualisiere deinen Plan-Says-Run-Server',
+      sub,
+    });
   });
 
   it('every other status', () => {
@@ -59,7 +62,7 @@ describe('the sync status', () => {
       upToDate: 'Aktuell',
       checkAgain: 'Prüfe unter „Heute“ eine Änderung erneut.',
       updateApp: {
-        title: 'Aktualisiere openRun',
+        title: 'Aktualisiere Plan Says Run',
         sub: 'Dein Server braucht eine neuere App. Änderungen warten auf diesem Telefon.',
       },
       tooLarge: {
@@ -100,10 +103,10 @@ it('asks for the address of a server', () => {
     title: 'Server verbinden',
     optional: 'Optional. Ohne Server bleibt alles auf diesem Telefon.',
     note: 'Ein Server, den du selbst betreibst, speichert dein Training, damit auch dein KI-Assistent und ein Browser es nutzen können.',
-    sub: 'Die Adresse deines eigenen openRun-Servers.',
+    sub: 'Die Adresse deines eigenen Plan-Says-Run-Servers.',
     address: 'Serveradresse',
     addressHint:
-      'Danach meldest du dich auf der Seite deines Servers an. openRun sieht dein Passwort nie.',
+      'Danach meldest du dich auf der Seite deines Servers an. Plan Says Run sieht dein Passwort nie.',
     connecting: 'Wird verbunden …',
     cancelFailed: 'Das Abbrechen hat nicht geklappt. Versuche es erneut.',
   });
@@ -114,23 +117,23 @@ it('says why a connect failed', () => {
     badAddress:
       'Gib die Adresse mit https:// am Anfang ein (http:// nur für localhost oder 127.0.0.1).',
     noServer:
-      'Unter dieser Adresse hat kein openRun-Server geantwortet. Prüfe sie und versuche es erneut.',
+      'Unter dieser Adresse hat kein Plan-Says-Run-Server geantwortet. Prüfe sie und versuche es erneut.',
     noSignIn: 'Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.',
     keyNotSaved:
-      'openRun konnte die Anmeldung auf diesem Telefon nicht speichern. Versuche es erneut.',
+      'Plan Says Run konnte die Anmeldung auf diesem Telefon nicht speichern. Versuche es erneut.',
     exportFailed:
       'Die Exportdatei ließ sich nicht speichern, deshalb wurde nichts geändert. Versuche es erneut.',
     notReplaced:
       'Das Training auf diesem Telefon ließ sich nicht ersetzen, deshalb wurde nichts geändert.',
-    busy: 'openRun stellt gerade schon eine Verbindung her. Warte, bis das fertig ist.',
+    busy: 'Plan Says Run stellt gerade schon eine Verbindung her. Warte, bis das fertig ist.',
     unreadableHere:
-      'Einige gespeicherte Dateien lassen sich gerade nicht lesen. Öffne openRun neu und versuche es erneut.',
+      'Einige gespeicherte Dateien lassen sich gerade nicht lesen. Öffne Plan Says Run neu und versuche es erneut.',
     unknown: 'Das Verbinden hat nicht geklappt. Versuche es erneut.',
     offline: 'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.',
     unauthorized: 'Dein Server hat die Anmeldung nicht akzeptiert. Verbinde ihn neu.',
-    invalid: 'Dein Server hat eine Antwort geschickt, die openRun nicht lesen kann.',
-    updateApp: 'Aktualisiere openRun, um diesen Server zu verbinden.',
-    updateServer: 'Aktualisiere deinen openRun-Server und verbinde ihn dann neu.',
+    invalid: 'Dein Server hat eine Antwort geschickt, die Plan Says Run nicht lesen kann.',
+    updateApp: 'Aktualisiere Plan Says Run, um diesen Server zu verbinden.',
+    updateServer: 'Aktualisiere deinen Plan-Says-Run-Server und verbinde ihn dann neu.',
     tooLarge: 'Dein Training ist zu groß für diesen Server.',
     notEmpty: 'Das Training auf deinem Server hat sich inzwischen geändert. Versuche es erneut.',
   });
@@ -244,21 +247,21 @@ describe('the web view of a server', () => {
     [
       0,
       'Der Server ist nicht erreichbar.',
-      'Auf deinem Server läuft ein neueres openRun.',
+      'Auf deinem Server läuft ein neueres Plan Says Run.',
       'Du bist nicht mehr angemeldet, deshalb wird hier nichts mehr gespeichert.',
       'Dein Training wurde von einem anderen Gerät aus ersetzt, oder jemand anderes hat sich hier angemeldet. Deshalb wird hier nichts mehr gespeichert.',
     ],
     [
       1,
       'Der Server ist nicht erreichbar. 1 Änderung ist noch nicht gespeichert, also lass diese Seite geöffnet.',
-      'Auf deinem Server läuft ein neueres openRun. 1 Änderung ist nicht gespeichert und geht beim Neuladen verloren.',
+      'Auf deinem Server läuft ein neueres Plan Says Run. 1 Änderung ist nicht gespeichert und geht beim Neuladen verloren.',
       'Du bist nicht mehr angemeldet, deshalb wird hier nichts mehr gespeichert. 1 Änderung ist nicht auf deinem Server angekommen.',
       'Dein Training wurde von einem anderen Gerät aus ersetzt, oder jemand anderes hat sich hier angemeldet. Deshalb wird hier nichts mehr gespeichert. 1 Änderung ist nicht auf deinem Server angekommen.',
     ],
     [
       2,
       'Der Server ist nicht erreichbar. 2 Änderungen sind noch nicht gespeichert, also lass diese Seite geöffnet.',
-      'Auf deinem Server läuft ein neueres openRun. 2 Änderungen sind nicht gespeichert und gehen beim Neuladen verloren.',
+      'Auf deinem Server läuft ein neueres Plan Says Run. 2 Änderungen sind nicht gespeichert und gehen beim Neuladen verloren.',
       'Du bist nicht mehr angemeldet, deshalb wird hier nichts mehr gespeichert. 2 Änderungen sind nicht auf deinem Server angekommen.',
       'Dein Training wurde von einem anderen Gerät aus ersetzt, oder jemand anderes hat sich hier angemeldet. Deshalb wird hier nichts mehr gespeichert. 2 Änderungen sind nicht auf deinem Server angekommen.',
     ],

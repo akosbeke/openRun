@@ -94,7 +94,7 @@ export function serverPages(plural: Plural) {
     // pageTitle: in the browser's tab
     invite: {
       pageTitle: 'Join',
-      title: 'Join this openRun server',
+      title: 'Join this Plan Says Run server',
       sub: 'Choose a username and a password.',
       action: 'Create my account',
     },
@@ -102,7 +102,7 @@ export function serverPages(plural: Plural) {
     newPassword: {
       title: 'New password',
       sub: (account: string) => `Choose a new password for ${account}.`,
-      madeByAdmin: 'This link was made by the admin of this openRun server.',
+      madeByAdmin: 'This link was made by the admin of this Plan Says Run server.',
       disconnects: (account: string) =>
         `Setting a new password disconnects every device and assistant connected to ${account}.`,
       action: 'Set the password',
@@ -114,8 +114,8 @@ export function serverPages(plural: Plural) {
       device: {
         title: 'Connect a device',
         asks: (device: string, account: string) =>
-          `The openRun app on “${device}” asks to connect to ${account}’s account. It will be able to read and change your training on this server.`,
-        onlyIfYou: 'Only connect if you just started connecting from the openRun app.',
+          `The Plan Says Run app on “${device}” asks to connect to ${account}’s account. It will be able to read and change your training on this server.`,
+        onlyIfYou: 'Only connect if you just started connecting from the Plan Says Run app.',
       },
       assistant: {
         title: 'Connect an assistant',
@@ -147,7 +147,7 @@ export function serverPages(plural: Plural) {
     account: {
       title: 'Account',
       // The link to the app in the browser
-      openApp: 'Open openRun',
+      openApp: 'Open Plan Says Run',
       // The link to the admin's pages, which are in English
       admin: 'Admin',
       // What was just done

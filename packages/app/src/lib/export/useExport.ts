@@ -72,10 +72,10 @@ async function runExport(
     const [file, chunks]: [ExportFile, AsyncIterable<string>] =
       text === undefined
         ? [
-            { name: `openrun-${today}.json`, type: 'application/json' },
+            { name: `plan-says-run-${today}.json`, type: 'application/json' },
             jsonChunks({ ...context, now, appVersion }),
           ]
-        : [{ name: `openrun-runs-${today}.csv`, type: 'text/csv' }, csvChunks(context, text)];
+        : [{ name: `plan-says-run-runs-${today}.csv`, type: 'text/csv' }, csvChunks(context, text)];
     shared = await saveFile(file, chunks);
   } catch (e) {
     // Only the message: an error must never carry the export's contents into the log

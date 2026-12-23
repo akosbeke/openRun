@@ -82,7 +82,7 @@ describe('an assistant connected over HTTP', () => {
       };
 
       const init = await mcp('initialize', { protocolVersion: '2025-11-25', capabilities: {} });
-      expect(init.serverInfo.name).toBe('openrun');
+      expect(init.serverInfo.title).toBe('Plan Says Run');
       const listed = await mcp('tools/list');
       const names = (listed.tools as { name: string }[]).map((t) => t.name);
       expect(names).toEqual(

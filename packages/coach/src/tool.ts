@@ -80,6 +80,6 @@ export function callTool(
   } catch (e) {
     if (e instanceof InvalidRequestError) return error(`${e.field}: ${e.message}`);
     ctx.onError?.(e);
-    return error("Something went wrong in openRun's coach tools.");
+    return error("Something went wrong in Plan Says Run's coach tools.");
   }
 }

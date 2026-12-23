@@ -43,7 +43,7 @@ export function settingsText({ details }: PlanText) {
     theme: { label: 'Theme', option: THEMES },
     language: { label: 'Language', sameAs: SAME_AS },
     source: { title: 'Source code and licence', licence: 'MPL-2.0' },
-    footer: (version: string) => `openRun ${version} · open source · no tracking`,
+    footer: (version: string) => `Plan Says Run ${version} · open source · no tracking`,
 
     zones: zonesText(details),
   };

@@ -1,7 +1,7 @@
 import type { ReviewWords } from './review.sections.js';
 
 export const HUNGARIAN: ReviewWords = {
-  title: 'Az openRun magyar szövegei',
+  title: 'A Plan Says Run magyar szövegei',
   intro: [
     'Halványan az angol, alatta vagy mellette a magyar szöveg. Ha valami nem jó, elég a sor száma és a jobb szöveg, például: „12: Kihagyom”.',
     'A nevek, dátumok és számok csak példák. Ha egy szöveg számtól függ, több példa van egy sorban. A sorok száma nem változik, amikor egy szöveget átírunk.',
@@ -265,8 +265,8 @@ export const HUNGARIAN: ReviewWords = {
     { entry: 'progress.paceCheck.effort', or: '7-es intenzitás', note: 'Keskeny oszlop alatt.' },
 
     // Settings, Watch, data and server
-    { entry: 'settings.group.about', or: 'Az openRunról' },
-    { entry: 'settings.footer', or: 'openRun 1.0.0 · nyílt forráskódú · követés nélkül' },
+    { entry: 'settings.group.about', or: 'A Plan Says Runról' },
+    { entry: 'settings.footer', or: 'Plan Says Run 1.0.0 · nyílt forráskódú · követés nélkül' },
     { entry: 'settings.theme.option.system', or: 'Rendszer', note: 'Kis kijelzőn szűk a hely.' },
     { entry: 'health.access.asked', or: 'Engedély kérve' },
     { entry: 'watchStep.warmup', english: 'Warm-up, up to 9.7 km/h', or: 'Bem. max. 9,7 km/h' },
@@ -290,7 +290,7 @@ export const HUNGARIAN: ReviewWords = {
     },
     {
       entry: 'server.connect.device.onlyIfYou',
-      or: 'Csak akkor folytasd, ha az imént te kezdtél el csatlakozni az openRun appból.',
+      or: 'Csak akkor folytasd, ha az imént te kezdtél el csatlakozni a Plan Says Run appból.',
     },
     { entry: 'server.connect.assistant.mayUse', or: 'Mit használhat?' },
     {

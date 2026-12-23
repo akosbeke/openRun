@@ -50,7 +50,7 @@ describe('DeleteSheet', () => {
     screen.getByRole('dialog', { name: 'Delete my data' });
     screen.getByRole('heading', { name: 'Delete my data' });
     expect(line('Deleted from this iPhone')).toBe('Your plans, runs, fitness history and settings');
-    expect(line('Removed from your Watch')).toBe('The workouts openRun scheduled');
+    expect(line('Removed from your Watch')).toBe('The workouts Plan Says Run scheduled');
     expect(line('Not deleted')).toBe('Runs in Apple Health, files you exported and iPhone backups');
     screen.getByText("This can't be undone.");
   });

@@ -1,4 +1,4 @@
-# openRun: product direction (draft)
+# Plan Says Run: product direction (draft)
 
 Based on the Runna screenshots in `reference/screenshots` (42 screens) plus `RESEARCH.md`. The goal:
 the same core value (a plan that fits you, adapts, and guides you on the watch), but its own
@@ -14,12 +14,12 @@ product and its own look. No points, no shop, no marketing.
 3. **Readiness-aware.** It reads sleep, HRV and resting HR from Apple Health, which Runna doesn't.
    It *suggests* easing a session and never silently rewrites the plan.
 4. **Your data, open formats.** Local-first, with an optional self-hosted server. Everything you have
-   in openRun exports to JSON and your runs to CSV, from Settings, and the JSON file restores it
-   (format in [`docs/DATA_FORMAT.md`](DATA_FORMAT.md)). Settings can also delete it all; openRun then
+   in Plan Says Run exports to JSON and your runs to CSV, from Settings, and the JSON file restores it
+   (format in [`docs/DATA_FORMAT.md`](DATA_FORMAT.md)). Settings can also delete it all; Plan Says Run then
    asks again before it reads Apple Health. Calendar (ICS) and (later) FIT workout files follow.
 5. **Strength is part of the plan, not an add-on.** The engine places strength days around the
    runs on purpose (see "Strength and running together"). Each strength day is a simple checklist
-   in openRun, with a link to openGym for real tracking.
+   in Plan Says Run, with a link to openGym for real tracking.
 
 ## Feature selection
 
@@ -46,7 +46,7 @@ product and its own look. No points, no shop, no marketing.
 
 ### Change
 
-| Runna | openRun |
+| Runna | Plan Says Run |
 | --- | --- |
 | Thumbs up/down "to unlock Workout Insights" | Quick **effort (RPE 1–10) + how it felt** after each run, with no gating. Feeds adaptation |
 | Named "Founding Coach" briefing (a persona) | A plain session briefing generated from the engine (and the AI, if enabled). No fake human |
@@ -95,16 +95,16 @@ both.
     and length (20 to 75 min). Exercises change at phase changes and after cutback weeks; when a
     type comes twice in a week, the two days differ (A and B).
   - The plan stores only the slot (type, intensity, length, A or B); the engine derives the list.
-- **openGym link (optional):** the power-user path. openRun plans the strength slots and openGym
+- **openGym link (optional):** the power-user path. Plan Says Run plans the strength slots and openGym
   picks the exercises (the hand-off is future work). Connect your openGym server with a scoped
   token.
-  - openRun proposes a slot ("Lower, heavy, Thu after tempo"), and you map it to an openGym
+  - Plan Says Run proposes a slot ("Lower, heavy, Thu after tempo"), and you map it to an openGym
     routine, once per slot type.
-  - Today shows "Open in openGym". When openGym logs the session, openRun reads it back
+  - Today shows "Open in openGym". When openGym logs the session, Plan Says Run reads it back
     (`list_workouts` / API) and ticks the day off.
-  - openRun also reads the actual load from openGym (e.g. a heavier-than-planned leg day), so it
+  - Plan Says Run also reads the actual load from openGym (e.g. a heavier-than-planned leg day), so it
     can soften the next run.
-  - Later, openRun could hand openGym its weekly strength slots, so openGym's week plan follows
+  - Later, Plan Says Run could hand openGym its weekly strength slots, so openGym's week plan follows
     the running plan.
 
 ## Plan setup (onboarding)
@@ -112,7 +112,7 @@ both.
 Our own flow, informed by Runna's.
 
 On the first iPhone launch, two welcome pages come before Today. Page 1 explains the plan, the
-Apple Watch and Apple Health, and why openRun needs them; its Continue asks iOS for both (Settings
+Apple Watch and Apple Health, and why Plan Says Run needs them; its Continue asks iOS for both (Settings
 can ask later too), and Not now confirms what is missed and asks nothing. Page 2 asks where the
 training lives: this phone, the runner's own server, or a file from before. The web and Android
 open on Today. The welcome shows once per install, and again from page 1 after Delete my data.
@@ -137,7 +137,7 @@ also holds restore, export and delete.
    - Long-run day.
    - Injury history (optional, stays on the device or your server).
 4. **Current fitness.**
-   - openRun **estimates your current race time from Apple Health** (recent best efforts) and you
+   - Plan Says Run **estimates your current race time from Apple Health** (recent best efforts) and you
      confirm or edit it.
    - Optionally add a second, longer-distance time for more accurate paces.
    - Also: current weekly volume and longest run.
@@ -161,7 +161,7 @@ onboarding is one screen of prefilled answers.
 Runna is a dark navy UI with saturated gradient tiles, one colour per workout type, hexagon
 badges and card stacks.
 
-openRun's direction:
+Plan Says Run's direction:
 
 - **Effort as the colour system, not workout type.** One scale from calm to hard (e.g. cool
   grey-blue → green → amber → red). A tempo run and a hard long run use the same colours as
@@ -180,8 +180,8 @@ openRun's direction:
 
 ## Decisions
 
-- Name: **openRun**.
-- Strength: a simple checklist in openRun plus an optional openGym link. The plan schedules
+- Name: **Plan Says Run** (openRun until 2026-12-23).
+- Strength: a simple checklist in Plan Says Run plus an optional openGym link. The plan schedules
   strength around runs ("Strength and running together").
 - Visual design: see DESIGN.md.
 - Assistants (Claude and others) connect to the runner's own server through the server's sign-in page.

@@ -1,14 +1,14 @@
-# Run your own openRun server
+# Run your own Plan Says Run server
 
 The server is optional: the app works without it. It keeps each runner's training in sync between
-their devices, opens openRun in any browser, and lets an AI assistant read and change the plan.
+their devices, opens Plan Says Run in any browser, and lets an AI assistant read and change the plan.
 
 This guide goes from nothing to a connected phone, then covers updates, backups, moving and
 troubleshooting. You need to be able to use a terminal; you don't need to know Docker. For
 assistants, settings, limits and the technical details, see the
 [server reference](../packages/server/README.md).
 
-openRun has no v1 yet. Back up before each update.
+Plan Says Run has no v1 yet. Back up before each update.
 
 ## What you need
 
@@ -19,7 +19,7 @@ openRun has no v1 yet. Back up before each update.
   (`docker compose version` shows it), and Git.
 - An address that starts with `https://`. The iPhone app accepts nothing else. Step 2 shows three
   ways to get one. Use a name that no other service shares, also not on another port: a browser sends
-  the sign-in of openRun to every service with that name.
+  the sign-in of Plan Says Run to every service with that name.
 - To use it on a phone, the iPhone app; a browser needs nothing. It isn't in the App Store yet, so for now you need a Mac with Xcode to
   [build it](#build-the-iphone-app).
 
@@ -142,7 +142,7 @@ docker compose logs server
 The first start builds the server and takes a few minutes. The log then shows:
 
 ```
-openRun server listening on port 8080 for https://run.example.com
+Plan Says Run server listening on port 8080 for https://run.example.com
 No account yet. Open this link once to create the admin: https://run.example.com/setup?code=…
 ```
 
@@ -166,7 +166,7 @@ a file first.
 ## 5. Open it in a browser
 
 Open your address, such as `https://run.example.com`, on any computer or phone and sign in. You get
-openRun with the same training, and can change the plan there. Nothing of it stays in the browser when
+Plan Says Run with the same training, and can change the plan there. Nothing of it stays in the browser when
 you close the tab, but on a computer you share, also sign out: Settings, Account page, Sign out.
 
 Without an iPhone, this is all you need: skip step 4 and set up a plan here. Runs can't be recorded or
@@ -313,7 +313,7 @@ If the container restarts again and again, the log says why:
 | `PUBLIC_URL must be a bare origin`                                       | Remove everything after the name. The server needs its own name; it can't run under a path such as `/openrun`. |
 | `unable to open database file`                                           | The server can't write to `data`. On Linux: `sudo chown -R 1000:1000 data`                                     |
 | `The database is at version …, newer than this server`                   | You went back to an older version. Update again, or see [Update](#update) for going back.                      |
-| `The training data in /data is from an earlier test version of openRun…` | See [Data from before 0.2.0](../packages/server/README.md#data-from-before-020).                               |
+| `The training data in /data is from an earlier test version of Plan Says Run…` | See [Data from before 0.2.0](../packages/server/README.md#data-from-before-020).                               |
 
 After you change `.env`, run `docker compose up -d`. A restart alone doesn't read it.
 
@@ -337,10 +337,10 @@ already have a web server: use it as the proxy in place of Caddy.
 
 | What you see                                                                                    | Do this                                                                                                                                                            |
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| "No openRun server answered at this address."                                                   | Open `/health` at the address in the phone's browser. If that works, check for a typo in the app.                                                                  |
+| "No Plan Says Run server answered at this address."                                                   | Open `/health` at the address in the phone's browser. If that works, check for a typo in the app.                                                                  |
 | "Form refused" on the server's page                                                             | The address in the browser differs from `PUBLIC_URL`. They must be the same, including `www` and the port.                                                         |
 | "Too many tries"                                                                                | Wait 15 minutes. If it happens to everyone at once behind a proxy, set `TRUST_PROXY=true`.                                                                         |
-| "Update your openRun server" or "Update openRun"                                                | Update the side it names.                                                                                                                                          |
+| "Update your Plan Says Run server" or "Update Plan Says Run"                                                | Update the side it names.                                                                                                                                          |
 | "Can't reach the server" or "Your server couldn't be reached", but `/health` opens on the phone | Your proxy may refuse large requests. Allow 64 MB; nginx allows only 1 MB unless you set `client_max_body_size 64m`.                                               |
 | "It's too large for your server" or "Your training is too large for this server"                | It is over the server's own limit of 64 MB. A proxy setting doesn't change that.                                                                                   |
 | "Can't sync" after you restored a backup                                                        | The phone is ahead of the server. Select Disconnect, then connect again and keep This phone's.                                                                     |
@@ -381,7 +381,7 @@ passwords. Your proxy may keep its own log.
 - **Cloudflare,** if you use its tunnel, handles the traffic unencrypted. Tailscale and Caddy don't pass it to
   anyone.
 
-The server sends nothing to the makers of openRun: no statistics, no crash reports. When an assistant
+The server sends nothing to the makers of Plan Says Run: no statistics, no crash reports. When an assistant
 connects, the server may fetch that assistant's public description from its website.
 
 **Deleting:** a runner can delete their account and all its training on `/account`, and the admin can
@@ -391,7 +391,7 @@ stays.
 
 ## Build the iPhone app
 
-Until openRun is in the App Store, you build the app on a Mac with Xcode, [Node](https://nodejs.org) 24
+Until Plan Says Run is in the App Store, you build the app on a Mac with Xcode, [Node](https://nodejs.org) 24
 and an Apple account.
 
 1. Get the files as in step 1 of this guide. In the top folder, `openRun`, run:

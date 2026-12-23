@@ -73,7 +73,7 @@ it('says why a page is not shown', () => {
 it('invites a runner', () => {
   expect(server.invite).toEqual({
     pageTitle: 'Join',
-    title: 'Join this openRun server',
+    title: 'Join this Plan Says Run server',
     sub: 'Choose a username and a password.',
     action: 'Create my account',
   });
@@ -83,7 +83,9 @@ it('sets a new password from a link', () => {
   const { newPassword } = server;
   expect(newPassword.title).toBe('New password');
   expect(newPassword.sub('Anna')).toBe('Choose a new password for Anna.');
-  expect(newPassword.madeByAdmin).toBe('This link was made by the admin of this openRun server.');
+  expect(newPassword.madeByAdmin).toBe(
+    'This link was made by the admin of this Plan Says Run server.',
+  );
   expect(newPassword.disconnects('Anna')).toBe(
     'Setting a new password disconnects every device and assistant connected to Anna.',
   );
@@ -96,10 +98,10 @@ it('connects a device', () => {
   expect(connect.action).toBe('Connect');
   expect(connect.device.title).toBe('Connect a device');
   expect(connect.device.asks('iPhone', 'Anna')).toBe(
-    'The openRun app on “iPhone” asks to connect to Anna’s account. It will be able to read and change your training on this server.',
+    'The Plan Says Run app on “iPhone” asks to connect to Anna’s account. It will be able to read and change your training on this server.',
   );
   expect(connect.device.onlyIfYou).toBe(
-    'Only connect if you just started connecting from the openRun app.',
+    'Only connect if you just started connecting from the Plan Says Run app.',
   );
 });
 
@@ -147,7 +149,7 @@ it('says why nothing can be connected', () => {
 it('shows the account', () => {
   const { account } = server;
   expect(account.title).toBe('Account');
-  expect(account.openApp).toBe('Open openRun');
+  expect(account.openApp).toBe('Open Plan Says Run');
   expect(account.admin).toBe('Admin');
   expect(account.notice).toEqual({
     password: 'Your password is changed. Other browsers are signed out.',

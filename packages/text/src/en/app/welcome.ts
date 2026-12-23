@@ -7,12 +7,12 @@ const PLACES: Record<TrainingPlace, { label: string; detail: string }> = {
     detail: 'Start fresh. Everything stays on this iPhone.',
   },
   server: {
-    label: 'My openRun server',
+    label: 'My Plan Says Run server',
     detail: 'Connect a server you run, so your training stays in sync.',
   },
   file: {
     label: 'A file from before',
-    detail: 'Restore an export from openRun on another phone.',
+    detail: 'Restore an export from Plan Says Run on another phone.',
   },
 };
 
@@ -30,7 +30,7 @@ const WITHOUT_HEALTH: Rich<'strong'> = [
 export const WELCOME = {
   how: {
     eyebrow: 'Welcome',
-    title: 'How openRun works',
+    title: 'How Plan Says Run works',
     why: (watch: boolean): string =>
       watch
         ? 'Three parts, and what each one needs from your iPhone.'
@@ -38,7 +38,7 @@ export const WELCOME = {
     part: {
       plan: {
         title: 'Your plan',
-        text: 'Pick a goal and openRun builds the weeks. No plan yet? Your runs still show up.',
+        text: 'Pick a goal and Plan Says Run builds the weeks. No plan yet? Your runs still show up.',
       },
       watch: {
         title: 'On your Apple Watch',

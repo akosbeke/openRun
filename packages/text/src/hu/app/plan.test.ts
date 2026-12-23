@@ -47,7 +47,7 @@ it('invites to a plan where there is none', () => {
     kicker: 'Még nincs terved',
     title: 'Mi jön most?',
     onToday:
-      'Verseny, alapozás vagy újrakezdés. Az openRun a te időbeosztásodhoz igazítja a heteket.',
+      'Verseny, alapozás vagy újrakezdés. A Plan Says Run a te időbeosztásodhoz igazítja a heteket.',
     onPlan: 'Itt látod majd a heteidet, az edzéseidet és a tempóidat, ha elindítasz egy tervet.',
     start: 'Terv indítása',
   });

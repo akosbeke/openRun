@@ -13,9 +13,9 @@ const PACE_NOTIFICATIONS: Record<PaceSuggestion['direction'], Notification> = {
 };
 
 // The way iOS names it
-const HEALTH_ACCESS = 'iOS Settings › Apps › Health › Data Access & Devices › openRun';
+const HEALTH_ACCESS = 'iOS Settings › Apps › Health › Data Access & Devices › Plan Says Run';
 
-const FILLS_IN = "Runs fill in as they're read; you can keep using openRun.";
+const FILLS_IN = "Runs fill in as they're read; you can keep using Plan Says Run.";
 
 // Apple Health: the access, past runs, and what the import of finished runs says
 export function healthText(f: Format, { session }: PlanText) {
@@ -23,12 +23,13 @@ export function healthText(f: Format, { session }: PlanText) {
     title: 'Apple Health',
     // Shown by iOS when it asks for the access. The InfoPlist.strings of the iOS app have a copy
     purpose:
-      'openRun reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.',
+      'Plan Says Run reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.',
     // The row in Settings and its sheet
     access: {
       asked: 'Asked',
       allow: 'Allow',
-      finishedRuns: 'openRun reads your finished runs from Apple Health to log them in your plan.',
+      finishedRuns:
+        'Plan Says Run reads your finished runs from Apple Health to log them in your plan.',
       pastRuns: 'It also reads your past runs for Activity.',
       whereToChange: `iOS doesn't tell apps whether you allowed this. To check or change it, go to ${HEALTH_ACCESS}.`,
     },
@@ -37,7 +38,7 @@ export function healthText(f: Format, { session }: PlanText) {
     history: {
       ask: {
         title: 'See your past runs',
-        body: 'openRun reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server.',
+        body: 'Plan Says Run reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server.',
         action: 'Read my runs',
       },
       reading: {
@@ -48,8 +49,8 @@ export function healthText(f: Format, { session }: PlanText) {
         note: (at: IsoDate | undefined): string =>
           at === undefined ? FILLS_IN : `Now at ${f.date(at, 'monthYear')}. ${FILLS_IN}`,
       },
-      noneFound: `No runs were found in Apple Health. If you didn't allow openRun to read workouts, turn it on in ${HEALTH_ACCESS}.`,
-      failed: "Some past runs couldn't be read. openRun tries again next time you open it.",
+      noneFound: `No runs were found in Apple Health. If you didn't allow Plan Says Run to read workouts, turn it on in ${HEALTH_ACCESS}.`,
+      failed: "Some past runs couldn't be read. Plan Says Run tries again next time you open it.",
     },
 
     // hours, minutes: the time of day it was last tried
@@ -72,14 +73,14 @@ export function healthText(f: Format, { session }: PlanText) {
       }),
       unlogged: {
         title: "Couldn't log your run",
-        body: "openRun couldn't fit it into your plan. Log it by hand.",
+        body: "Plan Says Run couldn't fit it into your plan. Log it by hand.",
       },
       paces: PACE_NOTIFICATIONS,
       // The iOS app lost its record of the runs it has read
       missedRuns: {
         title: 'Check your run log',
         body: (time: string, day: string): string =>
-          `openRun may have missed runs before ${time} on ${day}. Check your log.`,
+          `Plan Says Run may have missed runs before ${time} on ${day}. Check your log.`,
       },
     },
   };

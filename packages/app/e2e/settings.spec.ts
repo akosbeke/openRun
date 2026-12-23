@@ -123,7 +123,7 @@ test.describe('settings', () => {
         mimeType: 'application/json',
         buffer: Buffer.from('{}'),
       });
-    await expect(page.getByText("This isn't an openRun export.")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("This isn't a Plan Says Run export.")).toBeInViewport({ ratio: 1 });
   });
 
   test('Settings fits at 375 px', async ({ page }) => {

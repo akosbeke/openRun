@@ -97,14 +97,14 @@ export function serverPages(f: Format): Text['server'] {
 
     invite: {
       pageTitle: 'Einladung',
-      title: 'Diesem openRun-Server beitreten',
+      title: 'Diesem Plan-Says-Run-Server beitreten',
       sub: 'Wähle einen Benutzernamen und ein Passwort.',
       action: 'Mein Konto erstellen',
     },
     newPassword: {
       title: 'Neues Passwort',
       sub: (account) => `Wähle ein neues Passwort für das Konto „${account}“.`,
-      madeByAdmin: 'Diesen Link hat der Admin dieses openRun-Servers erstellt.',
+      madeByAdmin: 'Diesen Link hat der Admin dieses Plan-Says-Run-Servers erstellt.',
       disconnects: (account) =>
         `Ein neues Passwort trennt alle Geräte und Assistenten, die mit dem Konto „${account}“ verbunden sind.`,
       action: 'Passwort festlegen',
@@ -116,9 +116,9 @@ export function serverPages(f: Format): Text['server'] {
       device: {
         title: 'Gerät verbinden',
         asks: (device, account) =>
-          `Die openRun-App auf dem Gerät „${device}“ möchte sich mit dem Konto „${account}“ verbinden. Sie kann dann dein Training auf diesem Server lesen und ändern.`,
+          `Die Plan-Says-Run-App auf dem Gerät „${device}“ möchte sich mit dem Konto „${account}“ verbinden. Sie kann dann dein Training auf diesem Server lesen und ändern.`,
         onlyIfYou:
-          'Verbinde das Gerät nur, wenn du das Verbinden gerade selbst in der openRun-App gestartet hast.',
+          'Verbinde das Gerät nur, wenn du das Verbinden gerade selbst in der Plan-Says-Run-App gestartet hast.',
       },
       assistant: {
         title: 'Assistenten verbinden',
@@ -146,7 +146,7 @@ export function serverPages(f: Format): Text['server'] {
 
     account: {
       title: 'Konto',
-      openApp: 'openRun öffnen',
+      openApp: 'Plan Says Run öffnen',
       admin: 'Verwaltung',
       notice: {
         password: 'Dein Passwort ist geändert. Andere Browser sind abgemeldet.',

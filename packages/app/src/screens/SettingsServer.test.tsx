@@ -76,14 +76,14 @@ describe('SettingsServer', () => {
     screen.getByText('Naprakész');
     screen.getByRole('button', { name: 'Szinkronizálás' });
     screen.getByText('Leválasztás');
-    screen.getByText(/^Az openRun megnyitásakor és minden módosítás után szinkronizál\./);
+    screen.getByText(/^A Plan Says Run megnyitásakor és minden módosítás után szinkronizál\./);
   });
 
   it('opens a sheet from the page', () => {
     render(<SettingsServer date="2026-12-15" server={serverSync(undefined)} />);
     fireEvent.click(screen.getByText('Connect a server'));
     within(screen.getByRole('dialog', { name: 'Connect a server' })).getByText(
-      'The address of your own openRun server.',
+      'The address of your own Plan Says Run server.',
     );
   });
 });

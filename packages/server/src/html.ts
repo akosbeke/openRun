@@ -40,7 +40,7 @@ export function page(language: Language, title: string, body: Html): Html {
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="color-scheme" content="light dark" />
-        <title>${title} · openRun</title>
+        <title>${title} · Plan Says Run</title>
         <link rel="stylesheet" href="/style.css" />
       </head>
       <body>

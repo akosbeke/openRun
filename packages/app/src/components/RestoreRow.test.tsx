@@ -46,12 +46,15 @@ describe('RestoreRow', () => {
   });
 
   it.each<[RestoreProblem, string]>([
-    ['notExport', "This isn't an openRun export."],
-    ['older', "This file is from an earlier test version of openRun and can't be restored."],
-    ['newer', 'This file is from a newer openRun. Update the app first.'],
+    ['notExport', "This isn't a Plan Says Run export."],
+    ['older', "This file is from an earlier test version of Plan Says Run and can't be restored."],
+    ['newer', 'This file is from a newer Plan Says Run. Update the app first.'],
     ['failed', "Couldn't restore. Nothing was changed."],
     ['tooBig', "This file is too big for this browser's storage. Restore it on an iPhone."],
-    ['unreadableHere', "Some stored files can't be read right now. Reopen openRun and try again."],
+    [
+      'unreadableHere',
+      "Some stored files can't be read right now. Reopen Plan Says Run and try again.",
+    ],
   ])('says %s', (problem, text) => {
     expect(restoreNote(problem, textFor('en'))).toEqual({ code: problem, text });
   });
@@ -112,7 +115,7 @@ describe('RestoreRow', () => {
       (screen.getByRole('button', { name: 'Restore from a file' }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(restoreNote(undefined, textFor('en'))?.text).toBe(
-      "Some stored files can't be read right now. Reopen openRun and try again.",
+      "Some stored files can't be read right now. Reopen Plan Says Run and try again.",
     );
   });
 });

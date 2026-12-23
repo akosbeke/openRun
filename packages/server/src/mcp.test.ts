@@ -255,8 +255,12 @@ describe('the /mcp transport', () => {
     const res = await post(rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {} }));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/^application\/json/);
-    expect(res.body.result.serverInfo).toEqual({ name: 'openrun', version: SERVER_VERSION });
-    expect(res.body.result.instructions).toContain('open openRun to put it on their Watch');
+    expect(res.body.result.serverInfo).toEqual({
+      name: 'openrun',
+      title: 'Plan Says Run',
+      version: SERVER_VERSION,
+    });
+    expect(res.body.result.instructions).toContain('open Plan Says Run to put it on their Watch');
     expect(res.headers.get('mcp-session-id')).toBeNull();
   });
 
@@ -402,7 +406,7 @@ describe("the runner's language on /mcp", () => {
     const id = /Preview id: (\S+)$/.exec(preview.text)?.[1] ?? '';
     await phoneSpeaks('en-GB');
     expect(await tool('apply_change', { preview_id: id })).toEqual({
-      text: 'Applied: Move Continuous tempo to Friday. It reaches the Watch once the runner opens openRun.',
+      text: 'Applied: Move Continuous tempo to Friday. It reaches the Watch once the runner opens Plan Says Run.',
       isError: false,
     });
     const saved = server.db.prepare('SELECT operation FROM operations WHERE op_id = ?').get(id) as {
@@ -436,7 +440,7 @@ describe('the coach tools on /mcp', () => {
     expect(preview.text.split('\n')[0]).toBe('Távollét: dec. 14–18.');
     const id = /Preview id: (\S+)$/.exec(preview.text)?.[1] ?? '';
     expect((await tool('apply_change', { preview_id: id })).text).toBe(
-      'Applied: Távollét: dec. 14–18. It reaches the Watch once the runner opens openRun.',
+      'Applied: Távollét: dec. 14–18. It reaches the Watch once the runner opens Plan Says Run.',
     );
     expect((await tool('apply_change', { preview_id: id })).text).toBe(
       'Already applied: Távollét: dec. 14–18.',

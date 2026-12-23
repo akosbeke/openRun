@@ -54,7 +54,7 @@ describe('exporting the server’s training', () => {
       new Map([['server-run', track]]),
       new Date('2026-12-16T12:00:00Z'),
     );
-    expect(saved.name).toBe('openrun-server-2026-12-16.json');
+    expect(saved.name).toBe('plan-says-run-server-2026-12-16.json');
     const file = JSON.parse(saved.text) as {
       format: string;
       settings: { unit: string };

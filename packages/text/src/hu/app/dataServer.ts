@@ -8,25 +8,26 @@ import { agoText } from './fragments.js';
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress:
     'A címet https:// előtaggal írd be (http:// csak a localhost vagy a 127.0.0.1 címhez jó).',
-  noServer: 'Ezen a címen nem válaszolt openRun-szerver. Ellenőrizd a címet, és próbáld újra.',
+  noServer:
+    'Ezen a címen nem válaszolt Plan Says Run-szerver. Ellenőrizd a címet, és próbáld újra.',
   noSignIn: 'A bejelentkezés nem fejeződött be. Próbáld újra.',
-  keyNotSaved: 'Az openRun nem tudta menteni a bejelentkezést ezen a telefonon. Próbáld újra.',
+  keyNotSaved: 'A Plan Says Run nem tudta menteni a bejelentkezést ezen a telefonon. Próbáld újra.',
   exportFailed: 'Az exportfájlt nem sikerült menteni, ezért semmi nem változott. Próbáld újra.',
   notReplaced:
     'Az ezen a telefonon lévő edzésadatokat nem sikerült lecserélni, ezért semmi nem változott.',
-  busy: 'Az openRun már csatlakozik. Várd meg, amíg befejezi.',
+  busy: 'A Plan Says Run már csatlakozik. Várd meg, amíg befejezi.',
   unknown: 'Nem sikerült csatlakozni. Próbáld újra.',
   // The answers of the server
   offline: 'A szervered nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.',
   unauthorized: 'A szervered nem fogadta el a bejelentkezést. Csatlakozz újra.',
-  invalid: 'A szervered olyan választ küldött, amelyet az openRun nem tud értelmezni.',
-  updateApp: 'Frissítsd az openRunt, hogy csatlakozhass ehhez a szerverhez.',
-  updateServer: 'Frissítsd az openRun-szerveredet, aztán csatlakozz újra.',
+  invalid: 'A szervered olyan választ küldött, amelyet a Plan Says Run nem tud értelmezni.',
+  updateApp: 'Frissítsd a Plan Says Runt, hogy csatlakozhass ehhez a szerverhez.',
+  updateServer: 'Frissítsd a Plan Says Run-szerveredet, aztán csatlakozz újra.',
   tooLarge: 'Túl sok az edzésadatod ehhez a szerverhez.',
   notEmpty: 'A szervereden közben megváltoztak az edzésadatok. Próbáld újra.',
 };
 
-const NEWER_SERVER = 'A szervereden újabb openRun fut.';
+const NEWER_SERVER = 'A szervereden újabb Plan Says Run fut.';
 
 // The runner's own server: connect, sync, disconnect, and the changes that need a choice
 export function serverText(
@@ -38,7 +39,7 @@ export function serverText(
   const notArrived = (n: number) => (n === 0 ? '' : ` ${n} módosítás nem jutott el a szerveredre.`);
 
   return {
-    note: 'Az openRun megnyitásakor és minden módosítás után szinkronizál. A téma, a nyelv, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
+    note: 'A Plan Says Run megnyitásakor és minden módosítás után szinkronizál. A téma, a nyelv, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
     signedInAs: (account) => `Bejelentkezve: ${account}`,
 
     // Settings shows a title beside the name of the row, so each is short
@@ -55,11 +56,11 @@ export function serverText(
         title: 'Frissítsd a szervert',
         sub:
           n === 0
-            ? 'A szinkronizálás újraindul, amint a szervereden újabb openRun fut.'
-            : `${n} módosítás vár, amíg a szervereden nem fut újabb openRun.`,
+            ? 'A szinkronizálás újraindul, amint a szervereden újabb Plan Says Run fut.'
+            : `${n} módosítás vár, amíg a szervereden nem fut újabb Plan Says Run.`,
       }),
       updateApp: {
-        title: 'Frissítsd az openRunt',
+        title: 'Frissítsd a Plan Says Runt',
         sub: 'A szerveredhez újabb app kell. A módosítások addig ezen a telefonon várnak.',
       },
       tooLarge: {
@@ -133,10 +134,10 @@ export function serverText(
       title: 'Csatlakozás szerverhez',
       optional: 'Nem kötelező. Szerver nélkül minden ezen a telefonon marad.',
       note: 'Ha saját szervert üzemeltetsz, az is tárolja az edzésadataidat, így az AI-asszisztensed és egy böngésző is használhatja őket.',
-      sub: 'A saját openRun-szervered címe.',
+      sub: 'A saját Plan Says Run-szervered címe.',
       address: 'A szerver címe',
       addressHint:
-        'Ezután a szervered saját oldalán jelentkezel be. Az openRun soha nem látja a jelszavadat.',
+        'Ezután a szervered saját oldalán jelentkezel be. A Plan Says Run soha nem látja a jelszavadat.',
       connecting: 'Csatlakozás…',
       problem: { ...CONNECT_PROBLEMS, unreadableHere },
       cancelFailed: 'Nem sikerült megszakítani. Próbáld újra.',
