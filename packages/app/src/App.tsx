@@ -33,6 +33,9 @@ import type {
 } from '@openrun/engine';
 import { BackLink } from './components/BackLink';
 import { ChangePreview } from './components/ChangePreview';
+import { DemoGroup } from './components/DemoGroup';
+import type { DemoGroupView } from './components/DemoGroup';
+import { DemoNote } from './components/DemoNote';
 import { HealthHistoryCard } from './components/HealthHistoryCard';
 import { GoalTimeSheet } from './components/GoalTimeSheet';
 import type { RunLinkRequest } from './components/LinkSheet';
@@ -45,6 +48,7 @@ import type { ProgressView } from './components/VolumeSection';
 import { WatchPermissionSheet } from './components/WatchPermissionSheet';
 import { Icon } from './components/ui/Icon';
 import { Notice } from './components/ui/Notice';
+import { demoView, resetExample, startOwnPlan } from './demo/state';
 import { loadArchive, loadArchived } from './lib/archiveStore';
 import {
   LinedStartError,
@@ -152,6 +156,13 @@ const notice = (code: AppNotice['code'], text: string): AppNotice => ({ code, te
 const refuse = () => {
   throw new Error('A read-only plan cannot be changed');
 };
+
+// Unreadable data counts as the visitor's own, so a reset warns that it goes
+function demoGroupView(doc: TrainingDocument, unreadable: boolean): DemoGroupView {
+  const { chain, pastPlans, runs, activities } = doc;
+  const empty = !chain && [pastPlans, runs, activities].every((list) => list.length === 0);
+  return empty && !unreadable ? 'noPlan' : demoView(doc);
+}
 
 // The plan of a read-only view: an archive id, or NEXT for the follower
 function viewedId(route: Route): string | undefined {
@@ -926,6 +937,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}
             raceResult={recoveryResult}
+            note={
+              __DEMO__ && demoView(doc) === 'example' ? (
+                <DemoNote onStart={startOwnPlan} />
+              ) : undefined
+            }
             recheck={
               syncStatus?.kind === 'recheck'
                 ? {
@@ -1092,6 +1108,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             }}
             version={__APP_VERSION__}
             server={{ ...server, flow: connectFlow }}
+            demo={
+              __DEMO__ ? (
+                <DemoGroup
+                  view={demoGroupView(doc, unreadable)}
+                  onStart={startOwnPlan}
+                  onReset={resetExample}
+                />
+              ) : undefined
+            }
           />
         )}
         {route.name === 'settingsServer' && native && (

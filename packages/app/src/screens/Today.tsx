@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import type {
   ActivityRecord,
   IsoDate,
@@ -79,7 +79,7 @@ function RaceResultCard({ distanceM, date, onSave }: AddRaceResult) {
 // the ids of the sessions run on a treadmill; hr: what the load of an activity is measured with;
 // importSettled: the Health import at launch has ended, so the missed runs and the activities of
 // the last days are not ones it is about to bring; recheck: a change synced to the server waits for
-// the runner to check it again
+// the runner to check it again; note: the browser demo's, the first notice
 export const Today: FC<{
   plan: Plan;
   next?: Plan | undefined;
@@ -108,6 +108,7 @@ export const Today: FC<{
   goal?: Goal | undefined;
   raceResult?: AddRaceResult | undefined;
   recheck?: Recheck | undefined;
+  note?: ReactNode;
 }> = ({
   plan,
   next,
@@ -135,6 +136,7 @@ export const Today: FC<{
   goal,
   raceResult,
   recheck,
+  note,
 }) => {
   // An open-ended base shows only the days before its follower takes over; the suggestions and the
   // log still change the whole plan
@@ -176,6 +178,7 @@ export const Today: FC<{
         }
       />
       <WeekStrip ref={week} ctx={ctx} date={date} onPick={goTo} />
+      {note}
       {importFailedAt !== undefined && (
         <ImportFailedNotice at={importFailedAt} activitiesOnly={importFailedActivitiesOnly} />
       )}

@@ -1,5 +1,6 @@
 import { adjustText as germanAdjust } from './de/app/adjust.js';
 import { dataText as germanData } from './de/app/data.js';
+import { demoText as germanDemo } from './de/app/demo.js';
 import { healthText as germanHealth } from './de/app/health.js';
 import { planText as germanPlan } from './de/app/plan.js';
 import { progressText as germanProgress } from './de/app/progress.js';
@@ -21,6 +22,7 @@ import { serverPages as germanServer } from './de/server.js';
 import { watchStep as germanWatchStep } from './de/watch.js';
 import { adjustText } from './en/app/adjust.js';
 import { dataText } from './en/app/data.js';
+import { demoText } from './en/app/demo.js';
 import { healthText } from './en/app/health.js';
 import { planText } from './en/app/plan.js';
 import { progressText } from './en/app/progress.js';
@@ -50,6 +52,7 @@ import { serverPages } from './en/server.js';
 import { watchStep } from './en/watch.js';
 import { adjustText as hungarianAdjust } from './hu/app/adjust.js';
 import { dataText as hungarianData } from './hu/app/data.js';
+import { demoText as hungarianDemo } from './hu/app/demo.js';
 import { healthText as hungarianHealth } from './hu/app/health.js';
 import { planText as hungarianPlan } from './hu/app/plan.js';
 import { progressText as hungarianProgress } from './hu/app/progress.js';
@@ -92,6 +95,7 @@ function englishWith(format: Format) {
     change,
     coach: coachText(format, plan),
     data: dataText(format, plural, shared, change, problem),
+    demo: demoText,
     effortName: EFFORT_NAMES,
     exercise,
     format,
@@ -138,6 +142,7 @@ export function hungarian(region?: string): Text {
     change,
     coach: hungarianCoach(format, plan),
     data: hungarianData(format, shared, change, problem),
+    demo: hungarianDemo,
     effortName: hungarianNames.EFFORT_NAMES,
     exercise: hungarianExercise,
     format,
@@ -179,6 +184,7 @@ export function german(region?: string): Text {
     change,
     coach: germanCoach(format, plan),
     data: germanData(format, shared, change, problem),
+    demo: germanDemo,
     effortName: germanNames.EFFORT_NAMES,
     exercise: germanExercise,
     format,

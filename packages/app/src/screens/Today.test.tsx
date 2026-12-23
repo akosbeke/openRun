@@ -752,3 +752,10 @@ describe('Today with a run of another app', () => {
     expect(row()).toBeNull();
   });
 });
+
+it('shows the note it is given under the week, before the other notices', () => {
+  show(RUN_DAY, { note: <p>A note</p>, importFailedAt: `${RUN_DAY}T07:00:00.000Z` });
+  const note = screen.getByText('A note');
+  expect(note.previousElementSibling?.classList.contains('week')).toBe(true);
+  expect(note.nextElementSibling?.classList.contains('notice')).toBe(true);
+});

@@ -66,6 +66,7 @@ export const GERMAN: ReviewWords = {
     serverConnect: 'Seiten des Servers: Verbinden',
     serverAccount: 'Seiten des Servers: dein Konto',
     assistant: 'Was dir der Assistent zeigt',
+    demo: 'Demo im Browser',
   },
   unsure: [
     // Paces, sessions and races

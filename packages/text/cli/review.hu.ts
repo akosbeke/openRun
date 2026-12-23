@@ -66,6 +66,7 @@ export const HUNGARIAN: ReviewWords = {
     serverConnect: 'A szerver oldalai: csatlakoztatás',
     serverAccount: 'A szerver oldalai: a fiókod',
     assistant: 'Amit az asszisztens mutat neked',
+    demo: 'Böngészős demó',
   },
   unsure: [
     // The words the user was asked about
