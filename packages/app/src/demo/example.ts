@@ -180,7 +180,7 @@ export function buildExample({ today, unit }: { today: IsoDate; unit: DistanceUn
     }
   }
   apply({ op: 'advance', args: {} }, today);
-  // A lined up plan gets an id derived from its request, and no operation can name it
+  // No operation can name a lined up plan; the app rebuilds the follower's id from its request
   const chain = { ...chainOf(doc), currentId: RACE_PLAN_ID };
   return { doc: { ...doc, chain }, tracks: trackJson(records) };
 }

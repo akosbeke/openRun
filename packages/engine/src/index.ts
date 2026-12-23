@@ -96,6 +96,7 @@ export {
   logSession,
   pacedReps,
   plannedKph,
+  plannedSteps,
   pruneLog,
   readableLog,
   runById,

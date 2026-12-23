@@ -1,5 +1,5 @@
-import { generatePlan, pacedReps, weekdayOf } from '@openrun/engine';
-import type { PlanRequest, RunSession, Step } from '@openrun/engine';
+import { generatePlan, pacedReps, plannedSteps, weekdayOf } from '@openrun/engine';
+import type { PlanRequest, RunSession } from '@openrun/engine';
 import { localToday } from '../lib/dates';
 import { simulateRun } from './simulateRun';
 
@@ -45,10 +45,6 @@ const easy = sessionWith((s) => s.templateId === 'easy');
 const intervals = sessionWith((s) => s.templateId === 'cruise-1k');
 const longest = sessions.reduce((a, b) => (b.estimatedDurationS > a.estimatedDurationS ? b : a));
 
-const stepsOf = (s: RunSession): Step[] =>
-  [s.warmup, ...s.blocks.flatMap((b) => Array(b.repeat).fill(b.steps).flat()), s.cooldown].filter(
-    (step): step is Step => step !== undefined,
-  );
 const simulate = (s: RunSession, speedFactor?: number) =>
   simulateRun(s, {
     id: 'run-1',
@@ -71,7 +67,7 @@ it('varies the run with the seed', () => {
 
 it('follows the steps of the session', () => {
   const { run, workout } = simulate(intervals);
-  const planned = stepsOf(intervals);
+  const planned = plannedSteps(intervals);
   expect(run.steps).toHaveLength(planned.length);
   planned.forEach(({ goal }, i) => {
     const step = must(run.steps[i]);
@@ -104,7 +100,9 @@ it('runs paced steps inside their band, and above it when sped up', () => {
   const bands = pacedReps(intervals, 'km').map((rep) => rep.band);
   const paced = (speedFactor?: number) => {
     const { run } = simulate(intervals, speedFactor);
-    return stepsOf(intervals).flatMap((s, i) => (s.target.pace ? [kph(must(run.steps[i]))] : []));
+    return plannedSteps(intervals).flatMap((s, i) =>
+      s.target.pace ? [kph(must(run.steps[i]))] : [],
+    );
   };
   const planned = paced();
   planned.forEach((speed, i) => {
@@ -120,7 +118,7 @@ it('runs easy steps at an easy pace and recoveries slower', () => {
   const easySpeed = kph(must(simulate(easy).run.steps[0]));
   expect(easySpeed).toBeGreaterThan(8.8);
   expect(easySpeed).toBeLessThan(10);
-  const recovery = stepsOf(intervals).findIndex((s) => s.kind !== 'run');
+  const recovery = plannedSteps(intervals).findIndex((s) => s.kind !== 'run');
   expect(kph(must(simulate(intervals).run.steps[recovery]))).toBeLessThan(easySpeed - 2);
 });
 

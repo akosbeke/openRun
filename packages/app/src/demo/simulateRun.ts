@@ -1,4 +1,4 @@
-import { countsForPaceCheck, watchWorkout, weekdayOf } from '@openrun/engine';
+import { countsForPaceCheck, plannedSteps, watchWorkout, weekdayOf } from '@openrun/engine';
 import type {
   DistanceUnit,
   Effort,
@@ -122,11 +122,7 @@ export function simulateRun(
 ): { run: FoundRun; workout: WatchWorkout } {
   const { id, unit, seed, speedFactor = 1 } = options;
   const random = seeded(seed);
-  const steps = [
-    session.warmup,
-    ...session.blocks.flatMap((b) => Array.from({ length: b.repeat }, () => b.steps).flat()),
-    session.cooldown,
-  ].filter((step) => step !== undefined);
+  const steps = plannedSteps(session);
   const segments = steps.map((step) => {
     const factor = step.target.pace ? speedFactor : 1;
     const kph = plannedKphOf(step) * factor * (1 + (random() - 0.5) * SPEED_SPREAD);
