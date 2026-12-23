@@ -1,11 +1,9 @@
 import { useState } from 'react';
+import type { DemoGroupView } from '../demo/state';
 import { useText } from '../lib/text';
 import { DemoSheet } from './DemoSheet';
 import { Group } from './ui/Group';
 import { Row } from './ui/Row';
-
-// What the demo holds: the example, a plan of the visitor's own, or nothing
-export type DemoGroupView = 'example' | 'own' | 'noPlan';
 
 // The demo's group in Settings
 export function DemoGroup({

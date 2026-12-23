@@ -27,7 +27,7 @@ it('words the demo note, its group in Settings and their sheets', () => {
       body: {
         example: 'A kitalált futó elölről indul. A módosításaid törlődnek.',
         own: 'A terved és minden, amit megadtál, törlődik, és visszatér a kitalált futó. Ezt nem lehet visszavonni.',
-        noPlan: 'Visszatér a kitalált futó.',
+        noPlan: 'Minden, amit megadtál, törlődik, és visszatér a kitalált futó.',
       },
       confirm: 'Újrakezdés',
     },

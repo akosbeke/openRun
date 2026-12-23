@@ -9,6 +9,7 @@ import { holdStorage, readStorage, storedKeys, writeStorage } from '../lib/stora
 import type { StorageHold } from '../lib/storage';
 import { FORMAT_KEY } from '../lib/storedFormat';
 import { THEME_KEY } from '../lib/theme';
+import type { LoadedTraining } from '../lib/trainingStore';
 import { UNIT_KEY } from '../lib/unit';
 import { errorName } from '../lib/wipe/launch';
 import { OPENRUN_KEY } from '../lib/wipe/run';
@@ -115,6 +116,19 @@ export function exampleFingerprint(doc: TrainingDocument): string | undefined {
 
 export const demoView = (doc: TrainingDocument): 'example' | 'own' =>
   findRace(doc) && !hasOwnPlan(doc) ? 'example' : 'own';
+
+// What the demo holds: the example, a plan of the visitor's own, or nothing
+export type DemoGroupView = 'example' | 'own' | 'noPlan';
+
+// A plan that can't be read counts as the visitor's own, so a reset warns that it goes
+export function demoGroupView({
+  doc,
+  invalid,
+}: Pick<LoadedTraining, 'doc' | 'invalid'>): DemoGroupView {
+  const { chain, pastPlans, runs, activities } = doc;
+  const empty = !chain && [pastPlans, runs, activities].every((list) => list.length === 0);
+  return empty && !invalid ? 'noPlan' : demoView(doc);
+}
 
 export const isNoteHidden = (): boolean => readMarker()?.noteHidden === true;
 

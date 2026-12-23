@@ -61,6 +61,29 @@ describe('demoView', () => {
   });
 });
 
+describe('demoGroupView', () => {
+  it('is the example or the own plan as demoView says', async () => {
+    const tab = await launchDemo(TODAY);
+    expect(tab.demoGroupView(tab.load(TODAY))).toBe('example');
+    tab.change(TODAY, {
+      op: 'startPlan',
+      args: { id: 'own', unit: 'km', request: requestFrom(TODAY) },
+    });
+    expect(tab.demoGroupView(tab.load(TODAY))).toBe('own');
+  });
+
+  it('is no plan without any training', async () => {
+    const tab = await openTab();
+    expect(tab.demoGroupView(tab.load(TODAY))).toBe('noPlan');
+  });
+
+  it('is the own plan when the stored plan cannot be read', async () => {
+    seed({ 'openrun.format': '5', 'openrun.plan': 'nonsense' });
+    const tab = await openTab();
+    expect(tab.demoGroupView(tab.load(TODAY))).toBe('own');
+  });
+});
+
 describe('the note', () => {
   it('stays hidden in later launches', async () => {
     const tab = await launchDemo(TODAY);

@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { textFor } from '@openrun/text';
 import { expect, it, vi } from 'vitest';
+import type { DemoGroupView } from '../demo/state';
 import { TextContext } from '../lib/text';
 import { DemoGroup } from './DemoGroup';
-import type { DemoGroupView } from './DemoGroup';
 
 const show = (view: DemoGroupView) => {
   const onStart = vi.fn(() => Promise.resolve(true));
@@ -41,7 +41,7 @@ it.each([
 
 it.each([
   ['example', 'The example runner starts fresh. Your changes to it are removed.'],
-  ['noPlan', 'The example runner comes back.'],
+  ['noPlan', 'Anything you entered is deleted, and the example runner comes back.'],
   [
     'own',
     "Your plan and everything you entered are deleted, and the example runner comes back. This can't be undone.",

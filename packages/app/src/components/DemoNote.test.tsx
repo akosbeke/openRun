@@ -62,16 +62,15 @@ it('locks the sheet while the browser is cleared', () => {
 });
 
 it('stays open and says so when the browser could not be cleared', async () => {
-  show(vi.fn(() => Promise.resolve(false)));
+  const onStart = show(vi.fn(() => Promise.resolve(false)));
   press('Start with your own plan');
   expect(screen.getByRole('status').textContent).toBe('');
   await act(async () => press('Start my own plan'));
   expect(screen.getByRole('status').textContent).toBe(
     "This browser's data couldn't be cleared. Nothing was deleted. Try again.",
   );
-  expect(
-    screen.getByRole<HTMLButtonElement>('button', { name: 'Start my own plan' }).disabled,
-  ).toBe(false);
+  await act(async () => press('Start my own plan'));
+  expect(onStart).toHaveBeenCalledTimes(2);
 });
 
 it.each([

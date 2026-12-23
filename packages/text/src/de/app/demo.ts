@@ -25,7 +25,7 @@ export const demoText: Text['demo'] = {
     body: {
       example: 'Das Beispiel beginnt von vorn. Deine Änderungen daran werden entfernt.',
       own: 'Dein Plan und alles, was du eingegeben hast, werden gelöscht, und das Beispiel ist wieder da. Das lässt sich nicht rückgängig machen.',
-      noPlan: 'Das Beispiel ist dann wieder da.',
+      noPlan: 'Alles, was du eingegeben hast, wird gelöscht, und das Beispiel ist wieder da.',
     },
     confirm: 'Zurücksetzen',
   },

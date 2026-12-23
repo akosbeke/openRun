@@ -25,7 +25,7 @@ it('words the demo note, its group in Settings and their sheets', () => {
       body: {
         example: 'The example runner starts fresh. Your changes to it are removed.',
         own: "Your plan and everything you entered are deleted, and the example runner comes back. This can't be undone.",
-        noPlan: 'The example runner comes back.',
+        noPlan: 'Anything you entered is deleted, and the example runner comes back.',
       },
       confirm: 'Reset',
     },
