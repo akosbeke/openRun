@@ -65,7 +65,9 @@ describe('invites', () => {
     expect(form.status).toBe(200);
     const page = await form.text();
     expect(page).toContain('Choose a username and a password.');
-    expect(page).toContain("You sign in with this. It can't be the same as another runner's.");
+    expect(page).toContain(
+      'You sign in with this. It can&#39;t be the same as another runner&#39;s.',
+    );
     const res = await browser.post('/invite', { code, ...RUNNER });
     expect(res.status).toBe(303);
     expect(res.headers.get('location')).toBe('/account');
@@ -227,7 +229,9 @@ describe('password-reset links', () => {
     const browser = new Browser(server);
     const text = await (await browser.get(`/invite?code=${code}`)).text();
     expect(text).toContain('This link was made by the admin of this openRun server.');
-    expect(text).toContain('Setting a new password disconnects every device connected to Runner.');
+    expect(text).toContain(
+      'Setting a new password disconnects every device and assistant connected to Runner.',
+    );
     expect(
       (await browser.post('/invite', { code, password: 'a new runner password' })).status,
     ).toBe(303);

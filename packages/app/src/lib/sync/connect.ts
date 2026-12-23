@@ -29,6 +29,8 @@ export type ConnectDeps = {
   tracks: Pick<TrackStore, 'read'>;
   now: () => string;
   newId: () => string;
+  // The language in use with the region, such as "hu-HU"
+  language: () => string;
   // false when the runner closed the share sheet without saving
   exportPhone(): Promise<boolean>;
   exportServer(doc: TrainingDocument, tracks: ReadonlyMap<string, TrackPoint[]>): Promise<boolean>;
@@ -59,7 +61,7 @@ export function firstConnectCase(
 
 export function authorizeUrl(
   address: string,
-  p: { state: string; challenge: string; deviceName: string },
+  p: { state: string; challenge: string; deviceName: string; locale: string },
 ): string {
   const query = new URLSearchParams({
     response_type: 'code',
@@ -69,6 +71,8 @@ export function authorizeUrl(
     code_challenge: p.challenge,
     code_challenge_method: 'S256',
     device_name: p.deviceName,
+    // The server's pages follow it before the browser's language
+    ui_locales: p.locale,
   });
   return `${address}/authorize?${query}`;
 }
@@ -233,7 +237,12 @@ async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectR
   let callback: string;
   try {
     ({ url: callback } = await deps.plugin.signIn({
-      url: authorizeUrl(origin, { state: sent, challenge, deviceName: DEVICE_NAME }),
+      url: authorizeUrl(origin, {
+        state: sent,
+        challenge,
+        deviceName: DEVICE_NAME,
+        locale: deps.language(),
+      }),
       callbackScheme: CALLBACK_SCHEME,
     }));
   } catch (e) {

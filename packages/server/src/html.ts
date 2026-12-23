@@ -1,3 +1,5 @@
+import type { Language } from '@openrun/text';
+
 export class Html {
   constructor(readonly value: string) {}
 }
@@ -31,9 +33,9 @@ export function raw(trusted: string): Html {
   return new Html(trusted);
 }
 
-export function page(title: string, body: Html): Html {
+export function page(language: Language, title: string, body: Html): Html {
   return html`<!doctype html>
-    <html lang="en">
+    <html lang="${language}">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

@@ -34,7 +34,8 @@ const MAX_CLIENT_NAME_LENGTH = 100;
 const MAX_REDIRECT_URIS = 10;
 const MAX_URL_LENGTH = 2048;
 const MAX_REGISTRATION_BYTES = 16 * 1024;
-const UNNAMED = 'Unnamed assistant';
+/** Stored as the name of an assistant that gave none; the pages show it in the runner's language. */
+export const UNNAMED = 'Unnamed assistant';
 const DAY_MS = 24 * 60 * 60_000;
 // A fetched document can be fetched again; a registered client id may be kept by its assistant.
 const UNUSED_DOCUMENT_MS = DAY_MS;

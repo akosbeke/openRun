@@ -1,15 +1,17 @@
+import type { Text } from '@openrun/text';
 import { deleteAccount, getAccount } from '../accounts.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';
+import { ENGLISH } from '../language.js';
 import { createInvite, createResetLink, type NewLink } from '../invites.js';
 import { endAccountSessions, type Session } from '../sessions.js';
 import {
   button,
+  englishPage,
   formatTime,
   idParam,
   messagePage,
   notFound,
-  pageHandler,
   sessionForm,
   signedIn,
   stop,
@@ -41,33 +43,39 @@ function status(row: AccountRow): string {
 }
 
 export function registerAdmin(router: Router, deps: PageDeps): void {
-  function adminSession(req: Request): Session {
+  function adminSession(req: Request, text: Text): Session {
     const session = signedIn(deps, req);
-    return session.account.isAdmin ? session : stop(notFound());
+    return session.account.isAdmin ? session : stop(notFound(text));
   }
 
-  async function adminForm(req: Request): Promise<Session> {
-    const { session } = await sessionForm(deps, req);
-    return session.account.isAdmin ? session : stop(notFound());
+  async function adminForm(req: Request, text: Text): Promise<Session> {
+    const { session } = await sessionForm(deps, req, text);
+    return session.account.isAdmin ? session : stop(notFound(text));
   }
 
   /** Another account than the admin's own, or a stop. */
-  function otherAccount(req: Request, session: Session) {
-    const account = getAccount(deps.db, idParam(req)) ?? stop(notFound());
+  function otherAccount(req: Request, session: Session, text: Text) {
+    const account = getAccount(deps.db, idParam(req, text)) ?? stop(notFound(text));
     if (account.id === session.account.id) {
       stop(
-        messagePage(400, 'Not possible', 'The admin can’t disable or delete their own account.'),
+        messagePage(text, 400, {
+          title: 'Not possible',
+          text: 'The admin can’t disable or delete their own account.',
+        }),
       );
     }
     return account;
   }
 
-  function linkPage(title: string, text: string, link: NewLink): Reply {
+  function linkPage(title: string, what: string, link: NewLink): Reply {
     const address = `${deps.config.publicUrl.origin}/invite?code=${link.code}`;
     return messagePage(
+      ENGLISH,
       200,
-      title,
-      `${text} It works once, until ${formatTime(link.expiresAt.toISOString())}. This page shows it only once.`,
+      {
+        title,
+        text: `${what} It works once, until ${formatTime(link.expiresAt.toISOString())}. This page shows it only once.`,
+      },
       html`<input type="text" value="${address}" readonly aria-label="Link" />
         <p><a href="/admin">Back to the admin page</a></p>`,
     );
@@ -75,8 +83,8 @@ export function registerAdmin(router: Router, deps: PageDeps): void {
 
   router.get(
     '/admin',
-    pageHandler((req) => {
-      const session = adminSession(req);
+    englishPage((req, text) => {
+      const session = adminSession(req, text);
       const accounts = deps.db
         .prepare(
           `SELECT id, name, is_admin, disabled, created_at, last_active_at FROM accounts
@@ -94,6 +102,7 @@ export function registerAdmin(router: Router, deps: PageDeps): void {
       return htmlReply(
         200,
         page(
+          text.language,
           'Admin',
           html`<main>
             <h1>Admin</h1>
@@ -158,8 +167,8 @@ export function registerAdmin(router: Router, deps: PageDeps): void {
 
   router.post(
     '/admin/invites',
-    pageHandler(async (req) => {
-      const session = await adminForm(req);
+    englishPage(async (req, text) => {
+      const session = await adminForm(req, text);
       const link = createInvite(deps.db, session.account.id, deps.clock());
       return linkPage('Invite link', 'Send this link to the runner you invite.', link);
     }),
@@ -167,24 +176,27 @@ export function registerAdmin(router: Router, deps: PageDeps): void {
 
   router.post(
     '/admin/invites/:id/revoke',
-    pageHandler(async (req) => {
-      await adminForm(req);
+    englishPage(async (req, text) => {
+      await adminForm(req, text);
       const removed = deps.db
         .prepare(
           "DELETE FROM invites WHERE id = ? AND kind IN ('invite', 'reset') AND used_at IS NULL",
         )
-        .run(idParam(req));
-      return removed.changes ? redirect('/admin') : notFound();
+        .run(idParam(req, text));
+      return removed.changes ? redirect('/admin') : notFound(text);
     }),
   );
 
   router.post(
     '/admin/accounts/:id/reset',
-    pageHandler(async (req) => {
-      const session = await adminForm(req);
-      const account = getAccount(deps.db, idParam(req)) ?? stop(notFound());
+    englishPage(async (req, text) => {
+      const session = await adminForm(req, text);
+      const account = getAccount(deps.db, idParam(req, text)) ?? stop(notFound(text));
       if (account.disabled) {
-        return messagePage(400, 'Not possible', 'A disabled account can’t sign in.');
+        return messagePage(text, 400, {
+          title: 'Not possible',
+          text: 'A disabled account can’t sign in.',
+        });
       }
       const link = createResetLink(deps.db, account.id, session.account.id, deps.clock());
       return linkPage(
@@ -197,8 +209,8 @@ export function registerAdmin(router: Router, deps: PageDeps): void {
 
   router.post(
     '/admin/accounts/:id/disable',
-    pageHandler(async (req) => {
-      const account = otherAccount(req, await adminForm(req));
+    englishPage(async (req, text) => {
+      const account = otherAccount(req, await adminForm(req, text), text);
       deps.db.transaction(() => {
         deps.db.prepare('UPDATE accounts SET disabled = 1 WHERE id = ?').run(account.id);
         deps.db
@@ -214,8 +226,8 @@ export function registerAdmin(router: Router, deps: PageDeps): void {
 
   router.post(
     '/admin/accounts/:id/delete',
-    pageHandler(async (req) => {
-      const account = otherAccount(req, await adminForm(req));
+    englishPage(async (req, text) => {
+      const account = otherAccount(req, await adminForm(req, text), text);
       deleteAccount(deps.db, account.id);
       return redirect('/admin');
     }),

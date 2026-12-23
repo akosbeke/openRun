@@ -1,6 +1,8 @@
+import type { Text } from '@openrun/text';
 import { MAX_NAME_LENGTH, checkPassword, cleanName, rateLimitName } from '../accounts.js';
 import { html, page } from '../html.js';
-import { htmlReply, redirect, type Reply, type Router } from '../http.js';
+import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';
+import { keepLanguage } from '../language.js';
 import { clearSessionCookie, endSession, readSession, startSession } from '../sessions.js';
 import {
   attempt,
@@ -13,24 +15,25 @@ import {
   publicForm,
   safeNext,
   sessionForm,
+  waitMinutes,
   type PageDeps,
 } from './common.js';
 
-const WRONG = 'Wrong username or password.';
-
 // The same answer for a wrong name and a wrong password: the name is not echoed.
-function signInPage(status: number, next: string, error?: string): Reply {
+function signInPage(req: Request, text: Text, status: number, next: string, error?: string): Reply {
+  const { signIn, field } = text.server;
   return htmlReply(
     status,
     page(
-      'Sign in',
+      text.language,
+      signIn.title,
       html`<main>
-        <h1>Sign in</h1>
+        <h1>${signIn.title}</h1>
         ${errorText(error)}
-        <form method="post" action="/signin">
-          ${hidden('next', next)} ${nameField()}
-          ${passwordField('Password', 'password', 'current-password')}
-          <button type="submit">Sign in</button>
+        <form method="post" action="${keepLanguage(req, '/signin')}">
+          ${hidden('next', next)} ${nameField(text)}
+          ${passwordField(field.password, 'password', 'current-password')}
+          <button type="submit">${signIn.action}</button>
         </form>
       </main>`,
     ),
@@ -42,33 +45,34 @@ export function registerSignIn(router: Router, deps: PageDeps): void {
 
   router.get(
     '/signin',
-    pageHandler((req) => {
-      const next = safeNext(req.query.get('next'));
-      return readSession(deps, req) ? redirect(next) : signInPage(200, next);
+    pageHandler((req, text) => {
+      const next = safeNext(req.query.get('next') ?? keepLanguage(req, '/account'));
+      return readSession(deps, req) ? redirect(next) : signInPage(req, text, 200, next);
     }),
   );
 
   router.post(
     '/signin',
-    pageHandler(async (req) => {
-      const form = await publicForm(deps, req);
+    pageHandler(async (req, text) => {
+      const { signIn } = text.server;
+      const form = await publicForm(deps, req, text);
       const name = form.get('name') ?? '';
       const next = safeNext(form.get('next'));
       // No account has a longer name: refused before the limiter, which would keep it
       if ([...cleanName(name)].length > MAX_NAME_LENGTH) {
-        return signInPage(401, next, WRONG);
+        return signInPage(req, text, 401, next, signIn.wrong);
       }
       const keys = [ipKey(deps, req), rateLimitName(name)];
       const now = deps.clock();
       if (!limiter.check(keys, now)) {
-        return signInPage(429, next, 'Too many tries. Wait 15 minutes, then try again.');
+        return signInPage(req, text, 429, next, signIn.tooManyTries(waitMinutes(limiter)));
       }
       const account = await attempt(limiter, keys, now, () =>
         checkPassword(deps.db, deps.hasher, name, form.get('password') ?? ''),
       );
-      if (!account) return signInPage(401, next, WRONG);
+      if (!account) return signInPage(req, text, 401, next, signIn.wrong);
       if (account.disabled) {
-        return signInPage(403, next, 'This account is disabled. Ask the server’s admin.');
+        return signInPage(req, text, 403, next, signIn.disabled);
       }
       return redirect(next, { 'Set-Cookie': startSession(deps, req, account.id) });
     }),
@@ -76,10 +80,12 @@ export function registerSignIn(router: Router, deps: PageDeps): void {
 
   router.post(
     '/signout',
-    pageHandler(async (req) => {
-      const { session } = await sessionForm(deps, req);
+    pageHandler(async (req, text) => {
+      const { session } = await sessionForm(deps, req, text);
       endSession(deps.db, session.secret);
-      return redirect('/signin', { 'Set-Cookie': clearSessionCookie(deps.config.publicUrl) });
+      return redirect(keepLanguage(req, '/signin'), {
+        'Set-Cookie': clearSessionCookie(deps.config.publicUrl),
+      });
     }),
   );
 }

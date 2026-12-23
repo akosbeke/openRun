@@ -1,3 +1,4 @@
+import type { AccountProblem, Text } from '@openrun/text';
 import {
   cleanName,
   insertAccount,
@@ -10,6 +11,7 @@ import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Router } from '../http.js';
 import { revokeAccountDevices } from '../devices.js';
 import { markUsed, openLink, type OpenLink } from '../invites.js';
+import { MIN_PASSWORD_LENGTH } from '../passwords.js';
 import { deleteAccountCodes } from '../oauth.js';
 import { endAccountSessions, startSession } from '../sessions.js';
 import {
@@ -27,35 +29,42 @@ import {
 } from './common.js';
 
 function invitePage(
+  text: Text,
   status: number,
   link: OpenLink,
   code: string,
   name = '',
-  error?: string,
+  problem?: AccountProblem,
 ): Reply {
+  const { invite, newPassword, field } = text.server;
+  const error = errorText(problem && text.server.problem(problem));
   const body =
     link.kind === 'invite'
-      ? html`<h1>Join this openRun server</h1>
-          <p>Choose a username and a password.</p>
-          ${errorText(error)}
+      ? html`<h1>${invite.title}</h1>
+          <p>${invite.sub}</p>
+          ${error}
           <form method="post" action="/invite">
-            ${hidden('code', code)} ${nameField(name, { new: true })}
-            ${passwordField('Password (at least 10 characters)', 'password', 'new-password')}
-            <button type="submit">Create my account</button>
+            ${hidden('code', code)} ${nameField(text, name, { new: true })}
+            ${passwordField(field.choosePassword(MIN_PASSWORD_LENGTH), 'password', 'new-password')}
+            <button type="submit">${invite.action}</button>
           </form>`
-      : html`<h1>New password</h1>
-          <p>Choose a new password for ${link.name}.</p>
-          <p>This link was made by the admin of this openRun server.</p>
-          <p>Setting a new password disconnects every device connected to ${link.name}.</p>
-          ${errorText(error)}
+      : html`<h1>${newPassword.title}</h1>
+          <p>${newPassword.sub(link.name)}</p>
+          <p>${newPassword.madeByAdmin}</p>
+          <p>${newPassword.disconnects(link.name)}</p>
+          ${error}
           <form method="post" action="/invite">
             ${hidden('code', code)}
-            ${passwordField('New password (at least 10 characters)', 'password', 'new-password')}
-            <button type="submit">Set the password</button>
+            ${passwordField(field.newPassword(MIN_PASSWORD_LENGTH), 'password', 'new-password')}
+            <button type="submit">${newPassword.action}</button>
           </form>`;
   return htmlReply(
     status,
-    page(link.kind === 'invite' ? 'Join' : 'New password', html`<main>${body}</main>`),
+    page(
+      text.language,
+      link.kind === 'invite' ? invite.pageTitle : newPassword.title,
+      html`<main>${body}</main>`,
+    ),
   );
 }
 
@@ -63,36 +72,36 @@ export function registerInvite(router: Router, deps: PageDeps): void {
   const limiter = deps.limits.invite;
 
   /** The open link of a code, counting a wrong or spent code as a failure. */
-  function checkCode(code: string, ip: string): OpenLink {
+  function checkCode(code: string, ip: string, text: Text): OpenLink {
     const now = deps.clock();
-    if (!limiter.check([ip], now)) stop(tooManyTries());
+    if (!limiter.check([ip], now)) stop(tooManyTries(text, limiter));
     const link = openLink(deps.db, code, now);
     if (!link) {
       limiter.fail([ip], now);
-      stop(notFound());
+      stop(notFound(text));
     }
     return link;
   }
 
   router.get(
     '/invite',
-    pageHandler((req) => {
+    pageHandler((req, text) => {
       const code = req.query.get('code') ?? '';
-      return invitePage(200, checkCode(code, ipKey(deps, req)), code);
+      return invitePage(text, 200, checkCode(code, ipKey(deps, req), text), code);
     }),
   );
 
   router.post(
     '/invite',
-    pageHandler(async (req) => {
-      const form = await publicForm(deps, req);
+    pageHandler(async (req, text) => {
+      const form = await publicForm(deps, req, text);
       const code = form.get('code') ?? '';
       const password = form.get('password') ?? '';
-      const link = checkCode(code, ipKey(deps, req));
+      const link = checkCode(code, ipKey(deps, req), text);
       const name = link.kind === 'invite' ? cleanName(form.get('name') ?? '') : link.name;
       const problem =
         (link.kind === 'invite' ? nameProblem(name) : undefined) ?? passwordProblem(password);
-      if (problem) return invitePage(400, link, code, name, problem);
+      if (problem) return invitePage(text, 400, link, code, name, problem);
       const passwordHash = await deps.hasher.hash(password);
       const now = deps.clock();
       const result = deps.db.transaction((): number | 'gone' | 'taken' => {
@@ -111,9 +120,9 @@ export function registerInvite(router: Router, deps: PageDeps): void {
         markUsed(deps.db, link.id, accountId, now);
         return accountId;
       });
-      if (result === 'gone') return notFound();
+      if (result === 'gone') return notFound(text);
       if (result === 'taken') {
-        return invitePage(400, link, code, name, 'This username is taken. Choose another one.');
+        return invitePage(text, 400, link, code, name, { code: 'nameTaken' });
       }
       return redirect('/account', { 'Set-Cookie': startSession(deps, req, result) });
     }),

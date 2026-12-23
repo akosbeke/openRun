@@ -21,12 +21,13 @@ export function LanguageProvider({
   const setting = useMemo(
     () => ({
       choice,
+      locale: region === undefined ? language : `${language}-${region}`,
       choose(next: LanguageChoice) {
         setChoice(next);
         return saveLanguage(writeStorage, next);
       },
     }),
-    [choice],
+    [choice, language, region],
   );
   // For the voice of a screen reader and the hyphens
   useLayoutEffect(() => {

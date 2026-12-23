@@ -702,3 +702,114 @@ describe('checkAddress', () => {
     },
   );
 });
+
+describe('the language of the runner', () => {
+  const KNOWN = ['authorization', 'content-type', 'openrun-client-version', 'openrun-time-zone'];
+  const APPLIED = {
+    status: 'applied',
+    generation: 'gen-1',
+    version: 3,
+    fingerprint: 'fp',
+    outcome: { kind: 'none' },
+  };
+  const LOG = { operations: [], more: false };
+
+  // A server of the version, which answers as each route does. Before 0.3.0 the browser's preflight
+  // refuses a header it doesn't know, and the request never reaches it
+  function serving(version: string) {
+    const server = { version, offline: false, language: 'hu-HU' };
+    const reached: { path: string; language: string | undefined }[] = [];
+    const refused: string[] = [];
+    const client = createClient({
+      address: 'https://run.example.com',
+      key: () => Promise.resolve('secret-key'),
+      version: '0.2.0',
+      language: () => server.language,
+      fetch: ((url: string, init: RequestInit) => {
+        if (server.offline) return Promise.reject(new TypeError('offline'));
+        const { pathname } = new URL(url);
+        if (pathname === '/health') return Promise.resolve(health(server.version));
+        const headers = (init.headers ?? {}) as Record<string, string>;
+        const allowed = server.version.startsWith('0.3') ? [...KNOWN, 'openrun-language'] : KNOWN;
+        if (Object.keys(headers).some((h) => !allowed.includes(h.toLowerCase()))) {
+          refused.push(pathname);
+          return Promise.reject(new TypeError('Failed to fetch'));
+        }
+        reached.push({ path: pathname, language: headers['OpenRun-Language'] });
+        if (init.method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }));
+        const body = pathname !== '/api/operations' ? {} : init.method === 'POST' ? APPLIED : LOG;
+        return Promise.resolve(new Response(JSON.stringify(body)));
+      }) as unknown as typeof fetch,
+    });
+    return { client, server, reached, refused };
+  }
+
+  beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => undefined));
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('goes with every request to a server that knows it, as it is then', async () => {
+    const { client, server, reached } = serving('0.3.0');
+    await client.operations('gen-1', 0);
+    server.language = 'en-DE';
+    await client.send(entry, 'gen-1');
+    expect(reached).toEqual([
+      { path: '/api/operations', language: 'hu-HU' },
+      { path: '/api/operations', language: 'en-DE' },
+    ]);
+  });
+
+  it('is never sent to a server that would refuse it, so every route works', async () => {
+    const { client, reached, refused } = serving('0.2.0');
+    expect(await client.operations('gen-1', 0)).toEqual(LOG);
+    expect(await client.operations('gen-1', 0)).toEqual(LOG);
+    expect(await client.send(entry, 'gen-1')).toEqual(APPLIED);
+    expect(await client.clear()).toBe('cleared');
+    await client.status();
+    await client.document();
+    await client.track('r1');
+    await client.upload(emptyDocument, new Map());
+    expect(refused).toEqual([]);
+    expect(reached).toHaveLength(8);
+    expect(reached.every((r) => r.language === undefined)).toBe(true);
+  });
+
+  it('is sent from the next catch-up on when the server is updated while the app runs', async () => {
+    const { client, server, reached } = serving('0.2.0');
+    await client.operations('gen-1', 0);
+    server.version = '0.3.0';
+    expect(await client.operations('gen-1', 0)).toEqual(LOG);
+    await client.send(entry, 'gen-1');
+    expect(reached.map((r) => r.language)).toEqual([undefined, 'hu-HU', 'hu-HU']);
+  });
+
+  it('is left out when an older server is put back while the app runs', async () => {
+    const { client, server, reached, refused } = serving('0.3.0');
+    await client.operations('gen-1', 0);
+    server.version = '0.2.0';
+    expect(await client.send(entry, 'gen-1')).toEqual(APPLIED);
+    expect(await client.send(entry, 'gen-1')).toEqual(APPLIED);
+    expect(refused).toEqual(['/api/operations']);
+    expect(reached.map((r) => r.language)).toEqual(['hu-HU', undefined, undefined]);
+  });
+
+  it('puts no training on a server that is too old and was put back', async () => {
+    const { client, server, reached } = serving('0.3.0');
+    await client.operations('gen-1', 0);
+    server.version = '0.1.0';
+    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'updateServer' });
+    expect(reached).toHaveLength(1);
+  });
+
+  it('changes nothing about a lost connection, before or after the server is known', async () => {
+    const { client, server } = serving('0.2.0');
+    await client.operations('gen-1', 0);
+    for (const version of ['0.2.0', '0.3.0']) {
+      server.version = version;
+      server.offline = false;
+      expect(await client.operations('gen-1', 0)).toEqual(LOG);
+      server.offline = true;
+      expect(await client.operations('gen-1', 0)).toEqual({ status: 'offline' });
+      expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+    }
+  });
+});

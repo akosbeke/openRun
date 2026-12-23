@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { AccountProblem } from '@openrun/text';
 import type { Database } from './db.js';
 import { MIN_PASSWORD_LENGTH, type PasswordHasher } from './passwords.js';
 
@@ -24,17 +25,17 @@ export function cleanName(name: string): string {
 }
 
 /** Why a username can't be used, if it can't. */
-export function nameProblem(name: string): string | undefined {
-  if (!name) return 'Choose a username.';
-  if ([...name].length > MAX_NAME_LENGTH) return `Use at most ${MAX_NAME_LENGTH} characters.`;
+export function nameProblem(name: string): AccountProblem | undefined {
+  if (!name) return { code: 'noName' };
+  if ([...name].length > MAX_NAME_LENGTH) return { code: 'nameTooLong', most: MAX_NAME_LENGTH };
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(name)) return 'Use letters, digits and spaces.';
+  if (/[\u0000-\u001f\u007f]/.test(name)) return { code: 'nameCharacters' };
   return undefined;
 }
 
-export function passwordProblem(password: string): string | undefined {
+export function passwordProblem(password: string): AccountProblem | undefined {
   return [...password].length < MIN_PASSWORD_LENGTH
-    ? `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`
+    ? { code: 'passwordTooShort', least: MIN_PASSWORD_LENGTH }
     : undefined;
 }
 

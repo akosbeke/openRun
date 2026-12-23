@@ -42,6 +42,7 @@ import { IMPORT_KEY } from './lib/import/importState';
 import { IMPORT_FAILED_KEY } from './lib/import/importStatus';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
 import { readWriteStorage, writeStorage } from './lib/storage';
+import { LanguageProvider } from './components/LanguageProvider';
 import { appConnectFlow } from './lib/sync/appSync';
 import type { ConnectFlow } from './lib/sync/appSync';
 import { documentKeys } from './lib/sync/documentKeys';
@@ -108,7 +109,11 @@ const runImport = vi.hoisted(() => ({
   foundActivities: vi.fn(),
   efforts: vi.fn(),
 }));
-const appSettings = vi.hoisted(() => ({ region: vi.fn(), tap: vi.fn(async () => {}) }));
+const appSettings = vi.hoisted(() => ({
+  region: vi.fn(),
+  setLanguage: vi.fn(),
+  tap: vi.fn(async () => {}),
+}));
 vi.mock('@openrun/capacitor-watch', () => ({
   WatchScheduler: watchPlugin,
   RunImport: runImport,
@@ -4359,6 +4364,37 @@ describe('App sync', () => {
       body: { base: 3, operation: { op: 'setUnit', args: { unit: 'mi' } } },
     });
     expect(storedSync().queue).toEqual([]);
+  });
+
+  it('connected, tells a server that knows it the language in use and the region', async () => {
+    connect();
+    appSettings.setLanguage.mockResolvedValue(undefined);
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      String(input).endsWith('/health')
+        ? new Response(JSON.stringify({ app: 'openrun', server: '0.3.0' }))
+        : new Response(JSON.stringify({ operations: [], more: false })),
+    );
+    const languages = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.filter(([input]) => !String(input).endsWith('/health'))
+        .map(([, init]) => new Headers(init?.headers).get('OpenRun-Language'));
+    window.location.hash = '#/settings?date=2026-12-11';
+    render(
+      <LanguageProvider region="IE">
+        <App />
+      </LanguageProvider>,
+    );
+    await waitFor(() => expect(languages()).toEqual(['en-IE']));
+    fireEvent.click(screen.getByRole('button', { name: /^Language/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Magyar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'mérföld' }));
+    await waitFor(() => expect(languages()).toContain('hu-IE'));
+    // The flow a connect starts with, on the server's own page
+    window.location.hash = '#/settings/server?date=2026-12-11';
+    await waitFor(() => expect(appConnectFlow).toHaveBeenCalled());
+    const [, , language] = vi.mocked(appConnectFlow).mock.lastCall ?? [];
+    expect(language?.()).toBe('hu-IE');
   });
 
   it('connected, imported runs and a change made while they save are sent in the order they apply', async () => {

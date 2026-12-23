@@ -22,8 +22,9 @@ describe('html', () => {
   });
 
   it('wraps a body in a page with an escaped title', () => {
-    const doc = page('<Sign in>', html`<main>x</main>`).value;
+    const doc = page('hu', '<Sign in>', html`<main>x</main>`).value;
     expect(doc.startsWith('<!doctype html>')).toBe(true);
+    expect(doc).toContain('<html lang="hu">');
     expect(doc).toContain('<title>&lt;Sign in&gt; · openRun</title>');
     expect(doc).toContain('<main>x</main>');
     expect(doc).toMatch(/<link rel="stylesheet" href="\/style.css"/);

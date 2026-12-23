@@ -34,12 +34,14 @@ function connected(sync: Sync): Connected {
 }
 
 const noWaiting = (): readonly string[] => [];
+const noLanguage = () => 'en';
 const none = () => () => undefined;
 const nothing = () => undefined;
 
 function stored(
   store: Pick<TrainingStore, 'doc' | 'replace'>,
   waiting: () => readonly string[],
+  language: () => string,
 ): Connected | undefined {
   if (!Capacitor.isNativePlatform()) return undefined;
   const state = loadSyncState(readStorage, localToday(new Date()));
@@ -47,7 +49,7 @@ function stored(
     console.warn('The sync state could not be read, so nothing is synced');
     return undefined;
   }
-  return state && connected(createAppSync(state, store, waiting));
+  return state && connected(createAppSync(state, store, waiting, language));
 }
 
 // One controller per app run: a replace from the server restarts the app. store: its replace
@@ -56,6 +58,8 @@ export function useSync(
   store: Pick<TrainingStore, 'doc' | 'replace'>,
   // The ids of the treadmill runs waiting for their speeds, sent with every sync request
   waiting: () => readonly string[] = noWaiting,
+  // The language in use with the region, sent with them
+  language: () => string = noLanguage,
 ): {
   sync: Sync | undefined;
   status: SyncStatus | undefined;
@@ -66,7 +70,7 @@ export function useSync(
   connect(state: SyncState): void;
   disconnect(): Promise<void>;
 } {
-  const [current, setCurrent] = useState(() => stored(store, waiting));
+  const [current, setCurrent] = useState(() => stored(store, waiting, language));
   const status = useSyncExternalStore(current?.subscribe ?? none, current?.status ?? nothing);
   // As a retired sync keeps them, for the sync the flow connects
   const pending = useRef<{ list: Retired[]; shown: TrainingDocument }>(undefined);
@@ -118,13 +122,13 @@ export function useSync(
         current.status().kind !== 'disconnected'
       )
         throw new Error('A server is already connected');
-      const sync = createAppSync(state, store, waiting);
+      const sync = createAppSync(state, store, waiting, language);
       const kept = retired ?? pending.current?.list ?? [];
       pending.current = undefined;
       for (const r of after(kept, state)) sync.changed(r.op, r.after);
       setCurrent(connected(sync));
     },
-    [current, store, waiting],
+    [current, store, waiting, language],
   );
   const disconnect = useCallback(async () => {
     if (current === undefined) return;

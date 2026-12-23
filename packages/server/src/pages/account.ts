@@ -1,4 +1,4 @@
-import type { Grants } from '@openrun/coach';
+import type { AccountProblem, Text } from '@openrun/text';
 import {
   checkPassword,
   deleteAccount,
@@ -7,16 +7,16 @@ import {
   setPasswordHash,
 } from '../accounts.js';
 import { listAssistants, revokeAssistant } from '../assistants.js';
-import { CATEGORIES } from '../clients.js';
+import { UNNAMED } from '../clients.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';
+import { keepLanguage } from '../language.js';
+import { MIN_PASSWORD_LENGTH } from '../passwords.js';
 import { clearSessionCookie, endAccountSessions, type Session } from '../sessions.js';
-import { CHOICES, ROWS } from './authorize.js';
 import {
   attempt,
   button,
   errorText,
-  formatTime,
   idParam,
   ipKey,
   messagePage,
@@ -37,20 +37,17 @@ interface DeviceRow {
   last_used_at: string | null;
 }
 
-const NOTICES: Record<string, string> = {
-  password: 'Your password is changed. Other browsers are signed out.',
-  revoked: 'The device is disconnected.',
-  assistant: 'The assistant is disconnected.',
-};
-
-/** "Plan: see and change · Runs: see", leaving out what the assistant can't reach; "Nothing" if all. */
-const categories = (grants: Grants) =>
-  CATEGORIES.filter((category) => grants[category] !== 'none')
-    .map((category) => `${ROWS[category].label}: ${CHOICES[grants[category]].toLowerCase()}`)
-    .join(' · ') || CHOICES.none;
-
 export function registerAccount(router: Router, deps: PageDeps): void {
-  function accountPage(status: number, session: Session, notice?: string, error?: string): Reply {
+  function accountPage(
+    req: Request,
+    text: Text,
+    status: number,
+    session: Session,
+    { notice, error }: { notice?: string | undefined; error?: string | undefined } = {},
+  ): Reply {
+    const { account: words, connect, field } = text.server;
+    const disconnect = text.data.server.disconnect.action;
+    const to = (path: string) => keepLanguage(req, path);
     const devices = deps.db
       .prepare(
         `SELECT id, name, last_used_at FROM devices
@@ -62,71 +59,77 @@ export function registerAccount(router: Router, deps: PageDeps): void {
     return htmlReply(
       status,
       page(
-        'Account',
+        text.language,
+        words.title,
         html`<main>
           <h1>${account.name}</h1>
           ${notice === undefined ? undefined : html`<p role="status">${notice}</p>`}
-          ${errorText(error)} ${account.isAdmin && html`<p><a href="/admin">Admin</a></p>`}
-          <h2>Devices</h2>
+          ${errorText(error)} ${account.isAdmin && html`<p><a href="/admin">${words.admin}</a></p>`}
+          <h2>${words.devices}</h2>
           ${
             devices.length
               ? html`<ul>
                   ${devices.map(
                     (d) =>
                       html`<li>
-                        ${d.name}, last used ${formatTime(d.last_used_at)}
-                        ${button(session, `/account/devices/${d.id}/revoke`, 'Disconnect')}
+                        ${words.device(d.name, d.last_used_at)}
+                        ${button(session, to(`/account/devices/${d.id}/revoke`), disconnect)}
                       </li>`,
                   )}
                 </ul>`
-              : html`<p>No devices are connected.</p>`
+              : html`<p>${words.noDevices}</p>`
           }
-          <h2>Assistants</h2>
+          <h2>${words.assistants}</h2>
           ${
             assistants.length
               ? html`<ul>
                   ${assistants.map(
                     (a) =>
                       html`<li>
-                        ${a.name}. ${categories(a.grants)}. Connected ${formatTime(a.createdAt)},
-                        last used ${formatTime(a.lastUsedAt)}
-                        ${button(session, `/account/assistants/${a.id}/revoke`, 'Disconnect')}
+                        ${words.assistant(
+                          a.name === UNNAMED ? connect.assistant.unnamed : a.name,
+                          a.grants,
+                          a.createdAt,
+                          a.lastUsedAt,
+                        )}
+                        ${button(session, to(`/account/assistants/${a.id}/revoke`), disconnect)}
                       </li>`,
                   )}
                 </ul>`
-              : html`<p>No assistants connected.</p>`
+              : html`<p>${words.noAssistants}</p>`
           }
-          <h2>Change password</h2>
-          <form method="post" action="/account/password">
+          <h2>${words.changePassword.title}</h2>
+          <form method="post" action="${to('/account/password')}">
             ${tokenField(session)}
-            ${passwordField('Current password', 'current', 'current-password')}
-            ${passwordField('New password (at least 10 characters)', 'password', 'new-password')}
-            <button type="submit">Change password</button>
+            ${passwordField(field.currentPassword, 'current', 'current-password')}
+            ${passwordField(field.newPassword(MIN_PASSWORD_LENGTH), 'password', 'new-password')}
+            <button type="submit">${words.changePassword.action}</button>
           </form>
-          <h2>Delete account</h2>
+          <h2>${words.delete.title}</h2>
           ${
             account.isAdmin
-              ? html`<p>The admin account can’t be deleted.</p>`
-              : html`<p>
-                    This deletes your training, its history and your devices from this server.
-                  </p>
-                  <form method="post" action="/account/delete">
+              ? html`<p>${words.delete.notAdmin}</p>`
+              : html`<p>${words.delete.sub}</p>
+                  <form method="post" action="${to('/account/delete')}">
                     ${tokenField(session)}
-                    ${passwordField('Password', 'password', 'current-password', 'delete-password')}
-                    <button type="submit">Delete my account</button>
+                    ${passwordField(field.password, 'password', 'current-password', 'delete-password')}
+                    <button type="submit">${words.delete.action}</button>
                   </form>`
           }
-          ${button(session, '/signout', 'Sign out')}
+          ${button(session, to('/signout'), text.server.signOut)}
         </main>`,
       ),
     );
   }
 
+  const problemPage = (req: Request, text: Text, session: Session, problem: AccountProblem) =>
+    accountPage(req, text, 400, session, { error: text.server.problem(problem) });
+
   /** Checks the session's own password, under the sign-in rate limit. */
-  async function confirmPassword(req: Request, session: Session, password: string) {
+  async function confirmPassword(req: Request, text: Text, session: Session, password: string) {
     const keys = [ipKey(deps, req), rateLimitName(session.account.name)];
     const now = deps.clock();
-    if (!deps.limits.signIn.check(keys, now)) stop(tooManyTries());
+    if (!deps.limits.signIn.check(keys, now)) stop(tooManyTries(text, deps.limits.signIn));
     const account = await attempt(deps.limits.signIn, keys, now, async () => {
       const found = await checkPassword(deps.db, deps.hasher, session.account.name, password);
       return found?.id === session.account.id ? found : undefined;
@@ -136,78 +139,81 @@ export function registerAccount(router: Router, deps: PageDeps): void {
 
   router.get(
     '/account',
-    pageHandler((req) => {
-      const notice = NOTICES[req.query.get('done') ?? ''];
-      return accountPage(200, signedIn(deps, req), notice);
+    pageHandler((req, text) => {
+      const session = signedIn(deps, req);
+      const notices: Record<string, string> = text.server.account.notice;
+      const done = req.query.get('done') ?? '';
+      const notice = Object.hasOwn(notices, done) ? notices[done] : undefined;
+      return accountPage(req, text, 200, session, { notice });
     }),
   );
 
   router.post(
     '/account/password',
-    pageHandler(async (req) => {
-      const { session, form } = await sessionForm(deps, req);
+    pageHandler(async (req, text) => {
+      const { session, form } = await sessionForm(deps, req, text);
       const password = form.get('password') ?? '';
-      if (!(await confirmPassword(req, session, form.get('current') ?? ''))) {
-        return accountPage(400, session, undefined, 'The current password is wrong.');
+      if (!(await confirmPassword(req, text, session, form.get('current') ?? ''))) {
+        return problemPage(req, text, session, { code: 'wrongCurrentPassword' });
       }
       const problem = passwordProblem(password);
-      if (problem) return accountPage(400, session, undefined, problem);
+      if (problem) return problemPage(req, text, session, problem);
       const passwordHash = await deps.hasher.hash(password);
       deps.db.transaction(() => {
         setPasswordHash(deps.db, session.account.id, passwordHash);
         endAccountSessions(deps.db, session.account.id, session);
       });
-      return redirect('/account?done=password');
+      return redirect(keepLanguage(req, '/account?done=password'));
     }),
   );
 
   router.post(
     '/account/devices/:id/revoke',
-    pageHandler(async (req) => {
-      const { session } = await sessionForm(deps, req);
+    pageHandler(async (req, text) => {
+      const { session } = await sessionForm(deps, req, text);
       const revoked = deps.db
         .prepare(
           `UPDATE devices SET revoked_at = ?
            WHERE id = ? AND account_id = ? AND client <> 'assistant' AND revoked_at IS NULL`,
         )
-        .run(deps.clock().toISOString(), idParam(req), session.account.id);
-      return revoked.changes ? redirect('/account?done=revoked') : notFound();
+        .run(deps.clock().toISOString(), idParam(req, text), session.account.id);
+      return revoked.changes
+        ? redirect(keepLanguage(req, '/account?done=revoked'))
+        : notFound(text);
     }),
   );
 
   router.post(
     '/account/assistants/:id/revoke',
-    pageHandler(async (req) => {
-      const { session } = await sessionForm(deps, req);
-      const id = idParam(req);
+    pageHandler(async (req, text) => {
+      const { session } = await sessionForm(deps, req, text);
+      const id = idParam(req, text);
       const own = deps.db
         .prepare(
           `SELECT 1 FROM devices
            WHERE id = ? AND account_id = ? AND client = 'assistant' AND revoked_at IS NULL`,
         )
         .get(id, session.account.id);
-      if (!own) return notFound();
+      if (!own) return notFound(text);
       deps.db.transaction(() => revokeAssistant(deps.db, id, deps.clock()));
-      return redirect('/account?done=assistant');
+      return redirect(keepLanguage(req, '/account?done=assistant'));
     }),
   );
 
   router.post(
     '/account/delete',
-    pageHandler(async (req) => {
-      const { session, form } = await sessionForm(deps, req);
+    pageHandler(async (req, text) => {
+      const { session, form } = await sessionForm(deps, req, text);
       if (session.account.isAdmin) {
-        return accountPage(400, session, undefined, 'The admin account can’t be deleted.');
+        return accountPage(req, text, 400, session, {
+          error: text.server.account.delete.notAdmin,
+        });
       }
-      if (!(await confirmPassword(req, session, form.get('password') ?? ''))) {
-        return accountPage(400, session, undefined, 'The password is wrong.');
+      if (!(await confirmPassword(req, text, session, form.get('password') ?? ''))) {
+        return problemPage(req, text, session, { code: 'wrongPassword' });
       }
       deleteAccount(deps.db, session.account.id);
-      const reply = messagePage(
-        200,
-        'Account deleted',
-        'Your account and its training are deleted.',
-      );
+      const reply = messagePage(text, 200, text.server.account.delete.done);
       return {
         ...reply,
         headers: { ...reply.headers, 'Set-Cookie': clearSessionCookie(deps.config.publicUrl) },

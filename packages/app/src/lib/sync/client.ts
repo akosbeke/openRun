@@ -85,6 +85,8 @@ export type ClientOptions = {
   // The ids of the treadmill runs waiting for their speeds, in the order they were imported, read at
   // each request
   waiting?: () => readonly string[];
+  // The language in use with the region of the device, such as "hu-HU", read at each request
+  language?: () => string;
 };
 
 // The server refuses a longer list, so only the most recently imported runs are sent
@@ -95,6 +97,10 @@ const CHECK_TIMEOUT_MS = 5000;
 // An older server knows only the format of the test versions: it refuses this app's training, or
 // keeps it in a database that a newer server refuses to open
 const MIN_SERVER_VERSION = '0.2.0';
+
+const LANGUAGE_HEADER = 'OpenRun-Language';
+// An older server can refuse the header in the preflight, and then every request fails
+const LANGUAGE_SERVER_VERSION = '0.3.0';
 
 // Only the error's name: its message may carry the address, the key or a body
 const trace = (what: string, e: unknown): void =>
@@ -180,17 +186,23 @@ export function createClient(opts: ClientOptions): Client {
     }
   }
 
-  // Asked before the first request, until it is new enough: no training reaches an older server
-  let newEnough = false;
   let serverVersion: unknown;
-  async function serverProblem(): Promise<'offline' | 'updateServer' | undefined> {
-    if (newEnough) return undefined;
-    const health = await readHealth(opts.address);
-    // Another page in between, such as a sign-in to a network, is no answer of the server
-    if (typeof health === 'string') return 'offline';
+  // Whether the server answered; the version known stays when it did not
+  async function readVersion(signal?: AbortSignal): Promise<boolean> {
+    const health = await readHealth(opts.address, signal);
+    if (typeof health === 'string') return false;
     serverVersion = health.server;
-    newEnough = isAtLeast(serverVersion, MIN_SERVER_VERSION);
-    if (newEnough) return undefined;
+    return true;
+  }
+
+  const knowsLanguage = () => isAtLeast(serverVersion, LANGUAGE_SERVER_VERSION);
+
+  // Asked before the first request, until it is new enough: no training reaches an older server
+  async function serverProblem(): Promise<'offline' | 'updateServer' | undefined> {
+    if (isAtLeast(serverVersion, MIN_SERVER_VERSION)) return undefined;
+    // Another page in between, such as a sign-in to a network, is no answer of the server
+    if (!(await readVersion())) return 'offline';
+    if (isAtLeast(serverVersion, MIN_SERVER_VERSION)) return undefined;
     console.warn(`The server is too old: ${versionOf(serverVersion) ?? 'unknown version'}`);
     return 'updateServer';
   }
@@ -198,8 +210,7 @@ export function createClient(opts: ClientOptions): Client {
   // Training this version can't read is from a later one only when the server is newer than the
   // app. The version is read again, as the server may have been updated since the first request
   async function unreadable(): Promise<'updateApp' | 'invalid'> {
-    const health = await readHealth(opts.address);
-    if (typeof health !== 'string') serverVersion = health.server;
+    await readVersion();
     const server = versionOf(serverVersion);
     return server !== undefined && !isAtLeast(version, server) ? 'updateApp' : 'invalid';
   }
@@ -219,6 +230,8 @@ export function createClient(opts: ClientOptions): Client {
     }
     const problem = await serverProblem();
     if (problem !== undefined) return problem;
+    const language = knowsLanguage() ? opts.language?.() : undefined;
+    if (language !== undefined) headers[LANGUAGE_HEADER] = language;
     const body = init.body === undefined ? undefined : JSON.stringify(init.body);
     let response: Response;
     try {
@@ -229,6 +242,11 @@ export function createClient(opts: ClientOptions): Client {
       });
     } catch (e) {
       trace('The server could not be reached', e);
+      // An older server was put back and refused the language in the preflight, so the request never
+      // reached it: it goes again without
+      if (language !== undefined && (await readVersion(AbortSignal.timeout(CHECK_TIMEOUT_MS)))) {
+        if (!knowsLanguage()) return call(method, path, init);
+      }
       return (await tooOld(headers)) ? 'updateServer' : 'offline';
     }
     if (response.status === 204) return { code: 204, body: undefined };
@@ -324,6 +342,10 @@ export function createClient(opts: ClientOptions): Client {
     generation: string,
     after: number,
   ): Promise<LogPage | { status: 'download' | Failure }> {
+    // A catch-up starts here: the server may have been updated since it was last asked
+    if (opts.language !== undefined && serverVersion !== undefined && !knowsLanguage()) {
+      await readVersion(AbortSignal.timeout(CHECK_TIMEOUT_MS));
+    }
     const query = new URLSearchParams({ generation, after: String(after) });
     const reply = await call('GET', `/api/operations?${query}`);
     if (typeof reply === 'string') return { status: reply };
