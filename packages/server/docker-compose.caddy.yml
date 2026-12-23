@@ -1,0 +1,22 @@
+# HTTPS with Caddy in front of the server, for a domain that points to this machine.
+# Used together with docker-compose.yml: see docs/SELF_HOSTING.md
+services:
+  server:
+    # Only Caddy reaches the server
+    ports: !reset []
+    environment:
+      TRUST_PROXY: 'true'
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${PUBLIC_URL:?Set PUBLIC_URL in .env} --to server:${PORT:-8080}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - caddy-data:/data
+    depends_on:
+      - server
+volumes:
+  # The certificates
+  caddy-data:

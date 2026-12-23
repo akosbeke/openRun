@@ -3,6 +3,7 @@
 **/dist
 **/dist-demo
 **/data
+packages/server/data-*
 **/.DS_Store
 .git
 reference
