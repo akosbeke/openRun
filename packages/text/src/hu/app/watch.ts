@@ -23,7 +23,7 @@ export const WATCH: Text['watch'] = {
     ...ERRORS,
     off: 'Az Apple Watch-szinkronizálás ki van kapcsolva.',
     onWatch: 'Az Apple Watchodon van',
-    weekBefore: 'A futás előtti héten küldjük az órádra',
+    weekBefore: 'A futás előtti 7 napban küldjük az órádra',
     notSent: 'Nyisd meg az openRunt, hogy elküldje az órádra.',
   },
   turnOn: 'Bekapcsolás',
@@ -38,7 +38,7 @@ export const WATCH: Text['watch'] = {
     workoutsAndRuns: {
       title: RUNS_ON_WATCH,
       body: [
-        'Az openRun az Apple Watchodra küldi a következő hét futásait, az ismétlésekhez tempójelzéssel, és beolvassa a befejezett futásaidat, hogy naplózza őket.',
+        'Az openRun az Apple Watchodra küldi a következő 7 nap futásait, az ismétlésekhez tempójelzéssel, és beolvassa a befejezett futásaidat, hogy naplózza őket.',
       ],
     },
     watchDenied: {

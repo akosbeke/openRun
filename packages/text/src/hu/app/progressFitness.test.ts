@@ -127,7 +127,7 @@ describe('the pace check', () => {
       sessions: 'Edzések',
       kind: { speed: 'Gyorsasági', long: 'Hosszú' },
       noneLogged: 'Még nincs naplózott edzés.',
-      legend: 'A színes sáv a céltartomány. Minél feljebb, annál gyorsabb.',
+      legend: 'A szürke sáv a céltartomány. Minél feljebb, annál gyorsabb.',
       chart: 'Az ismétlések sebessége a céltartományhoz képest',
     });
   });

@@ -132,7 +132,7 @@ describe('Hungarian change titles', () => {
       pilates: 'a pilates',
       dance: 'a tánc',
       climbing: 'a mászás',
-      paddle: 'a kajakozás',
+      paddle: 'a kajak-kenu',
       teamSport: 'a csapatsport',
       racketSport: 'az ütős sport',
       other: 'a tevékenység',

@@ -30,7 +30,7 @@ export function settingsText({ details }: PlanText): Text['settings'] {
       sameAs: { iPhone: 'Mint a telefonon', browser: 'Mint a böngészőben' },
     },
     source: { title: 'Forráskód és licenc', licence: 'MPL-2.0' },
-    footer: (version) => `openRun ${version} · nyílt forráskódú · követés nélkül`,
+    footer: (version) => `openRun ${version} · nyílt forráskódú · nyomkövetés nélkül`,
 
     zones: zonesText(details),
   };

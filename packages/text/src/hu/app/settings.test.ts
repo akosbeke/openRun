@@ -30,7 +30,7 @@ it('names the groups and rows', () => {
     source: { title: 'Forráskód és licenc', licence: 'MPL-2.0' },
   });
   expect(settings.zonesRow.max(198)).toBe('Max. 198');
-  expect(settings.footer('0.1.0')).toBe('openRun 0.1.0 · nyílt forráskódú · követés nélkül');
+  expect(settings.footer('0.1.0')).toBe('openRun 0.1.0 · nyílt forráskódú · nyomkövetés nélkül');
 });
 
 describe('heart rate zones', () => {
@@ -44,7 +44,7 @@ describe('heart rate zones', () => {
       saveFailed: 'Nem sikerült menteni ezen az eszközön.',
       notSaved: 'Ezt a beállítást nem lehet menteni.',
       intro:
-        'A zónákat a maximális pulzusodból számoljuk. Add meg a születési dátumodat, és az openRun megbecsüli, vagy írd be, ha tudod.',
+        'A zónákat a maximális pulzusodból számoljuk. Add meg a születési dátumodat, és az openRun megbecsüli, vagy írd be a maximális pulzusodat, ha tudod.',
       birthDate: 'Születési dátum',
       or: 'vagy',
       use: 'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat ezen az eszközön marad, vagy a saját szervereden, ha csatlakozol egyhez.',

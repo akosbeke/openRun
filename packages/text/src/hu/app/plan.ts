@@ -60,7 +60,7 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       goToStart: 'Ugrás a terv elejére',
       addActivity: 'Tevékenység hozzáadása',
       activities: 'Tevékenységek',
-      doneToday: 'Mai edzések',
+      doneToday: 'Ma teljesítve',
       week: 'Hét',
       previousWeek: 'Előző hét',
       nextWeek: 'Következő hét',

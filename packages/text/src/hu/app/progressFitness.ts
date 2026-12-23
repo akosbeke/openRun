@@ -118,7 +118,7 @@ export function paceCheckText(f: Format): Text['progress']['paceCheck'] {
     sessions: 'Edzések',
     kind: SESSION_KINDS,
     noneLogged: 'Még nincs naplózott edzés.',
-    legend: 'A színes sáv a céltartomány. Minél feljebb, annál gyorsabb.',
+    legend: 'A szürke sáv a céltartomány. Minél feljebb, annál gyorsabb.',
     notCounted: (date, conditions) => `${day(date)} · ${NOT_COUNTED[conditions]}`,
     noPaces: (date) => `${day(date)} · nincs megadva az ismétlések tempója`,
 

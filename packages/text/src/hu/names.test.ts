@@ -122,7 +122,7 @@ describe('activities', () => {
     pilates: ['Pilates', 'pilates'],
     dance: ['Tánc', 'tánc'],
     climbing: ['Mászás', 'mászás'],
-    paddle: ['Kajakozás', 'kajakozás'],
+    paddle: ['Kajak-kenu', 'kajak-kenu'],
     teamSport: ['Csapatsport', 'csapatsport'],
     racketSport: ['Ütős sport', 'ütős sport'],
     other: ['Egyéb edzés', 'tevékenység'],

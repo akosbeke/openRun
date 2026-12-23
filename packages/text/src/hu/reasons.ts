@@ -32,7 +32,7 @@ const PHASE_TEXT: Record<PhaseName, string> = {
   base: 'Az alapozó hetek főleg könnyű futással növelik az aerob állóképességet.',
   build:
     'Az építő hetekben nő a heti táv, és keményebb edzések fejlesztik a gyorsaságot és a küszöböt.',
-  peak: 'A csúcs heteiben jönnek a legkeményebb, a versenyhez leginkább hasonló edzések.',
+  peak: 'A csúcshetekben jönnek a legkeményebb, a versenyhez leginkább hasonló edzések.',
   taper:
     'A taper heteiben csökken a heti táv, de marad némi intenzitás, hogy frissen állj rajthoz.',
   recovery:
@@ -79,9 +79,9 @@ const STYLE_TEXT: Record<StyleBasis, string> = {
     'Verseny után az egyenletes heti táv és a kényelmes intenzitás hagy időt a szervezetednek, hogy újra felépüljön.',
   newer: 'Nem régóta futsz, ezért a heti táv egyenletes, az intenzitás kényelmes marad.',
   injury:
-    'Volt már sérülésed, ezért a heti táv egyenletes, az intenzitás kényelmes marad, hogy elkerüld az újabbat.',
+    'Mivel volt már sérülésed, kíméletből a heti táv egyenletes, az intenzitás pedig kényelmes marad.',
   regular:
-    'A legtöbb héten futsz, ezért a heti táv fokozatosan nő, kiegyensúlyozott mennyiségű kemény edzéssel.',
+    'A legtöbb héten futsz, ezért a heti táv fokozatosan nő, a kemény és a könnyű edzések pedig egyensúlyban maradnak.',
   experienced: 'Stabil futóalapod van, ezért a heti táv fokozatosan nő, több kemény edzéssel.',
 };
 
@@ -161,7 +161,7 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'RACE_DAY':
         return 'A verseny napja. A tervben minden ide vezet.';
       case 'RACE_FORECAST':
-        return `A becsült időd azzal számol, amennyit a szinteden ${reason.params.weeks} hét edzés alatt várhatóan fejlődsz. A tempóid a mostani edzettségedhez igazodnak.`;
+        return `A becsült időd annyi fejlődéssel számol, amennyi a szinteden ${reason.params.weeks} hét edzés alatt várható. A tempóid a mostani edzettségedhez igazodnak.`;
       case 'LEAD_IN_WEEK':
         return 'Könnyű futások, amíg hétfőn el nem kezdődik a terv első teljes hete.';
       case 'PLAN_SHORT':

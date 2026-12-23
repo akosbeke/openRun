@@ -77,7 +77,7 @@ export const HUNGARIAN: ReviewWords = {
       note: 'Akkor is ez áll itt, ha nincs terv.',
     },
     { entry: 'shared.previewChange', or: 'Módosítás előnézete', note: 'Gomb.' },
-    { entry: 'runName.fartlek-structured', or: 'Strukturált fartlek' },
+    { entry: 'runName.fartlek-structured', or: 'Kötött fartlek' },
     {
       entry: 'format.stepGoal',
       english: 'open',
@@ -130,7 +130,7 @@ export const HUNGARIAN: ReviewWords = {
     { entry: 'shared.style.difficultyOption.challenging.label', or: 'Kihívást jelentő' },
 
     // Today, sessions and the plan
-    { entry: 'plan.today.doneToday', or: 'Ma teljesítve' },
+    { entry: 'plan.today.doneToday', or: 'Mai edzések' },
     {
       entry: 'plan.rest.afterHardDay',
       or: 'A tegnapi kemény edzés ma, pihenés közben hasznosul.',
@@ -162,6 +162,16 @@ export const HUNGARIAN: ReviewWords = {
     { entry: 'plan.details.noPaces', or: 'Tempó helyett intenzitás szerint' },
 
     // Reasons
+    {
+      entry: 'reason.PHASE_PURPOSE',
+      english: 'Peak weeks bring the hardest, most race-specific training.',
+      or: 'A csúcs heteiben jönnek a legkeményebb, a versenyhez leginkább hasonló edzések.',
+    },
+    {
+      entry: 'reason.STYLE_RECOMMENDED',
+      english: 'You run most weeks, so volume grows steadily with a balanced mix of hard sessions.',
+      or: 'A legtöbb héten futsz, ezért a heti táv fokozatosan nő, kiegyensúlyozott mennyiségű kemény edzéssel.',
+    },
     {
       entry: 'reason.SESSION_PURPOSE',
       english: 'Long run: the aim is to build endurance.',
@@ -212,7 +222,8 @@ export const HUNGARIAN: ReviewWords = {
     { entry: 'exercise.eccentric-calf-lower', or: 'Lassú vádliengedés' },
     { entry: 'exercise.short-foot', or: 'Short foot' },
     { entry: 'exercise.airplane-balance', or: 'Repülő egyensúly' },
-    { entry: 'activityName.paddle', or: 'Kajak-kenu' },
+    { entry: 'activityName.paddle', or: 'Kajakozás' },
+    { entry: 'activityNoun.paddle', or: 'kajakozás' },
     { entry: 'activityName.other', or: 'Egyéb' },
     {
       entry: 'activityNoun.other',
@@ -250,6 +261,7 @@ export const HUNGARIAN: ReviewWords = {
 
     // Settings, Watch, data and server
     { entry: 'settings.group.about', or: 'Az openRunról' },
+    { entry: 'settings.footer', or: 'openRun 1.0.0 · nyílt forráskódú · követés nélkül' },
     { entry: 'settings.theme.option.system', or: 'Rendszer', note: 'Kis kijelzőn szűk a hely.' },
     { entry: 'health.access.asked', or: 'Engedély kérve' },
     { entry: 'watchStep.warmup', english: 'Warm-up, up to 9.7 km/h', or: 'Bem. max. 9,7 km/h' },

@@ -9,7 +9,7 @@ const NAMES: Record<RunNameId, string> = {
   'easy-strides': 'Könnyű futás stride-okkal',
   'fartlek-light': 'Könnyű fartlek',
   'hill-sprints': 'Rövid emelkedős sprintek',
-  'fartlek-structured': 'Kötött fartlek',
+  'fartlek-structured': 'Strukturált fartlek',
   'hill-repeats': 'Emelkedős ismétlések',
   'reps-200': '200 m-es ismétlések',
   'reps-400': '400 m-es ismétlések',

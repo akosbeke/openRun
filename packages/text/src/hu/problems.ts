@@ -15,7 +15,11 @@ const DATES: Record<ProblemDate, string> = {
 
 const DO = { shorten: 'lerövidíteni', ease: 'könnyebbé tenni' } as const;
 
-const REPEATED = { days: 'a napokat', style: 'a stílust', unit: 'a mértékegységet' } as const;
+const REPEATED = {
+  days: 'a futónapokat',
+  style: 'a heti távot és a nehézséget',
+  unit: 'a mértékegységet',
+} as const;
 
 // Also said where nothing was refused
 export const NO_WEEK_LEFT = 'A tervedben nem maradt teljes hét, amelyet módosítani lehetne.';
@@ -270,7 +274,7 @@ export function problemText(f: Format): ProblemText {
         return 'Ez a futás nincs összekapcsolva a terved egyik edzésével sem.';
 
       case 'log-other-date':
-        return 'Futást csak az edzése napjára lehet naplózni.';
+        return 'A futást csak az edzés napjára lehet naplózni.';
       case 'log-after-today':
         return 'Ez a futás még hátravan. Az edzés napjától naplózhatod.';
       case 'skip-reason-missing':

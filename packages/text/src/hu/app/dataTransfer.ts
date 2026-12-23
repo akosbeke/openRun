@@ -102,7 +102,7 @@ export function restoreText(f: Format, { planName }: Shared, unreadableHere: str
 
 export const removeText: Text['data']['remove'] = {
   title: 'Adataim törlése',
-  confirm: 'Minden törlése',
+  confirm: 'Minden adat törlése',
   deleting: 'Törlés…',
   unreadable:
     'Néhány adatodat nem sikerült beolvasni, de még megvannak. Mielőtt törlöd őket, zárd be az openRunt, és nyisd meg újra.',

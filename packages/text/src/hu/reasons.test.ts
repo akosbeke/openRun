@@ -30,7 +30,7 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
     ],
     [
       { phase: 'peak' },
-      'A csúcs heteiben jönnek a legkeményebb, a versenyhez leginkább hasonló edzések.',
+      'A csúcshetekben jönnek a legkeményebb, a versenyhez leginkább hasonló edzések.',
     ],
     [
       { phase: 'taper' },
@@ -95,11 +95,11 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
   RACE_FORECAST: [
     [
       { weeks: 1 },
-      'A becsült időd azzal számol, amennyit a szinteden 1 hét edzés alatt várhatóan fejlődsz. A tempóid a mostani edzettségedhez igazodnak.',
+      'A becsült időd annyi fejlődéssel számol, amennyi a szinteden 1 hét edzés alatt várható. A tempóid a mostani edzettségedhez igazodnak.',
     ],
     [
       { weeks: 12 },
-      'A becsült időd azzal számol, amennyit a szinteden 12 hét edzés alatt várhatóan fejlődsz. A tempóid a mostani edzettségedhez igazodnak.',
+      'A becsült időd annyi fejlődéssel számol, amennyi a szinteden 12 hét edzés alatt várható. A tempóid a mostani edzettségedhez igazodnak.',
     ],
   ],
   LEAD_IN_WEEK: [[NONE, 'Könnyű futások, amíg hétfőn el nem kezdődik a terv első teljes hete.']],
@@ -310,11 +310,11 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
     ],
     [
       { basis: 'injury' },
-      'Volt már sérülésed, ezért a heti táv egyenletes, az intenzitás kényelmes marad, hogy elkerüld az újabbat.',
+      'Mivel volt már sérülésed, kíméletből a heti táv egyenletes, az intenzitás pedig kényelmes marad.',
     ],
     [
       { basis: 'regular' },
-      'A legtöbb héten futsz, ezért a heti táv fokozatosan nő, kiegyensúlyozott mennyiségű kemény edzéssel.',
+      'A legtöbb héten futsz, ezért a heti táv fokozatosan nő, a kemény és a könnyű edzések pedig egyensúlyban maradnak.',
     ],
     [
       { basis: 'experienced' },

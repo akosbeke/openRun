@@ -217,11 +217,11 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'repeated-week': [
     [
       { what: 'days' },
-      'A tervedben van megismételt hét, ezért a napokat nem lehet megváltoztatni.',
+      'A tervedben van megismételt hét, ezért a futónapokat nem lehet megváltoztatni.',
     ],
     [
       { what: 'style' },
-      'A tervedben van megismételt hét, ezért a stílust nem lehet megváltoztatni.',
+      'A tervedben van megismételt hét, ezért a heti távot és a nehézséget nem lehet megváltoztatni.',
     ],
     [
       { what: 'unit' },
@@ -305,7 +305,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'link-speeds-not-asked': [[NONE, 'Ehhez az edzéshez nem kellenek futópados sebességek.']],
   'run-not-linked': [[NONE, 'Ez a futás nincs összekapcsolva a terved egyik edzésével sem.']],
   'log-session-gone': [[NONE, 'Ez az edzés már nincs a tervedben.']],
-  'log-other-date': [[NONE, 'Futást csak az edzése napjára lehet naplózni.']],
+  'log-other-date': [[NONE, 'A futást csak az edzés napjára lehet naplózni.']],
   'log-after-today': [[NONE, 'Ez a futás még hátravan. Az edzés napjától naplózhatod.']],
   'skip-reason-missing': [[NONE, 'Válaszd ki, miért hagytad ki.']],
   'effort-missing': [[NONE, 'Add meg a futás intenzitását.']],

@@ -168,7 +168,7 @@ describe('a launch in a browser', () => {
     screen.getByRole('heading', { level: 1, name: OLD_TITLE_HU });
     fireEvent.click(screen.getByRole('button', { name: 'Törlés és újbóli beállítás' }));
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Minden törlése' }),
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Minden adat törlése' }),
     );
     await waitFor(() => expect(restart.restartApp).toHaveBeenCalledOnce());
     expect(web()).not.toHaveProperty('openrun.language');
