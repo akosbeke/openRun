@@ -61,8 +61,13 @@ async function start() {
   const format = checkStoredFormat(readWriteStorage);
   if (format === 'ok') await secureStoredFormat();
   if (__DEMO__ && format === 'ok') {
-    const { prepareDemo } = await import('./demo/launch');
-    await prepareDemo(localToday(new Date()), __BUILD_ID__);
+    try {
+      const { prepareDemo } = await import('./demo/launch');
+      await prepareDemo(localToday(new Date()), __BUILD_ID__);
+    } catch (e) {
+      // The app opens without the example
+      console.error(`Could not load the demo: ${errorName(e)}`);
+    }
   }
   // Data of another version stays as it is
   if (format === 'ok' || format === 'unreadable') {

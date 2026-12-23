@@ -92,7 +92,8 @@ function hasOwnPlan(doc: TrainingDocument): boolean {
 }
 
 // What the visitor can change. The unit, and what advancing the plan or launching the app changes,
-// are left out. undefined without the example
+// are left out. undefined without the example. Covering anything else here makes every older example
+// count as changed, so an untouched one is no longer made again
 export function exampleFingerprint(doc: TrainingDocument): string | undefined {
   const race = findRace(doc);
   if (!race) return undefined;

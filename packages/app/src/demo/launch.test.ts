@@ -41,6 +41,10 @@ function runToday(tab: Tab): string {
   return run.id;
 }
 
+// As the choice on the run page is stored, outside the training
+const setTreadmill = (tab: Tab, ids: string[]) =>
+  tab.writeStorage.setItem('openrun.watch.indoor', JSON.stringify(ids));
+
 const race = (tab: Tab, today: IsoDate) => {
   const { doc } = tab.load(today);
   const past = doc.pastPlans.find((p) => p.id === RACE_PLAN_ID)?.plan;
@@ -172,6 +176,13 @@ describe('a return to an untouched example', () => {
     });
   });
 
+  it('makes it again when a treadmill choice was taken back', async () => {
+    const first = await launchDemo(TODAY);
+    setTreadmill(first, [runToday(first)]);
+    setTreadmill(first, []);
+    expectExampleOf(await launchDemo(TOMORROW), TOMORROW);
+  });
+
   it('keeps an unfinished setup draft', async () => {
     await launchDemo(TODAY);
     localStorage.setItem(DRAFT, DRAFT_VALUE);
@@ -230,6 +241,7 @@ describe('an example the visitor changed', () => {
       'changed zones',
       (tab) => tab.change(TODAY, { op: 'setHr', args: { setting: { maxHr: 180 } } }),
     ],
+    ['a run set to the treadmill', (tab) => setTreadmill(tab, [runToday(tab)])],
     [
       'a lined-up plan',
       (tab) =>
@@ -363,19 +375,21 @@ describe('storage that refuses the example', () => {
     `openrun.track.${[...buildExample({ today: TOMORROW, unit: 'km' }).tracks.keys()][9]}`;
 
   it.each([
-    ['a track', someTrack],
-    ['the run list', () => 'openrun.runSummaries'],
-    ['the plan', () => 'openrun.plan'],
-    ['the fitness log', () => 'openrun.fitness'],
-    ['the marker', () => MARKER],
-  ])('leaves nothing half-written without room for %s', async (_, key) => {
+    ['a track', someTrack, 'the example was not saved'],
+    ['the run list', () => 'openrun.runSummaries', 'the example was not saved'],
+    ['the plan', () => 'openrun.plan', 'the example was not saved'],
+    ['the fitness log', () => 'openrun.fitness', 'the example was not saved'],
+    ['the marker', () => MARKER, 'the marker was not saved'],
+  ])('leaves nothing half-written without room for %s', async (_, key, reason) => {
     const kept = { [FORMAT]: '5', 'openrun.theme': 'dark', [DRAFT]: DRAFT_VALUE };
     for (const [name, value] of Object.entries(kept)) localStorage.setItem(name, value);
 
     let full = refuse(key());
     await launchDemo(TOMORROW);
     expect(stored()).toEqual(kept);
-    expect(console.error).toHaveBeenCalledOnce();
+    expect(vi.mocked(console.error).mock.calls).toEqual([
+      [`Could not make the demo example: ${reason}`],
+    ]);
     full.mockRestore();
 
     // Nor when it replaces an earlier example; the next launch with room makes it

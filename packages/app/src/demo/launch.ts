@@ -11,9 +11,15 @@ import {
 } from '../lib/storage';
 import { createTrainingStore, loadTrainingDocument } from '../lib/trainingStore';
 import { UNIT_KEY, deviceUnit, loadUnit } from '../lib/unit';
+import { loadIndoor } from '../lib/watch/indoor';
 import { errorName } from '../lib/wipe/launch';
 import { buildExample } from './example';
 import { DEMO_KEY, exampleFingerprint, readMarker, saveMarker, clearedKeys } from './state';
+
+// The message is logged, so it holds no stored data
+class NotMadeError extends Error {
+  override readonly name = 'NotMadeError';
+}
 
 // The setup draft is the visitor's, not a part of the example
 const exampleKeys = () => clearedKeys().filter((key) => key !== DRAFT_KEY);
@@ -27,7 +33,8 @@ function isDue(today: IsoDate, build: string): boolean {
   const hasTraining = exampleKeys().length > 0;
   if (!marker) return !hasTraining;
   if (!hasTraining || (marker.day === today && marker.build === build)) return false;
-  return storedFingerprint(today) === marker.fingerprint;
+  // The treadmill choice of a run is the visitor's, and stored outside the training
+  return loadIndoor(readStorage).length === 0 && storedFingerprint(today) === marker.fingerprint;
 }
 
 function clearExample(): void {
@@ -49,12 +56,12 @@ async function saveExample(
   });
   const noteHidden = readMarker()?.noteHidden;
   const { saved, logUnsaved } = await store.replace(doc, tracks);
-  if (!saved || logUnsaved) throw new Error('The example was not saved');
+  if (!saved || logUnsaved) throw new NotMadeError('the example was not saved');
   // As loaded, so what storing changes is no change of the visitor
   const fingerprint = storedFingerprint(today);
-  if (fingerprint === undefined) throw new Error('The saved example has no plan');
+  if (fingerprint === undefined) throw new NotMadeError('the saved example has no plan');
   if (!saveMarker({ day: today, build, fingerprint, ...(noteHidden && { noteHidden }) })) {
-    throw new Error('The marker was not saved');
+    throw new NotMadeError('the marker was not saved');
   }
 }
 
@@ -82,6 +89,7 @@ export async function prepareDemo(today: IsoDate, build: string): Promise<void> 
   try {
     if (isDue(today, build)) await makeExample(today, build);
   } catch (e) {
-    console.error(`Could not make the demo example: ${errorName(e)}`);
+    const reason = e instanceof NotMadeError ? e.message : errorName(e);
+    console.error(`Could not make the demo example: ${reason}`);
   }
 }
