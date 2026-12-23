@@ -85,9 +85,9 @@ vi.mock('./App', async () => {
 const restart = vi.hoisted(() => ({ restartApp: vi.fn() }));
 vi.mock('./lib/restart', () => restart);
 
-const OLD_TITLE = 'This data is from an earlier openRun';
-const OLD_TITLE_HU = 'Ezek az adatok egy korábbi openRunból származnak';
-const NEWER_TITLE = 'This data is from a newer openRun';
+const OLD_TITLE = 'This data is from an earlier Plan Says Run';
+const OLD_TITLE_HU = 'Ezek az adatok egy korábbi Plan Says Runból származnak';
+const NEWER_TITLE = 'This data is from a newer Plan Says Run';
 const RESET = 'Delete and set up again';
 const OLD = {
   'openrun.plan': '{"version":2,"plan":{},"history":[]}',
@@ -237,7 +237,7 @@ describe('a launch in a browser', () => {
     seedWeb(newer);
     await launch();
     screen.getByRole('heading', { level: 1, name: NEWER_TITLE });
-    screen.getByText('Update openRun to open it.');
+    screen.getByText('Update Plan Says Run to open it.');
     expect(screen.queryByRole('button')).toBeNull();
     expect(app.rendered).not.toHaveBeenCalled();
     expect(web()).toEqual(newer);

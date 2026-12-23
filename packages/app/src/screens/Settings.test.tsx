@@ -181,7 +181,7 @@ describe('Settings', () => {
       show({ watch });
       expect(screen.queryByRole('switch')).toBeNull();
       screen.getByText(
-        "openRun isn't allowed to add workouts to your Watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
+        "Plan Says Run isn't allowed to add workouts to your Watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
       );
       cleanup();
     }
@@ -208,13 +208,15 @@ describe('Settings', () => {
   });
 
   it('says when removing workouts failed', () => {
-    const failed = "Couldn't remove workouts from your Watch. openRun will try again.";
+    const failed = "Couldn't remove workouts from your Watch. Plan Says Run will try again.";
     show({ watch: { kind: 'off' }, clearFailed: true });
     screen.getByRole('switch', { name: 'Workouts on your Watch', description: failed });
     cleanup();
     show({ watch: { kind: 'denied' }, clearFailed: true });
     expect(screen.queryByRole('switch')).toBeNull();
-    const refused = screen.getByText(/^openRun isn't allowed to add workouts.* Connected Apps\.$/);
+    const refused = screen.getByText(
+      /^Plan Says Run isn't allowed to add workouts.* Connected Apps\.$/,
+    );
     expect(refused.parentElement?.textContent).toBe(`${refused.textContent} ${failed}`);
     expect(screen.getByText(failed)).not.toBe(refused);
   });
@@ -239,11 +241,11 @@ describe('Settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apple Health Asked' }));
     const sheet = screen.getByRole('dialog', { name: 'Apple Health' });
     within(sheet).getByText(
-      'openRun reads your finished runs from Apple Health to log them in your plan.',
+      'Plan Says Run reads your finished runs from Apple Health to log them in your plan.',
     );
     within(sheet).getByText('It also reads your past runs for Activity.');
     within(sheet).getByText(
-      "iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings › Apps › Health › Data Access & Devices › openRun.",
+      "iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings › Apps › Health › Data Access & Devices › Plan Says Run.",
     );
     fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -328,7 +330,7 @@ describe('Settings', () => {
 
   it('shows the version in the footer', () => {
     show({ version: '0.1.0' });
-    screen.getByText('openRun 0.1.0 · open source · no tracking');
+    screen.getByText('Plan Says Run 0.1.0 · open source · no tracking');
   });
 });
 
@@ -369,13 +371,13 @@ describe('Settings server row', () => {
     expect(row().querySelector('.status-dot')?.getAttribute('data-tone')).toBe('warn');
     cleanup();
     show({ server: connected({ kind: 'updateApp' }) });
-    screen.getByRole('link', { name: 'Your server Update openRun' });
+    screen.getByRole('link', { name: 'Your server Update Plan Says Run' });
     expect(row().querySelector('.status-dot')?.getAttribute('data-tone')).toBe('warn');
   });
 
   it.each<[SyncStatus, string]>([
     [{ kind: 'recheck', change: { op: 'recordRuns' }, behind: 1 }, 'Your server 2 changes waiting'],
-    [{ kind: 'updateServer', count: 1 }, 'Your server Update your openRun server'],
+    [{ kind: 'updateServer', count: 1 }, 'Your server Update your Plan Says Run server'],
     [{ kind: 'tooLarge' }, "Your server Can't sync a change"],
     [{ kind: 'broken', reason: 'invalid' }, "Your server Can't sync"],
     [{ kind: 'stopped' }, "Your server Can't sync"],

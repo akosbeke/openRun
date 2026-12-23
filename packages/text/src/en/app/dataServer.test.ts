@@ -24,25 +24,25 @@ describe('the sync status', () => {
       0,
       'No changes waiting',
       "Can't reach the server.",
-      'Syncing starts again once your server runs a newer openRun.',
+      'Syncing starts again once your server runs a newer Plan Says Run.',
     ],
     [
       1,
       '1 change waiting',
       "Can't reach the server. Your changes are safe on this phone.",
-      '1 change waits until your server runs a newer openRun.',
+      '1 change waits until your server runs a newer Plan Says Run.',
     ],
     [
       2,
       '2 changes waiting',
       "Can't reach the server. Your changes are safe on this phone.",
-      '2 changes wait until your server runs a newer openRun.',
+      '2 changes wait until your server runs a newer Plan Says Run.',
     ],
   ])('%s changes', (n, waiting, offline, updateServer) => {
     expect(status.waiting(n)).toBe(waiting);
     expect(status.offline(n)).toBe(offline);
     expect(status.updateServer(n)).toEqual({
-      title: 'Update your openRun server',
+      title: 'Update your Plan Says Run server',
       sub: updateServer,
     });
   });
@@ -53,7 +53,7 @@ describe('the sync status', () => {
     expect(upToDate).toBe('Up to date');
     expect(checkAgain).toBe('Check a change again on Today.');
     expect(updateApp).toEqual({
-      title: 'Update openRun',
+      title: 'Update Plan Says Run',
       sub: 'Your server needs a newer app. Changes wait on this phone.',
     });
     expect(tooLarge).toEqual({
@@ -92,19 +92,20 @@ it('says why a connect failed', () => {
   expect(server.connect.problem).toEqual({
     badAddress:
       'Enter the address starting with https:// (http:// only for localhost or 127.0.0.1).',
-    noServer: 'No openRun server answered at this address. Check it and try again.',
+    noServer: 'No Plan Says Run server answered at this address. Check it and try again.',
     noSignIn: "The sign-in didn't finish. Try again.",
-    keyNotSaved: "openRun couldn't save the sign-in on this phone. Try again.",
+    keyNotSaved: "Plan Says Run couldn't save the sign-in on this phone. Try again.",
     exportFailed: "The export file couldn't be saved, so nothing was changed. Try again.",
     notReplaced: "The training on this phone couldn't be replaced, so nothing was changed.",
-    busy: 'openRun is already connecting. Wait for it to finish.',
-    unreadableHere: "Some stored files can't be read right now. Reopen openRun and try again.",
+    busy: 'Plan Says Run is already connecting. Wait for it to finish.',
+    unreadableHere:
+      "Some stored files can't be read right now. Reopen Plan Says Run and try again.",
     unknown: "Couldn't connect. Try again.",
     offline: "Your server couldn't be reached. Check your connection and try again.",
     unauthorized: "Your server didn't accept the sign-in. Connect again.",
-    invalid: "Your server sent an answer openRun can't read.",
-    updateApp: 'Update openRun to connect to this server.',
-    updateServer: 'Update your openRun server, then connect again.',
+    invalid: "Your server sent an answer Plan Says Run can't read.",
+    updateApp: 'Update Plan Says Run to connect to this server.',
+    updateServer: 'Update your Plan Says Run server, then connect again.',
     tooLarge: 'Your training is too large for this server.',
     notEmpty: 'The training on your server changed meanwhile. Try again.',
   });
@@ -203,21 +204,21 @@ describe('the web view of a server', () => {
     [
       0,
       "Can't reach the server.",
-      'Your server has a newer openRun.',
+      'Your server has a newer Plan Says Run.',
       "You're signed out, so nothing is saved here anymore.",
       'Your training was replaced on another device, or someone else signed in here, so nothing is saved here anymore.',
     ],
     [
       1,
       "Can't reach the server. 1 change isn't saved yet, so keep this page open.",
-      "Your server has a newer openRun. 1 change isn't saved and is lost when you reload.",
+      "Your server has a newer Plan Says Run. 1 change isn't saved and is lost when you reload.",
       "You're signed out, so nothing is saved here anymore. 1 change didn't reach your server.",
       "Your training was replaced on another device, or someone else signed in here, so nothing is saved here anymore. 1 change didn't reach your server.",
     ],
     [
       2,
       "Can't reach the server. 2 changes aren't saved yet, so keep this page open.",
-      "Your server has a newer openRun. 2 changes aren't saved and are lost when you reload.",
+      "Your server has a newer Plan Says Run. 2 changes aren't saved and are lost when you reload.",
       "You're signed out, so nothing is saved here anymore. 2 changes didn't reach your server.",
       "Your training was replaced on another device, or someone else signed in here, so nothing is saved here anymore. 2 changes didn't reach your server.",
     ],

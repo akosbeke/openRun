@@ -77,11 +77,13 @@ describe('the authorise page', () => {
     );
     expect(res.status).toBe(200);
     const text = await res.text();
-    expect(text).toContain('openRun app');
+    expect(text).toContain('Plan Says Run app');
     expect(text).toContain('&lt;b&gt;Ann’s &quot;iPhone&quot;&lt;/b&gt;');
     expect(text).not.toContain('<b>Ann');
     expect(text).toContain('Connect');
-    expect(text).toContain('Only connect if you just started connecting from the openRun app.');
+    expect(text).toContain(
+      'Only connect if you just started connecting from the Plan Says Run app.',
+    );
   });
 
   it('lets the Connect form go to the app’s address', async () => {
@@ -453,7 +455,9 @@ describe('an assistant’s authorise page', () => {
   });
 
   it('names the client as given by it and the redirect host', async () => {
-    const id = await registerClient('<b>openRun app</b>', ['https://assistant.example:8443/cb']);
+    const id = await registerClient('<b>Plan Says Run app</b>', [
+      'https://assistant.example:8443/cb',
+    ]);
     const res = await runner.get(
       assistantPath(id, pkcePair().challenge, {
         redirect_uri: 'https://assistant.example:8443/cb',
@@ -463,12 +467,14 @@ describe('an assistant’s authorise page', () => {
     const text = (await res.text()).replace(/\s+/g, ' ');
     expect(text).toContain('<h1>Connect an assistant</h1>');
     expect(text).toContain(
-      '“&lt;b&gt;openRun app&lt;/b&gt;” wants to read and change your training. The name comes from the assistant and isn’t checked.',
+      '“&lt;b&gt;Plan Says Run app&lt;/b&gt;” wants to read and change your training. The name comes from the assistant and isn’t checked.',
     );
-    expect(text).not.toContain('<b>openRun');
+    expect(text).not.toContain('<b>Plan Says Run');
     expect(text).toContain('After you connect, you go back to assistant.example:8443.');
     expect(text).toContain('What it may use');
-    expect(text).not.toContain('Only connect if you just started connecting from the openRun app.');
+    expect(text).not.toContain(
+      'Only connect if you just started connecting from the Plan Says Run app.',
+    );
     const plain = await runner.get(assistantPath(clientId, pkcePair().challenge));
     expect((await plain.text()).replace(/\s+/g, ' ')).toContain(
       'After you connect, you go back to assistant.example.',

@@ -1,4 +1,4 @@
-# openRun: initial research (2026-12-10)
+# Plan Says Run: initial research (2026-12-10)
 
 Reference clone: `reference/openGym` (AGPL-3.0, which matters if you copy code from it).
 

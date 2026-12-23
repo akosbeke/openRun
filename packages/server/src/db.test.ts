@@ -242,7 +242,7 @@ describe('training of a test version', () => {
     const before = bytes(folder);
     expect(() => openDatabase(file)).toThrow(OldTrainingDataError);
     expect(() => openDatabase(file)).toThrow(
-      `The training data in ${folder} is from an earlier test version of openRun and can't be upgraded. Move the folder away and start with an empty one.`,
+      `The training data in ${folder} is from an earlier test version of Plan Says Run and can't be upgraded. Move the folder away and start with an empty one.`,
     );
     const after = bytes(folder);
     expect(after['openrun.db']).toBe(before['openrun.db']);

@@ -44,7 +44,7 @@ it('says the same as the phone while all is well', () => {
 
 it.each(PROBLEMS)('names no phone, and says in a notice what the row says: %s', (_, status) => {
   const { title, sub } = row(status, 2);
-  expect(`${title} ${sub}`).not.toMatch(/phone|Update openRun/);
+  expect(`${title} ${sub}`).not.toMatch(/phone|Update Plan Says Run/);
   expect(notice(status, 2)?.text).toBe(sub);
 });
 

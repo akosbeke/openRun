@@ -89,14 +89,14 @@ export function serverPages(f: Format): Text['server'] {
 
     invite: {
       pageTitle: 'Csatlakozás',
-      title: 'Csatlakozás ehhez az openRun-szerverhez',
+      title: 'Csatlakozás ehhez a Plan Says Run-szerverhez',
       sub: 'Válassz felhasználónevet és jelszót.',
       action: 'Fiók létrehozása',
     },
     newPassword: {
       title: 'Új jelszó',
       sub: (account) => `Válassz új jelszót ehhez a fiókhoz: ${account}.`,
-      madeByAdmin: 'Ezt a linket ennek az openRun-szervernek az adminja készítette.',
+      madeByAdmin: 'Ezt a linket ennek a Plan Says Run-szervernek az adminja készítette.',
       disconnects: (account) =>
         `Az új jelszó beállításakor minden eszközt és asszisztenst leválasztunk erről a fiókról: ${account}.`,
       action: 'Jelszó beállítása',
@@ -108,9 +108,9 @@ export function serverPages(f: Format): Text['server'] {
       device: {
         title: 'Eszköz csatlakoztatása',
         asks: (device, account) =>
-          `Az openRun app csatlakozni szeretne ehhez a fiókhoz: ${account}. Az eszköz neve: „${device}”. Az app olvasni és módosítani tudja majd az edzésadataidat ezen a szerveren.`,
+          `A Plan Says Run app csatlakozni szeretne ehhez a fiókhoz: ${account}. Az eszköz neve: „${device}”. Az app olvasni és módosítani tudja majd az edzésadataidat ezen a szerveren.`,
         onlyIfYou:
-          'Csak akkor csatlakoztasd, ha épp most te indítottad el a csatlakozást az openRun appban.',
+          'Csak akkor csatlakoztasd, ha épp most te indítottad el a csatlakozást a Plan Says Run appban.',
       },
       assistant: {
         title: 'Asszisztens csatlakoztatása',
@@ -138,7 +138,7 @@ export function serverPages(f: Format): Text['server'] {
 
     account: {
       title: 'Fiók',
-      openApp: 'Az openRun megnyitása',
+      openApp: 'A Plan Says Run megnyitása',
       admin: 'Adminisztráció',
       notice: {
         password: 'Megváltozott a jelszavad. A többi böngészőből kijelentkeztettünk.',

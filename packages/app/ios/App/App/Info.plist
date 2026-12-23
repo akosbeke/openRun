@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>openRun</string>
+        <string>Plan Says Run</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -36,7 +36,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>openRun reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.</string>
+	<string>Plan Says Run reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

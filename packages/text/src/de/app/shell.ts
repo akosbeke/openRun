@@ -7,20 +7,20 @@ export const SHELL: Text['shell'] = {
 
   error: {
     title: 'Etwas ist schiefgelaufen',
-    body: 'openRun kann diese Seite nicht anzeigen. Schließe die App und öffne sie wieder. Hilft das nicht, kannst du den gespeicherten Plan zurücksetzen. Er wird dann auf diesem Gerät gelöscht.',
+    body: 'Plan Says Run kann diese Seite nicht anzeigen. Schließe die App und öffne sie wieder. Hilft das nicht, kannst du den gespeicherten Plan zurücksetzen. Er wird dann auf diesem Gerät gelöscht.',
     reset: 'Gespeicherten Plan zurücksetzen',
     notReset:
-      'Das Zurücksetzen hat nicht geklappt. Es wurde nichts geändert. Schließe openRun und öffne es wieder.',
+      'Das Zurücksetzen hat nicht geklappt. Es wurde nichts geändert. Schließe Plan Says Run und öffne es wieder.',
   },
 
   errorOnServer: {
-    body: 'openRun kann diese Seite nicht anzeigen. Lade sie neu, um es erneut zu versuchen.',
+    body: 'Plan Says Run kann diese Seite nicht anzeigen. Lade sie neu, um es erneut zu versuchen.',
     reload: 'Neu laden',
   },
 
   start: {
     slow: 'Das dauert länger als sonst.',
-    failed: 'openRun konnte nicht starten.',
+    failed: 'Plan Says Run konnte nicht starten.',
     tryAgain: 'Erneut versuchen',
   },
 };

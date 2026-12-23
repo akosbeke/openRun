@@ -34,7 +34,7 @@ import { READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import { NO_MAX_HR, runnerText, sessionLine } from './text.js';
 
-const NO_PLAN = 'No plan in openRun yet.';
+const NO_PLAN = 'No plan in Plan Says Run yet.';
 // As long as the engine lets injury notes be
 const INJURY_NOTES_MAX = 500;
 const DEFAULT_LIMIT = 20;
@@ -288,7 +288,7 @@ function fitness(ctx: CoachContext): ToolResult {
   const { format } = text;
   const unit = unitOf(data);
   const vdot = data.doc.fitness.at(-1)?.vdot ?? planOf(data)?.profile.vdot;
-  if (vdot === undefined) return { text: 'No fitness estimate in openRun yet.' };
+  if (vdot === undefined) return { text: 'No fitness estimate in Plan Says Run yet.' };
   const estimates = raceEstimates(vdot);
   const records = personalRecords(countedRuns(data.doc.runs));
   const bests = records.distances.flatMap(({ distanceM, best }) =>

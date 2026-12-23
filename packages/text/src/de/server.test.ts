@@ -75,7 +75,7 @@ it('says why a page is not shown', () => {
 it('invites a runner', () => {
   expect(server.invite).toEqual({
     pageTitle: 'Einladung',
-    title: 'Diesem openRun-Server beitreten',
+    title: 'Diesem Plan-Says-Run-Server beitreten',
     sub: 'Wähle einen Benutzernamen und ein Passwort.',
     action: 'Mein Konto erstellen',
   });
@@ -86,7 +86,7 @@ it('sets a new password from a link', () => {
   expect(newPassword.title).toBe('Neues Passwort');
   expect(newPassword.sub('Anna')).toBe('Wähle ein neues Passwort für das Konto „Anna“.');
   expect(newPassword.madeByAdmin).toBe(
-    'Diesen Link hat der Admin dieses openRun-Servers erstellt.',
+    'Diesen Link hat der Admin dieses Plan-Says-Run-Servers erstellt.',
   );
   expect(newPassword.disconnects('Anna')).toBe(
     'Ein neues Passwort trennt alle Geräte und Assistenten, die mit dem Konto „Anna“ verbunden sind.',
@@ -100,10 +100,10 @@ it('connects a device', () => {
   expect(connect.action).toBe('Verbinden');
   expect(connect.device.title).toBe('Gerät verbinden');
   expect(connect.device.asks('iPhone', 'Anna')).toBe(
-    'Die openRun-App auf dem Gerät „iPhone“ möchte sich mit dem Konto „Anna“ verbinden. Sie kann dann dein Training auf diesem Server lesen und ändern.',
+    'Die Plan-Says-Run-App auf dem Gerät „iPhone“ möchte sich mit dem Konto „Anna“ verbinden. Sie kann dann dein Training auf diesem Server lesen und ändern.',
   );
   expect(connect.device.onlyIfYou).toBe(
-    'Verbinde das Gerät nur, wenn du das Verbinden gerade selbst in der openRun-App gestartet hast.',
+    'Verbinde das Gerät nur, wenn du das Verbinden gerade selbst in der Plan-Says-Run-App gestartet hast.',
   );
 });
 
@@ -153,7 +153,7 @@ it('says why nothing can be connected', () => {
 it('shows the account', () => {
   const { account } = server;
   expect(account.title).toBe('Konto');
-  expect(account.openApp).toBe('openRun öffnen');
+  expect(account.openApp).toBe('Plan Says Run öffnen');
   expect(account.admin).toBe('Verwaltung');
   expect(account.notice).toEqual({
     password: 'Dein Passwort ist geändert. Andere Browser sind abgemeldet.',

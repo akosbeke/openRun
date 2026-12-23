@@ -96,7 +96,7 @@ function main(): void {
     },
     previews: new PreviewBook(randomUUID),
     apply: (p) =>
-      `Not saved: this is openRun's test connector. In the app this change would be "${p.label}". Nothing changed; later answers still see the old plan.`,
+      `Not saved: this is Plan Says Run's test connector. In the app this change would be "${p.label}". Nothing changed; later answers still see the old plan.`,
     onError: (e) => console.error(e instanceof Error ? (e.stack ?? e.message) : String(e)),
   };
   // The client closed its end: nothing left to answer

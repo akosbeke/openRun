@@ -21,7 +21,7 @@ struct NativeLanguage: Codable, Equatable {
         language: "en", chosen: nil,
         missedRuns: MissedRuns(
             title: "Check your run log",
-            body: "openRun may have missed runs before {time} on {day}. Check your log.",
+            body: "Plan Says Run may have missed runs before {time} on {day}. Check your log.",
             dayFormat: "EEEE d MMMM", timeFormat: "HH:mm"))
 }
 

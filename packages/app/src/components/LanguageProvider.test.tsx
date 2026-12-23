@@ -18,7 +18,7 @@ const ENGLISH = {
   language: 'en',
   missedRuns: {
     title: 'Check your run log',
-    body: 'openRun may have missed runs before {time} on {day}. Check your log.',
+    body: 'Plan Says Run may have missed runs before {time} on {day}. Check your log.',
     dayFormat: 'EEEE d MMMM',
     timeFormat: 'HH:mm',
   },
@@ -27,7 +27,7 @@ const HUNGARIAN = {
   language: 'hu',
   missedRuns: {
     title: 'Nézd át a naplódat',
-    body: 'Lehet, hogy néhány futásod hiányzik az openRunból. Ellenőrizd a naplódat eddig az időpontig: {day}, {time}.',
+    body: 'Lehet, hogy néhány futásod hiányzik a Plan Says Runból. Ellenőrizd a naplódat eddig az időpontig: {day}, {time}.',
     dayFormat: 'MMMM d., EEEE',
     timeFormat: 'H:mm',
   },
@@ -87,7 +87,7 @@ it.each([
         ...(chosen && { chosen }),
         missedRuns: {
           title: 'Prüfe deine Einträge',
-          body: 'Bis {day}, {time} Uhr, hat openRun vielleicht Läufe verpasst. Prüfe, ob welche fehlen.',
+          body: 'Bis {day}, {time} Uhr, hat Plan Says Run vielleicht Läufe verpasst. Prüfe, ob welche fehlen.',
           dayFormat: 'EEEE, d. MMMM',
           timeFormat: 'HH:mm',
         },

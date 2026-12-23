@@ -13,7 +13,7 @@ afterEach(async () => {
 });
 
 describe('the app', () => {
-  it('health names the server as openRun', async () => {
+  it('health names the server as Plan Says Run', async () => {
     const res = await fetch(`${server.url}/health`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: 'ok', app: 'openrun', server: '0.3.0' });

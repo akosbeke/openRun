@@ -210,7 +210,7 @@ describe('runWipe on iOS', () => {
 });
 
 describe('runWipe in the browser', () => {
-  it('removes every openRun key, leaves other apps alone and leaves a note', async () => {
+  it('removes every Plan Says Run key, leaves other apps alone and leaves a note', async () => {
     const { runWipe, writeStorage } = await launch();
     for (const key of [
       'openrun.plan',

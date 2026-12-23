@@ -9,7 +9,7 @@ describe('HealthHistoryCard', () => {
     expect(screen.getByRole('heading', { name: 'See your past runs' })).toBeTruthy();
     expect(
       screen.getByText(
-        'openRun reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server.',
+        'Plan Says Run reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server.',
       ),
     ).toBeTruthy();
     const button = screen.getByRole('button', { name: 'Read my runs' });
@@ -27,7 +27,7 @@ describe('HealthHistoryCard', () => {
     expect(screen.getByText('118/262')).toBeTruthy();
     expect(
       screen.getByText(
-        "Now at May 2025. Runs fill in as they're read; you can keep using openRun.",
+        "Now at May 2025. Runs fill in as they're read; you can keep using Plan Says Run.",
       ),
     ).toBeTruthy();
     const fill = container.querySelector<HTMLElement>('.reading-fill');
@@ -47,7 +47,7 @@ describe('HealthHistoryCard', () => {
     expect(container.querySelector('.reading-count')).toBeNull();
     expect(container.querySelector<HTMLElement>('.reading-fill')?.style.width).toBe('0%');
     expect(
-      screen.getByText("Runs fill in as they're read; you can keep using openRun."),
+      screen.getByText("Runs fill in as they're read; you can keep using Plan Says Run."),
     ).toBeTruthy();
     expect(screen.queryByText(/Now at/)).toBeNull();
   });
@@ -57,7 +57,7 @@ describe('HealthHistoryCard', () => {
     expect(screen.getByRole('status').className).toContain('notice');
     expect(
       screen.getByText(
-        "No runs were found in Apple Health. If you didn't allow openRun to read workouts, turn it on in iOS Settings › Apps › Health › Data Access & Devices › openRun.",
+        "No runs were found in Apple Health. If you didn't allow Plan Says Run to read workouts, turn it on in iOS Settings › Apps › Health › Data Access & Devices › Plan Says Run.",
       ),
     ).toBeTruthy();
   });
@@ -67,7 +67,7 @@ describe('HealthHistoryCard', () => {
     expect(screen.getByRole('status').className).toContain('notice');
     expect(
       screen.getByText(
-        "Some past runs couldn't be read. openRun tries again next time you open it.",
+        "Some past runs couldn't be read. Plan Says Run tries again next time you open it.",
       ),
     ).toBeTruthy();
   });

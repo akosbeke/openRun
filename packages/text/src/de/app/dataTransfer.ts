@@ -22,10 +22,11 @@ export const exportText: Text['data']['exports'] = {
 };
 
 const RESTORE_PROBLEMS: Record<Exclude<RestoreProblem, 'unreadableHere'>, string> = {
-  notExport: 'Das ist kein Export von openRun.',
+  notExport: 'Das ist kein Export von Plan Says Run.',
   older:
-    'Diese Datei stammt aus einer früheren Testversion von openRun und lässt sich nicht wiederherstellen.',
-  newer: 'Diese Datei stammt aus einer neueren Version von openRun. Aktualisiere zuerst die App.',
+    'Diese Datei stammt aus einer früheren Testversion von Plan Says Run und lässt sich nicht wiederherstellen.',
+  newer:
+    'Diese Datei stammt aus einer neueren Version von Plan Says Run. Aktualisiere zuerst die App.',
   failed: 'Das Wiederherstellen hat nicht geklappt. Es wurde nichts geändert.',
   tooBig:
     'Diese Datei ist zu groß für den Speicher dieses Browsers. Stelle sie auf einem iPhone wieder her.',
@@ -111,14 +112,14 @@ export const removeText: Text['data']['remove'] = {
   confirm: 'Alles löschen',
   deleting: 'Wird gelöscht …',
   unreadable:
-    'Einige deiner Daten ließen sich nicht lesen, sind aber noch da. Bevor du sie löschst, schließe openRun und öffne es wieder.',
+    'Einige deiner Daten ließen sich nicht lesen, sind aber noch da. Bevor du sie löschst, schließe Plan Says Run und öffne es wieder.',
   from: {
     iPhone: 'Wird von diesem iPhone gelöscht',
     browser: 'Wird aus diesem Browser gelöscht',
   },
   what: 'Deine Pläne, deine Läufe, dein Formverlauf und deine Einstellungen',
   fromWatch: 'Wird von deiner Watch entfernt',
-  watchWhat: 'Die Einheiten, die openRun geplant hat',
+  watchWhat: 'Die Einheiten, die Plan Says Run geplant hat',
   kept: 'Wird nicht gelöscht',
   keptWhat: {
     iPhone: 'Läufe in Apple Health, von dir exportierte Dateien und iPhone-Backups',

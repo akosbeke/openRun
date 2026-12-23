@@ -19,7 +19,7 @@ final class WelcomeTests: XCTestCase {
         XCTAssertTrue(
             app.webViews.buttons["Start a plan"].waitForExistence(timeout: 20),
             "The second launch did not open on Today")
-        XCTAssertFalse(app.webViews.staticTexts["How openRun works"].exists, "The welcome showed again")
+        XCTAssertFalse(app.webViews.staticTexts["How Plan Says Run works"].exists, "The welcome showed again")
         XCTAssertFalse(app.webViews.staticTexts["Where should your training live?"].exists, "The welcome showed again")
     }
 
@@ -45,7 +45,7 @@ final class WelcomeTests: XCTestCase {
         app.launchArguments = OpenRunApp.arguments(skipWelcome: false)
         app.launch()
         XCTAssertTrue(
-            app.webViews.staticTexts["How openRun works"].waitForExistence(timeout: 20),
+            app.webViews.staticTexts["How Plan Says Run works"].waitForExistence(timeout: 20),
             "The first launch did not open on the welcome")
         return app
     }

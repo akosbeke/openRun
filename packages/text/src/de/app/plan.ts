@@ -81,7 +81,7 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       kicker: 'Noch kein Plan',
       title: 'Was kommt als Nächstes?',
       onToday:
-        'Ein Wettkampf, eine Grundlage oder der Wiedereinstieg. openRun richtet die Wochen nach deinen Tagen aus.',
+        'Ein Wettkampf, eine Grundlage oder der Wiedereinstieg. Plan Says Run richtet die Wochen nach deinen Tagen aus.',
       onPlan: 'Hier siehst du deine Wochen, Einheiten und Paces, sobald du einen Plan startest.',
       start: 'Plan starten',
     },

@@ -505,7 +505,8 @@ export function createClient(opts: ClientOptions): Client {
       return 'offline';
     }
     // Another page, such as a gateway's or a sign-in to a network
-    const notOpenRun = () => console.warn(`The answer is not openRun's: HTTP ${response.status}`);
+    const notOpenRun = () =>
+      console.warn(`The answer is not Plan Says Run's: HTTP ${response.status}`);
     if (response.status >= 500) {
       notOpenRun();
       return 'offline';

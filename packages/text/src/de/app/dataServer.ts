@@ -9,28 +9,28 @@ import { agoText } from './fragments.js';
 const WHICH_TO_KEEP = 'Welches Training behalten?';
 
 const NOT_SYNCING = 'Keine Synchronisierung';
-const NEWER_SERVER = 'Auf deinem Server läuft ein neueres openRun.';
+const NEWER_SERVER = 'Auf deinem Server läuft ein neueres Plan Says Run.';
 
 const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
   badAddress:
     'Gib die Adresse mit https:// am Anfang ein (http:// nur für localhost oder 127.0.0.1).',
   noServer:
-    'Unter dieser Adresse hat kein openRun-Server geantwortet. Prüfe sie und versuche es erneut.',
+    'Unter dieser Adresse hat kein Plan-Says-Run-Server geantwortet. Prüfe sie und versuche es erneut.',
   noSignIn: 'Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.',
   keyNotSaved:
-    'openRun konnte die Anmeldung auf diesem Telefon nicht speichern. Versuche es erneut.',
+    'Plan Says Run konnte die Anmeldung auf diesem Telefon nicht speichern. Versuche es erneut.',
   exportFailed:
     'Die Exportdatei ließ sich nicht speichern, deshalb wurde nichts geändert. Versuche es erneut.',
   notReplaced:
     'Das Training auf diesem Telefon ließ sich nicht ersetzen, deshalb wurde nichts geändert.',
-  busy: 'openRun stellt gerade schon eine Verbindung her. Warte, bis das fertig ist.',
+  busy: 'Plan Says Run stellt gerade schon eine Verbindung her. Warte, bis das fertig ist.',
   unknown: 'Das Verbinden hat nicht geklappt. Versuche es erneut.',
   // The answers of the server
   offline: 'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.',
   unauthorized: 'Dein Server hat die Anmeldung nicht akzeptiert. Verbinde ihn neu.',
-  invalid: 'Dein Server hat eine Antwort geschickt, die openRun nicht lesen kann.',
-  updateApp: 'Aktualisiere openRun, um diesen Server zu verbinden.',
-  updateServer: 'Aktualisiere deinen openRun-Server und verbinde ihn dann neu.',
+  invalid: 'Dein Server hat eine Antwort geschickt, die Plan Says Run nicht lesen kann.',
+  updateApp: 'Aktualisiere Plan Says Run, um diesen Server zu verbinden.',
+  updateServer: 'Aktualisiere deinen Plan-Says-Run-Server und verbinde ihn dann neu.',
   tooLarge: 'Dein Training ist zu groß für diesen Server.',
   notEmpty: 'Das Training auf deinem Server hat sich inzwischen geändert. Versuche es erneut.',
 };
@@ -53,7 +53,7 @@ export function serverText(
         });
 
   return {
-    note: 'Synchronisiert wird beim Öffnen von openRun und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
+    note: 'Synchronisiert wird beim Öffnen von Plan Says Run und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
     signedInAs: (account) => `Angemeldet als „${account}“`,
 
     status: {
@@ -69,17 +69,17 @@ export function serverText(
           : 'Der Server ist nicht erreichbar. Deine Änderungen sind auf diesem Telefon sicher.',
       checkAgain: 'Prüfe unter „Heute“ eine Änderung erneut.',
       updateServer: (n) => ({
-        title: 'Aktualisiere deinen openRun-Server',
+        title: 'Aktualisiere deinen Plan-Says-Run-Server',
         sub:
           n === 0
-            ? 'Sobald auf deinem Server ein neueres openRun läuft, wird wieder synchronisiert.'
+            ? 'Sobald auf deinem Server ein neueres Plan Says Run läuft, wird wieder synchronisiert.'
             : plural(n, {
-                one: `${n} Änderung wartet, bis auf deinem Server ein neueres openRun läuft.`,
-                other: `${n} Änderungen warten, bis auf deinem Server ein neueres openRun läuft.`,
+                one: `${n} Änderung wartet, bis auf deinem Server ein neueres Plan Says Run läuft.`,
+                other: `${n} Änderungen warten, bis auf deinem Server ein neueres Plan Says Run läuft.`,
               }),
       }),
       updateApp: {
-        title: 'Aktualisiere openRun',
+        title: 'Aktualisiere Plan Says Run',
         sub: 'Dein Server braucht eine neuere App. Änderungen warten auf diesem Telefon.',
       },
       tooLarge: {
@@ -159,10 +159,10 @@ export function serverText(
       title: 'Server verbinden',
       optional: 'Optional. Ohne Server bleibt alles auf diesem Telefon.',
       note: 'Ein Server, den du selbst betreibst, speichert dein Training, damit auch dein KI-Assistent und ein Browser es nutzen können.',
-      sub: 'Die Adresse deines eigenen openRun-Servers.',
+      sub: 'Die Adresse deines eigenen Plan-Says-Run-Servers.',
       address: 'Serveradresse',
       addressHint:
-        'Danach meldest du dich auf der Seite deines Servers an. openRun sieht dein Passwort nie.',
+        'Danach meldest du dich auf der Seite deines Servers an. Plan Says Run sieht dein Passwort nie.',
       connecting: 'Wird verbunden …',
       problem: { ...CONNECT_PROBLEMS, unreadableHere },
       cancelFailed: 'Das Abbrechen hat nicht geklappt. Versuche es erneut.',

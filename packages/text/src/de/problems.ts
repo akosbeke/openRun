@@ -78,7 +78,7 @@ export function problemText(f: Format): ProblemText {
         return `Gib eine Wettkampfdistanz bis ${atMost(problem.params.maxM, unit)} ein.`;
       // The least distance depends on fitness, so it is not named
       case 'race-time-unknown':
-        return 'openRun kann für diese Wettkampfdistanz keine Zeit vorhersagen. Gib eine andere Distanz ein.';
+        return 'Plan Says Run kann für diese Wettkampfdistanz keine Zeit vorhersagen. Gib eine andere Distanz ein.';
       case 'goal-pace': {
         const { fast, slow } = goalPaceLimits(problem.params, unit);
         return `Gib eine Zielzeit ein, die eine Pace zwischen ${f.raceTime(fast)} und ${f.raceTime(slow)} ${f.paceUnit(unit)} ergibt.`;
@@ -110,7 +110,7 @@ export function problemText(f: Format): ProblemText {
       case 'result-time':
         return `Gib für das Ergebnis eine Zeit bis ${problem.params.maxS / 3600} Stunden ein.`;
       case 'result-unrealistic':
-        return 'Aus dieser Distanz und Zeit kann openRun keine Paces berechnen. Prüfe beide Angaben.';
+        return 'Aus dieser Distanz und Zeit kann Plan Says Run keine Paces berechnen. Prüfe beide Angaben.';
       case 'result-after-race':
         return 'Das Ergebnis darf nicht aus der Zeit nach deinem Wettkampftag sein.';
       case 'result-is-goal-race':

@@ -6,24 +6,25 @@ it('explains the access to Health', () => {
   expect(health.access).toEqual({
     asked: 'Asked',
     allow: 'Allow',
-    finishedRuns: 'openRun reads your finished runs from Apple Health to log them in your plan.',
+    finishedRuns:
+      'Plan Says Run reads your finished runs from Apple Health to log them in your plan.',
     pastRuns: 'It also reads your past runs for Activity.',
     whereToChange:
-      "iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings › Apps › Health › Data Access & Devices › openRun.",
+      "iOS doesn't tell apps whether you allowed this. To check or change it, go to iOS Settings › Apps › Health › Data Access & Devices › Plan Says Run.",
   });
 });
 
 it('asks for past runs, and says when there are none or they failed', () => {
   expect(health.history.ask).toEqual({
     title: 'See your past runs',
-    body: 'openRun reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server.',
+    body: 'Plan Says Run reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server.',
     action: 'Read my runs',
   });
   expect(health.history.noneFound).toBe(
-    "No runs were found in Apple Health. If you didn't allow openRun to read workouts, turn it on in iOS Settings › Apps › Health › Data Access & Devices › openRun.",
+    "No runs were found in Apple Health. If you didn't allow Plan Says Run to read workouts, turn it on in iOS Settings › Apps › Health › Data Access & Devices › Plan Says Run.",
   );
   expect(health.history.failed).toBe(
-    "Some past runs couldn't be read. openRun tries again next time you open it.",
+    "Some past runs couldn't be read. Plan Says Run tries again next time you open it.",
   );
 });
 
@@ -32,9 +33,11 @@ it('says how far reading past runs has got', () => {
   expect(reading.label).toBe('Reading your runs');
   expect(reading.status).toBe('Reading your runs from Apple Health');
   expect(reading.count(118, 262)).toBe('118/262');
-  expect(reading.note(undefined)).toBe("Runs fill in as they're read; you can keep using openRun.");
+  expect(reading.note(undefined)).toBe(
+    "Runs fill in as they're read; you can keep using Plan Says Run.",
+  );
   expect(reading.note('2025-05-20')).toBe(
-    "Now at May 2025. Runs fill in as they're read; you can keep using openRun.",
+    "Now at May 2025. Runs fill in as they're read; you can keep using Plan Says Run.",
   );
 });
 
@@ -59,7 +62,7 @@ it('words each notification', () => {
   });
   expect(notification.unlogged).toEqual({
     title: "Couldn't log your run",
-    body: "openRun couldn't fit it into your plan. Log it by hand.",
+    body: "Plan Says Run couldn't fit it into your plan. Log it by hand.",
   });
   expect(notification.paces).toEqual({
     up: {
@@ -75,7 +78,7 @@ it('words each notification', () => {
 
 it('explains to iOS what Health is read for', () => {
   expect(health.purpose).toBe(
-    'openRun reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.',
+    'Plan Says Run reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.',
   );
 });
 
@@ -83,6 +86,6 @@ it('says from when on runs may be missing', () => {
   const { title, body } = health.notification.missedRuns;
   expect([title, body('14:02', 'Sunday 13 December')]).toEqual([
     'Check your run log',
-    'openRun may have missed runs before 14:02 on Sunday 13 December. Check your log.',
+    'Plan Says Run may have missed runs before 14:02 on Sunday 13 December. Check your log.',
   ]);
 });

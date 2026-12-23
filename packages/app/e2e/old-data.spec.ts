@@ -13,7 +13,7 @@ const OLD = {
 
 const stored = (page: Page) => page.evaluate(() => ({ ...localStorage }) as Record<string, string>);
 const title = (page: Page) =>
-  page.getByRole('heading', { level: 1, name: 'This data is from an earlier openRun' });
+  page.getByRole('heading', { level: 1, name: 'This data is from an earlier Plan Says Run' });
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Delete my data' });
 
 test('data of a test version stays until the runner deletes it, and setup opens after', async ({

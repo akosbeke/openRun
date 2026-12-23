@@ -78,7 +78,7 @@ describe('applyDeletions', () => {
     expect(logFor(result.plan, b.id)?.runId).toBe('w2');
   });
 
-  it('ignores deleted ids openRun holds no record for', () => {
+  it('ignores deleted ids Plan Says Run holds no record for', () => {
     const result = applyDeletions(linked, ['w2'], ['w1', 'w9']);
     expect(result.removed).toEqual([]);
     expect(result.plan).toBe(linked);

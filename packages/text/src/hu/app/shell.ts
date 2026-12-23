@@ -8,19 +8,20 @@ export const SHELL: Text['shell'] = {
   // Fixed texts only, so that nothing here can fail as well
   error: {
     title: 'Hiba történt',
-    body: 'Az openRun nem tudja megjeleníteni ezt az oldalt. Zárd be az appot, és nyisd meg újra. Ha ez nem segít, törölheted az ezen az eszközön mentett tervet.',
+    body: 'A Plan Says Run nem tudja megjeleníteni ezt az oldalt. Zárd be az appot, és nyisd meg újra. Ha ez nem segít, törölheted az ezen az eszközön mentett tervet.',
     reset: 'Mentett terv törlése',
-    notReset: 'Nem sikerült törölni. Semmi nem változott. Zárd be az openRunt, és nyisd meg újra.',
+    notReset:
+      'Nem sikerült törölni. Semmi nem változott. Zárd be a Plan Says Runt, és nyisd meg újra.',
   },
 
   errorOnServer: {
-    body: 'Az openRun nem tudja megjeleníteni ezt az oldalt. Töltsd újra, hátha úgy sikerül.',
+    body: 'A Plan Says Run nem tudja megjeleníteni ezt az oldalt. Töltsd újra, hátha úgy sikerül.',
     reload: 'Újratöltés',
   },
 
   start: {
     slow: 'Ez a szokásosnál tovább tart.',
-    failed: 'Nem sikerült elindítani az openRunt.',
+    failed: 'Nem sikerült elindítani a Plan Says Runt.',
     tryAgain: 'Újrapróbálás',
   },
 };

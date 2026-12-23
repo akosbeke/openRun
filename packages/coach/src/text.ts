@@ -12,7 +12,7 @@ export function runnerText(text: string, max = 100): string {
 export const sentence = (text: string): string => (text.endsWith('.') ? text : `${text}.`);
 
 export const NO_MAX_HR =
-  "No max heart rate in openRun yet: set one in openRun's settings to see zones in bpm.";
+  "No max heart rate in Plan Says Run yet: set one in Plan Says Run's settings to see zones in bpm.";
 
 // A name the runner typed is quoted as data; every other name is openRun's own
 export const quotedName = <T extends { readonly name?: string }>(named: T): T =>

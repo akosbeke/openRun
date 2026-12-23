@@ -25,7 +25,9 @@ function main(): void {
   });
   const link = setupLink(db, config.publicUrl, new Date());
   server.listen(config.port, () => {
-    console.log(`openRun server listening on port ${config.port} for ${config.publicUrl.origin}`);
+    console.log(
+      `Plan Says Run server listening on port ${config.port} for ${config.publicUrl.origin}`,
+    );
     // The one secret the log carries: it is how the server's owner claims it first.
     if (link) console.log(`No account yet. Open this link once to create the admin: ${link}`);
   });

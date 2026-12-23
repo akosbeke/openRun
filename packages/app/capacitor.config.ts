@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'org.openrun.app',
-  appName: 'openRun',
+  appName: 'Plan Says Run',
   webDir: 'dist',
   // Capacitor logs what plugins answer, the server key and Health data included
   loggingBehavior: 'none',

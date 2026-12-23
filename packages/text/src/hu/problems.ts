@@ -68,7 +68,7 @@ export function problemText(f: Format): ProblemText {
         return `Legfeljebb ${withEnding(atMost(problem.params.maxM, unit), '-s')} versenytávot adj meg.`;
       // The least distance depends on fitness, so it is not named
       case 'race-time-unknown':
-        return 'Erre a versenytávra az openRun nem tud időt becsülni. Adj meg másik távot.';
+        return 'Erre a versenytávra a Plan Says Run nem tud időt becsülni. Adj meg másik távot.';
       case 'goal-pace': {
         const { fast, slow } = goalPaceLimits(problem.params, unit);
         return `Olyan célidőt adj meg, amelyhez ${f.raceTime(fast)} és ${f.raceTime(slow)} ${f.paceUnit(unit)} közötti tempó tartozik.`;
@@ -97,7 +97,7 @@ export function problemText(f: Format): ProblemText {
       case 'result-time':
         return `Az eredmény ideje legfeljebb ${problem.params.maxS / 3600} óra lehet.`;
       case 'result-unrealistic':
-        return 'Ebből a távból és időből az openRun nem tud tempókat számolni. Ellenőrizd mindkettőt.';
+        return 'Ebből a távból és időből a Plan Says Run nem tud tempókat számolni. Ellenőrizd mindkettőt.';
       case 'result-after-race':
         return 'Az eredmény nem lehet későbbi, mint a versenyed napja.';
       case 'result-is-goal-race':

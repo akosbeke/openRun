@@ -8,7 +8,7 @@ Source: `reference/Powerade Frost 10km Plan Overview.pdf` plus workout screensho
 - Progressive volume, Challenging difficulty, flat course.
 - Strength: 2 a week (Wed, Thu), 45 min; stretch & stability on Tuesday.
 
-This plan is a **benchmark for the openRun plan engine**. Given the same inputs, it should produce
+This plan is a **benchmark for the Plan Says Run plan engine**. Given the same inputs, it should produce
 something with a similar shape. It doesn't have to match exactly.
 
 ## The plan
@@ -105,7 +105,7 @@ A 52:00 10K gives **VDOT 38.2**. Daniels' training paces for that, against Runna
 **Conclusions**
 - **Runna's paces are essentially Daniels VDOT.** The later, faster paces suggest the estimate was
   updated mid-plan (time trial or Pace Insights) to roughly VDOT 40, about a 50:00 10K.
-- **VDOT with periodic recalibration is a sound, fully open basis** for the openRun pace engine.
+- **VDOT with periodic recalibration is a sound, fully open basis** for the Plan Says Run pace engine.
 
 ## What we do differently
 

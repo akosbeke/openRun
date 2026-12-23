@@ -28,7 +28,7 @@ export async function exportServerTraining(
     },
   };
   return saveFile(
-    { name: `openrun-server-${today}.json`, type: 'application/json' },
+    { name: `plan-says-run-server-${today}.json`, type: 'application/json' },
     jsonChunks({
       snapshot,
       tracks: reader,

@@ -6,10 +6,10 @@ import { readWriteStorage } from './lib/storage';
 import { checkStoredFormat, secureStoredFormat } from './lib/storedFormat';
 
 const NOTICE =
-  "openRun can't save on this device right now. Changes will be lost when you close it. Free up some space, then come back.";
+  "Plan Says Run can't save on this device right now. Changes will be lost when you close it. Free up some space, then come back.";
 
 const CHANGED =
-  "openRun was changed in another tab. Reload to see it. Changes made here can't be saved.";
+  "Plan Says Run was changed in another tab. Reload to see it. Changes made here can't be saved.";
 const UNSAVED = "Couldn't save on this device. This change will be lost when you close the app.";
 
 // As on an iPhone, where a write fails after the save reported success

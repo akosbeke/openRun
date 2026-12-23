@@ -681,7 +681,7 @@ describe('a request without an answer', () => {
     vi.restoreAllMocks();
   });
 
-  it('says updateServer when openRun is there but refuses the app’s headers', async () => {
+  it('says updateServer when Plan Says Run is there but refuses the app’s headers', async () => {
     const { client, seen } = failing({ health: healthy, status: blocked });
     expect(await client.send(entry, 'gen-1')).toEqual({ status: 'updateServer' });
     // The change itself is sent once

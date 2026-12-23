@@ -29,7 +29,7 @@ import { READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import { NO_MAX_HR, runnerText, sessionLine } from './text.js';
 
-const NO_PLAN = 'No plan in openRun yet.';
+const NO_PLAN = 'No plan in Plan Says Run yet.';
 
 const DAY_MS = 86_400_000;
 const addDays = (iso: string, days: number): string =>

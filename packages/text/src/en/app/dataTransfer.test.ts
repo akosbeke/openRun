@@ -17,12 +17,13 @@ it('says what is wrong with an export', () => {
 describe('restore', () => {
   it('says why it failed', () => {
     expect(restore.problem).toEqual({
-      notExport: "This isn't an openRun export.",
-      older: "This file is from an earlier test version of openRun and can't be restored.",
-      newer: 'This file is from a newer openRun. Update the app first.',
+      notExport: "This isn't a Plan Says Run export.",
+      older: "This file is from an earlier test version of Plan Says Run and can't be restored.",
+      newer: 'This file is from a newer Plan Says Run. Update the app first.',
       failed: "Couldn't restore. Nothing was changed.",
       tooBig: "This file is too big for this browser's storage. Restore it on an iPhone.",
-      unreadableHere: "Some stored files can't be read right now. Reopen openRun and try again.",
+      unreadableHere:
+        "Some stored files can't be read right now. Reopen Plan Says Run and try again.",
     });
   });
 
@@ -126,7 +127,7 @@ describe('delete', () => {
     });
     expect(remove.what).toBe('Your plans, runs, fitness history and settings');
     expect(remove.fromWatch).toBe('Removed from your Watch');
-    expect(remove.watchWhat).toBe('The workouts openRun scheduled');
+    expect(remove.watchWhat).toBe('The workouts Plan Says Run scheduled');
     expect(remove.kept).toBe('Not deleted');
     expect(remove.keptWhat).toEqual({
       iPhone: 'Runs in Apple Health, files you exported and iPhone backups',
@@ -135,7 +136,7 @@ describe('delete', () => {
     expect(remove.final).toBe("This can't be undone.");
     expect(remove.failed).toBe("Couldn't delete your data. Nothing was changed.");
     expect(remove.unreadable).toBe(
-      "Some of your data couldn't be read, but it is still here. Before you delete it, close openRun and open it again.",
+      "Some of your data couldn't be read, but it is still here. Before you delete it, close Plan Says Run and open it again.",
     );
     expect(remove.disconnects('run.example.com')).toBe(
       'This also disconnects from run.example.com. The server keeps its copy.',

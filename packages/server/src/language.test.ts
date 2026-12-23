@@ -48,7 +48,7 @@ describe('the language of a page', () => {
     ['*, hu;q=0.1', 'hu'],
     ['hu;q=x, en', 'en'],
     ['<b>, ;;;, q=1, hu', 'hu'],
-  ])('is the most wanted one openRun has: %s gives %s', (accept, locale) => {
+  ])('is the most wanted one Plan Says Run has: %s gives %s', (accept, locale) => {
     expect(pageLocale(request('', accept))).toBe(locale);
   });
 

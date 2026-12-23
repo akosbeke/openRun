@@ -83,7 +83,7 @@ export function planText(f: Format, plural: Plural, shared: Shared, problemText:
       kicker: 'No plan yet',
       title: "What's next?",
       onToday:
-        'A race, a base, or getting back into it. openRun builds the weeks around your days.',
+        'A race, a base, or getting back into it. Plan Says Run builds the weeks around your days.',
       onPlan: 'Your weeks, sessions and paces show here once you start one.',
       start: 'Start a plan',
     },

@@ -30,7 +30,9 @@ it('names the groups and rows', () => {
     source: { title: 'Forráskód és licenc', licence: 'MPL-2.0' },
   });
   expect(settings.zonesRow.max(198)).toBe('Max. 198');
-  expect(settings.footer('0.1.0')).toBe('openRun 0.1.0 · nyílt forráskódú · nyomkövetés nélkül');
+  expect(settings.footer('0.1.0')).toBe(
+    'Plan Says Run 0.1.0 · nyílt forráskódú · nyomkövetés nélkül',
+  );
 });
 
 describe('heart rate zones', () => {
@@ -44,10 +46,10 @@ describe('heart rate zones', () => {
       saveFailed: 'Nem sikerült menteni ezen az eszközön.',
       notSaved: 'Ezt a beállítást nem lehet menteni.',
       intro:
-        'A zónákat a maximális pulzusodból számoljuk. Add meg a születési dátumodat, és az openRun megbecsüli, vagy írd be a maximális pulzusodat, ha tudod.',
+        'A zónákat a maximális pulzusodból számoljuk. Add meg a születési dátumodat, és a Plan Says Run megbecsüli, vagy írd be a maximális pulzusodat, ha tudod.',
       birthDate: 'Születési dátum',
       or: 'vagy',
-      use: 'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat ezen az eszközön marad, vagy a saját szervereden, ha csatlakozol egyhez.',
+      use: 'A Plan Says Run ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat ezen az eszközön marad, vagy a saját szervereden, ha csatlakozol egyhez.',
       maxHr: {
         label: 'Maximális pulzus',
         lower: 'Maximális pulzus csökkentése',
@@ -102,6 +104,6 @@ describe('heart rate zones', () => {
 
 it('says where the heart rate is kept in the web view of a server', () => {
   expect(settings.zones.useOnServer).toBe(
-    'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat a saját szervereden van.',
+    'A Plan Says Run ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat a saját szervereden van.',
   );
 });

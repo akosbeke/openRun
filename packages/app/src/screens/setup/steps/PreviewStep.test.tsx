@@ -343,7 +343,7 @@ describe('PreviewStep', () => {
     renderStep('preview', withCustom(0.1), { unit: 'mi' });
     expect(
       within(screen.getByRole('alert')).getByText(
-        "openRun can't predict a time for this race distance. Enter another distance.",
+        "Plan Says Run can't predict a time for this race distance. Enter another distance.",
       ),
     ).toBeTruthy();
   });

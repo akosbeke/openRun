@@ -35,7 +35,7 @@ const DELETED: Record<Device, string> = {
 
 // A connect and a restore need everything stored here
 const UNREADABLE_HERE =
-  'Einige gespeicherte Dateien lassen sich gerade nicht lesen. Öffne openRun neu und versuche es erneut.';
+  'Einige gespeicherte Dateien lassen sich gerade nicht lesen. Öffne Plan Says Run neu und versuche es erneut.';
 
 const UNDONE: Record<Device, string> = {
   iPhone: 'Etwas ist schiefgelaufen, deshalb wurde sie auf diesem Telefon rückgängig gemacht.',
@@ -43,7 +43,7 @@ const UNDONE: Record<Device, string> = {
 };
 
 const OLD_DATA =
-  'Frühere Testversionen haben Pläne so gespeichert, dass diese Version sie nicht lesen kann. Lösche die Daten auf diesem Gerät und richte openRun neu ein.';
+  'Frühere Testversionen haben Pläne so gespeichert, dass diese Version sie nicht lesen kann. Lösche die Daten auf diesem Gerät und richte Plan Says Run neu ein.';
 
 // The runner's data: their server, export, restore and delete, and what could not be read or saved
 export function dataText(
@@ -74,12 +74,12 @@ export function dataText(
       planUnreadable:
         'Dein gespeicherter Plan ließ sich nicht lesen. Starte einen neuen Plan, wenn du so weit bist.',
       unreadable:
-        'Einige deiner gespeicherten Daten ließen sich nicht lesen. Es wurde nichts gelöscht, und Änderungen werden nicht gespeichert. Schließe openRun und öffne es wieder.',
+        'Einige deiner gespeicherten Daten ließen sich nicht lesen. Es wurde nichts gelöscht, und Änderungen werden nicht gespeichert. Schließe Plan Says Run und öffne es wieder.',
       notSaving: {
         blocked:
-          'openRun kann auf diesem Gerät gerade nicht speichern. Änderungen gehen verloren, wenn du openRun schließt. Gib etwas Speicherplatz frei und komm dann zurück.',
+          'Plan Says Run kann auf diesem Gerät gerade nicht speichern. Änderungen gehen verloren, wenn du Plan Says Run schließt. Gib etwas Speicherplatz frei und komm dann zurück.',
         changed:
-          'openRun wurde in einem anderen Tab geändert. Lade die Seite neu, um den neuen Stand zu sehen. Was du hier änderst, lässt sich nicht speichern.',
+          'Plan Says Run wurde in einem anderen Tab geändert. Lade die Seite neu, um den neuen Stand zu sehen. Was du hier änderst, lässt sich nicht speichern.',
       },
       unsaved:
         'Das Speichern auf diesem Gerät hat nicht geklappt. Diese Änderung geht verloren, wenn du die App schließt.',
@@ -90,10 +90,10 @@ export function dataText(
       resultUnarchived:
         'Dein Ergebnis ist in deinem Plan gespeichert, ließ sich aber nicht zu den früheren Plänen hinzufügen.',
       deleteFailed:
-        'Deine Daten ließen sich nicht vollständig löschen. Öffne openRun neu, um es erneut zu versuchen.',
+        'Deine Daten ließen sich nicht vollständig löschen. Öffne Plan Says Run neu, um es erneut zu versuchen.',
       deleted: (device, watchLeft) =>
         watchLeft
-          ? `${DELETED[device]} Auf deiner Watch sind vielleicht noch Einheiten. openRun versucht weiter, sie zu entfernen.`
+          ? `${DELETED[device]} Auf deiner Watch sind vielleicht noch Einheiten. Plan Says Run versucht weiter, sie zu entfernen.`
           : DELETED[device],
       refused: (made, reason, context, device) =>
         `Die Änderung „${changeName(made, context)}“ ließ sich im Plan auf deinem Server nicht vornehmen. ${refusal(reason, context, device)}`,
@@ -101,7 +101,7 @@ export function dataText(
 
     otherVersion: {
       older: {
-        title: 'Diese Daten stammen aus einer früheren Version von openRun',
+        title: 'Diese Daten stammen aus einer früheren Version von Plan Says Run',
         body: (device) =>
           device === 'iPhone'
             ? `${OLD_DATA} Deine Läufe lassen sich wieder aus Health einlesen.`
@@ -109,8 +109,8 @@ export function dataText(
         action: 'Löschen und neu einrichten',
       },
       newer: {
-        title: 'Diese Daten stammen aus einer neueren Version von openRun',
-        body: 'Aktualisiere openRun, um sie zu öffnen.',
+        title: 'Diese Daten stammen aus einer neueren Version von Plan Says Run',
+        body: 'Aktualisiere Plan Says Run, um sie zu öffnen.',
       },
     },
   };

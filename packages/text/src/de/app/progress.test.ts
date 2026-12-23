@@ -116,7 +116,7 @@ describe('records', () => {
 
   it('say what counts', () => {
     expect(progress.records).toMatchObject({
-      note: 'Deine schnellste Zeit über jede Distanz, auch als Teil eines längeren Laufs draußen, aus openRun oder einer anderen App.',
+      note: 'Deine schnellste Zeit über jede Distanz, auch als Teil eines längeren Laufs draußen, aus Plan Says Run oder einer anderen App.',
       treadmillNote:
         'Läufe auf dem Laufband zählen nicht: Dort wird die Distanz am Handgelenk geschätzt.',
       pending: 'Die Rekorde erscheinen, sobald alle Läufe gelesen sind.',

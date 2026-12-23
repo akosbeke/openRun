@@ -76,7 +76,7 @@ describe('a page without a language in its address', () => {
   it('is in the browser’s language', async () => {
     const hungarian = await shown(await new Browser(server).get('/signin', HUNGARIAN));
     expect(hungarian.lang).toBe('hu');
-    expect(hungarian.page).toContain('<title>Bejelentkezés · openRun</title>');
+    expect(hungarian.page).toContain('<title>Bejelentkezés · Plan Says Run</title>');
     expect(hungarian.page).toContain('<label for="name">Felhasználónév</label>');
     expect(action(hungarian.page)).toBe('/signin');
     const other = await shown(await new Browser(server).get('/signin', ENGLISH));
@@ -103,7 +103,7 @@ describe('a page without a language in its address', () => {
     const browser = new Browser(server);
     const form = await shown(await browser.get(`/invite?code=${code}`, HUNGARIAN));
     expect(form.lang).toBe('hu');
-    expect(form.page).toContain('<h1>Csatlakozás ehhez az openRun-szerverhez</h1>');
+    expect(form.page).toContain('<h1>Csatlakozás ehhez a Plan Says Run-szerverhez</h1>');
     expect(form.page).toContain('Jelszó (legalább 10 karakter)');
     const post = async (name: string, password: string) =>
       (await shown(await browser.post('/invite', { code, name, password }, { headers: HUNGARIAN })))

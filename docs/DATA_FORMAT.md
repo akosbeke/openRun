@@ -1,14 +1,14 @@
 # Export format
 
-openRun keeps your data on your device. "Export everything" and "Export runs", under "Your data" in Settings, write it to two files you can open
-without openRun:
+Plan Says Run keeps your data on your device. "Export everything" and "Export runs", under "Your data" in Settings, write it to two files you can open
+without Plan Says Run:
 
 | File                          | What it holds                                                                                     |
 | ----------------------------- | ------------------------------------------------------------------------------------------------- |
-| `openrun-YYYY-MM-DD.json`     | Everything openRun keeps: plans, past plans, logs, fitness history, runs with tracks, activities. |
-| `openrun-runs-YYYY-MM-DD.csv` | One row per run, for a spreadsheet. A summary of the runs in the JSON, without tracks.            |
+| `plan-says-run-YYYY-MM-DD.json`     | Everything Plan Says Run keeps: plans, past plans, logs, fitness history, runs with tracks, activities. |
+| `plan-says-run-runs-YYYY-MM-DD.csv` | One row per run, for a spreadsheet. A summary of the runs in the JSON, without tracks.            |
 
-`YYYY-MM-DD` is the local date of the export, for example `openrun-2026-12-16.json`.
+`YYYY-MM-DD` is the local date of the export, for example `plan-says-run-2026-12-16.json`.
 
 This page describes both. An example is in
 [`packages/app/src/lib/export/example-export.json`](../packages/app/src/lib/export/example-export.json).
@@ -19,7 +19,7 @@ span several lines; in a real file each run is on one line.
 
 ## Versions
 
-The JSON has `"format": "openrun-export"` and a `"version"`, now `5`. openRun reads version 5 and newer
+The JSON has `"format": "openrun-export"` and a `"version"`, now `5`. Plan Says Run reads version 5 and newer
 versions up to its own; versions 1 to 4 were test versions.
 
 The rules for versions:
@@ -28,7 +28,7 @@ The rules for versions:
   trust a version number to mean one exact layout.
 - Check `format` and `version` before you read anything else. If `version` is higher than the
   one you wrote your code for, stop or read with care.
-- openRun itself reads its own version and older ones from version 5 on. It refuses a newer file and a
+- Plan Says Run itself reads its own version and older ones from version 5 on. It refuses a newer file and a
   file of a test version (see [Restoring](#restoring)).
 - A new kind of change, name of a run or reason code is a change to the format too, although no field is
   added: a reader that doesn't know it can't read the file.
@@ -46,7 +46,7 @@ The rules for versions:
   exceptions marked below (`settings.unit`, `settings.language` and `training`).
 - The file is UTF-8 JSON. Each run and each activity is on one line of its own, so a large file can be
   read line by line.
-- What openRun names itself is stored as a code, not as a text: a planned run has a `nameId`, a change a
+- What Plan Says Run names itself is stored as a code, not as a text: a planned run has a `nameId`, a change a
   `note`. The other sessions are named by their `kind`. The app shows all of it in the runner's
   language. A `name` is only what the runner typed.
 - There are no GPS positions. A track holds time, distance and heart rate only.
@@ -60,7 +60,7 @@ The fields come in this order.
 | `format`     | Always `"openrun-export"`.                                                                                                                                                                                                                        |
 | `version`    | Format version, a whole number.                                                                                                                                                                                                                   |
 | `exportedAt` | When the file was written, as an instant.                                                                                                                                                                                                         |
-| `appVersion` | The openRun version that wrote it.                                                                                                                                                                                                                |
+| `appVersion` | The Plan Says Run version that wrote it.                                                                                                                                                                                                                |
 | `settings`   | The runner's settings.                                                                                                                                                                                                                            |
 | `training`   | The current plan, its history and what follows it. `null` when no plan is stored, when it could not be read (`missing` then says `plan`), or when stored files failed to load (`missing` then says `storedFiles`, so don't read it as "no plan"). |
 | `pastPlans`  | Finished and abandoned plans, newest first.                                                                                                                                                                                                       |
@@ -89,7 +89,7 @@ The fields come in this order.
 | `history`       | Changes that can be undone, newest first, at most 20. Each has `id`, `note` (what changed, see [Changes](#changes)), `appliedAt` (instant) and `before` (the whole plan before the change).                                                        |
 | `fallback`      | `true` when the current plan is an open-ended base plan that started because nothing else was lined up.                                                                                                                                            |
 | `goalDismissed` | `true` when the runner dismissed the prompt to set a goal during a fallback plan.                                                                                                                                                                  |
-| `next`          | Optional. The plan that follows the current one: `id` (the id it will get), `plan`, and `linedUp` (`true` when it is the plan the runner lined up, `false` when openRun built it, e.g. the recovery after a race).                                 |
+| `next`          | Optional. The plan that follows the current one: `id` (the id it will get), `plan`, and `linedUp` (`true` when it is the plan the runner lined up, `false` when Plan Says Run built it, e.g. the recovery after a race).                                 |
 | `linedUp`       | Optional. The request the runner lined up for after the current plan. It is a plan request (see below), not yet a plan.                                                                                                                            |
 | `raceResult`    | Optional. The goal-race result, kept while the race plan or the recovery after it is the current plan, as `{ distanceM, timeS, date, source? }`. `source` is `"timeTrial"`, `"tuneUp"` or `"training"`; without it the runner typed the result in. |
 | `racePlanId`    | Optional. While a race's recovery plan is current, the id the race plan gets in `pastPlans`.                                                                                                                                                       |
@@ -194,7 +194,7 @@ hike or a ride, and sits on one line. Activities have no track and no GPS.
 | `start`     | Instant.                                                                                                                                                                                                                                                                                                                                    |
 | `end`       | Instant, not before `start`.                                                                                                                                                                                                                                                                                                                |
 | `date`      | The local day the activity ended.                                                                                                                                                                                                                                                                                                           |
-| `type`      | One of `walk`, `hike`, `cycle`, `swim`, `row`, `elliptical`, `stairs`, `crossCountrySki`, `downhillSki`, `snowboard`, `strength`, `hiit`, `yoga`, `pilates`, `dance`, `climbing`, `paddle`, `teamSport`, `racketSport`, `other`. In a file, another value fails the checks. openRun writes `other` for a workout of a kind it doesn't list. |
+| `type`      | One of `walk`, `hike`, `cycle`, `swim`, `row`, `elliptical`, `stairs`, `crossCountrySki`, `downhillSki`, `snowboard`, `strength`, `hiit`, `yoga`, `pilates`, `dance`, `climbing`, `paddle`, `teamSport`, `racketSport`, `other`. In a file, another value fails the checks. Plan Says Run writes `other` for a workout of a kind it doesn't list. |
 | `durationS` | Active time in seconds, pauses removed. At most 24 hours.                                                                                                                                                                                                                                                                                   |
 | `distanceM` | Optional. Distance in metres, at most 1,000,000. Absent when Health has none, such as for yoga.                                                                                                                                                                                                                                             |
 | `avgHr`     | Optional. Average heart rate in beats per minute.                                                                                                                                                                                                                                                                                           |
@@ -242,7 +242,7 @@ A session id (the `sessionId` in a `log`, the `id` of a session) is unique insid
 
 ## `missing`
 
-Nothing is dropped without a trace. When openRun cannot read a part of what it stored, it writes the
+Nothing is dropped without a trace. When Plan Says Run cannot read a part of what it stored, it writes the
 rest and lists the gap here. Each entry has a `kind` and sometimes `id` and `count`. `id` is the id
 of a past plan or a run. `history`, `log` and `raceResult` entries have an `id` when they concern a
 past plan, and none when they concern the current or next plan.
@@ -277,14 +277,14 @@ These belong to one device or are working state, so they are left out: the unfin
 Watch connection is on, the progress of importing and backfilling runs from Health, and which planned
 runs are set to the treadmill. Whether the welcome pages were seen is also left out, and so is the
 version of the format the data on the device is stored in (`openrun.format`). The state of
-syncing with an openRun server (its connection, the last confirmed copy and the changes waiting to
+syncing with a Plan Says Run server (its connection, the last confirmed copy and the changes waiting to
 be sent) is also left out: the server holds the data.
 
 Also left out:
 
-- Why a next plan couldn't be built, or an open-ended plan couldn't be extended. openRun works it out
+- Why a next plan couldn't be built, or an open-ended plan couldn't be extended. Plan Says Run works it out
   again.
-- The raw text of data openRun couldn't read. It stays on the device. A run list or a list of past
+- The raw text of data Plan Says Run couldn't read. It stays on the device. A run list or a list of past
   plans that can't be read, or a run list with a run that can't be read, is copied aside before a
   restore replaces it. Only the latest copy of each list is kept.
   The list of activities is not copied aside: a restore that has activities replaces an unreadable
@@ -294,15 +294,15 @@ Also left out:
 ## Restoring
 
 "Restore from a file", in Settings and on the first setup step when there is no plan, reads the JSON
-file. The CSV can't be restored. openRun checks the whole file and shows a preview before it changes
+file. The CSV can't be restored. Plan Says Run checks the whole file and shows a preview before it changes
 anything. A restore is all or nothing: when it fails, the data on the device stays as it was.
 
 ### What is accepted
 
 - A file that isn't JSON, has another `format`, or has a `version` that isn't a whole number from 1
   up is refused.
-- A file of version 1 to 4 is refused: it is from an earlier test version of openRun.
-- A newer openRun reads files of older versions from version 5 on. An older openRun refuses a file with
+- A file of version 1 to 4 is refused: it is from an earlier test version of Plan Says Run.
+- A newer Plan Says Run reads files of older versions from version 5 on. An older Plan Says Run refuses a file with
   a newer `version` and asks for an update.
 - A part that fails its checks is left out and counted in the preview; the rest is restored. An
   activity that fails its checks, repeats an earlier `id` or has a field this page doesn't list is
@@ -320,7 +320,7 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
 
 - **Plan, history and next plan:** replaced by the file's. The plan on the device moves to past plans,
   unless it is the same plan. `training.next` is built again from the plan before it, with its `log`
-  kept. If the file's plan has ended since, openRun moves on to the plan that follows, and the ended
+  kept. If the file's plan has ended since, Plan Says Run moves on to the plan that follows, and the ended
   one goes to past plans.
 - **Settings and fitness history:** replaced by the file's. `unit`, `theme`, `language` or
   `heartRate` stays as it is on the device when the file's value couldn't be read. So does `language`
@@ -346,7 +346,7 @@ restore it on an iPhone.
 
 ## Runs CSV
 
-`openrun-runs-YYYY-MM-DD.csv` has one row per stored run, newest first, and a header row. It is meant for a
+`plan-says-run-runs-YYYY-MM-DD.csv` has one row per stored run, newest first, and a header row. It is meant for a
 spreadsheet and holds no tracks.
 
 - UTF-8 **with a byte-order mark**, so Excel reads accents correctly. In Python open it with
@@ -380,7 +380,7 @@ spreadsheet and holds no tracks.
 
 ## Examples
 
-Both print the distance run in each week (weeks start on Monday). They read the example file, renamed `openrun-2026-12-16.json`.
+Both print the distance run in each week (weeks start on Monday). They read the example file, renamed `plan-says-run-2026-12-16.json`.
 
 Python:
 
@@ -389,7 +389,7 @@ import json
 from collections import defaultdict
 from datetime import date, timedelta
 
-with open("openrun-2026-12-16.json", encoding="utf-8") as f:
+with open("plan-says-run-2026-12-16.json", encoding="utf-8") as f:
     data = json.load(f)
 
 weeks = defaultdict(float)
@@ -406,7 +406,7 @@ JavaScript (Node):
 ```js
 import { readFileSync } from "node:fs";
 
-const data = JSON.parse(readFileSync("openrun-2026-12-16.json", "utf8"));
+const data = JSON.parse(readFileSync("plan-says-run-2026-12-16.json", "utf8"));
 
 const weeks = new Map();
 for (const run of data.runs) {

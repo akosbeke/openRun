@@ -788,7 +788,7 @@ const ROWS: Row[] = [
   [
     'raceTime',
     'an unrealistic time',
-    "openRun can't work out paces from this distance and time. Check them both.",
+    "Plan Says Run can't work out paces from this distance and time. Check them both.",
     recalibrated({ timeS: 600 }),
   ],
   [
@@ -830,7 +830,7 @@ const ROWS: Row[] = [
   [
     'raceResult',
     'an unrealistic time',
-    "openRun can't work out paces from this distance and time. Check them both.",
+    "Plan Says Run can't work out paces from this distance and time. Check them both.",
     result({ timeS: 600 }, '2027-01-25'),
   ],
   [
@@ -1243,7 +1243,7 @@ const ANSWERS: Answer[] = [
   [
     'preview',
     'too short a race',
-    "openRun can't predict a time for this race distance. Enter another distance.",
+    "Plan Says Run can't predict a time for this race distance. Enter another distance.",
     race({ distance: { customM: 100 } }),
   ],
   [
@@ -1280,7 +1280,7 @@ const ANSWERS: Answer[] = [
   [
     'preview',
     'an unrealistic result',
-    "openRun can't work out paces from this distance and time. Check them both.",
+    "Plan Says Run can't work out paces from this distance and time. Check them both.",
     ran({ timeS: 600 }),
   ],
   [
@@ -1346,7 +1346,7 @@ const ANSWERS: Answer[] = [
   [
     'start',
     'too short a race',
-    "openRun can't predict a time for this race distance. Enter another distance.",
+    "Plan Says Run can't predict a time for this race distance. Enter another distance.",
     race({ distance: { customM: 100 } }),
   ],
   [

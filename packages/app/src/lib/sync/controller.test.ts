@@ -714,7 +714,7 @@ describe('sync controller', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it('a catch-up operation the phone cannot apply asks to update openRun', async () => {
+  it('a catch-up operation the phone cannot apply asks to update Plan Says Run', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const send = vi.fn<Client['send']>();
     const { sync, storage } = setup(withQueue(goalTime('e1', 3000)), {

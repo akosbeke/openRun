@@ -11,7 +11,7 @@ const base = RUNNERS.baseOpenEnded as PlanRequest;
 
 it('says what a connected server does, and whose it is', () => {
   expect(server.note).toBe(
-    'Az openRun megnyitásakor és minden módosítás után szinkronizál. A téma, a nyelv, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
+    'A Plan Says Run megnyitásakor és minden módosítás után szinkronizál. A téma, a nyelv, a szövegméret és az Apple Watch beállításai ezen a telefonon maradnak.',
   );
   expect(server.signedInAs('Ana')).toBe('Bejelentkezve: Ana');
 });
@@ -33,19 +33,19 @@ describe('the sync status', () => {
       0,
       'Nem vár módosítás',
       'A szerver nem érhető el.',
-      'A szinkronizálás újraindul, amint a szervereden újabb openRun fut.',
+      'A szinkronizálás újraindul, amint a szervereden újabb Plan Says Run fut.',
     ],
     [
       1,
       '1 módosítás vár',
       'A szerver nem érhető el. A módosításaid megvannak ezen a telefonon.',
-      '1 módosítás vár, amíg a szervereden nem fut újabb openRun.',
+      '1 módosítás vár, amíg a szervereden nem fut újabb Plan Says Run.',
     ],
     [
       2,
       '2 módosítás vár',
       'A szerver nem érhető el. A módosításaid megvannak ezen a telefonon.',
-      '2 módosítás vár, amíg a szervereden nem fut újabb openRun.',
+      '2 módosítás vár, amíg a szervereden nem fut újabb Plan Says Run.',
     ],
   ])('%s changes', (n, waiting, offline, sub) => {
     expect(status.waiting(n)).toBe(waiting);
@@ -58,7 +58,7 @@ describe('the sync status', () => {
       upToDate: 'Naprakész',
       checkAgain: 'A Ma lapon vár egy módosítás, amelyet újra meg kell nézned.',
       updateApp: {
-        title: 'Frissítsd az openRunt',
+        title: 'Frissítsd a Plan Says Runt',
         sub: 'A szerveredhez újabb app kell. A módosítások addig ezen a telefonon várnak.',
       },
       tooLarge: {
@@ -99,10 +99,10 @@ it('asks for the address of a server', () => {
     title: 'Csatlakozás szerverhez',
     optional: 'Nem kötelező. Szerver nélkül minden ezen a telefonon marad.',
     note: 'Ha saját szervert üzemeltetsz, az is tárolja az edzésadataidat, így az AI-asszisztensed és egy böngésző is használhatja őket.',
-    sub: 'A saját openRun-szervered címe.',
+    sub: 'A saját Plan Says Run-szervered címe.',
     address: 'A szerver címe',
     addressHint:
-      'Ezután a szervered saját oldalán jelentkezel be. Az openRun soha nem látja a jelszavadat.',
+      'Ezután a szervered saját oldalán jelentkezel be. A Plan Says Run soha nem látja a jelszavadat.',
     connecting: 'Csatlakozás…',
     cancelFailed: 'Nem sikerült megszakítani. Próbáld újra.',
   });
@@ -112,21 +112,23 @@ it('says why a connect failed', () => {
   expect(server.connect.problem).toEqual({
     badAddress:
       'A címet https:// előtaggal írd be (http:// csak a localhost vagy a 127.0.0.1 címhez jó).',
-    noServer: 'Ezen a címen nem válaszolt openRun-szerver. Ellenőrizd a címet, és próbáld újra.',
+    noServer:
+      'Ezen a címen nem válaszolt Plan Says Run-szerver. Ellenőrizd a címet, és próbáld újra.',
     noSignIn: 'A bejelentkezés nem fejeződött be. Próbáld újra.',
-    keyNotSaved: 'Az openRun nem tudta menteni a bejelentkezést ezen a telefonon. Próbáld újra.',
+    keyNotSaved:
+      'A Plan Says Run nem tudta menteni a bejelentkezést ezen a telefonon. Próbáld újra.',
     exportFailed: 'Az exportfájlt nem sikerült menteni, ezért semmi nem változott. Próbáld újra.',
     notReplaced:
       'Az ezen a telefonon lévő edzésadatokat nem sikerült lecserélni, ezért semmi nem változott.',
-    busy: 'Az openRun már csatlakozik. Várd meg, amíg befejezi.',
+    busy: 'A Plan Says Run már csatlakozik. Várd meg, amíg befejezi.',
     unreadableHere:
-      'Néhány mentett fájlt most nem lehet beolvasni. Nyisd meg újra az openRunt, és próbáld újra.',
+      'Néhány mentett fájlt most nem lehet beolvasni. Nyisd meg újra a Plan Says Runt, és próbáld újra.',
     unknown: 'Nem sikerült csatlakozni. Próbáld újra.',
     offline: 'A szervered nem érhető el. Ellenőrizd a kapcsolatot, és próbáld újra.',
     unauthorized: 'A szervered nem fogadta el a bejelentkezést. Csatlakozz újra.',
-    invalid: 'A szervered olyan választ küldött, amelyet az openRun nem tud értelmezni.',
-    updateApp: 'Frissítsd az openRunt, hogy csatlakozhass ehhez a szerverhez.',
-    updateServer: 'Frissítsd az openRun-szerveredet, aztán csatlakozz újra.',
+    invalid: 'A szervered olyan választ küldött, amelyet a Plan Says Run nem tud értelmezni.',
+    updateApp: 'Frissítsd a Plan Says Runt, hogy csatlakozhass ehhez a szerverhez.',
+    updateServer: 'Frissítsd a Plan Says Run-szerveredet, aztán csatlakozz újra.',
     tooLarge: 'Túl sok az edzésadatod ehhez a szerverhez.',
     notEmpty: 'A szervereden közben megváltoztak az edzésadatok. Próbáld újra.',
   });
@@ -234,21 +236,21 @@ describe('the web view of a server', () => {
     [
       0,
       'A szerver nem érhető el.',
-      'A szervereden újabb openRun fut.',
+      'A szervereden újabb Plan Says Run fut.',
       'Már nem vagy bejelentkezve, ezért itt többé semmit nem mentünk el.',
       'Az edzésadataidat egy másik eszközön lecserélték, vagy valaki más jelentkezett be itt, ezért itt többé semmit nem mentünk el.',
     ],
     [
       1,
       'A szerver nem érhető el. 1 módosítás még nincs elmentve, ezért ne zárd be ezt az oldalt.',
-      'A szervereden újabb openRun fut. 1 módosítás nincs elmentve, és elvész, ha újratöltöd az oldalt.',
+      'A szervereden újabb Plan Says Run fut. 1 módosítás nincs elmentve, és elvész, ha újratöltöd az oldalt.',
       'Már nem vagy bejelentkezve, ezért itt többé semmit nem mentünk el. 1 módosítás nem jutott el a szerveredre.',
       'Az edzésadataidat egy másik eszközön lecserélték, vagy valaki más jelentkezett be itt, ezért itt többé semmit nem mentünk el. 1 módosítás nem jutott el a szerveredre.',
     ],
     [
       2,
       'A szerver nem érhető el. 2 módosítás még nincs elmentve, ezért ne zárd be ezt az oldalt.',
-      'A szervereden újabb openRun fut. 2 módosítás nincs elmentve, és elvész, ha újratöltöd az oldalt.',
+      'A szervereden újabb Plan Says Run fut. 2 módosítás nincs elmentve, és elvész, ha újratöltöd az oldalt.',
       'Már nem vagy bejelentkezve, ezért itt többé semmit nem mentünk el. 2 módosítás nem jutott el a szerveredre.',
       'Az edzésadataidat egy másik eszközön lecserélték, vagy valaki más jelentkezett be itt, ezért itt többé semmit nem mentünk el. 2 módosítás nem jutott el a szerveredre.',
     ],

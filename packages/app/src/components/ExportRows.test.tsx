@@ -171,7 +171,7 @@ describe('ExportRows', () => {
     expect(order[4]).toMatch(/^The files include/);
     const status = screen.getByRole('status');
     expect(status.textContent).toBe(
-      "This isn't an openRun export.Some data couldn't be read and isn't in the file.",
+      "This isn't a Plan Says Run export.Some data couldn't be read and isn't in the file.",
     );
     expect(container.querySelector('.panel')?.contains(status)).toBe(false);
     expect(order.at(-3)).toBe(status.textContent);

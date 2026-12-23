@@ -39,7 +39,7 @@ describe('Records', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Records' })).toBeTruthy();
     expect(
       screen.getByText(
-        'Your fastest time over each distance, found inside any outdoor run, from openRun or another app.',
+        'Your fastest time over each distance, found inside any outdoor run, from Plan Says Run or another app.',
       ),
     ).toBeTruthy();
     const rows = within(screen.getByRole('list')).getAllByRole('listitem');

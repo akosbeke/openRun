@@ -22,10 +22,10 @@ export const exportText: Text['data']['exports'] = {
 };
 
 const RESTORE_PROBLEMS: Record<Exclude<RestoreProblem, 'unreadableHere'>, string> = {
-  notExport: 'Ez nem openRun-export.',
+  notExport: 'Ez nem Plan Says Run-export.',
   older:
-    'Ez a fájl az openRun egy korábbi tesztverziójából származik, ezért nem lehet visszaállítani.',
-  newer: 'Ez a fájl egy újabb openRunból származik. Előbb frissítsd az appot.',
+    'Ez a fájl a Plan Says Run egy korábbi tesztverziójából származik, ezért nem lehet visszaállítani.',
+  newer: 'Ez a fájl egy újabb Plan Says Runból származik. Előbb frissítsd az appot.',
   failed: 'Nem sikerült visszaállítani. Semmi nem változott.',
   tooBig: 'Ez a fájl túl nagy ennek a böngészőnek a tárhelyéhez. iPhone-on állítsd vissza.',
 };
@@ -105,14 +105,14 @@ export const removeText: Text['data']['remove'] = {
   confirm: 'Minden adat törlése',
   deleting: 'Törlés…',
   unreadable:
-    'Néhány adatodat nem sikerült beolvasni, de még megvannak. Mielőtt törlöd őket, zárd be az openRunt, és nyisd meg újra.',
+    'Néhány adatodat nem sikerült beolvasni, de még megvannak. Mielőtt törlöd őket, zárd be a Plan Says Runt, és nyisd meg újra.',
   from: {
     iPhone: 'Törlődnek erről az iPhone-ról',
     browser: 'Törlődnek ebből a böngészőből',
   },
   what: 'A terveid, a futásaid, az edzettségi előzményeid és a beállításaid',
   fromWatch: 'Törlődnek az órádról',
-  watchWhat: 'Az openRun által beütemezett edzések',
+  watchWhat: 'A Plan Says Run által beütemezett edzések',
   kept: 'Nem törlődnek',
   keptWhat: {
     iPhone:

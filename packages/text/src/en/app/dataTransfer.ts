@@ -25,9 +25,9 @@ export const exportText = {
 };
 
 const RESTORE_PROBLEMS: Record<Exclude<RestoreProblem, 'unreadableHere'>, string> = {
-  notExport: "This isn't an openRun export.",
-  older: "This file is from an earlier test version of openRun and can't be restored.",
-  newer: 'This file is from a newer openRun. Update the app first.',
+  notExport: "This isn't a Plan Says Run export.",
+  older: "This file is from an earlier test version of Plan Says Run and can't be restored.",
+  newer: 'This file is from a newer Plan Says Run. Update the app first.',
   failed: "Couldn't restore. Nothing was changed.",
   tooBig: "This file is too big for this browser's storage. Restore it on an iPhone.",
 };
@@ -117,14 +117,14 @@ export const removeText = {
   confirm: 'Delete everything',
   deleting: 'Deleting…',
   unreadable:
-    "Some of your data couldn't be read, but it is still here. Before you delete it, close openRun and open it again.",
+    "Some of your data couldn't be read, but it is still here. Before you delete it, close Plan Says Run and open it again.",
   from: {
     iPhone: 'Deleted from this iPhone',
     browser: 'Deleted from this browser',
   } satisfies Record<Device, string>,
   what: 'Your plans, runs, fitness history and settings',
   fromWatch: 'Removed from your Watch',
-  watchWhat: 'The workouts openRun scheduled',
+  watchWhat: 'The workouts Plan Says Run scheduled',
   kept: 'Not deleted',
   keptWhat: {
     iPhone: 'Runs in Apple Health, files you exported and iPhone backups',

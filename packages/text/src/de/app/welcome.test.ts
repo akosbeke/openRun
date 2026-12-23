@@ -2,14 +2,14 @@ import { textFor } from '../../text.js';
 
 const { welcome } = textFor('de');
 
-it('explains how openRun works', () => {
+it('explains how Plan Says Run works', () => {
   expect(welcome.how).toMatchObject({
     eyebrow: 'Willkommen',
-    title: 'So funktioniert openRun',
+    title: 'So funktioniert Plan Says Run',
     part: {
       plan: {
         title: 'Dein Plan',
-        text: 'Wähle ein Ziel, und openRun stellt die Wochen zusammen. Noch kein Plan? Deine Läufe siehst du trotzdem.',
+        text: 'Wähle ein Ziel, und Plan Says Run stellt die Wochen zusammen. Noch kein Plan? Deine Läufe siehst du trotzdem.',
       },
       watch: {
         title: 'Auf deiner Apple Watch',
@@ -49,7 +49,7 @@ it('says what is missing without access, the first words in bold', () => {
   ]);
   expect(without.health).toEqual([
     { mark: 'strong', text: 'Ohne Zugriff auf Health' },
-    ' sieht openRun deine beendeten Läufe nicht, deshalb kann sich dein Plan nicht selbst anpassen. Du trägst Läufe von Hand ein.',
+    ' sieht Plan Says Run deine beendeten Läufe nicht, deshalb kann sich dein Plan nicht selbst anpassen. Du trägst Läufe von Hand ein.',
   ]);
   expect([without.later(true), without.later(false)]).toEqual([
     'Du kannst trotzdem einen Plan erstellen und beides später in den Einstellungen erlauben.',
@@ -69,14 +69,14 @@ it('asks where the training is kept', () => {
         detail: 'Du fängst neu an. Alles bleibt auf diesem iPhone.',
       },
       server: {
-        label: 'Auf meinem openRun-Server',
+        label: 'Auf meinem Plan-Says-Run-Server',
         detail:
           'Verbinde einen Server, den du selbst betreibst, damit dein Training synchron bleibt.',
       },
       file: {
         label: 'Aus einer Datei wiederherstellen',
         detail:
-          'Stelle einen Export wieder her, den openRun auf einem anderen Telefon erstellt hat.',
+          'Stelle einen Export wieder her, den Plan Says Run auf einem anderen Telefon erstellt hat.',
       },
     },
     pickFile: 'Datei zum Wiederherstellen auswählen',

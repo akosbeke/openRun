@@ -28,7 +28,9 @@ async function expectOnlyOtherKeys(page: Page) {
 }
 
 test.describe('delete', () => {
-  test('deleting from Settings empties openRun and leaves other data alone', async ({ page }) => {
+  test('deleting from Settings empties Plan Says Run and leaves other data alone', async ({
+    page,
+  }) => {
     await createRacePlan(page);
     await page.goto('/#/settings');
     await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Dark' }).click();

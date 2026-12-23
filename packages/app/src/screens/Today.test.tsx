@@ -393,7 +393,7 @@ describe('Today rows under the panel', () => {
 });
 
 describe('Today watch row', () => {
-  const DENIED = 'Allow openRun in the Watch app: Apps › Workout › Connected Apps.';
+  const DENIED = 'Allow Plan Says Run in the Watch app: Apps › Workout › Connected Apps.';
   const denied: WatchState = { kind: 'denied' };
 
   it('comes with the strength row under the day’s activities', () => {

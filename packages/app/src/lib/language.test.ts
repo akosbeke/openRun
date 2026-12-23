@@ -19,7 +19,7 @@ it.each([
   [['en-IE', 'hu'], 'en'],
   [['fr-FR'], 'en'],
   [[], 'en'],
-])('takes the first language of the device that openRun has: %j', (list, language) => {
+])('takes the first language of the device that Plan Says Run has: %j', (list, language) => {
   deviceList(list);
   expect(languageOf('device')).toBe(language);
 });

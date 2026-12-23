@@ -153,7 +153,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   // why: an error name or the server's answer, never a body
   function holdUpdateApp(why: string): void {
     if (state === undefined) return;
-    console.warn('This openRun cannot apply a change from the server', why);
+    console.warn('This Plan Says Run cannot apply a change from the server', why);
     commit({ ...state, hold: { kind: 'updateApp' } });
   }
 

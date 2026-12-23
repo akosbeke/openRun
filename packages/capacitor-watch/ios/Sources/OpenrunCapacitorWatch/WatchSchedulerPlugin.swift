@@ -51,7 +51,7 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
                 return call.reject("this device cannot schedule watch workouts", "unsupported")
             }
             guard await scheduler.authorizationState == .authorized else {
-                return call.reject("openRun is not allowed to schedule workouts", "notAuthorized")
+                return call.reject("Plan Says Run is not allowed to schedule workouts", "notAuthorized")
             }
             await scheduler.removeAllWorkouts()
             for item in plans {

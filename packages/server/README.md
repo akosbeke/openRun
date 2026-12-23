@@ -1,9 +1,9 @@
-# openRun server
+# Plan Says Run server
 
-An optional, self-hosted server for openRun: accounts by invite, sync of each runner's training between
+An optional, self-hosted server for Plan Says Run: accounts by invite, sync of each runner's training between
 their devices, and the app itself in any browser. The app works without it.
 
-**To set one up, follow [Run your own openRun server](../../docs/SELF_HOSTING.md).** It covers
+**To set one up, follow [Run your own Plan Says Run server](../../docs/SELF_HOSTING.md).** It covers
 installing, HTTPS, connecting a phone, updates, backups, moving, troubleshooting and what the server
 stores. This file is the reference behind it.
 
@@ -21,7 +21,7 @@ Training saved by a server older than 0.2.0 can't be upgraded. The server then c
 stops, and Compose starts it again and again. `docker compose logs server` repeats this line:
 
 ```
-The training data in /data is from an earlier test version of openRun and can't be upgraded. Move the folder away and start with an empty one.
+The training data in /data is from an earlier test version of Plan Says Run and can't be upgraded. Move the folder away and start with an empty one.
 ```
 
 `/data` is `./data` on the host. Move it away and start with an empty one (on Linux, make it writable
@@ -94,7 +94,7 @@ their own account; the assistant never sees another runner's data.
 
 ### Add the connector
 
-- **Claude Code:** `claude mcp add --transport http openrun <PUBLIC_URL>/mcp`, then sign in when it
+- **Claude Code:** `claude mcp add --transport http plan-says-run <PUBLIC_URL>/mcp`, then sign in when it
   asks.
 - **Claude Desktop and claude.ai:** in Settings, Connectors, add a custom connector and paste the URL.
   The server must be reachable from the internet on port 443 (see below).

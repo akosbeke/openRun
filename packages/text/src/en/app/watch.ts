@@ -1,10 +1,11 @@
 import type { WatchErrorCode, WatchPermission, WatchRefusal, WatchRunStatus } from '../../codes.js';
 
 const UNREACHABLE = "Couldn't reach an Apple Watch. Check that one is paired.";
-const NOT_SENT = "Couldn't send to your Watch. openRun will try again the next time you open it.";
+const NOT_SENT =
+  "Couldn't send to your Watch. Plan Says Run will try again the next time you open it.";
 
 const ERRORS: Record<WatchErrorCode, string> = {
-  notAuthorized: 'Allow openRun in the Watch app: Apps › Workout › Connected Apps.',
+  notAuthorized: 'Allow Plan Says Run in the Watch app: Apps › Workout › Connected Apps.',
   unsupported: UNREACHABLE,
   invalidWorkout: NOT_SENT,
   failed: NOT_SENT,
@@ -15,12 +16,12 @@ const RUN_STATUSES: Record<WatchRunStatus, string> = {
   off: 'Apple Watch sync is off.',
   onWatch: 'On your Apple Watch',
   weekBefore: 'Goes to your Watch in the week before',
-  notSent: 'Open openRun to send it to your Watch.',
+  notSent: 'Open Plan Says Run to send it to your Watch.',
 };
 
 const REFUSALS: Record<WatchRefusal, string> = {
   notAuthorized:
-    "openRun isn't allowed to add workouts to your Watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
+    "Plan Says Run isn't allowed to add workouts to your Watch. Allow it in the Watch app: Apps › Workout › Connected Apps.",
   noWatch: 'No Apple Watch is paired with this iPhone.',
   unsupported: UNREACHABLE,
 };
@@ -30,20 +31,20 @@ const PERMISSIONS: Record<WatchPermission, { title: string; body: readonly strin
   workoutsAndRuns: {
     title: 'Runs on your Apple Watch',
     body: [
-      'openRun puts your next week of runs on your Apple Watch, with pace alerts on reps, and reads back the runs you finish to log them.',
+      'Plan Says Run puts your next week of runs on your Apple Watch, with pace alerts on reps, and reads back the runs you finish to log them.',
     ],
   },
   watchDenied: {
     title: 'Runs on your Apple Watch',
     body: [
-      'openRun reads back the runs you finish to log them in your plan.',
+      'Plan Says Run reads back the runs you finish to log them in your plan.',
       'Workouts on your Watch stay off. Allow them in the Watch app: Apps › Workout › Connected Apps.',
     ],
   },
   noWatch: {
     title: 'Your finished runs',
     body: [
-      'openRun reads the runs you finish from Apple Health, whichever app saved them there. You can then link each one to your plan.',
+      'Plan Says Run reads the runs you finish from Apple Health, whichever app saved them there. You can then link each one to your plan.',
     ],
   },
 };
@@ -56,7 +57,7 @@ export const WATCH = {
   // In Settings
   title: 'Workouts on your Watch',
   refused: REFUSALS,
-  clearFailed: "Couldn't remove workouts from your Watch. openRun will try again.",
+  clearFailed: "Couldn't remove workouts from your Watch. Plan Says Run will try again.",
   // The sheet before iOS asks
   permission: PERMISSIONS,
 };

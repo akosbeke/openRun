@@ -57,7 +57,7 @@ async function toServerPage() {
 
 async function connectWith(flow: ReturnType<typeof show>['flow']) {
   await toServerPage();
-  fireEvent.click(screen.getByRole('radio', { name: /My openRun server/ }));
+  fireEvent.click(screen.getByRole('radio', { name: /My Plan Says Run server/ }));
   click('Continue');
   fireEvent.change(sheet().getByLabelText('Server address'), {
     target: { value: 'https://run.example.com' },
@@ -80,13 +80,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Welcome, how openRun works', () => {
+describe('Welcome, how Plan Says Run works', () => {
   it('page 1 explains the plan, the Watch and Health', () => {
     show();
-    screen.getByRole('heading', { level: 1, name: 'How openRun works' });
+    screen.getByRole('heading', { level: 1, name: 'How Plan Says Run works' });
     screen.getByText('Three parts, and what each one needs from your iPhone.');
     screen.getByText(
-      'Pick a goal and openRun builds the weeks. No plan yet? Your runs still show up.',
+      'Pick a goal and Plan Says Run builds the weeks. No plan yet? Your runs still show up.',
     );
     screen.getByText('Each run waits in the Workout app with its paces. You just press start.');
     screen.getByText(
@@ -192,7 +192,7 @@ describe('Welcome, how openRun works', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     return waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
-      screen.getByRole('heading', { level: 1, name: 'How openRun works' });
+      screen.getByRole('heading', { level: 1, name: 'How Plan Says Run works' });
       expect(onNotNow).not.toHaveBeenCalled();
       expect(onAllow).not.toHaveBeenCalled();
     });
@@ -208,7 +208,7 @@ describe('Welcome, how openRun works', () => {
   it('with permissions already asked it opens on the server page', () => {
     show({ permissionsAsked: true });
     screen.getByRole('heading', { level: 1, name: serverPage });
-    expect(screen.queryByText('How openRun works')).toBeNull();
+    expect(screen.queryByText('How Plan Says Run works')).toBeNull();
   });
 
   it('with permissions already asked the one page shows no progress line', () => {
@@ -233,8 +233,8 @@ describe('Welcome, where your training lives', () => {
     const radios = group.getAllByRole('radio');
     expect(radios.map((r) => r.closest('label')?.textContent)).toEqual([
       'This phone onlyStart fresh. Everything stays on this iPhone.',
-      'My openRun serverConnect a server you run, so your training stays in sync.',
-      'A file from beforeRestore an export from openRun on another phone.',
+      'My Plan Says Run serverConnect a server you run, so your training stays in sync.',
+      'A file from beforeRestore an export from Plan Says Run on another phone.',
     ]);
     expect(radios.map((r) => (r as HTMLInputElement).checked)).toEqual([true, false, false]);
   });
@@ -245,7 +245,7 @@ describe('Welcome, where your training lives', () => {
     expect(onDone).toHaveBeenCalledOnce();
   });
 
-  it('My openRun server and Continue open the connect sheet; a connected server ends the welcome', async () => {
+  it('My Plan Says Run server and Continue open the connect sheet; a connected server ends the welcome', async () => {
     const { flow, server, onDone } = show();
     flow.connect.mockResolvedValue({ kind: 'connected', state: connectedState });
     await connectWith(flow);
@@ -260,7 +260,7 @@ describe('Welcome, where your training lives', () => {
     fireEvent.click(sheet().getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     screen.getByRole('heading', { level: 1, name: serverPage });
-    expect(screen.getByRole('radio', { name: /My openRun server/ })).toHaveProperty(
+    expect(screen.getByRole('radio', { name: /My Plan Says Run server/ })).toHaveProperty(
       'checked',
       true,
     );
@@ -298,7 +298,7 @@ describe('Welcome, where your training lives', () => {
     show();
     await toServerPage();
     click('Back');
-    await heading('How openRun works');
+    await heading('How Plan Says Run works');
     cleanup();
     show({ permissionsAsked: true });
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();

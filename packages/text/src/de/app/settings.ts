@@ -27,7 +27,7 @@ export function settingsText({ details }: PlanText): Text['settings'] {
       sameAs: { iPhone: 'Wie das Telefon', browser: 'Wie der Browser' },
     },
     source: { title: 'Quellcode und Lizenz', licence: 'MPL-2.0' },
-    footer: (version) => `openRun ${version} · Open Source · kein Tracking`,
+    footer: (version) => `Plan Says Run ${version} · Open Source · kein Tracking`,
 
     zones: zonesText(details),
   };

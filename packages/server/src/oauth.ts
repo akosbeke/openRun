@@ -25,7 +25,7 @@ import { mcpResource } from './wellKnown.js';
 
 /** The app's own client and its only redirect address. */
 export const CLIENT_ID = 'openrun-app';
-export const CLIENT_NAME = 'openRun app';
+export const CLIENT_NAME = 'Plan Says Run app';
 export const REDIRECT_URI = 'openrun://connected';
 
 const CODE_SECONDS = 60;

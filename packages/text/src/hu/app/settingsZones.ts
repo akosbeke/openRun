@@ -13,12 +13,12 @@ export function zonesText({ hrZone, hrZones }: PlanText['details']): Text['setti
     notSaved: 'Ezt a beállítást nem lehet menteni.',
 
     intro:
-      'A zónákat a maximális pulzusodból számoljuk. Add meg a születési dátumodat, és az openRun megbecsüli, vagy írd be a maximális pulzusodat, ha tudod.',
+      'A zónákat a maximális pulzusodból számoljuk. Add meg a születési dátumodat, és a Plan Says Run megbecsüli, vagy írd be a maximális pulzusodat, ha tudod.',
     birthDate: 'Születési dátum',
     or: 'vagy',
-    use: 'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat ezen az eszközön marad, vagy a saját szervereden, ha csatlakozol egyhez.',
+    use: 'A Plan Says Run ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat ezen az eszközön marad, vagy a saját szervereden, ha csatlakozol egyhez.',
     useOnServer:
-      'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat a saját szervereden van.',
+      'A Plan Says Run ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat a saját szervereden van.',
 
     maxHr: {
       label: 'Maximális pulzus',

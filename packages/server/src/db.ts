@@ -146,7 +146,7 @@ export class OldTrainingDataError extends Error {
   override name = 'OldTrainingDataError';
   constructor(dataDir: string) {
     super(
-      `The training data in ${dataDir} is from an earlier test version of openRun and can't be upgraded. Move the folder away and start with an empty one.`,
+      `The training data in ${dataDir} is from an earlier test version of Plan Says Run and can't be upgraded. Move the folder away and start with an empty one.`,
     );
   }
 }

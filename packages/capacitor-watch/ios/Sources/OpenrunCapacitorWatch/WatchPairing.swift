@@ -55,7 +55,7 @@ final class WatchPairing: NSObject, WCSessionDelegate {
     }
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
-        if let error { NSLog("openRun: the watch session did not activate: %@", error.localizedDescription) }
+        if let error { NSLog("Plan Says Run: the watch session did not activate: %@", error.localizedDescription) }
         resumeAll()
     }
 

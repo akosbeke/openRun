@@ -9,7 +9,7 @@ extension NativeLanguage {
         language: "hu", chosen: "hu",
         missedRuns: MissedRuns(
             title: "Nézd át a naplódat",
-            body: "Lehet, hogy néhány futásod hiányzik az openRunból. Ellenőrizd a naplódat eddig az időpontig: {day}, {time}.",
+            body: "Lehet, hogy néhány futásod hiányzik a Plan Says Runból. Ellenőrizd a naplódat eddig az időpontig: {day}, {time}.",
             dayFormat: "MMMM d., EEEE", timeFormat: "H:mm"))
 }
 

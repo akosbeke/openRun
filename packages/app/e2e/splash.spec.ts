@@ -4,7 +4,7 @@ import { createRacePlan, frames, isoDaysFromToday, runPanel } from './helpers';
 
 const ENTRY = '**/src/main.tsx';
 const SLOW = 'This is taking longer than usual.';
-const FAILED = "openRun couldn't start.";
+const FAILED = "Plan Says Run couldn't start.";
 
 const splash = (page: Page) => page.locator('#splash');
 const logo = (page: Page) => page.locator('#splash-logo');
@@ -80,7 +80,7 @@ test('the gap in the logo stays open while the light passes it', async ({ page }
   expect((await pixel(220, 387)).equals(ink)).toBe(true);
 });
 
-test('a start without the app script says that openRun could not start', async ({ page }) => {
+test('a start without the app script says that Plan Says Run could not start', async ({ page }) => {
   await openWithoutApp(page);
   await expect(page.getByRole('status')).toContainText(FAILED);
   await expect(tryAgain(page)).toBeVisible();
@@ -93,7 +93,9 @@ test.describe('in Hungarian', () => {
 
   test('a failed start is told in the language of the browser', async ({ page }) => {
     await openWithoutApp(page);
-    await expect(page.getByRole('status')).toContainText('Nem sikerült elindítani az openRunt.');
+    await expect(page.getByRole('status')).toContainText(
+      'Nem sikerült elindítani a Plan Says Runt.',
+    );
     await expect(page.getByRole('button', { name: 'Újrapróbálás', exact: true })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'hu');
   });

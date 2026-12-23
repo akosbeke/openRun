@@ -12,12 +12,12 @@ export function zonesText({ hrZone, hrZones }: PlanText['details']): Text['setti
     notSaved: 'Diese Einstellung lässt sich nicht speichern.',
 
     intro:
-      'Die Zonen richten sich nach deiner maximalen Herzfrequenz. Gib dein Geburtsdatum ein, dann schätzt openRun sie. Oder gib deinen Maximalwert ein, wenn du ihn kennst.',
+      'Die Zonen richten sich nach deiner maximalen Herzfrequenz. Gib dein Geburtsdatum ein, dann schätzt Plan Says Run sie. Oder gib deinen Maximalwert ein, wenn du ihn kennst.',
     birthDate: 'Geburtsdatum',
     or: 'oder',
-    use: 'openRun teilt damit deine Läufe in Zonen ein und misst, wie anstrengend deine Aktivitäten waren. Die Angabe bleibt auf diesem Gerät oder auf deinem eigenen Server, wenn du einen verbindest.',
+    use: 'Plan Says Run teilt damit deine Läufe in Zonen ein und misst, wie anstrengend deine Aktivitäten waren. Die Angabe bleibt auf diesem Gerät oder auf deinem eigenen Server, wenn du einen verbindest.',
     useOnServer:
-      'openRun teilt damit deine Läufe in Zonen ein und misst, wie anstrengend deine Aktivitäten waren. Die Angabe liegt auf deinem eigenen Server.',
+      'Plan Says Run teilt damit deine Läufe in Zonen ein und misst, wie anstrengend deine Aktivitäten waren. Die Angabe liegt auf deinem eigenen Server.',
 
     maxHr: {
       label: 'Maximale Herzfrequenz',

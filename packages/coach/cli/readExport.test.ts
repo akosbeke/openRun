@@ -54,11 +54,11 @@ describe('readExport', () => {
     expect(skipped).toEqual([expect.stringMatching(/^linedUp: /)]);
   });
 
-  it('refuses a file that is not an openRun export', () => {
+  it('refuses a file that is not a Plan Says Run export', () => {
     expect(() => readExport({ ...example(), format: 'other' }, TODAY)).toThrow(
-      'Not an openRun export file.',
+      'Not a Plan Says Run export file.',
     );
-    expect(() => readExport(null, TODAY)).toThrow('Not an openRun export file.');
+    expect(() => readExport(null, TODAY)).toThrow('Not a Plan Says Run export file.');
   });
 
   it('refuses a version that is not a whole number from 1', () => {
@@ -78,7 +78,7 @@ describe('readExport', () => {
   it('refuses a file of a test version', () => {
     for (const version of [1, 2, 3, 4]) {
       expect(() => readExport({ ...example(), version }, TODAY), String(version)).toThrow(
-        'This file is from an earlier test version of openRun',
+        'This file is from an earlier test version of Plan Says Run',
       );
     }
   });
@@ -173,7 +173,7 @@ describe('readExport', () => {
       'plan_overview',
       {},
     );
-    expect(JSON.stringify(result)).toContain('No plan in openRun yet.');
+    expect(JSON.stringify(result)).toContain('No plan in Plan Says Run yet.');
   });
 
   it('reads the unit as km when the runner never chose one', () => {

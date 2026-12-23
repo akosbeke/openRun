@@ -146,7 +146,7 @@ describe('RaceTimeSheet', () => {
     type('Time', '10:00');
     press('Preview change');
     expect(screen.getByRole('alert').textContent).toBe(
-      "openRun can't work out paces from this distance and time. Check them both.",
+      "Plan Says Run can't work out paces from this distance and time. Check them both.",
     );
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
