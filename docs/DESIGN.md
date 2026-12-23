@@ -841,6 +841,8 @@ is a training week: each day is a section with one idea, and the pictures and fi
 - **`line`** in light is `#DCDCD8` here, as the app's is too faint for the divider.
 - **Titles** reach 56 in a panel, so the longest fits on two lines in Inter too.
 - **Narrow,** under 760 px or with large text, it is one column, and the days at the top are letters.
+- **The whole week shows without scrolling** in a laptop's window, from 625 px high. In a low window the
+  title, the bars and the space around them shrink together; the text keeps its size.
 - **Nothing moves,** and the page has no script. It follows the device's light or dark.
 - **Text:** "free and open-source", not just "free". "When your next race is", never "your race", which
   has a second meaning.

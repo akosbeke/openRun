@@ -94,7 +94,8 @@ p {
   gap: 24px clamp(32px, 5vw, 72px);
 }
 
-/* Header and intro */
+/* Header and intro. In a low window the title, the bars and the space around them shrink with its
+   height (svh), so the whole week shows without scrolling */
 
 .top {
   display: flex;
@@ -147,11 +148,11 @@ p {
 .intro {
   display: grid;
   gap: 24px;
-  padding: clamp(40px, 5vw, 72px) 0 clamp(36px, 4vw, 56px);
+  padding: clamp(40px, min(5vw, 16svh - 67px), 72px) 0 clamp(36px, min(4vw, 10svh - 33px), 56px);
 }
 
 h1 {
-  font-size: clamp(min(4.75rem, 19.5vw), 13.4vw, 11.125rem);
+  font-size: clamp(min(4.75rem, 19.5vw), min(13.4vw, 26svh - 50px), 11.125rem);
   font-weight: 800;
   line-height: 0.88;
   letter-spacing: -0.06em;
@@ -185,7 +186,7 @@ h1 {
   flex-direction: column;
   justify-content: flex-end;
   gap: 5px;
-  height: clamp(170px, 22vw, 290px);
+  height: clamp(170px, min(22vw, 50svh - 145px), 290px);
   margin-bottom: 14px;
 }
 
