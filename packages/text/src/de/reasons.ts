@@ -235,10 +235,11 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'START_VOLUME_RAISED': {
         const { fromKm, toKm, stated } = reason.params;
         const given = measures.distance(fromKm, unit);
-        const from = stated
-          ? `den ${given}, die du angegeben hast`
-          : `den ${given}, die auf deinem Niveau üblich sind`;
-        return `Der Plan beginnt mit etwa ${measures.distance(toKm, unit)} pro Woche statt mit ${from}. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.`;
+        const start = `mit etwa ${measures.distance(toKm, unit)}`;
+        const beside = stated
+          ? `Du hast ${given} pro Woche angegeben, der Plan beginnt aber ${start}`
+          : `Auf deinem Niveau beginnt ein Plan meist mit ${given} pro Woche, deiner aber ${start}`;
+        return `${beside}. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.`;
       }
       case 'RUN_WALK_WEEK':
         return `Woche ${reason.params.row} mit Laufen und Gehen: Der Laufanteil wächst jede Woche ein wenig.`;

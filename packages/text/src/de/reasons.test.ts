@@ -226,13 +226,18 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
   START_VOLUME_RAISED: [
     [
       { fromKm: 4.5, toKm: 7.5, stated: true },
-      'Der Plan beginnt mit etwa 7,5 km pro Woche statt mit den 4,5 km, die du angegeben hast. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
-      'Der Plan beginnt mit etwa 4,7 mi pro Woche statt mit den 2,8 mi, die du angegeben hast. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
+      'Du hast 4,5 km pro Woche angegeben, der Plan beginnt aber mit etwa 7,5 km. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
+      'Du hast 2,8 mi pro Woche angegeben, der Plan beginnt aber mit etwa 4,7 mi. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
+    ],
+    [
+      { fromKm: 1.609344, toKm: 7.5, stated: true },
+      'Du hast 1,6 km pro Woche angegeben, der Plan beginnt aber mit etwa 7,5 km. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
+      'Du hast 1 mi pro Woche angegeben, der Plan beginnt aber mit etwa 4,7 mi. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
     ],
     [
       { fromKm: 8, toKm: 10, stated: false },
-      'Der Plan beginnt mit etwa 10 km pro Woche statt mit den 8 km, die auf deinem Niveau üblich sind. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
-      'Der Plan beginnt mit etwa 6,2 mi pro Woche statt mit den 5 mi, die auf deinem Niveau üblich sind. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
+      'Auf deinem Niveau beginnt ein Plan meist mit 8 km pro Woche, deiner aber mit etwa 10 km. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
+      'Auf deinem Niveau beginnt ein Plan meist mit 5 mi pro Woche, deiner aber mit etwa 6,2 mi. So viel braucht es mindestens, damit deine lockeren Läufe lang genug sind.',
     ],
   ],
   QUALITY_FIT_TO_WEEK: [
@@ -314,6 +319,10 @@ const SENTENCES: { readonly [C in ReasonCode]: readonly Case<ParamsOf<C>>[] } = 
     [
       { type: 'hiit', date: '2026-12-11' },
       'Nah an einem Wettkampf liegt deine HIIT-Einheit am Freitag. Geh es dabei locker an.',
+    ],
+    [
+      { type: 'walk', date: '2026-12-11' },
+      'Nah an einem Wettkampf liegt dein Spaziergang am Freitag. Geh es dabei locker an.',
     ],
   ],
   PLANNED_ACTIVITY: [
