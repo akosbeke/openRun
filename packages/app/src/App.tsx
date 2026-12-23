@@ -125,6 +125,7 @@ import { Workout } from './screens/Workout';
 import { ServedGroup } from './served/ServedGroup';
 import { act, actionLabel, servedNotice } from './served/status';
 import { useServedSession } from './served/useServedSession';
+import { useWide } from './lib/wide';
 import { useHashRoute } from './useHashRoute';
 
 // The changes the server doesn't have; only the web view of a server asks
@@ -328,6 +329,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   );
   const { sync, status: syncStatus } = server;
   const unsent = useUnsent(sync, syncStatus);
+  const wide = useWide();
   const text = useText();
   const words = text.data.notice;
   // The changes left behind it, as the card said when the re-check preview opened
@@ -1210,7 +1212,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
           />
         )}
       </main>
-      {tabbed && <TabBar active={route.name} date={date} />}
+      {(tabbed || (wide && route.name !== 'setup')) && (
+        <TabBar active={tabbed ? route.name : undefined} date={date} />
+      )}
       {/* Asked once there is a plan to put on the watch, or the watch is turned on without one */}
       {watch.kind === 'needsPermission' && splashOver && (plan || watchTurnedOn) && (
         <WatchPermissionSheet

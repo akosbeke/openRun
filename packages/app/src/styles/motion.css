@@ -29,7 +29,10 @@
     object-fit: cover;
     object-position: top;
   }
+}
 
+/* On a wide screen the page would pass under the tabs beside it, so there it fades */
+@media (prefers-reduced-motion: no-preference) and (not ((width >= 900px) and (height >= 500px))) {
   :root:is([data-nav='push'], [data-nav='pop'], [data-nav='replace']) {
     &::view-transition-old(root),
     &::view-transition-new(root) {

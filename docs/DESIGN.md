@@ -416,6 +416,27 @@ has no ring.
 top of every page; on a workout they sit under the hero. Without a plan, they include that the data
 was just deleted or that a stored plan couldn't be read.
 
+### Wide screens
+
+From 900 px wide and 500 high, on a computer or a tablet on its side, the same pages use the width. A
+phone never gets there, also on its side.
+
+- **Navigation:** the tabs stand in a column of 216 at the left edge, icon beside label, on every page
+  but setup and the welcome. They have no bar behind them; the open tab keeps its pill. On a page that
+  is no tab, none is marked.
+- **Two columns** of the same width, 18 apart, in at most 960: Today, Plan, a past or next plan,
+  Activity, a run and a workout. The left one holds the first half of the phone's page, so the order
+  for the keyboard and a screen reader stays the same. The title, the week strip and notices take the
+  whole width, and so does a column with nothing beside it, as on Activity without runs. On Today the
+  day keeps its width, so it doesn't jump from one day to the next.
+- **One column** of at most 560: every other page, starting at the same left edge. Setup and the
+  welcome are in the middle.
+- **A workout** has its hero at the left, with all corners round. It stays in view while the steps
+  scroll, in windows at least 700 high and not with large text.
+- **Sheets** are in the middle of the window, at most 480 wide, and still close by the bar on top, a
+  click beside them or Escape. They rise from the bottom of the window.
+- **Another page** fades in, as a slide would pass under the tabs.
+
 ## 5. Screens
 
 Distances, paces and speeds follow the runner's unit: km, /km and km/h, or mi, /mi and mph. The

@@ -85,7 +85,7 @@ export const Activity: FC<{
   const hasRuns = counted.length > 0;
   const past = useMemo(() => pastRows(counted, activities, date), [counted, activities, date]);
   return (
-    <div className="activity">
+    <div className="activity columns">
       <ScreenHeader
         title={text.shared.place.activity}
         sub={monthLine(counted, today, unit, text)}
@@ -100,27 +100,31 @@ export const Activity: FC<{
       {!indexReadable && <Notice role="status" text={progress.unreadable} />}
       {dropped > 0 && <Notice role="status" text={progress.dropped(dropped)} />}
       {history && <HealthHistoryCard {...history} />}
-      {hasRuns && <VolumeSection runs={counted} view={view} today={today} onView={onView} />}
-      {hasRuns && (
-        <RecordsSummary records={records} pending={recordsPending} date={date} today={today} />
-      )}
-      <FitnessSummary log={fitness} date={date} today={today} />
-      {hasRuns && <AllTime runs={counted} today={today} />}
-      {runs.length === 0 && indexReadable && dropped === 0 && (
-        <Panel>
-          <p className="activity-text">{progress.noRuns}</p>
-        </Panel>
-      )}
-      {past.length > 0 && (
-        <Panel title={progress.recent} label={progress.recent}>
-          <ul className="past-run-list">{past.slice(0, RECENT).map((item) => item.row)}</ul>
-          {past.length > RECENT && (
-            <div className="see-all">
-              <Row title={progress.seeAll} href={toHash({ name: 'activities' }, date)} />
-            </div>
-          )}
-        </Panel>
-      )}
+      <div className="column">
+        {hasRuns && <VolumeSection runs={counted} view={view} today={today} onView={onView} />}
+        {hasRuns && (
+          <RecordsSummary records={records} pending={recordsPending} date={date} today={today} />
+        )}
+      </div>
+      <div className="column">
+        <FitnessSummary log={fitness} date={date} today={today} />
+        {hasRuns && <AllTime runs={counted} today={today} />}
+        {runs.length === 0 && indexReadable && dropped === 0 && (
+          <Panel>
+            <p className="activity-text">{progress.noRuns}</p>
+          </Panel>
+        )}
+        {past.length > 0 && (
+          <Panel title={progress.recent} label={progress.recent}>
+            <ul className="past-run-list">{past.slice(0, RECENT).map((item) => item.row)}</ul>
+            {past.length > RECENT && (
+              <div className="see-all">
+                <Row title={progress.seeAll} href={toHash({ name: 'activities' }, date)} />
+              </div>
+            )}
+          </Panel>
+        )}
+      </div>
     </div>
   );
 };

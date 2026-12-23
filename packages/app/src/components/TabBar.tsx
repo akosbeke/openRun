@@ -16,7 +16,8 @@ function tapToTop() {
   scrollToTop();
 }
 
-export function TabBar({ active, date }: { active: Tab; date: IsoDate }) {
+// active: undefined on a page that is no tab, which has the navigation on a wide screen only
+export function TabBar({ active, date }: { active: Tab | undefined; date: IsoDate }) {
   const { shared, shell } = useText();
   return (
     <nav className="tabbar" aria-label={shell.tabs}>

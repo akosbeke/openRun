@@ -4151,6 +4151,20 @@ describe('App tab bar and warnings', () => {
     expect(bar()).toBeNull();
   });
 
+  it.each([
+    ['a workout', WORKOUT, true],
+    ['Settings', '#/settings?date=2026-12-11', true],
+    ['setup', '#/setup/kind', false],
+  ])('in a wide window has the right tabs on %s', (_name, hash, shown) => {
+    const phone = window.innerWidth;
+    Object.assign(window, { innerWidth: 1280 });
+    storeFixture('benchmark');
+    window.location.hash = hash;
+    render(<App />);
+    expect(bar() !== null).toBe(shown);
+    Object.assign(window, { innerWidth: phone });
+  });
+
   it('gives the plan picker a way back to Plan', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plans?date=2026-12-11';
