@@ -3,12 +3,19 @@
 An optional, self-hosted server for openRun: accounts by invite, and sync of each runner's training
 between their devices. The app works without it.
 
-Not ready for real use before v1. The database upgrades itself when the server starts after an update.
-Back up `./data` first (see Back up): an upgrade can't be undone. An older version refuses to start on
-the upgraded database, so going back means restoring the backup.
+**To set one up, follow [Run your own openRun server](../../docs/SELF_HOSTING.md).** It covers
+installing, HTTPS, connecting a phone, updates, backups, moving, troubleshooting and what the server
+stores. This file is the reference behind it.
 
-The server and the app must both be 0.2.0 or later: update both. An older app can't sync with this
-server, and the app asks for an update of an older server.
+## Versions
+
+The database upgrades itself when the server starts after an update. An upgrade can't be undone: an
+older version refuses to start on the upgraded database, so going back means restoring a backup.
+
+The server and the app must both be 0.2.0 or later. An older app can't sync with this server, and the
+app asks for an update of an older server.
+
+### Data from before 0.2.0
 
 Training saved by a server older than 0.2.0 can't be upgraded. The server then changes nothing and
 stops, and Compose starts it again and again. `docker compose logs server` repeats this line:
@@ -17,8 +24,8 @@ stops, and Compose starts it again and again. `docker compose logs server` repea
 The training data in /data is from an earlier test version of openRun and can't be upgraded. Move the folder away and start with an empty one.
 ```
 
-`/data` is `./data` on the host. Move it away and start with an empty one (on Linux, make it writable as
-under Start):
+`/data` is `./data` on the host. Move it away and start with an empty one (on Linux, make it writable
+for uid 1000):
 
 ```
 docker compose down
@@ -33,18 +40,12 @@ with accounts but no training upgrades as usual and keeps them.
 ## Start
 
 Needs Docker with Compose and BuildKit (the default in current Docker; the build reads
-`Dockerfile.dockerignore`). From `packages/server`:
+`Dockerfile.dockerignore`). From `packages/server`, `docker compose up -d --build` builds and starts
+it, and `docker compose logs server` shows the one-time setup link (`…/setup?code=…`) for the first
+account, the admin. A restart before that prints a new link, and the old one stops working.
 
-```
-docker compose up -d --build
-docker compose logs server
-```
-
-The log prints a one-time setup link (`…/setup?code=…`). Open it and create the first account, which
-becomes the admin. A restart before that prints a new link, and the old one stops working.
-
-On Linux, create `./data` before the first start and make it writable for the container's user
-(uid 1000): `mkdir data && sudo chown 1000:1000 data`.
+`docker-compose.caddy.yml` adds Caddy for HTTPS: set
+`COMPOSE_FILE=docker-compose.yml:docker-compose.caddy.yml` in `.env`.
 
 ## Invite a runner
 
@@ -121,18 +122,14 @@ server must be reachable on the internet over HTTPS on port 443, through a rever
 To allow only Claude, allow Anthropic's address ranges `160.79.104.0/21` and `153.61.208.0/20`. All
 Anthropic customers share them, so they are not enough as the only protection.
 
-## Back up
+## The data folder
 
-Everything is in `./data`. Stop the container first, copy the folder, then start it again:
+Everything is in `./data`: `openrun.db`, and while the server runs its `openrun.db-wal` file. Copying
+only `openrun.db` from a running server can lose recent changes, so stop it first. The
+`openrun.db-shm` file is not needed in a backup.
 
-```
-docker compose stop
-cp -R data data-backup
-docker compose start
-```
-
-The database is `openrun.db` with its `openrun.db-wal` file; copying only `openrun.db` while the
-server runs can lose recent changes. The `openrun.db-shm` file is not needed in a backup.
+After an older copy is put back, every device has to connect again: a phone ahead of the database can
+otherwise miss changes. The guide has the [steps](../../docs/SELF_HOSTING.md#restore-a-backup).
 
 ## Configuration
 
@@ -155,6 +152,21 @@ There is no storage quota per account: each request is capped at 8 MB, except `P
 Put exactly one trusted proxy (Caddy, nginx, Traefik) in front for HTTPS, and set `TRUST_PROXY=true`.
 The server takes the last `X-Forwarded-For` entry, the one your proxy adds; with more than one proxy in
 the chain it would see a proxy's address.
+
+The proxy must let requests of 64 MB through and pass on the client's address. For nginx, whose limit
+is 1 MB by default:
+
+```
+location / {
+    client_max_body_size 64m;
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+In `.env`, set `PUBLIC_URL` to the address the proxy serves and `TRUST_PROXY=true`. Keep the server's
+own port closed to others (see
+[Port 8080 on your network](../../docs/SELF_HOSTING.md#port-8080-on-your-network)).
 
 Without `TRUST_PROXY` behind a proxy, every client has the proxy's address, so they all share one
 rate-limit key for sign-in and token exchange. The same happens when many runners share one public

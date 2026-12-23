@@ -25,3 +25,6 @@ packages/app/ios/build/
 
 # Self-hosted server data (Docker Compose)
 packages/server/data/
+packages/server/data-*/
+packages/server/.env
+packages/server/docker-compose.override.yml
