@@ -1,3 +1,8 @@
+import { planText as germanPlan } from './de/app/plan.js';
+import { setupText as germanSetup } from './de/app/setup.js';
+import { sharedText as germanShared } from './de/app/shared.js';
+import { SHELL as GERMAN_SHELL } from './de/app/shell.js';
+import { WELCOME as GERMAN_WELCOME } from './de/app/welcome.js';
 import { changeText as germanChange } from './de/changes.js';
 import { exercise as germanExercise } from './de/exercises.js';
 import { germanFormat } from './de/format.js';
@@ -154,6 +159,8 @@ export function hungarian(region?: string): Text {
 export function german(region?: string): Text {
   const format = germanFormat(region);
   const { sessionName, tuneUpName } = germanNames.distanceNames(format);
+  const shared = germanShared(format);
+  const problem = germanProblem(format);
   const unfinished = englishWith(format);
   return {
     ...germanReasons(format),
@@ -169,22 +176,22 @@ export function german(region?: string): Text {
     health: unfinished.health,
     language: 'de',
     phaseName: germanNames.PHASE_NAMES,
-    plan: unfinished.plan,
-    problem: germanProblem(format),
+    plan: germanPlan(format, shared, problem),
+    problem,
     progress: unfinished.progress,
     runName: germanRunName,
     server: unfinished.server,
     sessionName,
     settings: unfinished.settings,
-    setup: unfinished.setup,
-    shared: unfinished.shared,
-    shell: unfinished.shell,
+    setup: germanSetup(format, shared),
+    shared,
+    shell: GERMAN_SHELL,
     sourceName: germanNames.sourceName,
     stepName: germanNames.STEP_NAMES,
     tuneUpName,
     watch: unfinished.watch,
     watchStep: germanWatchStep(format),
-    welcome: unfinished.welcome,
+    welcome: GERMAN_WELCOME,
   };
 }
 

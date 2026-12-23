@@ -722,7 +722,12 @@ export const EXAMPLES: Examples<Shown> = {
 
   shared: {
     weekdayTitle: [['2026-12-21'], ['2026-12-24']],
-    runDays: { tooFew: [[4, 3]] },
+    runDays: {
+      tooFew: [
+        [4, 3],
+        [2, 1],
+      ],
+    },
     raceCountdown: [[84], [47], [5], [1], [0], [-10]],
     planName: [
       [PLANS.race, 'km'],
@@ -745,7 +750,12 @@ export const EXAMPLES: Examples<Shown> = {
     base: { weeks: [[1], [8]] },
     runWalk: { canRun: [[10], [1]] },
     start: { planLength: [[1], [12]] },
-    strength: { tooFewDays: [[2, 1]] },
+    strength: {
+      tooFewDays: [
+        [2, 1],
+        [4, 2],
+      ],
+    },
     preview: { dates: [['2026-11-23', '2027-01-24']], planLength: [[1], [12]] },
     builtFrom: {
       race: [

@@ -26,6 +26,7 @@ const REPEATED = {
 export const NO_WEEK_LEFT =
   'In deinem Plan ist keine volle Woche mehr übrig, die sich ändern ließe.';
 export const RUN_GONE = 'Diesen Lauf gibt es nicht mehr.';
+export const PICK_MONDAY = 'Wähle einen Montag in deinem Plan, frühestens heute.';
 
 // A limit of the engine is never 1, so only counts of the runner's have a singular
 const plural = pluralIn('de');
@@ -204,7 +205,7 @@ export function problemText(f: Format): ProblemText {
 
       case 'not-monday':
       case 'start-before-log':
-        return 'Wähle einen Montag in deinem Plan, frühestens heute.';
+        return PICK_MONDAY;
       case 'changes-nothing':
         return 'Ändere mindestens eine Sache.';
       case 'no-effect':
