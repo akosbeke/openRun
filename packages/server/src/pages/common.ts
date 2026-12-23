@@ -179,10 +179,6 @@ export function idParam(req: Request, text: Text): number {
   return /^[1-9]\d{0,14}$/.test(value) ? Number(value) : stop(notFound(text));
 }
 
-export function formatTime(iso: string | null): string {
-  return iso ? `${iso.slice(0, 16).replace('T', ' ')} UTC` : 'never';
-}
-
 export function tokenField(session: Session): Html {
   return html`<input type="hidden" name="token" value="${session.formToken}" />`;
 }

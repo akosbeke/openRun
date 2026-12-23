@@ -8,7 +8,6 @@ import { endAccountSessions, type Session } from '../sessions.js';
 import {
   button,
   englishPage,
-  formatTime,
   idParam,
   messagePage,
   notFound,
@@ -40,6 +39,10 @@ interface InviteRow {
 function status(row: AccountRow): string {
   if (row.is_admin) return 'Admin';
   return row.disabled ? 'Disabled' : 'Active';
+}
+
+function formatTime(iso: string | null): string {
+  return iso ? `${iso.slice(0, 16).replace('T', ' ')} UTC` : 'never';
 }
 
 export function registerAdmin(router: Router, deps: PageDeps): void {

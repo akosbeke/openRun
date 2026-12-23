@@ -45,6 +45,8 @@ export function coachLines(f: Format, words: CoachWords) {
     [words.sessionName(s, unit), ...(namedByDistance(s) ? [] : [size(s, unit)]), ...note(s)].join(
       ' · ',
     );
+  const wholeDay = (sessions: readonly Session[], unit: DistanceUnit): string =>
+    sessions.length === 0 ? words.rest : sessions.map((s) => withoutDay(s, unit)).join(' + ');
   const onDay = (date: IsoDate, what: string): string => `${f.date(date, 'weekdayShort')}: ${what}`;
 
   const heartRates = (zone: HrZone, limits: ZoneLimits): string => {
@@ -81,9 +83,8 @@ export function coachLines(f: Format, words: CoachWords) {
       after: readonly Session[],
       unit: DistanceUnit,
     ): string => {
-      const [was, is] = [before, after].map((sessions) =>
-        sessions.length === 0 ? words.rest : sessions.map((s) => withoutDay(s, unit)).join(' + '),
-      ) as [string, string];
+      const was = wholeDay(before, unit);
+      const is = wholeDay(after, unit);
       return onDay(date, was === is ? is : `${was} → ${is}`);
     },
     // limits: to show the heart rates of a zone

@@ -6,6 +6,7 @@ import {
   resolveZones,
   runDaysOn,
   strengthChecklist,
+  windowEnd,
 } from '@openrun/engine';
 import type {
   Block,
@@ -174,7 +175,7 @@ function changeInWeek(week: Week, record: PlanRecord): PlanChangeBody | undefine
     }
     case 'altitude': {
       const { window, metres } = record;
-      return overlapsWeek(week, window.start, addDays(window.start, window.days - 1))
+      return overlapsWeek(week, window.start, windowEnd(window))
         ? { op: 'atAltitude', args: { stay: { window, metres } } }
         : undefined;
     }
@@ -186,7 +187,7 @@ function changeInWeek(week: Week, record: PlanRecord): PlanChangeBody | undefine
     }
     case 'easing': {
       const { window } = record;
-      return overlapsWeek(week, window.start, addDays(window.start, window.days - 1))
+      return overlapsWeek(week, window.start, windowEnd(window))
         ? { op: 'easeOff', args: { window } }
         : undefined;
     }

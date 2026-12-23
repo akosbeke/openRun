@@ -372,12 +372,9 @@ function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResu
   if (denied) return notAllowed(denied);
   const { note, operation } = preview;
   // Worded again, as the day or the runner's language can have changed since the preview
-  const label =
-    operation.op === 'undo'
-      ? labelOfUndo(ctx, operation.args.entryId)
-      : note === undefined
-        ? preview.label
-        : changeLabel(ctx.text, note, contextOf(ctx.data));
+  let { label } = preview;
+  if (operation.op === 'undo') label = labelOfUndo(ctx, operation.args.entryId);
+  else if (note !== undefined) label = changeLabel(ctx.text, note, contextOf(ctx.data));
   const named = { label, ...(note !== undefined && { note }) };
   // An activity suggestion holds how hard the activity was, which is runs data
   const hidden =
