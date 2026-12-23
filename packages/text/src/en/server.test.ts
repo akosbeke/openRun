@@ -85,7 +85,7 @@ it('sets a new password from a link', () => {
   expect(newPassword.sub('Anna')).toBe('Choose a new password for Anna.');
   expect(newPassword.madeByAdmin).toBe('This link was made by the admin of this openRun server.');
   expect(newPassword.disconnects('Anna')).toBe(
-    'Setting a new password disconnects every device connected to Anna.',
+    'Setting a new password disconnects every device and assistant connected to Anna.',
   );
   expect(newPassword.action).toBe('Set the password');
 });
@@ -107,7 +107,11 @@ it('connects an assistant', () => {
   const { assistant } = server.connect;
   expect(assistant.title).toBe('Connect an assistant');
   expect(assistant.asks('Claude')).toBe(
-    'Claude wants to read and change your training. The name comes from the assistant and isn’t checked.',
+    '“Claude” wants to read and change your training. The name comes from the assistant and isn’t checked.',
+  );
+  expect(assistant.unnamed).toBe('Unnamed assistant');
+  expect(assistant.asksUnnamed).toBe(
+    'An assistant that gave no name wants to read and change your training.',
   );
   expect(assistant.goesBack('claude.ai')).toBe('After you connect, you go back to claude.ai.');
   expect(assistant.mayUse).toBe('What it may use');
@@ -177,7 +181,7 @@ it('shows an assistant with what it may use', () => {
 it('deletes the account', () => {
   expect(server.account.delete).toEqual({
     title: 'Delete account',
-    sub: 'This deletes your training, its history and your devices from this server.',
+    sub: 'This deletes your training, its history, your devices and your assistants from this server.',
     action: 'Delete my account',
     notAdmin: 'The admin account can’t be deleted.',
     done: { title: 'Account deleted', text: 'Your account and its training are deleted.' },

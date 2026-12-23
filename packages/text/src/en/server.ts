@@ -104,7 +104,7 @@ export function serverPages(plural: Plural) {
       sub: (account: string) => `Choose a new password for ${account}.`,
       madeByAdmin: 'This link was made by the admin of this openRun server.',
       disconnects: (account: string) =>
-        `Setting a new password disconnects every device connected to ${account}.`,
+        `Setting a new password disconnects every device and assistant connected to ${account}.`,
       action: 'Set the password',
     },
 
@@ -120,7 +120,10 @@ export function serverPages(plural: Plural) {
       assistant: {
         title: 'Connect an assistant',
         asks: (assistant: string) =>
-          `${assistant} wants to read and change your training. The name comes from the assistant and isn’t checked.`,
+          `“${assistant}” wants to read and change your training. The name comes from the assistant and isn’t checked.`,
+        // For an assistant that gave no name
+        unnamed: 'Unnamed assistant',
+        asksUnnamed: 'An assistant that gave no name wants to read and change your training.',
         goesBack: (host: string) => `After you connect, you go back to ${host}.`,
         mayUse: 'What it may use',
         category: CATEGORIES,
@@ -163,7 +166,7 @@ export function serverPages(plural: Plural) {
       changePassword: { title: 'Change password', action: 'Change password' },
       delete: {
         title: 'Delete account',
-        sub: 'This deletes your training, its history and your devices from this server.',
+        sub: 'This deletes your training, its history, your devices and your assistants from this server.',
         action: 'Delete my account',
         notAdmin: 'The admin account can’t be deleted.',
         done: { title: 'Account deleted', text: 'Your account and its training are deleted.' },

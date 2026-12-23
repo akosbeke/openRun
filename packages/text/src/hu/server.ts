@@ -98,7 +98,7 @@ export function serverPages(f: Format): Text['server'] {
       sub: (account) => `Válassz új jelszót ehhez a fiókhoz: ${account}.`,
       madeByAdmin: 'Ezt a linket ennek az openRun-szervernek az adminja készítette.',
       disconnects: (account) =>
-        `Az új jelszó beállításakor minden eszközt leválasztunk erről a fiókról: ${account}.`,
+        `Az új jelszó beállításakor minden eszközt és asszisztenst leválasztunk erről a fiókról: ${account}.`,
       action: 'Jelszó beállítása',
     },
 
@@ -115,7 +115,10 @@ export function serverPages(f: Format): Text['server'] {
       assistant: {
         title: 'Asszisztens csatlakoztatása',
         asks: (assistant) =>
-          `Ez az asszisztens olvasni és módosítani szeretné az edzésadataidat: ${assistant}. A nevet az asszisztens adta meg, és nincs ellenőrizve.`,
+          `Ez az asszisztens olvasni és módosítani szeretné az edzésadataidat: „${assistant}”. A nevet az asszisztens adta meg, és nincs ellenőrizve.`,
+        unnamed: 'Névtelen asszisztens',
+        asksUnnamed:
+          'Egy asszisztens olvasni és módosítani szeretné az edzésadataidat. Nevet nem adott meg.',
         goesBack: (host) => `A csatlakoztatás után ide jutsz vissza: ${host}.`,
         mayUse: 'Mihez férhet hozzá?',
         category: CATEGORIES,
@@ -152,7 +155,7 @@ export function serverPages(f: Format): Text['server'] {
       changePassword: { title: 'Jelszó módosítása', action: 'Jelszó módosítása' },
       delete: {
         title: 'Fiók törlése',
-        sub: 'Ezzel törlöd erről a szerverről az edzésadataidat az előzményeikkel együtt, és az eszközeidet is.',
+        sub: 'Ezzel törlöd erről a szerverről az edzésadataidat az előzményeikkel együtt, valamint az eszközeidet és az asszisztenseidet.',
         action: 'Fiókom törlése',
         notAdmin: 'Az admin fiókját nem lehet törölni.',
         done: {

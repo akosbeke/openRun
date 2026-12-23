@@ -300,11 +300,11 @@ export const HUNGARIAN: ReviewWords = {
     { entry: 'server.message.refused.title', or: 'Az űrlapot nem fogadtuk el' },
     {
       entry: 'server.newPassword.disconnects',
-      or: 'Ha új jelszót állítasz be, a fiókhoz csatlakoztatott összes eszköz leválik. A fiók: Anna.',
+      or: 'Ha új jelszót állítasz be, a fiókhoz csatlakoztatott összes eszköz és asszisztens leválik. A fiók: Anna.',
     },
     {
       entry: 'server.account.delete.sub',
-      or: 'Ezzel az edzésadataidat, a módosítások előzményeit és az eszközeidet is törlöd erről a szerverről.',
+      or: 'Ezzel az edzésadataidat, a módosítások előzményeit, az eszközeidet és az asszisztenseidet is törlöd erről a szerverről.',
     },
     {
       entry: 'coach.targetChange.tuneUpTime',

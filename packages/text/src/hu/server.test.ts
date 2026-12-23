@@ -89,7 +89,7 @@ it('sets a new password from a link', () => {
     'Ezt a linket ennek az openRun-szervernek az adminja készítette.',
   );
   expect(newPassword.disconnects('Anna')).toBe(
-    'Az új jelszó beállításakor minden eszközt leválasztunk erről a fiókról: Anna.',
+    'Az új jelszó beállításakor minden eszközt és asszisztenst leválasztunk erről a fiókról: Anna.',
   );
   expect(newPassword.action).toBe('Jelszó beállítása');
 });
@@ -111,7 +111,11 @@ it('connects an assistant', () => {
   const { assistant } = server.connect;
   expect(assistant.title).toBe('Asszisztens csatlakoztatása');
   expect(assistant.asks('Claude')).toBe(
-    'Ez az asszisztens olvasni és módosítani szeretné az edzésadataidat: Claude. A nevet az asszisztens adta meg, és nincs ellenőrizve.',
+    'Ez az asszisztens olvasni és módosítani szeretné az edzésadataidat: „Claude”. A nevet az asszisztens adta meg, és nincs ellenőrizve.',
+  );
+  expect(assistant.unnamed).toBe('Névtelen asszisztens');
+  expect(assistant.asksUnnamed).toBe(
+    'Egy asszisztens olvasni és módosítani szeretné az edzésadataidat. Nevet nem adott meg.',
   );
   expect(assistant.goesBack('claude.ai')).toBe(
     'A csatlakoztatás után ide jutsz vissza: claude.ai.',
@@ -188,7 +192,7 @@ it('shows an assistant with what it may use', () => {
 it('deletes the account', () => {
   expect(server.account.delete).toEqual({
     title: 'Fiók törlése',
-    sub: 'Ezzel törlöd erről a szerverről az edzésadataidat az előzményeikkel együtt, és az eszközeidet is.',
+    sub: 'Ezzel törlöd erről a szerverről az edzésadataidat az előzményeikkel együtt, valamint az eszközeidet és az asszisztenseidet.',
     action: 'Fiókom törlése',
     notAdmin: 'Az admin fiókját nem lehet törölni.',
     done: { title: 'Fiók törölve', text: 'A fiókodat és a hozzá tartozó edzésadatokat töröltük.' },
