@@ -34,7 +34,8 @@ final class ThemeTests: XCTestCase {
         XCTAssertGreaterThan(clockLuminance().max, 0.8, "The clock is not white on Today")
         // A first week has a run on Saturday, unless the plan starts on the Sunday
         tap(app, Calendar.current.component(.weekday, from: Date()) == 1 ? "Sunday" : "Saturday")
-        app.webViews.links.matching(NSPredicate(format: "label CONTAINS %@", " km")).firstMatch.tap()
+        // "." for the no-break space between a number and its unit, which a label may show as a plain one
+        app.webViews.links.matching(NSPredicate(format: "label MATCHES %@", ".*[0-9].km.*")).firstMatch.tap()
         XCTAssertTrue(app.webViews.links["Back to Today"].waitForExistence(timeout: 10), "The workout did not open")
         Thread.sleep(forTimeInterval: 1)
         let overColour = clockLuminance()

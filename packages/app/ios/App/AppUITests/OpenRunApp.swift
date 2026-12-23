@@ -235,14 +235,14 @@ extension XCTestCase {
         Thread.sleep(forTimeInterval: 1)
     }
 
-    // Luminance of the page background, sampled in a blank strip near the bottom of the screen.
+    // Luminance of the page background, sampled in the margin beside the rows, near the bottom of the screen.
     func backgroundLuminance() -> Double {
         let image = XCUIScreen.main.screenshot().image
         guard let cgImage = image.cgImage else {
             XCTFail("The screenshot has no bitmap")
             return -1
         }
-        let x = cgImage.width / 2
+        let x = 12
         let y = cgImage.height - 40
         guard let pixel = cgImage.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)),
               let data = pixel.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else {
