@@ -5,9 +5,9 @@ import type { Text } from './text.js';
 
 type Known = keyof typeof LANGUAGES;
 const languages = Object.keys(LANGUAGES) as Known[];
-// Read beside English. German joins once src/de has every area
-type Translated = Exclude<Known, 'en' | 'de'>;
-const translated: readonly Translated[] = ['hu'];
+// Read beside English
+type Translated = Exclude<Known, 'en'>;
+const translated: readonly Translated[] = ['hu', 'de'];
 const english = entriesOf(textFor('en'));
 
 // The entries that read as in English on purpose. entry[n]: only its nth example
@@ -85,6 +85,98 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
       'settings.zones.ranges[3]',
     ],
   ],
+  de: [
+    [
+      'German has the same word',
+      'activityName.hiit',
+      'activityName.pilates',
+      'activityName.yoga',
+      'adjust.tuneUp.name',
+      'plan.details.hrZone',
+      'plan.details.paceZone.marathon',
+      'plan.session.figure.pace',
+      'progress.records.distance[5]',
+      'progress.run.reps.column.pace',
+      'progress.run.splits.pace',
+      'progress.run.zones.name',
+      'server.connect.assistant.category.plan',
+      'sessionName.race[3]',
+      'settings.theme.option.system',
+      'settings.zones.column.zone',
+      'settings.zones.name',
+      'setup.race.name',
+      'shared.distanceLabel.marathon',
+      'shared.distanceTitle.marathon',
+      'shared.place.plan',
+    ],
+    ['gyms and physios use the English name', 'exercise.clamshell', 'exercise.plank'],
+    [
+      'a name',
+      'data.exports.json.format',
+      'data.exports.csv.format',
+      'health.title',
+      'settings.source.licence',
+    ],
+    [
+      'the same first letter',
+      'format.month.narrow',
+      'format.weekday.narrow[0]',
+      'format.weekday.narrow[4]',
+      'format.weekday.narrow[5]',
+      'format.weekday.narrow[6]',
+      'plan.overview.phaseLetter.recovery',
+      'plan.overview.phaseLetter.taper',
+      'progress.volume.bar[2]',
+    ],
+    [
+      'a unit',
+      'format.paceUnit',
+      'format.speedUnit',
+      'progress.run.splits.unit.km',
+      'settings.unit.option.km',
+      'settings.zones.unit',
+    ],
+    [
+      'only numbers and units, without a decimal',
+      'adjust.proposal.sizes',
+      'coach.target[0]',
+      'format.activityTime[0]',
+      'format.climb',
+      'format.date.day',
+      'format.distance[1]',
+      'format.duration[0]',
+      'format.heartRate',
+      'format.heartRateRange',
+      'format.hoursMinutes',
+      'format.measure',
+      'format.minutes',
+      'format.pace',
+      'format.paceRange',
+      'format.paceWithUnit',
+      'format.raceDistance[0]',
+      'format.raceRange',
+      'format.raceTime',
+      'format.sets',
+      'format.stepGoal[0]',
+      'format.stepGoal[1]',
+      'format.stepGoal[2]',
+      'format.temperature',
+      'format.timeOfDay',
+      'format.totalTime',
+      'health.history.reading.count',
+      'plan.session.size',
+      'progress.run.effort',
+      'progress.run.reps.target',
+      'progress.run.splits.change',
+      'progress.run.splits.name[0]',
+      'progress.run.zones.short',
+      'progress.volume.bar[3]',
+      'progress.volume.title[2]',
+      'settings.zones.ranges[1]',
+      'settings.zones.ranges[2]',
+      'settings.zones.ranges[3]',
+    ],
+  ],
 };
 
 // Words that an English sentence hardly does without
@@ -94,12 +186,12 @@ const ENGLISH_WORDS =
   );
 
 // Those that a language has itself
-const OWN_WORDS: Record<Exclude<Known, 'en'>, readonly string[]> = {
+const OWN_WORDS: Record<Translated, readonly string[]> = {
   hu: ['a', 'is'],
-  de: ['an', 'in', 'pace', 'paces', 'plan', 'training'],
+  de: ['a', 'an', 'in', 'pace', 'paces', 'plan', 'training'],
 };
 
-const englishWordIn = (language: Exclude<Known, 'en'>): RegExp => {
+const englishWordIn = (language: Translated): RegExp => {
   const words = ENGLISH_WORDS.filter((word) => !OWN_WORDS[language].includes(word));
   return new RegExp(`(?<!\\p{L})(?:${words.join('|')})(?!\\p{L})`, 'iu');
 };

@@ -1090,6 +1090,12 @@ export const EXAMPLES: Examples<Shown> = {
         ['month', { start: '2026-12-01', end: '2026-12-31' }, [], 'mi'],
         ['year', { start: '2026-01-01', end: '2026-12-31' }, [], 'mi'],
         ['all', { start: '2024-01-01', end: '2026-12-31' }, [], 'mi'],
+        [
+          'all',
+          { start: '2024-01-01', end: '2026-12-31' },
+          [{ start: '2026-01-01', distanceM: 1_240_000 }],
+          'km',
+        ],
       ],
     },
     records: {
@@ -1219,7 +1225,7 @@ export const EXAMPLES: Examples<Shown> = {
     server: {
       signedInAs: [['anna@example.com']],
       status: {
-        synced: [[0], [5], [60], [2880]],
+        synced: [[0], [5], [60], [2880], [1], [600], [1440]],
         waiting: [[0], [1], [3]],
         offline: [[0], [3]],
         updateServer: [[0], [1], [3]],

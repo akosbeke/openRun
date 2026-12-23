@@ -1,0 +1,179 @@
+import type { ConnectProblem, SyncedChange } from '../../codes.js';
+import type { Shared } from '../../en/app/shared.js';
+import type { ChangeContext } from '../../en/changes.js';
+import type { Format } from '../../format.js';
+import { pluralIn } from '../../plural.js';
+import type { Text } from '../../text.js';
+import { agoText } from './fragments.js';
+
+const WHICH_TO_KEEP = 'Welches Training behalten?';
+
+const NOT_SYNCING = 'Keine Synchronisierung';
+
+const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string> = {
+  badAddress:
+    'Gib die Adresse mit https:// am Anfang ein (http:// nur für localhost oder 127.0.0.1).',
+  noServer:
+    'Unter dieser Adresse hat kein openRun-Server geantwortet. Prüfe sie und versuche es erneut.',
+  noSignIn: 'Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.',
+  keyNotSaved:
+    'openRun konnte die Anmeldung auf diesem Telefon nicht speichern. Versuche es erneut.',
+  exportFailed:
+    'Die Exportdatei ließ sich nicht speichern, deshalb wurde nichts geändert. Versuche es erneut.',
+  notReplaced:
+    'Das Training auf diesem Telefon ließ sich nicht ersetzen, deshalb wurde nichts geändert.',
+  busy: 'openRun stellt gerade schon eine Verbindung her. Warte, bis das fertig ist.',
+  unknown: 'Das Verbinden hat nicht geklappt. Versuche es erneut.',
+  // The answers of the server
+  offline: 'Dein Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.',
+  unauthorized: 'Dein Server hat die Anmeldung nicht akzeptiert. Verbinde ihn neu.',
+  invalid: 'Dein Server hat eine Antwort geschickt, die openRun nicht lesen kann.',
+  updateApp: 'Aktualisiere openRun, um diesen Server zu verbinden.',
+  updateServer: 'Aktualisiere deinen openRun-Server und verbinde ihn dann neu.',
+  tooLarge: 'Dein Training ist zu groß für diesen Server.',
+  notEmpty: 'Das Training auf deinem Server hat sich inzwischen geändert. Versuche es erneut.',
+};
+
+const plural = pluralIn('de');
+
+// The runner's own server: connect, sync, disconnect, and the changes that need a choice
+export function serverText(
+  f: Format,
+  { planName }: Shared,
+  changeName: (change: SyncedChange, context: ChangeContext) => string,
+  unreadableHere: string,
+): Text['data']['server'] {
+  return {
+    note: 'Synchronisiert, wenn du openRun öffnest, und nach jeder Änderung. Design, Sprache, Textgröße und Watch-Einstellungen bleiben auf diesem Telefon.',
+    signedInAs: (account) => `Angemeldet als „${account}“`,
+
+    status: {
+      upToDate: 'Aktuell',
+      synced: (minutes) => `Synchronisiert: ${agoText(minutes)}`,
+      waiting: (n) =>
+        n === 0
+          ? 'Keine Änderung wartet'
+          : plural(n, { one: `${n} Änderung wartet`, other: `${n} Änderungen warten` }),
+      offline: (n) =>
+        n === 0
+          ? 'Der Server ist nicht erreichbar.'
+          : 'Der Server ist nicht erreichbar. Deine Änderungen sind auf diesem Telefon sicher.',
+      checkAgain: 'Prüfe unter „Heute“ eine Änderung erneut.',
+      updateServer: (n) => ({
+        title: 'Aktualisiere deinen openRun-Server',
+        sub:
+          n === 0
+            ? 'Sobald auf deinem Server ein neueres openRun läuft, wird wieder synchronisiert.'
+            : plural(n, {
+                one: `${n} Änderung wartet, bis auf deinem Server ein neueres openRun läuft.`,
+                other: `${n} Änderungen warten, bis auf deinem Server ein neueres openRun läuft.`,
+              }),
+      }),
+      updateApp: {
+        title: 'Aktualisiere openRun',
+        sub: 'Dein Server braucht eine neuere App. Änderungen warten auf diesem Telefon.',
+      },
+      tooLarge: {
+        title: 'Änderung zu groß',
+        sub: 'Eine Änderung ist zu groß für deinen Server und lässt sich nicht synchronisieren.',
+      },
+      broken: {
+        title: NOT_SYNCING,
+        sub: 'Beim Austausch mit deinem Server ist etwas schiefgelaufen. Deine Änderungen bleiben auf diesem Telefon.',
+      },
+      stopped: {
+        title: NOT_SYNCING,
+        sub: 'Beim Synchronisieren ist etwas schiefgelaufen. Deine Änderungen bleiben auf diesem Telefon.',
+      },
+      disconnected: {
+        title: 'Getrennt',
+        sub: 'Der Schlüssel dieses Telefons wurde auf dem Server entfernt. Dein Training bleibt hier.',
+      },
+      choose: {
+        title: WHICH_TO_KEEP,
+        sub: 'Das Training auf deinem Server wurde von einem anderen Gerät ersetzt.',
+      },
+    },
+    action: {
+      syncNow: 'Synchronisieren',
+      tryAgain: 'Erneut versuchen',
+      connect: 'Verbinden',
+      choose: 'Auswählen',
+    },
+
+    connect: {
+      title: 'Server verbinden',
+      optional: 'Optional. Ohne Server bleibt alles auf diesem Telefon.',
+      note: 'Ein Server, den du selbst betreibst, speichert dein Training, damit auch dein KI-Assistent und ein Browser es nutzen können.',
+      sub: 'Die Adresse deines eigenen openRun-Servers.',
+      address: 'Serveradresse',
+      addressHint:
+        'Danach meldest du dich auf der Seite deines Servers an. openRun sieht dein Passwort nie.',
+      connecting: 'Wird verbunden …',
+      problem: { ...CONNECT_PROBLEMS, unreadableHere },
+      cancelFailed: 'Das Abbrechen hat nicht geklappt. Versuche es erneut.',
+    },
+
+    disconnect: {
+      action: 'Verbindung trennen',
+      disconnecting: 'Wird getrennt …',
+      title: (host) => `Verbindung zu „${host}“ trennen?`,
+      sub: 'Dein Training bleibt auf diesem Telefon, und Änderungen bleiben ab jetzt nur hier. Der Server behält seine Kopie.',
+      waiting: (n) =>
+        plural(n, {
+          one: `${n} Änderung ist noch nicht auf dem Server. Sie bleibt nur auf diesem Telefon.`,
+          other: `${n} Änderungen sind noch nicht auf dem Server. Sie bleiben nur auf diesem Telefon.`,
+        }),
+      note: 'Den Schlüssel dieses Telefons kannst du auf dem Server entfernen, auf der Seite deines Kontos.',
+      failed: 'Das Trennen hat nicht geklappt. Versuche es erneut.',
+    },
+
+    keepWhich: {
+      title: WHICH_TO_KEEP,
+      sub: 'Auf diesem Telefon und auf deinem Server ist Training gespeichert. Das eine ersetzt das andere.',
+      side: {
+        phone: {
+          title: 'Das auf diesem Telefon',
+          replaces: 'Ersetzt das Training auf dem Server.',
+        },
+        server: {
+          title: 'Das auf dem Server',
+          replaces: 'Ersetzt das Training auf diesem Telefon.',
+        },
+      },
+      has: ({ plan, race, runs }, changedMinutes) => {
+        const named = [
+          ...(plan ? [planName(plan.request, plan.unit)] : []),
+          ...(race ? [f.date(race, 'long')] : []),
+        ];
+        return [
+          ...(named.length > 0 ? [named.join(', ')] : []),
+          plural(runs, { one: `${runs} Lauf`, other: `${runs} Läufe` }),
+          ...(changedMinutes === undefined ? [] : [`geändert ${agoText(changedMinutes)}`]),
+        ].join(' · ');
+      },
+      working: 'Moment …',
+      note: 'Was du nicht behältst, wird vorher über das Teilen-Menü als Exportdatei gesichert.',
+    },
+
+    recheck: {
+      title: 'Änderung erneut prüfen',
+      notice: (change, behind, context) => {
+        const differs = `Dein Plan hat sich seit der Änderung „${changeName(change, context)}“ geändert, deshalb hat sie jetzt ein anderes Ergebnis.`;
+        if (behind === 0) return differs;
+        return plural(behind, {
+          one: `${differs} Dahinter wartet ${behind} weitere Änderung.`,
+          other: `${differs} Dahinter warten ${behind} weitere Änderungen.`,
+        });
+      },
+      start: (request, unit) =>
+        `Damit startet ein neuer Plan: ${planName(request, unit)}. Er ersetzt den Plan auf deinem Server.`,
+      notShown:
+        'Seit dieser Änderung wurde dein Plan auf einem anderen Gerät geändert. Was sie am Plan auf deinem Server ändern würde, lässt sich nicht anzeigen.',
+      failed: {
+        apply: 'Die Änderung ließ sich nicht übernehmen. Versuche es erneut.',
+        drop: 'Die Änderung ließ sich nicht verwerfen. Versuche es erneut.',
+      },
+    },
+  };
+}

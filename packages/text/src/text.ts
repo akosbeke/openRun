@@ -1,15 +1,23 @@
+import { adjustText as germanAdjust } from './de/app/adjust.js';
+import { dataText as germanData } from './de/app/data.js';
+import { healthText as germanHealth } from './de/app/health.js';
 import { planText as germanPlan } from './de/app/plan.js';
+import { progressText as germanProgress } from './de/app/progress.js';
+import { settingsText as germanSettings } from './de/app/settings.js';
 import { setupText as germanSetup } from './de/app/setup.js';
 import { sharedText as germanShared } from './de/app/shared.js';
 import { SHELL as GERMAN_SHELL } from './de/app/shell.js';
+import { WATCH as GERMAN_WATCH } from './de/app/watch.js';
 import { WELCOME as GERMAN_WELCOME } from './de/app/welcome.js';
 import { changeText as germanChange } from './de/changes.js';
+import { coachText as germanCoach } from './de/coach.js';
 import { exercise as germanExercise } from './de/exercises.js';
 import { germanFormat } from './de/format.js';
 import * as germanNames from './de/names.js';
 import { problemText as germanProblem } from './de/problems.js';
 import { reasonTexts as germanReasons } from './de/reasons.js';
 import { runName as germanRunName } from './de/runNames.js';
+import { serverPages as germanServer } from './de/server.js';
 import { watchStep as germanWatchStep } from './de/watch.js';
 import { adjustText } from './en/app/adjust.js';
 import { dataText } from './en/app/data.js';
@@ -155,41 +163,42 @@ export function hungarian(region?: string): Text {
   };
 }
 
-// region: as in english. Each area of `unfinished` is still in English; src/de replaces them one by one
+// region: as in english
 export function german(region?: string): Text {
   const format = germanFormat(region);
   const { sessionName, tuneUpName } = germanNames.distanceNames(format);
   const shared = germanShared(format);
   const problem = germanProblem(format);
-  const unfinished = englishWith(format);
+  const plan = germanPlan(format, shared, problem);
+  const change = germanChange(format);
   return {
     ...germanReasons(format),
     activityName: germanNames.activityName,
     activityNoun: germanNames.activityNoun,
-    adjust: unfinished.adjust,
-    change: germanChange(format),
-    coach: unfinished.coach,
-    data: unfinished.data,
+    adjust: germanAdjust(format, plan),
+    change,
+    coach: germanCoach(format, plan),
+    data: germanData(format, shared, change, problem),
     effortName: germanNames.EFFORT_NAMES,
     exercise: germanExercise,
     format,
-    health: unfinished.health,
+    health: germanHealth(format, plan),
     language: 'de',
     phaseName: germanNames.PHASE_NAMES,
-    plan: germanPlan(format, shared, problem),
+    plan,
     problem,
-    progress: unfinished.progress,
+    progress: germanProgress(format, plan, change),
     runName: germanRunName,
-    server: unfinished.server,
+    server: germanServer(format),
     sessionName,
-    settings: unfinished.settings,
+    settings: germanSettings(plan),
     setup: germanSetup(format, shared),
     shared,
     shell: GERMAN_SHELL,
     sourceName: germanNames.sourceName,
     stepName: germanNames.STEP_NAMES,
     tuneUpName,
-    watch: unfinished.watch,
+    watch: GERMAN_WATCH,
     watchStep: germanWatchStep(format),
     welcome: GERMAN_WELCOME,
   };

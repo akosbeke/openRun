@@ -1,5 +1,7 @@
 import type { SkipReason } from '@openrun/engine';
+import { ago } from '../../ago.js';
 import type { NearDay } from '../../codes.js';
+import { pluralIn } from '../../plural.js';
 
 // Pieces of a sentence, for the entries of this package. INTENSITIES and the names in every case are
 // in grammar.ts
@@ -18,3 +20,20 @@ export const SKIP_REASONS_IN_SENTENCE: Record<SkipReason, string> = {
   tiredOrSore: 'müde, Muskelkater',
   other: 'Sonstiges',
 };
+
+const plural = pluralIn('de');
+
+// "vor 5 Minuten"
+export function agoText(minutes: number): string {
+  const since = ago(minutes);
+  if (since.unit === 'now') return 'gerade eben';
+  const { n } = since;
+  switch (since.unit) {
+    case 'minute':
+      return plural(n, { one: `vor ${n} Minute`, other: `vor ${n} Minuten` });
+    case 'hour':
+      return plural(n, { one: `vor ${n} Stunde`, other: `vor ${n} Stunden` });
+    case 'day':
+      return plural(n, { one: `vor ${n} Tag`, other: `vor ${n} Tagen` });
+  }
+}

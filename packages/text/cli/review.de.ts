@@ -67,5 +67,109 @@ export const GERMAN: ReviewWords = {
     serverAccount: 'Seiten des Servers: dein Konto',
     assistant: 'Was dir der Assistent zeigt',
   },
-  unsure: [],
+  unsure: [
+    // Paces, sessions and races
+    { entry: 'format.paceCeiling', or: 'nicht schneller als 6:10 /km' },
+    {
+      entry: 'format.stepGoal',
+      english: 'open',
+      or: 'frei',
+      note: 'Bei einem Schritt ohne Distanz und Zeit.',
+    },
+    { entry: 'format.heartRate', or: '152 S/min' },
+    {
+      entry: 'runName.hill-repeats',
+      or: 'Bergintervalle',
+      note: '„Berglauf“ heißt auch ein Wettkampf am Berg.',
+    },
+    {
+      entry: 'runName.reps-200',
+      or: '200-m-Wiederholungen',
+      note: 'So auch bei 400 m, 800 m und 1.000 m.',
+    },
+    { entry: 'runName.threshold-speed', or: 'Schwelle, dann schnelle Wiederholungen' },
+    { entry: 'runName.progression', or: 'Progressionslauf' },
+    { entry: 'runName.long-fast-finish', or: 'Langer Lauf mit schnellem Ende' },
+    { entry: 'runName.sharpener', or: 'Vorbelastung' },
+    {
+      entry: 'tuneUpName',
+      english: 'Tune-up 5K',
+      or: 'Vorbereitungswettkampf über 5 km',
+      note: '„Testwettkampf“ steht an vielen Stellen.',
+    },
+
+    // Setup, Today and the plan
+    {
+      entry: 'setup.kind.recovery.label',
+      or: 'Erholen',
+      note: 'Dann auch „Erholungsplan“ statt „Regenerationsplan“.',
+    },
+    { entry: 'setup.race.courseOption.rolling', or: 'Leicht hügelig' },
+    { entry: 'setup.you.levelOption.5.label', or: 'Wettkampforientiert' },
+    {
+      entry: 'setup.strength.legDay',
+      or: 'Wann ist Beintraining?',
+      note: 'Das Wort „Beintag“ steht auch an anderen Stellen.',
+    },
+    { entry: 'shared.place.activity', or: 'Aktivitäten', note: 'Name des Tabs mit allen Läufen.' },
+    { entry: 'shared.notNow', or: 'Jetzt nicht', note: 'Button.' },
+    { entry: 'plan.rest.afterHardDay', or: 'Gestern war hart. In der Pause wirst du stärker.' },
+    {
+      entry: 'plan.climb',
+      or: '42 Höhenmeter',
+      note: '„Höhenmeter“ passt nicht, wenn die Höhe in Fuß angegeben ist.',
+    },
+    {
+      entry: 'plan.week.adjustment.easing',
+      or: 'Nicht ganz fit',
+      note: 'Über einer Woche, in der das Training leichter ist.',
+    },
+
+    // Changing the plan
+    { entry: 'adjust.option.altitude.title', or: 'Training in der Höhe' },
+    {
+      entry: 'adjust.suggestion.activity.question',
+      or: 'Lauf leichter machen?',
+      note: 'Nach einer anstrengenden Wanderung oder Radtour.',
+    },
+    {
+      entry: 'adjust.suggestion.missed.ranThem',
+      or: 'Doch gelaufen',
+      note: 'Button bei verpassten Läufen.',
+    },
+    {
+      entry: 'adjust.suggestion.skip.action.easing',
+      or: 'Weniger trainieren',
+      note: 'Button. Die Frage darüber: „Ein paar Tage kürzertreten?“',
+    },
+    {
+      entry: 'adjust.log.outcome',
+      or: 'Ergebnis',
+      note: 'Darunter stehen Antworten wie „Erledigt“ und „Ausgelassen“.',
+    },
+    {
+      entry: 'adjust.proposal.apply',
+      or: 'Anwenden',
+      note: 'Button unter der Vorschau einer Änderung.',
+    },
+
+    // Runs, settings and the server
+    { entry: 'progress.run.figure.averagePace', or: 'Pace im Schnitt' },
+    {
+      entry: 'progress.paceCheck.status.struggling',
+      or: 'Langsamer als geplant',
+      note: 'Wenn die Paces im Plan gerade zu schwer sind.',
+    },
+    {
+      entry: 'watch.run.notAuthorized',
+      or: 'Erlaube openRun in der Watch-App: Apps › Training › Verbundene Anwendungen.',
+      note: 'Bitte auf einem deutschen iPhone nachsehen, wie der letzte Punkt heißt.',
+    },
+    {
+      entry: 'data.server.status.choose.title',
+      or: 'Welche Trainingsdaten behalten?',
+      note: 'Wenn auf dem Telefon und auf dem Server verschiedene Daten sind.',
+    },
+    { entry: 'data.server.status.upToDate', or: 'Auf dem neuesten Stand' },
+  ],
 };
