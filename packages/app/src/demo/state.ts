@@ -1,0 +1,163 @@
+import { isOpenEndedBase } from '@openrun/engine';
+import type { IsoDate, Plan } from '@openrun/engine';
+import { contentHash, isRecord } from '@openrun/training';
+import type { ArchivedPlan, TrainingDocument } from '@openrun/training';
+import { LANGUAGE_KEY } from '../lib/language';
+import { restartAt } from '../lib/restart';
+import { setupHash } from '../lib/route';
+import { holdStorage, readStorage, storedKeys, writeStorage } from '../lib/storage';
+import type { StorageHold } from '../lib/storage';
+import { FORMAT_KEY } from '../lib/storedFormat';
+import { THEME_KEY } from '../lib/theme';
+import { UNIT_KEY } from '../lib/unit';
+import { errorName } from '../lib/wipe/launch';
+import { OPENRUN_KEY } from '../lib/wipe/run';
+import { BASE_PLAN_ID, RACE_PLAN_ID } from './example';
+
+// Outside openrun.*, so "Delete all data" leaves it and no example is made after it
+export const DEMO_KEY = 'openrun-demo';
+
+const KEPT_KEYS = [FORMAT_KEY, THEME_KEY, LANGUAGE_KEY, UNIT_KEY];
+
+// The day and build the example was made with, and the fingerprint it had once stored
+export type DemoMarker = {
+  readonly day: IsoDate;
+  readonly build: string;
+  readonly fingerprint: string;
+  readonly noteHidden?: boolean;
+};
+
+// Matches no example, so whatever is stored is kept
+const KEEP_ALL: DemoMarker = { day: '', build: '', fingerprint: '' };
+
+const isMarker = (v: unknown): v is DemoMarker =>
+  isRecord(v) &&
+  typeof v.day === 'string' &&
+  typeof v.build === 'string' &&
+  typeof v.fingerprint === 'string' &&
+  (v.noteHidden === undefined || typeof v.noteHidden === 'boolean');
+
+// undefined without a marker
+export function readMarker(): DemoMarker | undefined {
+  const stored = readStorage.getItem(DEMO_KEY);
+  if (stored === null) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    if (isMarker(parsed)) return parsed;
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+  }
+  console.warn('Ignoring the unreadable demo marker');
+  return KEEP_ALL;
+}
+
+export const saveMarker = (marker: DemoMarker): boolean =>
+  writeStorage.setItem(DEMO_KEY, JSON.stringify(marker));
+
+// Every key that goes when the training is cleared, a setup draft included
+export const clearedKeys = (): string[] =>
+  storedKeys().filter((key) => OPENRUN_KEY.test(key) && !KEPT_KEYS.includes(key));
+
+type StoredPlan = Pick<ArchivedPlan, 'id' | 'plan' | 'history'> & {
+  readonly outcome?: ArchivedPlan['outcome'];
+};
+
+const currentPlan = ({ chain }: TrainingDocument): StoredPlan[] =>
+  chain ? [{ id: chain.currentId, ...chain.current }] : [];
+
+// The plans but the example's own two
+const otherPlans = (doc: TrainingDocument): StoredPlan[] =>
+  [...currentPlan(doc), ...doc.pastPlans].filter(
+    ({ id }) => id !== RACE_PLAN_ID && id !== BASE_PLAN_ID,
+  );
+
+const findRace = (doc: TrainingDocument): StoredPlan | undefined =>
+  [...currentPlan(doc), ...doc.pastPlans].find(({ id }) => id === RACE_PLAN_ID);
+
+const followsByItself = (plan: Plan) => plan.request.kind === 'recovery' || isOpenEndedBase(plan);
+
+// A plan the visitor started or lined up. A recovery and easy running follow the race by themselves
+function hasOwnPlan(doc: TrainingDocument): boolean {
+  const { chain, pastPlans } = doc;
+  const currentIsOwn =
+    chain !== undefined &&
+    chain.currentId !== RACE_PLAN_ID &&
+    chain.raceId !== RACE_PLAN_ID &&
+    !chain.fallback;
+  return (
+    currentIsOwn ||
+    pastPlans.some(({ outcome }) => outcome === 'abandoned') ||
+    otherPlans(doc).some(({ plan }) => !followsByItself(plan))
+  );
+}
+
+// What the visitor can change. The unit, and what advancing the plan or launching the app changes,
+// are left out. undefined without the example
+export function exampleFingerprint(doc: TrainingDocument): string | undefined {
+  const race = findRace(doc);
+  if (!race) return undefined;
+  const { chain, pastPlans, runs, activities, hr } = doc;
+  return contentHash({
+    plan: race.plan,
+    history: race.history,
+    lined: chain?.lined,
+    raceResult: chain?.raceResult ?? pastPlans.find(({ id }) => id === RACE_PLAN_ID)?.raceResult,
+    ownPlan: hasOwnPlan(doc),
+    laterChanges: otherPlans(doc)
+      .filter(({ plan, history }) => plan.log?.length || history.length > 0)
+      .map(({ plan, history }) => ({ log: plan.log, history })),
+    runs,
+    activities,
+    hr,
+  });
+}
+
+export const demoView = (doc: TrainingDocument): 'example' | 'own' =>
+  findRace(doc) && !hasOwnPlan(doc) ? 'example' : 'own';
+
+export const isNoteHidden = (): boolean => readMarker()?.noteHidden === true;
+
+// False when it was not kept
+export const hideNote = (): boolean =>
+  saveMarker({ ...(readMarker() ?? KEEP_ALL), noteHidden: true });
+
+type Restart = { readonly restart?: (hash: string) => void };
+
+// After a success the storage stays on hold until the restart. On failure nothing is changed
+async function clearAndRestart(
+  changes: () => Parameters<StorageHold['commit']>[0],
+  hash: string,
+  { restart = restartAt }: Restart,
+): Promise<boolean> {
+  let hold: StorageHold | undefined;
+  try {
+    hold = holdStorage();
+    await hold.commit(changes());
+  } catch (e) {
+    console.error(`Could not clear the demo: ${errorName(e)}`);
+    hold?.release();
+    return false;
+  }
+  restart(hash);
+  return true;
+}
+
+// False when nothing was deleted
+export const startOwnPlan = (options: Restart = {}): Promise<boolean> =>
+  clearAndRestart(
+    () => ({
+      // Without a marker the next launch would make an example
+      set: new Map(readMarker() ? [] : [[DEMO_KEY, JSON.stringify(KEEP_ALL)]]),
+      remove: clearedKeys(),
+    }),
+    setupHash('kind'),
+    options,
+  );
+
+// False when nothing was deleted
+export const resetExample = (options: Restart = {}): Promise<boolean> =>
+  clearAndRestart(
+    () => ({ set: new Map(), remove: [...clearedKeys(), DEMO_KEY] }),
+    '#/today',
+    options,
+  );

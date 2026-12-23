@@ -6,7 +6,7 @@ import { ServerConnect } from '../sync/serverConnect';
 import { DELETED_FLAG, capacitorWipeDevice } from './device';
 import { errorName, type WipeDevice } from './launch';
 
-const OPENRUN_KEY = /^openrun\./;
+export const OPENRUN_KEY = /^openrun\./;
 
 function logFailure(step: string, e: unknown): void {
   console.error(`Could not delete the data (${step}): ${errorName(e)}`);

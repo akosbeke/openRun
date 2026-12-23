@@ -1,4 +1,8 @@
 declare const __APP_VERSION__: string;
+// True only in the browser demo, so no other build has its code
+declare const __DEMO__: boolean;
+// The commit of a hosted build, or 'local'
+declare const __BUILD_ID__: string;
 
 // Set by the script in index.html
 interface Window {

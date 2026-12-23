@@ -3,9 +3,14 @@ import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 import pkg from './package.json' with { type: 'json' };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __DEMO__: JSON.stringify(mode === 'demo'),
+    // Set by Cloudflare Pages
+    __BUILD_ID__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA ?? 'local'),
+  },
   resolve: {
     alias: {
       '@openrun/coach': fileURLToPath(new URL('../coach/src/index.ts', import.meta.url)),
@@ -20,4 +25,4 @@ export default defineConfig({
     setupFiles: ['src/test/setup.ts'],
     exclude: [...configDefaults.exclude, 'e2e/**'],
   },
-});
+}));
