@@ -5,7 +5,7 @@
 <a href="https://github.com/akosbeke/plan-says-run/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/akosbeke/plan-says-run/ci.yml?branch=main&label=11%2C500%2B%20tests&style=flat-square&labelColor=141416&color=EC8350" alt="Tests: more than 11,500"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MPL--2.0-EC8350?style=flat-square&labelColor=141416&color=EC8350" alt="Licence: MPL-2.0"></a>
 
-**[Try the demo](https://demo.plansays.run)** · [Run your own server](docs/SELF_HOSTING.md) · [Build the iPhone app](docs/SELF_HOSTING.md#build-the-iphone-app)
+**[Try the demo](https://demo.plansays.run)** · [Website](https://plansays.run) · [Run your own server](docs/SELF_HOSTING.md) · [Build the iPhone app](docs/SELF_HOSTING.md#build-the-iphone-app)
 
 </div>
 
