@@ -28,6 +28,22 @@ const SKIP_ACTIONS: Record<SkipSuggestion['kind'], string> = {
   easing: 'Ease off',
 };
 
+// activity: "Your 3 h hike yesterday"
+export function comparedWithRun(
+  activity: string,
+  { comparison, run, runDay }: Pick<ActivitySuggestion, 'comparison' | 'run' | 'runDay'>,
+): string {
+  const planned = `${RUNS_IN_SENTENCE[run]} ${NEAR_DAYS_IN_SENTENCE[runDay]}`;
+  switch (comparison) {
+    case 'harder':
+      return `${activity} was harder than your ${planned}.`;
+    case 'aboutAs':
+      return `${activity} was about as hard as your ${planned}.`;
+    case 'nearly':
+      return `${activity} was nearly as hard as your ${planned}.`;
+  }
+}
+
 // The cards that offer a change. title: read out by screen readers
 export function suggestionText(f: Format, plural: Plural) {
   const { sessionInSentence } = distanceNames(f);
@@ -37,24 +53,12 @@ export function suggestionText(f: Format, plural: Plural) {
       // when: the day of the activity; runDay: of the run
       summary: (
         { type, durationS }: Pick<ActivityRecord, 'type' | 'durationS'>,
-        {
-          when,
-          comparison,
-          run,
-          runDay,
-        }: Pick<ActivitySuggestion, 'when' | 'comparison' | 'run' | 'runDay'>,
-      ): string => {
-        const activity = `${f.hoursMinutes(durationS)} ${activityNoun(type)} ${NEAR_DAYS_IN_SENTENCE[when]}`;
-        const planned = `${RUNS_IN_SENTENCE[run]} ${NEAR_DAYS_IN_SENTENCE[runDay]}`;
-        switch (comparison) {
-          case 'harder':
-            return `Your ${activity} was harder than your ${planned}.`;
-          case 'aboutAs':
-            return `Your ${activity} was about as hard as your ${planned}.`;
-          case 'nearly':
-            return `Your ${activity} was nearly as hard as your ${planned}.`;
-        }
-      },
+        suggestion: Pick<ActivitySuggestion, 'when' | 'comparison' | 'run' | 'runDay'>,
+      ): string =>
+        comparedWithRun(
+          `Your ${f.hoursMinutes(durationS)} ${activityNoun(type)} ${NEAR_DAYS_IN_SENTENCE[suggestion.when]}`,
+          suggestion,
+        ),
       question: 'Go easier on it?',
       shorten: 'Shorten it',
       ease: 'Make it easy',

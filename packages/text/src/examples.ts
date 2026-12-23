@@ -17,6 +17,7 @@ import type {
   StrengthSession,
   TuneUpSession,
 } from '@openrun/engine';
+import type { Grants } from './accessList.js';
 import type { LostData, SyncedOperation } from './codes.js';
 import { EXERCISE_NAMES } from './en/exercises.js';
 import type { Format } from './format.js';
@@ -162,6 +163,17 @@ const HIKE: ActivitySession = {
 };
 const LOGGED = { type: 'swim', amount: { seconds: 2400 } } as const;
 const LOGGED_RIDE = { type: 'cycle', amount: { metres: 24_300 } } as const;
+
+const PACED = { pace: { fast: 240, slow: 250 }, effort: 5 } as const;
+const ZONE_LIMITS = [120, 140, 155, 170] as const;
+const USED_AT = '2026-12-09T09:05:42.000Z';
+const GRANTS: Grants = {
+  plan: 'change',
+  runs: 'see',
+  fitness: 'none',
+  profile: 'none',
+  strength: 'none',
+};
 
 const PROBLEM: Problem = { code: 'plan-too-short', params: { minWeeks: 6, availableWeeks: 4 } };
 const GENERAL: Problem = { code: 'general' };
@@ -1264,5 +1276,89 @@ export const EXAMPLES: Examples<Shown> = {
       ],
     },
     otherVersion: { older: { body: [['iPhone'], ['browser']] } },
+  },
+
+  // Last, like their sections in the review list
+  server: {
+    signIn: { tooManyTries: [[15]] },
+    field: { choosePassword: [[10]], newPassword: [[10]] },
+    problem: {
+      noName: [[{ code: 'noName' }]],
+      nameTooLong: [[{ code: 'nameTooLong', most: 64 }]],
+      nameCharacters: [[{ code: 'nameCharacters' }]],
+      nameTaken: [[{ code: 'nameTaken' }]],
+      passwordTooShort: [[{ code: 'passwordTooShort', least: 10 }]],
+      wrongPassword: [[{ code: 'wrongPassword' }]],
+      wrongCurrentPassword: [[{ code: 'wrongCurrentPassword' }]],
+    },
+    message: { tooManyTries: [[15], [1]] },
+    newPassword: { sub: [['Anna']], disconnects: [['Anna']] },
+    connect: {
+      device: { asks: [['iPhone', 'Anna']] },
+      assistant: { asks: [['Claude']], goesBack: [['claude.ai']] },
+      failed: { tooManyAssistants: [[20]] },
+    },
+    account: {
+      device: [
+        ['iPhone', USED_AT],
+        ['iPhone', null],
+      ],
+      assistant: [
+        ['Claude', GRANTS, '2026-12-01T18:30:00.000Z', USED_AT],
+        ['Claude', GRANTS, USED_AT, null],
+      ],
+      access: [[GRANTS], [{ ...GRANTS, plan: 'none', runs: 'none' }]],
+    },
+  },
+
+  coach: {
+    session: [
+      [RUN, 'km'],
+      [RACE_DAY, 'km'],
+      [{ ...RACE_DAY, name: `"${NAMED}"` }, 'km'],
+      [TUNE_UP, 'km'],
+      [{ ...TUNE_UP, goal: true }, 'km'],
+      [STRENGTH_DAY, 'km'],
+      [HIKE, 'km'],
+    ],
+    day: [
+      ['2026-12-08', [], [RUN], 'km'],
+      ['2026-12-08', [RUN, STRENGTH_DAY], [], 'km'],
+    ],
+    target: [
+      [PACED, 'km'],
+      [{ paceCeiling: 370, effort: 2 }, 'km'],
+      [{ hrZone: 2, effort: 2 }, 'km'],
+      [{ effort: 2 }, 'km'],
+      [{ hrZone: 1, effort: 1 }, 'km', ZONE_LIMITS],
+      [{ hrZone: 2, effort: 2 }, 'km', ZONE_LIMITS],
+      [{ hrZone: 5, effort: 5 }, 'km', ZONE_LIMITS],
+    ],
+    step: [
+      [{ kind: 'run', goal: { type: 'distance', metres: 800 }, target: PACED }, 'km'],
+      [
+        {
+          kind: 'recover',
+          goal: { type: 'time', seconds: 90 },
+          target: { hrZone: 1, effort: 1 },
+        },
+        'km',
+      ],
+    ],
+    targetChange: {
+      run: [['easy', { paceCeiling: 370, effort: 2 }, { hrZone: 2, effort: 2 }, 'km']],
+      goalTime: [
+        [undefined, 2980],
+        [2980, undefined],
+      ],
+      tuneUpTime: [[1450, 1430]],
+    },
+    newFitness: [[44.6]],
+    undo: [[`"${NAMED}"`]],
+    hiddenActivity: [
+      [{ when: 'yesterday', comparison: 'harder', run: 'long', runDay: 'today' }],
+      [{ when: 'today', comparison: 'aboutAs', run: 'quality', runDay: 'tomorrow' }],
+      [{ when: 'today', comparison: 'nearly', run: 'long', runDay: 'tomorrow' }],
+    ],
   },
 };

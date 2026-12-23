@@ -76,6 +76,10 @@ const WHERE: Record<NonNullable<SessionLog['where']>, string> = {
   outdoors: 'szabadban',
 };
 
+// Between other facts
+export const strengthInLabel = ({ type, intensity }: StrengthSession): string =>
+  `${STRENGTH_IN_LABEL[type]}, ${INTENSITIES_IN_SENTENCE[intensity]}`;
+
 // A session of the plan: in rows and labels, on its panel and on its page
 export function sessionText(f: Format): PlanText['session'] {
   const { sessionName, unbrokenSessionName } = distanceNames(f);
@@ -93,8 +97,7 @@ export function sessionText(f: Format): PlanText['session'] {
       `Felkészülési verseny · ${goal ? 'Célidő' : 'Becsült idő'}: ${f.raceTime(targetTimeS)}`,
     strengthNote: ({ type, intensity }) =>
       `${STRENGTH[type]}, ${INTENSITIES_IN_SENTENCE[intensity]}`,
-    strengthInLabel: ({ type, intensity }) =>
-      `${STRENGTH_IN_LABEL[type]}, ${INTENSITIES_IN_SENTENCE[intensity]}`,
+    strengthInLabel,
     activity: {
       planned: 'Betervezve',
       done: 'Teljesítve',

@@ -10,6 +10,7 @@ import { SHELL } from './en/app/shell.js';
 import { WATCH } from './en/app/watch.js';
 import { WELCOME } from './en/app/welcome.js';
 import { changeText } from './en/changes.js';
+import { coachText } from './en/coach.js';
 import { exercise } from './en/exercises.js';
 import { englishFormat } from './en/format.js';
 import {
@@ -24,6 +25,7 @@ import {
 import { problemText } from './en/problems.js';
 import { reasonTexts } from './en/reasons.js';
 import { runName } from './en/runNames.js';
+import { serverPages } from './en/server.js';
 import { watchStep } from './en/watch.js';
 import { adjustText as hungarianAdjust } from './hu/app/adjust.js';
 import { dataText as hungarianData } from './hu/app/data.js';
@@ -37,12 +39,14 @@ import { SHELL as HUNGARIAN_SHELL } from './hu/app/shell.js';
 import { WATCH as HUNGARIAN_WATCH } from './hu/app/watch.js';
 import { WELCOME as HUNGARIAN_WELCOME } from './hu/app/welcome.js';
 import { changeText as hungarianChange } from './hu/changes.js';
+import { coachText as hungarianCoach } from './hu/coach.js';
 import { exercise as hungarianExercise } from './hu/exercises.js';
 import { hungarianFormat } from './hu/format.js';
 import * as hungarianNames from './hu/names.js';
 import { problemText as hungarianProblem } from './hu/problems.js';
 import { reasonTexts as hungarianReasons } from './hu/reasons.js';
 import { runName as hungarianRunName } from './hu/runNames.js';
+import { serverPages as hungarianServer } from './hu/server.js';
 import { watchStep as hungarianWatchStep } from './hu/watch.js';
 import type { Language } from './languages.js';
 import { listIn } from './list.js';
@@ -66,6 +70,7 @@ export function english(region?: string) {
     activityNoun,
     adjust: adjustText(format, plural, plan),
     change,
+    coach: coachText(format, plan),
     data: dataText(format, plural, shared, change, problem),
     effortName: EFFORT_NAMES,
     exercise,
@@ -77,6 +82,7 @@ export function english(region?: string) {
     problem,
     progress: progressText(format, plural, plan, change),
     runName,
+    server: serverPages(plural),
     sessionName,
     settings: settingsText(plan),
     setup,
@@ -107,6 +113,7 @@ export function hungarian(region?: string): Text {
     activityNoun: hungarianNames.activityNoun,
     adjust: hungarianAdjust(format, plan),
     change,
+    coach: hungarianCoach(format, plan),
     data: hungarianData(format, shared, change, problem),
     effortName: hungarianNames.EFFORT_NAMES,
     exercise: hungarianExercise,
@@ -118,6 +125,7 @@ export function hungarian(region?: string): Text {
     problem,
     progress: hungarianProgress(format, plan, change),
     runName: hungarianRunName,
+    server: hungarianServer(format),
     sessionName,
     settings: hungarianSettings(plan),
     setup: hungarianSetup(format, listIn('hu'), shared),
