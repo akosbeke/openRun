@@ -21,11 +21,11 @@ describe('RunWalkStep', () => {
 
   it('sets a common value from its row', () => {
     const { draft } = renderStep('runWalk', { kind: 'runWalk' });
-    press('10 minutes');
+    press('10\u00a0minutes');
     expect(draft().runWalk?.minutes).toBe(10);
-    expect(screen.getByRole('button', { name: '10 minutes' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    expect(
+      screen.getByRole('button', { name: '10\u00a0minutes' }).getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 
   it('steps minutes between 0 and 30', () => {

@@ -149,7 +149,7 @@ describe('ShortenSheet', () => {
     const { propose } = show(milesPlan(), MILES_RUN, renderInMiles);
     type('Length in miles', '1.5');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('Enter between 2 mi and 3.5 mi.');
+    expect(screen.getByRole('alert').textContent).toBe('Enter between 2\u00a0mi and 3.5\u00a0mi.');
     expectNoKm();
     expect(propose).not.toHaveBeenCalled();
   });
@@ -158,7 +158,7 @@ describe('ShortenSheet', () => {
     const { propose, onClose } = show(TIMED, TIMED_RUN);
     type('Length in minutes', '10');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('Enter at least 15 minutes.');
+    expect(screen.getByRole('alert').textContent).toBe('Enter at least 15\u00a0minutes.');
     expect(propose).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

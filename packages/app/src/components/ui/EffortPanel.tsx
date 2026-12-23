@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Effort } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { OWN_WORDS } from '../../lib/ownWords';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
@@ -82,9 +83,9 @@ export function HeroHead({
       </div>
       <div className="hero-text">
         <Title className={ownWords ? `hero-title ${OWN_WORDS}` : 'hero-title'} ref={titleRef}>
-          {title}
+          {unbroken(title)}
         </Title>
-        {sub !== undefined && <p className="hero-sub">{sub}</p>}
+        {sub !== undefined && <p className="hero-sub">{unbroken(sub)}</p>}
       </div>
     </>
   );

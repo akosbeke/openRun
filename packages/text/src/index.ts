@@ -27,4 +27,4 @@ export type { Format, Measure, Measures } from './format.js';
 export { LANGUAGE_NAMES, OFFERED, pickLanguage } from './languages.js';
 export type { Language } from './languages.js';
 export type { Rich } from './rich.js';
-export { unbroken } from './unbroken.js';
+export { UNIT_PATTERN, unbroken } from './unbroken.js';

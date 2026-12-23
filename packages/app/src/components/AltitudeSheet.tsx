@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { FC } from 'react';
 import { ALTITUDE_PACE_CUTOFF_M, FEET_PER_METRE, ceilingFt, daysBetween } from '@openrun/engine';
 import type { IsoDate, Plan } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import type { Propose } from '../lib/planStore';
 import { startMessage, useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
@@ -103,7 +104,7 @@ export const AltitudeSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            {adjust.altitude.hint(noPaces, symbol)}
+            {unbroken(adjust.altitude.hint(noPaces, symbol))}
           </span>
         </div>
       </div>

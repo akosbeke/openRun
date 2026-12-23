@@ -1155,6 +1155,9 @@ const STAYS: Stay[] = [
   ],
 ];
 
+// The rows are written with plain spaces; the app keeps a number and its unit together
+const alertText = () => screen.getByRole('alert').textContent?.replaceAll('\u00a0', ' ');
+
 const showStay = ([
   sheet,
   ,
@@ -1172,7 +1175,7 @@ const showStay = ([
   type('To', end);
   if (sheet === 'altitude') type(/^Elevation in /, height);
   press(/^Preview/);
-  return screen.getByRole('alert').textContent;
+  return alertText();
 };
 
 const DRAFT: SetupDraft = {
@@ -1393,7 +1396,7 @@ const showZone = ([, , setting, label, typed]: Zone) => {
   );
   type(label, typed);
   fireEvent.blur(screen.getByLabelText(label));
-  return screen.getByRole('alert').textContent;
+  return alertText();
 };
 
 // A lined-up race behind the recovery starts on the Monday after it
@@ -1438,7 +1441,7 @@ describe('the sentence for each thing a runner can get wrong', () => {
 
   it.each(ROWS)('%s: %s', (sheet, _cause, sentence, make, unit = 'km') => {
     SHEETS[sheet](make, unit);
-    expect(screen.getByRole('alert').textContent).toBe(sentence);
+    expect(alertText()).toBe(sentence);
   });
 
   it.each(STAYS)('%s: %s', (...row) => {
@@ -1446,7 +1449,6 @@ describe('the sentence for each thing a runner can get wrong', () => {
   });
 
   it.each(ANSWERS)('setup %s: %s', (...row) => {
-    // Beside a choice a number stays with its unit
     expect(showStep(row)?.replaceAll('\u00a0', ' ')).toBe(row[2]);
   });
 
@@ -1465,11 +1467,11 @@ describe('the sentence for each thing a runner can get wrong', () => {
 
   const followsLanguage = (english: string) => {
     speak('hu');
-    const hungarian = screen.getByRole('alert').textContent;
+    const hungarian = alertText();
     expect(hungarian).toMatch(/\S/);
     expect(hungarian).not.toBe(english);
     speak('en');
-    expect(screen.getByRole('alert').textContent).toBe(english);
+    expect(alertText()).toBe(english);
   };
 
   it.each(firstOfEach)(
@@ -1506,7 +1508,7 @@ describe('the sentence for each thing a runner can get wrong', () => {
       'km',
     );
     press('Raise max heart rate');
-    const english = screen.getByRole('alert').textContent ?? '';
+    const english = alertText() ?? '';
     expect(english).toBe(textFor('en').settings.zones.saveFailed);
     followsLanguage(english);
   });

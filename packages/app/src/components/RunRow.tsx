@@ -34,7 +34,7 @@ export function RunRow({ run, date }: { run: RunSummary; date: IsoDate }) {
         <span className="past-run-stats">
           <span className="past-run-distance">{text.format.runDistance(run.distanceM, unit)}</span>
           <span className="past-run-pace">
-            {`${text.format.raceTime(run.movingS)} · ${pace === undefined ? '–' : text.format.paceWithUnit(pace, unit)}`}
+            {`${text.format.raceTime(run.movingS)} · ${pace === undefined ? '–' : text.format.unbroken.paceWithUnit(pace, unit)}`}
           </span>
         </span>
       </a>

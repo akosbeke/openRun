@@ -207,7 +207,6 @@ export function Settings({
         {canFollow && (
           <Row
             title={words.planStillIn[unit === 'mi' ? 'km' : 'mi']}
-            ownWords
             value={words.changePlanUnit}
             onClick={() => setUnitOpen(true)}
           />

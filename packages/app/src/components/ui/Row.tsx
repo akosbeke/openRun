@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react';
+import { unbrokenNode } from '../../lib/unbroken';
 import { unbroken } from '@openrun/text';
 import { OWN_WORDS } from '../../lib/ownWords';
 import { Icon } from './Icon';
@@ -58,11 +59,9 @@ export function Row({
       )}
       <span className="row-text">
         <span className={ownWords ? `row-title ${OWN_WORDS}` : 'row-title'}>{unbroken(title)}</span>{' '}
-        {sub !== undefined && (
-          <span className="row-sub">{typeof sub === 'string' ? unbroken(sub) : sub}</span>
-        )}
+        {sub !== undefined && <span className="row-sub">{unbrokenNode(sub)}</span>}
       </span>{' '}
-      {value !== undefined && <span className="row-value">{value}</span>}
+      {value !== undefined && <span className="row-value">{unbrokenNode(value)}</span>}
       {end ??
         (opens && (
           <span className="row-chevron">

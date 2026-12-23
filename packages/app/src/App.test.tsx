@@ -1,4 +1,4 @@
-import { textFor } from '@openrun/text';
+import { textFor, unbroken } from '@openrun/text';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   generatePlan,
@@ -1401,7 +1401,7 @@ describe('App', () => {
     expect(row.textContent).toContain('Completed');
     fireEvent.click(row);
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/past\//));
-    expect(await screen.findByRole('heading', { level: 1, name: '10 km race' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: '10\u00a0km race' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Adjust plan' })).toBeNull();
     const pastHash = window.location.hash;
     const first = fixturePlans.benchmark.weeks[0]?.sessions[0];
@@ -1947,7 +1947,7 @@ describe('App', () => {
     expect(
       await screen.findByRole('heading', {
         level: 2,
-        name: `${text.runName(run.nameId)}\n${text.plan.session.size(run, 'km')}`,
+        name: `${text.runName(run.nameId)}\n${unbroken(text.plan.session.size(run, 'km'))}`,
       }),
     ).toBeTruthy();
   });
@@ -3144,7 +3144,7 @@ describe('App run screen', () => {
       const rows = within(
         within(screen.getByRole('dialog', { name: 'Link a run' })).getByRole('list'),
       ).getAllByRole('button');
-      expect(rows.map((r) => r.textContent)).toEqual(['Thu 26 Nov 45:00 8.00 km']);
+      expect(rows.map((r) => r.textContent)).toEqual(['Thu 26 Nov 45:00 8.00\u00a0km']);
     });
   });
 
@@ -3868,8 +3868,8 @@ describe('App units', () => {
     expect(storedChain().plan).toEqual(fixturePlans.benchmark);
     await open('#/workout/2026-12-12-run-1?date=2026-12-11');
     const text = () => document.body.textContent;
-    await waitFor(() => expect(text()).toMatch(/\d mi(?!n)/));
-    expect(text()).not.toMatch(/\d km/);
+    await waitFor(() => expect(text()).toMatch(/\d\smi(?!n)/));
+    expect(text()).not.toMatch(/\d\skm/);
     cleanup();
     openSettings();
     expect(chosen('miles')).toBe(true);

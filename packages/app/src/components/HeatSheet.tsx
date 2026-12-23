@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { FC } from 'react';
 import { HEAT_MIN_C, HEAT_PACE_CUTOFF_C, conditionsOn, floorF } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import type { PlanChangeBody } from '@openrun/training';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';
@@ -96,7 +97,7 @@ export const HeatSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            {adjust.heat.hint(low, noPaces, symbol)}
+            {unbroken(adjust.heat.hint(low, noPaces, symbol))}
           </span>
         </div>
       </div>

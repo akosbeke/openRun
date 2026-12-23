@@ -1,4 +1,4 @@
-import { textFor } from '@openrun/text';
+import { textFor, unbroken } from '@openrun/text';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
   InvalidRequestError,
@@ -626,7 +626,7 @@ describe('RunScreen linking', () => {
     const rows = offered();
     expect(rows).toHaveLength(weekRuns.length);
     expect(rows[0]?.textContent).toBe(
-      `${text.runName(session(CRUISE).nameId)} Thu 26 Nov ${text.plan.session.size(session(CRUISE), 'km')}`,
+      `${text.runName(session(CRUISE).nameId)} Thu 26 Nov ${unbroken(text.plan.session.size(session(CRUISE), 'km'))}`,
     );
   });
 

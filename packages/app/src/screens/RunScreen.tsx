@@ -21,6 +21,7 @@ import type {
   SessionLog,
   TrackPoint,
 } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { BackToActivity } from '../components/BackToActivity';
 import { HrChart } from '../components/HrChart';
 import { LinkSheet } from '../components/LinkSheet';
@@ -207,7 +208,7 @@ function UnlinkRun({
             </>
           }
         >
-          <p className="body">{unlink.body(planned, attached)}</p>
+          <p className="body">{unbroken(unlink.body(planned, attached))}</p>
         </SheetForm>
       )}
     </>
@@ -307,7 +308,7 @@ function DeleteRun({ linked, onDelete }: { linked: boolean; onDelete: () => Prom
             </>
           }
         >
-          <p className="body">{words.body(linked)}</p>
+          <p className="body">{unbroken(words.body(linked))}</p>
         </SheetForm>
       )}
     </div>

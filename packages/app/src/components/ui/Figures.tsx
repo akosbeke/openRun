@@ -1,3 +1,4 @@
+import { unbroken } from '@openrun/text';
 import type { Measure as MeasureParts } from '@openrun/text';
 import { OWN_WORDS } from '../../lib/ownWords';
 import { Measure } from '../Measure';
@@ -17,7 +18,9 @@ export const Figures = ({ figures, columns }: { figures: readonly Figure[]; colu
       return (
         <div key={label ?? i} className="figure">
           <span className={`figure-label ${OWN_WORDS}`}>
-            {[...(label === undefined ? [] : [label]), ...words(value.slice(0, first))].join(' ')}
+            {unbroken(
+              [...(label === undefined ? [] : [label]), ...words(value.slice(0, first))].join(' '),
+            )}
           </span>{' '}
           <span className="figure-value">
             <Measure parts={value.slice(first)} />

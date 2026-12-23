@@ -157,7 +157,7 @@ describe('EffortPanel', () => {
     );
     const link = screen.getByRole('link');
     expect(link.getAttribute('href')).toBe('#/workout/a');
-    expect(within(link).getByRole('heading', { level: 2, name: 'Tempo 8 km' })).toBeTruthy();
+    expect(within(link).getByRole('heading', { level: 2, name: 'Tempo 8\u00a0km' })).toBeTruthy();
     for (const text of ['Threshold', 'Strong and steady.', '48 min'])
       expect(within(link).getByText(text)).toBeTruthy();
   });

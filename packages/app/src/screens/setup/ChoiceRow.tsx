@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { FC, ReactNode } from 'react';
+import { unbrokenNode } from '../../lib/unbroken';
 import { unbroken } from '@openrun/text';
 import { OWN_WORDS } from '../../lib/ownWords';
 
@@ -39,11 +40,7 @@ export const ChoiceRow: FC<{
               </>
             )}
           </span>
-          {detail !== undefined && (
-            <span className="choice-detail">
-              {typeof detail === 'string' ? unbroken(detail) : detail}
-            </span>
-          )}
+          {detail !== undefined && <span className="choice-detail">{unbrokenNode(detail)}</span>}
         </span>
       </>
     )}

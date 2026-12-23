@@ -19,7 +19,7 @@ export const PageHeader = ({
     {back}
     <div className="page-header-text">
       {title !== undefined && (
-        <h1 className={ownWords ? `page-title ${OWN_WORDS}` : 'page-title'}>{title}</h1>
+        <h1 className={ownWords ? `page-title ${OWN_WORDS}` : 'page-title'}>{unbroken(title)}</h1>
       )}
       {sub !== undefined && <p className="page-sub">{unbroken(sub)}</p>}
     </div>

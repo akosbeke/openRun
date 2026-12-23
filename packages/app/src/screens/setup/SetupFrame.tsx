@@ -46,7 +46,7 @@ export const SetupFrame: FC<FrameProps & { footer: ReactNode; children?: ReactNo
       </div>
       <div className="setup-head">
         <p className="setup-eyebrow">{eyebrow}</p>
-        <h1 className="page-title">{title}</h1>
+        <h1 className="page-title">{unbroken(title)}</h1>
         {why !== undefined && <p className="setup-why">{unbroken(why)}</p>}
       </div>
       <div className="setup-body">{children}</div>

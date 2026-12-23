@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { unbroken } from '@openrun/text';
 import { addActivity } from '@openrun/engine';
 import type { ActivityType, IsoDate, Plan } from '@openrun/engine';
 import { textFor } from '@openrun/text';
@@ -159,7 +160,7 @@ describe('ActivitySheet', () => {
     show();
     fill(date, minutes);
     fireEvent.click(submit());
-    expect(screen.getByRole('alert').textContent).toBe(message);
+    expect(screen.getByRole('alert').textContent).toBe(unbroken(message));
   });
 
   it('leaves a run that is done and waiting for import where it is', () => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FC } from 'react';
 import { paceCheck } from '@openrun/engine';
 import type { IsoDate, PaceCheck, PaceSession, Plan } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { BackLink } from '../components/BackLink';
 import { PaceChart, hasPaceData } from '../components/PaceChart';
 import { Icon } from '../components/ui/Icon';
@@ -36,7 +37,7 @@ function Sessions({ sessions }: { sessions: readonly PaceSession[] }) {
       )}
       {conditioned.map(({ sessionId, date, conditions }) => (
         <p key={sessionId} className="pace-note">
-          {words.notCounted(date, conditions)}
+          {unbroken(words.notCounted(date, conditions))}
         </p>
       ))}
       {unpaced.length > 0 && (

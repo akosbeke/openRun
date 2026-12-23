@@ -83,10 +83,10 @@ describe('RestoreSheet', () => {
   it('names a plan in the unit of the app', () => {
     const unnamed = { ...base, race: { ...base.race, name: '', distance: { customM: 8047 } } };
     show(summary({ plan: { kind: 'restored', request: unnamed, end: '2027-05-02' } }), {}, 'mi');
-    expect(line('Your plan')).toContain('5 mi race');
+    expect(line('Your plan')).toContain('5\u00a0mi race');
     cleanup();
     show(summary({ plan: { kind: 'restored', request: unnamed, end: '2027-05-02' } }));
-    expect(line('Your plan')).toContain('8 km race');
+    expect(line('Your plan')).toContain('8\u00a0km race');
   });
 
   it('says where the plan here goes', () => {

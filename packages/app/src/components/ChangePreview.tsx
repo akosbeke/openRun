@@ -160,7 +160,7 @@ export const ChangePreview: FC<{
         )}
         {recheck?.error !== undefined && (
           <p role="alert" className="sheet-message">
-            {recheck.error}
+            {unbroken(recheck.error)}
           </p>
         )}
         <div className="sheet-actions">

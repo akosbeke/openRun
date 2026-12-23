@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { checkRunRecord, generatePlan, logSession, summarize } from '@openrun/engine';
 import type { Session } from '@openrun/engine';
+import { UNIT_PATTERN } from '@openrun/text';
 import type { Page } from '@playwright/test';
 import { expectNoSidewaysScroll, expectStill, frames, storedPlan } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
@@ -125,7 +126,7 @@ export async function open(page: Page, hash: string, textSize = 16) {
 // that overlap. Left out: charts, which keep their size, the weeks beside the shown one, and setup's
 // footer, which the page scrolls under
 const badTexts = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate((unit) => {
     const root = document.querySelector('[role="dialog"]') ?? document.querySelector('#root');
     if (!root) throw new Error('No page');
     const skip =
@@ -166,7 +167,8 @@ const badTexts = (page: Page) =>
           break;
         }
       }
-      // In Hungarian openRun's own names break at a syllable
+      // In Hungarian openRun's own names break at a syllable. A browser without its hyphenation breaks
+      // them anywhere, so a break inside .own-words is not judged
       const words = parent.closest('.own-words:lang(hu)') ? [] : text.matchAll(/[^\s\-–/·]+/g);
       for (const { 0: word, index } of words) {
         const start = (node.textContent ?? '').indexOf(text) + index;
@@ -174,10 +176,20 @@ const badTexts = (page: Page) =>
         if (word !== 'Internationaler' && isBroken(start, word.length))
           bad.push(`"${word}" breaks in "${text}"`);
       }
-      const measures =
-        /\d+\s×\s\d+|\d\s\/\s[\d.,]+|[\d:.,–]*\d\s(?:(?:\/?(?:km|mi)|m|ft|s|mp|h|min|bpm|mph)(?!\p{L})|°|perc|óra|mérföld)/gu;
+      const measures = new RegExp(
+        String.raw`\d+\s×\s\d+|\d\s/\s[\d.,]+|[\d:.,–]*\d\s(?:${unit})`,
+        'gu',
+      );
       const inTable = /[\d:.]+–[\d:.]+|Zone \d|\d\. zóna/g;
-      for (const pattern of parent.closest('td, th, .step') ? [measures, inTable] : [measures])
+      // It can also break at another width, if its space is not a no-break one
+      const wraps = getComputedStyle(parent).whiteSpace !== 'nowrap';
+      for (const { 0: value } of (node.textContent ?? '').matchAll(measures))
+        if (wraps && value.includes(' ')) bad.push(`"${value}" can break in "${text}"`);
+      for (const pattern of parent.closest(
+        'td, th, .step, .checklist, .next-run, .today .row-title',
+      )
+        ? [measures, inTable]
+        : [measures])
         for (const { 0: value, index } of (node.textContent ?? '').matchAll(pattern))
           if (isBroken(index, value.length)) bad.push(`"${value}" breaks in "${text}"`);
       for (const box of rects) lines.push({ text, box, node });
@@ -202,7 +214,7 @@ const badTexts = (page: Page) =>
     for (const field of root.querySelectorAll<HTMLInputElement>('.zones-limit, .stepper-value'))
       if (field.scrollWidth > field.clientWidth) bad.push(`The field ${field.className} cuts`);
     return bad;
-  });
+  }, UNIT_PATTERN);
 
 // Just under the layouts of large text, the step of iOS whose rows keep their picture, the steps above,
 // and the largest

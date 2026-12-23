@@ -36,7 +36,7 @@ test.describe('shortening a session', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
     expect(page.url()).toBe(url);
     await expect(heading).not.toHaveText(before);
-    const size = Number(/([\d.]+) (?:km|mi|min)/.exec(await heading.innerText())?.[1]);
+    const size = Number(/([\d.]+)\s(?:km|mi|min)/.exec(await heading.innerText())?.[1]);
     expect(Math.abs(size - shorter)).toBeLessThanOrEqual(1);
     await page.goto('/#/plan');
     await expect(historyEntries(page)).toHaveText(/^Shorten /);

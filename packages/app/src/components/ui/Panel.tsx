@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { unbroken } from '@openrun/text';
 import { Icon } from './Icon';
 
 export const Panel = ({
@@ -16,10 +17,10 @@ export const Panel = ({
     {title !== undefined && (
       <h2 className="panel-title">
         {href === undefined ? (
-          title
+          unbroken(title)
         ) : (
           <a className="panel-link" href={href}>
-            {title}
+            {unbroken(title)}
             <Icon name="chevron" size={20} />
           </a>
         )}

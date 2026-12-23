@@ -123,7 +123,7 @@ describe('PlanScreen', () => {
 
   it('names an unnamed race by its distance', () => {
     show(namedRace(''), '2027-01-10');
-    expect(subLine()).toBe('10 km race, 24 January');
+    expect(subLine()).toBe('10\u00a0km race, 24 January');
   });
 
   it('marks week 1 from its Monday after a mid-week lead-in week', () => {
@@ -158,7 +158,7 @@ describe('PlanScreen', () => {
       .find(
         (a) => a.getAttribute('href') === toHash({ name: 'workout', id: race.id }, '2026-11-26'),
       );
-    expect(link?.textContent).toContain('10 km');
+    expect(link?.textContent).toContain('10\u00a0km');
   });
 
   it('puts your plans, the history and the details after the weeks', () => {

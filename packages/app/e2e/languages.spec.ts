@@ -20,7 +20,7 @@ import {
 
 test.use({ timezoneId: 'Europe/Berlin', reducedMotion: 'reduce', locale: 'hu-HU' });
 
-// Words that are right in both languages, beside single letters and what the test typed
+// Words that are right in both languages, beside single letters
 const SAME: Record<string, readonly string[]> = {
   units: ['km', 'mi', 'bpm'],
   names: ['openRun', 'openGym', 'VDOT', 'MPL', 'JSON', 'CSV'],
@@ -30,12 +30,13 @@ const SAME: Record<string, readonly string[]> = {
   activities: ['HIIT', 'Pilates', 'snowboard', 'sport'],
   'spelled the same': ['app', 'Auto', 'is', 'max', 'most'],
 };
+// What the test typed, which stands in its own language
 const TYPED = [RACE, DRAFT.you.injuryNotes];
 
 const wordsOf = (texts: readonly string[]) =>
   new Set(texts.flatMap((text) => text.match(/\p{L}{2,}/gu) ?? []).map((w) => w.toLowerCase()));
 
-const known = wordsOf([...Object.values(SAME).flat(), ...TYPED]);
+const known = wordsOf(Object.values(SAME).flat());
 
 // The words on screen, also those a screen reader says. A language's own name stands in itself
 async function shownWords(page: Page) {
@@ -49,7 +50,10 @@ async function shownWords(page: Page) {
       if (node.parentElement && !own(node.parentElement)) found.push(node.textContent ?? '');
     return found;
   });
-  return wordsOf(texts);
+  const unbroken = texts.map((text) => text.replaceAll('\u00a0', ' '));
+  return wordsOf(
+    unbroken.map((text) => TYPED.reduce((t, typed) => t.replaceAll(typed, ' '), text)),
+  );
 }
 
 type Screen = {
@@ -119,6 +123,14 @@ const SCREENS: Record<string, readonly Screen[]> = {
     sheet('Days', '/plan', adjust('days')),
     sheet('Style', '/plan', adjust('style')),
     sheet('Activity', '/plan', adjust('activity')),
+    sheet('Hot day', workout(hard), session('heat')),
+    sheet('Hot day, refused', workout(hard), async (page, text) => {
+      await session('heat')(page, text);
+      await page.getByRole('dialog').getByRole('textbox').fill('70');
+      await tap(page, text.adjust.preview);
+      await expect(page.getByRole('alert')).toBeVisible();
+    }),
+    sheet('Altitude', '/plan', adjust('altitude')),
     sheet('Session', workout(hard), session()),
     sheet('Shorten', workout(hard), session('shorten')),
     sheet('Move', workout(hard), session('move')),

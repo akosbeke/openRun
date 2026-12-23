@@ -66,7 +66,7 @@ test.describe('miles', () => {
     await sheet.getByRole('button', { name: 'Treadmill' }).click();
     const rep = sheet.getByRole('group', { name: 'Rep 1' });
     const speed = rep.locator('.log-rep-speed');
-    await expect(speed).toHaveText(/^\d+\.\d mph$/);
+    await expect(speed).toHaveText(/^\d+\.\d\smph$/);
     const planned = parseFloat(await speed.innerText());
     await rep.getByLabel('Faster').click();
     await expect(speed).toHaveText(`${(planned + 0.1).toFixed(1)} mph`);
@@ -108,7 +108,7 @@ test.describe('miles', () => {
     await expect.poll(async () => inHalfMiles((await laterRun()) ?? NaN)).toBe(true);
     await expect.poll(() => storedUnit(page)).toBe('mi');
     await openRun();
-    await expect(heading).toHaveText(/(?<![\d.])\d+(\.5)? mi\b/);
+    await expect(heading).toHaveText(/(?<![\d.])\d+(\.5)?\smi\b/);
 
     await page.goto('/#/plan');
     await expect(historyEntries(page)).toHaveText(/^Plan in miles: from /);
@@ -120,7 +120,7 @@ test.describe('miles', () => {
     await expectMilesOnly(page, 'mi');
     await openRun();
     const miles = String(Number(before.miles.toFixed(1))).replace('.', '\\.');
-    await expect(heading).toHaveText(new RegExp(`(?<![\\d.])${miles} mi\\b`));
+    await expect(heading).toHaveText(new RegExp(`(?<![\\d.])${miles}\\smi\\b`));
     await page.goto('/#/settings');
     await expect(
       page.getByRole('button', { name: 'Your plan is still in km Change' }),

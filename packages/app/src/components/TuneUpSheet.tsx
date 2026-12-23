@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { FC } from 'react';
 import { MILE_M, distanceMetres } from '@openrun/engine';
 import type { DistanceUnit, IsoDate, Plan, TuneUp } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import type { NamedDistance } from '@openrun/text';
 import { parseDecimal } from '../lib/decimalInput';
 import { raceSession } from '../lib/dates';
@@ -134,7 +135,7 @@ export const TuneUpSheet: FC<{
                   checked={choice === option}
                   onChange={() => changed(setChoice)(option)}
                 />
-                {option === 'other' ? words.other : text.shared.distanceLabel[option]}
+                {option === 'other' ? words.other : unbroken(text.shared.distanceLabel[option])}
               </label>
             ))}
           </div>

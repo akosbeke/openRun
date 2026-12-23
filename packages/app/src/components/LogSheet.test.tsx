@@ -73,7 +73,7 @@ describe('LogSheet', () => {
     const [first] = rows(dialog);
     if (!first) throw new Error('expected a rep row');
     fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
-    expect(first.textContent).toContain('11,5 km/h');
+    expect(first.textContent).toContain('11,5\u00a0km/h');
     expect(first.textContent).toContain('+0,1');
   });
 
@@ -81,12 +81,12 @@ describe('LogSheet', () => {
     const { dialog, onSave, onClose } = open(CRUISE);
     const reps = rows(dialog);
     expect(reps).toHaveLength(3);
-    expect(reps.every((r) => r.textContent?.includes('1 km'))).toBe(true);
-    expect(reps.every((r) => r.textContent?.includes('11.4 km/h'))).toBe(true);
+    expect(reps.every((r) => r.textContent?.includes('1\u00a0km'))).toBe(true);
+    expect(reps.every((r) => r.textContent?.includes('11.4\u00a0km/h'))).toBe(true);
     const first = reps[0];
     if (!first) throw new Error('expected a rep row');
     fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
-    expect(first.textContent).toContain('11.5 km/h');
+    expect(first.textContent).toContain('11.5\u00a0km/h');
     expect(first.textContent).toContain('+0.1');
     pickEffort(dialog, 6);
     save(dialog);
@@ -107,11 +107,11 @@ describe('LogSheet', () => {
     const { dialog } = open(FARTLEK);
     const reps = rows(dialog);
     expect(reps).toHaveLength(5);
-    expect(reps[0]?.textContent).toContain('2 min');
+    expect(reps[0]?.textContent).toContain('2\u00a0min');
     const first = reps[0];
     if (!first) throw new Error('expected a rep row');
     fireEvent.click(within(first).getByRole('button', { name: 'Slower' }));
-    expect(first.textContent).toContain('12.2 km/h');
+    expect(first.textContent).toContain('12.2\u00a0km/h');
     expect(first.textContent).toContain('−0.1');
   });
 
@@ -142,9 +142,9 @@ describe('LogSheet', () => {
     expect(reps).toHaveLength(3);
     const first = reps[0];
     if (!first) throw new Error('expected a rep row');
-    expect(first.textContent).toContain('5:16 /km');
+    expect(first.textContent).toContain('5:16\u00a0/km');
     fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
-    expect(first.textContent).toContain('5:13 /km');
+    expect(first.textContent).toContain('5:13\u00a0/km');
     expect(first.textContent).toContain('−0:03');
     save(dialog);
     const [plan] = onSave.mock.calls[0] ?? [];
@@ -164,13 +164,13 @@ describe('LogSheet', () => {
     if (!first) throw new Error('expected a rep row');
     const pace = () => within(first).getByRole('status').textContent;
     const seen = [pace()];
-    while (pace() !== '2:24 /km') {
+    while (pace() !== '2:24\u00a0/km') {
       fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
       expect(pace()).not.toBe(seen.at(-1));
       seen.push(pace());
     }
     fireEvent.click(within(first).getByRole('button', { name: 'Faster' }));
-    expect(pace()).toBe('2:24 /km');
+    expect(pace()).toBe('2:24\u00a0/km');
   });
 
   it('leaves the rep paces out again when the switch is turned off', () => {
@@ -296,10 +296,10 @@ describe('LogSheet', () => {
     if (!first) throw new Error('expected a rep row');
     const faster = within(first).getByRole('button', { name: 'Faster' });
     for (let i = 0; i < 200; i++) fireEvent.click(faster);
-    expect(first.textContent).toContain('25.0 km/h');
+    expect(first.textContent).toContain('25.0\u00a0km/h');
     const slower = within(first).getByRole('button', { name: 'Slower' });
     for (let i = 0; i < 300; i++) fireEvent.click(slower);
-    expect(first.textContent).toContain('3.0 km/h');
+    expect(first.textContent).toContain('3.0\u00a0km/h');
   });
 
   it('starts from the saved log when editing', () => {
@@ -330,7 +330,7 @@ describe('LogSheet', () => {
     expect(
       within(dialog).getByRole('button', { name: 'Treadmill' }).getAttribute('aria-pressed'),
     ).toBe('true');
-    expect(rows(dialog)[0]?.textContent).toContain('11.0 km/h');
+    expect(rows(dialog)[0]?.textContent).toContain('11.0\u00a0km/h');
     expect(
       within(within(dialog).getByRole('group', { name: 'Effort' }))
         .getByRole('button', { name: '8' })
@@ -393,7 +393,7 @@ describe('LogSheet', () => {
       const { dialog } = openSeeded();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Treadmill' }));
       expect(rows(dialog).map((r) => r.textContent)).toEqual(
-        recorded.map((kph) => expect.stringContaining(`${kph.toFixed(1)} km/h`)),
+        recorded.map((kph) => expect.stringContaining(`${kph.toFixed(1)}\u00a0km/h`)),
       );
     });
 
@@ -703,10 +703,10 @@ describe('LogSheet', () => {
 
     it('starts at the planned speed in mph, steps by 0.1 mph and saves the unit', () => {
       const { dialog, press, savedLog, speeds, deltas } = openIn('mi');
-      expect(speeds()).toEqual(['7.1 mph', '7.1 mph', '7.1 mph']);
+      expect(speeds()).toEqual(['7.1\u00a0mph', '7.1\u00a0mph', '7.1\u00a0mph']);
       expect(deltas()).toEqual(['', '', '']);
       press(0, 'Faster');
-      expect(speeds()).toEqual(['7.2 mph', '7.1 mph', '7.1 mph']);
+      expect(speeds()).toEqual(['7.2\u00a0mph', '7.1\u00a0mph', '7.1\u00a0mph']);
       expect(deltas()).toEqual(['+0.1', '', '']);
       pickEffort(dialog, 6);
       const log = savedLog();
@@ -724,7 +724,7 @@ describe('LogSheet', () => {
     it('shows a log typed in mph in km/h and keeps it as stored when no speed changes', () => {
       const entry: SessionLog = { ...treadmill, repKph: inMph, repUnit: 'mi' };
       const { dialog, savedLog, speeds, deltas } = openIn('km', entry);
-      expect(speeds()).toEqual(['10.9 km/h', '11.3 km/h', '11.4 km/h']);
+      expect(speeds()).toEqual(['10.9\u00a0km/h', '11.3\u00a0km/h', '11.4\u00a0km/h']);
       expect(deltas()).toEqual(['−0.5', '−0.1', '']);
       pickEffort(dialog, 7);
       expect(savedLog()).toEqual({ ...entry, effort: 7 });
@@ -737,14 +737,14 @@ describe('LogSheet', () => {
         repUnit: 'mi',
       });
       press(0, 'Faster');
-      expect(speeds()).toEqual(['11.0 km/h', '11.3 km/h', '11.4 km/h']);
+      expect(speeds()).toEqual(['11.0\u00a0km/h', '11.3\u00a0km/h', '11.4\u00a0km/h']);
       expect(savedLog()).toEqual({ ...treadmill, repKph: [11.0, 11.3, 11.4] });
     });
 
     it('shows a log typed in km/h in mph and keeps it as stored when no speed changes', () => {
       const entry: SessionLog = { ...treadmill, repKph: inKm };
       const { savedLog, speeds, deltas } = openIn('mi', entry);
-      expect(speeds()).toEqual(['6.8 mph', '7.0 mph', '7.1 mph']);
+      expect(speeds()).toEqual(['6.8\u00a0mph', '7.0\u00a0mph', '7.1\u00a0mph']);
       expect(deltas()).toEqual(['−0.3', '−0.1', '']);
       expect(savedLog()).toEqual(entry);
     });

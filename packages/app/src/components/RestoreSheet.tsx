@@ -1,4 +1,5 @@
 import type { FC } from 'react';
+import { unbroken } from '@openrun/text';
 import type { LostData } from '@openrun/text';
 import type { Missing } from '../lib/export/collect';
 import { localToday } from '../lib/dates';
@@ -23,7 +24,7 @@ export const Line: FC<{ label: string; lines: readonly string[] }> = ({ label, l
     <dd className="restore-lines">
       {lines.map((text, i) => (
         <p key={i} className="restore-value body">
-          {text}
+          {unbroken(text)}
         </p>
       ))}
     </dd>

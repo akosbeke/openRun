@@ -60,7 +60,7 @@ describe('KeepWhichSheet', () => {
       "This phone's 10K plan, Sun 11 Apr 2027 · 12 runsReplaces what's on the server.",
     );
     expect(choice(/The server's/).textContent?.trim()).toBe(
-      "The server's Half marathon, Sun 2 May 2027 · 1 run · changed 3 hours agoReplaces what's on this phone.",
+      "The server's Half marathon, Sun 2 May 2027 · 1 run · changed 3\u00a0hours agoReplaces what's on this phone.",
     );
     screen.getByText(
       "The one you don't keep is saved as an export file first, through the share sheet.",

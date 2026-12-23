@@ -50,7 +50,7 @@ describe('Records', () => {
       '10K Split tempo · 14 Nov 26:11',
       'Half marathon No run this long yet. –',
       'Marathon No run this long yet. –',
-      'Longest run Run · Runna · 29 Nov 16.0 km',
+      'Longest run Run · Runna · 29 Nov 16.0\u00a0km',
     ]);
     expect(
       screen
@@ -59,7 +59,7 @@ describe('Records', () => {
     ).toBe('#/run/trial?date=2026-12-15');
     expect(
       screen
-        .getByRole('link', { name: 'Longest run Run · Runna · 29 Nov 16.0 km' })
+        .getByRole('link', { name: 'Longest run Run · Runna · 29 Nov 16.0\u00a0km' })
         .getAttribute('href'),
     ).toBe('#/run/a%2Fb?date=2026-12-15');
     expect(screen.queryAllByRole('link', { name: /^(Half marathon|Marathon)/ })).toHaveLength(0);

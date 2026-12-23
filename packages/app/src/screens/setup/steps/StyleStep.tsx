@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
 import { recommendStyle } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { draftToRequest } from '../../../lib/setup/draft';
 import { useText } from '../../../lib/text';
 import { useUnit } from '../../../lib/unit';
@@ -25,7 +26,7 @@ export const StyleStep: FC<StepProps> = ({ draft, update }) => {
   const shown = style ?? recommended;
   return (
     <div className="setup-fields">
-      <p className="setup-hint">{text.reason(reason, unit)}</p>
+      <p className="setup-hint">{unbroken(text.reason(reason, unit))}</p>
       <ChoiceGroup label={text.shared.style.volume}>
         {VOLUMES.map((value) => (
           <ChoiceRow

@@ -17,6 +17,7 @@ import type {
   SkipReason,
   TreadmillEntry,
 } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import type { Format } from '@openrun/text';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { useProblem } from '../lib/problemMessage';
@@ -248,7 +249,9 @@ export const LogSheet: FC<
             return (
               <li key={i}>
                 <div className="log-rep" role="group" aria-label={words.rep(i + 1)}>
-                  <span className="log-rep-goal">{text.format.stepGoal(rep.goal, unit)}</span>
+                  <span className="log-rep-goal">
+                    {unbroken(text.format.stepGoal(rep.goal, unit))}
+                  </span>
                   <div className="stepper">
                     <button
                       type="button"
@@ -258,12 +261,14 @@ export const LogSheet: FC<
                       −
                     </button>
                     <output className="stepper-value log-rep-speed">
-                      {outdoors
-                        ? text.format.paceWithUnit(3600 / kph, unit)
-                        : text.format.measure(
-                            text.format.speedNumber(kph, unit),
-                            text.format.speedUnit(unit),
-                          )}
+                      {unbroken(
+                        outdoors
+                          ? text.format.paceWithUnit(3600 / kph, unit)
+                          : text.format.measure(
+                              text.format.speedNumber(kph, unit),
+                              text.format.speedUnit(unit),
+                            ),
+                      )}
                     </output>
                     <button
                       type="button"

@@ -56,12 +56,12 @@ describe('LinkSheet', () => {
       within(within(sheet()).getByRole('list'))
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Cruise Thu 26 Nov 8 km', 'Fartlek Sat 28 Nov 7 km']);
+    ).toEqual(['Cruise Thu 26 Nov 8\u00a0km', 'Fartlek Sat 28 Nov 7\u00a0km']);
   });
 
   it('links the tapped row and closes', () => {
     const { onLink, onClose } = open(outdoor);
-    pick('Fartlek Sat 28 Nov 7 km');
+    pick('Fartlek Sat 28 Nov 7\u00a0km');
     expect(onLink).toHaveBeenCalledExactlyOnceWith({ runId: 'w1', sessionId: FARTLEK });
     expect(onClose).toHaveBeenCalledOnce();
   });
@@ -72,7 +72,7 @@ describe('LinkSheet', () => {
         code: 'link-session-taken',
       });
     });
-    pick('Cruise Thu 26 Nov 8 km');
+    pick('Cruise Thu 26 Nov 8\u00a0km');
     expect(within(sheet()).getByRole('alert').textContent).toBe(
       'This session is skipped or already has a recorded run.',
     );
@@ -82,7 +82,7 @@ describe('LinkSheet', () => {
   describe('for an indoor run and a session with paced reps', () => {
     it('asks for the speeds and links nothing until they are saved', () => {
       const { onLink, onClose } = open(indoor);
-      pick('Cruise Thu 26 Nov 8 km');
+      pick('Cruise Thu 26 Nov 8\u00a0km');
       expect(onLink).not.toHaveBeenCalled();
       expect(within(speedsSheet()).queryByRole('group', { name: 'Outcome' })).toBeNull();
       expect(within(speedsSheet()).queryByRole('group', { name: 'Where you ran' })).toBeNull();
@@ -100,7 +100,7 @@ describe('LinkSheet', () => {
 
     it('names the session and the day of the run while it asks for the speeds', () => {
       open({ ...indoor, date: '2026-11-24' });
-      pick('Cruise Thu 26 Nov 8 km');
+      pick('Cruise Thu 26 Nov 8\u00a0km');
       within(speedsSheet()).getByRole('heading', {
         level: 2,
         name: text.runName(session(CRUISE).nameId),
@@ -110,7 +110,7 @@ describe('LinkSheet', () => {
 
     it('links nothing when the speeds are cancelled', () => {
       const { onLink, onClose } = open(indoor);
-      pick('Cruise Thu 26 Nov 8 km');
+      pick('Cruise Thu 26 Nov 8\u00a0km');
       press('Cancel');
       expect(onLink).not.toHaveBeenCalled();
       expect(onClose).toHaveBeenCalledOnce();
@@ -122,7 +122,7 @@ describe('LinkSheet', () => {
           code: 'link-run-taken',
         });
       });
-      pick('Cruise Thu 26 Nov 8 km');
+      pick('Cruise Thu 26 Nov 8\u00a0km');
       press('Save');
       expect(within(speedsSheet()).getByRole('alert').textContent).toBe(
         'This run is already linked to a session.',
@@ -138,7 +138,7 @@ describe('LinkSheet', () => {
         '2026-12-11',
       );
       const { onLink } = open(indoor, vi.fn(), plan);
-      pick('Cruise Thu 26 Nov 8 km');
+      pick('Cruise Thu 26 Nov 8\u00a0km');
       expect(onLink).toHaveBeenCalledExactlyOnceWith({ runId: 'w1', sessionId: CRUISE });
     });
   });

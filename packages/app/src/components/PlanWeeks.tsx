@@ -139,7 +139,7 @@ function SessionDay({
         {said !== undefined && <span className="plan-day-note">{unbroken(said)}</span>}
         <ActivityLines activities={activities} />
       </span>
-      <span className="plan-day-size">{text.plan.session.size(session, unit)}</span>
+      <span className="plan-day-size">{unbroken(text.plan.session.size(session, unit))}</span>
       <span className={done ? 'plan-day-mark plan-day-done' : 'plan-day-mark'}>
         <Icon name={done ? 'check' : 'chevron'} size={18} />
       </span>
@@ -223,7 +223,7 @@ function WeekPanel({
         <h2 id={`week-${index}`} className="plan-week-title">
           {words.title(index)}
         </h2>
-        <span className="plan-week-volume">{weekVolume(week, ctx, unit, text)}</span>
+        <span className="plan-week-volume">{unbroken(weekVolume(week, ctx, unit, text))}</span>
       </div>
       <p className="plan-week-sub">{sub.filter(Boolean).join(' · ')}</p>
       <ul className="plan-week-days" aria-label={words.days(index)}>

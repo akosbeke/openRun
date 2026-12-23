@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { unbroken } from '@openrun/text';
 
 export const ScreenHeader = ({
   title,
@@ -14,7 +15,7 @@ export const ScreenHeader = ({
   <header className="screen-header">
     <div className="screen-header-text">
       <h1 className="screen-title">{title}</h1>
-      {sub !== undefined && <p className="screen-sub">{sub}</p>}
+      {sub !== undefined && <p className="screen-sub">{unbroken(sub)}</p>}
     </div>
     {aside}
     {action}
