@@ -59,7 +59,7 @@ const LITERAL_TEXT = [
 ];
 
 export default tseslint.config(
-  { ignores: ['dist', 'test-results', 'playwright-report', 'ios'] },
+  { ignores: ['dist', 'dist-demo', 'test-results', 'playwright-report', 'ios'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {

@@ -2,9 +2,11 @@ import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
 import pkg from './package.json' with { type: 'json' };
+import { demoHeaders } from './scripts/demoHeaders.ts';
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react()],
+  plugins: [react(), mode === 'demo' && demoHeaders()],
+  build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist' },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __DEMO__: JSON.stringify(mode === 'demo'),
@@ -23,6 +25,6 @@ export default defineConfig(({ mode }) => ({
     globals: true,
     environment: 'happy-dom',
     setupFiles: ['src/test/setup.ts'],
-    exclude: [...configDefaults.exclude, 'e2e/**'],
+    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-demo/**'],
   },
 }));

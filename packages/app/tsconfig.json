@@ -9,6 +9,8 @@
     "lib": ["ES2022", "DOM"],
     "jsx": "react-jsx",
     "resolveJsonModule": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
     "types": ["vitest/globals", "vite/client"],
     "paths": {
       "@openrun/coach": ["../coach/src/index.ts"],
@@ -18,5 +20,13 @@
     },
     "skipLibCheck": true
   },
-  "include": ["src", "e2e", "scripts", "vite.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "e2e",
+    "e2e-demo",
+    "scripts",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "playwright.demo.config.ts"
+  ]
 }

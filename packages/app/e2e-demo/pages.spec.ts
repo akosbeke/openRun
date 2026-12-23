@@ -1,0 +1,36 @@
+import { textFor } from '@openrun/text';
+import { expectNoSidewaysScroll, expectStill } from '../e2e/helpers';
+import { openExample, readExample } from './helpers';
+import { PAGES } from './pages';
+import { expect, test } from './test';
+
+for (const [language, locale] of [
+  ['en', 'en-IE'],
+  ['hu', 'hu-HU'],
+  ['de', 'de-DE'],
+] as const) {
+  test.describe(`in ${language}`, () => {
+    test.use({ locale });
+
+    test('every page has content and fits a phone', async ({ page }) => {
+      const text = textFor(language);
+      await openExample(page);
+      const example = await readExample(page);
+      for (const [name, demoPage] of Object.entries(PAGES)) {
+        if ('exempt' in demoPage) continue;
+        await test.step(name, async () => {
+          const hash = `#${demoPage.hash(example)}`;
+          await page.goto(`/${hash}`);
+          for (const shown of demoPage.shows(page, text, example))
+            await expect(shown).toBeVisible();
+          for (const empty of demoPage.empty(page, text)) await expect(empty).toHaveCount(0);
+          if ('check' in demoPage) await demoPage.check(page, text);
+          await expectStill(page);
+          await expectNoSidewaysScroll(page);
+          // Not sent on to another page
+          await expect(page).toHaveURL((url) => url.hash.startsWith(hash));
+        });
+      }
+    });
+  });
+}
