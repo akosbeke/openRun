@@ -7,7 +7,10 @@ export const LANGUAGE_KEY = 'openrun.language';
 // device: the first language of the phone or browser that openRun has
 export type LanguageChoice = 'device' | Language;
 
-export function loadLanguage(storage: Pick<typeof readStorage, 'getItem'>): LanguageChoice {
+type Read = Pick<typeof readStorage, 'getItem'>;
+
+// The choice to follow: that of the device when none is stored, or one that this version doesn't know
+export function loadLanguage(storage: Read): LanguageChoice {
   const stored = storage.getItem(LANGUAGE_KEY);
   return OFFERED.find((language) => language === stored) ?? 'device';
 }

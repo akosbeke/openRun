@@ -14,7 +14,7 @@ it.each([
   ['Shorten Long run to 24_h 00_min'],
   ['heti 34_km, leghosszabb futás: 11_km.'],
   ['Korábban 15_km-nél kevesebbet futottál, 30_percet egyben.'],
-  ['12_órás futás, 1,5_mérföldesek, 40_mp'],
+  ['12_órás futás, 1,5_mérföldes, 40_mp'],
   ['Befejezve · 10,5_/_279,6_km · Versenyidő: 50:10'],
   ['4_×_5, 3_×_40_s'],
   ['Run/walk intervals until you can run 30_minutes.'],
@@ -23,8 +23,21 @@ it.each([
   ['Give a time of 5 to 600_minutes.'],
   ['dec._21–27., márc._1., szept._30.'],
   ['Megszakított tempófutás · 2026. dec._10., csütörtök'],
+  ['21._Dez., 3._März, 9._Mai, 1._Sept. 2027'],
+  ['21.–27._Dez. und 28._Dez. – 3._Jan.'],
+  ['Mo, 21._Dez.: 30_Minuten, 1_Minute, 2_Std., 45_Min., 40_Sek.'],
+  ['1_Stunde, 24_Stunden, 90_Sekunden, 5_Kilometer, 800_Meter, 3_Meilen'],
+  ['4,8_% langsamer, um 14:05_Uhr'],
 ])('keeps numbers with their units: %s', (words) => {
   expect(unbroken(words.replaceAll('_', ' '))).toBe(kept(words));
+});
+
+it.each([
+  ['Küszöbtempós 1,5 mérföldesek', 'Küszöbtempós 1,5\u00a0mérföl\u00addesek'],
+  ['Schwellen-Kilometer', 'Schwel\u00adlen-Kilometer'],
+  ['Deine Schwellen-Meilen', 'Deine Schwel\u00adlen-Meilen'],
+])('shows a syllable of a word that some browsers break wrongly: %s', (text, shown) => {
+  expect(unbroken(text)).toBe(shown);
 });
 
 it.each([
@@ -35,6 +48,9 @@ it.each([
   'Spring 10K 3 months',
   '21 Dec – 14 Mar',
   '2027. március 14.',
+  'Montag, 21. Dezember',
+  'Platz 3. Maiwoche',
+  'an 3 Tagen, 5 mal, 2 Stundenläufe',
 ])('leaves every other space: %s', (words) => {
   expect(unbroken(words)).toBe(words);
 });

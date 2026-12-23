@@ -77,7 +77,7 @@ The fields come in this order.
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `unit`      | `"km"`, `"mi"`, or `null` when the runner never chose one.                                                                                                                                       |
 | `theme`     | `"system"`, `"light"` or `"dark"`.                                                                                                                                                               |
-| `language`  | Optional. The language the runner chose, as a language tag: `"en"` or `"hu"`; `null` when the app follows the device. Left out when it isn't known, as in earlier files. A restore then keeps the setting of the device, also for a tag it doesn't know. |
+| `language`  | Optional. The language the runner chose, as a language tag: `"en"`, `"hu"` or `"de"`; `null` when the app follows the device. Left out when it isn't known, as in earlier files. A restore then keeps the setting of the device, also for a tag it doesn't know. |
 | `heartRate` | Optional parts: `birthDate` (date), `maxHr` (bpm), `restHr` (resting bpm, 30-100; 60 is used when it is missing), `limits` (four numbers: the upper bpm of zones 1-4). `{}` when nothing is set. |
 
 ### `training`

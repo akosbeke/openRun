@@ -5,13 +5,14 @@ import { entriesOf } from '../src/entries.js';
 import { LANGUAGE_NAMES } from '../src/languages.js';
 import type { Language } from '../src/languages.js';
 import { textFor } from '../src/text.js';
+import { GERMAN } from './review.de.js';
 import { HUNGARIAN } from './review.hu.js';
 import { SECTIONS } from './review.sections.js';
 import type { ReviewWords, SectionId } from './review.sections.js';
 
 type Translation = Exclude<Language, 'en'>;
 
-export const REVIEWS: Record<Translation, ReviewWords> = { hu: HUNGARIAN };
+export const REVIEWS: Record<Translation, ReviewWords> = { hu: HUNGARIAN, de: GERMAN };
 
 type Pair = { readonly english: string; readonly translated: string };
 export type Row = {

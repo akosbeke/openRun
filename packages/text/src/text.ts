@@ -1,3 +1,24 @@
+import { adjustText as germanAdjust } from './de/app/adjust.js';
+import { dataText as germanData } from './de/app/data.js';
+import { healthText as germanHealth } from './de/app/health.js';
+import { planText as germanPlan } from './de/app/plan.js';
+import { progressText as germanProgress } from './de/app/progress.js';
+import { settingsText as germanSettings } from './de/app/settings.js';
+import { setupText as germanSetup } from './de/app/setup.js';
+import { sharedText as germanShared } from './de/app/shared.js';
+import { SHELL as GERMAN_SHELL } from './de/app/shell.js';
+import { WATCH as GERMAN_WATCH } from './de/app/watch.js';
+import { WELCOME as GERMAN_WELCOME } from './de/app/welcome.js';
+import { changeText as germanChange } from './de/changes.js';
+import { coachText as germanCoach } from './de/coach.js';
+import { exercise as germanExercise } from './de/exercises.js';
+import { germanFormat } from './de/format.js';
+import * as germanNames from './de/names.js';
+import { problemText as germanProblem } from './de/problems.js';
+import { reasonTexts as germanReasons } from './de/reasons.js';
+import { runName as germanRunName } from './de/runNames.js';
+import { serverPages as germanServer } from './de/server.js';
+import { watchStep as germanWatchStep } from './de/watch.js';
 import { adjustText } from './en/app/adjust.js';
 import { dataText } from './en/app/data.js';
 import { healthText } from './en/app/health.js';
@@ -48,13 +69,12 @@ import { reasonTexts as hungarianReasons } from './hu/reasons.js';
 import { runName as hungarianRunName } from './hu/runNames.js';
 import { serverPages as hungarianServer } from './hu/server.js';
 import { watchStep as hungarianWatchStep } from './hu/watch.js';
+import type { Format } from './format.js';
 import type { Language } from './languages.js';
 import { listIn } from './list.js';
 import { pluralIn } from './plural.js';
 
-// region: such as "DE", for the formats of numbers and dates
-export function english(region?: string) {
-  const format = englishFormat(region);
+function englishWith(format: Format) {
   const { sessionName, tuneUpName } = distanceNames(format);
   const plural = pluralIn('en');
   // Not the region's: the US would add a comma before "and"
@@ -97,7 +117,10 @@ export function english(region?: string) {
   };
 }
 
-export type Text = ReturnType<typeof english>;
+export type Text = ReturnType<typeof englishWith>;
+
+// region: such as "DE", for the formats of numbers and dates
+export const english = (region?: string): Text => englishWith(englishFormat(region));
 
 // region: as in english
 export function hungarian(region?: string): Text {
@@ -140,7 +163,51 @@ export function hungarian(region?: string): Text {
   };
 }
 
-export const LANGUAGES = { en: english, hu: hungarian } satisfies Record<Language, unknown>;
+// region: as in english
+export function german(region?: string): Text {
+  const format = germanFormat(region);
+  const { sessionName, tuneUpName } = germanNames.distanceNames(format);
+  const shared = germanShared(format);
+  const problem = germanProblem(format);
+  const plan = germanPlan(format, shared, problem);
+  const change = germanChange(format);
+  return {
+    ...germanReasons(format),
+    activityName: germanNames.activityName,
+    activityNoun: germanNames.activityNoun,
+    adjust: germanAdjust(format, plan),
+    change,
+    coach: germanCoach(format, plan),
+    data: germanData(format, shared, change, problem),
+    effortName: germanNames.EFFORT_NAMES,
+    exercise: germanExercise,
+    format,
+    health: germanHealth(format, plan),
+    language: 'de',
+    phaseName: germanNames.PHASE_NAMES,
+    plan,
+    problem,
+    progress: germanProgress(format, plan, change),
+    runName: germanRunName,
+    server: germanServer(format),
+    sessionName,
+    settings: germanSettings(plan),
+    setup: germanSetup(format, shared),
+    shared,
+    shell: GERMAN_SHELL,
+    sourceName: germanNames.sourceName,
+    stepName: germanNames.STEP_NAMES,
+    tuneUpName,
+    watch: GERMAN_WATCH,
+    watchStep: germanWatchStep(format),
+    welcome: GERMAN_WELCOME,
+  };
+}
+
+export const LANGUAGES = { en: english, hu: hungarian, de: german } satisfies Record<
+  Language,
+  unknown
+>;
 
 export function textFor(language: keyof typeof LANGUAGES, region?: string): Text {
   return LANGUAGES[language](region);

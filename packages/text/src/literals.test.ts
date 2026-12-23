@@ -1,12 +1,14 @@
 /// <reference types="node" />
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { basename } from 'node:path';
 import ts from 'typescript';
 import { entriesOf } from './entries.js';
 import { LANGUAGES, textFor } from './text.js';
 
 const languages = Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[];
 
-// How a value is read aloud, which decides its ending: src/hu/grammar.test.ts
+// How a value is read aloud, which decides its ending, and the names in every case: grammar.test.ts of
+// Hungarian and German
 const NOT_TEXT_FILES = ['grammar.ts'];
 
 const NOT_TEXT = new Set([
@@ -20,6 +22,8 @@ const NOT_TEXT = new Set([
   // The region of a format
   'en-GB',
   'en-…',
+  'de',
+  'de-…',
   // What only a developer reads
   'Not a month: …',
   'reason.code',
@@ -43,7 +47,7 @@ function textsIn(file: ts.SourceFile): Said[] {
   const texts: Said[] = [];
   const add = (...pieces: string[]) => texts.push({ text: pieces.join('…'), pieces });
   const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node) || ts.isTypeNode(node)) return;
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isTypeNode(node)) return;
     if (ts.isCaseClause(node)) return node.statements.forEach(visit);
     if (ts.isPropertyAssignment(node)) return visit(node.initializer);
     if (ts.isElementAccessExpression(node)) return visit(node.expression);
@@ -68,18 +72,33 @@ function patternOf({ text, pieces }: Said): RegExp {
 }
 
 describe.each(languages)('every text written for a language: %s', (language) => {
+  const root = new URL(`./${language}/`, import.meta.url);
+  const names = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(
+    (f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !NOT_TEXT_FILES.includes(f),
+  );
+  const codeOf = (name: string) => readFileSync(new URL(name, root), 'utf8');
+
   it('is in an entry, said with one of its examples', () => {
     const lines = [...new Set([...entriesOf(textFor(language)).values()].flat())].join('\n');
-    const root = new URL(`./${language}/`, import.meta.url);
-    const unsaid = readdirSync(root, { recursive: true, encoding: 'utf8' })
-      .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && !NOT_TEXT_FILES.includes(f))
-      .flatMap((name) => {
-        const code = readFileSync(new URL(name, root), 'utf8');
-        const file = ts.createSourceFile(name, code, ts.ScriptTarget.Latest, true);
-        return textsIn(file)
-          .filter((said) => !patternOf(said).test(lines))
-          .map(({ text }) => `${name}: ${text}`);
-      });
+    const unsaid = names.flatMap((name) => {
+      const file = ts.createSourceFile(name, codeOf(name), ts.ScriptTarget.Latest, true);
+      return textsIn(file)
+        .filter((said) => !patternOf(said).test(lines))
+        .map(({ text }) => `${name}: ${text}`);
+    });
     expect(unsaid).toEqual([]);
+  });
+
+  // The test of a file that uses it can also say its texts
+  it('has literal tests, beside its file or a file that uses it', () => {
+    const isTested = (name: string) => existsSync(new URL(name.replace(/\.ts$/, '.test.ts'), root));
+    const tested = names.filter(isTested);
+    const untested = names.filter(
+      (name) =>
+        !isTested(name) &&
+        !tested.some((user) => codeOf(user).includes(`/${basename(name, '.ts')}.js'`)),
+    );
+    expect(names).not.toEqual([]);
+    expect(untested).toEqual([]);
   });
 });

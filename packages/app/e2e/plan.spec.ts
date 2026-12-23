@@ -164,10 +164,10 @@ test('in Hungarian only the names of openRun get hyphens', async ({ page }) => {
     'hyphens',
     'auto',
   );
-  await expect(names.filter({ hasText: typed })).toHaveCSS('hyphens', 'manual');
-  await expect(page.locator('.screen-header').getByText(typed)).toHaveCSS('hyphens', 'manual');
+  await expect(names.filter({ hasText: typed })).toHaveCSS('hyphens', 'none');
+  await expect(page.locator('.screen-header').getByText(typed)).toHaveCSS('hyphens', 'none');
 
   await page.goto(`/#/workout/${race.id}`);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(typed);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('hyphens', 'manual');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCSS('hyphens', 'none');
 });

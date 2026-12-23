@@ -366,6 +366,12 @@ describe("the runner's language on /mcp", () => {
     expect((await tool('plan_overview')).text).toContain(TUESDAY.hu);
   });
 
+  it('is German after an app has said it', async () => {
+    await startPlan();
+    await phoneSpeaks('de-DE');
+    expect((await tool('plan_overview')).text).toContain('Lockerer Lauf · 9,5 km');
+  });
+
   it('is each account’s own, also at the same moment', async () => {
     const boPhone = await connectDevice(server, { ...BO, deviceName: 'iPhone' });
     const bo = (await connectAssistant(server, BO)).access_token;
@@ -422,6 +428,21 @@ describe("the runner's language on /mcp", () => {
 });
 
 describe('the coach tools on /mcp', () => {
+  it('apply_change ends the change with one full stop when its last word has its own', async () => {
+    await startPlan();
+    await phoneSpeaks('hu-HU');
+    const trip = { start: '2026-12-14', end: '2026-12-18', running: 'none' };
+    const preview = await tool('go_away', trip);
+    expect(preview.text.split('\n')[0]).toBe('Távollét: dec. 14–18.');
+    const id = /Preview id: (\S+)$/.exec(preview.text)?.[1] ?? '';
+    expect((await tool('apply_change', { preview_id: id })).text).toBe(
+      'Applied: Távollét: dec. 14–18. It reaches the Watch once the runner opens openRun.',
+    );
+    expect((await tool('apply_change', { preview_id: id })).text).toBe(
+      'Already applied: Távollét: dec. 14–18.',
+    );
+  });
+
   it("tools/list lists only the grant's tools", async () => {
     const grants: Grants = {
       plan: 'see',

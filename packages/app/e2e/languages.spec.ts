@@ -1,4 +1,4 @@
-import { LANGUAGE_NAMES, OFFERED, textFor } from '@openrun/text';
+import { LANGUAGE_NAMES, textFor } from '@openrun/text';
 import type { Language, Text } from '@openrun/text';
 import type { Page } from '@playwright/test';
 import { expectStep } from './helpers';
@@ -8,6 +8,7 @@ import { expect, test } from './test';
 import {
   DATA,
   DRAFT,
+  LONG_NAMES,
   RACE,
   SETUP_STEPS,
   done,
@@ -23,8 +24,8 @@ import {
 
 test.use({ timezoneId: 'Europe/Berlin', reducedMotion: 'reduce' });
 
-type Translated = Exclude<Language, 'en'>;
-const isTranslated = (language: Language): language is Translated => language !== 'en';
+const TRANSLATED = ['hu', 'de'] as const satisfies readonly Language[];
+type Translated = (typeof TRANSLATED)[number];
 
 // Words that are right in English too, beside single letters
 const SAME: Record<Translated, Record<string, readonly string[]>> = {
@@ -36,6 +37,34 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
     months: ['jan', 'nov', 'dec', 'december'],
     activities: ['HIIT', 'Pilates', 'snowboard', 'sport'],
     'spelled the same': ['app', 'Auto', 'be', 'is', 'max', 'most'],
+  },
+  de: {
+    units: ['km', 'min', 'bpm'],
+    names: ['openRun', 'openGym', 'VDOT', 'MPL', 'JSON', 'CSV'],
+    // Runners use the English word
+    'terms of runners': ['Pace', 'Paces', 'Pace-Check', 'Tempo'],
+    distances: ['Marathon'],
+    months: ['Jan', 'Nov'],
+    activities: ['HIIT', 'Pilates', 'Yoga', 'Cardio', 'Kettlebells'],
+    exercises: ['Suitcase Hold', 'Rollout'],
+    'spelled the same': [
+      'an',
+      'App',
+      'Browser',
+      'Details',
+      'in',
+      'Max',
+      'Minute',
+      'Name',
+      'Open Source',
+      'optional',
+      'Plan',
+      'so',
+      'System',
+      'Tracking',
+      'Training',
+      'Zone',
+    ],
   },
 };
 // What the test typed, which stands in its own language
@@ -118,6 +147,8 @@ const SCREENS: Record<string, readonly Screen[]> = {
     '/today',
     '/today?date=2026-12-14',
     '/today?date=2026-12-16',
+    // A long weekday beside the way back to today
+    '/today?date=2026-12-17',
     '/today?date=2026-12-18',
     '/today?date=2027-01-24',
     '/plan',
@@ -200,7 +231,7 @@ async function show(page: Page, { hash, to }: Screen, language: Language, width:
   await expect(page.getByRole('dialog')).toHaveCount(1);
 }
 
-for (const language of OFFERED.filter(isTranslated))
+for (const language of TRANSLATED)
   test.describe(LANGUAGE_NAMES[language], () => {
     test.use({ locale: language });
     const known = wordsOf(Object.values(SAME[language]).flat());
@@ -219,14 +250,26 @@ for (const language of OFFERED.filter(isTranslated))
             expect(words.size).toBeGreaterThan(2);
             expect([...words].filter((word) => english.has(word) && !known.has(word))).toEqual([]);
             await expectFits(page, [16, 19]);
-            if (screen.hash.startsWith('/setup/')) {
-              await page.setViewportSize({ width: 320, height: 568 });
-              await expectFits(page, [16]);
-              await expectLabelsFit(page, 1);
-            }
+            await page.setViewportSize({ width: 320, height: 568 });
+            await expectFits(page, [16]);
+            if (screen.hash.startsWith('/setup/')) await expectLabelsFit(page, 1);
             if (TABS.includes(screen.hash) && !screen.to) await expectLabelsFit(page, TABS.length);
             await page.setViewportSize({ width: 375, height: 812 });
             await expectFits(page, [24, 32]);
           });
       });
+
+    test('the longest names of sessions fit', async ({ page }) => {
+      await seed(page, DATA);
+      await page.goto('/');
+      await store(page, LONG_NAMES.data);
+      const hashes = LONG_NAMES.sessions.flatMap((s) => [`/today?date=${s.date}`, workout(s)]);
+      for (const hash of ['/plan', ...hashes])
+        await test.step(hash, async () => {
+          await show(page, { name: hash, hash }, language, 320);
+          await expectFits(page, [16]);
+          await page.setViewportSize({ width: 360, height: 780 });
+          await expectFits(page, [16]);
+        });
+    });
   });

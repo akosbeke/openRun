@@ -2,7 +2,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LanguageSheet } from './LanguageSheet';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const show = (native: boolean, choice: 'device' | 'en' | 'hu' = 'device') => {
   const onChange = vi.fn();
@@ -25,6 +27,7 @@ it.each([
       [`${same}Magyar`, 'true'],
       ['English', 'false'],
       ['Magyar', 'false'],
+      ['Deutsch', 'false'],
     ]);
   },
 );

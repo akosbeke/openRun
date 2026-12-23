@@ -2,7 +2,7 @@ import { textFor } from '@openrun/text';
 import type { Measure } from '@openrun/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createRef } from 'react';
-import { afterEach, vi } from 'vitest';
+import { afterEach, onTestFinished, vi } from 'vitest';
 import { Button, IconButton } from './Button';
 import { EffortPanel } from './EffortPanel';
 import { Figures } from './Figures';
@@ -226,10 +226,57 @@ describe('EffortPanel', () => {
     expect(disconnect).toHaveBeenCalledOnce();
   });
 
+  // happy-dom has no document.fonts, as an old browser
+  it.each([true, false])(
+    'fits the title again once its font is there, with sizes observed: %s',
+    (observes) => {
+      if (!observes) vi.stubGlobal('ResizeObserver', undefined);
+      const fonts = new EventTarget();
+      Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+      onTestFinished(() => void Reflect.deleteProperty(document, 'fonts'));
+      const remove = vi.spyOn(fonts, 'removeEventListener');
+      let height = 100;
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => height);
+      const { unmount } = render(
+        <>
+          <style>{'.hero-title { line-height: 50px }'}</style>
+          <EffortPanel effort={5} kicker="Race" icon="flag" title="Spring Half" />
+        </>,
+      );
+      const title = screen.getByRole('heading');
+      const isSmall = () => title.classList.contains('hero-title-small');
+      expect(isSmall()).toBe(false);
+      height = 150;
+      fonts.dispatchEvent(new Event('loadingdone'));
+      expect(isSmall()).toBe(true);
+      unmount();
+      height = 100;
+      fonts.dispatchEvent(new Event('loadingdone'));
+      expect(isSmall()).toBe(true);
+      expect(remove).toHaveBeenCalledOnce();
+    },
+  );
+
   it('works where the browser cannot observe sizes', () => {
     vi.stubGlobal('ResizeObserver', undefined);
     render(<EffortPanel effort={2} kicker="Easy" icon="check" title="Easy run" />);
     expect(screen.getByRole('heading', { name: 'Easy run' })).toBeTruthy();
+  });
+});
+
+describe('ScreenHeader', () => {
+  it('makes a title with a word wider than its line smaller, and a shorter one large again', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(150);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return (this.textContent ?? '').length * 20;
+    });
+    const isSmall = () => screen.getByRole('heading').classList.contains('screen-title-small');
+    const { rerender } = render(<ScreenHeader title="Wednesday" />);
+    expect(isSmall()).toBe(true);
+    rerender(<ScreenHeader title="Friday" />);
+    expect(isSmall()).toBe(false);
   });
 });
 

@@ -3,12 +3,15 @@ import { EXAMPLES } from './examples.js';
 import { LANGUAGES, textFor } from './text.js';
 import type { Text } from './text.js';
 
-type Offered = keyof typeof LANGUAGES;
-const languages = Object.keys(LANGUAGES) as Offered[];
+type Known = keyof typeof LANGUAGES;
+const languages = Object.keys(LANGUAGES) as Known[];
+// Read beside English
+type Translated = Exclude<Known, 'en'>;
+const translated: readonly Translated[] = ['hu', 'de'];
 const english = entriesOf(textFor('en'));
 
 // The entries that read as in English on purpose. entry[n]: only its nth example
-const SAME_AS_ENGLISH: Record<Exclude<Offered, 'en'>, readonly [why: string, ...string[]][]> = {
+const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]> = {
   hu: [
     [
       'the word is used in Hungarian as well',
@@ -82,13 +85,118 @@ const SAME_AS_ENGLISH: Record<Exclude<Offered, 'en'>, readonly [why: string, ...
       'settings.zones.ranges[3]',
     ],
   ],
+  de: [
+    [
+      'German has the same word',
+      'activityName.hiit',
+      'activityName.pilates',
+      'activityName.yoga',
+      'adjust.tuneUp.name',
+      'plan.details.hrZone',
+      'plan.details.paceZone.marathon',
+      'plan.session.figure.pace',
+      'progress.records.distance[5]',
+      'progress.run.reps.column.pace',
+      'progress.run.splits.pace',
+      'progress.run.zones.name',
+      'server.connect.assistant.category.plan',
+      'sessionName.race[3]',
+      'settings.theme.option.system',
+      'settings.zones.column.zone',
+      'settings.zones.name',
+      'setup.race.name',
+      'shared.distanceLabel.marathon',
+      'shared.distanceTitle.marathon',
+      'shared.place.plan',
+    ],
+    ['gyms and physios use the English name', 'exercise.clamshell'],
+    [
+      'a name',
+      'data.exports.json.format',
+      'data.exports.csv.format',
+      'health.title',
+      'settings.source.licence',
+    ],
+    [
+      'the same first letter',
+      'format.month.narrow',
+      'format.weekday.narrow[0]',
+      'format.weekday.narrow[4]',
+      'format.weekday.narrow[5]',
+      'format.weekday.narrow[6]',
+      'plan.overview.phaseLetter.recovery',
+      'plan.overview.phaseLetter.taper',
+      'progress.volume.bar[2]',
+    ],
+    [
+      'a unit',
+      'format.paceUnit',
+      'format.speedUnit',
+      'settings.unit.option.km',
+      'settings.zones.unit',
+    ],
+    [
+      'only numbers and units, without a decimal',
+      'adjust.proposal.sizes',
+      'coach.target[0]',
+      'format.activityTime[0]',
+      'format.climb',
+      'format.date.day',
+      'format.distance[1]',
+      'format.duration[0]',
+      'format.heartRate',
+      'format.heartRateRange',
+      'format.hoursMinutes',
+      'format.measure',
+      'format.minutes',
+      'format.pace',
+      'format.paceRange',
+      'format.paceWithUnit',
+      'format.raceDistance[0]',
+      'format.raceRange',
+      'format.raceTime',
+      'format.sets',
+      'format.stepGoal[0]',
+      'format.stepGoal[1]',
+      'format.stepGoal[2]',
+      'format.temperature',
+      'format.timeOfDay',
+      'format.totalTime',
+      'health.history.reading.count',
+      'plan.session.size',
+      'progress.run.effort',
+      'progress.run.reps.target',
+      'progress.run.splits.change',
+      'progress.run.splits.name[0]',
+      'progress.run.zones.short',
+      'progress.volume.bar[3]',
+      'progress.volume.title[2]',
+      'settings.zones.ranges[1]',
+      'settings.zones.ranges[2]',
+      'settings.zones.ranges[3]',
+    ],
+  ],
 };
 
-// Words that an English sentence hardly does without, and no other language has
-const ENGLISH_WORD =
-  /(?<!\p{L})(?:the|and|your|you|with|from|this|for|week|weeks|day|days|plan|race|pace|paces|training|runs|running|session|sessions)(?!\p{L})/iu;
+// Words that an English sentence hardly does without
+const ENGLISH_WORDS =
+  'the and your you with from this for about or than a an to of in is not choose enter slower up week weeks day days plan race pace paces training run runs running easy long recovery session sessions'.split(
+    ' ',
+  );
 
-function sameAsEnglish(language: Offered): string[] {
+// Those that a language has itself
+const OWN_WORDS: Record<Translated, readonly string[]> = {
+  hu: ['a', 'is'],
+  de: ['a', 'an', 'in', 'pace', 'paces', 'plan', 'training'],
+};
+
+// A word before a dot and a letter is part of an address: "run.example.com"
+const englishWordIn = (language: Translated): RegExp => {
+  const words = ENGLISH_WORDS.filter((word) => !OWN_WORDS[language].includes(word));
+  return new RegExp(`(?<!\\p{L})(?:${words.join('|')})(?!\\.?\\p{L})`, 'iu');
+};
+
+function sameAsEnglish(language: Known): string[] {
   return [...entriesOf(textFor(language))].flatMap(([entry, lines]) => {
     const said = english.get(entry) ?? [];
     const same = lines.flatMap((line, i) => (line === said[i] ? [`${entry}[${i}]`] : []));
@@ -103,7 +211,9 @@ describe.each(languages)('every entry of a language: %s', (language) => {
     const wrong = entries.filter(
       ([, lines]) =>
         lines.length === 0 ||
-        lines.some((l) => l.trim() === '' || /undefined|null|NaN|Infinity|\[object| {2}/.test(l)),
+        lines.some(
+          (l) => l.trim() === '' || /undefined|null|NaN|Infinity|\[object| {2}|\.\./.test(l),
+        ),
     );
     expect(wrong).toEqual([]);
   });
@@ -115,18 +225,34 @@ describe.each(languages)('every entry of a language: %s', (language) => {
   });
 });
 
-describe.each(languages.filter((l) => l !== 'en'))('beside English: %s', (language) => {
+describe.each(translated)('beside English: %s', (language) => {
   it('is another text, unless it is listed', () => {
     const listed = SAME_AS_ENGLISH[language].flatMap(([, ...entries]) => entries);
     expect(sameAsEnglish(language).sort()).toEqual(listed.sort());
   });
 
   it('keeps no English word', () => {
+    const englishWord = englishWordIn(language);
     const kept = [...entriesOf(textFor(language))].flatMap(([entry, lines]) =>
-      lines.filter((line) => ENGLISH_WORD.test(line)).map((line) => `${entry}: ${line}`),
+      lines.filter((line) => englishWord.test(line)).map((line) => `${entry}: ${line}`),
     );
     expect(kept).toEqual([]);
   });
+});
+
+it.each([
+  ['hu', 'Válassz egy napot: or', true],
+  ['hu', 'A hosszú futás is jó', false],
+  ['de', 'Laufe an 3 Tagen in der Woche, wie im Plan', false],
+  ['de', 'Dein Training: Pace 5:30', false],
+  ['de', 'Choose einen Tag', true],
+  ['de', 'Slower als geplant', true],
+  ['de', 'Easy run am Samstag', true],
+  ['de', 'Recovery am Samstag', true],
+  ['de', 'Verbunden mit run.example.com', false],
+  ['hu', 'Long run szombaton', true],
+] as const)('knows an English word from one of its own in %s: %s', (language, line, isEnglish) => {
+  expect(englishWordIn(language).test(line)).toBe(isEnglish);
 });
 
 it('has an entry for every text', () => {

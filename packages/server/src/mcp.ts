@@ -6,6 +6,7 @@ import {
   SUPPORTED_VERSIONS,
   VERSION_KEY,
   handleMessage,
+  sentence,
   type CoachContext,
   type CoachData,
   type Preview,
@@ -157,7 +158,7 @@ function applyPreview(
   });
   switch (result.status) {
     case 'applied':
-      return `Applied: ${preview.label}. It reaches the Watch once the runner opens openRun.`;
+      return `${sentence(`Applied: ${preview.label}`)} It reaches the Watch once the runner opens openRun.`;
     case 'refused':
       if (result.error instanceof InvalidRequestError) throw result.error;
       throw new InvalidRequestError(

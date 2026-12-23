@@ -121,6 +121,7 @@ export const PreviewStep: FC<{
       {...frame}
       {...(preview.ok && {
         title: text.shared.planName(preview.request, unit),
+        ownWords: preview.request.kind !== 'race',
         why: summary(preview.plan, unit, text),
       })}
       footer={footer}

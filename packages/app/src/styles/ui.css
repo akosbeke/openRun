@@ -26,6 +26,10 @@
   overflow-wrap: break-word;
 }
 
+.screen-title-small {
+  font-size: calc(24 * var(--u-big));
+}
+
 .screen-sub {
   margin-top: 2px;
   font-size: calc(16 * var(--u));
@@ -192,8 +196,8 @@
   margin-left: auto;
 }
 
-/* The options go under a title whose words don't fit beside them */
-.row:has(> .segments) {
+/* The options or a button go under a title whose words don't fit beside them */
+.row:has(> :is(.segments, .button)) {
   flex-wrap: wrap;
 }
 
@@ -203,6 +207,24 @@
 
 :root[data-text='large'] .segments button {
   padding: 0 var(--space-1);
+}
+
+.row:has(> .button) > .row-text {
+  flex-basis: min-content;
+}
+
+:root:not([data-text='large']) .row > .button {
+  margin-left: auto;
+}
+
+/* So its words stay whole */
+:root:not([data-text='large']) .row:has(> .button) .own-words {
+  hyphens: manual;
+}
+
+/* A long value leaves the title room for its words */
+.row:has(> .row-value) > .row-text:has(> .own-words) {
+  min-width: min-content;
 }
 
 /* Switch: the thumb is 26, 3 from the edge */
@@ -595,7 +617,7 @@ label.row-title {
 }
 
 /* Only while the title is measured */
-.hero-title-whole-words {
+.title-whole-words {
   hyphens: none !important;
   overflow-wrap: normal;
 }

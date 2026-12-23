@@ -8,6 +8,7 @@ import type { LanguageChoice } from './language';
 export const FORMATS: Record<Language, { dayFormat: string; timeFormat: string }> = {
   en: { dayFormat: 'EEEE d MMMM', timeFormat: 'HH:mm' },
   hu: { dayFormat: 'MMMM d., EEEE', timeFormat: 'H:mm' },
+  de: { dayFormat: 'EEEE, d. MMMM', timeFormat: 'HH:mm' },
 };
 
 // Gives iOS the words it needs before the app runs, or without it

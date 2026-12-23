@@ -14,7 +14,8 @@ afterEach(() => {
 
 it.each([
   [['hu-HU', 'en'], 'hu'],
-  [['de-DE', 'hu'], 'hu'],
+  [['de-DE', 'hu'], 'de'],
+  [['fr-FR', 'hu'], 'hu'],
   [['en-IE', 'hu'], 'en'],
   [['fr-FR'], 'en'],
   [[], 'en'],
@@ -25,8 +26,8 @@ it.each([
 
 // The web view gives only the first language of the phone
 it('takes the languages of the phone from the iOS app', () => {
-  deviceList(['de-DE']);
-  window.openrunPhone = { languages: ['de-DE', 'hu-HU'], chosen: 'en' };
+  deviceList(['fr-FR']);
+  window.openrunPhone = { languages: ['fr-FR', 'hu-HU'], chosen: 'en' };
   expect(languageOf('device')).toBe('hu');
 });
 
@@ -46,7 +47,7 @@ it('keeps a choice, and forgets it when the device decides again', () => {
   expect(localStorage.getItem(LANGUAGE_KEY)).toBeNull();
 });
 
-it.each(['de', 'HU', 'device', 'toString', ''])(
+it.each(['fr', 'HU', 'device', 'toString', ''])(
   'follows the device when "%s" is stored, which this version does not know',
   (stored) => {
     localStorage.setItem(LANGUAGE_KEY, stored);

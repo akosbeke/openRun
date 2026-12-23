@@ -206,7 +206,7 @@ describe('session names', () => {
       kept('200_m-es ismétlések'),
     );
     expect(unbrokenSessionName({ ...run, nameId: 'cruise-1.5mi' }, 'mi')).toBe(
-      kept('Küszöbtempós 1,5_mérföldesek'),
+      kept('Küszöbtempós 1,5_mérföl\u00addesek'),
     );
     expect(unbrokenSessionName({ ...run, nameId: 'time-trial-5k' }, 'km')).toBe(
       kept('5_km-es felmérő futás'),

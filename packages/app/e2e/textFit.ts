@@ -13,9 +13,9 @@ import { expect } from './test';
 const TODAY = '2026-12-15';
 export const RACE = 'Internationaler Spreewald-Marathon Lübben';
 
-const benchmark = JSON.parse(
-  readFileSync(new URL('../../engine/fixtures/benchmark.json', import.meta.url), 'utf8'),
-);
+const request = (name: string) =>
+  JSON.parse(readFileSync(new URL(`../../engine/fixtures/${name}.json`, import.meta.url), 'utf8'));
+const benchmark = request('benchmark');
 
 // A plan in its fourth week, with every run before today done and one of them recorded
 function currentPlan() {
@@ -37,9 +37,8 @@ function currentPlan() {
 }
 
 const plan = currentPlan();
-const sessions = plan.weeks.flatMap((w) => w.sessions);
-function sessionThat(matches: (s: Session) => boolean): Session {
-  const session = sessions.find(matches);
+function sessionThat(matches: (s: Session) => boolean, { weeks } = plan): Session {
+  const session = weeks.flatMap((w) => w.sessions).find(matches);
   if (!session) throw new Error('The plan misses a session');
   return session;
 }
@@ -63,6 +62,15 @@ export const DATA = {
   'openrun.runSummaries': [{ ...summary, ...summarize(checkRunRecord(run)) }],
   [`openrun.track.${run.id}`]: track,
   'openrun.hr': { maxHr: 198 },
+};
+
+// A plan in miles with the sessions of the longest names
+const marathon = generatePlan({ ...request('marathon315'), unit: 'mi' });
+export const LONG_NAMES = {
+  data: { ...storedPlan(marathon), 'openrun.unit': 'mi' },
+  sessions: (['long-mp-blocks', 'sharpener', 'cruise-1mi', 'cruise-1.5mi'] as const).map((nameId) =>
+    sessionThat((s) => s.kind === 'run' && s.nameId === nameId, marathon),
+  ),
 };
 
 export const DRAFT = {
@@ -139,6 +147,16 @@ const badTexts = (page: Page) =>
     if (!root) throw new Error('No page');
     const skip =
       'svg, .visually-hidden, .rep-table thead, .zones-table thead, [inert], .chart, .volume-chart-wrap, .pace-chart, nav, .setup-footer';
+    // Not every browser has the syllables of each language
+    const probe = document.body.appendChild(document.createElement('div'));
+    probe.style.cssText = 'position: fixed; width: 0; hyphens: auto';
+    probe.textContent = 'Wettkampfwoche';
+    const [oneLine, inSyllables] = ['manual', 'auto'].map((hyphens) => {
+      probe.style.hyphens = hyphens;
+      return probe.clientHeight;
+    });
+    const hyphenates = inSyllables !== oneLine;
+    probe.remove();
     const bad: string[] = [];
     const lines: { text: string; box: DOMRect; node: Node }[] = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -175,9 +193,28 @@ const badTexts = (page: Page) =>
           break;
         }
       }
-      // In Hungarian openRun's own names break at a syllable. A browser without its hyphenation breaks
-      // them anywhere, so a break inside .own-words is not judged
-      const words = parent.closest('.own-words:lang(hu)') ? [] : text.matchAll(/[^\s\-–/·]+/g);
+      // Outside English openRun's own names break at a syllable, which leaves at least 4 letters on
+      // each side. A browser without hyphenation breaks them anywhere, so there they are not judged
+      const isOwn = parent.closest('.own-words:not(:lang(en))') !== null;
+      for (const { 0: word, index } of hyphenates && isOwn
+        ? (node.textContent ?? '').matchAll(/[\p{L}\d%\u00ad-]+/gu)
+        : []) {
+        const tops = [...word].map((_, i) => {
+          range.setStart(node, index + i);
+          range.setEnd(node, index + i + 1);
+          // Where a line starts, the first of two boxes is the hyphen before it
+          return Math.round([...range.getClientRects()].at(-1)?.top ?? 0);
+        });
+        const isCut = tops.some(
+          (top, i) =>
+            i > 0 &&
+            top !== tops[i - 1] &&
+            !/[-\u00ad]/.test(word[i - 1] ?? '') &&
+            (i < 4 || word.length - i < 4),
+        );
+        if (isCut) bad.push(`"${word}" breaks inside a syllable in "${text}"`);
+      }
+      const words = isOwn ? [] : text.matchAll(/[^\s\-–/·]+/g);
       for (const { 0: word, index } of words) {
         const start = (node.textContent ?? '').indexOf(text) + index;
         // The first word of the race is wider than a title has room for
@@ -199,7 +236,11 @@ const badTexts = (page: Page) =>
         ? [measures, inTable]
         : [measures])
         for (const { 0: value, index } of (node.textContent ?? '').matchAll(pattern))
-          if (isBroken(index, value.length)) bad.push(`"${value}" breaks in "${text}"`);
+          // The unit can start a word that breaks at a syllable: "1,5 mérföl-desek"
+          if (
+            isBroken(index, isOwn ? value.replace(/(?<=\p{L})\p{L}+$/u, '').length : value.length)
+          )
+            bad.push(`"${value}" breaks in "${text}"`);
       for (const box of rects) lines.push({ text, box, node });
     }
     // A glyph box is a little higher than its line, so only its middle half counts

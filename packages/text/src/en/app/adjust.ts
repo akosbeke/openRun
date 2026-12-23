@@ -37,7 +37,7 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
     title: 'Adjust your plan',
     note: 'You see every change before it happens.',
     option: {
-      away: { title: 'Going away', sub: 'Eases the days around it' },
+      away: { title: 'Going away', sub: 'Rest or easy runs, then a gentle return' },
       altitude: { title: 'At altitude', sub: 'Eases the paces up high' },
       ease: { title: 'Not feeling 100%', sub: 'Easier sessions for 3–14 days' },
       tuneUp: {
@@ -194,6 +194,8 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
       rep: (n: number) => `Rep ${n}`,
       faster: 'Faster',
       slower: 'Slower',
+      // How hard the run felt, 1 to 10. A planned effort is plan.session.figure.effort
+      effort: 'Effort',
       reason: 'Reason',
     },
 

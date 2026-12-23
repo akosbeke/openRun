@@ -178,6 +178,7 @@ export function ServerGroup({ server }: { server: ServerSync }): ReactNode {
           />
           <Row
             title={row.title}
+            ownWords
             sub={row.sub}
             end={
               <>

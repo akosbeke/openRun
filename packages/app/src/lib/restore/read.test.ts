@@ -389,7 +389,7 @@ describe('readRestoreFile', () => {
 
   it.each([
     ['theme', { theme: 'sepia' }],
-    ['language', { language: 'de' }],
+    ['language', { language: 'fr' }],
     ['heartRate', { heartRate: { maxHr: 9999 } }],
     ['unit', { unit: 'furlong' }],
   ])('loses a setting that fails its check (%s)', (kind, edit) => {

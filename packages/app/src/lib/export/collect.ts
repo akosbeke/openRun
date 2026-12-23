@@ -219,8 +219,8 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
   const storedTheme = storage.getItem(THEME_KEY);
   if (storedTheme !== null && storedTheme !== theme) missing.push({ kind: 'theme' });
   const language = loadLanguage(storage);
-  const storedLanguage = storage.getItem(LANGUAGE_KEY);
-  const languageLost = storedLanguage !== null && storedLanguage !== language;
+  const rawLanguage = storage.getItem(LANGUAGE_KEY);
+  const languageLost = rawLanguage !== null && rawLanguage !== language;
   if (languageLost) missing.push({ kind: 'language' });
   const heartRate = readHeartRate(storage, today);
   if (heartRate === undefined) missing.push({ kind: 'heartRate' });

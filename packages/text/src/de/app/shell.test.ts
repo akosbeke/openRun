@@ -1,0 +1,25 @@
+import { textFor } from '../../text.js';
+
+const { shell } = textFor('de');
+
+it('names the tabs and the handle of a sheet', () => {
+  expect([shell.tabs, shell.dismiss]).toEqual(['Hauptmenü', 'Schließen']);
+});
+
+it('words the page shown in place of a broken one', () => {
+  expect(shell.error).toEqual({
+    title: 'Etwas ist schiefgelaufen',
+    body: 'openRun kann diese Seite nicht anzeigen. Schließe die App und öffne sie wieder. Hilft das nicht, kannst du den gespeicherten Plan zurücksetzen. Er wird dann auf diesem Gerät gelöscht.',
+    reset: 'Gespeicherten Plan zurücksetzen',
+    notReset:
+      'Das Zurücksetzen hat nicht geklappt. Es wurde nichts geändert. Schließe openRun und öffne es wieder.',
+  });
+});
+
+it('words a slow start and a failed one', () => {
+  expect(shell.start).toEqual({
+    slow: 'Das dauert länger als sonst.',
+    failed: 'openRun konnte nicht starten.',
+    tryAgain: 'Erneut versuchen',
+  });
+});

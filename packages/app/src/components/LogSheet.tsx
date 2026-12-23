@@ -115,7 +115,7 @@ export const LogSheet: FC<
   const unit = useUnit();
   const text = useText();
   const words = text.adjust.log;
-  const { figure, logRun, state } = text.plan.session;
+  const { logRun, state } = text.plan.session;
   const day = runDate ?? run.date;
   const saved = logFor(plan, run.id);
   const linkedRunId = saved?.runId ?? runId;
@@ -287,8 +287,8 @@ export const LogSheet: FC<
       )}
       {status === 'done' ? (
         <div className="setup-field">
-          <p className="setup-label">{figure.effort}</p>
-          <div className="log-choices log-effort" role="group" aria-label={figure.effort}>
+          <p className="setup-label">{words.effort}</p>
+          <div className="log-choices log-effort" role="group" aria-label={words.effort}>
             {EFFORTS.map((n) => (
               <button
                 key={n}

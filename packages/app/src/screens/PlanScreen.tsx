@@ -151,6 +151,7 @@ export const PlanScreen: FC<
             </BackLink>
           }
           title={title}
+          ownWords={plan.request.kind !== 'race'}
           sub={[
             planDates(plan, text, end),
             ...(outcome ? [text.plan.past.outcome[outcome]] : []),

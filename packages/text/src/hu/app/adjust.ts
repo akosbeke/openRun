@@ -34,7 +34,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
     title: 'Terv módosítása',
     note: 'Minden változást látsz, mielőtt életbe lép.',
     option: {
-      away: { title: 'Távollét', sub: 'Könnyebb napok előtte és utána' },
+      away: { title: 'Távollét', sub: 'Pihenő vagy könnyű futás, utána fokozatos visszatérés' },
       altitude: { title: 'Magaslati tartózkodás', sub: 'Lassabb tempók a magasban' },
       ease: { title: 'Nem vagyok 100%-os', sub: 'Könnyebb edzések 3–14 napig' },
       tuneUp: {
@@ -174,6 +174,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
       rep: (n) => `${n}. ismétlés`,
       faster: 'Gyorsabb',
       slower: 'Lassabb',
+      effort: plan.session.figure.effort,
       reason: 'Miért maradt ki?',
     },
 

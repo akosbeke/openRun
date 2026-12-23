@@ -74,6 +74,7 @@ export function RestoreRow({
       <Row
         ref={button}
         title={words.title}
+        ownWords
         sub={connected ? words.disconnectFirst : undefined}
         value={busy}
         disabled={off}

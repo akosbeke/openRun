@@ -47,7 +47,7 @@ import {
 import type { ChangeBody } from './operation.js';
 import { previewSummary } from './preview.js';
 import { dateArg } from './readtools.js';
-import { quotedSession } from './text.js';
+import { quotedSession, sentence } from './text.js';
 import { CHANGES_PLAN, READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import type { JsonSchema } from './schema.js';
@@ -365,7 +365,7 @@ function applyChange(ctx: CoachContext, args: Record<string, unknown>): ToolResu
     if (saved.note === undefined) return { text: 'Already applied.' };
     const note = sharedNote(saved.note, ctx.grants);
     const label = changeLabel(ctx.text, note, contextOf(ctx.data));
-    return { text: `Already applied: ${label}.`, data: { label, note } };
+    return { text: sentence(`Already applied: ${label}`), data: { label, note } };
   }
   const preview = ctx.previews.take(id, ctx.data.doc.chain, ctx.now);
   const denied = deniedCategory(preview.categories, ctx.grants);

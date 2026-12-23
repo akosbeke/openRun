@@ -7,7 +7,7 @@ it('lists what can be changed about the plan', () => {
   expect(adjust.title).toBe('Terv módosítása');
   expect(adjust.note).toBe('Minden változást látsz, mielőtt életbe lép.');
   expect(adjust.option).toEqual({
-    away: { title: 'Távollét', sub: 'Könnyebb napok előtte és utána' },
+    away: { title: 'Távollét', sub: 'Pihenő vagy könnyű futás, utána fokozatos visszatérés' },
     altitude: { title: 'Magaslati tartózkodás', sub: 'Lassabb tempók a magasban' },
     ease: { title: 'Nem vagyok 100%-os', sub: 'Könnyebb edzések 3–14 napig' },
     tuneUp: {
@@ -278,6 +278,7 @@ it('asks about a run to log', () => {
     addPacesHint: 'A tempójavaslatok ezeket is figyelembe veszik.',
     faster: 'Gyorsabb',
     slower: 'Lassabb',
+    effort: 'Intenzitás',
     reason: 'Miért maradt ki?',
   });
   expect([1, 5, 12].map(rep)).toEqual(['1. ismétlés', '5. ismétlés', '12. ismétlés']);

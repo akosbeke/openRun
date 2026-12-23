@@ -70,6 +70,32 @@ it('tells iOS that the phone decides again, also when the language stays the sam
   expect(setLanguage.mock.calls).toEqual([[{ ...ENGLISH, chosen: 'en' }], [ENGLISH]]);
 });
 
+it.each([
+  ['the device asks for it', undefined, ['de-DE', 'en']],
+  ['it is chosen', 'de', ['en-IE']],
+])('gives iOS the German words and date when %s', (_, chosen, languages) => {
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
+  if (chosen) localStorage.setItem(LANGUAGE_KEY, chosen);
+  open();
+  expect(document.documentElement.lang).toBe('de');
+  // What the server is told
+  expect(setting?.locale).toBe('de-IE');
+  expect(setLanguage.mock.calls).toEqual([
+    [
+      {
+        language: 'de',
+        ...(chosen && { chosen }),
+        missedRuns: {
+          title: 'Prüfe deine Einträge',
+          body: 'Bis {day}, {time} Uhr, hat openRun vielleicht Läufe verpasst. Prüfe, ob welche fehlen.',
+          dayFormat: 'EEEE, d. MMMM',
+          timeFormat: 'HH:mm',
+        },
+      },
+    ],
+  ]);
+});
+
 it('logs it when iOS does not take the words', async () => {
   const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   setLanguage.mockRejectedValue(new Error('nope'));

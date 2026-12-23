@@ -413,6 +413,7 @@ const CHANGES: { readonly [K in ChangeNote['kind']]: Some<ChangeNote & { readonl
   tuneUp: [
     { kind: 'tuneUp', date: '2026-12-27', distanceM: 5000 },
     { kind: 'tuneUp', date: '2026-12-27', distanceM: 21_097.5, name: NAMED },
+    { kind: 'tuneUp', date: '2026-12-27', distanceM: 1609 },
   ],
   goalTime: [{ kind: 'goalTime', timeS: 2980 }, { kind: 'goalTime' }],
   easeBackIn: [{ kind: 'easeBackIn' }],
@@ -491,9 +492,17 @@ const WATCH_STEPS: { readonly [C in StepCode]: Some<[StepLabel & { readonly step
     [{ step: 'warmup', kph: 9.5, unit: 'km' }],
     [{ step: 'warmup', maxKph: 9.7, unit: 'km' }],
   ],
-  run: [[{ step: 'run' }], [{ step: 'run', kph: 11.4, unit: 'km' }]],
+  run: [
+    [{ step: 'run' }],
+    [{ step: 'run', kph: 11.4, unit: 'km' }],
+    [{ step: 'run', maxKph: 11.4, unit: 'km' }],
+  ],
   walk: [[{ step: 'walk' }], [{ step: 'walk', kph: 5.5, unit: 'km' }]],
-  recover: [[{ step: 'recover' }], [{ step: 'recover', kph: 8, unit: 'km' }]],
+  recover: [
+    [{ step: 'recover' }],
+    [{ step: 'recover', kph: 8, unit: 'km' }],
+    [{ step: 'recover', maxKph: 8, unit: 'km' }],
+  ],
   cooldown: [
     [{ step: 'cooldown' }],
     [{ step: 'cooldown', kph: 9.5, unit: 'km' }],
@@ -594,6 +603,7 @@ export const EXAMPLES: Examples<Shown> = {
       [10_000, 'km'],
       [21_097.5, 'km'],
       [42_195, 'km'],
+      [21_097.5, 'mi'],
     ],
     volume: [
       [52_500, 'km'],
@@ -720,7 +730,12 @@ export const EXAMPLES: Examples<Shown> = {
 
   shared: {
     weekdayTitle: [['2026-12-21'], ['2026-12-24']],
-    runDays: { tooFew: [[4, 3]] },
+    runDays: {
+      tooFew: [
+        [4, 3],
+        [2, 1],
+      ],
+    },
     raceCountdown: [[84], [47], [5], [1], [0], [-10]],
     planName: [
       [PLANS.race, 'km'],
@@ -743,7 +758,12 @@ export const EXAMPLES: Examples<Shown> = {
     base: { weeks: [[1], [8]] },
     runWalk: { canRun: [[10], [1]] },
     start: { planLength: [[1], [12]] },
-    strength: { tooFewDays: [[2, 1]] },
+    strength: {
+      tooFewDays: [
+        [2, 1],
+        [4, 2],
+      ],
+    },
     preview: { dates: [['2026-11-23', '2027-01-24']], planLength: [[1], [12]] },
     builtFrom: {
       race: [
@@ -1078,6 +1098,12 @@ export const EXAMPLES: Examples<Shown> = {
         ['month', { start: '2026-12-01', end: '2026-12-31' }, [], 'mi'],
         ['year', { start: '2026-01-01', end: '2026-12-31' }, [], 'mi'],
         ['all', { start: '2024-01-01', end: '2026-12-31' }, [], 'mi'],
+        [
+          'all',
+          { start: '2024-01-01', end: '2026-12-31' },
+          [{ start: '2026-01-01', distanceM: 1_240_000 }],
+          'km',
+        ],
       ],
     },
     records: {
@@ -1207,7 +1233,7 @@ export const EXAMPLES: Examples<Shown> = {
     server: {
       signedInAs: [['anna@example.com']],
       status: {
-        synced: [[0], [5], [60], [2880]],
+        synced: [[0], [5], [60], [2880], [1], [600], [1440]],
         waiting: [[0], [1], [3]],
         offline: [[0], [3]],
         updateServer: [[0], [1], [3]],

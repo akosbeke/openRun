@@ -79,7 +79,7 @@ up in a row or column. Inter is up to 6% wider, so check a tight layout with it.
 | --- | --- | --- |
 | Hero | 50/50, 800 | the session on its panel and page |
 | Hero, small | 38/40, 800 | a hero that needs more than two lines |
-| Screen title | 36/40, 800 | the tabs |
+| Screen title | 36/40, 800 | the tabs. 24/40 when a word is wider than its line, as "Donnerstag" beside the "Today" pill |
 | Page title | 30/36, 800 | pages with a back button |
 | Sheet title | 26/32, 800 | |
 | Figure | 24/29, 650 | time, pace, heart rate, the status of the pace check |
@@ -210,6 +210,7 @@ Every screen is built from the same parts (`components/ui/`), and every sheet fr
   with a chevron at the right edge.
 - **Row:** optional icon in a 40 pt circle, title, sub line, value, then a chevron or a control. At
   least 52 high, 68 with an icon. A row that opens something is one link or button as a whole.
+  Segments or a button go under a title whose words don't fit beside them.
   - **Disabled:** the icon and the title fade to 40% and the chevron goes. The sub line stays readable,
     as it can say why the row is off.
 - **Effort panel:** the filled panel: a word, the hero, a sentence, the shape and the figures.

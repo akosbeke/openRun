@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { unbroken } from '@openrun/text';
+import { OWN_WORDS } from '../../lib/ownWords';
 
 // The sub line stands outside the label, so a tap on it changes nothing
 export function SwitchRow({
@@ -18,7 +19,7 @@ export function SwitchRow({
   return (
     <div className="row">
       <div className="row-text">
-        <label className="row-title" htmlFor={id}>
+        <label className={`row-title ${OWN_WORDS}`} htmlFor={id}>
           {unbroken(title)}
         </label>
         {sub !== undefined && (

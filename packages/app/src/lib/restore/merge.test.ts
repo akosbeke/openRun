@@ -765,7 +765,7 @@ describe('mergeRestore: settings and working state', () => {
   it('keeps a setting the file lost, and rebuilds a lost fitness log', () => {
     const storage = memoryStorage();
     const file = fileOf((f) => {
-      f.settings = { unit: 'x', theme: 'x', language: 'de', heartRate: 'x' };
+      f.settings = { unit: 'x', theme: 'x', language: 'x', heartRate: 'x' };
       f.fitness = 'x';
     });
     const { changes } = merge(file, storage);
@@ -856,7 +856,7 @@ describe('mergeRestore: settings and working state', () => {
     const unknown = memoryStorage();
     unknown.data.set(LANGUAGE_KEY, 'hu');
     restore(
-      fileOf((f) => (f.settings.language = 'de')),
+      fileOf((f) => (f.settings.language = 'fr')),
       unknown,
     );
     expect(unknown.data.get(LANGUAGE_KEY)).toBe('hu');

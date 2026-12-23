@@ -1,43 +1,10 @@
-import { useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Effort } from '@openrun/engine';
 import { unbroken } from '@openrun/text';
 import { OWN_WORDS } from '../../lib/ownWords';
+import { useTitleFit } from '../../lib/titleFit';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
-
-// A title that needs more than two lines at full size gets the smaller one, as does a title with a
-// word wider than its line
-function useTitleFit(title: string) {
-  const ref = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const lineHeight = () => parseFloat(getComputedStyle(el).lineHeight);
-    let width = 0;
-    let fitted = 0;
-    const fit = () => {
-      width = el.clientWidth;
-      el.classList.remove('hero-title-small');
-      // Rounded: descenders make the scroll height a little more than its lines
-      const lines = Math.round(el.scrollHeight / lineHeight());
-      el.classList.add('hero-title-whole-words');
-      const wide = el.scrollWidth > el.clientWidth;
-      el.classList.remove('hero-title-whole-words');
-      el.classList.toggle('hero-title-small', lines > 2 || wide);
-      fitted = lineHeight();
-    };
-    fit();
-    if (typeof ResizeObserver === 'undefined') return;
-    // Fitting changes the height, so only a new width or text size counts
-    const observer = new ResizeObserver(() => {
-      if (el.clientWidth !== width || lineHeight() !== fitted) fit();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [title]);
-  return ref;
-}
 
 // The class and colour of a panel filled with its effort's colour; without an effort it is neutral
 export function fillProps(
@@ -68,7 +35,7 @@ export function HeroHead({
   sub?: string | undefined;
   page?: boolean;
 }) {
-  const titleRef = useTitleFit(title);
+  const titleRef = useTitleFit(title, 'hero-title-small', 2);
   const Title = page ? 'h1' : 'h2';
   return (
     <>

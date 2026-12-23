@@ -15,6 +15,7 @@ import type { IconName } from '../components/ui/Icon';
 import { Panel } from '../components/ui/Panel';
 import { useExport } from '../lib/export/useExport';
 import { onFirstClick } from '../lib/navigation';
+import { OWN_WORDS } from '../lib/ownWords';
 import { useRestore } from '../lib/restore/useRestore';
 import { writeStorage } from '../lib/storage';
 import type { Summary, SyncState } from '../lib/sync/types';
@@ -218,7 +219,7 @@ export const Welcome: FC<Props> = ({
                 onChange={() => setPlace(value)}
               />
               <span className="choice-text">
-                <span className="choice-label">{where.option[value].label}</span>
+                <span className={`choice-label ${OWN_WORDS}`}>{where.option[value].label}</span>
                 <span className="choice-detail">{where.option[value].detail}</span>
               </span>
             </label>

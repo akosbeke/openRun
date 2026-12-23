@@ -4,6 +4,7 @@ import { PlanInvariantError, logFor, logSession, pacedReps } from '@openrun/engi
 import type { DistanceUnit, Plan, RunSession, SessionLog } from '@openrun/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
+import { TextContext } from '../lib/text';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { renderInRegion } from '../test/region';
@@ -231,6 +232,21 @@ describe('LogSheet', () => {
     save(dialog);
     expect(onSave).not.toHaveBeenCalled();
     expect(within(dialog).getByRole('alert').textContent).toBe('Add your effort for this run.');
+  });
+
+  it('asks how hard the run felt, not how hard it was planned', () => {
+    render(
+      <TextContext.Provider value={textFor('de')}>
+        <LogSheet
+          plan={benchmark}
+          run={run(CRUISE)}
+          initialWhere="treadmill"
+          onLog={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </TextContext.Provider>,
+    );
+    screen.getByRole('group', { name: 'Anstrengung' });
   });
 
   it('marks the chosen effort as pressed', () => {

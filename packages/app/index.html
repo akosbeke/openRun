@@ -164,6 +164,11 @@
             failed: 'Nem sikerült elindítani az openRunt.',
             tryAgain: 'Újrapróbálás',
           },
+          de: {
+            slow: 'Das dauert länger als sonst.',
+            failed: 'openRun konnte nicht starten.',
+            tryAgain: 'Erneut versuchen',
+          },
         };
         // Picks as src/lib/language.ts does. The iOS app keeps the choice in a file, so it hands it over
         const phone = window.openrunPhone;
@@ -213,12 +218,16 @@
         };
         const ready = () => {
           stopTimers();
-          removeEventListener('error', fail, true);
+          removeEventListener('error', onError, true);
           delete splash.dataset.failed;
           message.replaceChildren();
         };
+        // The browser only says that it reports some sizes a frame later: the app still starts
+        const onError = ({ message }) => {
+          if (!message?.startsWith('ResizeObserver loop')) fail();
+        };
         // Capturing, as the error of a script that does not load does not bubble
-        addEventListener('error', fail, true);
+        addEventListener('error', onError, true);
 
         // Only the iOS app has this handler. Its launch screen goes once the logo is drawn, then it replies
         const launchScreen = window.webkit?.messageHandlers?.splash;

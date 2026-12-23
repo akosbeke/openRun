@@ -41,7 +41,7 @@ describe('cleanLocale', () => {
 describe('the language of a page', () => {
   it.each([
     ['hu-HU', 'hu-HU'],
-    ['de-DE,hu;q=0.5', 'hu'],
+    ['fr-FR,hu;q=0.5', 'hu'],
     ['en;q=0.5, hu-RO;q=0.9', 'hu-RO'],
     ['en ; q=0.2 , hu ; Q=0.3', 'hu'],
     ['hu;q=0, en-IE;q=0.1', 'en-IE'],
@@ -52,7 +52,7 @@ describe('the language of a page', () => {
     expect(pageLocale(request('', accept))).toBe(locale);
   });
 
-  it.each([undefined, '', '*', 'de-DE,fr;q=0.8', ';q=,,', `${'de,'.repeat(100_000)}hu`])(
+  it.each([undefined, '', '*', 'fr-FR,es;q=0.8', ';q=,,', `${'fr,'.repeat(100_000)}hu`])(
     'is English when the browser names none of ours: %.20s',
     (accept) => {
       expect(pageLocale(request('', accept))).toBeUndefined();
@@ -62,7 +62,7 @@ describe('the language of a page', () => {
 
   it('is what the connect address asks for, before the browser’s', () => {
     expect(pageLocale(request('ui_locales=hu-HU', 'en-US'))).toBe('hu-HU');
-    expect(pageLocale(request('ui_locales=de+hu+en', 'en-US'))).toBe('hu');
+    expect(pageLocale(request('ui_locales=fr+hu+en', 'en-US'))).toBe('hu');
   });
 
   it('is found in the page to go to after signing in, which the page’s own comes before', () => {
@@ -72,7 +72,7 @@ describe('the language of a page', () => {
     expect(pageLocale(request('next=%2Faccount', 'hu'))).toBe('hu');
   });
 
-  it.each(['de', '', '<script>', '%', 'x'.repeat(100_000)])(
+  it.each(['fr', '', '<script>', '%', 'x'.repeat(100_000)])(
     'follows the browser when the address asks for nothing we have: %.20s',
     (asked) => {
       expect(pageLocale(request(new URLSearchParams({ ui_locales: asked }).toString(), 'hu'))).toBe(
@@ -107,7 +107,7 @@ it('gives an account its own language and region, and English until one is known
   expect(textWith('en-DE').format.distance(5200, 'km')).toBe('5,2 km');
   expect(textWith('en-IE').format.distance(5200, 'km')).toBe('5.2 km');
   // A newer app may know a language this server doesn't: its region still says how to write numbers
-  expect(textWith('de-DE').language).toBe('en');
-  expect(textWith('de-DE').format.distance(5200, 'km')).toBe('5,2 km');
+  expect(textWith('fr-FR').language).toBe('en');
+  expect(textWith('fr-FR').format.distance(5200, 'km')).toBe('5,2 km');
   await server.close();
 });
