@@ -1,4 +1,4 @@
-import { chainEnd, deepEqual, isOpenEndedBase } from '@openrun/engine';
+import { chainEnd, deepEqual, isOpenEndedBase, withCopies } from '@openrun/engine';
 import type {
   ActivityRecord,
   DistanceUnit,
@@ -259,8 +259,14 @@ function mergePastPlans(
   };
 }
 
-// The copy here wins; the file fills its empty fields, and its track when none is stored here
-function mergeRun(own: RunSummary, other: RunSummary, addTrack: boolean): RunSummary {
+// The copy here wins; the file fills its empty fields, and its track when none is stored here. The
+// planned details come from the file when a plan restored from it logs the run or a copy of it
+function mergeRun(
+  own: RunSummary,
+  other: RunSummary,
+  addTrack: boolean,
+  plannedByFile: boolean,
+): RunSummary {
   const { effort, steps, planned, ascentM, descentM, hasTrack, bests } = other;
   return {
     ...(effort !== undefined && { effort }),
@@ -269,6 +275,7 @@ function mergeRun(own: RunSummary, other: RunSummary, addTrack: boolean): RunSum
     ...(ascentM !== undefined && { ascentM }),
     ...(descentM !== undefined && { descentM }),
     ...own,
+    ...(plannedByFile && planned !== undefined && { planned }),
     ...(addTrack && { hasTrack, bests }),
   };
 }
@@ -277,9 +284,11 @@ function mergeRuns(
   file: RestoreFile,
   runsHere: readonly RunSummary[],
   trackIds: readonly string[],
+  linked: ReadonlySet<string>, // by the plans restored from the file
   changes: Changes,
 ): Pick<RestoreSummary, 'runsAdded' | 'runsHere'> & Pick<Merged, 'tracks'> & { ids: Set<string> } {
   const stored = new Set(trackIds);
+  const plannedByFile = withCopies(file.snapshot.runs, linked);
   const merged = new Map(runsHere.map((run) => [run.id, run]));
   const tracks = new Map<string, readonly TrackPoint[]>();
   let inBoth = 0;
@@ -289,7 +298,7 @@ function mergeRuns(
     const addTrack = track !== undefined && !(own?.hasTrack && stored.has(run.id));
     if (addTrack) tracks.set(run.id, track);
     if (own) inBoth++;
-    merged.set(run.id, own ? mergeRun(own, run, addTrack) : run);
+    merged.set(run.id, own ? mergeRun(own, run, addTrack, plannedByFile.has(run.id)) : run);
   }
   const runs = [...merged.values()].sort((a, b) => Date.parse(b.end) - Date.parse(a.end));
   changes.setItem(RUN_SUMMARIES_KEY, JSON.stringify(runs));
@@ -372,11 +381,9 @@ function keepUnreadableLists(storage: Read, missing: readonly Missing[], changes
 
 function countUnlogged(
   here: ChainState,
-  chain: ChainState,
-  { past, displaced }: FilePlans,
+  linked: ReadonlySet<string>,
   runIds: ReadonlySet<string>,
 ): number {
-  const linked = linkedRunIds({ chain, pastPlans: [...past.values(), ...displaced] });
   const linkedHere = linkedRunIds({ chain: here, pastPlans: [] });
   return [...linkedHere].filter((id) => runIds.has(id) && !linked.has(id)).length;
 }
@@ -407,7 +414,10 @@ export function mergeRestore(
   keepUnreadableLists(storage, device.missing, changes);
   const plans = plansHere(storage, chainHere, restored, [...takenIds], now);
   const archive = mergePastPlans(storage, filePlans, live, plans, now, changes);
-  const { tracks, ids, ...runs } = mergeRuns(file, device.runs, here.trackIds, changes);
+  const linked = restored
+    ? linkedRunIds({ chain, pastPlans: [...past.values(), ...filePlans.displaced] })
+    : new Set<string>();
+  const { tracks, ids, ...runs } = mergeRuns(file, device.runs, here.trackIds, linked, changes);
   const activities = mergeActivities(file, device, changes);
   if (restored) replaceTraining(file, chain, changes);
 
@@ -425,7 +435,7 @@ export function mergeRestore(
       ...archive,
       ...runs,
       ...activities,
-      unlogged: restored && chainHere ? countUnlogged(chainHere, chain, filePlans, ids) : 0,
+      unlogged: restored && chainHere ? countUnlogged(chainHere, linked, ids) : 0,
       unreadable: file.unreadable,
       incomplete: file.incomplete,
     },

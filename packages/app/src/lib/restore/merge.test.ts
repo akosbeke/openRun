@@ -4,6 +4,7 @@ import type {
   IsoDate,
   Plan,
   RaceResult,
+  RunPlanned,
   RunSummary,
   TrackPoint,
 } from '@openrun/engine';
@@ -553,6 +554,59 @@ describe('mergeRestore: runs', () => {
     expect(run?.planned).toEqual(planned);
     expect([...merged.tracks.keys()]).toEqual(['run-outdoor']);
     expect(merged.summary).toMatchObject({ runsAdded: 1, runsHere: 1 });
+  });
+
+  describe('a run planned as another session on each side', () => {
+    const plannedHere: RunPlanned = { nameId: 'long-easy', where: 'outdoors', reps: [] };
+    const plannedAfter = (file: RestoreFile, id: string) => {
+      const storage = memoryStorage();
+      storage.setItem(
+        RUN_SUMMARIES_KEY,
+        JSON.stringify([{ ...fileRun('run-outdoor'), id, planned: plannedHere }]),
+      );
+      restore(file, storage);
+      return loadRuns(storage).runs.find((r) => r.id === id)?.planned;
+    };
+
+    it('takes the planned details of the file when its plan logs the run', () => {
+      const { planned } = fileRun('run-outdoor');
+      expect(planned).toBeDefined();
+      expect(planned).not.toEqual(plannedHere);
+      expect(plannedAfter(example, 'run-outdoor')).toEqual(planned);
+    });
+
+    it('takes those of the file when one of its past plans logs the run', () => {
+      const file = fileOf((json) => {
+        const { log } = json.training.plan;
+        json.training.plan.log = log.filter((l: Json) => l.runId !== 'run-outdoor');
+        json.pastPlans.push({
+          ...past('plan-logged', withRunId(benchmark, 'run-outdoor')),
+        });
+      });
+      expect(file.snapshot.pastPlans.map((p) => p.id)).toContain('plan-logged');
+      expect(plannedAfter(file, 'run-outdoor')).toEqual(fileRun('run-outdoor').planned);
+    });
+
+    it('takes those of the file for a second recording of the run', () => {
+      const file = fileOf((json) => {
+        const run = json.runs.find((r: Json) => r.id === 'run-outdoor');
+        json.runs.push({ ...run, id: 'run-copy' });
+      });
+      expect(plannedAfter(file, 'run-copy')).toEqual(fileRun('run-outdoor').planned);
+    });
+
+    it('keeps the planned details here when no plan in the file logs the run', () => {
+      const file = fileOf((json) => {
+        for (const log of json.training.plan.log) {
+          if (log.runId === 'run-outdoor') delete log.runId;
+        }
+      });
+      expect(plannedAfter(file, 'run-outdoor')).toEqual(plannedHere);
+    });
+
+    it('keeps the planned details here when the plan here stays', () => {
+      expect(plannedAfter(fileOf(unreadablePlan), 'run-outdoor')).toEqual(plannedHere);
+    });
   });
 
   it('fills the climbing of a run here that lacks it, and keeps the climbing it has', () => {
