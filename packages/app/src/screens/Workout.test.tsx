@@ -842,9 +842,9 @@ describe('Workout for the goal race', () => {
     const onRaceResult = showRace(race.date);
     fireEvent.click(screen.getByRole('button', { name: 'Add your result' }));
     const sheet = screen.getByRole('dialog', { name: 'Your race result' });
-    expect(within(sheet).getByRole('button', { name: '10 km' }).getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+    expect(
+      within(sheet).getByRole('button', { name: '10\u00a0km' }).getAttribute('aria-pressed'),
+    ).toBe('true');
     const distances = within(sheet).getByRole('group', { name: 'Result distance' });
     expect(within(distances).getAllByRole('button')).toHaveLength(1);
     fireEvent.change(within(sheet).getByLabelText('Time'), { target: { value: '49:30' } });

@@ -49,7 +49,7 @@ describe('History', () => {
     const items = within(screen.getByRole('region', { name: 'History' })).getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([
       expect.stringContaining('Move Long run to Sunday 10 Dec'),
-      expect.stringContaining('Update race time: 10 km in 48:30 8 Dec'),
+      expect.stringContaining('Update race time: 10\u00a0km in 48:30 8 Dec'),
       expect.stringContaining('Move Easy run to Friday 2 Dec'),
     ]);
   });

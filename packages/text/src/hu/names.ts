@@ -11,7 +11,7 @@ import type {
 } from '@openrun/engine';
 import type { Format } from '../format.js';
 import { standardRace, tuneUpDistance } from '../namedDistances.js';
-import { unbrokenWith } from '../unbroken.js';
+import { unbroken } from '../unbroken.js';
 import { DISTANCES_IN_SENTENCE, DISTANCE_TITLES } from './distances.js';
 import { withEnding } from './grammar.js';
 import { runName } from './runNames.js';
@@ -103,11 +103,6 @@ export const sourceName = ({ bundleId, app }: RunSource): string =>
   isAppleSource(bundleId) ? 'Edzés' : (app ?? bundleId);
 
 export const activityNoun = (type: ActivityType = 'other'): string => ACTIVITY_NOUNS[type];
-
-// The words also with an ending: "12 órás"
-const unbroken = unbrokenWith(
-  '\\/?(?:km|mi)(?!\\p{L})|(?:m|mp|bpm|mph)(?!\\p{L})|perc|ór[aá]|mérföld',
-);
 
 // "10 km-es verseny" has its length for a runner in km, "Félmaraton" does not
 export const raceNameHasLength = ({ distanceM }: NamedRace, unit: DistanceUnit): boolean => {

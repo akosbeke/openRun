@@ -56,6 +56,7 @@ import { otherReasons, purposeOf } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
+import { unbroken } from '@openrun/text';
 import type { Text } from '@openrun/text';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
@@ -67,7 +68,7 @@ const TextPanel = ({ title, texts }: { title: string; texts: readonly string[] }
     <Panel title={title} label={title}>
       <ul className="workout-texts">
         {texts.map((text, i) => (
-          <li key={i}>{text}</li>
+          <li key={i}>{unbroken(text)}</li>
         ))}
       </ul>
     </Panel>
@@ -296,6 +297,7 @@ function RunPage({
             <Row
               icon={log.status === 'done' ? 'check' : 'activity'}
               title={words.log(log)}
+              ownWords
               end={
                 !readOnly &&
                 // The engine takes no log before its day, only a link does
@@ -311,21 +313,23 @@ function RunPage({
             <Row
               icon={pending ? 'sliders' : 'activity'}
               title={pending ? words.addSpeeds : words.logRun}
+              ownWords
               onClick={() => setOpen('log')}
             />
           )}
           {linkable.length > 0 && (
-            <Row icon="plus" title={words.linkRun} onClick={() => setOpen('link')} />
+            <Row icon="plus" title={words.linkRun} ownWords onClick={() => setOpen('link')} />
           )}
           {record && (
             <Row
               icon="activity"
               title={labels.viewRun}
+              ownWords
               href={toHash({ name: 'run', id: record.id }, date)}
             />
           )}
           {!readOnly && started && run.templateId === 'time-trial-5k' && (
-            <Row icon="flag" title={labels.addResult} onClick={() => setOpen('result')} />
+            <Row icon="flag" title={labels.addResult} ownWords onClick={() => setOpen('result')} />
           )}
         </Panel>
       )}
@@ -440,6 +444,7 @@ function RacePage({
             <Row
               icon="flag"
               title={labels.result(raceResult.timeS)}
+              ownWords
               end={
                 <Button kind="quiet" onClick={() => setOpen(true)}>
                   {labels.editResult}
@@ -447,7 +452,7 @@ function RacePage({
               }
             />
           ) : (
-            <Row icon="flag" title={labels.addResult} onClick={() => setOpen(true)} />
+            <Row icon="flag" title={labels.addResult} ownWords onClick={() => setOpen(true)} />
           )}
         </Panel>
       )}
@@ -505,6 +510,7 @@ function ActivityPage({
               { kind: 'removeActivity', date: session.date, type: session.type },
               { unit, today },
             )}
+            ownWords
             sub={words.session.page.removeActivityNote}
             onClick={() =>
               propose(

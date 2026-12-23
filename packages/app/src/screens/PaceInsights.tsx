@@ -90,6 +90,7 @@ export const PaceInsights: FC<{ plan: Plan; date: IsoDate; today: IsoDate }> = (
           </BackLink>
         }
         title={words.title}
+        ownWords
       />
       {check ? (
         <Check check={check} />

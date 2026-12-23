@@ -125,6 +125,7 @@ export function DayRows({
           <Row
             icon="plus"
             title={text.plan.session.linkRun}
+            ownWords
             sub={
               linkable.length > 1
                 ? text.plan.session.runsOnDay(linkable.length)

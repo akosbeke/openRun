@@ -116,6 +116,6 @@ describe('StartStep', () => {
   it('gives a limit in miles', () => {
     const fitness = { result: 'none', weeklyVolumeKm: 400 } as const;
     renderStep('start', { ...answers, fitness }, { unit: 'mi' });
-    expect(row(/^Today/).textContent).toContain('Enter a weekly distance of up to 186 mi.');
+    expect(row(/^Today/).textContent).toContain('Enter a weekly distance of up to 186\u00a0mi.');
   });
 });

@@ -280,7 +280,7 @@ describe('RunScreen', () => {
     const rows = within(region('Best efforts')).getAllByRole('listitem');
     expect(rows.map((r) => r.querySelector('.row-title')?.textContent)).toEqual([
       '1K',
-      '1 mile',
+      '1\u00a0mile',
       '5K',
     ]);
     expect(rows.map((r) => r.querySelector('.row-value')?.textContent)).toEqual(
@@ -324,7 +324,7 @@ describe('RunScreen', () => {
       within(bests)
         .getAllByRole('listitem')
         .map((r) => r.querySelector('.row-title')?.textContent),
-    ).toEqual(['1K', '1 mile', '5K']);
+    ).toEqual(['1K', '1\u00a0mile', '5K']);
     expect(within(bests).queryByText('Your record')).toBeNull();
     expect(
       within(bests).getByText(

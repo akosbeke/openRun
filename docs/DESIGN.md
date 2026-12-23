@@ -232,7 +232,7 @@ Every screen is built from the same parts (`components/ui/`), and every sheet fr
   - **Field:** 52 high, with its label above it. A placeholder is `ink-2`.
   - **Stepper:** a pill with round minus and plus buttons around the value.
   - **Weekdays:** a row of seven circles.
-  - **Chips:** pills in a grid, for short answers such as a distance.
+  - **Chips:** pills beside each other, as many as fit, for short answers such as a distance.
   - **Lines:** rows with a ring in front, for answers that need a few words. The ring of the chosen
     one is thick. On a page they stand in a panel, in a sheet directly on it.
   - **Tag:** a small `inset` pill beside a name, such as "Recommended".

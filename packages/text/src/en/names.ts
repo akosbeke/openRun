@@ -11,7 +11,7 @@ import type {
 } from '@openrun/engine';
 import type { Format } from '../format.js';
 import { standardRace, tuneUpDistance } from '../namedDistances.js';
-import { unbrokenWith } from '../unbroken.js';
+import { unbroken } from '../unbroken.js';
 import { DISTANCE_LABELS, DISTANCE_TITLES } from './distances.js';
 import { lowerFirst, runName, runNameInSentence } from './runNames.js';
 
@@ -102,8 +102,6 @@ export const sourceName = ({ bundleId, app }: RunSource): string =>
   isAppleSource(bundleId) ? 'Workout' : (app ?? bundleId);
 
 export const activityNoun = (type: ActivityType = 'other'): string => ACTIVITY_NOUNS[type];
-
-const unbroken = unbrokenWith('\\/?(?:km|mi)\\b|(?:m|min|s|h|bpm|mph)\\b');
 
 // "15 km race" has its length, "Half marathon" does not
 export const raceNameHasLength = ({ distanceM }: NamedRace): boolean =>

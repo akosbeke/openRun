@@ -26,7 +26,7 @@ const NOT_TEXT = new Set([
   'is not a known reason code',
 ]);
 
-// Names a style, a code or a pattern, such as f.date(date, 'short') and unbrokenWith('km|mi')
+// Names a style, a code or a pattern, such as f.date(date, 'short')
 const isCodeArgument = (node: ts.StringLiteralLike): boolean =>
   ts.isCallExpression(node.parent) && /^-?\p{Ll}[\p{L}]*$|\\/u.test(node.text);
 

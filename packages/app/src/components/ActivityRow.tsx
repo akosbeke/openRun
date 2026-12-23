@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { ActivityRecord, ActivityType } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { activityDistance, climbText } from '../lib/format';
 import { OWN_WORDS } from '../lib/ownWords';
 import { useText } from '../lib/text';
@@ -134,8 +135,12 @@ export function ActivityRow({
         </span>
         <span className="past-run-main">
           <span className={`past-run-name ${OWN_WORDS}`}>{text.activityName(type)}</span>
-          {dated && <span className="past-run-date">{text.format.date(date, 'weekdayShort')}</span>}
-          {extra.length > 0 && <span className="past-run-date">{extra.join(' · ')}</span>}
+          {dated && (
+            <span className="past-run-date">
+              {unbroken(text.format.date(date, 'weekdayShort'))}
+            </span>
+          )}
+          {extra.length > 0 && <span className="past-run-date">{unbroken(extra.join(' · '))}</span>}
         </span>
         <span className="past-run-stats">
           <span className="past-run-distance">{distance ?? time}</span>

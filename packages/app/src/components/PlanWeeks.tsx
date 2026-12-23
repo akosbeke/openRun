@@ -12,6 +12,7 @@ import type {
   StrengthSession,
   Week,
 } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import type { SessionState, Text } from '@openrun/text';
 import { addDays, weekEnd } from '../lib/dates';
 import { dayLabel, mainSession, sessionSeconds, sessionState } from '../lib/dayState';
@@ -81,7 +82,7 @@ function ActivityLines({ activities }: { activities: readonly ActivityRecord[] }
   const text = useText();
   return activities.map((a) => (
     <span key={a.id} className="plan-day-note">
-      {`${text.activityName(a.type)} · ${activitySize(a, unit, text)}`}
+      {unbroken(`${text.activityName(a.type)} · ${activitySize(a, unit, text)}`)}
     </span>
   ));
 }
@@ -133,9 +134,9 @@ function SessionDay({
       )}
       <span className="plan-day-text">
         <span className={nameClass('plan-day-name', session)}>
-          {text.sessionName(session, unit)}
+          {unbroken(text.sessionName(session, unit))}
         </span>
-        {said !== undefined && <span className="plan-day-note">{said}</span>}
+        {said !== undefined && <span className="plan-day-note">{unbroken(said)}</span>}
         <ActivityLines activities={activities} />
       </span>
       <span className="plan-day-size">{text.plan.session.size(session, unit)}</span>

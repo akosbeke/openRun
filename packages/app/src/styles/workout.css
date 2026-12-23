@@ -149,6 +149,7 @@
 .checklist li {
   display: flex;
   gap: var(--space-3);
+  overflow-wrap: anywhere;
 }
 
 .checklist li::before {

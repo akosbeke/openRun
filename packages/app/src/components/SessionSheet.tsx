@@ -81,6 +81,7 @@ export const SessionSheet: FC<{
             <Row
               icon={icon}
               title={title}
+              ownWords
               sub={sub}
               disabled={onSelect === undefined}
               onClick={() => onSelect?.()}

@@ -50,7 +50,7 @@ export const ResultFields: FC<{
 
   return (
     <>
-      <ChoiceGroup label={field.distance} columns={options.length}>
+      <ChoiceGroup label={field.distance} chips>
         {options.map((o) => (
           <ChoiceRow
             key={o.distanceM}

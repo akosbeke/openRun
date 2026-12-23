@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { unbroken } from '@openrun/text';
 import { OWN_WORDS } from '../../lib/ownWords';
 
 export const PageHeader = ({
@@ -20,7 +21,7 @@ export const PageHeader = ({
       {title !== undefined && (
         <h1 className={ownWords ? `page-title ${OWN_WORDS}` : 'page-title'}>{title}</h1>
       )}
-      {sub !== undefined && <p className="page-sub">{sub}</p>}
+      {sub !== undefined && <p className="page-sub">{unbroken(sub)}</p>}
     </div>
     {action}
   </header>

@@ -37,7 +37,7 @@ export const YouStep: FC<StepProps> = ({ draft, update }) => {
       </ChoiceGroup>
       <p className="setup-question">{words.injuryQuestion}</p>
       <p className="setup-why-inline">{words.injuryWhy}</p>
-      <ChoiceGroup label={words.injuries} hideLabel columns={2}>
+      <ChoiceGroup label={words.injuries} hideLabel chips>
         <ChoiceRow
           variant="chip"
           label={words.no}

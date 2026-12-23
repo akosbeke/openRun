@@ -45,7 +45,7 @@ export const RecordsSummary: FC<Props> = ({ records, pending, date, today }) => 
       {pending ? (
         <p className="activity-text">{words.pending}</p>
       ) : (
-        <table className="table">
+        <table className="table records-table">
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>

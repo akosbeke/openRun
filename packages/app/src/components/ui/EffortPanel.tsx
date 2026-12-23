@@ -5,7 +5,8 @@ import { OWN_WORDS } from '../../lib/ownWords';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 
-// A title that needs more than two lines at full size gets the smaller one
+// A title that needs more than two lines at full size gets the smaller one, as does a title with a
+// word wider than its line
 function useTitleFit(title: string) {
   const ref = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
@@ -19,7 +20,10 @@ function useTitleFit(title: string) {
       el.classList.remove('hero-title-small');
       // Rounded: descenders make the scroll height a little more than its lines
       const lines = Math.round(el.scrollHeight / lineHeight());
-      el.classList.toggle('hero-title-small', lines > 2);
+      el.classList.add('hero-title-whole-words');
+      const wide = el.scrollWidth > el.clientWidth;
+      el.classList.remove('hero-title-whole-words');
+      el.classList.toggle('hero-title-small', lines > 2 || wide);
       fitted = lineHeight();
     };
     fit();

@@ -1,5 +1,6 @@
 import { averagePaceS, isAppleSource } from '@openrun/engine';
 import type { IsoDate, RunSummary } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { climbText } from '../lib/format';
 import { toHash } from '../lib/route';
 import { OWN_WORDS } from '../lib/ownWords';
@@ -21,9 +22,13 @@ export function RunRow({ run, date }: { run: RunSummary; date: IsoDate }) {
             {run.planned ? text.runName(run.planned.nameId) : text.shared.unplannedRun}
           </span>
           <span className="past-run-date">
-            {text.format.date(run.date, 'weekdayShort')}
-            {isAppleSource(run.source.bundleId) ? '' : ` · ${run.source.app}`}
-            {climb === undefined ? '' : ` · ${climb}`}
+            {unbroken(
+              [
+                text.format.date(run.date, 'weekdayShort'),
+                ...(isAppleSource(run.source.bundleId) ? [] : [run.source.app]),
+                ...(climb === undefined ? [] : [climb]),
+              ].join(' · '),
+            )}
           </span>
         </span>
         <span className="past-run-stats">

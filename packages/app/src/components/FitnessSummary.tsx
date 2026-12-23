@@ -1,6 +1,7 @@
 import type { FC } from 'react';
 import { STANDARD_DISTANCES, raceEstimates } from '@openrun/engine';
 import type { FitnessEntry, IsoDate } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { tenKChange, trendLabel, trendPath, trendPoints } from '../lib/fitnessTrend';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
@@ -64,7 +65,7 @@ export const FitnessSummary: FC<{
       <RaceEstimates entry={last} />
       <div className="trend">
         <Sparkline log={log} today={today} />
-        {change && <span className="trend-change">{change}</span>}
+        {change && <span className="trend-change">{unbroken(change)}</span>}
       </div>
     </Panel>
   );

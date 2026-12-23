@@ -78,6 +78,7 @@ function WatchSetting({
   ) : (
     <Row
       title={words.title}
+      ownWords
       sub={
         <>
           <span className="row-sub-line">{words.refused[row.reason]}</span>{' '}
@@ -206,12 +207,14 @@ export function Settings({
         {canFollow && (
           <Row
             title={words.planStillIn[unit === 'mi' ? 'km' : 'mi']}
+            ownWords
             value={words.changePlanUnit}
             onClick={() => setUnitOpen(true)}
           />
         )}
         <Row
           title={words.zonesRow.title}
+          ownWords
           sub={zones && words.zonesRow.from[zones.maxHrFrom]}
           value={zones ? words.zonesRow.max(zones.maxHr) : words.zonesRow.notSet}
           href={toHash({ name: 'zones' }, date)}
@@ -228,6 +231,7 @@ export function Settings({
           {showHealth && (
             <Row
               title={healthWords.title}
+              ownWords
               value={readBackAsked ? healthWords.access.asked : healthWords.access.allow}
               onClick={readBackAsked ? () => setHealthOpen(true) : health.onAllow}
             />
@@ -238,6 +242,7 @@ export function Settings({
         <Group>
           <Row
             title={shared.place.server}
+            ownWords
             value={<ServerValue server={server} />}
             href={toHash({ name: 'settingsServer' }, date)}
           />
@@ -246,6 +251,7 @@ export function Settings({
       <Group label={words.group.appearance}>
         <Row
           title={words.theme.label}
+          ownWords
           end={
             <Segmented
               label={words.theme.label}
@@ -257,6 +263,7 @@ export function Settings({
         />
         <Row
           title={words.language.label}
+          ownWords
           sub={
             language === 'device' ? <span lang={spoken}>{LANGUAGE_NAMES[spoken]}</span> : undefined
           }
@@ -271,10 +278,16 @@ export function Settings({
         />
       </Group>
       <Group>
-        <Row title={shared.place.data} href={toHash({ name: 'settingsData' }, date)} />
+        <Row title={shared.place.data} ownWords href={toHash({ name: 'settingsData' }, date)} />
       </Group>
       <Group label={words.group.about}>
-        <Row title={words.source.title} value={words.source.licence} href={SOURCE} external />
+        <Row
+          title={words.source.title}
+          ownWords
+          value={words.source.licence}
+          href={SOURCE}
+          external
+        />
       </Group>
       <p className="settings-footer">{words.footer(version)}</p>
       {unitOpen && canFollow && plan !== undefined && (

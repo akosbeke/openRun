@@ -204,21 +204,18 @@ legend.setup-label {
   flex-direction: column;
 }
 
-.choice-grid {
-  display: grid;
-  /* A long name takes more room than its neighbours */
-  grid-template-columns: repeat(var(--columns), auto);
+/* As many beside each other as fit */
+.choice-chips {
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
-/* With large text as many beside each other as fit */
-:root[data-text='large'] .choice-grid {
-  display: flex;
-  flex-wrap: wrap;
+.choice-chips > .choice {
+  flex: 1 1 auto;
 }
 
-:root[data-text='large'] .choice-grid > .choice {
-  flex: 1 1 auto;
+:root[data-text='large'] .choice-chips > .choice {
   padding: 0 var(--space-3);
 }
 
@@ -267,6 +264,8 @@ legend.setup-label {
   flex: 1;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .choice-detail {
@@ -279,7 +278,7 @@ legend.setup-label {
 .choice-chip {
   min-width: 44px;
   min-height: 44px;
-  padding: 0 var(--space-1);
+  padding: 0 2px;
   font-size: calc(15 * var(--u));
   font-weight: 500;
   text-align: center;

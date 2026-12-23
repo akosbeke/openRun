@@ -1,5 +1,6 @@
 import { daysBetween, logFor } from '@openrun/engine';
 import type { IsoDate, Plan, RaceSession, Week } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import type { Amount, Text } from '@openrun/text';
 import { raceSession } from '../lib/dates';
 import { fitnessSourceLines } from '../lib/raceStats';
@@ -186,7 +187,7 @@ export function PlanOverview({
         title={text.plan.session.figure.fitnessToday}
         sub={fitnessSourceLines(plan, today, unit, text).map((line, i) => (
           <span key={i} className="row-sub-line">
-            {line}{' '}
+            {unbroken(line)}{' '}
           </span>
         ))}
         value={text.format.raceTime(race.targetTimeS)}

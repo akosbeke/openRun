@@ -45,7 +45,7 @@ describe('Records', () => {
     const rows = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(rows.map((r) => r.textContent)).toEqual([
       '1K Split tempo · 14 Nov 26:11',
-      '1 mile Split tempo · 14 Nov 26:11',
+      '1\u00a0mile Split tempo · 14 Nov 26:11',
       '5K Split tempo · 14 Nov 26:11',
       '10K Split tempo · 14 Nov 26:11',
       'Half marathon No run this long yet. –',

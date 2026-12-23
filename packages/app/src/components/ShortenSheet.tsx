@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import type { FC } from 'react';
 import { metresPer, shortenLimits } from '@openrun/engine';
 import type { IsoDate, Plan, RunSession, ShortenTarget } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { parseDecimal } from '../lib/decimalInput';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';
@@ -95,7 +96,7 @@ export const ShortenSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            {words.between(metres ?? { leastS: minS, mostS: currentS }, unit)}
+            {unbroken(words.between(metres ?? { leastS: minS, mostS: currentS }, unit))}
           </span>
         </div>
       </div>

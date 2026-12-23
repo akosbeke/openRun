@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
 import type { Plan, PlanDiff, Proposal, Session } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { weekOn } from '../lib/dates';
 import { tapHaptic } from '../lib/haptics';
 import { sessionBars } from '../lib/session';
@@ -40,7 +41,7 @@ function Side({
 }) {
   const unit = useUnit();
   const words = useText().adjust.proposal;
-  const names = words.names(sessions, unit);
+  const names = unbroken(words.names(sessions, unit));
   if (sessions.length === 0) {
     return <span className={nameClass(`preview-side preview-${side} preview-name`)}>{names}</span>;
   }
@@ -54,7 +55,7 @@ function Side({
         ),
       )}
       <span className={nameClass('preview-name', ...sessions)}>{names}</span>
-      <span className="preview-size">{words.sizes(sessions, unit)}</span>
+      <span className="preview-size">{unbroken(words.sizes(sessions, unit))}</span>
     </span>
   );
 }
@@ -109,7 +110,7 @@ export const ChangePreview: FC<{
     <Sheet title={words.title} onClose={recheck?.busy ? undefined : onCancel}>
       <div className="sheet-form">
         <header>
-          <h2 className="sheet-title">{label}</h2>
+          <h2 className="sheet-title">{unbroken(label)}</h2>
           {first && last && <p className="sheet-sub">{words.weeks(first.index, last.index)}</p>}
         </header>
         {recheck && <p className="preview-warnings">{words.recheck.why}</p>}
@@ -142,7 +143,7 @@ export const ChangePreview: FC<{
         {proposal.warnings.length > 0 && (
           <div className="preview-warnings" role="group" aria-label={text.plan.details.warnings}>
             {proposal.warnings.map((w, i) => (
-              <p key={i}>{text.reason(w, unit)}</p>
+              <p key={i}>{unbroken(text.reason(w, unit))}</p>
             ))}
             {onChangeGoalTime &&
               proposal.warnings.some((w) => w.code === 'REALIGN_LATE' && w.params.goal) && (

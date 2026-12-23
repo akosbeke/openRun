@@ -1446,7 +1446,8 @@ describe('the sentence for each thing a runner can get wrong', () => {
   });
 
   it.each(ANSWERS)('setup %s: %s', (...row) => {
-    expect(showStep(row)).toBe(row[2]);
+    // Beside a choice a number stays with its unit
+    expect(showStep(row)?.replaceAll('\u00a0', ' ')).toBe(row[2]);
   });
 
   it.each(ZONES)('zones: %s', (...row) => {

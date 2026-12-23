@@ -53,15 +53,15 @@ describe('StrengthStep', () => {
       expect(equipment.getByRole('button', { name }).getAttribute('aria-pressed')).toBe('false');
     }
     const length = within(screen.getByRole('group', { name: 'Session length' }));
-    expect(length.getByRole('button', { name: '30 min' }).getAttribute('aria-pressed')).toBe(
+    expect(length.getByRole('button', { name: '30\u00a0min' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
     expect(length.getAllByRole('button').map((b) => b.textContent)).toEqual([
-      '20 min',
-      '30 min',
-      '45 min',
-      '60 min',
-      '75 min',
+      '20\u00a0min',
+      '30\u00a0min',
+      '45\u00a0min',
+      '60\u00a0min',
+      '75\u00a0min',
     ]);
   });
 
@@ -84,7 +84,7 @@ describe('StrengthStep', () => {
     press(/^Checklist/);
     press(/^Overall strength/);
     press(/^No equipment/);
-    press('60 min');
+    press('60\u00a0min');
     expect(draft().strength).toMatchObject({ focus: 'overall', equipment: 'none', minutes: 60 });
   });
 

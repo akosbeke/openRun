@@ -713,7 +713,7 @@ describe('Today with a run of another app', () => {
   it('offers to link a run made on the day of the session', () => {
     const onLink = vi.fn();
     show(RUN_DAY, { counted: [other], onLink });
-    expect(row()?.textContent).toContain('8.20 km · 42:00 · Runner');
+    expect(row()?.textContent).toContain('8.20\u00a0km · 42:00 · Runner');
     fireEvent.click(row() as HTMLElement);
     const sheet = screen.getByRole('dialog', { name: 'Link a run' });
     fireEvent.click(within(within(sheet).getByRole('list')).getByRole('button'));

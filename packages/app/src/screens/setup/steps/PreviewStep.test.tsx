@@ -1,4 +1,4 @@
-import { textFor } from '@openrun/text';
+import { textFor, unbroken } from '@openrun/text';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { PlanInvariantError, generatePlan } from '@openrun/engine';
 import type { Reason } from '@openrun/engine';
@@ -74,7 +74,7 @@ describe('PreviewStep', () => {
     expect(screen.queryByText('Race in')).toBeNull();
     const title = screen.getByRole('heading', { level: 1, name: '10 km race' });
     expect(title.nextElementSibling?.textContent).toMatch(
-      new RegExp(`^23 Nov – 24 Jan · ${weeks} weeks · \\d+ km$`),
+      new RegExp(`^23 Nov – 24 Jan · ${weeks} weeks · \\d+\u00a0km$`),
     );
   });
 
@@ -106,7 +106,7 @@ describe('PreviewStep', () => {
     const facts = builtFrom(draft, 'km', text);
     expect(within(list).getAllByRole('link')).toHaveLength(facts.length);
     for (const { step, text: fact } of facts) {
-      const link = within(list).getByRole('link', { name: fact });
+      const link = within(list).getByRole('link', { name: unbroken(fact) });
       expect(link.getAttribute('href')).toBe(`#/setup/${step}`);
     }
   });
@@ -282,7 +282,7 @@ describe('PreviewStep', () => {
     renderStep('preview', { ...draft, fitness }, { unit: 'mi' });
     expect(screen.getByText(/ weeks · \d+ mi$/)).toBeTruthy();
     expect(
-      screen.getByRole('link', { name: /20 mi a week, longest run 6\.84 mi\.$/ }),
+      screen.getByRole('link', { name: /20\u00a0mi a week, longest run 6\.84\u00a0mi\.$/ }),
     ).toBeTruthy();
     expectNoKm();
   });

@@ -87,7 +87,7 @@ export const StrengthStep: FC<StepProps> = ({ draft, update }) => {
               onSelect={() => set({ equipment: 'none' })}
             />
           </ChoiceGroup>
-          <ChoiceGroup label={words.sessionLength} columns={STRENGTH_MINUTES.length}>
+          <ChoiceGroup label={words.sessionLength} chips>
             {STRENGTH_MINUTES.map((m) => (
               <ChoiceRow
                 key={m}

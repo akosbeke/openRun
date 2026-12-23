@@ -1,5 +1,7 @@
 import { useId } from 'react';
-import type { CSSProperties, FC, ReactNode } from 'react';
+import type { FC, ReactNode } from 'react';
+import { unbroken } from '@openrun/text';
+import { OWN_WORDS } from '../../lib/ownWords';
 
 export type ChoiceVariant = 'line' | 'chip';
 
@@ -23,13 +25,13 @@ export const ChoiceRow: FC<{
     onClick={onSelect}
   >
     {variant === 'chip' ? (
-      label
+      unbroken(label)
     ) : (
       <>
         <span className="choice-dot" aria-hidden="true" />
         <span className="choice-text">
-          <span className="choice-label">
-            {label}
+          <span className={`choice-label ${OWN_WORDS}`}>
+            {unbroken(label)}
             {tag !== undefined && (
               <>
                 {' '}
@@ -37,34 +39,32 @@ export const ChoiceRow: FC<{
               </>
             )}
           </span>
-          {detail !== undefined && <span className="choice-detail">{detail}</span>}
+          {detail !== undefined && (
+            <span className="choice-detail">
+              {typeof detail === 'string' ? unbroken(detail) : detail}
+            </span>
+          )}
         </span>
       </>
     )}
   </button>
 );
 
-// A labelled set of choices: a list of rows, or a grid of chips when columns is given. hideLabel: the
-// title of the page says it already, so only screen readers get the label
+// A labelled set of choices: a list of rows, or chips beside each other. hideLabel: the title of
+// the page says it already, so only screen readers get the label
 export const ChoiceGroup: FC<{
   label: string;
-  columns?: number;
+  chips?: boolean;
   hideLabel?: boolean;
   children: ReactNode;
-}> = ({ label, columns, hideLabel = false, children }) => {
+}> = ({ label, chips = false, hideLabel = false, children }) => {
   const id = useId();
   return (
     <div className="setup-field" role="group" aria-labelledby={id}>
       <span id={id} className={hideLabel ? 'visually-hidden' : 'setup-label'}>
         {label}
       </span>
-      {columns === undefined ? (
-        <div className="choice-list">{children}</div>
-      ) : (
-        <div className="choice-grid" style={{ '--columns': columns } as CSSProperties}>
-          {children}
-        </div>
-      )}
+      <div className={chips ? 'choice-chips' : 'choice-list'}>{children}</div>
     </div>
   );
 };

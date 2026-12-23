@@ -1,5 +1,6 @@
 import type { FC } from 'react';
 import type { FitnessEntry, IsoDate } from '@openrun/engine';
+import { unbroken } from '@openrun/text';
 import { BackToActivity } from '../components/BackToActivity';
 import { RaceEstimates } from '../components/FitnessSummary';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -79,7 +80,7 @@ export const Fitness: FC<{
             <p className="activity-note">{fitness.note}</p>
           </Panel>
           <Panel title={fitness.estimated} label={fitness.estimated}>
-            {change && <p className="activity-note">{change}</p>}
+            {change && <p className="activity-note">{unbroken(change)}</p>}
             <Chart log={log} today={today} />
           </Panel>
           <Panel title={fitness.whatChanged} label={fitness.whatChanged}>
