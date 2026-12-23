@@ -1,7 +1,7 @@
 import type { TrackPoint } from '@openrun/engine';
 import type { TrainingDocument } from '@openrun/training';
 import { localToday } from '../dates';
-import { collectExport } from '../export/collect';
+import { collectExport, withoutLanguage } from '../export/collect';
 import type { Missing } from '../export/collect';
 import { jsonChunks } from '../export/json';
 import { saveFile } from '../export/saveFile';
@@ -19,7 +19,8 @@ export async function exportServerTraining(
   const keys = documentKeys(doc);
   const storage = { getItem: (key: string) => keys.get(key) ?? null, loaded: () => true };
   const today = localToday(now);
-  const snapshot = collectExport(storage, today);
+  // The server doesn't hold the language
+  const snapshot = withoutLanguage(collectExport(storage, today));
   const reader = {
     read: (id: string) => {
       const track = tracks.get(id);

@@ -340,8 +340,9 @@ describe('an ending that is not known', () => {
     expect(() => withEnding(text, ending)).toThrow(RangeError);
   });
 
-  it('names the text', () => {
-    expect(() => withEnding('futás', '-t')).toThrow('futás');
-    expect(() => onDay('dec. 21., h')).toThrow('dec. 21., h');
+  // The app logs the error, and a value can be health data
+  it('names the ending and the shape of the text, without its numbers', () => {
+    expect(() => withEnding('142.5 bpm', '-t')).toThrow('No ending -t for "000.0 bpm"');
+    expect(() => onDay('dec. 21., h')).toThrow('Not a date or a weekday in full: "dec. 00., h"');
   });
 });

@@ -10,7 +10,7 @@ import type { ActivityRecord, IsoDate, RunSummary, TrackPoint } from '@openrun/e
 import type { RestoreProblem } from '@openrun/text';
 import { ACTIVITIES_KEY } from '../activityStore';
 import { ARCHIVE_KEY, archiveKey } from '../archiveStore';
-import { chainOf, collectExport } from '../export/collect';
+import { chainOf, collectExport, withoutLanguage } from '../export/collect';
 import type { ExportSnapshot, ExportTraining, Missing } from '../export/collect';
 import { EXPORT_FORMAT, EXPORT_VERSION } from '../export/json';
 import { FITNESS_KEY } from '../fitnessLog';
@@ -137,13 +137,13 @@ function writePastPlans(raw: unknown, { data, gaps }: Parts): Map<string, Record
 function writeSettings(raw: unknown, { data, gaps }: Parts): void {
   const settings = isRecord(raw) ? raw : {};
   const { unit, theme, language, heartRate } = settings;
-  // null is a unit never chosen, and no language is that of the device; the loaders check the rest
+  // null is a unit never chosen, or the language of the device; the loaders check the rest
   if (typeof unit === 'string') data.set(UNIT_KEY, unit);
   else if (unit !== null) gaps.push({ kind: 'unit' });
   if (typeof theme === 'string') data.set(THEME_KEY, theme);
   else gaps.push({ kind: 'theme' });
   if (typeof language === 'string') data.set(LANGUAGE_KEY, language);
-  else if (language !== undefined) gaps.push({ kind: 'language' });
+  else if (language !== undefined && language !== null) gaps.push({ kind: 'language' });
   if (heartRate === undefined) gaps.push({ kind: 'heartRate' });
   else data.set(HR_KEY, JSON.stringify(heartRate));
 }
@@ -252,10 +252,13 @@ export function readRestoreFile(text: string, today: IsoDate): RestoreFile | Ref
   writeActivities(file.activities, parts);
 
   const { data } = parts;
-  const snapshot = collectExport(
+  const collected = collectExport(
     { getItem: (key) => data.get(key) ?? null, loaded: () => true },
     today,
   );
+  // Files from before there was a choice don't have it
+  const hasLanguage = isRecord(file.settings) && file.settings.language !== undefined;
+  const snapshot = hasLanguage ? collected : withoutLanguage(collected);
   const unreadable = [
     ...parts.gaps,
     ...snapshot.missing,

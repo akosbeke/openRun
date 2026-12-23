@@ -786,7 +786,7 @@ describe('mergeRestore: settings and working state', () => {
     it('keeps the settings here that are at their default in the file, and rebuilds the fitness log', () => {
       const storage = memoryStorage();
       storage.data.set(UNIT_KEY, 'mi');
-      const file = storedFiles({ unit: null, theme: 'system', heartRate: {} }, []);
+      const file = storedFiles({ unit: null, theme: 'system', language: null, heartRate: {} }, []);
       const merged = merge(file, storage);
       const touched = [...merged.changes.set.keys(), ...merged.changes.remove];
       for (const key of [UNIT_KEY, THEME_KEY, LANGUAGE_KEY, HR_KEY])
@@ -828,11 +828,22 @@ describe('mergeRestore: settings and working state', () => {
     expect(JSON.parse(set.get(HR_KEY) ?? '')).toEqual({ maxHr: 190 });
   });
 
-  it('takes the language of the file, which is that of the device when none was chosen', () => {
+  it('takes the language of the file, and keeps the one here when the file has none', () => {
+    const device = memoryStorage();
+    device.data.set(LANGUAGE_KEY, 'hu');
+    restore(
+      fileOf((f) => (f.settings.language = null)),
+      device,
+    );
+    expect(device.data.has(LANGUAGE_KEY)).toBe(false);
+
     const none = memoryStorage();
     none.data.set(LANGUAGE_KEY, 'hu');
-    restore(example, none);
-    expect(none.data.has(LANGUAGE_KEY)).toBe(false);
+    restore(
+      fileOf((f) => delete f.settings.language),
+      none,
+    );
+    expect(none.data.get(LANGUAGE_KEY)).toBe('hu');
 
     const hungarian = memoryStorage();
     hungarian.data.set(LANGUAGE_KEY, 'en');

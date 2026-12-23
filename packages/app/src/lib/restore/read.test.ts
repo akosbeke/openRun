@@ -84,13 +84,23 @@ describe('readRestoreFile', () => {
     expect(read({ ...clone(), version })).toBe('older');
   });
 
-  it('reads the language, which is not there when none was chosen', () => {
+  it('reads the language, which is null for that of the device', () => {
     const file = clone();
-    expect(readFile(file).snapshot.settings).not.toHaveProperty('language');
+    expect(readFile(file).snapshot.settings.language).toBeNull();
     expect(readFile(file).unreadable).toEqual([]);
     file.settings.language = 'hu';
     const result = readFile(file);
     expect(result.snapshot.settings.language).toBe('hu');
+    expect(result.unreadable).toEqual([]);
+    expectRestOf(result, ['settings']);
+  });
+
+  it('has no language when the file has none, as before there was a choice', () => {
+    const file = clone();
+    delete file.settings.language;
+    const result = readFile(file);
+    expect(result.snapshot.settings).not.toHaveProperty('language');
+    expect(result.lost.size).toBe(0);
     expect(result.unreadable).toEqual([]);
     expectRestOf(result, ['settings']);
   });
@@ -618,7 +628,6 @@ describe('readRestoreFile', () => {
     ['theme', ['dark']],
     ['theme', { toString: 'x' }],
     ['language', ['hu']],
-    ['language', null],
   ])('loses the %s setting when it is %j and not text', (kind, value) => {
     const file = clone();
     file.settings[kind] = value;

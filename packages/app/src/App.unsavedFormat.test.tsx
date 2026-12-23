@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { LanguageProvider } from './components/LanguageProvider';
 import { readWriteStorage } from './lib/storage';
 import { checkStoredFormat, secureStoredFormat } from './lib/storedFormat';
 
@@ -41,7 +42,11 @@ async function openBlocked() {
   expect(checkStoredFormat(readWriteStorage)).toBe('ok');
   await secureStoredFormat();
   window.location.hash = '#/settings';
-  render(<App />);
+  render(
+    <LanguageProvider region="IE">
+      <App />
+    </LanguageProvider>,
+  );
   const units = await screen.findByRole('group', { name: 'Units' });
   // At once, before a change is lost
   expect(screen.getByText(NOTICE)).toBeTruthy();
@@ -61,6 +66,16 @@ it('says at launch that nothing is saved without the format, and saves once it c
   await waitFor(() => expect(screen.queryByText(NOTICE)).toBeNull());
   expect(screen.queryAllByRole('status')).toHaveLength(0);
   expect({ ...localStorage }).toMatchObject({ 'openrun.format': '5', 'openrun.unit': 'mi' });
+});
+
+it('saves a language chosen meanwhile too, and leaves no notice', async () => {
+  const full = await openBlocked();
+  fireEvent.click(screen.getByRole('button', { name: /^Language/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Magyar' }));
+  full.mockRestore();
+  await comeBack();
+  await waitFor(() => expect({ ...localStorage }).toMatchObject({ 'openrun.language': 'hu' }));
+  await waitFor(() => expect(document.querySelector('.notice')).toBeNull());
 });
 
 it('shows no notice about a failed write once a later try saved everything', async () => {

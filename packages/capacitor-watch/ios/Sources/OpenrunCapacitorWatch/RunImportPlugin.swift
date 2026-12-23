@@ -770,7 +770,7 @@ func recoveryNotice(before: Date, timeZone: TimeZone, words: NativeLanguage) -> 
         return formatter.string(from: before)
     }
     let body = words.missedRuns.body
-        .replacingOccurrences(of: "{time}", with: format(words.missedRuns.timeFormat ?? "HH:mm"))
+        .replacingOccurrences(of: "{time}", with: format(words.missedRuns.timeFormat))
         .replacingOccurrences(of: "{day}", with: format(words.missedRuns.dayFormat))
     return (words.missedRuns.title, body)
 }

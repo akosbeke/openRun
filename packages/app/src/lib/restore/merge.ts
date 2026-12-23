@@ -329,7 +329,7 @@ function notInFile({ snapshot, lost }: RestoreFile): ReadonlySet<Missing['kind']
   const absent = new Set(lost);
   if (unit === null) absent.add('unit');
   if (theme === 'system') absent.add('theme');
-  if (language === undefined) absent.add('language');
+  if (language === null) absent.add('language');
   if (Object.keys(heartRate).length === 0) absent.add('heartRate');
   if (snapshot.fitness.length === 0) absent.add('fitness');
   return absent;
@@ -350,8 +350,8 @@ function replaceTraining(file: RestoreFile, chain: ChainState, changes: Changes)
     if (theme === 'system') changes.remove.push(THEME_KEY);
     else changes.setItem(THEME_KEY, theme);
   }
-  if (!absent.has('language')) {
-    if (language === undefined) changes.remove.push(LANGUAGE_KEY);
+  if (language !== undefined && !absent.has('language')) {
+    if (language === null) changes.remove.push(LANGUAGE_KEY);
     else changes.setItem(LANGUAGE_KEY, language);
   }
   if (!absent.has('heartRate')) saveHrSetting(changes, heartRate);

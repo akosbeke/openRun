@@ -1,6 +1,5 @@
 import { Component } from 'react';
 import type { ContextType, ReactNode } from 'react';
-import { storedText } from '../lib/language';
 import { PLAN_KEY } from '../lib/planStore';
 import { clearDraft } from '../lib/setup/storage';
 import { flushStorage, writeStorage } from '../lib/storage';
@@ -29,7 +28,7 @@ type State = { failed: boolean; notReset: boolean };
 
 export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   static override contextType = TextContext;
-  declare context: ContextType<typeof TextContext> | undefined;
+  declare context: ContextType<typeof TextContext>;
   override state: State = { failed: false, notReset: false };
 
   static getDerivedStateFromError(): Partial<State> {
@@ -42,8 +41,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   override render() {
     if (!this.state.failed) return this.props.children;
-    // Whatever broke, this page has its words
-    const words = (this.context ?? storedText()).shell.error;
+    const words = this.context.shell.error;
     return (
       <main className="shell">
         <div className="plan">

@@ -119,6 +119,7 @@ const TODAY: Rows = {
   minutes: [
     [[5], '5_min'],
     [[75], '75_min'],
+    [[12.5], '12.5_min'],
   ],
   speedCeiling: [
     [[370, 'km'], 'up to 9.7_km/h'],

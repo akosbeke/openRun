@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { LANGUAGE_KEY, languageOf, loadLanguage, saveLanguage, storedText } from './language';
+import { LANGUAGE_KEY, languageOf, loadLanguage, saveLanguage } from './language';
 import { readStorage, writeStorage } from './storage';
 
 const deviceList = (list: readonly string[]) =>
@@ -61,7 +61,7 @@ it('follows the device when the storage cannot be read, and says when it cannot 
   };
   vi.stubGlobal('localStorage', { getItem: denied, setItem: denied, removeItem: denied });
   deviceList(['hu-HU']);
-  expect(storedText().language).toBe('hu');
+  expect(languageOf(loadLanguage(readStorage))).toBe('hu');
   expect(saveLanguage(writeStorage, 'en')).toBe(false);
   expect(saveLanguage(writeStorage, 'device')).toBe(false);
 });

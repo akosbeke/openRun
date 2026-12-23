@@ -42,18 +42,6 @@ final class LanguageStoreTests: XCTestCase {
         XCTAssertEqual(LanguageStore(defaults: defaults).words, .english)
     }
 
-    // Stored by a version before timeFormat
-    func testReadsStoredWordsWithoutATimeFormat() {
-        let stored = #"{"language":"hu","missedRuns":{"title":"T","body":"{day}, {time}","dayFormat":"MMMM d."}}"#
-        defaults.set(Data(stored.utf8), forKey: "openrun.language")
-        let words = LanguageStore(defaults: defaults).words
-        XCTAssertEqual(words.missedRuns.title, "T")
-        let notice = recoveryNotice(
-            before: Date(timeIntervalSince1970: 1_797_149_100), timeZone: TimeZone(identifier: "Europe/Berlin")!,
-            words: words)
-        XCTAssertEqual(notice.body, "december 13., 09:05")
-    }
-
     func testRefusesWhatIsNotJSON() {
         XCTAssertThrowsError(try NativeLanguage(["language": "hu", "missedRuns": Date()]))
     }

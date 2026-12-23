@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { textFor } from '@openrun/text';
 import { afterEach, vi } from 'vitest';
-import { LANGUAGE_KEY } from '../lib/language';
 import { PLAN_KEY } from '../lib/planStore';
 import { FORMAT_KEY } from '../lib/storedFormat';
 import { DRAFT_KEY } from '../lib/setup/storage';
@@ -43,40 +42,17 @@ describe('ErrorBoundary', () => {
     );
   });
 
-  it.each([
-    ['the text of the app', { title: 'Valami elromlott' }, 'Valami elromlott'],
-    ['English when the app has no text', undefined, 'Something went wrong'],
-  ])('shows %s', (_, error, heading) => {
+  it('speaks the language of the app', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const text = error && {
-      ...TEXT,
-      shell: { ...TEXT.shell, error: { ...TEXT.shell.error, ...error } },
-    };
     render(
-      <TextContext.Provider value={text as typeof TEXT}>
+      <TextContext.Provider value={textFor('hu')}>
         <ErrorBoundary>
           <Broken />
         </ErrorBoundary>
       </TextContext.Provider>,
     );
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(heading);
-    expect(screen.getByRole('button', { name: 'Reset saved plan' })).toBeTruthy();
-  });
-
-  it('takes the chosen language when the app has no text', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    localStorage.setItem(LANGUAGE_KEY, 'hu');
-    render(
-      <TextContext.Provider value={undefined as unknown as typeof TEXT}>
-        <ErrorBoundary>
-          <Broken />
-        </ErrorBoundary>
-      </TextContext.Provider>,
-    );
-    localStorage.removeItem(LANGUAGE_KEY);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      textFor('hu').shell.error.title,
-    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Hiba történt');
+    expect(screen.getByRole('button', { name: 'Mentett terv törlése' })).toBeTruthy();
   });
 
   it('shows its sentence when an entry of the text is what broke', () => {

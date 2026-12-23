@@ -5,6 +5,7 @@ import { LanguageProvider } from './components/LanguageProvider';
 import { LANGUAGE_KEY } from './lib/language';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
+import { UNIT_KEY } from './lib/unit';
 
 const draft = () => JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as SetupDraft;
 const open = (hash: string, wiped?: 'done') => {
@@ -61,15 +62,53 @@ describe('the language of the app', () => {
     expect(localStorage.getItem(LANGUAGE_KEY)).toBeNull();
   });
 
-  it('changes until the app closes when it cannot be kept, and says so', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    open('#/settings');
-    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
-      throw new DOMException('full', 'QuotaExceededError');
+  describe('when the device is full', () => {
+    const UNSAVED = /^(Nem sikerült menteni ezen az eszközön|Couldn't save on this device)/;
+    // Returns what makes room again
+    const fill = () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+        throw new DOMException('full', 'QuotaExceededError');
+      });
+      return () => setItem.mockRestore();
+    };
+    const chooseMiles = () =>
+      fireEvent.click(screen.getByRole('button', { name: /^(miles|mérföld)$/ }));
+
+    it('changes until the app closes, and says so until a later choice is kept', () => {
+      open('#/settings');
+      const makeRoom = fill();
+      choose(/^Language/, 'Magyar');
+      screen.getByRole('heading', { level: 1, name: 'Beállítások' });
+      screen.getByText(UNSAVED);
+      makeRoom();
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Magyar' }));
+      expect(localStorage.getItem(LANGUAGE_KEY)).toBe('hu');
+      expect(screen.queryByText(UNSAVED)).toBeNull();
     });
-    choose(/^Language/, 'Magyar');
-    screen.getByRole('heading', { level: 1, name: 'Beállítások' });
-    screen.getByText(/^Nem sikerült menteni ezen az eszközön/);
+
+    it('still says so after another change is saved', () => {
+      open('#/settings');
+      const makeRoom = fill();
+      choose(/^Language/, 'Magyar');
+      makeRoom();
+      chooseMiles();
+      expect(localStorage.getItem(UNIT_KEY)).toBe('mi');
+      expect(localStorage.getItem(LANGUAGE_KEY)).toBeNull();
+      screen.getByText(UNSAVED);
+    });
+
+    it('still says that another change was not saved after the language is', () => {
+      open('#/settings');
+      const makeRoom = fill();
+      chooseMiles();
+      screen.getByText(UNSAVED);
+      makeRoom();
+      choose(/^Language/, 'Magyar');
+      expect(localStorage.getItem(LANGUAGE_KEY)).toBe('hu');
+      expect(localStorage.getItem(UNIT_KEY)).toBeNull();
+      screen.getByText(UNSAVED);
+    });
   });
 
   it('leaves every typed value of an open setup as it was', async () => {

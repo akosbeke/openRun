@@ -227,6 +227,9 @@ function wordWithEnding(text: string, ending: Ending): string | undefined {
   }
 }
 
+// For an error, which the app logs: its numbers can be health data
+const shape = (text: string) => text.replace(/\d/g, '0');
+
 // what: a whole number or a text
 export function withEnding(what: number | string, ending: Ending): string {
   const text = String(what);
@@ -236,7 +239,7 @@ export function withEnding(what: number | string, ending: Ending): string {
       numberWithEnding(text, ending) ??
       unitWithEnding(text, ending) ??
       wordWithEnding(text, ending));
-  if (withIt === undefined) throw new RangeError(`No ending ${ending} for "${text}"`);
+  if (withIt === undefined) throw new RangeError(`No ending ${ending} for "${shape(text)}"`);
   return withIt;
 }
 
@@ -245,7 +248,9 @@ export function onDay(day: string): string {
   const read = readDate(day);
   if (read) return `${read.date}-${read.vowel}n`;
   const weekday = ON_WEEKDAY.get(day.toLowerCase());
-  if (weekday === undefined) throw new RangeError(`Not a date or a weekday in full: "${day}"`);
+  if (weekday === undefined) {
+    throw new RangeError(`Not a date or a weekday in full: "${shape(day)}"`);
+  }
   return `${day.slice(0, 1)}${weekday.slice(1)}`;
 }
 

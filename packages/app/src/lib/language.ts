@@ -1,7 +1,6 @@
-import { OFFERED, pickLanguage, textFor } from '@openrun/text';
-import type { Language, Text } from '@openrun/text';
-import { readStorage } from './storage';
-import type { writeStorage } from './storage';
+import { OFFERED, pickLanguage } from '@openrun/text';
+import type { Language } from '@openrun/text';
+import type { readStorage, writeStorage } from './storage';
 
 export const LANGUAGE_KEY = 'openrun.language';
 
@@ -25,6 +24,3 @@ const deviceLanguages = () => window.openrunPhone?.languages ?? navigator.langua
 
 export const languageOf = (choice: LanguageChoice): Language =>
   choice === 'device' ? pickLanguage(deviceLanguages()) : choice;
-
-// For a page that has no text from the app
-export const storedText = (): Text => textFor(languageOf(loadLanguage(readStorage)));

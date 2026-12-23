@@ -6,9 +6,9 @@ struct NativeLanguage: Codable, Equatable {
         let title: String
         // Holds {time} and {day}
         let body: String
-        // DateFormatter patterns. Words stored by an earlier version have no timeFormat
+        // DateFormatter patterns
         let dayFormat: String
-        let timeFormat: String?
+        let timeFormat: String
     }
 
     let language: String

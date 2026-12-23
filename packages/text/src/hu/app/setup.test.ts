@@ -450,6 +450,7 @@ describe('what a plan is built from', () => {
     [2, 'Futás-séta, 2 percet tudsz megállás nélkül futni.'],
     [5, 'Futás-séta, 5 percet tudsz megállás nélkül futni.'],
     [10, 'Futás-séta, 10 percet tudsz megállás nélkül futni.'],
+    [12.5, 'Futás-séta, 12,5 percet tudsz megállás nélkül futni.'],
   ])('running for %s minutes', (minutes, said) => {
     expect(builtFrom.runWalk(minutes)).toBe(said);
   });

@@ -107,7 +107,7 @@ export function measuresIn(
       }
     },
     duration,
-    minutes: (minutes) => measure(String(minutes), minute),
+    minutes: (minutes) => measure(n.trimmed(minutes, 2), minute),
     totalTime: (seconds) => {
       const { hours, minutes } = hoursAndMinutes(seconds);
       return measure(`${hours}:${pad2(minutes)}`, hour);

@@ -70,7 +70,7 @@ export type ExportSnapshot = {
   readonly settings: {
     readonly unit: DistanceUnit | null; // null: never chosen
     readonly theme: Theme;
-    readonly language?: Language; // left out: that of the device
+    readonly language?: Language | null; // null: that of the device; left out: not known
     readonly heartRate: HrSetting;
   };
   readonly training: ExportTraining | null;
@@ -220,7 +220,8 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
   if (storedTheme !== null && storedTheme !== theme) missing.push({ kind: 'theme' });
   const language = loadLanguage(storage);
   const storedLanguage = storage.getItem(LANGUAGE_KEY);
-  if (storedLanguage !== null && storedLanguage !== language) missing.push({ kind: 'language' });
+  const languageLost = storedLanguage !== null && storedLanguage !== language;
+  if (languageLost) missing.push({ kind: 'language' });
   const heartRate = readHeartRate(storage, today);
   if (heartRate === undefined) missing.push({ kind: 'heartRate' });
 
@@ -236,7 +237,7 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
     settings: {
       unit,
       theme,
-      ...(language !== 'device' && { language }),
+      ...(!languageLost && { language: language === 'device' ? null : language }),
       heartRate: heartRate ?? {},
     },
     training,
@@ -256,4 +257,10 @@ export function hasOtherData(snapshot: ExportSnapshot): boolean {
     snapshot.pastPlans.length > 0 ||
     snapshot.fitness.length > 0
   );
+}
+
+// For data that doesn't say which language was chosen
+export function withoutLanguage(snapshot: ExportSnapshot): ExportSnapshot {
+  const { unit, theme, heartRate } = snapshot.settings;
+  return { ...snapshot, settings: { unit, theme, heartRate } };
 }

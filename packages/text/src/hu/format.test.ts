@@ -54,6 +54,7 @@ describe('Hungarian measures', () => {
     [f.duration(3900), '1 óra 5 perc'],
     [f.about(3900), 'kb. 1 óra 5 perc'],
     [f.minutes(75), '75 perc'],
+    [f.minutes(12.5), '12,5 perc'],
     [f.totalTime(526_800), '146:20 óra'],
     [f.activityTime(1800), '30 perc'],
     [f.activityTime(10_800), '3 óra'],
