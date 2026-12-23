@@ -5,7 +5,7 @@ import type { LanguageChoice } from './language';
 
 // iOS writes the day and the time itself, as it posts the notification while the app may not run.
 // timeFormat: as format.timeOfDay
-const FORMATS: Record<Language, { dayFormat: string; timeFormat: string }> = {
+export const FORMATS: Record<Language, { dayFormat: string; timeFormat: string }> = {
   en: { dayFormat: 'EEEE d MMMM', timeFormat: 'HH:mm' },
   hu: { dayFormat: 'MMMM d., EEEE', timeFormat: 'H:mm' },
 };

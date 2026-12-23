@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { OFFERED, textFor } from '@openrun/text';
 import { expect, it } from 'vitest';
+import { FORMATS } from '../src/lib/nativeLanguage';
 
 const ios = fileURLToPath(new URL('../ios/App/', import.meta.url));
 const read = (path: string) => readFileSync(ios + path, 'utf8');
@@ -47,4 +48,6 @@ it('has the English notification in iOS until the app has handed over its words'
   const { title, body } = textFor('en').health.notification.missedRuns;
   expect(swift).toContain(`title: "${title}"`);
   expect(swift).toContain(`body: "${body('{time}', '{day}')}"`);
+  const { dayFormat, timeFormat } = FORMATS.en;
+  expect(swift).toContain(`dayFormat: "${dayFormat}", timeFormat: "${timeFormat}"`);
 });

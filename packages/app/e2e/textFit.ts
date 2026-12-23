@@ -131,8 +131,8 @@ export async function open(page: Page, hash: string, textSize = 16) {
 }
 
 // Texts wider than their box or their panel, words cut in two, numbers without their unit, and texts
-// that overlap. Left out: charts, which keep their size, the weeks beside the shown one, and setup's
-// footer, which the page scrolls under
+// that overlap. Left out: charts, which keep their size, the weeks beside the shown one, and the tab
+// bar and setup's footer, which the page scrolls under and expectLabelsFit checks
 const badTexts = (page: Page) =>
   page.evaluate((unit) => {
     const root = document.querySelector('[role="dialog"]') ?? document.querySelector('#root');
@@ -242,6 +242,67 @@ export async function expectFits(page: Page, sizes: readonly number[] = SIZES) {
     if (texts.length > 0) bad[`${size} px`] = texts;
   }
   expect(bad).toEqual({});
+}
+
+// The labels of the tab bar and of setup's footer, which badTexts leaves out: larger than
+// their link or button, out of their bar, cut in two inside a word, or over the label beside them
+const badLabels = (page: Page) =>
+  page.evaluate(() => {
+    const bad: string[] = [];
+    const range = document.createRange();
+    const labels = [...document.querySelectorAll('.tabbar a, .setup-footer button')].map((el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const node = walker.nextNode();
+      if (!node || walker.nextNode()) throw new Error('A label is not one text');
+      const text = node.textContent ?? '';
+      range.selectNodeContents(node);
+      const rects = [...range.getClientRects()];
+      const box = el.getBoundingClientRect();
+      const { paddingLeft, paddingRight } = getComputedStyle(el);
+      const isOut = rects.some(
+        (r) =>
+          r.left < box.left + parseFloat(paddingLeft) - 1 ||
+          r.right > box.right - parseFloat(paddingRight) + 1 ||
+          r.top < box.top - 1 ||
+          r.bottom > box.bottom + 1,
+      );
+      if (isOut) bad.push(`"${text}" is larger than its ${el.tagName}`);
+      // A label of the tab bar makes its link wider
+      const bar = el.closest('.tabbar, .setup-footer')?.getBoundingClientRect();
+      if (!bar || box.left < bar.left - 1 || box.right > bar.right + 1)
+        bad.push(`"${text}" stands out of its bar`);
+      for (const { 0: word, index } of text.matchAll(/\S+/g)) {
+        range.setStart(node, index);
+        range.setEnd(node, index + word.length);
+        const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+        if (lines.size > 1) bad.push(`"${word}" breaks in "${text}"`);
+      }
+      return { text, rects };
+    });
+    labels.forEach((a, i) => {
+      for (const b of labels.slice(i + 1))
+        if (
+          a.rects.some((r) =>
+            b.rects.some(
+              (s) => r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom,
+            ),
+          )
+        )
+          bad.push(`"${a.text}" overlaps "${b.text}"`);
+    });
+    return { bad, count: labels.length };
+  });
+
+// On the narrowest phones, at the normal and the largest size. count: how many labels there are
+export async function expectLabelsFit(page: Page, count: number) {
+  await expectStill(page);
+  for (const width of [320, 360])
+    for (const size of [16, 32]) {
+      await page.setViewportSize({ width, height: 780 });
+      await setTextSize(page, size);
+      await frames(page);
+      expect(await badLabels(page), `${width} wide, ${size} px`).toEqual({ bad: [], count });
+    }
 }
 
 export const workout = (s: { id: string; date: string }) =>

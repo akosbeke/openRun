@@ -310,6 +310,34 @@ describe('useWatchSync', () => {
       expect(languagesSent()).toEqual(['hu']);
     });
 
+    it('sends them again when it changes while they are being sent', async () => {
+      const send = plugin.replaceAll.getMockImplementation();
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      plugin.replaceAll.mockImplementationOnce(async (sent) => {
+        await held;
+        return send?.(sent);
+      });
+      let recordedFirst: string[] = [];
+      plugin.replaceAll.mockImplementationOnce(async (sent) => {
+        recordedFirst = languagesSent();
+        return send?.(sent);
+      });
+      const { speak } = open('en');
+      await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
+      speak('hu');
+      await settled();
+      expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+
+      await act(async () => release());
+      await waitFor(() => expect(languagesSent()).toEqual(['hu']));
+      await settled();
+      expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
+      // The first ones are recorded as what they were sent in
+      expect(recordedFirst).toEqual(['en']);
+      expect(plugin.replaceAll).toHaveBeenLastCalledWith(inHungarian);
+    });
+
     it('sends nothing again when only the region changes', async () => {
       const { result, speak } = open('en', 'IE');
       await waitFor(() => expect(result.current.state.kind).toBe('synced'));

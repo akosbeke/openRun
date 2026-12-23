@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { LANGUAGES } from './text.js';
 import { unbroken } from './unbroken.js';
 
 // "_": a space that never ends a line
@@ -36,4 +37,42 @@ it.each([
   '2027. március 14.',
 ])('leaves every other space: %s', (words) => {
   expect(unbroken(words)).toBe(words);
+});
+
+// A unit that UNIT_PATTERN misses keeps its plain space
+describe.each(Object.entries(LANGUAGES))('every measure of %s', (_language, text) => {
+  const { format: f } = text();
+  const pace = { fast: 300, slow: 330 };
+  const each = <const A>(say: (value: A) => string, ...values: A[]) => values.map(say);
+  const said: Record<string, readonly string[]> = {
+    duration: each(f.duration, 2700, 3900),
+    minutes: each(f.minutes, 45, 12.5),
+    activityTime: each(f.activityTime, 2700, 10_920),
+    hoursMinutes: each(f.hoursMinutes, 2700, 7200, 9000),
+    about: each(f.about, 2700, 9000),
+    sets: each((of) => f.sets(3, of), { reps: 5 }, { seconds: 40 }),
+    totalTime: each(f.totalTime, 526_800),
+    distance: each((unit) => f.distance(12_345, unit), 'km', 'mi'),
+    pace: (['km', 'mi'] as const).flatMap((unit) => [
+      f.paceWithUnit(300, unit),
+      f.paceCeiling(300, unit),
+      f.paceRange(pace, unit),
+    ]),
+    speed: (['km', 'mi'] as const).flatMap((unit) => [
+      f.speed(300, unit),
+      f.speedCeiling(300, unit),
+      f.speedRange(pace, unit),
+    ]),
+    climb: each((unit) => f.climb(12_345, unit), 'km', 'mi'),
+    heartRate: [f.heartRate(142), f.heartRateRange(120, 150)],
+    temperature: each((unit) => f.temperature(28.5, unit), 'C', 'F'),
+    elevation: each((unit) => f.elevation(12_345, unit), 'm', 'ft'),
+  };
+
+  it.each(Object.entries(said))('has each number with its unit: %s', (_measure, texts) => {
+    for (const measure of texts) {
+      expect(measure).toMatch(/\d/);
+      expect(unbroken(measure)).not.toMatch(/\d /);
+    }
+  });
 });
