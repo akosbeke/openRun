@@ -5,7 +5,7 @@ import type {
   Session,
   StandardDistance,
   StrengthKind,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { Format } from '../format.js';
 import { standardRace, tuneUpDistance } from '../namedDistances.js';
 import type { NamedRace } from '../namedDistances.js';

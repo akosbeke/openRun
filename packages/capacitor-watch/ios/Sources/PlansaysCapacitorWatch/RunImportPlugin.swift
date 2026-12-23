@@ -664,7 +664,7 @@ extension RunImportStore {
     // Not Library/openrun: the web app loads every file in that folder as its own storage.
     static let shared = RunImportStore(
         directory: FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("openrun-native", isDirectory: true),
+            .appendingPathComponent("plansays-native", isDirectory: true),
         onRecover: { before in
             NSLog("RunImport: the import state file was unreadable; moved aside and started over")
             let notice = recoveryNotice(

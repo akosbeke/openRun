@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { vi } from 'vitest';
 import { TextContext } from '../../lib/text';
 import { renderInRegion } from '../../test/region';

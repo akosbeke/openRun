@@ -1,7 +1,7 @@
-import { addActivity, generatePlan } from '@openrun/engine';
-import type { ActivitySuggestion, ChangeNote, DistanceUnit, Plan } from '@openrun/engine';
-import { changeNote } from '@openrun/training';
-import type { NoteExtra, PlanChangeBody } from '@openrun/training';
+import { addActivity, generatePlan } from '@plansays/engine';
+import type { ActivitySuggestion, ChangeNote, DistanceUnit, Plan } from '@plansays/engine';
+import { changeNote } from '@plansays/training';
+import type { NoteExtra, PlanChangeBody } from '@plansays/training';
 import { benchmarkRequest } from '../../../engine/src/fixtures/requests.js';
 import { textFor } from '../text.js';
 

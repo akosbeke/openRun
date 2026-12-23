@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import type { EaseWindow, IsoDate } from '@openrun/engine';
+import type { EaseWindow, IsoDate } from '@plansays/engine';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';
 import { Stepper } from '../screens/setup/Stepper';

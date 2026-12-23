@@ -13,7 +13,7 @@ let package = Package(
     dependencies: [
         .package(name: "capacitor-ios", path: "symlinks/capacitor-ios"),
         .package(name: "CapacitorFilesystem", path: "../../../../../node_modules/@capacitor/filesystem"),
-        .package(name: "OpenrunCapacitorWatch", path: "../../../../capacitor-watch")
+        .package(name: "PlansaysCapacitorWatch", path: "../../../../capacitor-watch")
     ],
     targets: [
         .target(
@@ -21,7 +21,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-ios"),
                 .product(name: "CapacitorFilesystem", package: "CapacitorFilesystem"),
-                .product(name: "OpenrunCapacitorWatch", package: "OpenrunCapacitorWatch")
+                .product(name: "PlansaysCapacitorWatch", package: "PlansaysCapacitorWatch")
             ]
         )
     ]

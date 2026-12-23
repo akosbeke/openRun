@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { afterEach, vi } from 'vitest';
 import { PLAN_KEY } from '../lib/planStore';
 import { FORMAT_KEY } from '../lib/storedFormat';

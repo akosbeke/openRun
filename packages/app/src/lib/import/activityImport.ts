@@ -1,6 +1,6 @@
-import { InvalidRequestError, checkActivityRecord, sourceOf } from '@openrun/engine';
-import type { ActivityRecord, IsoDate } from '@openrun/engine';
-import type { NativeActivity } from '@openrun/capacitor-watch';
+import { InvalidRequestError, checkActivityRecord, sourceOf } from '@plansays/engine';
+import type { ActivityRecord, IsoDate } from '@plansays/engine';
+import type { NativeActivity } from '@plansays/capacitor-watch';
 import { localToday } from '../dates';
 
 const OPTIONAL = ['distanceM', 'avgHr', 'maxHr', 'ascentM'] as const;

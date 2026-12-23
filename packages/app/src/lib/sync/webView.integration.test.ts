@@ -1,14 +1,14 @@
 // @vitest-environment node
-import type { IsoDate, TrackPoint } from '@openrun/engine';
+import type { IsoDate, TrackPoint } from '@plansays/engine';
 import {
   connectDevice,
   setUpAdmin,
   signUpRunner,
   startTestServer,
-} from '@openrun/server/test-helpers';
-import type { Browser, TestServer } from '@openrun/server/test-helpers';
-import { applyOperation, fingerprint, makeOperation } from '@openrun/training';
-import type { Operation, OperationBody, TrainingDocument } from '@openrun/training';
+} from '@plansays/server/test-helpers';
+import type { Browser, TestServer } from '@plansays/server/test-helpers';
+import { applyOperation, fingerprint, makeOperation } from '@plansays/training';
+import type { Operation, OperationBody, TrainingDocument } from '@plansays/training';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';

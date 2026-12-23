@@ -1,5 +1,5 @@
-import { STANDARD_DISTANCES, distanceMetres, metresPer } from '@openrun/engine';
-import type { Distance, DistanceUnit } from '@openrun/engine';
+import { STANDARD_DISTANCES, distanceMetres, metresPer } from '@plansays/engine';
+import type { Distance, DistanceUnit } from '@plansays/engine';
 import type { Format } from './format.js';
 
 // The answers a plan is built from, for the lines that say them

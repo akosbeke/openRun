@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AccountProblem } from '@openrun/text';
+import type { AccountProblem } from '@plansays/text';
 import type { Database } from './db.js';
 import { MIN_PASSWORD_LENGTH, type PasswordHasher } from './passwords.js';
 

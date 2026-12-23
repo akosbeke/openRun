@@ -31,7 +31,7 @@ describe('welcome flag', () => {
   });
 
   it('is welcomed when the test switch is set', () => {
-    vi.stubGlobal('openrunSkipWelcome', true);
+    vi.stubGlobal('plansaysSkipWelcome', true);
     expect(isWelcomed(localStorage)).toBe(true);
   });
 

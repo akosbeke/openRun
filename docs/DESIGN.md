@@ -893,7 +893,7 @@ filling the screen per step, and tabular numbers.
   text of 24 and more, `--u-title` for panel titles. `data-text="large"` on the root marks the layout
   for large text.
 - Shapes and charts are our own HTML and SVG, without a chart package, to stay light.
-- **The logo's drawing** is `packages/app/brand/logo.svg`. `npm run icons -w @openrun/app` (Node 24)
+- **The logo's drawing** is `packages/app/brand/logo.svg`. `npm run icons -w @plansays/app` (Node 24)
   makes that file, the app icons, the browser icons and the logo of the launch screen. Change the
   drawing in its script, `packages/app/scripts/makeIcons.ts`, as a change in the file itself is
   overwritten.

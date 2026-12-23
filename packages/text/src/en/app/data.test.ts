@@ -1,4 +1,4 @@
-import type { Problem } from '@openrun/engine';
+import type { Problem } from '@plansays/engine';
 import { textFor } from '../../text.js';
 
 const { data } = textFor('en');

@@ -1,4 +1,4 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { expectNoSidewaysScroll, expectStill } from '../e2e/helpers';
 import { marker, openExample, readExample } from './helpers';
 import { PAGES } from './pages';

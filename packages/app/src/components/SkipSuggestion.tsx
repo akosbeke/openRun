@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { skipSuggestion } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import { skipSuggestion } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import { findSession } from '../lib/dates';
 import type { DismissArgs, Propose } from '../lib/planStore';
 import { useText } from '../lib/text';

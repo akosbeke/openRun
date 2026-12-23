@@ -1,4 +1,4 @@
-import { DEFAULT_GRANTS } from '@openrun/coach';
+import { DEFAULT_GRANTS } from '@plansays/coach';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -151,7 +151,7 @@ describe('findClient', () => {
   let db: Database;
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'openrun-clients-'));
+    dir = mkdtempSync(join(tmpdir(), 'plansays-clients-'));
     db = openDatabase(join(dir, 'openrun.db'));
   });
 

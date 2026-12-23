@@ -6,7 +6,7 @@ import type {
   PlanRequest,
   Problem,
   StrengthPrefs,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { SetupStep, StartChoice } from '../../codes.js';
 import type { Format } from '../../format.js';
 import type { List } from '../../list.js';

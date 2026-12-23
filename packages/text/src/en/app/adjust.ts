@@ -1,4 +1,4 @@
-import type { DistanceUnit, IsoDate, Session, SessionLog, Trip } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Session, SessionLog, Trip } from '@plansays/engine';
 import type { Format } from '../../format.js';
 import { leastDistance } from '../../limits.js';
 import type { Plural } from '../../plural.js';

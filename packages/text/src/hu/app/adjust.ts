@@ -1,4 +1,4 @@
-import type { DistanceUnit, Trip } from '@openrun/engine';
+import type { DistanceUnit, Trip } from '@plansays/engine';
 import type { PlanText } from '../../en/app/plan.js';
 import type { Format } from '../../format.js';
 import { leastDistance } from '../../limits.js';

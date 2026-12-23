@@ -1,5 +1,5 @@
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 private let day: TimeInterval = 24 * 60 * 60
 private let t0 = Date(timeIntervalSince1970: 1_000_000_000)
@@ -76,7 +76,7 @@ final class RunImportStoreTests: XCTestCase {
 
     func testSharedStoreLivesOutsideTheWebStorageFolder() {
         let path = RunImportStore.shared.file.path
-        XCTAssertTrue(path.hasSuffix("/Library/openrun-native/run-import.json"), path)
+        XCTAssertTrue(path.hasSuffix("/Library/plansays-native/run-import.json"), path)
     }
 
     private func writeFile(_ text: String) throws {

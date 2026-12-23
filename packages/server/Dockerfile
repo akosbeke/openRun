@@ -10,18 +10,18 @@ COPY packages/engine/package.json packages/engine/
 COPY packages/training/package.json packages/training/
 COPY packages/server/package.json packages/server/
 COPY packages/text/package.json packages/text/
-RUN npm ci --ignore-scripts -w @openrun/engine -w @openrun/training -w @openrun/text -w @openrun/coach -w @openrun/server -w @openrun/app -w @openrun/capacitor-watch
+RUN npm ci --ignore-scripts -w @plansays/engine -w @plansays/training -w @plansays/text -w @plansays/coach -w @plansays/server -w @plansays/app -w @plansays/capacitor-watch
 COPY packages/engine packages/engine
 COPY packages/training packages/training
 COPY packages/text packages/text
 COPY packages/coach packages/coach
 COPY packages/server packages/server
-RUN npm run build -w @openrun/server
+RUN npm run build -w @plansays/server
 # After the server, so a change of the app alone does not build that again
 COPY packages/capacitor-watch packages/capacitor-watch
 COPY packages/app packages/app
 # Not build:server, whose type check takes 1 GB of memory
-RUN npm exec -w @openrun/app -- vite build --mode server
+RUN npm exec -w @plansays/app -- vite build --mode server
 
 FROM node:24-slim
 ENV NODE_ENV=production DATA_DIR=/data PORT=8080
@@ -34,7 +34,7 @@ COPY packages/engine/package.json packages/engine/
 COPY packages/training/package.json packages/training/
 COPY packages/server/package.json packages/server/
 COPY packages/text/package.json packages/text/
-RUN npm ci --ignore-scripts --omit=dev -w @openrun/server && npm cache clean --force
+RUN npm ci --ignore-scripts --omit=dev -w @plansays/server && npm cache clean --force
 COPY --from=build /app/packages/engine/dist packages/engine/dist
 COPY --from=build /app/packages/training/dist packages/training/dist
 COPY --from=build /app/packages/text/dist packages/text/dist

@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
-import type { Rich } from '@openrun/text';
+import type { Rich } from '@plansays/text';
 
 // marks: how to draw each mark of the sentence. Nothing is put between the parts, so it reads as one
 export const RichText = <Mark extends string>({

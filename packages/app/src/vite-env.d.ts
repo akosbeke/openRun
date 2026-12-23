@@ -8,7 +8,7 @@ declare const __BUILD_ID__: string;
 
 // Set by the script in index.html
 interface Window {
-  openrunSplash?: {
+  plansaysSplash?: {
     // Shows that the app couldn't start
     fail(): void;
     // Stops the timers and the error listener, and removes a message
@@ -18,5 +18,5 @@ interface Window {
   };
   // Set by the iOS app before the page loads. languages: those of the phone, the most wanted first;
   // chosen: the language chosen in Settings, as of this launch
-  openrunPhone?: { languages: readonly string[]; chosen?: string };
+  plansaysPhone?: { languages: readonly string[]; chosen?: string };
 }

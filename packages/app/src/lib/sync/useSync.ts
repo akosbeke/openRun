@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
-import type { Operation, TrainingDocument } from '@openrun/training';
+import type { Operation, TrainingDocument } from '@plansays/training';
 import { Capacitor } from '@capacitor/core';
 import { createServedSync } from '../../served/sync';
 import { localToday } from '../dates';

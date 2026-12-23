@@ -1,5 +1,5 @@
-import { textFor } from '@openrun/text';
-import type { VolumeRun } from '@openrun/engine';
+import { textFor } from '@plansays/text';
+import type { VolumeRun } from '@plansays/engine';
 import { monthLine, runName } from './progressText';
 
 const text = textFor('en');

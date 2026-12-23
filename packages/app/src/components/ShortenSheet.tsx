@@ -1,8 +1,8 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { metresPer, shortenLimits } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession, ShortenTarget } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import { metresPer, shortenLimits } from '@plansays/engine';
+import type { IsoDate, Plan, RunSession, ShortenTarget } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { parseDecimal } from '../lib/decimalInput';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';

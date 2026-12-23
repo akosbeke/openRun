@@ -1,4 +1,4 @@
-import { InvalidRequestError } from '@openrun/engine';
+import { InvalidRequestError } from '@plansays/engine';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS } from './data.js';
 import type { Grants } from './data.js';

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { ENGINE_VERSION, EngineError, problemOf } from '@openrun/engine';
+import { ENGINE_VERSION, EngineError, problemOf } from '@plansays/engine';
 import {
   InvalidDocumentError,
   InvalidOperationError,
@@ -18,7 +18,7 @@ import {
   type Operation,
   type Outcome,
   type TrainingDocument,
-} from '@openrun/training';
+} from '@plansays/training';
 import type { Account } from './accounts.js';
 import type { AppDeps } from './app.js';
 import type { Database } from './db.js';

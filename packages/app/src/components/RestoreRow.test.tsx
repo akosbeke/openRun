@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { textFor } from '@openrun/text';
-import type { RestoreProblem } from '@openrun/text';
+import { textFor } from '@plansays/text';
+import type { RestoreProblem } from '@plansays/text';
 import { readStorage } from '../lib/storage';
 import { RestoreRow, StatusNotes, restoreNote } from './RestoreRow';
 

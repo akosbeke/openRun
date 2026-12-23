@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@openrun/engine';
-import type { Theme } from '@openrun/capacitor-watch';
-import { LANGUAGE_NAMES } from '@openrun/text';
-import type { WatchRefusal } from '@openrun/text';
+import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@plansays/engine';
+import type { Theme } from '@plansays/capacitor-watch';
+import { LANGUAGE_NAMES } from '@plansays/text';
+import type { WatchRefusal } from '@plansays/text';
 import { BackLink } from '../components/BackLink';
 import { LanguageSheet } from '../components/LanguageSheet';
 import { statusRow } from '../components/ServerGroup';
@@ -26,7 +26,7 @@ import { planCanFollow } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
 import { useText } from '../lib/text';
 
-const SOURCE = 'https://github.com/akosbeke/openRun';
+const SOURCE = 'https://github.com/akosbeke/plan-says-run';
 const THEMES: readonly Theme[] = ['system', 'light', 'dark'];
 
 type WatchRow = { kind: 'switch'; on: boolean } | { kind: 'refused'; reason: WatchRefusal };

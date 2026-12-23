@@ -1,4 +1,4 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import {
   carryLogByPlan,
   countsForPaceCheck,
@@ -11,7 +11,7 @@ import {
   paceCheck,
   plannedSnapshot,
   watchWorkout,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   DistanceUnit,
   IsoDate,
@@ -20,10 +20,10 @@ import type {
   SessionLog,
   WatchWorkout,
   Weekday,
-} from '@openrun/engine';
-import type { NativeFoundRun, NativeHistoryRun, RunImportPlugin } from '@openrun/capacitor-watch';
-import { shapeBars } from '@openrun/training';
-import type { FoundRun, HistoryRun, ImportState } from '@openrun/training';
+} from '@plansays/engine';
+import type { NativeFoundRun, NativeHistoryRun, RunImportPlugin } from '@plansays/capacitor-watch';
+import { shapeBars } from '@plansays/training';
+import type { FoundRun, HistoryRun, ImportState } from '@plansays/training';
 import { expectTypeOf, vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';

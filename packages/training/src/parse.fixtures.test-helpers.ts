@@ -6,7 +6,7 @@ import {
   pacedReps,
   shortenLimits,
   watchWorkout,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivityRecord,
   ActivitySuggestion,
@@ -17,7 +17,7 @@ import type {
   RunRecord,
   RunSession,
   Session,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { applyOperation } from './apply.js';
 import { rebuildNext } from './chain.js';
 import { emptyDocument } from './document.js';

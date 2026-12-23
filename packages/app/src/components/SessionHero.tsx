@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { averagePaceS, hrSummary, logFor } from '@openrun/engine';
+import { averagePaceS, hrSummary, logFor } from '@plansays/engine';
 import type {
   DistanceUnit,
   Effort,
@@ -10,9 +10,9 @@ import type {
   RunSummary,
   Session,
   ShapeBar,
-} from '@openrun/engine';
-import type { Text } from '@openrun/text';
-import { shapeBars } from '@openrun/training';
+} from '@plansays/engine';
+import type { Text } from '@plansays/text';
+import { shapeBars } from '@plansays/training';
 import { sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { dayEffort, mainPaceParts, otherReasons, purposeOf } from '../lib/session';
@@ -35,7 +35,7 @@ export interface SessionHero {
   glyph?: ReactNode;
   mark?: 'check' | 'flag';
   title: string;
-  ownWords: boolean; // the title is openRun's own, nothing the runner typed
+  ownWords: boolean; // the title is Plan Says Run's own, nothing the runner typed
   sub?: string;
   // The reason that sub gives, when it gives one
   reason?: Reason;

@@ -3,7 +3,7 @@ import { vi } from 'vitest';
 import { useHealthBirthDate } from './useHealthBirthDate';
 
 const plugin = vi.hoisted(() => ({ birthDate: vi.fn() }));
-vi.mock('@openrun/capacitor-watch', () => ({ RunImport: plugin }));
+vi.mock('@plansays/capacitor-watch', () => ({ RunImport: plugin }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true } }));
 
 beforeEach(() => plugin.birthDate.mockResolvedValue({ birthDate: '1990-06-01' }));

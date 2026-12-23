@@ -1,4 +1,4 @@
-import { distanceMetres } from '@openrun/engine';
+import { distanceMetres } from '@plansays/engine';
 import type {
   DistanceUnit,
   IsoDate,
@@ -6,7 +6,7 @@ import type {
   StrengthPrefs,
   Style,
   Weekday,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { factLine, resultDistance, typedDistance as typedDistanceIn } from '../../answers.js';
 import type { Format } from '../../format.js';
 import { listIn } from '../../list.js';

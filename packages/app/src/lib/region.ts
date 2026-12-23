@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { AppSettings } from '@openrun/capacitor-watch';
+import { AppSettings } from '@plansays/capacitor-watch';
 
 // The phone's region setting, or the region of the browser's language; undefined when there is none
 export async function deviceRegion(): Promise<string | undefined> {

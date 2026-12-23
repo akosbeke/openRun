@@ -1,5 +1,5 @@
-import { FEET_PER_METRE, metresPer } from '@openrun/engine';
-import type { DistanceUnit } from '@openrun/engine';
+import { FEET_PER_METRE, metresPer } from '@plansays/engine';
+import type { DistanceUnit } from '@plansays/engine';
 import type { Format } from './format.js';
 
 // The values of a reason, which the engine gives in km, °C and metres, in the runner's unit

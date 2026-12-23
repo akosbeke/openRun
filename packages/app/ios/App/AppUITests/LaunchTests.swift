@@ -7,7 +7,7 @@ final class LaunchTests: XCTestCase {
 
     func testTheAppOpensThroughTheLoadingScreen() {
         let app = XCUIApplication()
-        app.launchArguments = OpenRunApp.arguments(skipSplash: false)
+        app.launchArguments = PlanSaysRunApp.arguments(skipSplash: false)
         app.launch()
         // It waits for the end of the loading screen
         let notNow = app.webViews.buttons["Not now"]

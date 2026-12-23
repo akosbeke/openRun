@@ -14,7 +14,7 @@ import type {
   SessionLog,
   StrengthSession,
   TuneUpSession,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import {
   STANDARD_DISTANCES,
   distanceMetres,
@@ -23,7 +23,7 @@ import {
   runBestEfforts,
   shortenLimits,
   strengthChecklist,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { BackLink } from '../components/BackLink';
 import { HeatSheet } from '../components/HeatSheet';
 import { LinkSheet, runLinkRows } from '../components/LinkSheet';
@@ -56,8 +56,8 @@ import { otherReasons, purposeOf } from '../lib/session';
 import type { Mode } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
-import { unbroken } from '@openrun/text';
-import type { Text } from '@openrun/text';
+import { unbroken } from '@plansays/text';
+import type { Text } from '@plansays/text';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 

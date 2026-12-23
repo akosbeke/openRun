@@ -1,4 +1,4 @@
-import type { IsoDate, Weekday } from '@openrun/engine';
+import type { IsoDate, Weekday } from '@plansays/engine';
 import { dayOf, knownRegion, numbers, pad2 } from '../format.js';
 import type { DateStyle, Format, NameLength } from '../format.js';
 import { measure, measuresIn, number, word } from '../measures.js';

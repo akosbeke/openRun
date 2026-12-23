@@ -1,5 +1,5 @@
-import { generatePlan } from '@openrun/engine';
-import type { Plan, TuneUpSession } from '@openrun/engine';
+import { generatePlan } from '@plansays/engine';
+import type { Plan, TuneUpSession } from '@plansays/engine';
 import { describe, expect, it } from 'vitest';
 import { FIXTURES } from './planSource';
 import { fixturePlans, withRunLoggedFrom } from '../test/plans';

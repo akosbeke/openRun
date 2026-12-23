@@ -1,11 +1,11 @@
-import { watchSchedule } from '@openrun/engine';
-import type { DistanceUnit, WatchWorkout } from '@openrun/engine';
-import { textFor } from '@openrun/text';
-import type { Language } from '@openrun/text';
+import { watchSchedule } from '@plansays/engine';
+import type { DistanceUnit, WatchWorkout } from '@plansays/engine';
+import { textFor } from '@plansays/text';
+import type { Language } from '@plansays/text';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { WatchStatus } from '@openrun/capacitor-watch';
+import type { WatchStatus } from '@plansays/capacitor-watch';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { addDays } from '../dates';
 import { readWriteStorage } from '../storage';
@@ -24,7 +24,7 @@ const runImport = vi.hoisted(() => ({
   requestAuthorization: vi.fn(),
   setEnabled: vi.fn(),
 }));
-vi.mock('@openrun/capacitor-watch', () => ({ WatchScheduler: plugin, RunImport: runImport }));
+vi.mock('@plansays/capacitor-watch', () => ({ WatchScheduler: plugin, RunImport: runImport }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
   return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => true } };

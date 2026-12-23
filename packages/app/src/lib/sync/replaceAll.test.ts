@@ -1,5 +1,5 @@
-import type { IsoDate, TrackPoint } from '@openrun/engine';
-import type { TrainingDocument } from '@openrun/training';
+import type { IsoDate, TrackPoint } from '@plansays/engine';
+import type { TrainingDocument } from '@plansays/training';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';

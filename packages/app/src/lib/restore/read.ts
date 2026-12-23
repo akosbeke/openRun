@@ -5,9 +5,9 @@ import {
   checkRunSummary,
   isInstant,
   summarize,
-} from '@openrun/engine';
-import type { ActivityRecord, IsoDate, RunSummary, TrackPoint } from '@openrun/engine';
-import type { RestoreProblem } from '@openrun/text';
+} from '@plansays/engine';
+import type { ActivityRecord, IsoDate, RunSummary, TrackPoint } from '@plansays/engine';
+import type { RestoreProblem } from '@plansays/text';
 import { ACTIVITIES_KEY } from '../activityStore';
 import { ARCHIVE_KEY, archiveKey } from '../archiveStore';
 import { chainOf, collectExport, withoutLanguage } from '../export/collect';
@@ -16,9 +16,9 @@ import { EXPORT_FORMAT, EXPORT_VERSION } from '../export/json';
 import { FITNESS_KEY } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
 import { LANGUAGE_KEY } from '../language';
-import { isRecord } from '@openrun/training';
+import { isRecord } from '@plansays/training';
 import { saveChain } from '../planStore';
-import { MAX_HISTORY } from '@openrun/training';
+import { MAX_HISTORY } from '@plansays/training';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';

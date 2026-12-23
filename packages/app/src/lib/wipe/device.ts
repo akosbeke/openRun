@@ -1,5 +1,5 @@
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
-import { AppSettings, RunImport, WatchScheduler } from '@openrun/capacitor-watch';
+import { AppSettings, RunImport, WatchScheduler } from '@plansays/capacitor-watch';
 import { EXPORT_FOLDER } from '../export/saveFile';
 import { DATA_FOLDER, capacitorBackend, fileName, isNotFound } from '../fileStorage';
 import { TRACKS_FOLDER } from '../trackStore';

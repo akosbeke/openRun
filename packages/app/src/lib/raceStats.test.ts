@@ -1,6 +1,6 @@
-import { generatePlan, recalibrate } from '@openrun/engine';
-import type { Plan, PlanRequest, RaceResult, RunSession } from '@openrun/engine';
-import { textFor } from '@openrun/text';
+import { generatePlan, recalibrate } from '@plansays/engine';
+import type { Plan, PlanRequest, RaceResult, RunSession } from '@plansays/engine';
+import { textFor } from '@plansays/text';
 import { FIXTURES } from './planSource';
 import { fitnessSourceLines } from './raceStats';
 import { withTuneUp } from '../test/plans';

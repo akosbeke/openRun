@@ -1,4 +1,4 @@
-import { EngineError, InvalidRequestError, PlanInvariantError } from '@openrun/engine';
+import { EngineError, InvalidRequestError, PlanInvariantError } from '@plansays/engine';
 import { act, renderHook } from '@testing-library/react';
 import { vi } from 'vitest';
 import { useProblem } from './problemMessage';

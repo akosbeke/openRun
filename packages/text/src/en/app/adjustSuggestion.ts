@@ -7,7 +7,7 @@ import type {
   PaceDismissal,
   Session,
   SkipSuggestion,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import { activityNoun, distanceNames } from '../names.js';

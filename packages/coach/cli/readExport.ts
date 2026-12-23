@@ -10,7 +10,7 @@ import {
   isInstant,
   summarize,
   validateRequest,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivityRecord,
   IsoDate,
@@ -18,8 +18,8 @@ import type {
   PlanRequest,
   RaceResult,
   RunRecord,
-} from '@openrun/engine';
-import type { ArchivedPlan, ChainState, HistoryEntry, TrainingDocument } from '@openrun/training';
+} from '@plansays/engine';
+import type { ArchivedPlan, ChainState, HistoryEntry, TrainingDocument } from '@plansays/training';
 import type { CoachData } from '../src/data.js';
 
 const FORMAT = 'openrun-export';

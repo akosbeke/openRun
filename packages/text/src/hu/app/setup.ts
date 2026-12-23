@@ -1,4 +1,4 @@
-import type { DistanceUnit, Level, PlanKind, PlanRequest, StrengthPrefs } from '@openrun/engine';
+import type { DistanceUnit, Level, PlanKind, PlanRequest, StrengthPrefs } from '@plansays/engine';
 import type { SetupStep, StartChoice } from '../../codes.js';
 import type { Shared } from '../../en/app/shared.js';
 import type { Format } from '../../format.js';

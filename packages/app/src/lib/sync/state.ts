@@ -1,11 +1,11 @@
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import {
   InvalidDocumentError,
   InvalidOperationError,
   checkDocument,
   needsExpect,
   parseOperation,
-} from '@openrun/training';
+} from '@plansays/training';
 import type { PlanStorage } from '../planStore';
 import type { Connection, Hold, QueueEntry, SyncState } from './types';
 

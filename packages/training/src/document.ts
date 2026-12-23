@@ -4,7 +4,7 @@ import type {
   FitnessEntry,
   HrSetting,
   RunSummary,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { ArchivedPlan } from './archive.js';
 import type { ChainState } from './plan.js';
 

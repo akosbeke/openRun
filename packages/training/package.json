@@ -1,5 +1,5 @@
 {
-  "name": "@openrun/training",
+  "name": "@plansays/training",
   "version": "0.1.0",
   "license": "MPL-2.0",
   "private": true,
@@ -11,10 +11,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format:check": "prettier --check .",
-    "build": "npm run build -w @openrun/engine && tsc -p tsconfig.build.json"
+    "build": "npm run build -w @plansays/engine && tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "@openrun/engine": "*"
+    "@plansays/engine": "*"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

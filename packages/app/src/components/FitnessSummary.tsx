@@ -1,7 +1,7 @@
 import type { FC } from 'react';
-import { STANDARD_DISTANCES, raceEstimates } from '@openrun/engine';
-import type { FitnessEntry, IsoDate } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import { STANDARD_DISTANCES, raceEstimates } from '@plansays/engine';
+import type { FitnessEntry, IsoDate } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { tenKChange, trendLabel, trendPath, trendPoints } from '../lib/fitnessTrend';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';

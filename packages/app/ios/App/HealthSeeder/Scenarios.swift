@@ -15,7 +15,7 @@ enum ScenarioError: Error, CustomStringConvertible {
     }
 }
 
-private let scenarioKey = "org.openrun.healthseeder.scenario"
+private let scenarioKey = "run.plansays.healthseeder.scenario"
 
 let seederTypes: [HKSampleType] = [
     .workoutType(), HKQuantityType(.distanceWalkingRunning), HKQuantityType(.heartRate), HKQuantityType(.workoutEffortScore),

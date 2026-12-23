@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, moveSession, recalibrate } from '@openrun/engine';
-import { textFor } from '@openrun/text';
-import type { Proposal, Reason, Session } from '@openrun/engine';
+import { generatePlan, moveSession, recalibrate } from '@plansays/engine';
+import { textFor } from '@plansays/text';
+import type { Proposal, Reason, Session } from '@plansays/engine';
 import { afterEach, vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';

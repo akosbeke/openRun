@@ -1,4 +1,4 @@
-import type { RunNameId } from '@openrun/engine';
+import type { RunNameId } from '@plansays/engine';
 import { runNameFor } from '../wordFor.js';
 
 // Some end in -kal or -vel and some are plural, so a sentence takes no ending on them and no verb:

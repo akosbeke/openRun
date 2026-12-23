@@ -1,4 +1,4 @@
-import type { Split } from '@openrun/engine';
+import type { Split } from '@plansays/engine';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 

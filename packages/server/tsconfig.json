@@ -8,10 +8,10 @@
     "target": "ES2022",
     "types": ["vitest/globals", "node"],
     "paths": {
-      "@openrun/coach": ["../coach/src/index.ts"],
-      "@openrun/engine": ["../engine/src/index.ts"],
-      "@openrun/text": ["../text/src/index.ts"],
-      "@openrun/training": ["../training/src/index.ts"]
+      "@plansays/coach": ["../coach/src/index.ts"],
+      "@plansays/engine": ["../engine/src/index.ts"],
+      "@plansays/text": ["../text/src/index.ts"],
+      "@plansays/training": ["../training/src/index.ts"]
     },
     "skipLibCheck": true
   },

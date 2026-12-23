@@ -19,7 +19,7 @@ export default defineConfig({
   projects: [{ name: 'chromium' }],
   webServer: {
     command:
-      'npm run build -w @openrun/server --prefix ../.. && npm run build:server && node scripts/e2eServer.ts',
+      'npm run build -w @plansays/server --prefix ../.. && npm run build:server && node scripts/e2eServer.ts',
     env: { PORT: String(PORT) },
     // Once the account is there
     wait: { stdout: /Ready for the tests/ },

@@ -8,8 +8,8 @@ import {
   easeForActivity,
   shortenForActivity,
   activitySuggestion,
-} from '@openrun/engine';
-import type { ChangeNote, IsoDate, Plan, Proposal, SessionLog } from '@openrun/engine';
+} from '@plansays/engine';
+import type { ChangeNote, IsoDate, Plan, Proposal, SessionLog } from '@plansays/engine';
 import {
   MAX_HISTORY,
   applyProposal,

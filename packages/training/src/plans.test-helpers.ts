@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
-import { followOn, generatePlan } from '@openrun/engine';
-import type { Plan, PlanRequest } from '@openrun/engine';
+import { followOn, generatePlan } from '@plansays/engine';
+import type { Plan, PlanRequest } from '@plansays/engine';
 
 const IDS = [
   'benchmark',

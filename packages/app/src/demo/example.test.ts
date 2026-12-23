@@ -1,5 +1,5 @@
-import { WEEKDAYS, checkActivityRecord, pacedReps, paceCheck, weekdayOf } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, RunSession, Session } from '@openrun/engine';
+import { WEEKDAYS, checkActivityRecord, pacedReps, paceCheck, weekdayOf } from '@plansays/engine';
+import type { DistanceUnit, IsoDate, Plan, RunSession, Session } from '@plansays/engine';
 import { addDays, localToday, sessionsOn, weekOn } from '../lib/dates';
 import { BASE_PLAN_ID, RACE_PLAN_ID, buildExample } from './example';
 

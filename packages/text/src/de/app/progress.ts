@@ -1,4 +1,4 @@
-import type { DistanceUnit, IsoDate, VolumePeriod } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, VolumePeriod } from '@plansays/engine';
 import type { PlanText } from '../../en/app/plan.js';
 import type { ChangeText } from '../../en/changes.js';
 import type { Format } from '../../format.js';

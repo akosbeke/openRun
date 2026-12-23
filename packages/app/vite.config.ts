@@ -18,10 +18,10 @@ export default defineConfig(({ mode }) => ({
   },
   resolve: {
     alias: {
-      '@openrun/coach': fileURLToPath(new URL('../coach/src/index.ts', import.meta.url)),
-      '@openrun/engine': fileURLToPath(new URL('../engine/src/index.ts', import.meta.url)),
-      '@openrun/text': fileURLToPath(new URL('../text/src/index.ts', import.meta.url)),
-      '@openrun/training': fileURLToPath(new URL('../training/src/index.ts', import.meta.url)),
+      '@plansays/coach': fileURLToPath(new URL('../coach/src/index.ts', import.meta.url)),
+      '@plansays/engine': fileURLToPath(new URL('../engine/src/index.ts', import.meta.url)),
+      '@plansays/text': fileURLToPath(new URL('../text/src/index.ts', import.meta.url)),
+      '@plansays/training': fileURLToPath(new URL('../training/src/index.ts', import.meta.url)),
     },
   },
   test: {

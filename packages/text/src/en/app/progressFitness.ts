@@ -6,7 +6,7 @@ import type {
   PacedRep,
   PaceSession,
   RaceResult,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { FitnessSource } from '../../codes.js';
 import type { Format } from '../../format.js';
 import { nameOrDistance } from '../../namedDistances.js';

@@ -14,7 +14,7 @@ import {
   strengthChecklist,
   timeInZones,
   unitSplits,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivityRecord,
   DistanceUnit,
@@ -24,8 +24,8 @@ import type {
   SessionLog,
   StrengthSession,
   Week,
-} from '@openrun/engine';
-import type { Format, Text } from '@openrun/text';
+} from '@plansays/engine';
+import type { Format, Text } from '@plansays/text';
 import { loadHr, planOf, unitOf } from './data.js';
 import type { CoachData } from './data.js';
 import { PAST_PLANS_TOOL } from './history.js';

@@ -1,8 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { NativeHistoryRun } from '@openrun/capacitor-watch';
-import type { RunRecord } from '@openrun/engine';
+import type { NativeHistoryRun } from '@plansays/capacitor-watch';
+import type { RunRecord } from '@plansays/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { emptyDocument } from '@openrun/training';
+import { emptyDocument } from '@plansays/training';
 import { RUN_SUMMARIES_KEY, loadRuns } from '../runStore';
 import { readWriteStorage } from '../storage';
 import type { TrackStore } from '../trackStore';
@@ -16,7 +16,7 @@ const plugin = vi.hoisted(() => ({
   historyCount: vi.fn(),
   historyRuns: vi.fn(),
 }));
-vi.mock('@openrun/capacitor-watch', () => ({ RunImport: plugin }));
+vi.mock('@plansays/capacitor-watch', () => ({ RunImport: plugin }));
 const flushStorage = vi.hoisted(() => vi.fn());
 vi.mock('../storage', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../storage')>()),

@@ -1,4 +1,4 @@
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import type { Browser, Page } from '@playwright/test';
 import { tab } from '../e2e/helpers';
 import { expect, skipSplash, test } from '../e2e/test';

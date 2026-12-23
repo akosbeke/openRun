@@ -1,14 +1,14 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { watchWorkout } from '@openrun/engine';
-import type { RunRecord, RunSession, RunSummary } from '@openrun/engine';
-import { emptyDocument, newChainState } from '@openrun/training';
+import { watchWorkout } from '@plansays/engine';
+import type { RunRecord, RunSession, RunSummary } from '@plansays/engine';
+import { emptyDocument, newChainState } from '@plansays/training';
 import type {
   ImportInput,
   ImportOutcome,
   ImportState,
   Operation,
   TrainingDocument,
-} from '@openrun/training';
+} from '@plansays/training';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { fixturePlans } from '../../test/plans';
@@ -37,7 +37,7 @@ const plugin = vi.hoisted(() => ({
   finished: vi.fn(),
   addListener: vi.fn(),
 }));
-vi.mock('@openrun/capacitor-watch', () => ({ RunImport: plugin }));
+vi.mock('@plansays/capacitor-watch', () => ({ RunImport: plugin }));
 const native = vi.hoisted(() => ({ on: true }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();

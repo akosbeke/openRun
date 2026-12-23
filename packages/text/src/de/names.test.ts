@@ -1,4 +1,4 @@
-import { ACTIVITY_TYPES } from '@openrun/engine';
+import { ACTIVITY_TYPES } from '@plansays/engine';
 import type {
   ActivityType,
   Effort,
@@ -8,7 +8,7 @@ import type {
   Session,
   Step,
   TuneUpSession,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { NamedDistance } from '../codes.js';
 import { titleHasLength } from '../sessionSize.js';
 import { DISTANCE_LABELS, DISTANCE_TITLES } from './distances.js';

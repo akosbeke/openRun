@@ -1,5 +1,5 @@
-import { InvalidRequestError, RUN_NAME_IDS, runNameId } from '@openrun/engine';
-import type { RunNameId } from '@openrun/engine';
+import { InvalidRequestError, RUN_NAME_IDS, runNameId } from '@plansays/engine';
+import type { RunNameId } from '@plansays/engine';
 import { textFor } from '../text.js';
 import { RUN_NAMES, runNameInSentence } from './runNames.js';
 

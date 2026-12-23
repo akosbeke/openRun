@@ -1,4 +1,4 @@
-import type { DistanceUnit, IsoDate, PaceCheck, PaceSession } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, PaceCheck, PaceSession } from '@plansays/engine';
 import type { FitnessSource } from '../../codes.js';
 import type { ChangeText } from '../../en/changes.js';
 import type { Format } from '../../format.js';

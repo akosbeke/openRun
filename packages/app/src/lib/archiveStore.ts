@@ -1,7 +1,7 @@
-import { cutPlanAt } from '@openrun/engine';
-import type { RaceResult } from '@openrun/engine';
-import { describeError, readArchived } from '@openrun/training';
-import type { ArchivedPlan } from '@openrun/training';
+import { cutPlanAt } from '@plansays/engine';
+import type { RaceResult } from '@plansays/engine';
+import { describeError, readArchived } from '@plansays/training';
+import type { ArchivedPlan } from '@plansays/training';
 import { warnHistoryDropped } from './planStore';
 import type { PlanStorage } from './planStore';
 

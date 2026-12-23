@@ -1,5 +1,5 @@
-import { checkRunRecord, summarize } from '@openrun/engine';
-import type { IsoDate } from '@openrun/engine';
+import { checkRunRecord, summarize } from '@plansays/engine';
+import type { IsoDate } from '@plansays/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import exampleJson from '../export/example-export.json';
 import { EXPORT_VERSION } from '../export/json';

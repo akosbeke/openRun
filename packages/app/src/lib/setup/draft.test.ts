@@ -1,5 +1,5 @@
-import { generatePlan } from '@openrun/engine';
-import type { PlanRequest } from '@openrun/engine';
+import { generatePlan } from '@plansays/engine';
+import type { PlanRequest } from '@plansays/engine';
 import { FIXTURES } from '../planSource';
 import { firstIncomplete } from './steps';
 import {
@@ -11,7 +11,7 @@ import {
   resumeDraft,
 } from './draft';
 import type { SetupDraft } from './draft';
-import type { SetupStep } from '@openrun/text';
+import type { SetupStep } from '@plansays/text';
 import { expectTypeOf } from 'vitest';
 
 const fixture = (id: string): PlanRequest => {

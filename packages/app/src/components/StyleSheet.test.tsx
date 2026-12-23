@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { Plan, Proposal } from '@openrun/engine';
-import { InvalidRequestError, PlanInvariantError, changeStyle } from '@openrun/engine';
+import type { Plan, Proposal } from '@plansays/engine';
+import { InvalidRequestError, PlanInvariantError, changeStyle } from '@plansays/engine';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { fixturePlans, withRunLoggedFrom } from '../test/plans';
@@ -8,8 +8,8 @@ import { StyleSheet } from './StyleSheet';
 
 // A repeated week and an engine bug cannot be reached from the form, so the operation is made to
 // throw them
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const engine = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@plansays/engine')>();
   return { ...engine, changeStyle: vi.fn(engine.changeStyle) };
 });
 

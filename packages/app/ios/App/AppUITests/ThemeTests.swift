@@ -56,7 +56,7 @@ final class ThemeTests: XCTestCase {
     // Opens the app again as on a phone with this text size
     private func settingsTextHeight(_ app: XCUIApplication, size: String) -> CGFloat {
         app.terminate()
-        app.launchArguments = OpenRunApp.arguments() + ["-UIPreferredContentSizeCategoryName", size]
+        app.launchArguments = PlanSaysRunApp.arguments() + ["-UIPreferredContentSizeCategoryName", size]
         app.launch()
         let settings = app.webViews.links["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 20), "Today did not load after the relaunch")

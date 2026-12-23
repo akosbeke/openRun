@@ -14,7 +14,7 @@ let dir: string;
 let db: Database;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'openrun-db-'));
+  dir = mkdtempSync(join(tmpdir(), 'plansays-db-'));
   db = openDatabase(join(dir, 'openrun.db'));
 });
 

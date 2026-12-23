@@ -1,4 +1,4 @@
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import { afterEach, expect, it, vi } from 'vitest';
 import { HR_KEY, loadHrSetting, saveHrSetting } from './hrSetting';
 

@@ -1,4 +1,4 @@
-import type { ActivityRecord, IsoDate, RunRecord } from '@openrun/engine';
+import type { ActivityRecord, IsoDate, RunRecord } from '@plansays/engine';
 import { applyOperation } from './apply.js';
 import { InvalidDocumentError, MAX_DEPTH, checkDocument, checkTracks } from './check.js';
 import { emptyDocument } from './document.js';

@@ -1,6 +1,6 @@
-import { InvalidRequestError, checkFitnessLog } from '@openrun/engine';
-import type { FitnessEntry } from '@openrun/engine';
-import { describeError } from '@openrun/training';
+import { InvalidRequestError, checkFitnessLog } from '@plansays/engine';
+import type { FitnessEntry } from '@plansays/engine';
+import { describeError } from '@plansays/training';
 import type { PlanStorage } from './planStore';
 
 export const FITNESS_KEY = 'openrun.fitness';

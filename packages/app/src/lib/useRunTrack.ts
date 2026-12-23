@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { RunSummary, TrackPoint } from '@openrun/engine';
+import type { RunSummary, TrackPoint } from '@plansays/engine';
 import { loadTrack } from './runStore';
 import { trackStore } from './storage';
 

@@ -2,26 +2,26 @@
 import PackageDescription
 
 let package = Package(
-    name: "OpenrunCapacitorWatch",
+    name: "PlansaysCapacitorWatch",
     platforms: [.iOS("18.0")],
     products: [
         .library(
-            name: "OpenrunCapacitorWatch",
-            targets: ["OpenrunCapacitorWatch"])
+            name: "PlansaysCapacitorWatch",
+            targets: ["PlansaysCapacitorWatch"])
     ],
     dependencies: [
         .package(name: "capacitor-ios", path: "../app/ios/App/CapApp-SPM/symlinks/capacitor-ios")
     ],
     targets: [
         .target(
-            name: "OpenrunCapacitorWatch",
+            name: "PlansaysCapacitorWatch",
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-ios")
             ],
-            path: "ios/Sources/OpenrunCapacitorWatch"),
+            path: "ios/Sources/PlansaysCapacitorWatch"),
         .testTarget(
-            name: "OpenrunCapacitorWatchTests",
-            dependencies: ["OpenrunCapacitorWatch"],
-            path: "ios/Tests/OpenrunCapacitorWatchTests")
+            name: "PlansaysCapacitorWatchTests",
+            dependencies: ["PlansaysCapacitorWatch"],
+            path: "ios/Tests/PlansaysCapacitorWatchTests")
     ]
 )

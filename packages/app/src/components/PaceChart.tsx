@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import type { PaceSession } from '@openrun/engine';
+import type { PaceSession } from '@plansays/engine';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 

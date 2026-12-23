@@ -1,4 +1,4 @@
-import type { DistanceUnit, Session } from '@openrun/engine';
+import type { DistanceUnit, Session } from '@plansays/engine';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import { distanceNames } from '../names.js';

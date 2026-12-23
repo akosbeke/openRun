@@ -1,6 +1,6 @@
 /// <reference types="node" />
 // Fails when the normal build has code of the browser demo or the web view, or nothing to check.
-// Runs with Node 24 at the end of npm run build -w @openrun/app
+// Runs with Node 24 at the end of npm run build -w @plansays/app
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';

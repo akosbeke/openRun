@@ -1,4 +1,4 @@
-import type { Style } from '@openrun/engine';
+import type { Style } from '@plansays/engine';
 
 // In the order they are offered
 export const VOLUMES: readonly Style['volume'][] = ['steady', 'progressive'];

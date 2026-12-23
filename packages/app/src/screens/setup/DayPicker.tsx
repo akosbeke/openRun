@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import type { FC } from 'react';
-import { WEEKDAYS } from '@openrun/engine';
-import type { Weekday } from '@openrun/engine';
+import { WEEKDAYS } from '@plansays/engine';
+import type { Weekday } from '@plansays/engine';
 import { useText } from '../../lib/text';
 
 export function toggleDay(days: readonly Weekday[], day: Weekday): Weekday[] {

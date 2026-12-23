@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { expect, it, vi } from 'vitest';
 import type { DemoGroupView } from '../demo/state';
 import { TextContext } from '../lib/text';

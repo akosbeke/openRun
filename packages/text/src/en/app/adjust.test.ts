@@ -1,4 +1,4 @@
-import { metresPer } from '@openrun/engine';
+import { metresPer } from '@plansays/engine';
 import { textFor } from '../../text.js';
 
 const { adjust, problem } = textFor('en');

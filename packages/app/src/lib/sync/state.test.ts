@@ -1,6 +1,6 @@
-import type { IsoDate } from '@openrun/engine';
-import { emptyDocument, makeOperation } from '@openrun/training';
-import type { Operation, TrainingDocument } from '@openrun/training';
+import type { IsoDate } from '@plansays/engine';
+import { emptyDocument, makeOperation } from '@plansays/training';
+import type { Operation, TrainingDocument } from '@plansays/training';
 import { describe, expect, it } from 'vitest';
 import { chainOf } from '../export/collect';
 import type { ExportTraining } from '../export/collect';

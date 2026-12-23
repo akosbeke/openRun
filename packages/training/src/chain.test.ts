@@ -8,8 +8,8 @@ import {
   logFor,
   logSession,
   repeatWeek,
-} from '@openrun/engine';
-import type { DistanceUnit, Plan, PlanRequest, Problem, RaceResult } from '@openrun/engine';
+} from '@plansays/engine';
+import type { DistanceUnit, Plan, PlanRequest, Problem, RaceResult } from '@plansays/engine';
 import { vi } from 'vitest';
 import { fixturePlans } from './plans.test-helpers.js';
 import {
@@ -34,8 +34,8 @@ import type { ChainState } from './index.js';
 
 // The fresh base after a full one builds from a valid plan, and so does a base extended, so they
 // are made to fail
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const engine = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@plansays/engine')>();
   return {
     ...engine,
     generatePlan: vi.fn(engine.generatePlan),
@@ -350,7 +350,7 @@ describe('advance', () => {
     const stored = { ...chainOf(base), extendError: { code: 'general' } as const };
     vi.resetModules();
     const launched = await import('./chain.js');
-    const engine = await import('@openrun/engine');
+    const engine = await import('@plansays/engine');
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     for (const fault of ['no-week-group', 'no-week-group', 'return-band'] as const) {
       vi.mocked(engine.extendIfDue).mockImplementationOnce(() => {

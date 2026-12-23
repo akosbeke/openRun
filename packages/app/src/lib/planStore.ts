@@ -1,5 +1,5 @@
-import { isOpenEndedBase, problemOf, readProblem } from '@openrun/engine';
-import type { ChangeNote, Plan, PlanRequest, Problem } from '@openrun/engine';
+import { isOpenEndedBase, problemOf, readProblem } from '@plansays/engine';
+import type { ChangeNote, Plan, PlanRequest, Problem } from '@plansays/engine';
 import {
   isPlan,
   isRaceResult,
@@ -9,7 +9,7 @@ import {
   readLined,
   readNext,
   describeError,
-} from '@openrun/training';
+} from '@plansays/training';
 import type {
   ChainState,
   HistoryEntry,
@@ -17,7 +17,7 @@ import type {
   OperationBody,
   PlanChangeBody,
   PlanState,
-} from '@openrun/training';
+} from '@plansays/training';
 
 export const PLAN_KEY = 'openrun.plan';
 export const REJECTED_KEY = 'openrun.plan.rejected';

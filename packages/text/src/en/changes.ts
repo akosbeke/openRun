@@ -1,4 +1,4 @@
-import type { ChangeNote, DistanceUnit, IsoDate } from '@openrun/engine';
+import type { ChangeNote, DistanceUnit, IsoDate } from '@plansays/engine';
 import type { Format } from '../format.js';
 import { activityNoun, distanceNames } from './names.js';
 import { runName } from './runNames.js';

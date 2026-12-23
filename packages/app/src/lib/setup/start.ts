@@ -1,6 +1,6 @@
-import { PlanTooLongError, generatePlan, withUnit } from '@openrun/engine';
-import type { DistanceUnit, IsoDate } from '@openrun/engine';
-import type { StartChoice, Text } from '@openrun/text';
+import { PlanTooLongError, generatePlan, withUnit } from '@plansays/engine';
+import type { DistanceUnit, IsoDate } from '@plansays/engine';
+import type { StartChoice, Text } from '@plansays/text';
 import { addDays, nextMonday } from '../dates';
 import { faultOf } from '../problemMessage';
 import { draftToRequest } from './draft';

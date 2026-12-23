@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectResult } from '../lib/sync/connect';
 import { TextContext } from '../lib/text';

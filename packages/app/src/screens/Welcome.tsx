@@ -1,6 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import type { FC } from 'react';
-import type { Text, TrainingPlace } from '@openrun/text';
+import type { Text, TrainingPlace } from '@plansays/text';
 import { ConnectSheet } from '../components/ConnectSheet';
 import type { Connected } from '../components/ConnectSheet';
 import { RestorePreview } from '../components/ExportRows';

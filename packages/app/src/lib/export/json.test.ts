@@ -5,7 +5,7 @@ import {
   shortenLimits,
   shortenSession,
   summarize,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivityRecord,
   FitnessEntry,
@@ -14,13 +14,13 @@ import type {
   Plan,
   RunSummary,
   TrackPoint,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { saveActivities } from '../activityStore';
 import { addDays } from '../dates';
 import { archivePlan } from '../archiveStore';
-import type { ArchivedPlan } from '@openrun/training';
+import type { ArchivedPlan } from '@plansays/training';
 import { HR_KEY } from '../hrSetting';
 import { saveFitnessLog } from '../fitnessLog';
 import { saveChain } from '../planStore';

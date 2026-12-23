@@ -1,5 +1,5 @@
-import type { DistanceUnit } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import type { DistanceUnit } from '@plansays/engine';
+import type { Text } from '@plansays/text';
 import { errorText } from '../problemMessage';
 import type { OwnMessages } from '../problemMessage';
 

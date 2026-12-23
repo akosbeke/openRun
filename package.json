@@ -1,5 +1,5 @@
 {
-  "name": "openrun",
+  "name": "plan-says-run",
   "private": true,
   "license": "MPL-2.0",
   "type": "module",
@@ -10,11 +10,11 @@
     "lint": "npm run lint --workspaces",
     "format:check": "npm run format:check --workspaces",
     "build": "npm run build --workspaces",
-    "dev": "npm run dev -w @openrun/app",
-    "e2e": "npm run e2e -w @openrun/app",
-    "preview": "npm run build -w @openrun/text && node packages/text/dist/cli/preview.js",
-    "text:review": "npm run build -w @openrun/text && node packages/text/dist/cli/review.js",
-    "ios:sync": "npm run build -w @openrun/engine && npm run ios:sync -w @openrun/app",
+    "dev": "npm run dev -w @plansays/app",
+    "e2e": "npm run e2e -w @plansays/app",
+    "preview": "npm run build -w @plansays/text && node packages/text/dist/cli/preview.js",
+    "text:review": "npm run build -w @plansays/text && node packages/text/dist/cli/review.js",
+    "ios:sync": "npm run build -w @plansays/engine && npm run ios:sync -w @plansays/app",
     "ios:simtest": "bash scripts/ios-simtest.sh"
   }
 }

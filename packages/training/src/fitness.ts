@@ -1,5 +1,5 @@
-import { MAX_FITNESS_ENTRIES, fitnessEntry } from '@openrun/engine';
-import type { FitnessCause, FitnessEntry, IsoDate, Plan } from '@openrun/engine';
+import { MAX_FITNESS_ENTRIES, fitnessEntry } from '@plansays/engine';
+import type { FitnessCause, FitnessEntry, IsoDate, Plan } from '@plansays/engine';
 import type { ArchivedPlan } from './archive.js';
 
 const SAME_VDOT = 1e-6;

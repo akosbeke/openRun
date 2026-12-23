@@ -1,4 +1,4 @@
-import { DEFAULT_GRANTS, type Grants } from '@openrun/coach';
+import { DEFAULT_GRANTS, type Grants } from '@plansays/coach';
 import { createAssistant } from '../assistants.js';
 import {
   ADMIN,

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import type { DistanceUnit } from '@openrun/engine';
+import type { DistanceUnit } from '@plansays/engine';
 import { DistanceInput } from '../../components/DistanceInput';
 import { parseDecimal } from '../../lib/decimalInput';
 import { useText } from '../../lib/text';

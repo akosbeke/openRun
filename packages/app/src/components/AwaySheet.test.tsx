@@ -1,14 +1,14 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { Plan, Proposal, Trip } from '@openrun/engine';
-import { PlanInvariantError, goAway } from '@openrun/engine';
+import type { Plan, Proposal, Trip } from '@plansays/engine';
+import { PlanInvariantError, goAway } from '@plansays/engine';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { fixturePlans } from '../test/plans';
 import { AwaySheet } from './AwaySheet';
 
 // An engine bug cannot be reached with a valid plan, so the operation is made to throw one
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const engine = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@plansays/engine')>();
   return { ...engine, goAway: vi.fn(engine.goAway) };
 });
 

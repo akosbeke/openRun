@@ -1,4 +1,4 @@
-import { textFor, unbroken } from '@openrun/text';
+import { textFor, unbroken } from '@plansays/text';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   generatePlan,
@@ -10,8 +10,8 @@ import {
   setGoalTime,
   summarize,
   watchSchedule,
-} from '@openrun/engine';
-import type { Plan, RunRecord, RunSession, RunSummary } from '@openrun/engine';
+} from '@plansays/engine';
+import type { Plan, RunRecord, RunSession, RunSummary } from '@plansays/engine';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App';
 import runFixture from './test/fixtures/run.json';
@@ -26,8 +26,8 @@ import {
   makeOperation,
   newChainState,
   rebuildNext,
-} from '@openrun/training';
-import type { HistoryEntry, Operation } from '@openrun/training';
+} from '@plansays/training';
+import type { HistoryEntry, Operation } from '@plansays/training';
 import { addDays, findSession, raceSession } from './lib/dates';
 import { goToHash } from './lib/navigation';
 import { FIXTURES } from './lib/planSource';
@@ -114,7 +114,7 @@ const appSettings = vi.hoisted(() => ({
   setLanguage: vi.fn(),
   tap: vi.fn(async () => {}),
 }));
-vi.mock('@openrun/capacitor-watch', () => ({
+vi.mock('@plansays/capacitor-watch', () => ({
   WatchScheduler: watchPlugin,
   RunImport: runImport,
   AppSettings: appSettings,
@@ -269,7 +269,7 @@ beforeEach(() => {
   localStorage.clear();
   window.location.hash = '';
   // As the iOS UI tests do; the welcome's own tests turn it off
-  window.openrunSkipWelcome = true;
+  window.plansaysSkipWelcome = true;
   // As the iOS app has it
   window.webkit = { messageHandlers: { swipeBack: { postMessage: vi.fn() } } };
   runImport.birthDate.mockResolvedValue({});
@@ -288,7 +288,7 @@ afterEach(async () => {
   await new Promise((resolve) => setTimeout(resolve));
   native.on = false;
   native.platform = 'ios';
-  delete window.openrunSkipWelcome;
+  delete window.plansaysSkipWelcome;
   delete window.webkit;
   restoreHold.last?.release();
   restoreHold.last = undefined;
@@ -4775,7 +4775,7 @@ describe('App welcome', () => {
   // An iPhone without the welcome done. watchAsked and healthAsked: what iOS was asked before
   const onIPhone = ({ watchAsked = false, healthAsked = false } = {}) => {
     native.on = true;
-    delete window.openrunSkipWelcome;
+    delete window.plansaysSkipWelcome;
     watchPlugin.status.mockResolvedValue({
       supported: true,
       authorization: watchAsked ? 'authorized' : 'notDetermined',
@@ -4806,7 +4806,7 @@ describe('App welcome', () => {
   });
 
   it('the web opens on Today', async () => {
-    delete window.openrunSkipWelcome;
+    delete window.plansaysSkipWelcome;
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: HOW })).toBeNull();

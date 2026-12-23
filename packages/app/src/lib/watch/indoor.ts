@@ -1,5 +1,5 @@
-import { chainEnd } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import { chainEnd } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import { findSession } from '../dates';
 import type { PlanStorage } from '../planStore';
 

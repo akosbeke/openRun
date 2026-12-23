@@ -15,7 +15,7 @@ import {
   runByPlannedId,
   sourceOf,
   unlinkRun,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   IsoDate,
   Plan,
@@ -25,7 +25,7 @@ import type {
   RunSession,
   SentWorkout,
   SessionLog,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { ChainState } from './plan.js';
 import { shapeBars } from './shape.js';
 
@@ -257,7 +257,7 @@ export function pruneImportState(
   };
 }
 
-// Only runs openRun holds a record for are acted on; their logs stay done without the link
+// Only runs Plan Says Run holds a record for are acted on; their logs stay done without the link
 export function applyDeletions(
   plan: Plan,
   runIds: readonly string[],

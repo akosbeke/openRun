@@ -1,4 +1,4 @@
-import type { SkipReason, StrengthSession } from '@openrun/engine';
+import type { SkipReason, StrengthSession } from '@plansays/engine';
 import { ago } from '../../ago.js';
 
 // Pieces of a sentence, for the entries of this package

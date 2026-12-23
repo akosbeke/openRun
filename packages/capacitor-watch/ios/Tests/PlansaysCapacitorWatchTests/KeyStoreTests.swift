@@ -1,9 +1,9 @@
 import Security
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 final class KeyStoreTests: XCTestCase {
-    private let store = KeyStore(service: "org.openrun.server.tests", account: "device-key")
+    private let store = KeyStore(service: "run.plansays.server.tests", account: "device-key")
 
     override func setUpWithError() throws {
         do {

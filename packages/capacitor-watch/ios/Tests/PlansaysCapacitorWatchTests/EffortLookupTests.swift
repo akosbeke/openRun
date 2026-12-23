@@ -1,5 +1,5 @@
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 private struct LookupFailed: Error {}
 

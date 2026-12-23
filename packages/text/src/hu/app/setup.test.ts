@@ -1,4 +1,4 @@
-import type { Fitness, PlanRequest, Runner, StrengthPrefs } from '@openrun/engine';
+import type { Fitness, PlanRequest, Runner, StrengthPrefs } from '@plansays/engine';
 import { listIn } from '../../list.js';
 import { hungarianFormat } from '../format.js';
 import { setupText } from './setup.js';

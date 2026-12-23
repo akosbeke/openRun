@@ -5,7 +5,7 @@ import type {
   RunSession,
   SkipSuggestion,
   TuneUpSession,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { textFor } from '../../text.js';
 
 const { suggestion } = textFor('en').adjust;

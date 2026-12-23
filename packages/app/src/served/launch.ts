@@ -1,4 +1,4 @@
-import { emptyDocument } from '@openrun/training';
+import { emptyDocument } from '@plansays/training';
 import { keepInstead, writeStorage } from '../lib/storage';
 import { FORMAT_KEY, STORED_FORMAT } from '../lib/storedFormat';
 import { createClient } from '../lib/sync/client';

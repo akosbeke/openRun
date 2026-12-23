@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { unbroken } from '@openrun/text';
+import { unbroken } from '@plansays/text';
 import {
   easeOff,
   removeActivity,
@@ -8,8 +8,8 @@ import {
   logSession,
   strengthChecklist,
   summarize,
-} from '@openrun/engine';
-import { textFor } from '@openrun/text';
+} from '@plansays/engine';
+import { textFor } from '@plansays/text';
 import type {
   IsoDate,
   Plan,
@@ -19,7 +19,7 @@ import type {
   RunSummary,
   Session,
   SessionLog,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { useState } from 'react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';

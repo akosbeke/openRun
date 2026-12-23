@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import type { HrSetting } from '@openrun/engine';
+import type { HrSetting } from '@plansays/engine';
 import { vi } from 'vitest';
 import { expectTableRoles } from '../test/table';
 import { Zones } from './Zones';

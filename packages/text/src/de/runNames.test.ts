@@ -1,5 +1,5 @@
-import { InvalidRequestError, RUN_NAME_IDS } from '@openrun/engine';
-import type { RunNameId } from '@openrun/engine';
+import { InvalidRequestError, RUN_NAME_IDS } from '@plansays/engine';
+import type { RunNameId } from '@plansays/engine';
 import { runName } from './runNames.js';
 
 const NAMES: Record<RunNameId, string> = {

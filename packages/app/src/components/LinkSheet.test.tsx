@@ -1,7 +1,7 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { InvalidRequestError, logSession, pacedReps, summarize } from '@openrun/engine';
-import type { Plan, RunRecord, RunSession, RunSummary } from '@openrun/engine';
+import { InvalidRequestError, logSession, pacedReps, summarize } from '@plansays/engine';
+import type { Plan, RunRecord, RunSession, RunSummary } from '@plansays/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
 import runFixture from '../test/fixtures/run.json';

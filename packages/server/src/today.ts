@@ -1,5 +1,5 @@
-import type { IsoDate } from '@openrun/engine';
-import { isId } from '@openrun/training';
+import type { IsoDate } from '@plansays/engine';
+import { isId } from '@plansays/training';
 import type { Database } from './db.js';
 
 const MAX_WAITING = 100;

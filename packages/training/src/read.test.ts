@@ -1,5 +1,5 @@
-import { EngineError, EngineFaultError, followOn } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import { EngineError, EngineFaultError, followOn } from '@plansays/engine';
+import type { Plan } from '@plansays/engine';
 import { applyOperation } from './apply.js';
 import { proposalOf } from './operation.js';
 import type { Operation, PlanChange } from './operation.js';

@@ -1,4 +1,4 @@
-import type { Language } from '@openrun/text';
+import type { Language } from '@plansays/text';
 
 export class Html {
   constructor(readonly value: string) {}

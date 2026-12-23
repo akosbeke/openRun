@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { Plan, Proposal } from '@openrun/engine';
-import { PlanInvariantError, addActivity, addTuneUp } from '@openrun/engine';
+import type { Plan, Proposal } from '@plansays/engine';
+import { PlanInvariantError, addActivity, addTuneUp } from '@plansays/engine';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { expectNoKm, renderInMiles } from '../test/miles';
@@ -9,8 +9,8 @@ import { renderInRegion } from '../test/region';
 import { TuneUpSheet } from './TuneUpSheet';
 
 // An engine bug cannot be reached with a valid plan, so the operation is made to throw one
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const engine = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@plansays/engine')>();
   return { ...engine, addTuneUp: vi.fn(engine.addTuneUp) };
 });
 

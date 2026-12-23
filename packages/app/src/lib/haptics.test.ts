@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 const tap = vi.hoisted(() => vi.fn());
 const native = vi.hoisted(() => ({ on: false }));
-vi.mock('@openrun/capacitor-watch', () => ({ AppSettings: { tap } }));
+vi.mock('@plansays/capacitor-watch', () => ({ AppSettings: { tap } }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.on } }));
 
 import { tapHaptic } from './haptics';

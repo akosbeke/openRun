@@ -1,6 +1,6 @@
-import type { IsoDate, RunRecord } from '@openrun/engine';
-import { emptyDocument, makeOperation } from '@openrun/training';
-import type { ImportOutcome, Operation } from '@openrun/training';
+import type { IsoDate, RunRecord } from '@plansays/engine';
+import { emptyDocument, makeOperation } from '@plansays/training';
+import type { ImportOutcome, Operation } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
 import { checkAddress, createClient } from './client';

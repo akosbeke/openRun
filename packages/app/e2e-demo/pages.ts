@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { Text } from '@openrun/text';
+import type { Text } from '@plansays/text';
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import type { Route } from '../src/lib/route';

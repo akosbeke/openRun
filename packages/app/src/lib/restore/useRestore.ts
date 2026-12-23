@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { RestoreProblem } from '@openrun/text';
+import type { RestoreProblem } from '@plansays/text';
 import { localToday } from '../dates';
 import { restartApp } from '../restart';
 import { readStorage } from '../storage';

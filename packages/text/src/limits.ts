@@ -1,5 +1,5 @@
-import { ceilingF, ceilingFt, floorF, floorFt, kphPer, metresPer } from '@openrun/engine';
-import type { DistanceUnit } from '@openrun/engine';
+import { ceilingF, ceilingFt, floorF, floorFt, kphPer, metresPer } from '@plansays/engine';
+import type { DistanceUnit } from '@plansays/engine';
 import type { Format } from './format.js';
 
 // What the engine takes at most or at least, in the unit it is shown in. Rounded to the side that the

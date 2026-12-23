@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { RunImport, WatchScheduler } from '@openrun/capacitor-watch';
-import type { WatchStatus } from '@openrun/capacitor-watch';
-import type { DistanceUnit, Plan } from '@openrun/engine';
-import type { WatchErrorCode } from '@openrun/text';
+import { RunImport, WatchScheduler } from '@plansays/capacitor-watch';
+import type { WatchStatus } from '@plansays/capacitor-watch';
+import type { DistanceUnit, Plan } from '@plansays/engine';
+import type { WatchErrorCode } from '@plansays/text';
 import { localToday } from '../dates';
 import { readWriteStorage } from '../storage';
 import { useText } from '../text';

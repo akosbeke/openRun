@@ -1,6 +1,6 @@
 import type { FC } from 'react';
-import { missedSuggestion } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import { missedSuggestion } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import type { DismissArgs, Propose } from '../lib/planStore';
 import { useText } from '../lib/text';
 import { Button } from './ui/Button';

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { generatePlan } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import { generatePlan } from '@plansays/engine';
+import type { Plan } from '@plansays/engine';
 import { vi } from 'vitest';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { proposing } from '../test/propose';

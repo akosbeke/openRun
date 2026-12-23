@@ -1,8 +1,8 @@
 import { createRef } from 'react';
 import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { cutPlanAt, generatePlan, logSession, removeActivity } from '@openrun/engine';
-import type { ActivityRecord, IsoDate, Plan, Session, SessionLog } from '@openrun/engine';
+import { cutPlanAt, generatePlan, logSession, removeActivity } from '@plansays/engine';
+import type { ActivityRecord, IsoDate, Plan, Session, SessionLog } from '@plansays/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DayContext } from '../lib/dayState';
 import { openPlace } from '../lib/navigation';

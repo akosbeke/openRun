@@ -1,4 +1,4 @@
-import type { Session } from '@openrun/engine';
+import type { Session } from '@plansays/engine';
 import { expect, it } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import { nameClass } from './ownWords';

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import { checkRunRecord, summarize } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import { checkRunRecord, summarize } from '@plansays/engine';
+import type { Plan } from '@plansays/engine';
 import { expect } from '@playwright/test';
 import type { CDPSession, Locator, Page } from '@playwright/test';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };

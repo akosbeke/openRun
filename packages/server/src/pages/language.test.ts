@@ -1,4 +1,4 @@
-import { DEFAULT_GRANTS } from '@openrun/coach';
+import { DEFAULT_GRANTS } from '@plansays/coach';
 import { MAX_ASSISTANTS, createAssistant } from '../assistants.js';
 import {
   ADMIN,

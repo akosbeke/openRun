@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { unbroken } from '@openrun/text';
-import { addActivity } from '@openrun/engine';
-import type { ActivityType, IsoDate, Plan } from '@openrun/engine';
-import { textFor } from '@openrun/text';
+import { unbroken } from '@plansays/text';
+import { addActivity } from '@plansays/engine';
+import type { ActivityType, IsoDate, Plan } from '@plansays/engine';
+import { textFor } from '@plansays/text';
 import { vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { TextContext } from '../lib/text';

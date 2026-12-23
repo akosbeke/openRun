@@ -33,7 +33,7 @@ const FILES: Record<string, string | Buffer> = {
 const folders: string[] = [];
 
 function folder(files: Record<string, string | Buffer>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'openrun-web-app-'));
+  const dir = mkdtempSync(join(tmpdir(), 'plansays-web-app-'));
   folders.push(dir);
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });

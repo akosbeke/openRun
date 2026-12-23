@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const setStatusBar = vi.hoisted(() => vi.fn());
 const native = vi.hoisted(() => ({ on: true }));
-vi.mock('@openrun/capacitor-watch', () => ({ AppSettings: { setStatusBar } }));
+vi.mock('@plansays/capacitor-watch', () => ({ AppSettings: { setStatusBar } }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.on } }));
 
 import { watchStatusBar } from './statusBar';

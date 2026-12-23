@@ -1,5 +1,5 @@
-import { MILE_M, RECORD_DISTANCES_M, STANDARD_DISTANCES, distanceMetres } from '@openrun/engine';
-import type { DistanceUnit, StandardDistance } from '@openrun/engine';
+import { MILE_M, RECORD_DISTANCES_M, STANDARD_DISTANCES, distanceMetres } from '@plansays/engine';
+import type { DistanceUnit, StandardDistance } from '@plansays/engine';
 import type { NamedDistance } from './codes.js';
 import type { Format } from './format.js';
 

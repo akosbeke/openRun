@@ -7,7 +7,7 @@ import type { LanguageSetting } from '../lib/text';
 import { LanguageProvider } from './LanguageProvider';
 
 const setLanguage = vi.hoisted(() => vi.fn());
-vi.mock('@openrun/capacitor-watch', () => ({ AppSettings: { setLanguage } }));
+vi.mock('@plansays/capacitor-watch', () => ({ AppSettings: { setLanguage } }));
 const native = vi.hoisted(() => ({ on: true }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();

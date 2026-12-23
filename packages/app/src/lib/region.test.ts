@@ -3,7 +3,7 @@ import { deviceRegion, readRegion } from './region';
 
 const native = vi.hoisted(() => ({ on: false }));
 const region = vi.hoisted(() => vi.fn());
-vi.mock('@openrun/capacitor-watch', () => ({ AppSettings: { region } }));
+vi.mock('@plansays/capacitor-watch', () => ({ AppSettings: { region } }));
 vi.mock('@capacitor/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@capacitor/core')>();
   return { ...actual, Capacitor: { ...actual.Capacitor, isNativePlatform: () => native.on } };

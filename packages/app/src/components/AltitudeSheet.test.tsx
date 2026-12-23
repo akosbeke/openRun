@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PlanInvariantError, atAltitude } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import { PlanInvariantError, atAltitude } from '@plansays/engine';
+import type { Plan } from '@plansays/engine';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import { expectNoKm, renderInMiles } from '../test/miles';
@@ -9,8 +9,8 @@ import { fixturePlans } from '../test/plans';
 import { renderInRegion } from '../test/region';
 import { AltitudeSheet } from './AltitudeSheet';
 
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const engine = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@plansays/engine')>();
   return { ...engine, atAltitude: vi.fn(engine.atAltitude) };
 });
 

@@ -1,12 +1,12 @@
 import { render, screen } from '@testing-library/react';
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { useState } from 'react';
-import type { DistanceUnit, IsoDate } from '@openrun/engine';
+import type { DistanceUnit, IsoDate } from '@plansays/engine';
 import { vi } from 'vitest';
 import type { Loaded } from '../lib/planSource';
 import { emptyDraft } from '../lib/setup/draft';
 import type { SetupDraft } from '../lib/setup/draft';
-import type { SetupStep } from '@openrun/text';
+import type { SetupStep } from '@plansays/text';
 import { TextContext } from '../lib/text';
 import { UnitContext } from '../lib/unit';
 import { SetupFlow } from '../screens/setup/SetupFlow';

@@ -1,4 +1,4 @@
-import type { DistanceUnit, RepVerdict, RunNameId, RunRecord } from '@openrun/engine';
+import type { DistanceUnit, RepVerdict, RunNameId, RunRecord } from '@plansays/engine';
 import type { Format } from '../../format.js';
 import { paceTarget } from '../../repSpeeds.js';
 import { splitChange, splitName } from '../../splits.js';

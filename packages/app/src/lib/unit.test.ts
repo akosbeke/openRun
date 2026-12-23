@@ -1,9 +1,9 @@
-import { changeUnit, generatePlan } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import { changeUnit, generatePlan } from '@plansays/engine';
+import type { Plan } from '@plansays/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const region = vi.hoisted(() => vi.fn());
-vi.mock('@openrun/capacitor-watch', () => ({ AppSettings: { region } }));
+vi.mock('@plansays/capacitor-watch', () => ({ AppSettings: { region } }));
 const native = vi.hoisted(() => ({ on: false }));
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.on } }));
 

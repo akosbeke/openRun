@@ -4,8 +4,8 @@ import {
   dismissActivitySuggestion,
   moveSession,
   recalibrate,
-} from '@openrun/engine';
-import type { FitnessEntry, IsoDate, Plan, RaceResult } from '@openrun/engine';
+} from '@plansays/engine';
+import type { FitnessEntry, IsoDate, Plan, RaceResult } from '@plansays/engine';
 import { fixturePlans, raceChain } from './plans.test-helpers.js';
 import { fitnessAfter, seedFitnessLog } from './fitness.js';
 import { setRaceResult } from './chain.js';

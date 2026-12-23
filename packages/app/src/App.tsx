@@ -9,8 +9,8 @@ import {
 } from 'react';
 import type { ComponentProps } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { RunImport, WatchScheduler } from '@openrun/capacitor-watch';
-import type { WatchStatus } from '@openrun/capacitor-watch';
+import { RunImport, WatchScheduler } from '@plansays/capacitor-watch';
+import type { WatchStatus } from '@plansays/capacitor-watch';
 import {
   InvalidRequestError,
   chainEnd,
@@ -19,7 +19,7 @@ import {
   personalRecords,
   resolveZones,
   withCopies,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ChangeNote,
   DistanceUnit,
@@ -30,7 +30,7 @@ import type {
   Proposal,
   RaceResult,
   SessionLog,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { BackLink } from './components/BackLink';
 import { ChangePreview } from './components/ChangePreview';
 import { DemoGroup } from './components/DemoGroup';
@@ -56,7 +56,7 @@ import {
   linkedRunIds,
   makeOperation,
   proposalOf,
-} from '@openrun/training';
+} from '@plansays/training';
 import type {
   ArchivedPlan,
   ChainState,
@@ -64,7 +64,7 @@ import type {
   OperationBody,
   PlanChangeBody,
   TrainingDocument,
-} from '@openrun/training';
+} from '@plansays/training';
 import { defaultDate, localToday } from './lib/dates';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { useBackfill } from './lib/import/useBackfill';
@@ -513,7 +513,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     setLogUnsaved(log);
   }, [store]);
 
-  // Room may have been made while openRun was in the background
+  // Room may have been made while Plan Says Run was in the background
   useEffect(() => {
     if (!blocked) return;
     const retry = async () => {

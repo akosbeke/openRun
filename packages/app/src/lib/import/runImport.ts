@@ -1,9 +1,9 @@
-import { countsForPaceCheck, isInstant, logFor, paceCheck } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
-import type { Text } from '@openrun/text';
-import { ImportInvariantError, runAt } from '@openrun/training';
-import type { ImportInput, ImportOutcome, ImportState, TrainingDocument } from '@openrun/training';
-import type { Notice, RunImportPlugin } from '@openrun/capacitor-watch';
+import { countsForPaceCheck, isInstant, logFor, paceCheck } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
+import type { Text } from '@plansays/text';
+import { ImportInvariantError, runAt } from '@plansays/training';
+import type { ImportInput, ImportOutcome, ImportState, TrainingDocument } from '@plansays/training';
+import type { Notice, RunImportPlugin } from '@plansays/capacitor-watch';
 import { localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { toHash } from '../route';

@@ -1,4 +1,4 @@
-import type { RunSession } from '@openrun/engine';
+import type { RunSession } from '@plansays/engine';
 import { fixturePlans } from './plans.test-helpers.js';
 import { shapeBars } from './shape.js';
 

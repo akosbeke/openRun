@@ -30,7 +30,7 @@ import {
   plannedSnapshot,
   shortenLimits,
   skipSuggestion,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivitySuggestion,
   IsoDate,
@@ -40,7 +40,7 @@ import type {
   RunSession,
   RunSummary,
   Session,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { applyOperation } from './apply.js';
 import { emptyDocument } from './document.js';
 import type { TrainingDocument } from './document.js';

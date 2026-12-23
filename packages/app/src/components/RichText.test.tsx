@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import type { Rich } from '@openrun/text';
+import type { Rich } from '@plansays/text';
 import { RichText } from './RichText';
 
 const value: Rich<'bold' | 'link'> = [

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useText } from '../lib/text';
-import type { Effort, ShapeBar } from '@openrun/engine';
+import type { Effort, ShapeBar } from '@plansays/engine';
 
 const HEIGHTS = { micro: 12, row: 20, panel: 80, hero: 88 } as const;
 const WIDTH = 300;

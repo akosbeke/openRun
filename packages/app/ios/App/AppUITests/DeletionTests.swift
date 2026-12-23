@@ -22,7 +22,7 @@ final class DeletionTests: XCTestCase {
         screenshot("deleted-in-health")
     }
 
-    func testDeleteRunInOpenRun() {
+    func testDeleteRunInApp() {
         let app = importScenarios(["outdoorRun"])
         let web = app.webViews
         let row = firstRunRow(app)

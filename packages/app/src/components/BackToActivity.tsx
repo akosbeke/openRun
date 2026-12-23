@@ -1,4 +1,4 @@
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import { toHash } from '../lib/route';
 import { BackLink } from './BackLink';
 import { Icon } from './ui/Icon';

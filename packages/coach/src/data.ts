@@ -1,7 +1,7 @@
-import { resolveZones } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, LoadHr, Plan, TrackPoint } from '@openrun/engine';
-import { MissingUnitError } from '@openrun/training';
-import type { HistoryEntry, TrainingDocument } from '@openrun/training';
+import { resolveZones } from '@plansays/engine';
+import type { DistanceUnit, IsoDate, LoadHr, Plan, TrackPoint } from '@plansays/engine';
+import { MissingUnitError } from '@plansays/training';
+import type { HistoryEntry, TrainingDocument } from '@plansays/training';
 
 export type Category = 'plan' | 'runs' | 'fitness' | 'profile' | 'strength';
 export type Access = 'none' | 'see' | 'change';

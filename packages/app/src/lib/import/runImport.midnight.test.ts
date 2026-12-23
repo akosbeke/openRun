@@ -1,9 +1,9 @@
 // The pass turns a run's end instant into the runner's local day, so pin the zone
 process.env.TZ = 'Europe/Berlin';
 
-import { logFor, watchWorkout } from '@openrun/engine';
-import type { RunImportPlugin } from '@openrun/capacitor-watch';
-import type { RunSession } from '@openrun/engine';
+import { logFor, watchWorkout } from '@plansays/engine';
+import type { RunImportPlugin } from '@plansays/capacitor-watch';
+import type { RunSession } from '@plansays/engine';
 import { vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
 import { SENT_KEY } from '../watch/sync';

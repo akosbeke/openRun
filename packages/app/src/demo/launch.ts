@@ -1,5 +1,5 @@
-import type { IsoDate } from '@openrun/engine';
-import { emptyDocument } from '@openrun/training';
+import type { IsoDate } from '@plansays/engine';
+import { emptyDocument } from '@plansays/training';
 import { DRAFT_KEY } from '../lib/setup/storage';
 import {
   flushStorage,

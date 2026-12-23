@@ -1,6 +1,6 @@
-import { daysBetween, distanceMetres, predictRaceTimeS } from '@openrun/engine';
-import type { FitnessEntry, IsoDate } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import { daysBetween, distanceMetres, predictRaceTimeS } from '@plansays/engine';
+import type { FitnessEntry, IsoDate } from '@plansays/engine';
+import type { Text } from '@plansays/text';
 
 export interface TrendPoint {
   readonly x: number;

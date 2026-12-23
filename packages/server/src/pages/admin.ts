@@ -1,4 +1,4 @@
-import type { Text } from '@openrun/text';
+import type { Text } from '@plansays/text';
 import { deleteAccount, getAccount } from '../accounts.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';

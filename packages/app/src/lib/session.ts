@@ -1,4 +1,4 @@
-import { chainEnd, stepDurationS } from '@openrun/engine';
+import { chainEnd, stepDurationS } from '@plansays/engine';
 import type {
   ActivitySession,
   ActivityType,
@@ -14,9 +14,9 @@ import type {
   ShapeBar,
   Step,
   StrengthSession,
-} from '@openrun/engine';
-import type { Measure, Measures, StepGroup, Text } from '@openrun/text';
-import { shapeBars } from '@openrun/training';
+} from '@plansays/engine';
+import type { Measure, Measures, StepGroup, Text } from '@plansays/text';
+import { shapeBars } from '@plansays/training';
 
 export type Mode = 'outdoor' | 'treadmill';
 export type StepSection = {

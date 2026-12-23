@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { unbroken } from '@openrun/text';
+import { unbroken } from '@plansays/text';
 import { Icon } from './Icon';
 
 export const Panel = ({

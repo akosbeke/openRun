@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
-import { generatePlan } from '@openrun/engine';
-import type { Plan, PlanRequest } from '@openrun/engine';
-import type { ArchivedPlan } from '@openrun/training';
+import { generatePlan } from '@plansays/engine';
+import type { Plan, PlanRequest } from '@plansays/engine';
+import type { ArchivedPlan } from '@plansays/training';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, planOf } from './data.js';
 import type { CoachData, Grants } from './data.js';

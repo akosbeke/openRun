@@ -1,4 +1,4 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { expect, it } from 'vitest';
 import type { SyncStatus } from '../lib/sync/controller';
 import { servedNotice, servedRow } from './status';

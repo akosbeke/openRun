@@ -61,7 +61,7 @@ let error: MockInstance<typeof console.error>;
 function coverWithLaunchScreen() {
   let go!: () => void;
   const shown = new Promise<void>((resolve) => (go = resolve));
-  window.openrunSplash = { fail: vi.fn(), ready, shown };
+  window.plansaysSplash = { fail: vi.fn(), ready, shown };
   return go;
 }
 
@@ -75,7 +75,7 @@ beforeEach(() => {
   setHidden(false);
   reduceMotion(false);
   ready = vi.fn<() => void>();
-  window.openrunSplash = { fail: vi.fn(), ready };
+  window.plansaysSplash = { fail: vi.fn(), ready };
   error = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
@@ -138,7 +138,7 @@ it.each([
 
 it('plays on when it cannot hear about the launch screen', async () => {
   const shown = Promise.reject(new TypeError('no reply'));
-  window.openrunSplash = { fail: vi.fn(), ready, shown };
+  window.plansaysSplash = { fail: vi.fn(), ready, shown };
   const { endSplash } = await load();
   const { view, calls } = instantView('still');
   await endSplash(view, target);

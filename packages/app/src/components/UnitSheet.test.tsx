@@ -1,13 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { DistanceUnit, IsoDate, Plan, Proposal } from '@openrun/engine';
-import { InvalidRequestError, changeUnit, logSession } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, Plan, Proposal } from '@plansays/engine';
+import { InvalidRequestError, changeUnit, logSession } from '@plansays/engine';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { fixturePlans, milesPlan } from '../test/plans';
 import { UnitSheet } from './UnitSheet';
 
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const engine = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@plansays/engine')>();
   return { ...engine, changeUnit: vi.fn(engine.changeUnit) };
 });
 

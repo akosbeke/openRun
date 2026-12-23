@@ -1,4 +1,4 @@
-# @openrun/coach
+# @plansays/coach
 
 The coach tools: what an AI assistant can read and change in a Plan Says Run plan. This package also has a local test connector. It is a stdio MCP server that serves the tools over a Plan Says Run export file, so you can try the tools in Claude Code or Claude Desktop.
 
@@ -11,15 +11,15 @@ The connector reads the export file once. It previews changes but never saves an
 From the repo root, with Node 24:
 
 ```
-npm run build -w @openrun/engine && npm run build -w @openrun/coach
+npm run build -w @plansays/engine && npm run build -w @plansays/coach
 ```
 
-`npm run connector -w @openrun/coach -- <export.json>` is for trying it by hand: npm prints banners to stdout, which breaks the protocol. MCP clients should run `node <abs path>/packages/coach/dist/cli/connector.js` directly, as below.
+`npm run connector -w @plansays/coach -- <export.json>` is for trying it by hand: npm prints banners to stdout, which breaks the protocol. MCP clients should run `node <abs path>/packages/coach/dist/cli/connector.js` directly, as below.
 
 ## Claude Code
 
 ```
-claude mcp add openrun-test -- node <abs path>/packages/coach/dist/cli/connector.js <abs path>/plan-says-run-YYYY-MM-DD.json
+claude mcp add plansays-test -- node <abs path>/packages/coach/dist/cli/connector.js <abs path>/plan-says-run-YYYY-MM-DD.json
 ```
 
 ## Claude Desktop
@@ -29,7 +29,7 @@ Add this to the Claude Desktop config under `mcpServers`:
 ```json
 {
   "mcpServers": {
-    "openrun-test": {
+    "plansays-test": {
       "command": "node",
       "args": [
         "<abs path>/packages/coach/dist/cli/connector.js",

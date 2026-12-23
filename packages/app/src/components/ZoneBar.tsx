@@ -1,4 +1,4 @@
-import { unbroken } from '@openrun/text';
+import { unbroken } from '@plansays/text';
 import { useText } from '../lib/text';
 
 type Seconds = readonly [number, number, number, number, number];

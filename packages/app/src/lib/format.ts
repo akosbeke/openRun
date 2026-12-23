@@ -1,6 +1,6 @@
-import { FEET_PER_METRE, metresPer } from '@openrun/engine';
-import type { ActivityRecord, ActivityType, DistanceUnit } from '@openrun/engine';
-import type { Amount, Text } from '@openrun/text';
+import { FEET_PER_METRE, metresPer } from '@plansays/engine';
+import type { ActivityRecord, ActivityType, DistanceUnit } from '@plansays/engine';
+import type { Amount, Text } from '@plansays/text';
 
 type Sized = Pick<ActivityRecord, 'distanceM' | 'durationS'>;
 

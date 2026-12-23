@@ -1,4 +1,4 @@
-import type { RunNameId } from '@openrun/engine';
+import type { RunNameId } from '@plansays/engine';
 import type { PlanText } from '../../en/app/plan.js';
 import type { Format } from '../../format.js';
 import type { Text } from '../../text.js';

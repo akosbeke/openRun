@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
+import type { IsoDate, PersonalRecords, RunSummary } from '@plansays/engine';
 import { BackToActivity } from '../components/BackToActivity';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';

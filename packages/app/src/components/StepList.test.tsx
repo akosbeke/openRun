@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import type { RunSession } from '@openrun/engine';
+import type { RunSession } from '@plansays/engine';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { StepList } from './StepList';

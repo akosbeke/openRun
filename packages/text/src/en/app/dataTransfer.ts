@@ -1,4 +1,4 @@
-import type { DistanceUnit, IsoDate } from '@openrun/engine';
+import type { DistanceUnit, IsoDate } from '@plansays/engine';
 import type { Device, ExportNote, LostData, RestoreProblem } from '../../codes.js';
 import type { Format } from '../../format.js';
 import { lostNames } from '../../lostData.js';

@@ -1,7 +1,7 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, logSession } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import { generatePlan, logSession } from '@plansays/engine';
+import type { Plan } from '@plansays/engine';
 import { vi } from 'vitest';
 import { raceSession } from '../lib/dates';
 import { renderInMiles } from '../test/miles';

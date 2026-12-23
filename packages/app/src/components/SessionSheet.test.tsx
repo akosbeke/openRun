@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { logSession } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import { logSession } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
 import { fixturePlans } from '../test/plans';

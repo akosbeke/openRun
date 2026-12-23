@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, Ref, TouchEvent } from 'react';
-import type { IsoDate, Session } from '@openrun/engine';
+import type { IsoDate, Session } from '@plansays/engine';
 import { addDays, sessionsOn } from '../lib/dates';
 import {
   barHeight,

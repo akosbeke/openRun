@@ -1,5 +1,5 @@
-import { MAX_SOURCE_LENGTH } from '@openrun/engine';
-import type { NativeActivity } from '@openrun/capacitor-watch';
+import { MAX_SOURCE_LENGTH } from '@plansays/engine';
+import type { NativeActivity } from '@plansays/capacitor-watch';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { localToday } from '../dates';
 import { activityOf, activityRecordsOf } from './activityImport';

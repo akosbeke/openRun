@@ -1,5 +1,5 @@
-import { generatePlan, pacedReps, plannedSteps, weekdayOf } from '@openrun/engine';
-import type { PlanRequest, RunSession } from '@openrun/engine';
+import { generatePlan, pacedReps, plannedSteps, weekdayOf } from '@plansays/engine';
+import type { PlanRequest, RunSession } from '@plansays/engine';
 import { localToday } from '../lib/dates';
 import { simulateRun } from './simulateRun';
 

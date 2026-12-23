@@ -1,6 +1,6 @@
 import Capacitor
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 final class AppSettingsPluginTests: XCTestCase {
     func testReportsTheRegionOfThePhone() throws {

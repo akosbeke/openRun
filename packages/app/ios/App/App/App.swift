@@ -1,6 +1,6 @@
 import SwiftUI
 import Capacitor
-import OpenrunCapacitorWatch
+import PlansaysCapacitorWatch
 
 @main
 struct CapacitorApp: App {

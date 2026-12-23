@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
-import type { Effort } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import type { Effort } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { OWN_WORDS } from '../../lib/ownWords';
 import { useTitleFit } from '../../lib/titleFit';
 import { Icon } from './Icon';
@@ -31,7 +31,7 @@ export function HeroHead({
   glyph?: ReactNode;
   icon?: IconName | undefined;
   title: string;
-  ownWords?: boolean; // the title is openRun's own, nothing the runner typed
+  ownWords?: boolean; // the title is Plan Says Run's own, nothing the runner typed
   sub?: string | undefined;
   page?: boolean;
 }) {

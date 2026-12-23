@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import { summarize } from '@openrun/engine';
-import type { RunRecord, RunSummary } from '@openrun/engine';
+import { summarize } from '@plansays/engine';
+import type { RunRecord, RunSummary } from '@plansays/engine';
 import runFixture from '../test/fixtures/run.json';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { RunRow } from './RunRow';

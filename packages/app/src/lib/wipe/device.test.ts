@@ -4,7 +4,7 @@ const plugins = vi.hoisted(() => ({
   status: vi.fn(),
   replaceAll: vi.fn(),
 }));
-vi.mock('@openrun/capacitor-watch', () => ({
+vi.mock('@plansays/capacitor-watch', () => ({
   RunImport: {},
   AppSettings: {},
   WatchScheduler: plugins,

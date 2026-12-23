@@ -4,8 +4,8 @@ import {
   emptyDocument,
   fingerprint,
   makeOperation,
-} from '@openrun/training';
-import type { PlanChangeBody, TrainingDocument } from '@openrun/training';
+} from '@plansays/training';
+import type { PlanChangeBody, TrainingDocument } from '@plansays/training';
 import { benchmarkRequest } from '../../engine/src/fixtures/requests.js';
 import { LANGUAGES, textFor } from './text.js';
 import type { Text } from './text.js';

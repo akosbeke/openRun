@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from 'react';
-import { unbroken } from '@openrun/text';
+import { unbroken } from '@plansays/text';
 import { OWN_WORDS } from '../../lib/ownWords';
 import { unbrokenNode } from '../../lib/unbroken';
 import { Icon } from './Icon';
@@ -8,7 +8,7 @@ import type { IconName } from './Icon';
 type RowContent = {
   icon?: IconName;
   title: string;
-  ownWords?: boolean; // the title is openRun's own, nothing the runner typed
+  ownWords?: boolean; // the title is Plan Says Run's own, nothing the runner typed
   sub?: ReactNode;
   value?: ReactNode;
   end?: ReactNode;

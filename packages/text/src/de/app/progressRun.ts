@@ -1,4 +1,4 @@
-import type { RepVerdict } from '@openrun/engine';
+import type { RepVerdict } from '@plansays/engine';
 import type { PlanText } from '../../en/app/plan.js';
 import type { Format } from '../../format.js';
 import { paceTarget } from '../../repSpeeds.js';

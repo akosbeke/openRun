@@ -33,8 +33,8 @@ To only look at the server on your own computer, skip step 2. It then runs at
 ## 1. Get the files
 
 ```
-git clone https://github.com/akosbeke/openRun.git
-cd openRun/packages/server
+git clone https://github.com/akosbeke/plan-says-run.git
+cd plan-says-run/packages/server
 ```
 
 Run every later command from this folder, `packages/server`.
@@ -216,6 +216,9 @@ which one to update, and changes wait on the phone until then.
 a newer server until you update again. To follow new versions again later, run
 `git checkout main`.
 
+If you set the server up while the app was called openRun, stop it once under its old name before the
+update: `docker compose -p openrun down`. Your training is in the `data` folder and stays.
+
 ## Restore a backup
 
 A backup is older than the phones. If a phone that already synced newer changes went on with the old
@@ -394,7 +397,7 @@ stays.
 Until Plan Says Run is in the App Store, you build the app on a Mac with Xcode, [Node](https://nodejs.org) 24
 and an Apple account.
 
-1. Get the files as in step 1 of this guide. In the top folder, `openRun`, run:
+1. Get the files as in step 1 of this guide. In the top folder, `plan-says-run`, run:
 
 ```
 npm ci
@@ -406,7 +409,7 @@ npm run ios:sync
 
 ```
 DEVELOPMENT_TEAM = ABCDE12345
-PRODUCT_BUNDLE_IDENTIFIER = org.openrun.app.yourname
+PRODUCT_BUNDLE_IDENTIFIER = run.plansays.app.yourname
 ```
 
 3. Open `packages/app/ios/App/App.xcodeproj` in Xcode, choose your connected iPhone at the top and

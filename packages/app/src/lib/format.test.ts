@@ -1,4 +1,4 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { activityDistance, activitySize, climbText } from './format';
 
 const text = textFor('en');

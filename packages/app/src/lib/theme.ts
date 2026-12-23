@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { AppSettings, type Theme } from '@openrun/capacitor-watch';
+import { AppSettings, type Theme } from '@plansays/capacitor-watch';
 import { readStorage, writeStorage } from './storage';
 
 export const THEME_KEY = 'openrun.theme';

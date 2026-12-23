@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { WorkoutShape } from './WorkoutShape';
-import type { ShapeBar } from '@openrun/engine';
+import type { ShapeBar } from '@plansays/engine';
 
 const bars: ShapeBar[] = [
   { weight: 600, effort: 2, rest: false },

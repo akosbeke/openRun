@@ -7,8 +7,8 @@ import {
   logFor,
   plannedKph,
   resolveZones,
-} from '@openrun/engine';
-import type { Plan, RunSession, Step } from '@openrun/engine';
+} from '@plansays/engine';
+import type { Plan, RunSession, Step } from '@plansays/engine';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, planOf } from './data.js';
 import type { CoachData } from './data.js';

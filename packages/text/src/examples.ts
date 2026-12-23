@@ -1,4 +1,4 @@
-import { ACTIVITY_TYPES, PROBLEM_CODES, RUN_NAME_IDS } from '@openrun/engine';
+import { ACTIVITY_TYPES, PROBLEM_CODES, RUN_NAME_IDS } from '@plansays/engine';
 import type {
   ActivitySession,
   ChangeNote,
@@ -16,7 +16,7 @@ import type {
   StrengthPrefs,
   StrengthSession,
   TuneUpSession,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { Grants } from './accessList.js';
 import type { LostData, SyncedOperation } from './codes.js';
 import { EXERCISE_NAMES } from './en/exercises.js';

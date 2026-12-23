@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
-import { generatePlan, summarize } from '@openrun/engine';
+import { generatePlan, summarize } from '@plansays/engine';
 import type {
   ActivityRecord,
   DistanceUnit,
@@ -10,10 +10,10 @@ import type {
   Plan,
   PlanRequest,
   RunRecord,
-} from '@openrun/engine';
-import { textFor } from '@openrun/text';
-import { emptyDocument, newChainState, rebuildNext } from '@openrun/training';
-import type { ArchivedPlan, HistoryEntry } from '@openrun/training';
+} from '@plansays/engine';
+import { textFor } from '@plansays/text';
+import { emptyDocument, newChainState, rebuildNext } from '@plansays/training';
+import type { ArchivedPlan, HistoryEntry } from '@plansays/training';
 import type { CoachData } from './data.js';
 
 const request = JSON.parse(

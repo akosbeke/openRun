@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { ACCOUNT } from '../e2e-server/account.ts';
 
 const origin = `http://localhost:${process.env['PORT']}`;
-const data = mkdtempSync(join(tmpdir(), 'openrun-e2e-'));
+const data = mkdtempSync(join(tmpdir(), 'plansays-e2e-'));
 const server = spawn(
   process.execPath,
   [fileURLToPath(new URL('../../server/dist/src/main.js', import.meta.url))],

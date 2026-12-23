@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import type { Rich } from '@openrun/text';
+import type { Rich } from '@plansays/text';
 import { RichText } from '../../components/RichText';
 
 // The label of a field that can stay empty

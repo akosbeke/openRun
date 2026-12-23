@@ -1,4 +1,4 @@
-import type { ProblemDate } from '@openrun/engine';
+import type { ProblemDate } from '@plansays/engine';
 import type { ProblemText } from '../en/problems.js';
 import type { Format } from '../format.js';
 import { goalPaceLimits, limitTexts, repSpeedLimits } from '../limits.js';

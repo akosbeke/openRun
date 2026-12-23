@@ -1,4 +1,4 @@
-import type { Effort, SessionLog, StrengthSession } from '@openrun/engine';
+import type { Effort, SessionLog, StrengthSession } from '@plansays/engine';
 import type { SessionState } from '../../codes.js';
 import type { PlanText } from '../../en/app/plan.js';
 import type { Format } from '../../format.js';

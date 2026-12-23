@@ -1,5 +1,12 @@
-import { carryLog, undoPlan } from '@openrun/engine';
-import type { ChangeNote, Plan, PlanRequest, Problem, Proposal, RaceResult } from '@openrun/engine';
+import { carryLog, undoPlan } from '@plansays/engine';
+import type {
+  ChangeNote,
+  Plan,
+  PlanRequest,
+  Problem,
+  Proposal,
+  RaceResult,
+} from '@plansays/engine';
 
 export const MAX_HISTORY = 20;
 

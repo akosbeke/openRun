@@ -1,5 +1,5 @@
-import type { ActivityRecord, FitnessEntry, IsoDate, RunSummary } from '@openrun/engine';
-import type { ArchivedPlan } from '@openrun/training';
+import type { ActivityRecord, FitnessEntry, IsoDate, RunSummary } from '@plansays/engine';
+import type { ArchivedPlan } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import exportText from '../../../training/src/fixtures/format5/export.json?raw';
 import holdsJson from '../../../training/src/fixtures/format5/sync-holds.json';

@@ -1,4 +1,4 @@
-import { InvalidRequestError, checkHrSetting, readableLog } from '@openrun/engine';
+import { InvalidRequestError, checkHrSetting, readableLog } from '@plansays/engine';
 import type {
   ActivityRecord,
   DistanceUnit,
@@ -9,17 +9,17 @@ import type {
   PlanRequest,
   RaceResult,
   RunSummary,
-} from '@openrun/engine';
-import type { Theme } from '@openrun/capacitor-watch';
-import type { Language } from '@openrun/text';
+} from '@plansays/engine';
+import type { Theme } from '@plansays/capacitor-watch';
+import type { Language } from '@plansays/text';
 import { loadActivities } from '../activityStore';
 import { archiveKey, loadWholeArchive } from '../archiveStore';
-import { MAX_HISTORY } from '@openrun/training';
-import type { ArchivedPlan, ChainState, HistoryEntry } from '@openrun/training';
+import { MAX_HISTORY } from '@plansays/training';
+import type { ArchivedPlan, ChainState, HistoryEntry } from '@plansays/training';
 import { loadFitnessLog } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
 import { LANGUAGE_KEY, loadLanguage } from '../language';
-import { isPlan, isRecord, readHistory } from '@openrun/training';
+import { isPlan, isRecord, readHistory } from '@plansays/training';
 import { PLAN_KEY, loadPlan } from '../planStore';
 import type { PlanStorage } from '../planStore';
 import { loadRuns } from '../runStore';

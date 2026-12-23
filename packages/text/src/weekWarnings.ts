@@ -1,4 +1,4 @@
-import type { Reason } from '@openrun/engine';
+import type { Reason } from '@plansays/engine';
 import type { List } from './list.js';
 
 const WEEK_WARNINGS = [

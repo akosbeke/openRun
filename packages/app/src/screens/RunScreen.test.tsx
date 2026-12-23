@@ -1,4 +1,4 @@
-import { textFor, unbroken } from '@openrun/text';
+import { textFor, unbroken } from '@plansays/text';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
   InvalidRequestError,
@@ -8,7 +8,7 @@ import {
   summarize,
   timeInZones,
   unitSplits,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   PersonalRecords,
   Plan,
@@ -17,7 +17,7 @@ import type {
   RunSession,
   RunSummary,
   SessionLog,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { vi } from 'vitest';
 import type { OnLink } from '../components/LinkSheet';
 import { toHash } from '../lib/route';

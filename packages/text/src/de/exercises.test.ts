@@ -1,4 +1,4 @@
-import type { ExerciseId } from '@openrun/engine';
+import type { ExerciseId } from '@plansays/engine';
 import { EXERCISES } from '../../../engine/src/strengthLibrary.js';
 import { exercise } from './exercises.js';
 

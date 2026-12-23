@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { paceCheck } from '@openrun/engine';
-import type { IsoDate, PaceCheck, PaceSession, Plan } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import { paceCheck } from '@plansays/engine';
+import type { IsoDate, PaceCheck, PaceSession, Plan } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { BackLink } from '../components/BackLink';
 import { PaceChart, hasPaceData } from '../components/PaceChart';
 import { Icon } from '../components/ui/Icon';

@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { emptyDocument } from '@openrun/training';
+import { emptyDocument } from '@plansays/training';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Client } from '../lib/sync/client';
 import { connect } from '../lib/sync/connect';

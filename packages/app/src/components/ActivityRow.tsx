@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { ActivityRecord, ActivityType } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import type { ActivityRecord, ActivityType } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { activityDistance, climbText } from '../lib/format';
 import { OWN_WORDS } from '../lib/ownWords';
 import { useText } from '../lib/text';

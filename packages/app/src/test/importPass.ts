@@ -1,13 +1,13 @@
-import type { IsoDate, Plan, RunRecord, RunSummary } from '@openrun/engine';
+import type { IsoDate, Plan, RunRecord, RunSummary } from '@plansays/engine';
 import {
   ImportInvariantError,
   applyOperation,
   emptyDocument,
   makeOperation,
-} from '@openrun/training';
-import type { ImportState, TrainingDocument } from '@openrun/training';
-import type { Notice, RunImportPlugin } from '@openrun/capacitor-watch';
-import { textFor } from '@openrun/text';
+} from '@plansays/training';
+import type { ImportState, TrainingDocument } from '@plansays/training';
+import type { Notice, RunImportPlugin } from '@plansays/capacitor-watch';
+import { textFor } from '@plansays/text';
 import { newId } from '../lib/planStore';
 import type { PlanStorage } from '../lib/planStore';
 import { gatherImport, noticesOf } from '../lib/import/runImport';

@@ -1,8 +1,8 @@
-import type { RunRecord } from '@openrun/engine';
-import type { RunImportPlugin } from '@openrun/capacitor-watch';
+import type { RunRecord } from '@plansays/engine';
+import type { RunImportPlugin } from '@plansays/capacitor-watch';
 import { localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
-import { recordOf } from '@openrun/training';
+import { recordOf } from '@plansays/training';
 
 export const BACKFILL_KEY = 'openrun.backfill';
 export const BACKFILL_PAGE = 10;

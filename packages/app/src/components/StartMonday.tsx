@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import { nextMonday } from '../lib/dates';
 import { useText } from '../lib/text';
 import { Icon } from './ui/Icon';

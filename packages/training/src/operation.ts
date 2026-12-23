@@ -21,7 +21,7 @@ import {
   setGoalTime,
   shortenForActivity,
   shortenSession,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivityRecord,
   ActivitySuggestion,
@@ -44,7 +44,7 @@ import type {
   TreadmillEntry,
   Trip,
   TuneUp,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { TrainingDocument } from './document.js';
 import type { ChainState } from './plan.js';
 import type { ImportInput } from './runImport.js';

@@ -1,5 +1,5 @@
-import { generatePlan } from '@openrun/engine';
-import type { RunSession } from '@openrun/engine';
+import { generatePlan } from '@plansays/engine';
+import type { RunSession } from '@plansays/engine';
 import { vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
 import { INDOOR_KEY, loadIndoor, pruneIndoor, pruneTakenOver, saveIndoor } from './indoor';

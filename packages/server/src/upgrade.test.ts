@@ -38,7 +38,7 @@ describe('a server that finds the database of a test version', () => {
   });
 
   it('stops with one line in the log and exit code 1 when it holds training', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'openrun-old-'));
+    const dir = mkdtempSync(join(tmpdir(), 'plansays-old-'));
     const old = oldDatabase(join(dir, 'openrun.db'), 'x');
     old.exec(
       `INSERT INTO documents (account_id, generation, document, version, updated_at)

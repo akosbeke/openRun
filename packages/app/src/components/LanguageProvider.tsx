@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { languageOf, loadLanguage, saveLanguage } from '../lib/language';
 import type { LanguageChoice } from '../lib/language';
 import { handOverLanguage } from '../lib/nativeLanguage';

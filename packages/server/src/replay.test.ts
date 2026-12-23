@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import type { IsoDate, PlanRequest, RunRecord, RunSession, TrackPoint } from '@openrun/engine';
+import type { IsoDate, PlanRequest, RunRecord, RunSession, TrackPoint } from '@plansays/engine';
 import {
   applyOperation,
   emptyDocument,
@@ -9,7 +9,7 @@ import {
   type Operation,
   type OperationBody,
   type TrainingDocument,
-} from '@openrun/training';
+} from '@plansays/training';
 import { PasswordHasher } from './passwords.js';
 import {
   connectDevice,

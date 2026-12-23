@@ -1,6 +1,6 @@
-import { InvalidRequestError } from '@openrun/engine';
-import type { ChangeNote } from '@openrun/engine';
-import type { Text } from '@openrun/text';
+import { InvalidRequestError } from '@plansays/engine';
+import type { ChangeNote } from '@plansays/engine';
+import type { Text } from '@plansays/text';
 import type { Access, Category, CoachData, Grants } from './data.js';
 import type { Preview, PreviewBook } from './preview.js';
 import { checkArgs } from './schema.js';
@@ -22,7 +22,7 @@ export type CoachContext = {
 };
 
 // MCP hints for clients: a preview changes nothing; an applied change can be undone; every tool
-// acts only on the runner's own openRun data
+// acts only on the runner's own Plan Says Run data
 export type ToolAnnotations = {
   readOnlyHint: boolean;
   destructiveHint: boolean;

@@ -1,4 +1,4 @@
-import type { ActivitySuggestion, SkipSuggestion } from '@openrun/engine';
+import type { ActivitySuggestion, SkipSuggestion } from '@plansays/engine';
 import type { Format } from '../../format.js';
 import { pluralIn } from '../../plural.js';
 import type { Text } from '../../text.js';

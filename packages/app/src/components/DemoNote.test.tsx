@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { TextContext } from '../lib/text';
 import { DemoNote } from './DemoNote';

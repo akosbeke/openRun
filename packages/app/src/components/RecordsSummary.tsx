@@ -1,6 +1,6 @@
 import type { FC } from 'react';
-import type { IsoDate, PersonalRecords, RunSummary } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
+import type { IsoDate, PersonalRecords, RunSummary } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';

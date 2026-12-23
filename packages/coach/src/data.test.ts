@@ -1,4 +1,4 @@
-import { MissingUnitError } from '@openrun/training';
+import { MissingUnitError } from '@plansays/training';
 import { describe, expect, it } from 'vitest';
 import type { CoachData } from './data.js';
 import { unitOf } from './data.js';

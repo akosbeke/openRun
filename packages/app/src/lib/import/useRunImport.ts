@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
-import { RunImport } from '@openrun/capacitor-watch';
-import type { NativeActivity } from '@openrun/capacitor-watch';
-import { ImportInvariantError, makeOperation } from '@openrun/training';
-import type { ChainState, ImportState, OperationBody, TrainingDocument } from '@openrun/training';
+import { RunImport } from '@plansays/capacitor-watch';
+import type { NativeActivity } from '@plansays/capacitor-watch';
+import { ImportInvariantError, makeOperation } from '@plansays/training';
+import type { ChainState, ImportState, OperationBody, TrainingDocument } from '@plansays/training';
 import { localToday } from '../dates';
 import { goToHash } from '../navigation';
 import { ACTIVITIES_KEY } from '../activityStore';

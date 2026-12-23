@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import { ACTIVITY_TYPES, InvalidRequestError } from '@openrun/engine';
-import type { ActivityType, Effort, IsoDate } from '@openrun/engine';
+import { ACTIVITY_TYPES, InvalidRequestError } from '@plansays/engine';
+import type { ActivityType, Effort, IsoDate } from '@plansays/engine';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';

@@ -1,4 +1,4 @@
-import { InvalidRequestError, deepEqual } from '@openrun/engine';
+import { InvalidRequestError, deepEqual } from '@plansays/engine';
 import type {
   ChangeNote,
   DistanceUnit,
@@ -6,9 +6,9 @@ import type {
   RunSession,
   Session,
   Step,
-} from '@openrun/engine';
-import type { Text } from '@openrun/text';
-import type { ChainState, Operation, TrainingDocument } from '@openrun/training';
+} from '@plansays/engine';
+import type { Text } from '@plansays/text';
+import type { ChainState, Operation, TrainingDocument } from '@plansays/training';
 import { planOf, unitOf } from './data.js';
 import type { Category, CoachData } from './data.js';
 import { quotedSession } from './text.js';

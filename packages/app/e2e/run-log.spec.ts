@@ -1,5 +1,5 @@
-import { countsForPaceCheck, pacedReps } from '@openrun/engine';
-import type { Plan, RunSession } from '@openrun/engine';
+import { countsForPaceCheck, pacedReps } from '@plansays/engine';
+import type { Plan, RunSession } from '@plansays/engine';
 import type { Page } from '@playwright/test';
 import { createRacePlan, historyEntries, pacedQualityRuns } from './helpers';
 import type { Quality } from './helpers';

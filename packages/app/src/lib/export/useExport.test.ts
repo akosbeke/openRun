@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
-import { summarize } from '@openrun/engine';
-import type { RunRecord } from '@openrun/engine';
+import { summarize } from '@plansays/engine';
+import type { RunRecord } from '@plansays/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runFixture from '../../test/fixtures/run.json';
 import { RUN_SUMMARIES_KEY } from '../runStore';

@@ -1,5 +1,5 @@
-import { unbroken } from '@openrun/text';
-import type { Measure as MeasureParts } from '@openrun/text';
+import { unbroken } from '@plansays/text';
+import type { Measure as MeasureParts } from '@plansays/text';
 import { OWN_WORDS } from '../../lib/ownWords';
 import { Measure } from '../Measure';
 

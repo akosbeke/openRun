@@ -1,4 +1,4 @@
-import type { DistanceUnit, IsoDate, PlanKind, PlanRequest } from '@openrun/engine';
+import type { DistanceUnit, IsoDate, PlanKind, PlanRequest } from '@plansays/engine';
 import type { ConnectProblem, SyncedChange } from '../../codes.js';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';

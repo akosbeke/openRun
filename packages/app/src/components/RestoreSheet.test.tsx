@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { PlanRequest } from '@openrun/engine';
+import type { PlanRequest } from '@plansays/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RestoreSummary } from '../lib/restore/merge';
 import { UnitContext } from '../lib/unit';

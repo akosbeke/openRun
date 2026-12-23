@@ -6,7 +6,7 @@ import {
   pacedReps,
   summarize,
   watchWorkout,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type {
   ActivityRecord,
   IsoDate,
@@ -15,7 +15,7 @@ import type {
   RunSession,
   SentWorkout,
   WatchWorkout,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { applyOperation } from './apply.js';
 import { rebuildNext, withNext } from './chain.js';
 import { checkDocument } from './check.js';

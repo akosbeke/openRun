@@ -1,6 +1,6 @@
 import UIKit
 import XCTest
-@testable import OpenrunCapacitorWatch
+@testable import PlansaysCapacitorWatch
 
 final class ThemeStoreTests: XCTestCase {
     private var suite: String!

@@ -1,8 +1,8 @@
-import { textFor } from '@openrun/text';
-import { moveSession, watchSchedule } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession, WatchWorkout } from '@openrun/engine';
-import type { ScheduledWorkout, WatchSchedulerPlugin } from '@openrun/capacitor-watch';
-import { IMPORT_KEEP_DAYS } from '@openrun/training';
+import { textFor } from '@plansays/text';
+import { moveSession, watchSchedule } from '@plansays/engine';
+import type { IsoDate, Plan, RunSession, WatchWorkout } from '@plansays/engine';
+import type { ScheduledWorkout, WatchSchedulerPlugin } from '@plansays/capacitor-watch';
+import { IMPORT_KEEP_DAYS } from '@plansays/training';
 import { vi } from 'vitest';
 import { addDays } from '../dates';
 import { fixturePlans, milesPlan, raceChain } from '../../test/plans';

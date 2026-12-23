@@ -1,4 +1,4 @@
-import type { Plan } from '@openrun/engine';
+import type { Plan } from '@plansays/engine';
 import { addDays } from '../src/lib/dates';
 import { loadPlan } from '../src/lib/planStore';
 import { STORED_FORMAT as APP_FORMAT } from '../src/lib/storedFormat';

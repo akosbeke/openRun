@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
-import { summarize } from '@openrun/engine';
-import type { ActivityRecord, IsoDate, RunRecord, RunSummary } from '@openrun/engine';
+import { summarize } from '@plansays/engine';
+import type { ActivityRecord, IsoDate, RunRecord, RunSummary } from '@plansays/engine';
 import runFixture from '../test/fixtures/run.json';
 import { AllActivities } from './AllActivities';
 

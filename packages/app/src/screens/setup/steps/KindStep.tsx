@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import type { PlanKind } from '@openrun/engine';
+import type { PlanKind } from '@plansays/engine';
 import { useText } from '../../../lib/text';
 import { ChoiceRow } from '../ChoiceRow';
 import type { StepProps } from '../StepProps';

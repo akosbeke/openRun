@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import { localToday } from './dates';
 
 const untilMidnight = (now: Date) =>

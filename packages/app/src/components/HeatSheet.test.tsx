@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PlanInvariantError, hotDay } from '@openrun/engine';
-import type { Plan } from '@openrun/engine';
+import { PlanInvariantError, hotDay } from '@plansays/engine';
+import type { Plan } from '@plansays/engine';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
@@ -9,8 +9,8 @@ import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans } from '../test/plans';
 import { HeatSheet } from './HeatSheet';
 
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const engine = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@plansays/engine')>();
   return { ...engine, hotDay: vi.fn(engine.hotDay) };
 });
 

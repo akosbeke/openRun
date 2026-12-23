@@ -1,7 +1,7 @@
-import { InvalidRequestError, deepEqual } from '@openrun/engine';
-import type { ChangeNote, Proposal } from '@openrun/engine';
-import type { ChangeContext, Text } from '@openrun/text';
-import type { HistoryEntry, OperationBody, PlanChangeBody } from '@openrun/training';
+import { InvalidRequestError, deepEqual } from '@plansays/engine';
+import type { ChangeNote, Proposal } from '@plansays/engine';
+import type { ChangeContext, Text } from '@plansays/text';
+import type { HistoryEntry, OperationBody, PlanChangeBody } from '@plansays/training';
 import { unitOf } from './data.js';
 import type { Category, CoachData, Grants } from './data.js';
 import { quotedName, runnerText } from './text.js';

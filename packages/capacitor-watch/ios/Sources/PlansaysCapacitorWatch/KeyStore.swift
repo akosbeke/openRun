@@ -7,7 +7,7 @@ struct KeychainError: Error {
 
 // The device key for the runner's server: a Keychain generic password that stays on this phone
 struct KeyStore {
-    var service = "org.openrun.server"
+    var service = "run.plansays.server"
     var account = "device-key"
 
     private var identity: [String: Any] {

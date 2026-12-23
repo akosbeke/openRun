@@ -75,7 +75,7 @@ phone. A change goes through the same preview and reaches the phone at its next 
 - Runs are recorded and imported on the phone only. Your data in Settings has the export.
 - A session can use `/api/` as a device key can. A change by session needs the server's own `Origin`.
 
-The image has the web view built in. `npm start` serves it when `npm run build:server -w @openrun/app`
+The image has the web view built in. `npm start` serves it when `npm run build:server -w @plansays/app`
 has made it.
 
 ## Languages

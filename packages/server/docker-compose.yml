@@ -1,4 +1,4 @@
-name: openrun
+name: plan-says-run
 services:
   server:
     build:

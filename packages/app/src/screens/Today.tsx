@@ -8,9 +8,9 @@ import type {
   RaceResult,
   RunSummary,
   SessionLog,
-} from '@openrun/engine';
-import { chainEnd, chainPart, logFor } from '@openrun/engine';
-import type { SyncedChange } from '@openrun/text';
+} from '@plansays/engine';
+import { chainEnd, chainPart, logFor } from '@plansays/engine';
+import type { SyncedChange } from '@plansays/text';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { ActivitySuggestion } from '../components/ActivitySuggestion';
 import { DayPanel } from '../components/DayPanel';

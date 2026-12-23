@@ -1,4 +1,4 @@
-import { InvalidRequestError } from '@openrun/engine';
+import { InvalidRequestError } from '@plansays/engine';
 
 // The words for a code, which in a stored plan may be one this version does not know
 export function wordFor<Code extends string, Word>(

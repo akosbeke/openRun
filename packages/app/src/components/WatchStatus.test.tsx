@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { RunSession } from '@openrun/engine';
+import type { RunSession } from '@plansays/engine';
 import { vi } from 'vitest';
 import type { SyncResult, WatchState } from '../lib/watch/sync';
 import { fixturePlans } from '../test/plans';

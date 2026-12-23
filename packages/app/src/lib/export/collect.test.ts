@@ -1,12 +1,12 @@
-import { checkRunRecord, followOn, generatePlan, summarize } from '@openrun/engine';
-import type { ActivityRecord, FitnessEntry, IsoDate } from '@openrun/engine';
+import { checkRunRecord, followOn, generatePlan, summarize } from '@plansays/engine';
+import type { ActivityRecord, FitnessEntry, IsoDate } from '@plansays/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { fixturePlans, raceChain, withRunLoggedFrom } from '../../test/plans';
 import { ACTIVITIES_KEY, saveActivities } from '../activityStore';
 import { ARCHIVE_KEY, archiveKey, archivePlan } from '../archiveStore';
-import { newChainState, newPlanState, recordChange } from '@openrun/training';
-import type { ArchivedPlan, ChainState } from '@openrun/training';
+import { newChainState, newPlanState, recordChange } from '@plansays/training';
+import type { ArchivedPlan, ChainState } from '@plansays/training';
 import { FITNESS_KEY, saveFitnessLog } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
 import { PLAN_KEY, newId, saveChain } from '../planStore';

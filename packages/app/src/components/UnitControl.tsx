@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import type { DistanceUnit } from '@openrun/engine';
+import type { DistanceUnit } from '@plansays/engine';
 import { useText } from '../lib/text';
 import { Row } from './ui/Row';
 import { Segmented } from './ui/Segmented';

@@ -1,4 +1,4 @@
-import { LANGUAGE_NAMES, OFFERED } from '@openrun/text';
+import { LANGUAGE_NAMES, OFFERED } from '@plansays/text';
 import { languageOf } from '../lib/language';
 import type { LanguageChoice } from '../lib/language';
 import { useText } from '../lib/text';

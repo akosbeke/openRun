@@ -1,4 +1,4 @@
-import { countsForPaceCheck, plannedSteps, watchWorkout, weekdayOf } from '@openrun/engine';
+import { countsForPaceCheck, plannedSteps, watchWorkout, weekdayOf } from '@plansays/engine';
 import type {
   DistanceUnit,
   Effort,
@@ -6,8 +6,8 @@ import type {
   RunSession,
   Step,
   WatchWorkout,
-} from '@openrun/engine';
-import type { FoundRun, FoundTrackPoint } from '@openrun/training';
+} from '@plansays/engine';
+import type { FoundRun, FoundTrackPoint } from '@plansays/training';
 
 export const DEMO_SOURCE = { bundleId: 'demo', name: 'Demo' };
 export const RUNNER_AGE = 34;

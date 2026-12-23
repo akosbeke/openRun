@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FC } from 'react';
-import type { IsoDate } from '@openrun/engine';
+import type { IsoDate } from '@plansays/engine';
 import { localToday } from '../lib/dates';
 import { focusOn, focusTitle } from '../lib/pageFocus';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
-import type { HistoryEntry } from '@openrun/training';
+import type { HistoryEntry } from '@plansays/training';
 import { Button } from './ui/Button';
 import { Panel } from './ui/Panel';
 import { Row } from './ui/Row';

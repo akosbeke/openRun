@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
-import type { DistanceUnit, IsoDate, Plan, Proposal } from '@openrun/engine';
-import { textFor } from '@openrun/text';
-import { changeNote, emptyDocument, newChainState, proposalOf } from '@openrun/training';
+import type { DistanceUnit, IsoDate, Plan, Proposal } from '@plansays/engine';
+import { textFor } from '@plansays/text';
+import { changeNote, emptyDocument, newChainState, proposalOf } from '@plansays/training';
 import type { Propose } from '../lib/planStore';
 
 // A propose that makes the preview as the app does, from a document holding the newest plan, and

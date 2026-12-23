@@ -1,10 +1,10 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import type { DistanceUnit, IsoDate, PaceZones, Plan } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
-import type { Text } from '@openrun/text';
-import { followerStart } from '@openrun/training';
-import type { ArchivedPlan, ChainState } from '@openrun/training';
+import type { DistanceUnit, IsoDate, PaceZones, Plan } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
+import type { Text } from '@plansays/text';
+import { followerStart } from '@plansays/training';
+import type { ArchivedPlan, ChainState } from '@plansays/training';
 import type { ArchiveList } from '../lib/archiveStore';
 import { toHash } from '../lib/route';
 import { planDates } from '../lib/session';

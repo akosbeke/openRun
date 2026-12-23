@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 const setTheme = vi.hoisted(() => vi.fn());
-vi.mock('@openrun/capacitor-watch', () => ({ AppSettings: { setTheme } }));
+vi.mock('@plansays/capacitor-watch', () => ({ AppSettings: { setTheme } }));
 
 import { THEME_KEY, applyTheme, loadTheme } from './theme';
 

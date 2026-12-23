@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import type { Text } from '@openrun/text';
-import { isAppleSource, logFor, needsSpeeds } from '@openrun/engine';
-import type { DistanceUnit, Plan, RunSession, RunSummary, TreadmillEntry } from '@openrun/engine';
+import type { Text } from '@plansays/text';
+import { isAppleSource, logFor, needsSpeeds } from '@plansays/engine';
+import type { DistanceUnit, Plan, RunSession, RunSummary, TreadmillEntry } from '@plansays/engine';
 import { useProblem } from '../lib/problemMessage';
 import { LogSheet } from './LogSheet';
 import { SheetForm } from './SheetForm';

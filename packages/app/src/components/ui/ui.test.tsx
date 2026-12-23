@@ -1,5 +1,5 @@
-import { textFor } from '@openrun/text';
-import type { Measure } from '@openrun/text';
+import { textFor } from '@plansays/text';
+import type { Measure } from '@plansays/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createRef } from 'react';
 import { afterEach, onTestFinished, vi } from 'vitest';

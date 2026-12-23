@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import type { ReactElement } from 'react';
 import { TextContext } from '../lib/text';
 

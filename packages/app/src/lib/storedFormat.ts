@@ -1,4 +1,4 @@
-import { isRecord } from '@openrun/training';
+import { isRecord } from '@plansays/training';
 import { ACTIVITIES_KEY } from './activityStore';
 import { ARCHIVE_KEY, archiveKey } from './archiveStore';
 import { FITNESS_KEY } from './fitnessLog';

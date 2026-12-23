@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
-import type { ExportNote, RestoreProblem, Text } from '@openrun/text';
+import type { ExportNote, RestoreProblem, Text } from '@plansays/text';
 import { focusOn } from '../lib/pageFocus';
 import { readStorage } from '../lib/storage';
 import { useText } from '../lib/text';

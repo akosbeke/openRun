@@ -1,4 +1,4 @@
-import type { Problem, ProblemCode } from '@openrun/engine';
+import type { Problem, ProblemCode } from '@plansays/engine';
 import { germanFormat } from './format.js';
 import { problemText } from './problems.js';
 

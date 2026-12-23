@@ -23,10 +23,10 @@ import {
   activitySuggestion,
   easeBackIn,
   FEET_PER_METRE,
-} from '@openrun/engine';
-import type { ActivityRecord, ChangeNote, Plan, Proposal, RunSession } from '@openrun/engine';
-import { applyOperation, proposalOf as replayProposal } from '@openrun/training';
-import type { Operation, PlanChangeBody } from '@openrun/training';
+} from '@plansays/engine';
+import type { ActivityRecord, ChangeNote, Plan, Proposal, RunSession } from '@plansays/engine';
+import { applyOperation, proposalOf as replayProposal } from '@plansays/training';
+import type { Operation, PlanChangeBody } from '@plansays/training';
 import { describe, expect, it } from 'vitest';
 import { CHANGE_TOOLS } from './changetools.js';
 import { DEFAULT_GRANTS, planOf } from './data.js';

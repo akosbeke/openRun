@@ -1,7 +1,7 @@
-import { textFor, unbroken } from '@openrun/text';
+import { textFor, unbroken } from '@plansays/text';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { PlanInvariantError, generatePlan } from '@openrun/engine';
-import type { Reason } from '@openrun/engine';
+import { PlanInvariantError, generatePlan } from '@plansays/engine';
+import type { Reason } from '@plansays/engine';
 import { vi } from 'vitest';
 import { builtFrom } from '../../../lib/setup/builtFrom';
 import { draftToRequest } from '../../../lib/setup/draft';
@@ -16,8 +16,8 @@ const engine = vi.hoisted(() => ({
   fail: undefined as Error | undefined,
   warnings: [] as Reason[],
 }));
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@plansays/engine')>();
   return {
     ...actual,
     generatePlan: (...args: Parameters<typeof actual.generatePlan>) => {

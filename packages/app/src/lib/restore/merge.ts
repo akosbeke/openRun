@@ -1,4 +1,4 @@
-import { chainEnd, deepEqual, isOpenEndedBase, withCopies } from '@openrun/engine';
+import { chainEnd, deepEqual, isOpenEndedBase, withCopies } from '@plansays/engine';
 import type {
   ActivityRecord,
   DistanceUnit,
@@ -7,11 +7,11 @@ import type {
   PlanRequest,
   RunSummary,
   TrackPoint,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { ACTIVITIES_KEY, sortNewest } from '../activityStore';
 import { ARCHIVE_KEY, ARCHIVE_REJECTED_KEY, archiveKey, loadWholeArchive } from '../archiveStore';
-import { advance, archived, linkedRunIds, rebuildNext } from '@openrun/training';
-import type { ArchivedPlan, ChainState } from '@openrun/training';
+import { advance, archived, linkedRunIds, rebuildNext } from '@plansays/training';
+import type { ArchivedPlan, ChainState } from '@plansays/training';
 import { localToday } from '../dates';
 import { chainOf, collectExport } from '../export/collect';
 import type { ExportSnapshot, Missing } from '../export/collect';

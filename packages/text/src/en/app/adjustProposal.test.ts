@@ -4,7 +4,7 @@ import type {
   RunSession,
   Session,
   StrengthSession,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { textFor } from '../../text.js';
 
 const { proposal } = textFor('en').adjust;

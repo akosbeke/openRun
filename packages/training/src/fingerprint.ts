@@ -1,4 +1,4 @@
-import type { Plan } from '@openrun/engine';
+import type { Plan } from '@plansays/engine';
 import type { TrainingDocument } from './document.js';
 import type { ChainState } from './plan.js';
 

@@ -9,7 +9,7 @@ import type {
   StrengthPrefs,
   Style,
   Weekday,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { factLine, resultDistance, typedDistance as typedDistanceIn } from '../../answers.js';
 import type { Format } from '../../format.js';
 import type { List } from '../../list.js';

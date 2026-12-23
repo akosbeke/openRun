@@ -8,7 +8,7 @@ import type {
   Session,
   StrengthSession,
   TuneUpSession,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import type { Amount, SessionState } from './codes.js';
 import type { Format } from './format.js';
 import { namedByDistance, sessionSize, titleHasLength } from './sessionSize.js';

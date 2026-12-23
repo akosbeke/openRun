@@ -10,9 +10,9 @@ import {
   type CoachContext,
   type CoachData,
   type Preview,
-} from '@openrun/coach';
-import { InvalidRequestError, type ChangeNote, type TrackPoint } from '@openrun/engine';
-import { InvalidDocumentError, emptyDocument, isRecord, type Operation } from '@openrun/training';
+} from '@plansays/coach';
+import { InvalidRequestError, type ChangeNote, type TrackPoint } from '@plansays/engine';
+import { InvalidDocumentError, emptyDocument, isRecord, type Operation } from '@plansays/training';
 import type { AppDeps } from './app.js';
 import { requireAssistant } from './assistants.js';
 import type { Database } from './db.js';

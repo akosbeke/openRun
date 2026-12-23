@@ -1,7 +1,7 @@
-import { isOpenEndedBase } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
-import { contentHash, isRecord } from '@openrun/training';
-import type { ArchivedPlan, TrainingDocument } from '@openrun/training';
+import { isOpenEndedBase } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
+import { contentHash, isRecord } from '@plansays/training';
+import type { ArchivedPlan, TrainingDocument } from '@plansays/training';
 import { localToday } from '../lib/dates';
 import { LANGUAGE_KEY } from '../lib/language';
 import { restartAt } from '../lib/restart';

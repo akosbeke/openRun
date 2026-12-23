@@ -1,4 +1,4 @@
-import { MILE_M } from '@openrun/engine';
+import { MILE_M } from '@plansays/engine';
 import type {
   ActivitySession,
   RaceSession,
@@ -6,7 +6,7 @@ import type {
   Step,
   StrengthSession,
   TuneUpSession,
-} from '@openrun/engine';
+} from '@plansays/engine';
 import { textFor } from '../text.js';
 
 const { coach } = textFor('de');

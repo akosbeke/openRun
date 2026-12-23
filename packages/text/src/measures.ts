@@ -1,5 +1,5 @@
-import { FEET_PER_METRE, MILE_M, distanceMetres, kphPer, metresPer } from '@openrun/engine';
-import type { DistanceUnit, StandardDistance } from '@openrun/engine';
+import { FEET_PER_METRE, MILE_M, distanceMetres, kphPer, metresPer } from '@plansays/engine';
+import type { DistanceUnit, StandardDistance } from '@plansays/engine';
 import { allForms, clock, hoursAndMinutes, minSec, pace, pad2 } from './format.js';
 import type { Format, Measure, Measures, Numbers } from './format.js';
 

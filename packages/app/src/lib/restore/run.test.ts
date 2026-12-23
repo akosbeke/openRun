@@ -1,5 +1,5 @@
-import { summarize } from '@openrun/engine';
-import type { RunRecord } from '@openrun/engine';
+import { summarize } from '@plansays/engine';
+import type { RunRecord } from '@plansays/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import runJson from '../../test/fixtures/run.json';
 import { localToday } from '../dates';

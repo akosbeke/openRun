@@ -1,4 +1,4 @@
-import { textFor } from '@openrun/text';
+import { textFor } from '@plansays/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import {
   atAltitude,
@@ -7,8 +7,8 @@ import {
   logSession,
   paceCheck,
   pacedReps,
-} from '@openrun/engine';
-import type { IsoDate, Plan, RunSession } from '@openrun/engine';
+} from '@plansays/engine';
+import type { IsoDate, Plan, RunSession } from '@plansays/engine';
 import { afterEach, vi } from 'vitest';
 import { openPlace } from '../lib/navigation';
 import { toHash } from '../lib/route';

@@ -1,14 +1,14 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { Plan, Proposal } from '@openrun/engine';
-import { InvalidRequestError, PlanInvariantError, changeDays } from '@openrun/engine';
+import type { Plan, Proposal } from '@plansays/engine';
+import { InvalidRequestError, PlanInvariantError, changeDays } from '@plansays/engine';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { fixturePlans, withRunLoggedFrom } from '../test/plans';
 import { DaysSheet } from './DaysSheet';
 
 // An engine refusal cannot be reached from the form, so the operation is made to throw one
-vi.mock('@openrun/engine', async (importOriginal) => {
-  const engine = await importOriginal<typeof import('@openrun/engine')>();
+vi.mock('@plansays/engine', async (importOriginal) => {
+  const engine = await importOriginal<typeof import('@plansays/engine')>();
   return { ...engine, changeDays: vi.fn(engine.changeDays) };
 });
 

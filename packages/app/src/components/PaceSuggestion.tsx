@@ -1,6 +1,6 @@
 import type { FC } from 'react';
-import { InvalidRequestError, paceCheck, recalibrate } from '@openrun/engine';
-import type { IsoDate, Plan } from '@openrun/engine';
+import { InvalidRequestError, paceCheck, recalibrate } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import type { DismissArgs, Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';

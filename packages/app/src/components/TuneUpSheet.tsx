@@ -1,9 +1,9 @@
 import { useId, useState } from 'react';
 import type { FC } from 'react';
-import { MILE_M, distanceMetres } from '@openrun/engine';
-import type { DistanceUnit, IsoDate, Plan, TuneUp } from '@openrun/engine';
-import { unbroken } from '@openrun/text';
-import type { NamedDistance } from '@openrun/text';
+import { MILE_M, distanceMetres } from '@plansays/engine';
+import type { DistanceUnit, IsoDate, Plan, TuneUp } from '@plansays/engine';
+import { unbroken } from '@plansays/text';
+import type { NamedDistance } from '@plansays/text';
 import { parseDecimal } from '../lib/decimalInput';
 import { raceSession } from '../lib/dates';
 import type { Propose } from '../lib/planStore';

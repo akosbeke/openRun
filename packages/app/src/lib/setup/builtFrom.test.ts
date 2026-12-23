@@ -1,5 +1,5 @@
-import { textFor } from '@openrun/text';
-import type { DistanceUnit } from '@openrun/engine';
+import { textFor } from '@plansays/text';
+import type { DistanceUnit } from '@plansays/engine';
 import { builtFrom } from './builtFrom';
 import type { SetupDraft } from './draft';
 

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import * as engine from '@openrun/engine';
+import * as engine from '@plansays/engine';
 import { afterEach, vi } from 'vitest';
 import { FIXTURES } from '../lib/planSource';
 import { renderInMiles } from '../test/miles';

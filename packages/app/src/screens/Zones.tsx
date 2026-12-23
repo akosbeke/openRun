@@ -9,8 +9,8 @@ import {
   setMaxHr,
   setRestHr,
   setZoneLimits,
-} from '@openrun/engine';
-import type { HrSetting, IsoDate, ZoneLimits } from '@openrun/engine';
+} from '@plansays/engine';
+import type { HrSetting, IsoDate, ZoneLimits } from '@plansays/engine';
 import { BackToActivity } from '../components/BackToActivity';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';

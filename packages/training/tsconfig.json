@@ -7,7 +7,7 @@
     "moduleResolution": "NodeNext",
     "target": "ES2022",
     "types": ["vitest/globals"],
-    "paths": { "@openrun/engine": ["../engine/src/index.ts"] },
+    "paths": { "@plansays/engine": ["../engine/src/index.ts"] },
     "skipLibCheck": true
   },
   "include": ["src"]

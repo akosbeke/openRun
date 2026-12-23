@@ -23,12 +23,12 @@ Source-of-truth documents (read before designing or building):
 The plan engine is in packages/engine and the web app (plan viewer) in packages/app.
 
 ```
-packages/engine/   Plan engine: pure TypeScript library (`@openrun/engine`)
+packages/engine/   Plan engine: pure TypeScript library (`@plansays/engine`)
 packages/engine/cli/        Fixture writer
 packages/engine/fixtures/   Example plan requests (benchmark and edge cases)
-packages/text/     All text the app shows, one entry per sentence: pure TypeScript (`@openrun/text`)
+packages/text/     All text the app shows, one entry per sentence: pure TypeScript (`@plansays/text`)
 packages/text/cli/          Plan preview CLI
-packages/app/      Web app: React + Vite (`@openrun/app`), phone layout
+packages/app/      Web app: React + Vite (`@plansays/app`), phone layout
 packages/app/ios/  iOS shell from Capacitor (Swift Package Manager); generated, not linted
 packages/capacitor-watch/  Swift plugin that schedules workouts on the Apple Watch (WorkoutKit)
 docs/              Product, design, research and benchmark documents (committed)
@@ -57,20 +57,20 @@ npm run typecheck     # tsc --noEmit
 npm run lint          # eslint .
 npm run format:check  # prettier --check .
 npm run build         # build every workspace (Node 24)
-npm run build:demo -w @openrun/app  # build the public browser demo into packages/app/dist-demo
-npm run e2e:demo -w @openrun/app    # browser tests of the demo only; npm run e2e runs them too
+npm run build:demo -w @plansays/app  # build the public browser demo into packages/app/dist-demo
+npm run e2e:demo -w @plansays/app    # browser tests of the demo only; npm run e2e runs them too
 npm run preview -- <request.json>  # print a plan as a table (add --why for reasons)
-npm run icons -w @openrun/app  # make the logo, app icons, browser icons and launch logo from scripts/makeIcons.ts (Node 24)
+npm run icons -w @plansays/app  # make the logo, app icons, browser icons and launch logo from scripts/makeIcons.ts (Node 24)
 npm run ios:sync      # build the web app and copy it into the iOS project (Node 24)
 npm run ios:simtest [-- <TestClass>]  # simulator UI tests with seeded Health data (booted iPhone simulator, Node 24; a full run also needs Docker running)
                                         # a full run takes about 10 minutes on 2 simulators; the script creates the second and shuts it down (SIMTEST_SIMULATORS=1 for one)
                                         # always use the script (it does the fresh installs, the plan and the seeder install)
                                         # while working, run only the affected class; do one full run before a PR that changes native code, storage, import or setup
 xcodebuild -downloadPlatform iOS  # one-time iOS simulator download for the Swift tests
-npm run connector -w @openrun/coach -- <export.json>  # local MCP test connector (preview only)
+npm run connector -w @plansays/coach -- <export.json>  # local MCP test connector (preview only)
 ```
 
-Swift tests of the watch plugin: `xcodebuild test -scheme OpenrunCapacitorWatch -destination 'platform=iOS Simulator,name=<an available iPhone>'` from `packages/capacitor-watch`, after `npm ci` (it builds against `@capacitor/ios` in `node_modules`).
+Swift tests of the watch plugin: `xcodebuild test -scheme PlansaysCapacitorWatch -destination 'platform=iOS Simulator,name=<an available iPhone>'` from `packages/capacitor-watch`, after `npm ci` (it builds against `@capacitor/ios` in `node_modules`).
 
 Device builds: put your `DEVELOPMENT_TEAM` and a unique `PRODUCT_BUNDLE_IDENTIFIER` in `packages/app/ios/App/Signing.local.xcconfig` (git-ignored; see `Signing.xcconfig`). Don't set the team in Xcode's Signing tab: Xcode writes it into the shared project file.
 

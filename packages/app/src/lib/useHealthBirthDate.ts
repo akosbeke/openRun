@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { RunImport } from '@openrun/capacitor-watch';
-import { InvalidRequestError, resolveZones } from '@openrun/engine';
-import type { IsoDate } from '@openrun/engine';
-import { describeError } from '@openrun/training';
+import { RunImport } from '@plansays/capacitor-watch';
+import { InvalidRequestError, resolveZones } from '@plansays/engine';
+import type { IsoDate } from '@plansays/engine';
+import { describeError } from '@plansays/training';
 import { localToday } from './dates';
 
 // The birth date in Health, read on the phone the first time it is wanted while the Health import

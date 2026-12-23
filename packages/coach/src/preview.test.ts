@@ -1,7 +1,7 @@
-import { chainEnd, moveSession, recalibrate } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession, Session } from '@openrun/engine';
-import { applyOperation, makeOperation } from '@openrun/training';
-import type { ChainState, PlanChangeBody, TrainingDocument } from '@openrun/training';
+import { chainEnd, moveSession, recalibrate } from '@plansays/engine';
+import type { IsoDate, Plan, RunSession, Session } from '@plansays/engine';
+import { applyOperation, makeOperation } from '@plansays/training';
+import type { ChainState, PlanChangeBody, TrainingDocument } from '@plansays/training';
 import { describe, expect, it } from 'vitest';
 import { planOf, unitOf } from './data.js';
 import { PreviewBook, previewSummary } from './preview.js';

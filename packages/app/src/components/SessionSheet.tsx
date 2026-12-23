@@ -1,6 +1,6 @@
 import type { FC } from 'react';
-import { conditionsOn, logFor, paceTargetsAtSeaLevel, shortenLimits } from '@openrun/engine';
-import type { IsoDate, Plan, RunSession, StrengthSession } from '@openrun/engine';
+import { conditionsOn, logFor, paceTargetsAtSeaLevel, shortenLimits } from '@plansays/engine';
+import type { IsoDate, Plan, RunSession, StrengthSession } from '@plansays/engine';
 import { useText } from '../lib/text';
 import { moveDays } from './MoveSheet';
 import { SheetForm } from './SheetForm';

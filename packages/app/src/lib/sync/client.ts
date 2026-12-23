@@ -1,13 +1,13 @@
-import { readProblem } from '@openrun/engine';
-import type { Problem, TrackPoint } from '@openrun/engine';
+import { readProblem } from '@plansays/engine';
+import type { Problem, TrackPoint } from '@plansays/engine';
 import {
   InvalidDocumentError,
   InvalidOperationError,
   checkDocument,
   checkTracks,
   parseOperation,
-} from '@openrun/training';
-import type { Operation, TrainingDocument } from '@openrun/training';
+} from '@plansays/training';
+import type { Operation, TrainingDocument } from '@plansays/training';
 import { isAtLeast, versionOf } from '../version';
 import type { QueueEntry } from './types';
 
@@ -180,7 +180,7 @@ export function createClient(opts: ClientOptions): Client {
     });
 
   // A server older than the app refuses a header it doesn't know in the preflight, which looks like
-  // no connection. openRun answers without those headers but not with them: it is too old. An answer
+  // no connection. Plan Says Run answers without those headers but not with them: it is too old. An answer
   // to both means the connection dropped for a moment. It is asked again at the end, as the
   // connection can also drop between the checks
   async function tooOld(headers: Record<string, string>): Promise<boolean> {
@@ -505,10 +505,10 @@ export function createClient(opts: ClientOptions): Client {
       return 'offline';
     }
     // Another page, such as a gateway's or a sign-in to a network
-    const notOpenRun = () =>
+    const notOurServer = () =>
       console.warn(`The answer is not Plan Says Run's: HTTP ${response.status}`);
     if (response.status >= 500) {
-      notOpenRun();
+      notOurServer();
       return 'offline';
     }
     try {
@@ -517,7 +517,7 @@ export function createClient(opts: ClientOptions): Client {
     } catch (e) {
       trace('The server’s answer is not JSON', e);
     }
-    notOpenRun();
+    notOurServer();
     return 'other';
   }
 
