@@ -34,7 +34,6 @@ function connected(sync: Sync): Connected {
 }
 
 const noWaiting = (): readonly string[] => [];
-const noLanguage = () => 'en';
 const none = () => () => undefined;
 const nothing = () => undefined;
 
@@ -56,10 +55,10 @@ function stored(
 // reports the save as an operation's save is
 export function useSync(
   store: Pick<TrainingStore, 'doc' | 'replace'>,
-  // The ids of the treadmill runs waiting for their speeds, sent with every sync request
+  // The language in use with the region, sent with every sync request
+  language: () => string,
+  // The ids of the treadmill runs waiting for their speeds, sent with it
   waiting: () => readonly string[] = noWaiting,
-  // The language in use with the region, sent with them
-  language: () => string = noLanguage,
 ): {
   sync: Sync | undefined;
   status: SyncStatus | undefined;

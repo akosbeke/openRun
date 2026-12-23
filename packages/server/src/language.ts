@@ -59,10 +59,13 @@ function byWeight(header: string): string[] {
     .map(({ tag }) => tag);
 }
 
-/** The visitor's locale, when it is in a language openRun has. */
-export function pageLocale(req: Request): string | undefined {
-  return askedLocale(req) ?? firstOffered(byWeight(req.headers['accept-language'] ?? ''));
-}
+/** The locale the browser wants most, of those in a language openRun has. */
+export const browserLocale = (req: Request): string | undefined =>
+  firstOffered(byWeight(req.headers['accept-language'] ?? ''));
+
+/** The locale a page is shown in, when it is in a language openRun has. */
+export const pageLocale = (req: Request): string | undefined =>
+  askedLocale(req) ?? browserLocale(req);
 
 const textOf = (locale: string | null | undefined): Text =>
   locale ? textFor(pickLanguage([locale]), new Intl.Locale(locale).region) : ENGLISH;

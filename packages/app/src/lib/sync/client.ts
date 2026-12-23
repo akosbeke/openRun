@@ -231,13 +231,16 @@ export function createClient(opts: ClientOptions): Client {
     const problem = await serverProblem();
     if (problem !== undefined) return problem;
     const language = knowsLanguage() ? opts.language?.() : undefined;
-    if (language !== undefined) headers[LANGUAGE_HEADER] = language;
     const body = init.body === undefined ? undefined : JSON.stringify(init.body);
     let response: Response;
     try {
       response = await doFetch(`${opts.address}${path}`, {
         method,
-        headers: { ...headers, ...(body !== undefined && { 'Content-Type': 'application/json' }) },
+        headers: {
+          ...headers,
+          ...(language !== undefined && { [LANGUAGE_HEADER]: language }),
+          ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        },
         ...(body !== undefined && { body }),
       });
     } catch (e) {
@@ -247,6 +250,7 @@ export function createClient(opts: ClientOptions): Client {
       if (language !== undefined && (await readVersion(AbortSignal.timeout(CHECK_TIMEOUT_MS)))) {
         if (!knowsLanguage()) return call(method, path, init);
       }
+      // Without the language, which says nothing about whether the server is too old
       return (await tooOld(headers)) ? 'updateServer' : 'offline';
     }
     if (response.status === 204) return { code: 204, body: undefined };

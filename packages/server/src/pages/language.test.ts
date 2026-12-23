@@ -1,3 +1,5 @@
+import { DEFAULT_GRANTS } from '@openrun/coach';
+import { MAX_ASSISTANTS, createAssistant } from '../assistants.js';
 import {
   ADMIN,
   ASSISTANT_CALLBACK,
@@ -237,6 +239,22 @@ describe('connecting from an app in Hungarian, in an English browser', () => {
     expect(tooMany).toMatchObject({ status: 429, lang: 'hu' });
   });
 
+  it('stays Hungarian when too many assistants are connected, and on to the account page', async () => {
+    const runner = await signUpRunner(server, admin, RUNNER);
+    const path = assistantPath(await registerAssistant('Claude'), { ui_locales: 'hu-HU' });
+    server.db.transaction(() => {
+      for (let i = 0; i < MAX_ASSISTANTS; i++) {
+        const seeded = { clientId: 'c', name: `A${i}`, grants: DEFAULT_GRANTS, resource: 'r' };
+        createAssistant(server.db, { accountId: 2, ...seeded }, START);
+      }
+    });
+    const consent = await shown(await runner.get(path, ENGLISH));
+    const answer = { ...consentFields(consent.page), answer: 'connect' };
+    const full = await shown(await runner.post(action(consent.page), answer, english));
+    expect(full).toMatchObject({ status: 409, lang: 'hu' });
+    expect(full.page).toContain('<a href="/account?ui_locales=hu-HU">Fiók</a>');
+  });
+
   it('keeps the language on the account page it was cancelled to', async () => {
     const runner = await signUpRunner(server, admin, RUNNER);
     const id = Number(
@@ -354,6 +372,17 @@ describe('the language kept on the account', () => {
     await new Browser(server).post('/signin', { ...ADMIN, password: 'x' }, english);
     expect(locale(ADMIN.name)).toBeNull();
     await new Browser(server).post('/signin?ui_locales=hu-HU', ADMIN, english);
-    expect(locale(ADMIN.name)).toBe('hu-HU');
+    expect(locale(ADMIN.name)).toBe('en-US');
+  });
+
+  it('is never what an assistant’s link asks for', async () => {
+    const path = assistantPath(await registerAssistant('Claude'), { ui_locales: 'hu-HU' });
+    const browser = new Browser(server);
+    const toSignIn = (await browser.get(path, ENGLISH)).headers.get('location') ?? '';
+    const signIn = await shown(await browser.get(toSignIn, ENGLISH));
+    expect(signIn.lang).toBe('hu');
+    await browser.post(action(signIn.page), { next: path, ...ADMIN }, english);
+    expect((await shown(await browser.get(path, ENGLISH))).lang).toBe('hu');
+    expect(locale(ADMIN.name)).toBe('en-US');
   });
 });

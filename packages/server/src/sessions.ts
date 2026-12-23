@@ -3,7 +3,7 @@ import { toAccount } from './accounts.js';
 import type { AppDeps } from './app.js';
 import type { Database } from './db.js';
 import type { Request } from './http.js';
-import { pageLocale } from './language.js';
+import { browserLocale } from './language.js';
 import { hashSecret, newSecret, sameSecret } from './secrets.js';
 
 const COOKIE = 'openrun_session';
@@ -87,10 +87,11 @@ export function startSession(deps: AppDeps, req: Request, accountId: number): st
   deps.db
     .prepare('UPDATE accounts SET last_active_at = ? WHERE id = ?')
     .run(now.toISOString(), accountId);
-  // Until the runner's app says which language it is in
+  // Until the runner's app says which language it is in. Not what a link asked for: an assistant
+  // may have made it
   deps.db
     .prepare('UPDATE accounts SET locale = ? WHERE id = ? AND locale IS NULL')
-    .run(pageLocale(req) ?? null, accountId);
+    .run(browserLocale(req) ?? null, accountId);
   req.account = accountId;
   return sessionCookie(secret, deps.config.publicUrl);
 }

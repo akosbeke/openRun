@@ -717,7 +717,7 @@ describe('the language of the runner', () => {
   // A server of the version, which answers as each route does. Before 0.3.0 the browser's preflight
   // refuses a header it doesn't know, and the request never reaches it
   function serving(version: string) {
-    const server = { version, offline: false, language: 'hu-HU' };
+    const server = { version, offline: false, missedHealth: 0, language: 'hu-HU' };
     const reached: { path: string; language: string | undefined }[] = [];
     const refused: string[] = [];
     const client = createClient({
@@ -728,7 +728,10 @@ describe('the language of the runner', () => {
       fetch: ((url: string, init: RequestInit) => {
         if (server.offline) return Promise.reject(new TypeError('offline'));
         const { pathname } = new URL(url);
-        if (pathname === '/health') return Promise.resolve(health(server.version));
+        if (pathname === '/health') {
+          if (server.missedHealth-- > 0) return Promise.reject(new TypeError('missed'));
+          return Promise.resolve(health(server.version));
+        }
         const headers = (init.headers ?? {}) as Record<string, string>;
         const allowed = server.version.startsWith('0.3') ? [...KNOWN, 'openrun-language'] : KNOWN;
         if (Object.keys(headers).some((h) => !allowed.includes(h.toLowerCase()))) {
@@ -790,6 +793,15 @@ describe('the language of the runner', () => {
     expect(await client.send(entry, 'gen-1')).toEqual(APPLIED);
     expect(refused).toEqual(['/api/operations']);
     expect(reached.map((r) => r.language)).toEqual(['hu-HU', undefined, undefined]);
+  });
+
+  it('reads as offline, not as a server to update, when that server misses one check', async () => {
+    const { client, server } = serving('0.3.0');
+    await client.operations('gen-1', 0);
+    server.version = '0.2.0';
+    server.missedHealth = 1;
+    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+    expect(await client.send(entry, 'gen-1')).toEqual(APPLIED);
   });
 
   it('puts no training on a server that is too old and was put back', async () => {

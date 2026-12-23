@@ -314,8 +314,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       doc: store.doc,
       replace: (next, tracks) => reported(store.replace(next, tracks)),
     },
-    useCallback(() => waitingRef.current, []),
     localeNow,
+    useCallback(() => waitingRef.current, []),
   );
   const { sync, status: syncStatus } = server;
   const text = useText();
