@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { RACE_PLAN_ID } from '../src/demo/example';
 import { DEMO_KEY } from '../src/demo/state';
-import { DEMO_CODES, checkBuild } from './checkBuild';
+import { SIGN_IN_PAGE, accountPage } from '../src/served/pages';
+import { DEMO_CODES, SERVED_CODES, checkBuild } from './checkBuild';
 
 let dist: string;
 beforeEach(() => {
@@ -15,17 +16,18 @@ afterEach(() => rmSync(dist, { recursive: true }));
 
 const write = (file: string, content: string) => writeFileSync(join(dist, file), content);
 
-it('accepts a build without the demo', () => {
+it('accepts a build without the demo and the web view', () => {
   write('index.html', '<script src="/assets/app.js"></script>');
   write('assets/app.js', 'start("openrun.plan")');
   expect(() => checkBuild(dist)).not.toThrow();
 });
 
-it('looks for the values that the demo has', () => {
+it('looks for the values that the demo and the web view have', () => {
   expect(DEMO_CODES).toEqual([DEMO_KEY, RACE_PLAN_ID]);
+  expect(SERVED_CODES).toEqual([SIGN_IN_PAGE, accountPage('')]);
 });
 
-it.each(DEMO_CODES)('refuses %s in any file, naming the file', (code) => {
+it.each([...DEMO_CODES, ...SERVED_CODES])('refuses %s in any file, naming the file', (code) => {
   write('assets/app.js', 'start()');
   write('assets/launch.js', `save("${code}")`);
   expect(() => checkBuild(dist)).toThrow(`${join('assets', 'launch.js')} has ${code}`);

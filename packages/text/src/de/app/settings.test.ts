@@ -91,3 +91,9 @@ describe('heart rate zones', () => {
     ]);
   });
 });
+
+it('says where the heart rate is kept in the web view of a server', () => {
+  expect(settings.zones.useOnServer).toBe(
+    'openRun teilt damit deine Läufe in Zonen ein und misst, wie anstrengend deine Aktivitäten waren. Die Angabe liegt auf deinem eigenen Server.',
+  );
+});

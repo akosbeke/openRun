@@ -59,6 +59,13 @@ describe('loadConfig', () => {
     ).toMatchObject({ dataDir: '/data', port: 3000, trustProxy: true });
   });
 
+  it('reads APP_DIR, and leaves it out when unset or empty', () => {
+    const base = { PUBLIC_URL: 'https://run.example.com' };
+    expect(loadConfig({ ...base, APP_DIR: '/web' }).appDir).toBe('/web');
+    expect(loadConfig(base)).not.toHaveProperty('appDir');
+    expect(loadConfig({ ...base, APP_DIR: '' })).not.toHaveProperty('appDir');
+  });
+
   it('refuses a bad PORT or TRUST_PROXY', () => {
     const base = { PUBLIC_URL: 'https://run.example.com' };
     for (const PORT of ['abc', '-1', '65536', '80.5', ' 80']) {

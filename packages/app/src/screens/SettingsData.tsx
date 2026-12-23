@@ -10,10 +10,12 @@ export function SettingsData({
   date,
   version,
   serverAddress,
+  exportOnly = false,
 }: {
   date: IsoDate;
   version: string;
   serverAddress?: string | undefined;
+  exportOnly?: boolean;
 }) {
   const { shared } = useText();
   return (
@@ -26,7 +28,7 @@ export function SettingsData({
         }
         title={shared.place.data}
       />
-      <ExportRows version={version} serverAddress={serverAddress} />
+      <ExportRows version={version} serverAddress={serverAddress} exportOnly={exportOnly} />
     </div>
   );
 }

@@ -22,3 +22,10 @@ it('words a slow start and a failed one', () => {
     tryAgain: 'Újrapróbálás',
   });
 });
+
+it('words a broken page of the web view, which has nothing to reset', () => {
+  expect(shell.errorOnServer).toEqual({
+    body: 'Az openRun nem tudja megjeleníteni ezt az oldalt. Töltsd újra, hátha úgy sikerül.',
+    reload: 'Újratöltés',
+  });
+});

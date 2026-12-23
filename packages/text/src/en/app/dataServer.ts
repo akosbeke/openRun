@@ -34,6 +34,8 @@ const CONNECT_PROBLEMS: Record<Exclude<ConnectProblem, 'unreadableHere'>, string
   notEmpty: 'The training on your server changed meanwhile. Try again.',
 };
 
+const NEWER_SERVER = 'Your server has a newer openRun.';
+
 const NEW_PLANS: Record<Exclude<PlanKind, 'race'>, string> = {
   runWalk: 'a new run/walk plan',
   base: 'a new base plan',
@@ -53,6 +55,14 @@ export function serverText(
     const { name, distance } = request.race;
     return `a new plan for ${name || raceInSentence(distance, unit, f)}`;
   };
+
+  const notArrived = (n: number): string =>
+    n === 0
+      ? ''
+      : plural(n, {
+          one: ` ${n} change didn't reach your server.`,
+          other: ` ${n} changes didn't reach your server.`,
+        });
 
   return {
     note: 'Syncs when openRun opens and after each change. Theme, language, text size and Watch settings stay on this phone.',
@@ -110,6 +120,56 @@ export function serverText(
       tryAgain: 'Try again',
       connect: 'Connect',
       choose: 'Choose',
+    },
+
+    // The web view, which the server serves itself: a change is kept only once the server has it.
+    // Settings and the notice on top say the same, so each sub reads without its title
+    web: {
+      note: 'Your training is on your server. This browser keeps only the theme and the language.',
+      account: { title: 'Account page', sub: 'Password, devices, assistants and signing out' },
+      status: {
+        // n: the changes the server doesn't have
+        offline: (n: number): string =>
+          n === 0
+            ? "Can't reach the server."
+            : plural(n, {
+                one: `Can't reach the server. ${n} change isn't saved yet, so keep this page open.`,
+                other: `Can't reach the server. ${n} changes aren't saved yet, so keep this page open.`,
+              }),
+        // An older page
+        updateApp: (n: number): { title: string; sub: string } => ({
+          title: 'Reload this page',
+          sub:
+            n === 0
+              ? NEWER_SERVER
+              : plural(n, {
+                  one: `${NEWER_SERVER} ${n} change isn't saved and is lost when you reload.`,
+                  other: `${NEWER_SERVER} ${n} changes aren't saved and are lost when you reload.`,
+                }),
+        }),
+        tooLarge: {
+          title: "Can't save a change",
+          sub: 'A change is too large for your server, and later changes wait behind it. Reload this page to go on without them.',
+        },
+        broken: {
+          title: "Can't sync",
+          sub: 'Something went wrong talking to your server. Changes not saved yet are lost when you close this page.',
+        },
+        stopped: {
+          title: "Can't sync",
+          sub: 'Something went wrong syncing. Changes not saved yet are lost when you close this page.',
+        },
+        // n: the changes that are lost
+        signedOut: (n: number): { title: string; sub: string } => ({
+          title: 'Signed out',
+          sub: `You're signed out, so nothing is saved here anymore.${notArrived(n)}`,
+        }),
+        replaced: (n: number): { title: string; sub: string } => ({
+          title: 'Training replaced',
+          sub: `Your training was replaced on another device, or someone else signed in here, so nothing is saved here anymore.${notArrived(n)}`,
+        }),
+      },
+      action: { reload: 'Reload', signIn: 'Sign in' },
     },
 
     connect: {

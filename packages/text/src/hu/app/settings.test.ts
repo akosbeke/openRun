@@ -99,3 +99,9 @@ describe('heart rate zones', () => {
     expect(zones.ranges([119, 139, 159, 179])[4]).toBe('180-tól');
   });
 });
+
+it('says where the heart rate is kept in the web view of a server', () => {
+  expect(settings.zones.useOnServer).toBe(
+    'Az openRun ez alapján osztja zónákra a futásaidat, és méri a tevékenységeid terhelését. Ez az adat a saját szervereden van.',
+  );
+});

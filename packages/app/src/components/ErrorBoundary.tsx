@@ -41,14 +41,20 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
 
   override render() {
     if (!this.state.failed) return this.props.children;
-    const words = this.context.shell.error;
+    const { error: words, errorOnServer } = this.context.shell;
     return (
       <main className="shell">
         <div className="plan">
           <h1 className="page-title">{words.title}</h1>
-          <Notice text={words.body}>
-            <Button onClick={() => void this.reset()}>{words.reset}</Button>
-          </Notice>
+          {__SERVED__ ? (
+            <Notice text={errorOnServer.body}>
+              <Button onClick={() => window.location.reload()}>{errorOnServer.reload}</Button>
+            </Notice>
+          ) : (
+            <Notice text={words.body}>
+              <Button onClick={() => void this.reset()}>{words.reset}</Button>
+            </Notice>
+          )}
           {this.state.notReset && <Notice text={words.notReset} role="alert" />}
         </div>
       </main>

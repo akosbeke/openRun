@@ -15,6 +15,7 @@
 node_modules/
 packages/*/dist/
 packages/app/dist-demo/
+packages/app/dist-server/
 
 # Playwright output
 test-results/

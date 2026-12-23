@@ -146,6 +146,7 @@ export function serverPages(f: Format): Text['server'] {
 
     account: {
       title: 'Konto',
+      openApp: 'openRun öffnen',
       admin: 'Verwaltung',
       notice: {
         password: 'Dein Passwort ist geändert. Andere Browser sind abgemeldet.',

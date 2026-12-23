@@ -290,6 +290,66 @@ describe('requests', () => {
   });
 });
 
+describe('requests of a page the server serves', () => {
+  const session = (code: number, body: unknown) => {
+    const seen: Seen[] = [];
+    const client = createClient({
+      address: 'https://run.example.com',
+      session: true,
+      language: () => 'hu-HU',
+      version: '0.3.0',
+      fetch: ((url: string, init: RequestInit) => {
+        seen.push({ url, init });
+        return Promise.resolve(url.endsWith('/health') ? health('0.3.0') : reply(code, body)());
+      }) as unknown as typeof fetch,
+    });
+    return { client, seen };
+  };
+
+  it('carry the cookie of the session, and no key or waiting run ids', async () => {
+    const { client, seen } = session(200, { account: 'Ana', minimumClient: '0.2.0' });
+    expect(await client.status()).toEqual({ account: 'Ana', minimumClient: '0.2.0' });
+    const { init } = first(seen);
+    expect(init.credentials).toBe('same-origin');
+    expect(init.headers).toEqual({
+      'OpenRun-Client-Version': '0.3.0',
+      'OpenRun-Time-Zone': Intl.DateTimeFormat().resolvedOptions().timeZone,
+      'OpenRun-Language': 'hu-HU',
+    });
+  });
+
+  it('are offline when one gets no answer, as no preflight can have refused it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const asked: string[] = [];
+    const client = createClient({
+      address: 'https://run.example.com',
+      session: true,
+      fetch: ((url: string) => {
+        asked.push(new URL(url).pathname);
+        return url.endsWith('/health')
+          ? Promise.resolve(health())
+          : Promise.reject(new TypeError());
+      }) as unknown as typeof fetch,
+    });
+    expect(await client.status()).toEqual({ status: 'offline' });
+    expect(asked).toEqual(['/health', '/api/status']);
+    warn.mockRestore();
+  });
+
+  it('are unauthorized once the session has ended', async () => {
+    const { client } = session(401, { status: 'unauthorized' });
+    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'unauthorized' });
+    expect(await client.document()).toEqual({ status: 'unauthorized' });
+  });
+
+  it('change nothing when the server forbids them', async () => {
+    const { client } = session(403, { status: 'forbidden' });
+    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'invalid' });
+    expect(await client.upload(emptyDocument, new Map())).toEqual({ status: 'invalid' });
+    expect(await client.clear()).toBe('invalid');
+  });
+});
+
 describe('document', () => {
   it('returns the checked document', async () => {
     const { client } = setup(

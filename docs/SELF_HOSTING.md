@@ -1,7 +1,7 @@
 # Run your own openRun server
 
 The server is optional: the app works without it. It keeps each runner's training in sync between
-their devices and lets an AI assistant read and change the plan.
+their devices, opens openRun in any browser, and lets an AI assistant read and change the plan.
 
 This guide goes from nothing to a connected phone, then covers updates, backups, moving and
 troubleshooting. You need to be able to use a terminal; you don't need to know Docker. For
@@ -18,8 +18,9 @@ openRun has no v1 yet. Back up before each update.
 - [Docker](https://docs.docker.com/engine/install/) with Compose 2.24.4 or later
   (`docker compose version` shows it), and Git.
 - An address that starts with `https://`. The iPhone app accepts nothing else. Step 2 shows three
-  ways to get one.
-- The iPhone app. It isn't in the App Store yet, so for now you need a Mac with Xcode to
+  ways to get one. Use a name that no other service shares, also not on another port: a browser sends
+  the sign-in of openRun to every service with that name.
+- To use it on a phone, the iPhone app; a browser needs nothing. It isn't in the App Store yet, so for now you need a Mac with Xcode to
   [build it](#build-the-iphone-app).
 
 On Linux, Docker needs root rights. Put `sudo` in front of every `docker` command in this guide, or
@@ -162,7 +163,16 @@ machine.
 If both the phone and the server have training, the app asks which to keep, and saves the other one as
 a file first.
 
-## 5. Invite others
+## 5. Open it in a browser
+
+Open your address, such as `https://run.example.com`, on any computer or phone and sign in. You get
+openRun with the same training, and can change the plan there. Nothing of it stays in the browser when
+you close the tab, but on a computer you share, also sign out: Settings, Account page, Sign out.
+
+Without an iPhone, this is all you need: skip step 4 and set up a plan here. Runs can't be recorded or
+imported in a browser yet.
+
+## 6. Invite others
 
 On `<your address>/admin`, create an invite link and send it to one person. It works once, for 48 hours.
 Before you do, read [What the server stores](#what-the-server-stores-and-who-can-see-it): you
@@ -210,7 +220,7 @@ a newer server until you update again. To follow new versions again later, run
 
 A backup is older than the phones. If a phone that already synced newer changes went on with the old
 data, it could show "Up to date" while runs are missing. So step 3 disconnects every phone and
-assistant, and each connects again.
+assistant and signs out every browser, and each connects again.
 
 1. Stop the server and set the current data aside. Don't delete it yet.
 
@@ -225,10 +235,10 @@ sudo mv data "data-old-$(date +%F-%H%M)"
 sudo cp -a data-backup-2026-01-31-0900 data
 ```
 
-3. Disconnect every device and assistant. This changes no training:
+3. Disconnect every device and assistant, and sign out every browser. This changes no training:
 
 ```
-docker compose run --rm server node -e "new (require('node:sqlite').DatabaseSync)('/data/openrun.db').exec(\"UPDATE devices SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE revoked_at IS NULL\")"
+docker compose run --rm server node -e "new (require('node:sqlite').DatabaseSync)('/data/openrun.db').exec(\"UPDATE devices SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE revoked_at IS NULL; DELETE FROM sessions\")"
 ```
 
 4. Start the server:
@@ -334,6 +344,7 @@ already have a web server: use it as the proxy in place of Caddy.
 | "Can't reach the server" or "Your server couldn't be reached", but `/health` opens on the phone | Your proxy may refuse large requests. Allow 64 MB; nginx allows only 1 MB unless you set `client_max_body_size 64m`.                                               |
 | "It's too large for your server" or "Your training is too large for this server"                | It is over the server's own limit of 64 MB. A proxy setting doesn't change that.                                                                                   |
 | "Can't sync" after you restored a backup                                                        | The phone is ahead of the server. Select Disconnect, then connect again and keep This phone's.                                                                     |
+| "You're signed out, so nothing is saved here anymore." in the browser                           | Sign in again. A sign-in lasts 14 days, and ends earlier when you sign out in another tab or change the password.                                                  |
 | "Disconnected"                                                                                  | The device was removed on `/account`, the password was reset, or the server was restored: connect again. If that fails, the admin disabled or deleted the account. |
 
 ### Passwords and links

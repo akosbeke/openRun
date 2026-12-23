@@ -37,6 +37,11 @@ const DELETED: Record<Device, string> = {
 const UNREADABLE_HERE =
   'Néhány mentett fájlt most nem lehet beolvasni. Nyisd meg újra az openRunt, és próbáld újra.';
 
+const UNDONE: Record<Device, string> = {
+  iPhone: 'Hiba történt, ezért ezen a telefonon visszavontuk.',
+  browser: 'Hiba történt, ezért visszavontuk.',
+};
+
 const OLD_DATA =
   'A korábbi tesztverziók olyan formában mentették a terveket, amelyet ez a verzió nem tud beolvasni. Töröld az adatokat erről az eszközről, és állítsd be újra az openRunt.';
 
@@ -50,11 +55,11 @@ export function dataText(
   const changeName = (made: SyncedChange, context: ChangeContext): string =>
     'note' in made ? change(made.note, context) : OPERATIONS[made.op];
 
-  const refusal = (reason: RefusalReason, context: ChangeContext): string => {
+  const refusal = (reason: RefusalReason, context: ChangeContext, device: Device): string => {
     if (reason === 'notAllowed') return 'A szervereden lévő terv ezt nem engedi.';
     if (reason === 'noLongerFits') return 'A mostani tervedbe már nem illik bele.';
     // The sentence of problem says that the plan is unchanged, but this change was made here
-    if (reason.code === 'general') return 'Hiba történt, ezért ezen a telefonon visszavontuk.';
+    if (reason.code === 'general') return UNDONE[device];
     return problem(reason, context.unit);
   };
 
@@ -89,8 +94,8 @@ export function dataText(
         watchLeft
           ? `${DELETED[device]} Az órádon még maradhattak edzések. Az openRun továbbra is próbálja törölni őket.`
           : DELETED[device],
-      refused: (made, reason, context) =>
-        `Ezt a módosítást nem sikerült végrehajtani a szervereden lévő terven: „${changeName(made, context)}”. ${refusal(reason, context)}`,
+      refused: (made, reason, context, device) =>
+        `Ezt a módosítást nem sikerült végrehajtani a szervereden lévő terven: „${changeName(made, context)}”. ${refusal(reason, context, device)}`,
     },
 
     otherVersion: {

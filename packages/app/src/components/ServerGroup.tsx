@@ -27,7 +27,7 @@ export type ServerSync = {
 };
 
 type Tone = 'good' | 'warn' | 'off';
-type StatusRow = {
+export type StatusRow = {
   title: string;
   sub?: string;
   tone: Tone;

@@ -58,6 +58,11 @@ async function start() {
   const { restored, wiped } = await initStorage();
   // iOS keeps its own copy of the theme
   if (restored) applyTheme(loadTheme(readStorage));
+  if (__SERVED__) {
+    const { loadTraining } = await import('./served/launch');
+    // The sign-in page takes the place of this one
+    if (!(await loadTraining())) return;
+  }
   const format = checkStoredFormat(readWriteStorage);
   if (format === 'ok') await secureStoredFormat();
   if (__DEMO__ && format === 'ok') {
@@ -72,8 +77,9 @@ async function start() {
   // Data of another version stays as it is
   if (format === 'ok' || format === 'unreadable') {
     await clearExports();
-    // Before the first render, so no save can write a track while the sweep runs
-    await sweepTracks(readStorage, trackStore());
+    // Before the first render, so no save can write a track while the sweep runs. The web view starts
+    // without tracks
+    if (!__SERVED__) await sweepTracks(readStorage, trackStore());
   }
   watchStatusBar();
   watchTextSize();

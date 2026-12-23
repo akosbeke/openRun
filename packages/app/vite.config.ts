@@ -4,12 +4,15 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import pkg from './package.json' with { type: 'json' };
 import { demoHosting } from './scripts/demoHosting.ts';
 
+const OUT_DIRS: Record<string, string> = { demo: 'dist-demo', server: 'dist-server' };
+
 export default defineConfig(({ mode }) => ({
   plugins: [react(), mode === 'demo' && demoHosting()],
-  build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist' },
+  build: { outDir: OUT_DIRS[mode] ?? 'dist' },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __DEMO__: JSON.stringify(mode === 'demo'),
+    __SERVED__: JSON.stringify(mode === 'server'),
     // Set by Cloudflare Pages
     __BUILD_ID__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA ?? 'local'),
   },
@@ -25,6 +28,6 @@ export default defineConfig(({ mode }) => ({
     globals: true,
     environment: 'happy-dom',
     setupFiles: ['src/test/setup.ts'],
-    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-demo/**'],
+    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-demo/**', 'e2e-server/**'],
   },
 }));

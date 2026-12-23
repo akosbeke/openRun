@@ -226,3 +226,59 @@ describe('a change to check again', () => {
     });
   });
 });
+
+describe('the web view of a server', () => {
+  const { web } = server;
+
+  it.each([
+    [
+      0,
+      'A szerver nem érhető el.',
+      'A szervereden újabb openRun fut.',
+      'Már nem vagy bejelentkezve, ezért itt többé semmit nem mentünk el.',
+      'Az edzésadataidat egy másik eszközön lecserélték, vagy valaki más jelentkezett be itt, ezért itt többé semmit nem mentünk el.',
+    ],
+    [
+      1,
+      'A szerver nem érhető el. 1 módosítás még nincs elmentve, ezért ne zárd be ezt az oldalt.',
+      'A szervereden újabb openRun fut. 1 módosítás nincs elmentve, és elvész, ha újratöltöd az oldalt.',
+      'Már nem vagy bejelentkezve, ezért itt többé semmit nem mentünk el. 1 módosítás nem jutott el a szerveredre.',
+      'Az edzésadataidat egy másik eszközön lecserélték, vagy valaki más jelentkezett be itt, ezért itt többé semmit nem mentünk el. 1 módosítás nem jutott el a szerveredre.',
+    ],
+    [
+      2,
+      'A szerver nem érhető el. 2 módosítás még nincs elmentve, ezért ne zárd be ezt az oldalt.',
+      'A szervereden újabb openRun fut. 2 módosítás nincs elmentve, és elvész, ha újratöltöd az oldalt.',
+      'Már nem vagy bejelentkezve, ezért itt többé semmit nem mentünk el. 2 módosítás nem jutott el a szerveredre.',
+      'Az edzésadataidat egy másik eszközön lecserélték, vagy valaki más jelentkezett be itt, ezért itt többé semmit nem mentünk el. 2 módosítás nem jutott el a szerveredre.',
+    ],
+  ])('says what becomes of %s changes', (n, offline, updateApp, signedOut, replaced) => {
+    expect(web.status.offline(n)).toBe(offline);
+    expect(web.status.updateApp(n)).toEqual({ title: 'Töltsd újra az oldalt', sub: updateApp });
+    expect(web.status.signedOut(n)).toEqual({ title: 'Kijelentkezve', sub: signedOut });
+    expect(web.status.replaced(n)).toEqual({ title: 'Lecserélt edzésadatok', sub: replaced });
+  });
+
+  it('says where the training is, and what else can be wrong', () => {
+    expect(web.note).toBe(
+      'Az edzésadataid a szervereden vannak. Ez a böngésző csak a témát és a nyelvet jegyzi meg.',
+    );
+    expect(web.account).toEqual({
+      title: 'Fiókoldal',
+      sub: 'Jelszó, eszközök, asszisztensek és kijelentkezés',
+    });
+    expect(web.status.tooLarge).toEqual({
+      title: 'Túl nagy módosítás',
+      sub: 'Egy módosítás túl nagy a szerverednek, és a későbbiek is várnak miatta. Töltsd újra az oldalt, ha ezek nélkül folytatnád.',
+    });
+    expect(web.status.broken).toEqual({
+      title: 'Szinkronizálási hiba',
+      sub: 'Nem sikerült az adatcsere a szervereddel. Ha bezárod ezt az oldalt, a még nem mentett módosításaid elvesznek.',
+    });
+    expect(web.status.stopped).toEqual({
+      title: 'Szinkronizálási hiba',
+      sub: 'Hiba történt szinkronizálás közben. Ha bezárod ezt az oldalt, a még nem mentett módosításaid elvesznek.',
+    });
+    expect(web.action).toEqual({ reload: 'Újratöltés', signIn: 'Bejelentkezés' });
+  });
+});

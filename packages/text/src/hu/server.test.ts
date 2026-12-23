@@ -153,6 +153,7 @@ it('says why nothing can be connected', () => {
 it('shows the account', () => {
   const { account } = server;
   expect(account.title).toBe('Fiók');
+  expect(account.openApp).toBe('Az openRun megnyitása');
   expect(account.admin).toBe('Adminisztráció');
   expect(account.notice).toEqual({
     password: 'Megváltozott a jelszavad. A többi böngészőből kijelentkeztettünk.',

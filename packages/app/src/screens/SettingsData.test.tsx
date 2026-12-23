@@ -60,6 +60,14 @@ describe('SettingsData', () => {
     expect(useExport).toHaveBeenCalledWith('1.0.0');
   });
 
+  it("lists only the exports when the training is a server's", () => {
+    render(<SettingsData date="2026-12-15" version="1.0.0" exportOnly />);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      expect.stringContaining('Export everything'),
+      expect.stringContaining('Export runs'),
+    ]);
+  });
+
   it('starts the export of the row that is tapped', () => {
     render(<SettingsData date="2026-12-15" version="1.0.0" />);
     fireEvent.click(screen.getByRole('button', { name: /^Export everything/ }));

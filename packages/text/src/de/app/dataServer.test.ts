@@ -236,3 +236,59 @@ describe('a change to check again', () => {
     });
   });
 });
+
+describe('the web view of a server', () => {
+  const { web } = server;
+
+  it.each([
+    [
+      0,
+      'Der Server ist nicht erreichbar.',
+      'Auf deinem Server läuft ein neueres openRun.',
+      'Du bist nicht mehr angemeldet, deshalb wird hier nichts mehr gespeichert.',
+      'Dein Training wurde von einem anderen Gerät aus ersetzt, oder jemand anderes hat sich hier angemeldet. Deshalb wird hier nichts mehr gespeichert.',
+    ],
+    [
+      1,
+      'Der Server ist nicht erreichbar. 1 Änderung ist noch nicht gespeichert, also lass diese Seite geöffnet.',
+      'Auf deinem Server läuft ein neueres openRun. 1 Änderung ist nicht gespeichert und geht beim Neuladen verloren.',
+      'Du bist nicht mehr angemeldet, deshalb wird hier nichts mehr gespeichert. 1 Änderung ist nicht auf deinem Server angekommen.',
+      'Dein Training wurde von einem anderen Gerät aus ersetzt, oder jemand anderes hat sich hier angemeldet. Deshalb wird hier nichts mehr gespeichert. 1 Änderung ist nicht auf deinem Server angekommen.',
+    ],
+    [
+      2,
+      'Der Server ist nicht erreichbar. 2 Änderungen sind noch nicht gespeichert, also lass diese Seite geöffnet.',
+      'Auf deinem Server läuft ein neueres openRun. 2 Änderungen sind nicht gespeichert und gehen beim Neuladen verloren.',
+      'Du bist nicht mehr angemeldet, deshalb wird hier nichts mehr gespeichert. 2 Änderungen sind nicht auf deinem Server angekommen.',
+      'Dein Training wurde von einem anderen Gerät aus ersetzt, oder jemand anderes hat sich hier angemeldet. Deshalb wird hier nichts mehr gespeichert. 2 Änderungen sind nicht auf deinem Server angekommen.',
+    ],
+  ])('says what becomes of %s changes', (n, offline, updateApp, signedOut, replaced) => {
+    expect(web.status.offline(n)).toBe(offline);
+    expect(web.status.updateApp(n)).toEqual({ title: 'Lade diese Seite neu', sub: updateApp });
+    expect(web.status.signedOut(n)).toEqual({ title: 'Abgemeldet', sub: signedOut });
+    expect(web.status.replaced(n)).toEqual({ title: 'Training ersetzt', sub: replaced });
+  });
+
+  it('says where the training is, and what else can be wrong', () => {
+    expect(web.note).toBe(
+      'Dein Training liegt auf deinem Server. Dieser Browser merkt sich nur Design und Sprache.',
+    );
+    expect(web.account).toEqual({
+      title: 'Kontoseite',
+      sub: 'Passwort, Geräte, Assistenten und Abmelden',
+    });
+    expect(web.status.tooLarge).toEqual({
+      title: 'Änderung zu groß',
+      sub: 'Eine Änderung ist zu groß für deinen Server, und spätere Änderungen warten dahinter. Lade diese Seite neu, um ohne sie weiterzumachen.',
+    });
+    expect(web.status.broken).toEqual({
+      title: 'Keine Synchronisierung',
+      sub: 'Beim Austausch mit deinem Server ist etwas schiefgelaufen. Noch nicht gespeicherte Änderungen gehen verloren, wenn du diese Seite schließt.',
+    });
+    expect(web.status.stopped).toEqual({
+      title: 'Keine Synchronisierung',
+      sub: 'Beim Synchronisieren ist etwas schiefgelaufen. Noch nicht gespeicherte Änderungen gehen verloren, wenn du diese Seite schließt.',
+    });
+    expect(web.action).toEqual({ reload: 'Neu laden', signIn: 'Anmelden' });
+  });
+});

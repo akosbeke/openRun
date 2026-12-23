@@ -24,9 +24,11 @@
     "src",
     "e2e",
     "e2e-demo",
+    "e2e-server",
     "scripts",
     "vite.config.ts",
     "playwright.config.ts",
-    "playwright.demo.config.ts"
+    "playwright.demo.config.ts",
+    "playwright.server.config.ts"
   ]
 }

@@ -147,6 +147,7 @@ it('says why nothing can be connected', () => {
 it('shows the account', () => {
   const { account } = server;
   expect(account.title).toBe('Account');
+  expect(account.openApp).toBe('Open openRun');
   expect(account.admin).toBe('Admin');
   expect(account.notice).toEqual({
     password: 'Your password is changed. Other browsers are signed out.',

@@ -55,6 +55,18 @@ describe('ErrorBoundary', () => {
     expect(screen.getByRole('button', { name: 'Mentett terv törlése' })).toBeTruthy();
   });
 
+  it('only offers to reload in the web view of a server, which stores no plan', () => {
+    vi.stubGlobal('__SERVED__', true);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(
+      <ErrorBoundary>
+        <Broken />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByText("openRun can't show this page. Reload it to try again.")).toBeTruthy();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Reload']);
+  });
+
   it('shows its sentence when an entry of the text is what broke', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const Week = () => <p>{useText().plan.week.title(3)}</p>;

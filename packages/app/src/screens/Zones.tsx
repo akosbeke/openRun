@@ -107,7 +107,7 @@ export function Zones({
             />
           </label>
           {errorAt('typedMax')}
-          <p className="setup-hint">{words.use}</p>
+          <p className="setup-hint">{__SERVED__ ? words.useOnServer : words.use}</p>
         </div>
       ) : (
         <>

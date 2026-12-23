@@ -1,12 +1,19 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { ConfigError, loadConfig } from './config.js';
 import { OldTrainingDataError, openDatabase } from './db.js';
 import { setupLink } from './invites.js';
+import { configuredWebApp } from './webApp.js';
+
+// From dist/src, where this file runs
+const APP_DIR = fileURLToPath(new URL('../../../app/dist-server', import.meta.url));
 
 function main(): void {
   const config = loadConfig(process.env);
+  const webApp = configuredWebApp(config.appDir, APP_DIR);
+  if (!webApp) console.log(`No web view: ${APP_DIR} has no index.html`);
   mkdirSync(config.dataDir, { recursive: true });
   const db = openDatabase(join(config.dataDir, 'openrun.db'));
   const server = createApp({
@@ -14,6 +21,7 @@ function main(): void {
     db,
     clock: () => new Date(),
     log: (line) => console.log(JSON.stringify(line)),
+    ...(webApp && { webApp }),
   });
   const link = setupLink(db, config.publicUrl, new Date());
   server.listen(config.port, () => {

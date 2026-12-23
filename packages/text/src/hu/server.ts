@@ -138,6 +138,7 @@ export function serverPages(f: Format): Text['server'] {
 
     account: {
       title: 'Fiók',
+      openApp: 'Az openRun megnyitása',
       admin: 'Adminisztráció',
       notice: {
         password: 'Megváltozott a jelszavad. A többi böngészőből kijelentkeztettünk.',

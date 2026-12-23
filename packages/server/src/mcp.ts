@@ -149,7 +149,7 @@ function applyPreview(
   stored: Stored | undefined,
   preview: Preview,
 ): string {
-  const result = applyForAccount(deps, assistant.accountId, assistant.deviceId, {
+  const result = applyForAccount(deps, assistant.accountId, assistant, {
     // The preview id makes a retried apply save once
     id: preview.id,
     ...(stored && { generation: stored.generation }),

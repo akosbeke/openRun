@@ -6,7 +6,6 @@ import type { Request } from './http.js';
 import { browserLocale } from './language.js';
 import { hashSecret, newSecret, sameSecret } from './secrets.js';
 
-const COOKIE = 'openrun_session';
 const SESSION_SECONDS = 14 * 86_400;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
@@ -17,23 +16,31 @@ export interface Session {
   formToken: string;
 }
 
+const isLocal = (publicUrl: URL): boolean => LOCAL_HOSTS.has(publicUrl.hostname);
+
+// With the prefix, a browser takes the cookie from this host alone, so another site on the domain
+// can't put its own in the way. It needs Secure
+const cookieName = (publicUrl: URL): string =>
+  isLocal(publicUrl) ? 'openrun_session' : '__Host-openrun_session';
+
 function cookieAttributes(publicUrl: URL, maxAge: number): string {
-  const secure = LOCAL_HOSTS.has(publicUrl.hostname) ? '' : '; Secure';
+  const secure = isLocal(publicUrl) ? '' : '; Secure';
   return `HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${secure}`;
 }
 
 export function sessionCookie(secret: string, publicUrl: URL): string {
-  return `${COOKIE}=${secret}; ${cookieAttributes(publicUrl, SESSION_SECONDS)}`;
+  return `${cookieName(publicUrl)}=${secret}; ${cookieAttributes(publicUrl, SESSION_SECONDS)}`;
 }
 
 export function clearSessionCookie(publicUrl: URL): string {
-  return `${COOKIE}=; ${cookieAttributes(publicUrl, 0)}`;
+  return `${cookieName(publicUrl)}=; ${cookieAttributes(publicUrl, 0)}`;
 }
 
-function cookieSecret(req: Request): string | undefined {
+function cookieSecret(req: Request, publicUrl: URL): string | undefined {
+  const name = cookieName(publicUrl);
   for (const part of (req.headers.cookie ?? '').split(';')) {
     const at = part.indexOf('=');
-    if (at !== -1 && part.slice(0, at).trim() === COOKIE) return part.slice(at + 1).trim();
+    if (at !== -1 && part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
   }
   return undefined;
 }
@@ -44,7 +51,7 @@ function formTokenOf(secret: string): string {
 
 /** The signed-in account of a request, if its session is live; marks the account active. */
 export function readSession(deps: AppDeps, req: Request): Session | undefined {
-  const secret = cookieSecret(req);
+  const secret = cookieSecret(req, deps.config.publicUrl);
   if (!secret) return undefined;
   const now = deps.clock().toISOString();
   const hash = hashSecret(secret);
@@ -62,13 +69,25 @@ export function readSession(deps: AppDeps, req: Request): Session | undefined {
   return { account: toAccount(row), secret, formToken: formTokenOf(secret) };
 }
 
+/** Inside a transaction: whether the session has not ended and its account is not disabled. */
+export function sessionIsLive(db: Database, secret: string, now: Date): boolean {
+  return (
+    db
+      .prepare(
+        `SELECT 1 FROM sessions s JOIN accounts a ON a.id = s.account_id
+         WHERE s.secret_hash = ? AND s.expires_at > ? AND a.disabled = 0`,
+      )
+      .get(hashSecret(secret), now.toISOString()) !== undefined
+  );
+}
+
 export function formTokenMatches(session: Session, token: string | null): boolean {
   return token !== null && sameSecret(token, session.formToken);
 }
 
 /** Starts a session for the account, ending the browser's earlier one; returns the cookie. */
 export function startSession(deps: AppDeps, req: Request, accountId: number): string {
-  const earlier = cookieSecret(req);
+  const earlier = cookieSecret(req, deps.config.publicUrl);
   if (earlier) endSession(deps.db, earlier);
   const secret = newSecret();
   const now = deps.clock();

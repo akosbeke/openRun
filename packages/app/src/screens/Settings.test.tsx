@@ -76,6 +76,12 @@ describe('Settings', () => {
     );
   });
 
+  it('has the group of the web view before Appearance', () => {
+    show({ native: false, served: <h2>Your server</h2> });
+    const labels = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(labels).toEqual(['You', 'Your server', 'Appearance', 'About']);
+  });
+
   it('puts the server and the data in panels without a group label', () => {
     show();
     for (const name of [/^Your server/, 'Your data']) {

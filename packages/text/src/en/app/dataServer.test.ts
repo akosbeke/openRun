@@ -195,3 +195,59 @@ describe('a change to check again', () => {
     });
   });
 });
+
+describe('the web view of a server', () => {
+  const { web } = server;
+
+  it.each([
+    [
+      0,
+      "Can't reach the server.",
+      'Your server has a newer openRun.',
+      "You're signed out, so nothing is saved here anymore.",
+      'Your training was replaced on another device, or someone else signed in here, so nothing is saved here anymore.',
+    ],
+    [
+      1,
+      "Can't reach the server. 1 change isn't saved yet, so keep this page open.",
+      "Your server has a newer openRun. 1 change isn't saved and is lost when you reload.",
+      "You're signed out, so nothing is saved here anymore. 1 change didn't reach your server.",
+      "Your training was replaced on another device, or someone else signed in here, so nothing is saved here anymore. 1 change didn't reach your server.",
+    ],
+    [
+      2,
+      "Can't reach the server. 2 changes aren't saved yet, so keep this page open.",
+      "Your server has a newer openRun. 2 changes aren't saved and are lost when you reload.",
+      "You're signed out, so nothing is saved here anymore. 2 changes didn't reach your server.",
+      "Your training was replaced on another device, or someone else signed in here, so nothing is saved here anymore. 2 changes didn't reach your server.",
+    ],
+  ])('says what becomes of %s changes', (n, offline, updateApp, signedOut, replaced) => {
+    expect(web.status.offline(n)).toBe(offline);
+    expect(web.status.updateApp(n)).toEqual({ title: 'Reload this page', sub: updateApp });
+    expect(web.status.signedOut(n)).toEqual({ title: 'Signed out', sub: signedOut });
+    expect(web.status.replaced(n)).toEqual({ title: 'Training replaced', sub: replaced });
+  });
+
+  it('says where the training is, and what else can be wrong', () => {
+    expect(web.note).toBe(
+      'Your training is on your server. This browser keeps only the theme and the language.',
+    );
+    expect(web.account).toEqual({
+      title: 'Account page',
+      sub: 'Password, devices, assistants and signing out',
+    });
+    expect(web.status.tooLarge).toEqual({
+      title: "Can't save a change",
+      sub: 'A change is too large for your server, and later changes wait behind it. Reload this page to go on without them.',
+    });
+    expect(web.status.broken).toEqual({
+      title: "Can't sync",
+      sub: 'Something went wrong talking to your server. Changes not saved yet are lost when you close this page.',
+    });
+    expect(web.status.stopped).toEqual({
+      title: "Can't sync",
+      sub: 'Something went wrong syncing. Changes not saved yet are lost when you close this page.',
+    });
+    expect(web.action).toEqual({ reload: 'Reload', signIn: 'Sign in' });
+  });
+});

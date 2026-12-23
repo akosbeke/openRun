@@ -122,7 +122,13 @@ import { Today } from './screens/Today';
 import { TodayNoPlan } from './screens/TodayNoPlan';
 import { Welcome } from './screens/Welcome';
 import { Workout } from './screens/Workout';
+import { ServedGroup } from './served/ServedGroup';
+import { act, actionLabel, servedNotice } from './served/status';
+import { useServedSession } from './served/useServedSession';
 import { useHashRoute } from './useHashRoute';
+
+// The changes the server doesn't have; only the web view of a server asks
+const useUnsent: typeof useServedSession = __SERVED__ ? useServedSession : () => 0;
 
 type Pending = {
   body: PlanChangeBody;
@@ -321,6 +327,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     useCallback(() => waitingRef.current, []),
   );
   const { sync, status: syncStatus } = server;
+  const unsent = useUnsent(sync, syncStatus);
   const text = useText();
   const words = text.data.notice;
   // The changes left behind it, as the card said when the re-check preview opened
@@ -855,7 +862,20 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
   const context = { unit, today };
   const saves = !unreadable && blocked === undefined;
+  const serverNotice = ((): AppNotice | undefined => {
+    if (!__SERVED__ || sync === undefined || syncStatus === undefined) return undefined;
+    const shown = servedNotice(syncStatus, unsent, new Date(), text);
+    if (shown === undefined) return undefined;
+    const { action } = shown;
+    return {
+      ...notice('server', shown.text),
+      ...(action !== undefined && {
+        action: { label: actionLabel(action, text), onPress: () => act(action, sync) },
+      }),
+    };
+  })();
   const notices: AppNotice[] = [
+    ...(serverNotice ? [serverNotice] : []),
     ...(unreadable ? [notice('unreadable', words.unreadable)] : []),
     ...(blocked !== undefined ? [notice('notSaving', words.notSaving[blocked])] : []),
     ...(!unreadable && !loadedPlan && noPlanNotice !== undefined
@@ -879,9 +899,22 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
       : []),
     // Each text once. The list only grows, so a notice keeps its place
     ...[
-      ...new Set(refused.map(({ change, reason }) => words.refused(change, reason, context))),
+      ...new Set(
+        refused.map(({ change, reason }) =>
+          words.refused(change, reason, context, native ? 'iPhone' : 'browser'),
+        ),
+      ),
     ].map((shown, i) => notice(`refused-${i}`, shown)),
   ];
+
+  // The session ended with changes unsent: whoever is at the computer now sees only that
+  if (serverNotice && (syncStatus?.kind === 'disconnected' || syncStatus?.kind === 'choose')) {
+    return (
+      <main className="shell">
+        <AppNotices notices={[serverNotice]} />
+      </main>
+    );
+  }
 
   const warnings = <AppNotices notices={notices} />;
   // A workout shows them itself, under its hero
@@ -1109,6 +1142,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
                 />
               ) : undefined
             }
+            served={
+              __SERVED__ && sync && syncStatus ? (
+                <ServedGroup sync={sync} status={syncStatus} unsent={unsent} />
+              ) : undefined
+            }
           />
         )}
         {route.name === 'settingsServer' && native && (
@@ -1119,6 +1157,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             date={date}
             version={__APP_VERSION__}
             serverAddress={server.sync?.connection()?.address}
+            exportOnly={__SERVED__}
           />
         )}
         {!__DEMO__ && route.name === 'plans' && plan && (

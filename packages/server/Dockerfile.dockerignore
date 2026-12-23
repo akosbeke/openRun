@@ -2,6 +2,9 @@
 **/node_modules
 **/dist
 **/dist-demo
+**/dist-server
+packages/app/ios
+packages/capacitor-watch/ios
 **/data
 packages/server/data-*
 **/.DS_Store

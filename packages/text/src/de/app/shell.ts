@@ -13,6 +13,11 @@ export const SHELL: Text['shell'] = {
       'Das Zurücksetzen hat nicht geklappt. Es wurde nichts geändert. Schließe openRun und öffne es wieder.',
   },
 
+  errorOnServer: {
+    body: 'openRun kann diese Seite nicht anzeigen. Lade sie neu, um es erneut zu versuchen.',
+    reload: 'Neu laden',
+  },
+
   start: {
     slow: 'Das dauert länger als sonst.',
     failed: 'openRun konnte nicht starten.',

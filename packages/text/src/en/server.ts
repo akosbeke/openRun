@@ -146,6 +146,8 @@ export function serverPages(plural: Plural) {
 
     account: {
       title: 'Account',
+      // The link to the app in the browser
+      openApp: 'Open openRun',
       // The link to the admin's pages, which are in English
       admin: 'Admin',
       // What was just done

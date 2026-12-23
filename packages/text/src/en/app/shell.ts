@@ -12,6 +12,12 @@ export const SHELL = {
     notReset: "Couldn't reset. Nothing was changed. Close openRun and open it again.",
   },
 
+  // The same in the web view of a server, which has nothing to reset
+  errorOnServer: {
+    body: "openRun can't show this page. Reload it to try again.",
+    reload: 'Reload',
+  },
+
   // While the app loads, and when it can't. index.html has a copy, as it shows them before the app runs
   start: {
     slow: 'This is taking longer than usual.',

@@ -77,17 +77,24 @@ export type Client = {
   token(code: string, verifier: string): Promise<string | 'refused' | 'offline'>;
 };
 
-export type ClientOptions = {
-  address: string;
+type DeviceOptions = {
   key: () => Promise<string | undefined>;
-  fetch?: typeof fetch;
-  version?: string;
   // The ids of the treadmill runs waiting for their speeds, in the order they were imported, read at
   // each request
   waiting?: () => readonly string[];
+};
+
+// A page that the server serves to a signed-in runner: the browser sends the cookie by itself. Only a
+// phone knows which runs wait, so it never sends that list
+type SessionOptions = { session: true };
+
+export type ClientOptions = {
+  address: string;
+  fetch?: typeof fetch;
+  version?: string;
   // The language in use with the region of the device, such as "hu-HU", read at each request
   language?: () => string;
-};
+} & (DeviceOptions | SessionOptions);
 
 // The server refuses a longer list, so only the most recently imported runs are sent
 const MAX_WAITING = 100;
@@ -166,7 +173,11 @@ export function createClient(opts: ClientOptions): Client {
   const version = opts.version ?? __APP_VERSION__;
   // A redirect could carry the bearer key elsewhere: it is refused, and reads as offline
   const doFetch = (input: string, init: RequestInit): Promise<Response> =>
-    (opts.fetch ?? fetch)(input, { ...init, redirect: 'error' });
+    (opts.fetch ?? fetch)(input, {
+      ...init,
+      redirect: 'error',
+      ...('session' in opts && { credentials: 'same-origin' }),
+    });
 
   // A server older than the app refuses a header it doesn't know in the preflight, which looks like
   // no connection. openRun answers without those headers but not with them: it is too old. An answer
@@ -222,11 +233,13 @@ export function createClient(opts: ClientOptions): Client {
   ): Promise<Reply | 'offline' | 'unauthorized' | 'updateServer'> {
     const headers: Record<string, string> = { 'OpenRun-Client-Version': version };
     if (init.auth !== false) {
-      const key = await opts.key();
-      if (key === undefined) return 'unauthorized';
-      headers.Authorization = `Bearer ${key}`;
+      if (!('session' in opts)) {
+        const key = await opts.key();
+        if (key === undefined) return 'unauthorized';
+        headers.Authorization = `Bearer ${key}`;
+        if (opts.waiting) headers['OpenRun-Waiting'] = opts.waiting().slice(-MAX_WAITING).join(',');
+      }
       headers['OpenRun-Time-Zone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (opts.waiting) headers['OpenRun-Waiting'] = opts.waiting().slice(-MAX_WAITING).join(',');
     }
     const problem = await serverProblem();
     if (problem !== undefined) return problem;
@@ -245,6 +258,8 @@ export function createClient(opts: ClientOptions): Client {
       });
     } catch (e) {
       trace('The server could not be reached', e);
+      // The rest is about a refused preflight, which a page of the server itself does not need
+      if ('session' in opts) return 'offline';
       // An older server was put back and refused the language in the preflight, so the request never
       // reached it: it goes again without
       if (language !== undefined && (await readVersion(AbortSignal.timeout(CHECK_TIMEOUT_MS)))) {

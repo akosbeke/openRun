@@ -13,6 +13,7 @@ import { issueSetupCode } from './invites.js';
 import { PasswordHasher, type Derive } from './passwords.js';
 import { FetchRefusedError } from './safeFetch.js';
 import { MIN_CLIENT_VERSION } from './sync.js';
+import { loadWebApp } from './webApp.js';
 
 export interface TestServer {
   url: string;
@@ -32,8 +33,14 @@ export async function startTestServer(
     fetchDocument?: FetchDocument;
     /** Makes the database file the server finds at its start. */
     seed?: (file: string) => void;
+    /** The folder of a built web view to serve. */
+    webAppDir?: string;
   } = {},
 ): Promise<TestServer> {
+  const webApp = opts.webAppDir === undefined ? undefined : loadWebApp(opts.webAppDir);
+  if (opts.webAppDir !== undefined && !webApp) {
+    throw new Error(`No index.html in ${opts.webAppDir}`);
+  }
   const dataDir = await mkdtemp(join(tmpdir(), 'openrun-server-'));
   const file = join(dataDir, 'openrun.db');
   opts.seed?.(file);
@@ -57,6 +64,7 @@ export async function startTestServer(
       opts.fetchDocument ??
       (() => Promise.reject(new FetchRefusedError('The client metadata is not fetched in tests'))),
     ...(opts.hasher && { hasher: opts.hasher }),
+    ...(webApp && { webApp }),
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   config.port = (server.address() as AddressInfo).port;

@@ -37,6 +37,11 @@ const DELETED: Record<Device, string> = {
 const UNREADABLE_HERE =
   'Einige gespeicherte Dateien lassen sich gerade nicht lesen. Öffne openRun neu und versuche es erneut.';
 
+const UNDONE: Record<Device, string> = {
+  iPhone: 'Etwas ist schiefgelaufen, deshalb wurde sie auf diesem Telefon rückgängig gemacht.',
+  browser: 'Etwas ist schiefgelaufen, deshalb wurde sie rückgängig gemacht.',
+};
+
 const OLD_DATA =
   'Frühere Testversionen haben Pläne so gespeichert, dass diese Version sie nicht lesen kann. Lösche die Daten auf diesem Gerät und richte openRun neu ein.';
 
@@ -50,13 +55,11 @@ export function dataText(
   const changeName = (made: SyncedChange, context: ChangeContext): string =>
     'note' in made ? change(made.note, context) : OPERATIONS[made.op];
 
-  const refusal = (reason: RefusalReason, context: ChangeContext): string => {
+  const refusal = (reason: RefusalReason, context: ChangeContext, device: Device): string => {
     if (reason === 'notAllowed') return 'Der Plan auf deinem Server lässt sie nicht zu.';
     if (reason === 'noLongerFits') return 'Sie passt nicht mehr zu deinem jetzigen Plan.';
     // The sentence of problem says that the plan is unchanged, but this change was made here
-    if (reason.code === 'general') {
-      return 'Etwas ist schiefgelaufen, deshalb wurde sie auf diesem Telefon rückgängig gemacht.';
-    }
+    if (reason.code === 'general') return UNDONE[device];
     return problem(reason, context.unit);
   };
 
@@ -92,8 +95,8 @@ export function dataText(
         watchLeft
           ? `${DELETED[device]} Auf deiner Watch sind vielleicht noch Einheiten. openRun versucht weiter, sie zu entfernen.`
           : DELETED[device],
-      refused: (made, reason, context) =>
-        `Die Änderung „${changeName(made, context)}“ ließ sich im Plan auf deinem Server nicht vornehmen. ${refusal(reason, context)}`,
+      refused: (made, reason, context, device) =>
+        `Die Änderung „${changeName(made, context)}“ ließ sich im Plan auf deinem Server nicht vornehmen. ${refusal(reason, context, device)}`,
     },
 
     otherVersion: {
