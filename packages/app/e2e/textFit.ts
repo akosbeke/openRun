@@ -10,7 +10,7 @@ import { expect } from './test';
 // A phone in the middle of a plan and a setup draft with every answer, and what is checked on their
 // screens: that every text fits, whatever its size and language
 
-export const TODAY = '2026-12-15';
+const TODAY = '2026-12-15';
 export const RACE = 'Internationaler Spreewald-Marathon Lübben';
 
 const benchmark = JSON.parse(
@@ -92,6 +92,14 @@ export const DRAFT = {
     equipment: 'gym',
   },
   style: { volume: 'steady', difficulty: 'balanced' },
+};
+
+// The pages of setup for each kind of plan
+export const SETUP_STEPS = {
+  race: ['kind', 'race', 'you', 'week', 'fitness', 'start', 'strength', 'style', 'preview'],
+  base: ['base'],
+  recovery: ['recovery'],
+  runWalk: ['runWalk'],
 };
 
 export async function seed(page: Page, data: Record<string, unknown>, unit: 'km' | 'mi' = 'km') {

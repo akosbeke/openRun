@@ -1,4 +1,4 @@
-export type Ago =
+type Ago =
   { readonly unit: 'now' } | { readonly unit: 'minute' | 'hour' | 'day'; readonly n: number };
 
 // How long ago something was, in its largest whole unit; a time still to come is just now

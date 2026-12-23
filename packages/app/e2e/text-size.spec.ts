@@ -5,6 +5,7 @@ import { expect, test } from './test';
 import {
   DATA,
   DRAFT,
+  SETUP_STEPS,
   done,
   expectFits,
   hard,
@@ -90,9 +91,7 @@ for (const unit of ['km', 'mi'] as const)
       await expectFits(page);
     });
 
-    const steps = 'kind race you week fitness start strength style preview'.split(' ');
-    const kinds = { race: steps, base: ['base'], recovery: ['recovery'], runWalk: ['runWalk'] };
-    for (const [kind, shown] of Object.entries(kinds))
+    for (const [kind, steps] of Object.entries(SETUP_STEPS))
       test(`setup fits: ${kind}`, async ({ page }) => {
         await seed(page, {}, unit);
         // At every start, as the app saves its own draft
@@ -100,7 +99,7 @@ for (const unit of ['km', 'mi'] as const)
           (draft) => localStorage.setItem('openrun.setupDraft', draft),
           JSON.stringify({ ...DRAFT, kind }),
         );
-        for (const step of shown)
+        for (const step of steps)
           await test.step(step, async () => {
             await open(page, `/setup/${step}`);
             await expectStep(page, step);

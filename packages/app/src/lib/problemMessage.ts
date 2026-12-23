@@ -11,6 +11,8 @@ export type OwnMessages = {
   readonly [C in ProblemCode]?: string | ((problem: Extract<Problem, { code: C }>) => string);
 };
 
+type OwnMessagesIn = (text: Text) => OwnMessages;
+
 function wordProblem(
   problem: Problem,
   text: Text,
@@ -68,12 +70,12 @@ export function useLoggedFault(fault: string | undefined): void {
 // so the sentence follows the language. own: the sentences the screen keeps for itself
 export function useProblem(): readonly [
   sentence: string | undefined,
-  show: (e: unknown, own?: (text: Text) => OwnMessages) => void,
+  show: (e: unknown, own?: OwnMessagesIn) => void,
 ] {
   const text = useText();
   const unit = useUnit();
-  const [shown, setShown] = useState<{ e: EngineError; own?: (text: Text) => OwnMessages }>();
-  const show = (e: unknown, own?: (text: Text) => OwnMessages) => {
+  const [shown, setShown] = useState<{ e: EngineError; own?: OwnMessagesIn }>();
+  const show = (e: unknown, own?: OwnMessagesIn) => {
     if (e === undefined) {
       setShown(undefined);
       return;

@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import type { FC, ReactNode } from 'react';
-import { unbrokenNode } from '../../lib/unbroken';
 import { unbroken } from '@openrun/text';
 import { OWN_WORDS } from '../../lib/ownWords';
+import { unbrokenNode } from '../../lib/unbroken';
 
 export type ChoiceVariant = 'line' | 'chip';
 

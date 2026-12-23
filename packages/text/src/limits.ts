@@ -10,7 +10,7 @@ import type { Format } from './format.js';
 export const leastDistance = (metres: number, unit: DistanceUnit): number =>
   Math.ceil(((metres - 0.5) * 10) / metresPer(unit)) / 10;
 
-export const mostDistance = (metres: number, unit: DistanceUnit): number =>
+const mostDistance = (metres: number, unit: DistanceUnit): number =>
   Math.floor(metres / metresPer(unit));
 
 // In whole seconds per km or mile

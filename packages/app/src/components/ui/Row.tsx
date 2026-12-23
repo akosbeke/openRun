@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react';
-import { unbrokenNode } from '../../lib/unbroken';
 import { unbroken } from '@openrun/text';
 import { OWN_WORDS } from '../../lib/ownWords';
+import { unbrokenNode } from '../../lib/unbroken';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 

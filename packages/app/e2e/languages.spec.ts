@@ -8,6 +8,7 @@ import {
   DATA,
   DRAFT,
   RACE,
+  SETUP_STEPS,
   done,
   expectFits,
   hard,
@@ -50,10 +51,8 @@ async function shownWords(page: Page) {
       if (node.parentElement && !own(node.parentElement)) found.push(node.textContent ?? '');
     return found;
   });
-  const unbroken = texts.map((text) => text.replaceAll('\u00a0', ' '));
-  return wordsOf(
-    unbroken.map((text) => TYPED.reduce((t, typed) => t.replaceAll(typed, ' '), text)),
-  );
+  const plain = texts.map((text) => text.replaceAll('\u00a0', ' '));
+  return wordsOf(plain.map((text) => TYPED.reduce((t, typed) => t.replaceAll(typed, ' '), text)));
 }
 
 type Screen = {
@@ -87,7 +86,7 @@ const sheet = (name: string, hash: string, to: NonNullable<Screen['to']>): Scree
   hash,
   to,
 });
-const setup = (step: string, kind = 'race'): Screen => ({
+const setup = (step: string, kind: string): Screen => ({
   name: `setup: ${step}`,
   hash: `/setup/${step}`,
   data: { 'openrun.setupDraft': { ...DRAFT, kind } },
@@ -97,8 +96,9 @@ const empty = (hash: string): Screen => ({ name: `no plan: ${hash}`, hash, data:
 const SCREENS: Record<string, readonly Screen[]> = {
   'setup and an app without a plan': [
     ...['/today', '/plan', '/activity'].map(empty),
-    ...'kind race you week fitness start strength style preview'.split(' ').map((s) => setup(s)),
-    ...['base', 'recovery', 'runWalk'].map((kind) => setup(kind, kind)),
+    ...Object.entries(SETUP_STEPS).flatMap(([kind, steps]) =>
+      steps.map((step) => setup(step, kind)),
+    ),
   ],
   pages: [
     '/today',

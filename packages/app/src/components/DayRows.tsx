@@ -63,7 +63,7 @@ function SessionRow({
   return (
     <Row
       icon={session.kind === 'strength' ? 'strength' : 'activity'}
-      title={words.nameAndSize(session, unit, { unbroken: true })}
+      title={words.nameAndSize(session, unit)}
       ownWords={!typedName(session)}
       {...(sub !== undefined && { sub })}
       href={toHash({ name: 'workout', id: session.id }, date)}

@@ -97,7 +97,7 @@ export const SECTIONS = {
 export type SectionId = keyof typeof SECTIONS;
 
 // A row the translator was least sure of
-export type Unsure = {
+type Unsure = {
   readonly entry: string;
   readonly english?: string; // which text of the entry, where it holds several
   readonly or: string; // another way to say it
