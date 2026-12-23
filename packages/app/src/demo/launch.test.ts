@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DistanceUnit, IsoDate } from '@openrun/engine';
 import { rebuildNext } from '@openrun/training';
 import { addDays, sessionsOn } from '../lib/dates';
-import { launchDemo, requestFrom, stored, storedWith } from '../test/demo';
+import { launchDemo, ownPlan, requestFrom, stored, storedWith } from '../test/demo';
 import { RACE_PLAN_ID, buildExample } from './example';
 
 // Runs while the example is built, as another tab can
@@ -20,6 +20,7 @@ vi.mock('./example', async (importOriginal) => {
 const TODAY = '2026-12-23';
 const TOMORROW = '2026-12-24';
 const AFTER_RACE = addDays(TODAY, 35);
+const AFTER_RECOVERY = addDays(AFTER_RACE, 60);
 const MARKER = 'openrun-demo';
 const FORMAT = 'openrun.format';
 const DRAFT = 'openrun.setupDraft';
@@ -40,6 +41,9 @@ function runToday(tab: Tab): string {
   if (!run) throw new Error('No run today');
   return run.id;
 }
+
+const logDone = (sessionId: string, date: IsoDate) =>
+  ({ op: 'logSession', args: { entry: { sessionId, date, status: 'done' } } }) as const;
 
 // As the choice on the run page is stored, outside the training
 const setTreadmill = (tab: Tab, ids: string[]) =>
@@ -109,10 +113,7 @@ describe('a first visit', () => {
 
   it('leaves training alone that is there without a marker', async () => {
     const first = await launchDemo(TODAY);
-    first.change(TODAY, {
-      op: 'startPlan',
-      args: { id: 'own', unit: 'km', request: requestFrom(TODAY) },
-    });
+    first.change(TODAY, ownPlan(TODAY));
     localStorage.removeItem(MARKER);
     const before = stored();
     await launchDemo(TOMORROW, 'build-2');
@@ -155,10 +156,9 @@ describe('a return to an untouched example', () => {
     const first = await launchDemo(TODAY);
     first.change(AFTER_RACE, { op: 'advance', args: {} });
     expect(chainOf(first, AFTER_RACE).currentId).not.toBe(RACE_PLAN_ID);
-    const later = addDays(AFTER_RACE, 60);
-    first.change(later, { op: 'advance', args: {} });
-    expect(chainOf(first, later).fallback).toBe(true);
-    const day = addDays(later, 1);
+    first.change(AFTER_RECOVERY, { op: 'advance', args: {} });
+    expect(chainOf(first, AFTER_RECOVERY).fallback).toBe(true);
+    const day = addDays(AFTER_RECOVERY, 1);
     expectExampleOf(await launchDemo(day), day);
   });
 
@@ -203,10 +203,7 @@ describe('a return to an untouched example', () => {
     const today = runToday(first);
     let changed = {};
     meanwhile.run = () => {
-      first.change(TODAY, {
-        op: 'logSession',
-        args: { entry: { sessionId: today, date: TODAY, status: 'done' } },
-      });
+      first.change(TODAY, logDone(today, TODAY));
       changed = stored();
     };
     await launchDemo(TOMORROW);
@@ -217,14 +214,7 @@ describe('a return to an untouched example', () => {
 
 describe('an example the visitor changed', () => {
   const changes: [string, (tab: Tab) => void][] = [
-    [
-      'a logged run',
-      (tab) =>
-        tab.change(TODAY, {
-          op: 'logSession',
-          args: { entry: { sessionId: runToday(tab), date: TODAY, status: 'done' } },
-        }),
-    ],
+    ['a logged run', (tab) => tab.change(TODAY, logDone(runToday(tab), TODAY))],
     [
       'a moved session',
       (tab) =>
@@ -277,38 +267,20 @@ describe('an example the visitor changed', () => {
           },
         ),
     ],
-    [
-      'their own plan',
-      (tab) =>
-        tab.change(TODAY, {
-          op: 'startPlan',
-          args: { id: 'own', unit: 'km', request: requestFrom(TODAY) },
-        }),
-    ],
+    ['their own plan', (tab) => tab.change(TODAY, ownPlan(TODAY))],
     [
       'their own plan once the race has passed',
-      (tab) => {
-        const later = addDays(AFTER_RACE, 60);
-        tab.change(
-          later,
-          { op: 'advance', args: {} },
-          { op: 'startPlan', args: { id: 'own', unit: 'km', request: requestFrom(later) } },
-        );
-      },
+      (tab) => tab.change(AFTER_RECOVERY, { op: 'advance', args: {} }, ownPlan(AFTER_RECOVERY)),
     ],
     [
       'a run logged in the plan after the race',
       (tab) => {
-        const later = addDays(AFTER_RACE, 60);
-        tab.change(later, { op: 'advance', args: {} });
-        const run = chainOf(tab, later)
+        tab.change(AFTER_RECOVERY, { op: 'advance', args: {} });
+        const run = chainOf(tab, AFTER_RECOVERY)
           .current.plan.weeks.flatMap((w) => w.sessions)
-          .find((s) => s.kind === 'run' && s.date <= later);
+          .find((s) => s.kind === 'run' && s.date <= AFTER_RECOVERY);
         if (!run) throw new Error('No run');
-        tab.change(later, {
-          op: 'logSession',
-          args: { entry: { sessionId: run.id, date: run.date, status: 'done' } },
-        });
+        tab.change(AFTER_RECOVERY, logDone(run.id, run.date));
       },
     ],
   ];
@@ -322,7 +294,7 @@ describe('an example the visitor changed', () => {
   it.each(changes)('is kept with %s', async (_, change) => {
     change(await launchDemo(TODAY));
     const before = stored();
-    await launchDemo(addDays(AFTER_RACE, 61), 'build-2');
+    await launchDemo(addDays(AFTER_RECOVERY, 1), 'build-2');
     expect(stored()).toEqual(before);
   });
 

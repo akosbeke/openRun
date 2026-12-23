@@ -22,6 +22,12 @@ export const requestFrom = (startDate: IsoDate): PlanRequest => ({
   base: { weeks: 6, ceilingKm: 30 },
 });
 
+// Starts a plan of the visitor's own
+export const ownPlan = (startDate: IsoDate): StoredOperation => ({
+  op: 'startPlan',
+  args: { id: 'own', unit: 'km', request: requestFrom(startDate) },
+});
+
 // The app opened in a tab: fresh modules are a fresh launch
 export async function openTab() {
   vi.resetModules();

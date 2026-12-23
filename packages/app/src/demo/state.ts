@@ -63,17 +63,17 @@ type StoredPlan = Pick<ArchivedPlan, 'id' | 'plan' | 'history'> & {
   readonly outcome?: ArchivedPlan['outcome'];
 };
 
-const currentPlan = ({ chain }: TrainingDocument): StoredPlan[] =>
-  chain ? [{ id: chain.currentId, ...chain.current }] : [];
+const allPlans = ({ chain, pastPlans }: TrainingDocument): StoredPlan[] => [
+  ...(chain ? [{ id: chain.currentId, ...chain.current }] : []),
+  ...pastPlans,
+];
 
 // The plans but the example's own two
 const otherPlans = (doc: TrainingDocument): StoredPlan[] =>
-  [...currentPlan(doc), ...doc.pastPlans].filter(
-    ({ id }) => id !== RACE_PLAN_ID && id !== BASE_PLAN_ID,
-  );
+  allPlans(doc).filter(({ id }) => id !== RACE_PLAN_ID && id !== BASE_PLAN_ID);
 
 const findRace = (doc: TrainingDocument): StoredPlan | undefined =>
-  [...currentPlan(doc), ...doc.pastPlans].find(({ id }) => id === RACE_PLAN_ID);
+  allPlans(doc).find(({ id }) => id === RACE_PLAN_ID);
 
 const followsByItself = (plan: Plan) => plan.request.kind === 'recovery' || isOpenEndedBase(plan);
 

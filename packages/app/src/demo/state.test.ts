@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IsoDate } from '@openrun/engine';
 import { emptyDocument } from '@openrun/training';
 import { addDays } from '../lib/dates';
-import { launchDemo, openTab, requestFrom, stored } from '../test/demo';
+import { launchDemo, openTab, ownPlan, stored } from '../test/demo';
 
 const TODAY = '2026-12-23';
 const AFTER_RACE = addDays(TODAY, 35);
+const AFTER_RECOVERY = addDays(AFTER_RACE, 60);
 const MARKER = 'openrun-demo';
 const SETTINGS = {
   'openrun.format': '5',
@@ -28,17 +28,12 @@ afterEach(() => {
 });
 
 describe('demoView', () => {
-  const own = (today: IsoDate) =>
-    ({
-      op: 'startPlan',
-      args: { id: 'own', unit: 'km', request: requestFrom(today) },
-    }) as const;
   const advance = { op: 'advance', args: {} } as const;
 
   it('is the example through its race and the plans that follow by themselves', async () => {
     const tab = await launchDemo(TODAY);
     expect(tab.demoView(tab.load(TODAY).doc)).toBe('example');
-    for (const day of [AFTER_RACE, addDays(AFTER_RACE, 60)]) {
+    for (const day of [AFTER_RACE, AFTER_RECOVERY]) {
       tab.change(day, advance);
       expect(tab.demoView(tab.load(day).doc)).toBe('example');
     }
@@ -47,10 +42,10 @@ describe('demoView', () => {
   it.each([
     ['during the race plan', TODAY],
     ['during the recovery', AFTER_RACE],
-    ['during the easy running after it', addDays(AFTER_RACE, 60)],
+    ['during the easy running after it', AFTER_RECOVERY],
   ])('is the own plan of a visitor who started one %s', async (_, day) => {
     const tab = await launchDemo(TODAY);
-    tab.change(day, advance, own(day));
+    tab.change(day, advance, ownPlan(day));
     expect(tab.demoView(tab.load(day).doc)).toBe('own');
   });
 
@@ -65,10 +60,7 @@ describe('demoGroupView', () => {
   it('is the example or the own plan as demoView says', async () => {
     const tab = await launchDemo(TODAY);
     expect(tab.demoGroupView(tab.load(TODAY))).toBe('example');
-    tab.change(TODAY, {
-      op: 'startPlan',
-      args: { id: 'own', unit: 'km', request: requestFrom(TODAY) },
-    });
+    tab.change(TODAY, ownPlan(TODAY));
     expect(tab.demoGroupView(tab.load(TODAY))).toBe('own');
   });
 
