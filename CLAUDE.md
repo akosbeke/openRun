@@ -61,6 +61,7 @@ npm run build:demo -w @plansays/app  # build the public browser demo into packag
 npm run e2e:demo -w @plansays/app    # browser tests of the demo only; npm run e2e runs them too
 npm run preview -- <request.json>  # print a plan as a table (add --why for reasons)
 npm run icons -w @plansays/app  # make the logo, app icons, browser icons and launch logo from scripts/makeIcons.ts (Node 24)
+npm run readme:image -w @plansays/app  # make the picture at the top of the README from the demo (Node 24)
 npm run ios:sync      # build the web app and copy it into the iOS project (Node 24)
 npm run ios:simtest [-- <TestClass>]  # simulator UI tests with seeded Health data (booted iPhone simulator, Node 24; a full run also needs Docker running)
                                         # a full run takes about 10 minutes on 2 simulators; the script creates the second and shuts it down (SIMTEST_SIMULATORS=1 for one)

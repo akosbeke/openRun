@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "icons": "node scripts/makeIcons.ts",
+    "readme:image": "node scripts/makeReadmeImage.ts",
     "ios:sync": "npm run build && cap sync ios"
   },
   "devDependencies": {
