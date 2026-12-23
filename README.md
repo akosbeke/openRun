@@ -9,9 +9,9 @@
 
 </div>
 
-Plan Says Run is a free, open-source running coach. Tell it your race, your fitness and the days
-you can run, and it writes your plan, sends the workouts to your Apple Watch and adjusts when life
-gets in the way.
+Plan Says Run is a free, open-source running coach. Tell it when your next race is, how fit you are
+and which days you can run, and it writes your plan, sends the workouts to your Apple Watch and
+adjusts when life gets in the way.
 
 **[Try it in your browser](https://demo.plansays.run)**, with an example runner's plan. Nothing to
 install, no account.
@@ -62,8 +62,8 @@ happy if it helps you reach your goal.
 
 See what I did there?
 
-- **On your iPhone:** it isn't in the App Store, so for now you build it from source, with a Mac
-  and Xcode. [How to build it](docs/SELF_HOSTING.md#build-the-iphone-app)
+- **On your iPhone:** it isn't in the App Store (yet), so for now you build it from source, with a
+  Mac and Xcode. [How to build it](docs/SELF_HOSTING.md#build-the-iphone-app)
 - **On your own server:** optional. It syncs your devices and opens the app in any browser.
   [How to set it up](docs/SELF_HOSTING.md)
 - **On your computer, to look at the code:** with Node 24, `npm ci`, then `npm run dev`.
