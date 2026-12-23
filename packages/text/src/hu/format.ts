@@ -1,5 +1,5 @@
 import type { IsoDate, Weekday } from '@openrun/engine';
-import { dayOf, numbers } from '../format.js';
+import { dayOf, numbers, pad2 } from '../format.js';
 import type { DateStyle, Format, NameLength, Numbers } from '../format.js';
 import { hoursAndMinutesIn, measure, measuresIn, word } from '../measures.js';
 import type { MeasureWords } from '../measures.js';
@@ -127,4 +127,5 @@ export const hungarianFormat: (region?: string) => Format = () => ({
   dateRange,
   weekday,
   month,
+  timeOfDay: (hours, minutes) => `${hours}:${pad2(minutes)}`,
 });

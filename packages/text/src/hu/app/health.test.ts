@@ -44,7 +44,7 @@ it('says how far reading past runs has got', () => {
 
 it('says what the last import missed, and when', () => {
   expect(health.importFailed('runs', 8, 5)).toBe(
-    'A futásaidat nem sikerült importálni. Utolsó próbálkozás: 08:05.',
+    'A futásaidat nem sikerült importálni. Utolsó próbálkozás: 8:05.',
   );
   expect(health.importFailed('activities', 17, 30)).toBe(
     'A tevékenységeidet nem sikerült importálni. Utolsó próbálkozás: 17:30.',

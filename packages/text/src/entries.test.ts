@@ -65,7 +65,6 @@ const SAME_AS_ENGLISH: Record<Exclude<Offered, 'en'>, readonly [why: string, ...
       'format.heartRateRange',
       'format.sets[0]',
       'format.temperature',
-      'format.timeOfDay',
       'format.date.day',
       'health.history.reading.count',
       'plan.session.size[0]',

@@ -46,7 +46,7 @@ export function problemText(f: Format): ProblemText {
       case 'date-past':
         return `${DATES[problem.params.date]} a múltban van. Válassz mai vagy későbbi dátumot.`;
       case 'date-outside-plan':
-        return `${DATES[problem.params.date]} a terveden kívül esik. Válassz a terven belüli dátumot.`;
+        return `${DATES[problem.params.date]} a terveden kívül esik. Válassz a terveden belüli dátumot.`;
 
       case 'plan-too-short': {
         const { minWeeks, availableWeeks } = problem.params;

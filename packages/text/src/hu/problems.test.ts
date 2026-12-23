@@ -30,7 +30,10 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [{ date: 'date' }, 'Ez a dátum a múltban van. Válassz mai vagy későbbi dátumot.'],
   ],
   'date-outside-plan': [
-    [{ date: 'start' }, 'A kezdés dátuma a terveden kívül esik. Válassz a terven belüli dátumot.'],
+    [
+      { date: 'start' },
+      'A kezdés dátuma a terveden kívül esik. Válassz a terveden belüli dátumot.',
+    ],
   ],
   'plan-too-short': [
     [

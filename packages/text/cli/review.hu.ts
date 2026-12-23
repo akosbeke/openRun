@@ -164,13 +164,13 @@ export const HUNGARIAN: ReviewWords = {
     // Reasons
     {
       entry: 'reason.SESSION_PURPOSE',
-      english: 'Long run builds endurance.',
+      english: 'Long run: the aim is to build endurance.',
       or: 'A hosszú futás az állóképességet növeli.',
       note: 'Többes számú neveknél („400 m-es ismétlések”) ez a forma nem működik.',
     },
     {
       entry: 'reason.SESSION_PURPOSE',
-      english: 'Kilometre intervals raises your aerobic ceiling (VO2max).',
+      english: 'Kilometre intervals: the aim is to raise your aerobic ceiling (VO2max).',
       or: 'Ezres intervallok: a cél a VO2max növelése.',
     },
     {

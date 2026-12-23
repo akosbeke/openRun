@@ -35,15 +35,16 @@ const PHASE_TEXT: Record<PhaseName, string> = {
   recovery: 'Recovery weeks let your body absorb the race with short, easy running.',
 };
 
+// After the name of a session, which can be plural
 const PURPOSE_TEXT: Record<Purpose, string> = {
-  vo2max: 'raises your aerobic ceiling (VO2max)',
-  threshold: 'lifts the pace you can hold for a long time (threshold)',
-  speed: 'sharpens speed and running economy',
-  endurance: 'builds endurance',
-  raceSpecific: 'practises the effort of your race',
-  recovery: 'helps you recover while keeping you moving',
-  aerobic: 'builds your aerobic base at an easy effort',
-  test: 'measures your current fitness',
+  vo2max: 'raise your aerobic ceiling (VO2max)',
+  threshold: 'lift the pace you can hold for a long time (threshold)',
+  speed: 'sharpen speed and running economy',
+  endurance: 'build endurance',
+  raceSpecific: 'practise the effort of your race',
+  recovery: 'help you recover while keeping you moving',
+  aerobic: 'build your aerobic base at an easy effort',
+  test: 'measure your current fitness',
 };
 
 const STRENGTH_TEXT: Record<StrengthSession['type'], string> = {
@@ -148,7 +149,7 @@ export function reasonTexts(f: Format, plural: Plural, list: List) {
         return PHASE_TEXT[reason.params.phase];
       case 'SESSION_PURPOSE': {
         const { nameId, purpose } = reason.params;
-        return `${runName(nameId)} ${PURPOSE_TEXT[purpose]}.`;
+        return `${runName(nameId)}: the aim is to ${PURPOSE_TEXT[purpose]}.`;
       }
       case 'CUTBACK_WEEK':
         return `A lighter week after ${LOADED_WEEKS_BEFORE_CUTBACK} loaded weeks lets your body absorb the training.`;

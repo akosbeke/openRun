@@ -85,7 +85,7 @@ export interface Format extends Numbers, Measures<string>, MeasureParts {
   readonly distanceNumber: (metres: number, unit: DistanceUnit) => string;
   readonly volumeNumber: (metres: number, unit: DistanceUnit) => string;
   readonly vdot: (vdot: number) => string;
-  // Of a clock with 24 hours: "09:05"
+  // Of a clock with 24 hours: "09:05", in Hungarian "9:05"
   readonly timeOfDay: (hours: number, minutes: number) => string;
   readonly date: (iso: IsoDate, style: DateStyle) => string;
   readonly dateRange: (start: IsoDate, end: IsoDate) => string;

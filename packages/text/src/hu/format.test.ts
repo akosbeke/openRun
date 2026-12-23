@@ -70,7 +70,9 @@ describe('Hungarian measures', () => {
     [f.stepGoal({ type: 'open' }, 'km'), 'kötetlen'],
     [f.temperature(27.5, 'C'), '27,5 °C'],
     [f.vdot(45.2), '45,2'],
-    [f.timeOfDay(9, 5), '09:05'],
+    [f.timeOfDay(9, 5), '9:05'],
+    [f.timeOfDay(0, 0), '0:00'],
+    [f.timeOfDay(21, 30), '21:30'],
   ])('%s', (text, expected) => {
     expect(text).toBe(expected);
   });

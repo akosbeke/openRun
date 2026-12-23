@@ -239,9 +239,31 @@ describe('explain', () => {
       code: 'SESSION_PURPOSE',
       params: { nameId: 'cruise-1mi', purpose: 'threshold' },
     };
-    expect(explain(planned, 'mi')).toMatch(/^Cruise miles /);
-    expect(explain(planned, 'km')).toMatch(/^Cruise miles /);
-    expect(explain(SAMPLES.SESSION_PURPOSE, 'mi')).toMatch(/^Cruise kilometres /);
+    expect(explain(planned, 'mi')).toMatch(/^Cruise miles: /);
+    expect(explain(planned, 'km')).toMatch(/^Cruise miles: /);
+    expect(explain(SAMPLES.SESSION_PURPOSE, 'mi')).toMatch(/^Cruise kilometres: /);
+  });
+
+  // A name can be plural
+  it.each([
+    ['easy', 'aerobic', 'Easy run: the aim is to build your aerobic base at an easy effort.'],
+    ['long-easy', 'endurance', 'Long run: the aim is to build endurance.'],
+    ['easy', 'recovery', 'Easy run: the aim is to help you recover while keeping you moving.'],
+    ['easy', 'raceSpecific', 'Easy run: the aim is to practise the effort of your race.'],
+    ['easy', 'test', 'Easy run: the aim is to measure your current fitness.'],
+    [
+      'intervals-1000',
+      'vo2max',
+      'Kilometre intervals: the aim is to raise your aerobic ceiling (VO2max).',
+    ],
+    ['reps-400', 'speed', '400 m reps: the aim is to sharpen speed and running economy.'],
+    [
+      'cruise-1k',
+      'threshold',
+      'Cruise kilometres: the aim is to lift the pace you can hold for a long time (threshold).',
+    ],
+  ] as const)('says what %s is for: %s', (nameId, purpose, sentence) => {
+    expect(explain({ code: 'SESSION_PURPOSE', params: { nameId, purpose } }, 'km')).toBe(sentence);
   });
 
   it('calls an easy walk by its name, not a run/walk', () => {
@@ -249,7 +271,7 @@ describe('explain', () => {
       code: 'SESSION_PURPOSE',
       params: { nameId: 'easy-walk', purpose: 'aerobic' },
     };
-    expect(explain(walk, 'km')).toMatch(/^Easy walk builds /);
+    expect(explain(walk, 'km')).toMatch(/^Easy walk: /);
   });
 
   it('words the warnings for moved sessions with weekday names', () => {
