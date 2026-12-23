@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plan Says Run: a free and open-source running coach</title>
+    <meta
+      name="description"
+      content="A free and open-source running coach. It writes your plan, puts each run on your Apple Watch, and adjusts when life gets in the way."
+    />
+    <link rel="canonical" href="https://plansays.run/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Plan Says Run" />
+    <meta
+      property="og:description"
+      content="A free and open-source running coach. It writes your plan, puts each run on your Apple Watch, and adjusts when life gets in the way."
+    />
+    <meta property="og:url" content="https://plansays.run/" />
+    <meta property="og:image" content="https://plansays.run/preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/"
+        ><svg class="logo" aria-hidden="true" viewBox="8 18 84 64">
+          <g transform="translate(50 50) scale(0.9) translate(-54 -50)">
+            <path class="track" d="M53 31H37A19 19 0 0 0 37 69H63A19 19 0 0 0 81.44 54.6" />
+            <circle cx="81.44" cy="54.6" r="6.25" />
+            <path d="M53 24.75H62.3L57.9 37.25H53ZM52 24.8H54V37.2H52Z" />
+            <path class="straight" d="M66.1 24.75H90A6.25 6.25 0 0 1 90 37.25H61.7Z" />
+          </g></svg
+        >Plan Says Run</a
+      >
+      <a class="button" href="https://demo.plansays.run">Try the demo</a>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>Plan says run.</h1>
+        <p>
+          A free and open-source running coach. Tell it when your next race is and which days you
+          can run. It writes the plan, puts each run on your Apple Watch, and adjusts when life gets
+          in the way.
+        </p>
+      </div>
+      <nav class="week" aria-label="A training week">
+        <ul>
+          <li>
+            <a href="#mon"
+              ><span class="bars" aria-hidden="true"><span class="bar"></span></span
+              ><span class="letter" aria-hidden="true">M</span><span class="name">Monday</span>
+              <span class="session">Rest</span></a
+            >
+          </li>
+          <li>
+            <a href="#tue"
+              ><span class="bars" aria-hidden="true"><span class="bar"></span></span
+              ><span class="letter" aria-hidden="true">T</span><span class="name">Tuesday</span>
+              <span class="session">Easy run, <span data-demo="tue-km">8</span>&nbsp;km</span></a
+            >
+          </li>
+          <li>
+            <a href="#wed"
+              ><span class="bars" aria-hidden="true"><span class="bar"></span></span
+              ><span class="letter" aria-hidden="true">W</span><span class="name">Wednesday</span>
+              <span class="session">Rest</span></a
+            >
+          </li>
+          <li>
+            <a href="#thu"
+              ><span class="bars" aria-hidden="true"
+                ><span class="bar"></span><span class="bar strength"></span></span
+              ><span class="letter" aria-hidden="true">T</span><span class="name">Thursday</span>
+              <span class="session">Tempo, <span data-demo="thu-km">8.7</span>&nbsp;km</span></a
+            >
+          </li>
+          <li>
+            <a href="#fri"
+              ><span class="bars" aria-hidden="true"><span class="bar"></span></span
+              ><span class="letter" aria-hidden="true">F</span><span class="name">Friday</span>
+              <span class="session">Rest</span></a
+            >
+          </li>
+          <li>
+            <a href="#sat"
+              ><span class="bars" aria-hidden="true"><span class="bar"></span></span
+              ><span class="letter" aria-hidden="true">S</span><span class="name">Saturday</span>
+              <span class="session">Easy run, <span data-demo="sat-km">8</span>&nbsp;km</span></a
+            >
+          </li>
+          <li>
+            <a href="#sun"
+              ><span class="bars" aria-hidden="true"><span class="bar"></span></span
+              ><span class="letter" aria-hidden="true">S</span><span class="name">Sunday</span>
+              <span class="session">Long run, <span data-demo="sun-km">15</span>&nbsp;km</span></a
+            >
+          </li>
+        </ul>
+      </nav>
+      <!-- data-demo: the figure is the demo's, compared by packages/app/e2e-demo/site.spec.ts -->
+      <section class="day" id="mon">
+        <div class="divider" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span
+          ><span></span>
+        </div>
+        <div class="day-head">
+          <p class="day-name">Monday</p>
+          <p class="day-session">Rest</p>
+        </div>
+        <div class="two">
+          <h2>No account, no ads, no tracking</h2>
+          <p>
+            There is nothing to sign up for and nothing to pay. Your training stays on your phone,
+            or on your own server if you want one.
+          </p>
+        </div>
+      </section>
+
+      <section class="day" id="tue">
+        <div class="divider" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span
+          ><span></span>
+        </div>
+        <div class="day-head">
+          <p class="day-name">Tuesday</p>
+          <p class="day-session">Easy run, <span data-demo="tue-km">8</span>&nbsp;km</p>
+        </div>
+        <div class="panel easy">
+          <div class="two">
+            <h2>A plan for your goal</h2>
+            <p>
+              Your first run/walk, a 10K, a marathon, a base without a race, or an easy way back.
+              You say how fit you are and which days are free, and each week follows from that.
+            </p>
+          </div>
+          <figure>
+            <div
+              class="plan"
+              role="img"
+              aria-label="Kilometres a week in a ten-week plan, with lighter weeks 4 and 8 and the race in week 10"
+            >
+              <div class="plan-week">
+                <span class="plan-km" data-demo="week-1">29.1</span><span class="plan-bar"></span
+                ><span>1</span>
+              </div>
+              <div class="plan-week">
+                <span class="plan-km" data-demo="week-2">31.5</span><span class="plan-bar"></span
+                ><span>2</span>
+              </div>
+              <div class="plan-week">
+                <span class="plan-km" data-demo="week-3">34.4</span><span class="plan-bar"></span
+                ><span>3</span>
+              </div>
+              <div class="plan-week">
+                <span class="plan-km" data-demo="week-4">25.1</span><span class="plan-bar"></span
+                ><span>4</span>
+              </div>
+              <div class="plan-week">
+                <span class="plan-km" data-demo="week-5">37.5</span><span class="plan-bar"></span
+                ><span>5</span>
+              </div>
+              <div class="plan-week">
+                <span class="plan-km" data-demo="week-6">39.7</span><span class="plan-bar"></span
+                ><span>6</span>
+              </div>
+              <div class="plan-week">
+                <span class="plan-km" data-demo="week-7">40.2</span><span class="plan-bar"></span
+                ><span>7</span>
+              </div>
+              <div class="plan-week">
+                <span class="plan-km" data-demo="week-8">28.5</span><span class="plan-bar"></span
+                ><span>8</span>
+              </div>
+              <div class="plan-week">
+                <span class="plan-km" data-demo="week-9">42.3</span><span class="plan-bar"></span
+                ><span>9</span>
+              </div>
+              <div class="plan-week">
+                <span class="plan-km" data-demo="week-10">22.6</span><span class="plan-bar"></span
+                ><span>10</span>
+              </div>
+            </div>
+            <figcaption>
+              Ten weeks to a 10 km race, in km a week. Weeks 4 and 8 are lighter on purpose, and
+              week 10 ends with the race.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="day" id="wed">
+        <div class="divider" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span
+          ><span></span>
+        </div>
+        <div class="day-head">
+          <p class="day-name">Wednesday</p>
+          <p class="day-session">Rest</p>
+        </div>
+        <div class="two">
+          <h2>Every run says what it is for</h2>
+          <p>
+            “<span data-demo="easy-why"
+              >Easy run: the aim is to build your aerobic base at an easy effort.</span
+            >” One sentence, on every session, so you know why today is slow.
+          </p>
+        </div>
+      </section>
+
+      <section class="day" id="thu">
+        <div class="divider" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span
+          ><span></span>
+        </div>
+        <div class="day-head">
+          <p class="day-name">Thursday</p>
+          <p class="day-session">
+            Tempo, <span data-demo="thu-km">8.7</span>&nbsp;km, and strength
+          </p>
+        </div>
+        <div class="panel tempo two">
+          <div class="words">
+            <h2>Your watch knows the workout</h2>
+            <p>
+              Warm-up, tempo and cool-down, step by step, in the Apple Watch’s own Workout app.
+              Press start and run. Afterwards the run comes back to your plan through Apple Health.
+            </p>
+          </div>
+          <div class="devices">
+            <img
+              class="phone"
+              src="/src/images/phone.png"
+              width="786"
+              height="1704"
+              alt="Thursday in the app: a continuous tempo run of 8.7 km, about 49 minutes at 5:06 to 5:26 per kilometre"
+            /><img
+              class="watch"
+              src="/src/images/watch.png"
+              width="422"
+              height="514"
+              alt="The coming runs in the Workout app on an Apple Watch"
+            />
+          </div>
+        </div>
+        <div class="panel strength-panel two">
+          <h3>And strength, the same day</h3>
+          <p>Leg day goes where it won’t spoil your next hard run, so the easy days stay easy.</p>
+        </div>
+      </section>
+
+      <section class="day" id="fri">
+        <div class="divider" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span
+          ><span></span>
+        </div>
+        <div class="day-head">
+          <p class="day-name">Friday</p>
+          <p class="day-session">Rest</p>
+        </div>
+        <div class="two">
+          <h2>Life happens, and you decide what changes</h2>
+          <p>
+            Unwell, travelling, a hike with friends. Tell it what came up and it shows you the
+            change, before and after. Nothing moves until you say so.
+          </p>
+        </div>
+        <div class="change">
+          <h3>Not feeling 100%, for 5 days</h3>
+          <div class="change-row">
+            <p>Thu</p>
+            <p class="from">
+              <span class="hidden">Before: </span>Continuous tempo<br /><span data-demo="from-km"
+                >8.7</span
+              >&nbsp;km, strength <span data-demo="from-strength">45</span>&nbsp;min
+            </p>
+            <p class="to">
+              <span class="hidden">After: </span><strong>Easy run</strong><br /><span
+                data-demo="to-km"
+                >6</span
+              >&nbsp;km, strength <span data-demo="to-strength">20</span>&nbsp;min
+            </p>
+          </div>
+          <p class="change-note">
+            The easy runs on Tuesday and Saturday stay, without a pace to keep to.
+          </p>
+        </div>
+      </section>
+
+      <section class="day" id="sat">
+        <div class="divider" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span
+          ><span></span>
+        </div>
+        <div class="day-head">
+          <p class="day-name">Saturday</p>
+          <p class="day-session">Easy run, <span data-demo="sat-km">8</span>&nbsp;km</p>
+        </div>
+        <div class="panel easy">
+          <div class="two">
+            <h2>Made by a runner, in the open</h2>
+            <div>
+              <p>
+                I’m making this for people who love running and don’t want another subscription. I
+                train with it myself. I build it with AI agents and hold it to the standards of any
+                serious software. All of the code is public.
+              </p>
+              <p><a href="https://github.com/akosbeke/plan-says-run">See the code on GitHub</a></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="day" id="sun">
+        <div class="divider" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span
+          ><span></span>
+        </div>
+        <div class="day-head">
+          <p class="day-name">Sunday</p>
+          <p class="day-session">Long run, <span data-demo="sun-km">15</span>&nbsp;km</p>
+        </div>
+        <div class="panel easy two">
+          <div class="words">
+            <h2>The paces don’t come from an AI</h2>
+            <p>
+              They build on the work of the coach and exercise scientist Jack Daniels, who with
+              Jimmy Gilbert turned race results into a measure of fitness in 1979. Your race result
+              goes in, your paces come out.
+            </p>
+            <p>The same input always gives the same plan.</p>
+          </div>
+          <div>
+            <p class="caption">The example runner’s paces</p>
+            <dl class="paces">
+              <div>
+                <dt>Easy</dt>
+                <dd>
+                  <span class="bound">no faster than</span>
+                  <span class="pace" data-demo="pace-easy">6:03</span> /km
+                </dd>
+              </div>
+              <div>
+                <dt>Marathon</dt>
+                <dd><span class="pace" data-demo="pace-marathon">5:38</span> /km</dd>
+              </div>
+              <div>
+                <dt>Threshold</dt>
+                <dd><span class="pace" data-demo="pace-threshold">5:16</span> /km</dd>
+              </div>
+              <div>
+                <dt>Interval</dt>
+                <dd><span class="pace" data-demo="pace-interval">4:51</span> /km</dd>
+              </div>
+              <div>
+                <dt>Repetition</dt>
+                <dd><span class="pace" data-demo="pace-repetition">4:34</span> /km</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="ways">
+        <h2>Start here</h2>
+        <ul>
+          <li>
+            <h3>In your browser</h3>
+            <p>The app with an example runner’s plan. Swap in your own when you’re ready.</p>
+            <a href="https://demo.plansays.run">Try the demo</a>
+          </li>
+          <li>
+            <h3>On your iPhone</h3>
+            <p>Not in the App Store yet. With a Mac and Xcode you can build it yourself.</p>
+            <a
+              href="https://github.com/akosbeke/plan-says-run/blob/main/docs/SELF_HOSTING.md#build-the-iphone-app"
+              >How to build it</a
+            >
+          </li>
+          <li>
+            <h3>On your own server</h3>
+            <p>Optional. It keeps your devices in sync and opens the app in any browser.</p>
+            <a href="https://github.com/akosbeke/plan-says-run/blob/main/docs/SELF_HOSTING.md"
+              >How to set it up</a
+            >
+          </li>
+        </ul>
+      </section>
+    </main>
+    <footer>
+      <p>Not medical advice: if something hurts, listen to your body, not the plan.</p>
+      <p class="links">
+        <a href="https://github.com/akosbeke/plan-says-run">GitHub</a
+        ><a href="https://github.com/akosbeke/plan-says-run/blob/main/LICENSE">MPL-2.0</a>
+      </p>
+    </footer>
+  </body>
+</html>

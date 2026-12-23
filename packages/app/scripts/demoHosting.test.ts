@@ -20,3 +20,9 @@ it('gives every page the policy, and only the assets the long caching', () => {
     expect(headersFor(path)).not.toHaveProperty('Cache-Control');
   }
 });
+
+it('takes the rules of another site', () => {
+  const rules = { '/*': { A: 'b' } };
+  expect(headersFile(rules)).toBe('/*\n  A: b\n');
+  expect(headersFor('/x', rules)).toEqual({ A: 'b' });
+});

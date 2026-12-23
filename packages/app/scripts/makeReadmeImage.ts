@@ -5,15 +5,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { Browser } from '@playwright/test';
+import { capturePhone, withDemo } from './demoShot.ts';
 import { iconSvg } from './makeIcons.ts';
 
 const WIDTH = 1200;
 const HEIGHT = 560;
-// The example's own today is always an easy run; two days later is a run in the panel's orange
-const NOW = '2027-04-06T09:41:00+02:00';
-const SHOWN_DAY = /^Thursday 8 April/;
-const SHOWN_RUN = /Continuous tempo/;
 
 const FONT_WEIGHTS = [400, 600, 800];
 
@@ -71,37 +67,10 @@ p{margin-top:20px;font-size:29px;font-weight:600;letter-spacing:-.02em;line-heig
 </main>`;
 }
 
-async function capturePhone(browser: Browser, url: string): Promise<Buffer> {
-  const page = await browser.newPage({
-    viewport: { width: 393, height: 852 },
-    deviceScaleFactor: 3,
-    colorScheme: 'dark',
-    reducedMotion: 'reduce',
-    locale: 'en-IE',
-    timezoneId: 'Europe/Berlin',
-  });
-  await page.addInitScript(() => Object.assign(window, { plansaysSkipSplash: true }));
-  await page.clock.setFixedTime(new Date(NOW));
-  await page.goto(url);
-  await page.getByRole('button', { name: 'Hide', exact: true }).click();
-  await page.getByRole('button', { name: SHOWN_DAY }).click();
-  await page.getByRole('heading', { level: 2, name: SHOWN_RUN }).waitFor();
-  return page.screenshot({ animations: 'disabled' });
-}
-
 async function main(): Promise<void> {
-  // Imported here: Playwright's import fails inside a unit test
-  const { chromium } = await import('@playwright/test');
-  const { createServer } = await import('vite');
-  const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const IMAGES = join(APP, '../../docs/images');
-  const server = await createServer({ root: APP, mode: 'demo', server: { port: 5182 } });
-  const browser = await chromium.launch();
-  try {
-    await server.listen();
-    const url = server.resolvedUrls?.local[0];
-    if (url === undefined) throw new Error('The demo has no local address');
-    const phone = dataUrl('image/png', await capturePhone(browser, url));
+  const IMAGES = join(dirname(fileURLToPath(import.meta.url)), '../../../docs/images');
+  await withDemo(async (browser, url) => {
+    const phone = dataUrl('image/png', await capturePhone(browser, url, 3));
     const watch = dataUrl('image/png', readFileSync(join(IMAGES, 'watch.png')));
     const page = await browser.newPage({
       viewport: { width: WIDTH, height: HEIGHT },
@@ -110,10 +79,7 @@ async function main(): Promise<void> {
     await page.setContent(heroHtml({ phone, watch }));
     await page.evaluate(() => document.fonts.ready);
     writeFileSync(join(IMAGES, 'hero.png'), await page.screenshot({ omitBackground: true }));
-  } finally {
-    await browser.close();
-    await server.close();
-  }
+  });
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {

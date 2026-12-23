@@ -1,18 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { anchorsIn } from './markdown';
 
 // Vitest runs in packages/app
 const root = `${process.cwd()}/../../`;
 const read = (path: string) => readFileSync(root + path, 'utf8');
-
-const anchorOf = (heading: string) =>
-  heading
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
-    .trim()
-    .replace(/\s/g, '-');
-
-const anchorsIn = (markdown: string) =>
-  [...markdown.matchAll(/^#+ (.+)$/gm)].map((m) => anchorOf(m[1] ?? ''));
 
 function relativeLinks(markdown: string): { file: string; anchor: string | undefined }[] {
   return [...markdown.matchAll(/\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"/g)]
