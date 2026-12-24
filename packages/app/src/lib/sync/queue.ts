@@ -12,9 +12,10 @@ import type { Operation, TrainingDocument } from '@plansays/training';
 import type { LogPage, SendAnswer } from './client';
 import type { Hold, QueueEntry, SyncState } from './types';
 
-export type Effect = 'none' | 'catchUp' | 'download' | 'disconnect';
+export type Effect = 'none' | 'catchUp' | 'download' | 'choose' | 'disconnect';
 // download: the controller fetches the document; same generation → replace with the queue on top;
-// another generation (the account was cleared or replaced elsewhere) → the which-to-keep choice
+// another generation (the account was cleared or replaced elsewhere) → the which-to-keep choice.
+// choose: that choice in any case, as an older copy of the server's data was put back
 export type Step = {
   readonly state: SyncState;
   readonly effect: Effect;
@@ -106,7 +107,7 @@ export function onAnswer(
       const queue = without(state, entry);
       const next: SyncState = {
         ...state,
-        confirmed: { version: answer.version, doc },
+        confirmed: { version: answer.version, last: entry.id, doc },
         queue,
         ...(queue.length === 0 ? { syncedAt: now } : {}),
       };
@@ -147,6 +148,8 @@ export function onAnswer(
       return held(state, { kind: 'broken', reason: answer.status });
     case 'download':
       return { state, effect: 'download' };
+    case 'diverged':
+      return { state, effect: 'choose' };
     case 'unauthorized':
       return { state, effect: 'disconnect' };
     case 'offline':
@@ -166,7 +169,7 @@ export function applyLog(state: SyncState, page: LogPage['operations']): SyncSta
         `Log version ${version} does not follow confirmed version ${confirmed.version}`,
       );
     }
-    confirmed = { version, doc: applyOperation(confirmed.doc, operation).doc };
+    confirmed = { version, last: id, doc: applyOperation(confirmed.doc, operation).doc };
     queue = queue.filter((e) => e.id !== id);
   }
   return { ...state, confirmed, queue };

@@ -176,7 +176,7 @@ function applyPreview(
         'cannot be applied: the assistant was disconnected',
       );
     case 'idReused':
-    case 'invalid':
+    case 'diverged':
       throw new Error(`Applying a preview gave ${result.status}`);
   }
 }

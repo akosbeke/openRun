@@ -3,6 +3,7 @@ import type { FC } from 'react';
 import { ALTITUDE_PACE_CUTOFF_M, FEET_PER_METRE, ceilingFt, daysBetween } from '@plansays/engine';
 import type { IsoDate, Plan } from '@plansays/engine';
 import { unbroken } from '@plansays/text';
+import { parseWhole } from '../lib/decimalInput';
 import type { Propose } from '../lib/planStore';
 import { startMessage, useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
@@ -28,7 +29,7 @@ export const AltitudeSheet: FC<{
   const [error, setError] = useProblem();
   const hintId = useId();
 
-  const elevation = /^\d+$/.test(text.trim()) ? Number(text) : NaN;
+  const elevation = parseWhole(text) ?? NaN;
   const valid = start !== '' && end !== '' && start <= end && !Number.isNaN(elevation);
   const noPaces = feet ? ceilingFt(ALTITUDE_PACE_CUTOFF_M) : ALTITUDE_PACE_CUTOFF_M;
 

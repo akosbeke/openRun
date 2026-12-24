@@ -314,6 +314,27 @@ describe('Workout', () => {
     expect(container.querySelector('b')).toBeNull();
   });
 
+  it('leaves out a reason this version does not know', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const id = '2026-12-03-strength-1';
+    const damaged = structuredClone(benchmark) as unknown as {
+      weeks: { sessions: { id: string; why: unknown[] }[] }[];
+    };
+    const session = damaged.weeks.flatMap((w) => w.sessions).find((s) => s.id === id);
+    session?.why.push(
+      { code: 'STRENGTH_PLACEMENT', params: { type: 'legs', reason: 'restDay' } },
+      { code: 'NOT_A_CODE' },
+    );
+    show(id);
+    const known = screen.getByRole('region', { name: text.plan.session.page.why }).textContent;
+    cleanup();
+    render(<Workout plan={damaged as unknown as Plan} date="2026-12-01" id={id} {...props} />);
+    expect(screen.getByRole('region', { name: text.plan.session.page.why }).textContent).toBe(
+      known,
+    );
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
   it('shows More for every session from today on, not for a past one', () => {
     show('2026-12-12-run-1');
     expect(moveButton()).toBeTruthy();
@@ -470,6 +491,23 @@ describe('Workout logging', () => {
         .getAttribute('aria-pressed');
     expect(pressed('Where you ran', 'Treadmill')).toBe('true');
     expect(pressed('Effort', '8')).toBe('true');
+  });
+
+  it('takes the speeds of a treadmill run done before its planned day', () => {
+    render(
+      <Workout
+        plan={benchmark}
+        date="2026-11-25"
+        id={CRUISE}
+        {...props}
+        today="2026-11-25"
+        pendingTreadmill={[
+          { planId: 'p1', plannedId: CRUISE, sessionId: CRUISE, date: '2026-11-25', effort: 8 },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
+    expect(screen.getByRole('dialog', { name: 'Log run' })).toBeTruthy();
   });
 
   it('saves the log through onLog', () => {

@@ -8,6 +8,7 @@ import type {
   Plan,
   RaceResult,
   RaceSession,
+  Reason,
   RunSession,
   RunSummary,
   Session,
@@ -16,6 +17,7 @@ import type {
   TuneUpSession,
 } from '@plansays/engine';
 import {
+  InvalidRequestError,
   STANDARD_DISTANCES,
   distanceMetres,
   linkableRuns,
@@ -79,6 +81,17 @@ const TextPanel = ({ title, texts }: { title: string; texts: readonly string[] }
     </Panel>
   );
 
+// None for a reason in a damaged plan, or one of a later version, that has no words here
+function knownReason(reason: Reason, unit: DistanceUnit, text: Text): string[] {
+  try {
+    return [text.reason(reason, unit)];
+  } catch (e) {
+    if (!(e instanceof InvalidRequestError)) throw e;
+    console.warn('Leaving out a reason this version does not know', e);
+    return [];
+  }
+}
+
 // The reasons the hero does not show already
 function Why({ session, hero }: { session: Session; hero: SessionHero }) {
   const unit = useUnit();
@@ -86,7 +99,7 @@ function Why({ session, hero }: { session: Session; hero: SessionHero }) {
   const purpose = purposeOf(session);
   const texts = [...(purpose ? [purpose] : []), ...otherReasons(session)]
     .filter((reason) => reason !== hero.reason)
-    .map((reason) => text.reason(reason, unit));
+    .flatMap((reason) => knownReason(reason, unit, text));
   return <TextPanel title={text.plan.session.page.why} texts={texts} />;
 }
 
@@ -296,6 +309,8 @@ function RunPage({
   const hero = useSessionHero(run, ctx, record, mode);
   // An open session can be linked before its day, to a run made earlier in the week
   const started = today >= run.date;
+  // A treadmill run done before its planned day takes its speeds at once
+  const loggable = !readOnly && (started || pending !== undefined);
   const linkable = readOnly || pending ? [] : linkableRuns(plan, run, counted, takenRunIds);
   const trialTimeS = timeTrialTime(record);
   return (
@@ -318,7 +333,7 @@ function RunPage({
         </Panel>
       )}
       <Why session={run} hero={hero} />
-      {(log || (started && !readOnly) || linkable.length > 0) && (
+      {(log || loggable || linkable.length > 0) && (
         <Panel>
           {log && (
             <Row
@@ -336,7 +351,7 @@ function RunPage({
               }
             />
           )}
-          {!log && !readOnly && started && (
+          {!log && loggable && (
             <Row
               icon={pending ? 'sliders' : 'activity'}
               title={pending ? words.addSpeeds : words.logRun}

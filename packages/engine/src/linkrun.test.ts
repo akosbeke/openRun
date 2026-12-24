@@ -132,6 +132,13 @@ describe('linkRun on an open session', () => {
     expect(logFor(result.plan, other.id)).toEqual(done(other));
   });
 
+  it('logs on its own day when the run of that day waits for its treadmill speeds', () => {
+    const result = linkRun(plan, quality.id, summary(other.date), today, undefined, [other.id]);
+    expect(result.sessionId).toBe(quality.id);
+    expect(result).not.toHaveProperty('movedFrom');
+    expect(runById(result.plan, other.id)).toEqual(other);
+  });
+
   it('logs on its own day when the run was on the race day', () => {
     const race = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'race');
     const session = runs.find(

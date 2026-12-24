@@ -161,7 +161,8 @@ const LEG_DAYS: Record<StrengthPrefs['legDay'], Choice> = {
   },
   separate: {
     label: 'On separate days',
-    detail: 'On easy or rest days, two days or more before a hard run.',
+    detail:
+      'On easy or rest days. Moderate and heavy sessions stay two days or more before a hard run.',
   },
 };
 

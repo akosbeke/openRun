@@ -40,6 +40,9 @@ function first(seen: Seen[]): Seen {
 const health = (server: string | undefined = '0.4.0') =>
   new Response(JSON.stringify({ status: 'ok', app: 'openrun', server }));
 
+// What the phone confirmed last
+const SEEN = { version: 2, last: 'op-2' };
+
 const bodyOf = (seen: Seen[]): unknown => JSON.parse(first(seen).init.body as string);
 
 function setup(answer: (() => Response) | Error, healthAnswer = () => health(), version = '0.4.0') {
@@ -63,7 +66,7 @@ const reply = (code: number, body: unknown) => () =>
   new Response(JSON.stringify(body), { status: code });
 
 const sendWith = (code: number, body: unknown) =>
-  setup(reply(code, body)).client.send(entry, 'gen-1');
+  setup(reply(code, body)).client.send(entry, 'gen-1', SEEN);
 
 describe('send', () => {
   it('maps 200 applied', async () => {
@@ -159,6 +162,7 @@ describe('send', () => {
     [422, 'updateServer'],
     [426, 'updateApp'],
     [409, 'download'],
+    [409, 'diverged'],
     [409, 'idReused'],
     [400, 'invalid'],
     [413, 'tooLarge'],
@@ -170,7 +174,7 @@ describe('send', () => {
   it('says offline when fetch rejects, and logs only the error name', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { client } = setup(new TypeError('failed for https://run.example.com secret-key'));
-    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+    expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'offline' });
     expect(warn).toHaveBeenCalledWith(expect.any(String), 'TypeError');
     expect(JSON.stringify(warn.mock.calls)).not.toMatch(/secret-key|failed for/);
     warn.mockRestore();
@@ -182,7 +186,7 @@ describe('send', () => {
 
   it('says invalid for a non-JSON answer', async () => {
     const { client } = setup(() => new Response('<html>', { status: 200 }));
-    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'invalid' });
+    expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'invalid' });
   });
 
   it('says invalid for an applied answer that lacks fields', async () => {
@@ -196,13 +200,15 @@ describe('send', () => {
 
   it('sends the id, base, operation, expect and generation', async () => {
     const { client, seen } = setup(reply(409, { status: 'download' }));
-    await client.send(entry, 'gen-1');
+    await client.send(entry, 'gen-1', SEEN);
     expect(bodyOf(seen)).toEqual({
       id: 'op-1',
       base: 2,
       operation: operationJson,
       expect: 'abc',
       generation: 'gen-1',
+      after: 2,
+      last: 'op-2',
     });
   });
 
@@ -217,7 +223,7 @@ describe('send', () => {
       }) as unknown as typeof fetch,
       version: '0.1.0',
     });
-    expect(await client.send(entry, undefined)).toEqual({ status: 'unauthorized' });
+    expect(await client.send(entry, undefined, SEEN)).toEqual({ status: 'unauthorized' });
     expect(seen).toEqual([]);
   });
 });
@@ -339,13 +345,13 @@ describe('requests of a page the server serves', () => {
 
   it('are unauthorized once the session has ended', async () => {
     const { client } = session(401, { status: 'unauthorized' });
-    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'unauthorized' });
+    expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'unauthorized' });
     expect(await client.document()).toEqual({ status: 'unauthorized' });
   });
 
   it('change nothing when the server forbids them', async () => {
     const { client } = session(403, { status: 'forbidden' });
-    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'invalid' });
+    expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'invalid' });
     expect(await client.upload(emptyDocument, new Map())).toEqual({ status: 'invalid' });
     expect(await client.clear()).toBe('invalid');
   });
@@ -386,21 +392,23 @@ describe('operations', () => {
         more: true,
       }),
     );
-    const page = await client.operations('gen-1', 2);
-    expect(first(seen).url).toBe('https://run.example.com/api/operations?generation=gen-1&after=2');
+    const page = await client.operations('gen-1', SEEN);
+    expect(first(seen).url).toBe(
+      'https://run.example.com/api/operations?generation=gen-1&after=2&last=op-2',
+    );
     expect(page).toMatchObject({ more: true, operations: [{ version: 3, id: 'op-3' }] });
   });
 
-  it('says download for a changed generation', async () => {
-    const { client } = setup(reply(409, { status: 'download' }));
-    expect(await client.operations('gen-1', 0)).toEqual({ status: 'download' });
+  it.each(['download', 'diverged'] as const)('says %s for another history', async (status) => {
+    const { client } = setup(reply(409, { status }));
+    expect(await client.operations('gen-1', { version: 0 })).toEqual({ status });
   });
 
   it('says invalid for an operation that does not parse', async () => {
     const { client } = setup(
       reply(200, { operations: [{ version: 3, id: 'x', operation: { op: 'nope' } }], more: false }),
     );
-    expect(await client.operations('gen-1', 2)).toEqual({ status: 'invalid' });
+    expect(await client.operations('gen-1', { version: 2 })).toEqual({ status: 'invalid' });
   });
 });
 
@@ -430,8 +438,8 @@ describe('an answer this version cannot read', () => {
   const read = async (server: string, version: string) => {
     const from = (answer: () => Response) => setup(answer, () => health(server), version).client;
     return [
-      await from(unknown.recheck).send(entry, 'gen-1'),
-      await from(unknown.operations).operations('gen-1', 2),
+      await from(unknown.recheck).send(entry, 'gen-1', SEEN),
+      await from(unknown.operations).operations('gen-1', { version: 2 }),
       await from(unknown.document).document(),
       await from(unknown.track).track('r1'),
     ];
@@ -554,8 +562,8 @@ describe('a server too old for this format', () => {
       const { client, seen } = setup(reply(200, {}), () => health(server ?? 'none'));
       const refused = { status: 'updateServer' };
       expect(await client.status()).toEqual(refused);
-      expect(await client.send(entry, 'gen-1')).toEqual(refused);
-      expect(await client.operations('gen-1', 0)).toEqual(refused);
+      expect(await client.send(entry, 'gen-1', SEEN)).toEqual(refused);
+      expect(await client.operations('gen-1', { version: 0 })).toEqual(refused);
       expect(await client.document()).toEqual(refused);
       expect(await client.track('r1')).toEqual(refused);
       expect(await client.upload(emptyDocument, new Map())).toEqual(refused);
@@ -688,7 +696,7 @@ describe('a request without an answer', () => {
 
   it('says updateServer when Plan Says Run is there but refuses the app’s headers', async () => {
     const { client, seen } = failing({ health: healthy, status: blocked });
-    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'updateServer' });
+    expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'updateServer' });
     // The change itself is sent once
     expect(seen.map((s) => s.url)).toEqual([
       HEALTH,
@@ -709,14 +717,14 @@ describe('a request without an answer', () => {
   it('says offline when the connection is lost between the checks', async () => {
     const health = once(blocked).mockImplementationOnce(healthy);
     const { client } = failing({ health, status: blocked });
-    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+    expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'offline' });
   });
 
   it('says updateServer on every route', async () => {
     const { client } = failing({ health: healthy, status: blocked });
     const refused = { status: 'updateServer' };
     expect(await client.status()).toEqual(refused);
-    expect(await client.operations('gen-1', 0)).toEqual(refused);
+    expect(await client.operations('gen-1', { version: 0 })).toEqual(refused);
     expect(await client.document()).toEqual(refused);
     expect(await client.track('r1')).toEqual(refused);
     expect(await client.upload(emptyDocument, new Map())).toEqual(refused);
@@ -727,7 +735,7 @@ describe('a request without an answer', () => {
     'says offline when the status check gets a %i: the connection dropped for a moment',
     async (code) => {
       const { client } = failing({ health: healthy, status: answer(code, {}) });
-      expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+      expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'offline' });
     },
   );
 
@@ -737,7 +745,7 @@ describe('a request without an answer', () => {
     ['a gateway error', answer(502, {})],
   ])('says offline when the health check gets %s, without a second check', async (_, health) => {
     const { client, seen } = failing({ health: once(health), status: blocked });
-    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+    expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'offline' });
     expect(seen.map((s) => s.url)).not.toContain(STATUS);
   });
 
@@ -749,7 +757,7 @@ describe('a request without an answer', () => {
       .spyOn(AbortSignal, 'timeout')
       .mockImplementation(() => AbortSignal.abort(new DOMException('slow', 'TimeoutError')));
     const { client } = failing(checks);
-    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+    expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'offline' });
     expect(timeout).toHaveBeenCalledWith(5000);
   });
 });
@@ -817,9 +825,9 @@ describe('the language of the runner', () => {
 
   it('goes with every request, as it is then', async () => {
     const { client, server, reached } = serving('0.4.0');
-    await client.operations('gen-1', 0);
+    await client.operations('gen-1', { version: 0 });
     server.language = 'en-DE';
-    await client.send(entry, 'gen-1');
+    await client.send(entry, 'gen-1', SEEN);
     expect(reached).toEqual([
       { path: '/api/operations', language: 'hu-HU' },
       { path: '/api/operations', language: 'en-DE' },
@@ -830,33 +838,33 @@ describe('the language of the runner', () => {
     'refused by an older server put back while the app runs, asks for its update: %s',
     async (version) => {
       const { client, server, reached } = serving('0.4.0');
-      await client.operations('gen-1', 0);
+      await client.operations('gen-1', { version: 0 });
       server.version = version;
-      expect(await client.send(entry, 'gen-1')).toEqual({ status: 'updateServer' });
-      expect(await client.send(entry, 'gen-1')).toEqual({ status: 'updateServer' });
+      expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'updateServer' });
+      expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'updateServer' });
       expect(reached).toHaveLength(1);
     },
   );
 
   it('reads as offline, not as a server to update, when that server misses one check', async () => {
     const { client, server } = serving('0.4.0');
-    await client.operations('gen-1', 0);
+    await client.operations('gen-1', { version: 0 });
     server.version = '0.2.0';
     server.missedHealth = 1;
-    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
-    expect(await client.send(entry, 'gen-1')).toEqual({ status: 'updateServer' });
+    expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'offline' });
+    expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'updateServer' });
   });
 
   it('changes nothing about a lost connection, before or after the server is known', async () => {
     const { client, server } = serving('0.4.0');
-    await client.operations('gen-1', 0);
+    await client.operations('gen-1', { version: 0 });
     for (const version of ['0.4.0', '0.5.0']) {
       server.version = version;
       server.offline = false;
-      expect(await client.operations('gen-1', 0)).toEqual(LOG);
+      expect(await client.operations('gen-1', { version: 0 })).toEqual(LOG);
       server.offline = true;
-      expect(await client.operations('gen-1', 0)).toEqual({ status: 'offline' });
-      expect(await client.send(entry, 'gen-1')).toEqual({ status: 'offline' });
+      expect(await client.operations('gen-1', { version: 0 })).toEqual({ status: 'offline' });
+      expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'offline' });
     }
   });
 });

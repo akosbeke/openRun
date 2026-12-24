@@ -371,6 +371,14 @@ describe('explain', () => {
     expect(() => explain(unknown, 'km')).toThrow(InvalidRequestError);
   });
 
+  it('throws a typed error on an unknown strength type or placement', () => {
+    const odd = [
+      { code: 'STRENGTH_PLACEMENT', params: { type: 'legs', reason: 'restDay' } },
+      { code: 'STRENGTH_PLACEMENT', params: { type: 'lower', reason: 'someday' } },
+    ] as unknown as Reason[];
+    for (const reason of odd) expect(() => explain(reason, 'km')).toThrow(InvalidRequestError);
+  });
+
   it('names every placement reason and strength type in words', () => {
     for (const reason of ['withHardRun', 'qualityDay', 'restDay', 'easyDay'] as const) {
       for (const type of ['lower', 'upper', 'full', 'core'] as const) {

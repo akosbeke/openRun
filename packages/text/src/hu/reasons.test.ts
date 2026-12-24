@@ -411,6 +411,8 @@ describe('Hungarian reasons', () => {
     const odd = [
       { code: 'NOT_A_CODE' },
       { code: 'STRENGTH_DROPPED', params: { week: 1, type: 'legs' } },
+      { code: 'STRENGTH_PLACEMENT', params: { type: 'legs', reason: 'restDay' } },
+      { code: 'STRENGTH_PLACEMENT', params: { type: 'lower', reason: 'someday' } },
       {
         code: 'STRENGTH_DOWNGRADED',
         params: {

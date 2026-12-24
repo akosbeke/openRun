@@ -74,7 +74,7 @@ describe('the sync status', () => {
     });
     expect(choose).toEqual({
       title: 'Which training to keep?',
-      sub: "Your server's training was replaced on another device.",
+      sub: "Your server's training was replaced on another device, or a backup of it was put back.",
     });
   });
 
