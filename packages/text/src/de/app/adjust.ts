@@ -76,6 +76,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
           noPaces: 'Ohne Pace-Vorgaben',
         },
       },
+      startTime: { title: 'Startzeit', notSet: 'Nicht festgelegt' },
     },
 
     preview: 'Vorschau',
@@ -170,6 +171,8 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
         `Ab ${f.temperature(from, unit)} werden die Paces langsamer. Ab ${f.temperature(noPacesFrom, unit)} läufst du nach Intensität und Puls.`,
       clear: 'Doch nicht heiß',
     },
+
+    startTime: { time: 'Uhrzeit', remove: 'Uhrzeit entfernen' },
 
     log: {
       outcome: 'Gelaufen?',

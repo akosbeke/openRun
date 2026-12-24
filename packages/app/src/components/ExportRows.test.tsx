@@ -35,6 +35,7 @@ const nothing: RestoreSummary = {
   activitiesAdded: 0,
   activitiesUnreadableHere: false,
   runsHere: 0,
+  startTimesChanged: 0,
   unlogged: 0,
   unreadable: [],
   incomplete: false,

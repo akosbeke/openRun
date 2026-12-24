@@ -96,7 +96,7 @@ describe('ErrorBoundary', () => {
     const reload = vi.fn();
     vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload });
     localStorage.setItem(PLAN_KEY, '{}');
-    localStorage.setItem(FORMAT_KEY, '5');
+    localStorage.setItem(FORMAT_KEY, '6');
     localStorage.setItem(DRAFT_KEY, '{}');
     render(
       <ErrorBoundary>
@@ -106,7 +106,7 @@ describe('ErrorBoundary', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset saved plan' }));
     await waitFor(() => expect(reload).toHaveBeenCalledOnce());
     expect(localStorage.getItem(PLAN_KEY)).toBeNull();
-    expect(localStorage.getItem(FORMAT_KEY)).toBe('5');
+    expect(localStorage.getItem(FORMAT_KEY)).toBe('6');
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 

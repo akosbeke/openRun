@@ -8,6 +8,7 @@ type NoticeCode =
   | 'noPlan'
   | 'unsaved'
   | 'logUnsaved'
+  | 'startTimesUnreadable'
   | 'resultUnarchived'
   | 'nextNotRestored'
   | 'archiveFailed'

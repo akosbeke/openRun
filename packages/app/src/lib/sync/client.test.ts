@@ -3,6 +3,7 @@ import { emptyDocument, makeOperation } from '@plansays/training';
 import type { ImportOutcome, Operation } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
+import { isAtLeast } from '../version';
 import { checkAddress, createClient } from './client';
 import type { QueueEntry } from './types';
 
@@ -36,7 +37,7 @@ function first(seen: Seen[]): Seen {
 }
 
 // What /health answers, which the client asks for the server's version before its first request
-const health = (server: string | undefined = '0.2.0') =>
+const health = (server: string | undefined = '0.4.0') =>
   new Response(JSON.stringify({ status: 'ok', app: 'openrun', server }));
 
 // What the phone confirmed last
@@ -44,7 +45,7 @@ const SEEN = { version: 2, last: 'op-2' };
 
 const bodyOf = (seen: Seen[]): unknown => JSON.parse(first(seen).init.body as string);
 
-function setup(answer: (() => Response) | Error, healthAnswer = () => health(), version = '0.2.0') {
+function setup(answer: (() => Response) | Error, healthAnswer = () => health(), version = '0.4.0') {
   const seen: Seen[] = [];
   const fetchFake = ((url: string, init: RequestInit) => {
     seen.push({ url, init });
@@ -232,7 +233,7 @@ describe('requests', () => {
     const { client, seen } = setup(reply(404, { status: 'empty' }));
     await client.document();
     const headers = first(seen).init.headers as Record<string, string>;
-    expect(headers['OpenRun-Client-Version']).toBe('0.2.0');
+    expect(headers['OpenRun-Client-Version']).toBe('0.4.0');
     expect(headers.Authorization).toBe('Bearer secret-key');
   });
 
@@ -303,22 +304,22 @@ describe('requests of a page the server serves', () => {
       address: 'https://run.example.com',
       session: true,
       language: () => 'hu-HU',
-      version: '0.3.0',
+      version: '0.4.0',
       fetch: ((url: string, init: RequestInit) => {
         seen.push({ url, init });
-        return Promise.resolve(url.endsWith('/health') ? health('0.3.0') : reply(code, body)());
+        return Promise.resolve(url.endsWith('/health') ? health() : reply(code, body)());
       }) as unknown as typeof fetch,
     });
     return { client, seen };
   };
 
   it('carry the cookie of the session, and no key or waiting run ids', async () => {
-    const { client, seen } = session(200, { account: 'Ana', minimumClient: '0.2.0' });
-    expect(await client.status()).toEqual({ account: 'Ana', minimumClient: '0.2.0' });
+    const { client, seen } = session(200, { account: 'Ana', minimumClient: '0.4.0' });
+    expect(await client.status()).toEqual({ account: 'Ana', minimumClient: '0.4.0' });
     const { init } = first(seen);
     expect(init.credentials).toBe('same-origin');
     expect(init.headers).toEqual({
-      'OpenRun-Client-Version': '0.3.0',
+      'OpenRun-Client-Version': '0.4.0',
       'OpenRun-Time-Zone': Intl.DateTimeFormat().resolvedOptions().timeZone,
       'OpenRun-Language': 'hu-HU',
     });
@@ -424,7 +425,7 @@ describe('track', () => {
 });
 
 describe('an answer this version cannot read', () => {
-  // Shaped as each route's, with a part no 0.2.0 knows
+  // Shaped as each route's, with a part no 0.4.0 knows
   const unknown = {
     recheck: reply(409, { status: 'recheck', version: 5, document: { unit: 'furlong' } }),
     operations: reply(200, {
@@ -445,32 +446,32 @@ describe('an answer this version cannot read', () => {
   };
 
   it.each([
-    ['0.3.0', '0.2.0'],
+    ['0.5.0', '0.4.0'],
     ['0.10.0', '0.9.0'],
-    ['1.0.0', '0.2.0'],
+    ['1.0.0', '0.4.0'],
   ])('asks for an update of the app when the server is newer: %s for %s', async (server, app) => {
     expect(await read(server, app)).toEqual(Array(4).fill({ status: 'updateApp' }));
   });
 
   it.each([
-    ['0.2.0', '0.2.0'],
-    ['0.2.0', '0.3.0'],
-    ['0.2.0', '0.10.0'],
+    ['0.4.0', '0.4.0'],
+    ['0.4.0', '0.5.0'],
+    ['0.4.0', '0.10.0'],
   ])('is broken when the server is not newer: %s for %s', async (server, app) => {
     expect(await read(server, app)).toEqual(Array(4).fill({ status: 'invalid' }));
   });
 
   it('reads the version again, as the server may have been updated since', async () => {
-    let server = '0.2.0';
+    let server = '0.4.0';
     const { client } = setup(unknown.document, () => health(server));
     expect(await client.document()).toEqual({ status: 'invalid' });
-    server = '0.3.0';
+    server = '0.5.0';
     expect(await client.document()).toEqual({ status: 'updateApp' });
   });
 
   it('goes by the version it knows when the server cannot be asked again', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const answers = [() => health('0.3.0'), reply(502, {})];
+    const answers = [() => health('0.5.0'), reply(502, {})];
     const { client } = setup(unknown.document, () => (answers.shift() ?? reply(502, {}))());
     expect(await client.document()).toEqual({ status: 'updateApp' });
     warn.mockRestore();
@@ -554,20 +555,24 @@ describe('token', () => {
 });
 
 describe('a server too old for this format', () => {
-  it.each(['0.1.0', '0.1.12', undefined])('is refused on every route: %s', async (server) => {
-    const { client, seen } = setup(reply(200, {}), () => health(server ?? 'none'));
-    const refused = { status: 'updateServer' };
-    expect(await client.status()).toEqual(refused);
-    expect(await client.send(entry, 'gen-1', SEEN)).toEqual(refused);
-    expect(await client.operations('gen-1', { version: 0 })).toEqual(refused);
-    expect(await client.document()).toEqual(refused);
-    expect(await client.track('r1')).toEqual(refused);
-    expect(await client.upload(emptyDocument, new Map())).toEqual(refused);
-    expect(await client.clear()).toBe('updateServer');
-    expect(new Set(seen.map((s) => s.url))).toEqual(new Set(['https://run.example.com/health']));
-  });
+  // 0.3.0 would take a whole upload and drop its start times
+  it.each(['0.1.0', '0.1.12', '0.3.0', undefined])(
+    'is refused on every route: %s',
+    async (server) => {
+      const { client, seen } = setup(reply(200, {}), () => health(server ?? 'none'));
+      const refused = { status: 'updateServer' };
+      expect(await client.status()).toEqual(refused);
+      expect(await client.send(entry, 'gen-1', SEEN)).toEqual(refused);
+      expect(await client.operations('gen-1', { version: 0 })).toEqual(refused);
+      expect(await client.document()).toEqual(refused);
+      expect(await client.track('r1')).toEqual(refused);
+      expect(await client.upload(emptyDocument, new Map())).toEqual(refused);
+      expect(await client.clear()).toBe('updateServer');
+      expect(new Set(seen.map((s) => s.url))).toEqual(new Set(['https://run.example.com/health']));
+    },
+  );
 
-  it.each(['0.2.0', '0.10.0', '1.0.0', '0.3.0-beta.1'])(
+  it.each(['0.4.0', '0.10.0', '1.0.0', '0.5.0-beta.1'])(
     '%s is new enough, and is asked once',
     async (server) => {
       const { client, seen } = setup(reply(404, { status: 'empty' }), () => health(server));
@@ -600,7 +605,7 @@ describe('a server too old for this format', () => {
     let server = '0.1.0';
     const { client } = setup(reply(404, { status: 'empty' }), () => health(server));
     expect(await client.document()).toEqual({ status: 'updateServer' });
-    server = '0.2.0';
+    server = '0.4.0';
     expect(await client.document()).toEqual({ status: 'empty' });
   });
 
@@ -653,7 +658,7 @@ describe('a request without an answer', () => {
   const STATUS = 'https://run.example.com/api/status';
   const blocked = () => Promise.reject(new TypeError('blocked'));
   const answer = (code: number, body: unknown) => () => Promise.resolve(reply(code, body)());
-  const healthy = answer(200, { status: 'ok', app: 'openrun', server: '0.2.0' });
+  const healthy = answer(200, { status: 'ok', app: 'openrun', server: '0.4.0' });
   // As fetch does: without a signal that has fired, it goes on waiting
   const late = (init: RequestInit) =>
     init.signal?.aborted
@@ -783,7 +788,7 @@ describe('the language of the runner', () => {
   const LOG = { operations: [], more: false };
 
   // A server of the version, which answers as each route does. Before 0.3.0 the browser's preflight
-  // refuses a header it doesn't know, and the request never reaches it
+  // refuses the language, and the request never reaches it
   function serving(version: string) {
     const server = { version, offline: false, missedHealth: 0, language: 'hu-HU' };
     const reached: { path: string; language: string | undefined }[] = [];
@@ -791,7 +796,7 @@ describe('the language of the runner', () => {
     const client = createClient({
       address: 'https://run.example.com',
       key: () => Promise.resolve('secret-key'),
-      version: '0.2.0',
+      version: '0.4.0',
       language: () => server.language,
       fetch: ((url: string, init: RequestInit) => {
         if (server.offline) return Promise.reject(new TypeError('offline'));
@@ -801,7 +806,7 @@ describe('the language of the runner', () => {
           return Promise.resolve(health(server.version));
         }
         const headers = (init.headers ?? {}) as Record<string, string>;
-        const allowed = server.version.startsWith('0.3') ? [...KNOWN, 'openrun-language'] : KNOWN;
+        const allowed = isAtLeast(server.version, '0.3.0') ? [...KNOWN, 'openrun-language'] : KNOWN;
         if (Object.keys(headers).some((h) => !allowed.includes(h.toLowerCase()))) {
           refused.push(pathname);
           return Promise.reject(new TypeError('Failed to fetch'));
@@ -818,8 +823,8 @@ describe('the language of the runner', () => {
   beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => undefined));
   afterEach(() => void vi.restoreAllMocks());
 
-  it('goes with every request to a server that knows it, as it is then', async () => {
-    const { client, server, reached } = serving('0.3.0');
+  it('goes with every request, as it is then', async () => {
+    const { client, server, reached } = serving('0.4.0');
     await client.operations('gen-1', { version: 0 });
     server.language = 'en-DE';
     await client.send(entry, 'gen-1', SEEN);
@@ -829,61 +834,31 @@ describe('the language of the runner', () => {
     ]);
   });
 
-  it('is never sent to a server that would refuse it, so every route works', async () => {
-    const { client, reached, refused } = serving('0.2.0');
-    expect(await client.operations('gen-1', { version: 0 })).toEqual(LOG);
-    expect(await client.operations('gen-1', { version: 0 })).toEqual(LOG);
-    expect(await client.send(entry, 'gen-1', SEEN)).toEqual(APPLIED);
-    expect(await client.clear()).toBe('cleared');
-    await client.status();
-    await client.document();
-    await client.track('r1');
-    await client.upload(emptyDocument, new Map());
-    expect(refused).toEqual([]);
-    expect(reached).toHaveLength(8);
-    expect(reached.every((r) => r.language === undefined)).toBe(true);
-  });
-
-  it('is sent from the next catch-up on when the server is updated while the app runs', async () => {
-    const { client, server, reached } = serving('0.2.0');
-    await client.operations('gen-1', { version: 0 });
-    server.version = '0.3.0';
-    expect(await client.operations('gen-1', { version: 0 })).toEqual(LOG);
-    await client.send(entry, 'gen-1', SEEN);
-    expect(reached.map((r) => r.language)).toEqual([undefined, 'hu-HU', 'hu-HU']);
-  });
-
-  it('is left out when an older server is put back while the app runs', async () => {
-    const { client, server, reached, refused } = serving('0.3.0');
-    await client.operations('gen-1', { version: 0 });
-    server.version = '0.2.0';
-    expect(await client.send(entry, 'gen-1', SEEN)).toEqual(APPLIED);
-    expect(await client.send(entry, 'gen-1', SEEN)).toEqual(APPLIED);
-    expect(refused).toEqual(['/api/operations']);
-    expect(reached.map((r) => r.language)).toEqual(['hu-HU', undefined, undefined]);
-  });
+  it.each(['0.1.0', '0.2.0'])(
+    'refused by an older server put back while the app runs, asks for its update: %s',
+    async (version) => {
+      const { client, server, reached } = serving('0.4.0');
+      await client.operations('gen-1', { version: 0 });
+      server.version = version;
+      expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'updateServer' });
+      expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'updateServer' });
+      expect(reached).toHaveLength(1);
+    },
+  );
 
   it('reads as offline, not as a server to update, when that server misses one check', async () => {
-    const { client, server } = serving('0.3.0');
+    const { client, server } = serving('0.4.0');
     await client.operations('gen-1', { version: 0 });
     server.version = '0.2.0';
     server.missedHealth = 1;
     expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'offline' });
-    expect(await client.send(entry, 'gen-1', SEEN)).toEqual(APPLIED);
-  });
-
-  it('puts no training on a server that is too old and was put back', async () => {
-    const { client, server, reached } = serving('0.3.0');
-    await client.operations('gen-1', { version: 0 });
-    server.version = '0.1.0';
     expect(await client.send(entry, 'gen-1', SEEN)).toEqual({ status: 'updateServer' });
-    expect(reached).toHaveLength(1);
   });
 
   it('changes nothing about a lost connection, before or after the server is known', async () => {
-    const { client, server } = serving('0.2.0');
+    const { client, server } = serving('0.4.0');
     await client.operations('gen-1', { version: 0 });
-    for (const version of ['0.2.0', '0.3.0']) {
+    for (const version of ['0.4.0', '0.5.0']) {
       server.version = version;
       server.offline = false;
       expect(await client.operations('gen-1', { version: 0 })).toEqual(LOG);

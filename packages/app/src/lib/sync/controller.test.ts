@@ -270,6 +270,24 @@ describe('sync controller', () => {
     expect(sync.connection()).toEqual(empty.connection);
   });
 
+  it('a start time set on another device is shown', async () => {
+    const session = doc.chain?.current.plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.date >= today);
+    if (session === undefined) throw new Error('no session left');
+    const time = make({
+      op: 'setStartTime',
+      args: { planId: doc.chain?.currentId ?? 'none', plannedId: session.id, time: '18:00' },
+    });
+    const { sync, replaced } = setup(empty, {
+      operations: () => page([{ version: 4, id: 'other-1', operation: time }]),
+    });
+
+    await sync.syncNow();
+
+    expect(replaced.map((r) => r.doc.startTimes)).toEqual([{ [session.id]: '18:00' }]);
+  });
+
   it('a run unlinked on another device no longer waits for its treadmill speeds here', async () => {
     const plan = doc.chain?.current.plan;
     const session = plan?.weeks

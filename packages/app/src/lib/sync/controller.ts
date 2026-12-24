@@ -115,8 +115,8 @@ function recordsOf(before: TrainingDocument, op: Operation): readonly RunRecord[
 // The fingerprint covers the plan only; the rest of what is shown is compared as JSON
 const sameShown = (a: TrainingDocument, b: TrainingDocument): boolean =>
   fingerprint(a) === fingerprint(b) &&
-  JSON.stringify([a.runs, a.activities, a.pastPlans, a.unit, a.hr, a.fitness]) ===
-    JSON.stringify([b.runs, b.activities, b.pastPlans, b.unit, b.hr, b.fitness]);
+  JSON.stringify([a.runs, a.activities, a.pastPlans, a.unit, a.hr, a.fitness, a.startTimes]) ===
+    JSON.stringify([b.runs, b.activities, b.pastPlans, b.unit, b.hr, b.fitness, b.startTimes]);
 
 export function createSync(initial: SyncState, deps: SyncDeps): Sync {
   const { client, storage, store } = deps;

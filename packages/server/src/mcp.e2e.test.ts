@@ -40,7 +40,7 @@ describe('an assistant connected over HTTP', () => {
       const admin = await setUpAdmin(server);
       await signUpRunner(server, admin, ADA);
       const phone = await connectDevice(server, { ...ADA, deviceName: 'iPhone' });
-      const phoneHeaders = { Authorization: `Bearer ${phone}`, 'OpenRun-Client-Version': '0.2.0' };
+      const phoneHeaders = { Authorization: `Bearer ${phone}`, 'OpenRun-Client-Version': '0.4.0' };
 
       // The phone starts a plan
       const startPlan = makeOperation(

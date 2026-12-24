@@ -43,7 +43,7 @@ const stored = () => ({ ...localStorage }) as Record<string, string>;
 function seed(): void {
   for (const [key, value] of documentKeys(doc)) localStorage.setItem(key, value);
   localStorage.setItem(THEME, 'dark');
-  localStorage.setItem(FORMAT, '5');
+  localStorage.setItem(FORMAT, '6');
   localStorage.setItem(trackKey(runId), 'old track');
   localStorage.setItem(trackKey('gone'), 'gone track');
 }
@@ -73,8 +73,19 @@ describe('replaceAll', () => {
     expect(localStorage.getItem(PLAN)).toBeNull();
     expect(localStorage.getItem(UNIT)).toBeNull();
     expect(localStorage.getItem(THEME)).toBe('dark');
-    expect(localStorage.getItem(FORMAT)).toBe('5');
+    expect(localStorage.getItem(FORMAT)).toBe('6');
     expect(restart).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the start times the server has, and removes them when it has none', async () => {
+    const startTimes = { '2026-12-16-race-1': '09:15' };
+    const first = await launch();
+    await first.replaceAll({ ...doc, startTimes }, new Map(), () => syncState(4), first);
+    expect(JSON.parse(localStorage.getItem('openrun.startTimes') ?? '')).toEqual(startTimes);
+
+    const second = await launch();
+    await second.replaceAll(doc, new Map(), () => syncState(5), second);
+    expect(localStorage.getItem('openrun.startTimes')).toBeNull();
   });
 
   it("replaceAll removes past plans the server doesn't have", async () => {
@@ -110,7 +121,7 @@ describe('replaceAll', () => {
     await replaced;
 
     expect(commits).toHaveLength(1);
-    expect(localStorage.getItem(FORMAT)).toBe('5');
+    expect(localStorage.getItem(FORMAT)).toBe('6');
     expect(commits[0]?.set.get(SYNC_KEY)).toBe(JSON.stringify(syncState(5)));
     expect(commits[0]?.set.get(PLAN)).toBe(documentKeys(doc).get(PLAN));
     expect(localStorage.getItem(SYNC_KEY)).toBe(JSON.stringify(syncState(5)));

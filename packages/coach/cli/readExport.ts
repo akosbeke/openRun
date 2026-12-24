@@ -19,12 +19,13 @@ import type {
   RaceResult,
   RunRecord,
 } from '@plansays/engine';
+import { InvalidDocumentError, checkStartTimes } from '@plansays/training';
 import type { ArchivedPlan, ChainState, HistoryEntry, TrainingDocument } from '@plansays/training';
 import type { CoachData } from '../src/data.js';
 
 const FORMAT = 'openrun-export';
 const FIRST_VERSION = 5; // the ones before are from test versions
-const LATEST_VERSION = 5;
+const LATEST_VERSION = 6;
 const SOURCES = ['timeTrial', 'tuneUp', 'training'];
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -46,7 +47,9 @@ const isPlanShape = (v: unknown): v is Plan =>
 function describe(e: unknown): string {
   if (e instanceof InvalidRequestError) return `invalid ${e.field}`;
   if (e instanceof PlanInvariantError) return `rule ${e.rule} broken in week ${e.weekIndex}`;
-  if (e instanceof TypeError || e instanceof RangeError) return 'malformed';
+  if (e instanceof TypeError || e instanceof RangeError || e instanceof InvalidDocumentError) {
+    return 'malformed';
+  }
   throw e;
 }
 
@@ -250,6 +253,10 @@ export function readExport(json: unknown, today: IsoDate): { data: CoachData; sk
     },
     skip,
   );
+  const startTimes =
+    json.startTimes === undefined
+      ? undefined
+      : once('startTimes', () => checkStartTimes(json.startTimes));
   const doc: TrainingDocument = {
     ...(chain && { chain }),
     pastPlans: readPastPlans(json.pastPlans, skip),
@@ -258,6 +265,7 @@ export function readExport(json: unknown, today: IsoDate): { data: CoachData; sk
     activities: readList<ActivityRecord>(json.activities, 'activity', checkActivityRecord, skip),
     unit,
     hr,
+    ...(startTimes !== undefined && { startTimes }),
   };
   const tracks = new Map(runs.map((r) => [r.id, r.track]));
   return { data: { doc, today, waiting: [], tracks }, skipped };

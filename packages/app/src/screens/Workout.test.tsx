@@ -64,6 +64,7 @@ const TODAY = '2026-12-11';
 const props = {
   today: TODAY,
   propose: vi.fn(),
+  onStartTime: vi.fn(),
   go: vi.fn(),
   onLog: vi.fn(),
   indoor: [],
@@ -334,7 +335,7 @@ describe('Workout', () => {
     expect(warn).toHaveBeenCalledTimes(2);
   });
 
-  it('shows More for a future run and strength session, not for the race or a past session', () => {
+  it('shows More for every session from today on, not for a past one', () => {
     show('2026-12-12-run-1');
     expect(moveButton()).toBeTruthy();
     cleanup();
@@ -345,7 +346,7 @@ describe('Workout', () => {
     expect(moveButton()).toBeNull();
     cleanup();
     show('2027-01-24-race-1');
-    expect(moveButton()).toBeNull();
+    expect(moveButton()).toBeTruthy();
   });
 
   it('opens the move sheet from More', () => {
@@ -1485,7 +1486,8 @@ describe('Workout for a planned activity', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Why this session' })).toBeNull();
-    expect(moveButton()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(screen.queryByRole('button', { name: /^(Move|Shorten)/ })).toBeNull();
     expect(screen.queryByText(/Watch/)).toBeNull();
   });
 
@@ -1523,5 +1525,117 @@ describe('Workout for a planned activity', () => {
     } as const;
     page({ today: DAY, activities: [logged] });
     expect(kicker()).toBe('Planned activity · done');
+  });
+});
+
+describe('Workout with a start time', () => {
+  const RUN = '2026-12-12-run-1';
+  const RACE = '2027-01-24-race-1';
+  const open = (over: Partial<ComponentProps<typeof Workout>> = {}) => {
+    const onStartTime = vi.fn();
+    render(
+      <Workout
+        {...props}
+        plan={benchmark}
+        date={TODAY}
+        id={RUN}
+        onStartTime={onStartTime}
+        {...over}
+      />,
+    );
+    return { onStartTime };
+  };
+  const openSheet = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Start time/ }));
+    return within(screen.getByRole('dialog', { name: 'Start time' }));
+  };
+
+  it('has the time in the date line, and only the date without one', () => {
+    open();
+    expect(within(hero()).getByText('Sat 12 Dec 2026')).toBeTruthy();
+    cleanup();
+    open({ startTimes: { [RUN]: '18:00' } });
+    expect(within(hero()).getByText('Sat 12 Dec 2026 · 18:00')).toBeTruthy();
+    expect(kicker()).not.toContain('18:00');
+  });
+
+  it('sets a time from More, without a preview', () => {
+    const { onStartTime } = open();
+    const sheet = openSheet();
+    fireEvent.change(sheet.getByLabelText('Time'), { target: { value: '18:00' } });
+    fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
+    expect(onStartTime.mock.calls).toEqual([[RUN, '18:00']]);
+    expect(props.propose).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('removes the time of a race', () => {
+    const { onStartTime } = open({ id: RACE, startTimes: { [RACE]: '09:30' } });
+    const sheet = openSheet();
+    expect((sheet.getByLabelText('Time') as HTMLInputElement).value).toBe('09:30');
+    fireEvent.click(sheet.getByRole('button', { name: 'Remove the time' }));
+    expect(onStartTime.mock.calls).toEqual([[RACE, undefined]]);
+  });
+
+  it('keeps the time of a logged run off the page', () => {
+    const plan = logSession(
+      benchmark,
+      { sessionId: RUN, date: '2026-12-12', status: 'done' },
+      '2026-12-12',
+    );
+    open({ plan, today: '2026-12-12', startTimes: { [RUN]: '18:00' } });
+    expect(screen.queryByText(/18:00/)).toBeNull();
+    expect(moveButton()).toBeNull();
+  });
+
+  it('keeps the time of a run that waits for its treadmill speeds off the page', () => {
+    open({
+      today: '2026-12-12',
+      startTimes: { [RUN]: '18:00' },
+      pendingTreadmill: [
+        { planId: 'p1', plannedId: RUN, sessionId: RUN, date: '2026-12-12', effort: 8 },
+      ],
+    });
+    expect(kicker()).toBe('Recorded');
+    expect(within(hero()).getByText('Sat 12 Dec 2026')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'More' })).toBeTruthy();
+  });
+
+  it('keeps the time of an activity that is done off the page, and lets it be set', () => {
+    const day = '2026-12-19';
+    const plan = withActivity(benchmark, { date: day, type: 'yoga', minutes: 30 }, TODAY);
+    const yoga = sessionsOn(plan, day).find((s) => s.kind === 'activity');
+    const done = {
+      id: 'a1',
+      source: { bundleId: 'com.apple.health.test' },
+      start: '2026-12-19T07:00:00.000Z',
+      end: '2026-12-19T08:00:00.000Z',
+      date: '2026-12-19',
+      type: 'yoga' as const,
+      durationS: 3600,
+    };
+    open({
+      plan,
+      id: yoga?.id ?? '',
+      today: day,
+      activities: [done],
+      startTimes: { [yoga?.id ?? '']: '20:00' },
+    });
+    expect(kicker()).toBe('Planned activity · done');
+    expect(within(hero()).getByText('Sat 19 Dec 2026')).toBeTruthy();
+    expect(openSheet().getByRole('button', { name: 'Remove the time' })).toBeTruthy();
+  });
+
+  it('keeps the time of a race with a result off the page', () => {
+    const date = '2027-01-24';
+    const raceResult = { distanceM: 10_000, timeS: 3000, date };
+    open({ id: RACE, today: date, raceResult, startTimes: { [RACE]: '09:30' } });
+    expect(screen.queryByText(/09:30/)).toBeNull();
+  });
+
+  it('keeps the time of a missed run on the page', () => {
+    open({ today: '2026-12-13', startTimes: { [RUN]: '18:00' } });
+    expect(within(hero()).getByText('Sat 12 Dec 2026 · 18:00')).toBeTruthy();
   });
 });

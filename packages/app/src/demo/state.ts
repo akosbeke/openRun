@@ -102,12 +102,13 @@ function hasOwnPlan(doc: TrainingDocument): boolean {
 }
 
 // What the visitor can change. The unit, and what advancing the plan or launching the app changes,
-// are left out. undefined without the example. Covering anything else here makes every older example
-// count as changed, so an untouched one is no longer made again
+// are left out. undefined without the example. Something new here must be undefined for the examples
+// made before it, as the hash leaves that out. With a value they would all count as changed, and an
+// untouched one would no longer be made again
 export function exampleFingerprint(doc: TrainingDocument): string | undefined {
   const race = findRace(doc);
   if (!race) return undefined;
-  const { chain, pastPlans, runs, activities, hr } = doc;
+  const { chain, pastPlans, runs, activities, hr, startTimes } = doc;
   return contentHash({
     plan: race.plan,
     history: race.history,
@@ -120,6 +121,7 @@ export function exampleFingerprint(doc: TrainingDocument): string | undefined {
     runs,
     activities,
     hr,
+    startTimes,
   });
 }
 

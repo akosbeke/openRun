@@ -49,6 +49,7 @@ const LOST: Record<LostData, (n: number) => string> = {
   raceResult: aRaceResult,
   racePlanId: aRaceResult,
   fitness: () => 'der Formverlauf',
+  startTimes: () => 'die Startzeiten',
   unit: () => 'die Maßeinheit',
   theme: () => 'das Design',
   language: () => 'die Sprache',
@@ -77,6 +78,7 @@ export function restoreText(f: Format, { planName }: Shared, unreadableHere: str
       pastPlans: 'Frühere Pläne',
       runs: 'Läufe',
       activities: 'Aktivitäten',
+      startTimes: 'Startzeiten',
       unlogged: 'Seit dem Speichern dieser Datei',
       lost: 'Nicht lesbar',
     },
@@ -97,6 +99,11 @@ export function restoreText(f: Format, { planName }: Shared, unreadableHere: str
         ? `Die Liste hier lässt sich nicht lesen und wird ersetzt · ${added(n)}`
         : 'Die Liste hier lässt sich nicht lesen';
     },
+    startTimes: (n) =>
+      plural(n, {
+        one: `${n} Startzeit hier wird gelöscht oder geändert`,
+        other: `${n} Startzeiten hier werden gelöscht oder geändert`,
+      }),
     unlogged: (n) =>
       plural(n, {
         one: `${n} Lauf bleibt unter „Aktivität“, ist aber nicht im Plan eingetragen`,

@@ -23,6 +23,14 @@ describe('readExport', () => {
     expect(data.doc.activities).toHaveLength(file.activities.length);
     expect(data.doc.hr.maxHr).toBe(190);
     expect(data.waiting).toEqual([]);
+    expect(data.doc.startTimes).toEqual(file.startTimes);
+  });
+
+  it('skips start times it cannot read and names them without their values', () => {
+    const file = { ...example(), startTimes: { '2026-12-16-race-1': 'secret' } };
+    const { data, skipped } = readExport(file, TODAY);
+    expect(data.doc).not.toHaveProperty('startTimes');
+    expect(skipped).toEqual(['startTimes: malformed']);
   });
 
   it('reads the chain, the past plans and the run tracks into the training document', () => {
@@ -69,9 +77,9 @@ describe('readExport', () => {
     }
   });
 
-  it('refuses a version newer than 5', () => {
-    expect(() => readExport({ ...example(), version: 6 }, TODAY)).toThrow(
-      'Export version 6 is newer than this connector reads (5).',
+  it('refuses a version newer than 6', () => {
+    expect(() => readExport({ ...example(), version: 7 }, TODAY)).toThrow(
+      'Export version 7 is newer than this connector reads (6).',
     );
   });
 
@@ -93,6 +101,14 @@ describe('readExport', () => {
     expect(data.doc.pastPlans).toEqual(file.pastPlans);
     expect(data.doc.fitness).toEqual(file.fitness);
     expect(data.doc.runs).toHaveLength(file.runs.length);
+  });
+
+  it('reads the start times of the export of format 6 with nothing skipped', () => {
+    const url = new URL('../../training/src/fixtures/format6/export.json', import.meta.url);
+    const file = JSON.parse(readFileSync(url, 'utf8'));
+    const { data, skipped } = readExport(file, '2026-12-14');
+    expect(skipped).toEqual([]);
+    expect(data.doc.startTimes).toEqual(file.startTimes);
   });
 
   it('skips a run with a bad distance and names it without its values', () => {

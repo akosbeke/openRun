@@ -7,6 +7,7 @@ import type {
 } from '@plansays/engine';
 import type { ArchivedPlan } from './archive.js';
 import type { ChainState } from './plan.js';
+import type { StartTimes } from './startTimes.js';
 
 // The runner's training data that an operation changes, shared by every device and the server
 export type TrainingDocument = {
@@ -17,6 +18,7 @@ export type TrainingDocument = {
   readonly activities: readonly ActivityRecord[]; // newest first
   readonly unit?: DistanceUnit; // defined whenever chain is
   readonly hr: HrSetting;
+  readonly startTimes?: StartTimes; // left out when empty
 };
 
 // The runs a log names in the current plan, the one that follows or a past plan

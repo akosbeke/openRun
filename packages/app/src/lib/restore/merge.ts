@@ -1,4 +1,4 @@
-import { chainEnd, deepEqual, isOpenEndedBase, withCopies } from '@plansays/engine';
+import { chainEnd, deepEqual, isOpenEndedBase, plannedId, withCopies } from '@plansays/engine';
 import type {
   ActivityRecord,
   DistanceUnit,
@@ -10,8 +10,15 @@ import type {
 } from '@plansays/engine';
 import { ACTIVITIES_KEY, sortNewest } from '../activityStore';
 import { ARCHIVE_KEY, ARCHIVE_REJECTED_KEY, archiveKey, loadWholeArchive } from '../archiveStore';
-import { advance, archived, linkedRunIds, rebuildNext } from '@plansays/training';
-import type { ArchivedPlan, ChainState } from '@plansays/training';
+import {
+  advance,
+  archived,
+  followersStart,
+  linkedRunIds,
+  rebuildNext,
+  startTimesBefore,
+} from '@plansays/training';
+import type { ArchivedPlan, ChainState, StartTimes } from '@plansays/training';
 import { localToday } from '../dates';
 import { chainOf, collectExport } from '../export/collect';
 import type { ExportSnapshot, Missing } from '../export/collect';
@@ -23,6 +30,7 @@ import { newId, saveChain } from '../planStore';
 import type { PlanStorage } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
+import { START_TIMES_KEY, START_TIMES_REJECTED_KEY, saveStartTimes } from '../startTimeStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY, saveUnit } from '../unit';
 import { INDOOR_KEY } from '../watch/indoor';
@@ -46,6 +54,7 @@ export type RestoreSummary = {
   readonly runsHere: number; // in both
   readonly activitiesAdded: number;
   readonly activitiesUnreadableHere: boolean; // replaced when the file has activities
+  readonly startTimesChanged: number; // those here from today on that are gone or different
   readonly unlogged: number;
   readonly unreadable: readonly Missing[];
   readonly incomplete: boolean;
@@ -74,6 +83,7 @@ type FilePlans = {
   readonly chain?: ChainState;
   readonly past: ReadonlyMap<string, ArchivedPlan>;
   readonly displaced: readonly ArchivedPlan[]; // past plans whose id an ended plan took
+  readonly startTimes: StartTimes; // without those a plan that followed since would take over
 };
 
 type Content = Pick<ArchivedPlan, 'plan' | 'raceResult' | 'end'>;
@@ -89,15 +99,23 @@ function bringUpToDate(
 ): FilePlans {
   const past = new Map(snapshot.pastPlans.map((entry) => [entry.id, entry]));
   const displaced: ArchivedPlan[] = [];
-  if (snapshot.training === null) return { past, displaced };
+  const { startTimes = {} } = snapshot;
+  if (snapshot.training === null) return { past, displaced, startTimes };
   const start = rebuildNext(chainOf(snapshot.training), unit);
-  const { state, archived } = advance(start, today, now.toISOString(), unit);
+  const advanced = advance(start, today, now.toISOString(), unit);
+  const { state, archived } = advanced;
   for (const entry of archived) {
     const old = past.get(entry.id);
     if (old && !sameContent(old, entry)) displaced.push(old);
     past.set(entry.id, entry);
   }
-  return { chain: state, past, displaced };
+  const followers = followersStart(start, advanced);
+  return {
+    chain: state,
+    past,
+    displaced,
+    startTimes: followers === undefined ? startTimes : startTimesBefore(startTimes, followers),
+  };
 }
 
 // The plans of a chain by the id each has or gets in the archive
@@ -330,8 +348,8 @@ function mergeActivities(
   };
 }
 
-// The settings and fitness log the file does not really hold. When stored files could not be read
-// for the export, a default may stand for a value that was not read
+// The settings, start times and fitness log the file does not really hold. When stored files could
+// not be read for the export, a default may stand for a value that was not read
 function notInFile({ snapshot, lost }: RestoreFile): ReadonlySet<Missing['kind']> {
   if (!lost.has('storedFiles')) return lost;
   const { unit, theme, language, heartRate } = snapshot.settings;
@@ -341,6 +359,7 @@ function notInFile({ snapshot, lost }: RestoreFile): ReadonlySet<Missing['kind']
   if (language === null) absent.add('language');
   if (Object.keys(heartRate).length === 0) absent.add('heartRate');
   if (snapshot.fitness.length === 0) absent.add('fitness');
+  if (snapshot.startTimes === undefined) absent.add('startTimes');
   return absent;
 }
 
@@ -367,9 +386,34 @@ function replaceTraining(file: RestoreFile, chain: ChainState, changes: Changes)
   changes.remove.push(IMPORT_KEY, INDOOR_KEY, DRAFT_KEY);
 }
 
+// They come only with the plan of the file. From its first day on they replace those here, as the
+// plan here can have the same ids; before it both are kept, and the copy here wins. Returns how many
+// here from today on are gone or different, by the day each session is on now
+function replaceStartTimes(
+  inFile: StartTimes,
+  firstDay: IsoDate,
+  { startTimes: here = {}, training }: ExportSnapshot,
+  today: IsoDate,
+  changes: Changes,
+): number {
+  const merged: StartTimes = { ...inFile, ...startTimesBefore(here, firstDay) };
+  if (Object.keys(merged).length > 0) saveStartTimes(changes, merged);
+  else changes.remove.push(START_TIMES_KEY);
+  const sessions = training?.plan.weeks.flatMap((w) => w.sessions) ?? [];
+  const dates = new Map(sessions.map((s) => [plannedId(s), s.date]));
+  return Object.entries(here).filter(
+    ([id, time]) => (dates.get(id) ?? id.slice(0, 10)) >= today && merged[id] !== time,
+  ).length;
+}
+
 // The lists here that are unreadable, or hold an unreadable run, copied aside before new ones
 // replace them. A later copy replaces an earlier one
-function keepUnreadableLists(storage: Read, missing: readonly Missing[], changes: Changes): void {
+function keepUnreadableLists(
+  storage: Read,
+  missing: readonly Missing[],
+  timesReplaced: boolean,
+  changes: Changes,
+): void {
   const lost = new Set(missing.map((m) => m.kind));
   const keep = (key: string, rejectedKey: string) => {
     const text = storage.getItem(key);
@@ -377,6 +421,7 @@ function keepUnreadableLists(storage: Read, missing: readonly Missing[], changes
   };
   if (lost.has('runs') || lost.has('run')) keep(RUN_SUMMARIES_KEY, RUNS_REJECTED_KEY);
   if (lost.has('pastPlans')) keep(ARCHIVE_KEY, ARCHIVE_REJECTED_KEY);
+  if (timesReplaced && lost.has('startTimes')) keep(START_TIMES_KEY, START_TIMES_REJECTED_KEY);
 }
 
 function countUnlogged(
@@ -410,8 +455,12 @@ export function mergeRestore(
   if (restored) for (const id of live.keys()) takenIds.add(id);
   if (restored && chainHere) takenIds.add(chainHere.currentId);
 
+  // A file that lost its start times leaves those here alone, unless they are of another plan
+  const samePlan = chainHere !== undefined && chainHere.currentId === chain?.currentId;
+  const timesReplaced = restored && !(samePlan && notInFile(file).has('startTimes'));
+
   const changes = new Changes();
-  keepUnreadableLists(storage, device.missing, changes);
+  keepUnreadableLists(storage, device.missing, timesReplaced, changes);
   const plans = plansHere(storage, chainHere, restored, [...takenIds], now);
   const archive = mergePastPlans(storage, filePlans, live, plans, now, changes);
   const linked = restored
@@ -420,6 +469,17 @@ export function mergeRestore(
   const { tracks, ids, ...runs } = mergeRuns(file, device.runs, here.trackIds, linked, changes);
   const activities = mergeActivities(file, device, changes);
   if (restored) replaceTraining(file, chain, changes);
+  const { training } = file.snapshot;
+  const startTimesChanged =
+    timesReplaced && training
+      ? replaceStartTimes(
+          filePlans.startTimes,
+          training.plan.request.startDate,
+          device,
+          today,
+          changes,
+        )
+      : 0;
 
   return {
     changes,
@@ -435,6 +495,7 @@ export function mergeRestore(
       ...archive,
       ...runs,
       ...activities,
+      startTimesChanged,
       unlogged: restored && chainHere ? countUnlogged(chainHere, linked, ids) : 0,
       unreadable: file.unreadable,
       incomplete: file.incomplete,

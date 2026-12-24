@@ -6,6 +6,7 @@ import {
   checkRunSummary,
   checkTrack,
   isOpenEndedBase,
+  isoDate,
   readProblem,
 } from '@plansays/engine';
 import type { ActivityRecord, DistanceUnit, Plan, RunSummary, TrackPoint } from '@plansays/engine';
@@ -23,6 +24,8 @@ import {
   readLined,
   readNext,
 } from './read.js';
+import { PLANNED_ID, isStartTime } from './startTimes.js';
+import type { StartTimes } from './startTimes.js';
 
 // A document, or a part of one, that the app's readers would not take whole. The message names
 // where and why; one from an engine check can quote a key or value, so callers log path and name
@@ -205,6 +208,21 @@ function checkDepth(v: unknown): void {
   }
 }
 
+// undefined when there are none
+export function checkStartTimes(v: unknown): StartTimes | undefined {
+  if (!isRecord(v)) fail('startTimes', 'is not an object of times');
+  const times = Object.fromEntries(
+    Object.entries(v).map(([id, time]) => {
+      const date = PLANNED_ID.exec(id)?.[1];
+      if (date === undefined) fail('startTimes', 'has a key that is not a planned id');
+      engineChecked(() => isoDate(date, 'startTimes'), 'startTimes', 'startTimes');
+      if (!isStartTime(time)) fail(`startTimes.${id}`, 'is not a time from 00:00 to 23:59');
+      return [id, time];
+    }),
+  );
+  return Object.keys(times).length > 0 ? times : undefined;
+}
+
 const UNITS: readonly unknown[] = ['km', 'mi'] satisfies DistanceUnit[];
 
 // Strict where the app's readers are forgiving: anything they would drop is an error. A stored
@@ -233,6 +251,7 @@ export function checkDocument(v: unknown): TrainingDocument {
   newestFirst(activities, 'activities', 'end');
   uniqueIds(activities, 'activities');
   const hr = engineChecked(() => checkHrShape(v.hr), 'hr', 'hr');
+  const startTimes = v.startTimes === undefined ? undefined : checkStartTimes(v.startTimes);
   return {
     ...(chain !== undefined && { chain }),
     pastPlans,
@@ -241,6 +260,7 @@ export function checkDocument(v: unknown): TrainingDocument {
     activities,
     ...(unit !== undefined && { unit: unit as DistanceUnit }),
     hr,
+    ...(startTimes !== undefined && { startTimes }),
   };
 }
 

@@ -6,6 +6,7 @@ import { HR_KEY } from '../hrSetting';
 import { LANGUAGE_KEY } from '../language';
 import { PLAN_KEY } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
+import { START_TIMES_KEY } from '../startTimeStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 
@@ -20,6 +21,7 @@ const EXPORTED = [
   THEME_KEY,
   LANGUAGE_KEY,
   HR_KEY,
+  START_TIMES_KEY,
 ];
 
 // Named under "Not in the file" in docs/DATA_FORMAT.md
@@ -30,6 +32,7 @@ const LEFT_OUT = [
   'openrun.archive-rejected',
   'openrun.fitness.rejected',
   'openrun.runSummaries.rejected',
+  'openrun.startTimes.rejected',
   'openrun.setupDraft',
   'openrun.watch.off',
   'openrun.watch.clearPending',

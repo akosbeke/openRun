@@ -1,15 +1,18 @@
 import type { FC } from 'react';
 import { conditionsOn, logFor, paceTargetsAtSeaLevel, shortenLimits } from '@plansays/engine';
-import type { IsoDate, Plan, RunSession, StrengthSession } from '@plansays/engine';
+import type { IsoDate, Plan, RunSession, Session } from '@plansays/engine';
+import type { StartTime } from '@plansays/training';
+import { startTime } from '../lib/format';
 import { useText } from '../lib/text';
 import { moveDays } from './MoveSheet';
+import type { Movable } from './MoveSheet';
 import { SheetForm } from './SheetForm';
 import type { IconName } from './ui/Icon';
 import { Row } from './ui/Row';
 
 // Without onSelect the sub line says why the option is off
 type Option = {
-  id: 'move' | 'shorten' | 'heat';
+  id: 'move' | 'shorten' | 'heat' | 'startTime';
   icon: IconName;
   title: string;
   sub: string;
@@ -19,7 +22,7 @@ type Option = {
 type HeatOff = 'logged' | 'past' | 'noPaces';
 
 // Why Hot day is off for a run; a run that is already hot keeps it on, so the runner can clear it
-export function heatOff(plan: Plan, run: RunSession, today: IsoDate): HeatOff | undefined {
+function heatOff(plan: Plan, run: RunSession, today: IsoDate): HeatOff | undefined {
   if (logFor(plan, run.id) !== undefined) return 'logged';
   if (run.date < today) return 'past';
   if (!paceTargetsAtSeaLevel(run) && conditionsOn(plan, run.date).heat === undefined) {
@@ -28,27 +31,31 @@ export function heatOff(plan: Plan, run: RunSession, today: IsoDate): HeatOff | 
   return undefined;
 }
 
+// time: the start time that is set
 export const SessionSheet: FC<{
   plan: Plan;
-  session: RunSession | StrengthSession;
+  session: Session;
   today: IsoDate;
   // The plan's last day in its chain
   until?: IsoDate;
   onMove: () => void;
   onShorten: () => void;
   onHeat: () => void;
+  time?: StartTime;
+  onStartTime: () => void;
   onClose: () => void;
-}> = ({ plan, session, today, until, onMove, onShorten, onHeat, onClose }) => {
-  const { adjust } = useText();
+}> = ({ plan, session, today, until, onMove, onShorten, onHeat, time, onStartTime, onClose }) => {
+  const text = useText();
+  const { adjust } = text;
   const words = adjust.sessionOption;
-  const move: Option = {
+  const move = (movable: Movable): Option => ({
     id: 'move',
     icon: 'swap',
     title: words.move.title,
-    ...(moveDays(plan, session, today, until).length > 0
+    ...(moveDays(plan, movable, today, until).length > 0
       ? { sub: words.move.sub, onSelect: onMove }
       : { sub: words.move.noFreeDay }),
-  };
+  });
   const shorten = (run: RunSession): Option => ({
     id: 'shorten',
     icon: 'bars',
@@ -71,7 +78,17 @@ export const SessionSheet: FC<{
         : { sub: words.heat.off[off] }),
     };
   };
-  const options = [move, ...(session.kind === 'run' ? [shorten(session), heat(session)] : [])];
+  const options: Option[] = [
+    ...(session.kind === 'run' || session.kind === 'strength' ? [move(session)] : []),
+    ...(session.kind === 'run' ? [shorten(session), heat(session)] : []),
+    {
+      id: 'startTime',
+      icon: 'today',
+      title: words.startTime.title,
+      sub: time === undefined ? words.startTime.notSet : startTime(time, text),
+      onSelect: onStartTime,
+    },
+  ];
 
   return (
     <SheetForm title={adjust.sessionTitle} onClose={onClose} actions={null}>

@@ -45,6 +45,7 @@ const LOST: Record<LostData, (n: number) => string> = {
   raceResult: aRaceResult,
   racePlanId: aRaceResult,
   fitness: () => 'az edzettségi előzmények',
+  startTimes: () => 'a kezdési idők',
   unit: () => 'a mértékegység',
   theme: () => 'a téma',
   language: () => 'a nyelv',
@@ -72,6 +73,7 @@ export function restoreText(f: Format, { planName }: Shared, unreadableHere: str
       pastPlans: 'Korábbi tervek',
       runs: 'Futások',
       activities: 'Tevékenységek',
+      startTimes: 'Kezdési idők',
       unlogged: 'A fájl mentése után',
       lost: 'Nem olvasható be',
     },
@@ -93,6 +95,7 @@ export function restoreText(f: Format, { planName }: Shared, unreadableHere: str
         ? `Az itteni listát nem lehet beolvasni, ezért lecseréljük · ${added(n)}`
         : 'Az itteni listát nem lehet beolvasni';
     },
+    startTimes: (n) => `${n} itteni kezdési idő törlődik vagy megváltozik`,
     unlogged: (n) =>
       `${n} futás megmarad ${ACTIVITY_TAB.in}, de a visszaállított tervben nem lesz teljesítettként jelölve`,
     lost: (counts) => lostNames(LOST, counts),

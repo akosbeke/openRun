@@ -65,7 +65,7 @@ it('says at launch that nothing is saved without the format, and saves once it c
   await comeBack();
   await waitFor(() => expect(screen.queryByText(NOTICE)).toBeNull());
   expect(screen.queryAllByRole('status')).toHaveLength(0);
-  expect({ ...localStorage }).toMatchObject({ 'openrun.format': '5', 'openrun.unit': 'mi' });
+  expect({ ...localStorage }).toMatchObject({ 'openrun.format': '6', 'openrun.unit': 'mi' });
 });
 
 it('saves a language chosen meanwhile too, and leaves no notice', async () => {
@@ -98,7 +98,7 @@ it('shows no notice about a failed write once a later try saved everything', asy
 it("keeps another tab's training and says how to see it", async () => {
   const full = await openBlocked();
   full.mockRestore();
-  const saved = { 'openrun.format': '5', 'openrun.unit': 'km', 'openrun.plan': 'of the other tab' };
+  const saved = { 'openrun.format': '6', 'openrun.unit': 'km', 'openrun.plan': 'of the other tab' };
   for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value);
   await comeBack();
   expect(await screen.findByText(CHANGED)).toBeTruthy();

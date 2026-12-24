@@ -152,6 +152,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [NONE, 'A betervezett tevékenységet nem lehet áthelyezni. Töröld, és add hozzá újra.'],
   ],
   'move-logged': [[NONE, 'A naplózott edzést nem lehet áthelyezni.']],
+  'start-time-logged': [[NONE, 'A naplózott edzés kezdési idejét nem lehet módosítani.']],
   'move-same-day': [[NONE, 'Ez az edzés már azon a napon van. Válassz másik napot.']],
   'move-other-week': [[NONE, 'Az edzést csak a saját hetén belül lehet áthelyezni.']],
   'move-past-race': [[NONE, 'Válassz a versenyed előtti napot.']],

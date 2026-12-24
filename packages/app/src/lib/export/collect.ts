@@ -15,7 +15,7 @@ import type { Language } from '@plansays/text';
 import { loadActivities } from '../activityStore';
 import { archiveKey, loadWholeArchive } from '../archiveStore';
 import { MAX_HISTORY } from '@plansays/training';
-import type { ArchivedPlan, ChainState, HistoryEntry } from '@plansays/training';
+import type { ArchivedPlan, ChainState, HistoryEntry, StartTimes } from '@plansays/training';
 import { loadFitnessLog } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
 import { LANGUAGE_KEY, loadLanguage } from '../language';
@@ -23,6 +23,7 @@ import { isPlan, isRecord, readHistory } from '@plansays/training';
 import { PLAN_KEY, loadPlan } from '../planStore';
 import type { PlanStorage } from '../planStore';
 import { loadRuns } from '../runStore';
+import { loadStartTimes } from '../startTimeStore';
 import { THEME_KEY, loadTheme } from '../theme';
 import { UNIT_KEY, loadUnit } from '../unit';
 
@@ -39,6 +40,7 @@ export type Missing = {
     | 'pastPlans'
     | 'pastPlan'
     | 'fitness'
+    | 'startTimes'
     | 'unit'
     | 'theme'
     | 'language'
@@ -76,6 +78,7 @@ export type ExportSnapshot = {
   readonly training: ExportTraining | null;
   readonly pastPlans: readonly ArchivedPlan[];
   readonly fitness: readonly FitnessEntry[];
+  readonly startTimes?: StartTimes; // of the sessions in training and pastPlans
   readonly runs: readonly RunSummary[];
   readonly activities: readonly ActivityRecord[];
   readonly missing: readonly Missing[];
@@ -212,6 +215,9 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
   const fitnessLog = loadFitnessLog(safe);
   if (fitnessLog.kind === 'rejected') missing.push({ kind: 'fitness' });
 
+  const startTimes = loadStartTimes(storage);
+  if (startTimes === 'unreadable') missing.push({ kind: 'startTimes' });
+
   const unit = loadUnit(storage) ?? null;
   const storedUnit = storage.getItem(UNIT_KEY);
   if (storedUnit !== null && storedUnit !== unit) missing.push({ kind: 'unit' });
@@ -243,6 +249,7 @@ export function collectExport(storage: Storage, today: IsoDate): ExportSnapshot 
     training,
     pastPlans: archive.entries,
     fitness: fitnessLog.kind === 'ok' ? fitnessLog.log : [],
+    ...(startTimes !== undefined && startTimes !== 'unreadable' && { startTimes }),
     runs,
     activities: stored.activities,
     missing,

@@ -635,3 +635,58 @@ describe('dragging a session', () => {
     expect(document.querySelector('[data-drag-id]')).toBeNull();
   });
 });
+
+describe('PlanWeeks with start times', () => {
+  const run = sessionOn(benchmark, '2026-11-26');
+  const strength = sessionOn(benchmark, '2026-11-26', 'strength');
+  const startTimes = { [run.id]: '18:00', [strength.id]: '19:30' };
+
+  it('shows the time on its own line under the name, and reads it out', () => {
+    show(benchmark, FIRST_DAY, { startTimes });
+    const timed = row(/^Thursday 26 November, .*, 18:00, planned$/);
+    expect(within(timed).getByText('18:00').className).toBe('plan-day-note');
+    expect(within(row(/19:30, planned$/)).getByText('19:30')).toBeTruthy();
+  });
+
+  it('shows no time for a run that is logged', () => {
+    show(log(benchmark, '2026-11-26', 'skipped'), '2026-11-26', { startTimes });
+    expect(screen.queryByText(/18:00/)).toBeNull();
+    expect(screen.queryByRole('link', { name: /18:00/ })).toBeNull();
+  });
+
+  it('shows no time for a run that waits for its treadmill speeds', () => {
+    show(benchmark, '2026-11-26', { startTimes, pendingIds: [run.id] });
+    expect(row(/^Thursday 26 November, .*, recorded$/).textContent).not.toContain('18:00');
+    expect(screen.queryByRole('link', { name: /18:00/ })).toBeNull();
+  });
+
+  it('shows no time for a planned activity that is done, and keeps its check', () => {
+    const plan = withActivity(
+      benchmark,
+      { date: '2026-11-27', type: 'hike', minutes: 180 },
+      FIRST_DAY,
+    );
+    const hike = sessionOn(plan, '2026-11-27', 'activity');
+    const done: ActivityRecord = {
+      id: 'a1',
+      source: { bundleId: 'com.apple.health.test' },
+      start: '2026-11-27T07:00:00.000Z',
+      end: '2026-11-27T08:00:00.000Z',
+      date: '2026-11-27',
+      type: 'hike',
+      durationS: 3600,
+    };
+    show(plan, '2026-11-27', { startTimes: { [hike.id]: '20:00' }, activities: [done] });
+    const line = row(/^Friday 27 November, Hike, Done/);
+    expect(line.getAttribute('aria-label')).not.toContain('20:00');
+    expect(line.textContent).not.toContain('20:00');
+    expect(line.querySelector('.plan-day-mark')?.innerHTML).toBe(
+      render(<Icon name="check" size={18} />).container.innerHTML,
+    );
+  });
+
+  it('keeps the time of a missed run', () => {
+    show(benchmark, '2026-11-27', { startTimes });
+    expect(row(/^Thursday 26 November, .*, 18:00, missed$/)).toBeTruthy();
+  });
+});

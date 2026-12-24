@@ -19,6 +19,7 @@ const OPERATIONS: Record<SyncedOperation, string> = {
   advance: 'Next plan started',
   setUnit: 'Distance unit',
   setHr: 'Heart rate setting',
+  setStartTime: 'Start time',
   recordRuns: 'Logged run',
   deleteRuns: 'Deleted runs',
   linkRun: 'Linked run',
@@ -87,6 +88,7 @@ export function dataText(
       },
       unsaved: "Couldn't save on this device. This change will be lost when you close the app.",
       logUnsaved: "Your fitness history couldn't be saved. It will be rebuilt from your plan.",
+      startTimesUnreadable: "Your saved start times couldn't be read. Set them again.",
       archiveFailed:
         "Your finished plan couldn't be saved under Past plans. Free up space on this device or reopen the app to try again.",
       resultUnarchived: "Your result is saved on your plan but couldn't be added to Past plans.",

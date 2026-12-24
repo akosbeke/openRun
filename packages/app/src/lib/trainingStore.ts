@@ -35,6 +35,7 @@ import type { PlanStorage } from './planStore';
 import { RUN_SUMMARIES_KEY, loadRuns } from './runStore';
 import { requestToDraft } from './setup/draft';
 import { loadDraft, saveDraft } from './setup/storage';
+import { loadStartTimes, replaceStartTimes } from './startTimeStore';
 import type { TrackStore } from './trackStore';
 import { UNIT_KEY, loadUnit, saveUnit } from './unit';
 
@@ -103,8 +104,9 @@ type Dirty = {
   // Written, but a flush did not get them to the disk; they are written and flushed again before
   // the chain
   unflushed: Set<string>;
-  // A chain or unit marked while undefined in the document is removed from disk
+  // A chain, unit or start times marked while undefined in the document are removed from disk
   chain: boolean;
+  startTimes: boolean;
   fitness: boolean;
   unit: boolean;
   hr: boolean;
@@ -177,6 +179,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     importState: undefined,
     unflushed: new Set(),
     chain: false,
+    startTimes: false,
     // An empty log counts as stored, as there is nothing to write
     fitness: deps.fitnessWritable && !deps.fitnessStored && initial.fitness.length > 0,
     unit: false,
@@ -234,6 +237,7 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       }
     }
     if (before.chain !== after.chain) dirty.chain = true;
+    if (before.startTimes !== after.startTimes) dirty.startTimes = true;
     if (before.fitness !== after.fitness && deps.fitnessWritable) dirty.fitness = true;
     if (before.unit !== after.unit) dirty.unit = true;
     if (before.hr !== after.hr) dirty.hr = true;
@@ -344,12 +348,16 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     }
   }
 
-  // The log never names a change the stored plan lacks
+  // The start times go with the plan whose sessions they name, as another plan can have the same
+  // ids. The log never names a change the stored plan lacks
   function saveChainAndLog(): void {
     if (archiveBlocks()) return;
     if (dirty.chain) {
       if (!(doc.chain === undefined ? remove(PLAN_KEY) : saveChain(storage, doc.chain))) return;
       dirty.chain = false;
+    }
+    if (dirty.startTimes && !deps.held() && replaceStartTimes(storage, doc.startTimes)) {
+      dirty.startTimes = false;
     }
     removePastPlans();
     if (dirty.fitness && saveFitnessLog(storage, doc.fitness)) dirty.fitness = false;
@@ -365,7 +373,11 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
 
   // waiting: keys a run save in progress writes are not counted as unwritten
   function savedButArchive(waiting: boolean): boolean {
-    const chainLeft = dirty.importState !== undefined || dirty.unflushed.size > 0 || dirty.chain;
+    const chainLeft =
+      dirty.importState !== undefined ||
+      dirty.unflushed.size > 0 ||
+      dirty.chain ||
+      dirty.startTimes;
     const left =
       (!waiting && (runsUnwritten() || chainLeft)) ||
       dirty.activities.size > 0 ||
@@ -494,6 +506,7 @@ export type LoadedTraining = {
   readonly runsDropped: number;
   // False when the stored run list is unreadable and no run can be saved
   readonly runsReadable: boolean;
+  readonly startTimesReadable: boolean;
 };
 
 const sameLog = (a: readonly FitnessEntry[], b: readonly FitnessEntry[]) =>
@@ -554,6 +567,7 @@ export function loadTrainingDocument(storage: PlanStorage, today: IsoDate): Load
   const { chain, unit, ...plan } = loadChain(storage);
   const fitness = loadFitness(storage, chain, today);
   const runs = loadRuns(storage);
+  const startTimes = loadStartTimes(storage);
   const doc: TrainingDocument = {
     ...(chain !== undefined && { chain }),
     pastPlans: loadWholeArchive(storage).entries,
@@ -562,6 +576,7 @@ export function loadTrainingDocument(storage: PlanStorage, today: IsoDate): Load
     activities: loadActivities(storage).activities,
     ...(unit !== undefined && { unit }),
     hr: loadHrSetting(storage, today),
+    ...(startTimes !== undefined && startTimes !== 'unreadable' && { startTimes }),
   };
   return {
     doc,
@@ -571,5 +586,6 @@ export function loadTrainingDocument(storage: PlanStorage, today: IsoDate): Load
     fitnessRebuilt: fitness.rebuilt,
     runsDropped: runs.dropped,
     runsReadable: runs.indexReadable,
+    startTimesReadable: startTimes !== 'unreadable',
   };
 }

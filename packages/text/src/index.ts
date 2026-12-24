@@ -1,3 +1,4 @@
+export { calendarWords } from './calendar.js';
 export { textFor } from './text.js';
 export type { Text } from './text.js';
 export type {
@@ -28,4 +29,6 @@ export type { Format, Measure, Measures } from './format.js';
 export { LANGUAGE_NAMES, OFFERED, pickLanguage } from './languages.js';
 export type { Language } from './languages.js';
 export type { Rich } from './rich.js';
+export { stepGoal, stepPace, stepSections } from './steps.js';
+export type { Mode, PaceForms } from './steps.js';
 export { UNIT_PATTERN, unbroken } from './unbroken.js';

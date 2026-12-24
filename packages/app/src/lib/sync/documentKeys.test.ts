@@ -21,6 +21,7 @@ function exampleDocument(): TrainingDocument {
     activities: snapshot.activities,
     unit: 'mi',
     hr: snapshot.settings.heartRate,
+    ...(snapshot.startTimes !== undefined && { startTimes: snapshot.startTimes }),
   };
 }
 
@@ -44,17 +45,19 @@ describe('documentKeys', () => {
     const doc = load(documentKeys(exampleDocument()));
     expect(doc.pastPlans.length).toBeGreaterThan(1);
     expect(doc.runs.length).toBeGreaterThan(0);
+    expect(doc.startTimes).toEqual(exampleJson.startTimes);
 
     expect(load(documentKeys(doc))).toEqual(doc);
   });
 
-  it('writes no plan or unit for a document without them', () => {
+  it('writes no plan, unit or start times for a document without them', () => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { chain, unit, ...noPlan } = exampleDocument();
+    const { chain, unit, startTimes, ...noPlan } = exampleDocument();
     const keys = documentKeys(noPlan);
 
     expect(keys.has('openrun.plan')).toBe(false);
     expect(keys.has('openrun.unit')).toBe(false);
+    expect(keys.has('openrun.startTimes')).toBe(false);
   });
 });
 
@@ -85,6 +88,8 @@ describe('trainingKeys', () => {
         'openrun.activities',
         'openrun.unit',
         'openrun.hr',
+        'openrun.startTimes',
+        'openrun.startTimes.rejected',
       ].sort(),
     );
   });

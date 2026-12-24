@@ -12,6 +12,7 @@ import { HR_KEY } from '../hrSetting';
 import { PLAN_KEY, newId, saveChain } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
 import { LANGUAGE_KEY } from '../language';
+import { START_TIMES_KEY } from '../startTimeStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 import { collectExport, hasOtherData } from './collect';
@@ -107,6 +108,7 @@ describe('collectExport', () => {
     storage.data.set(THEME_KEY, 'dark');
     storage.data.set(LANGUAGE_KEY, 'hu');
     storage.data.set(HR_KEY, JSON.stringify({ maxHr: 190 }));
+    storage.data.set(START_TIMES_KEY, '{"2026-12-16-run-1":"18:00"}');
     const snapshot = collectExport(storage, today);
     expect(snapshot).toEqual({
       settings: { unit: 'mi', theme: 'dark', language: 'hu', heartRate: { maxHr: 190 } },
@@ -119,6 +121,7 @@ describe('collectExport', () => {
       },
       pastPlans: [entry('a')],
       fitness,
+      startTimes: { '2026-12-16-run-1': '18:00' },
       runs: [run],
       activities: [hike],
       missing: [],
@@ -180,6 +183,17 @@ describe('collectExport', () => {
       raceResult,
       racePlanId: 'race-1',
     });
+  });
+
+  it('has no start times when none are stored, and names those it cannot read', () => {
+    const storage = memoryStorage();
+    expect(collectExport(storage, today)).not.toHaveProperty('startTimes');
+    for (const text of ['{', 'null', '[]', '{"x":"18:00"}', '{"2026-12-16-run-1":"25:00"}']) {
+      storage.data.set(START_TIMES_KEY, text);
+      const snapshot = collectExport(storage, today);
+      expect(snapshot.missing, text).toEqual([{ kind: 'startTimes' }]);
+      expect(snapshot).not.toHaveProperty('startTimes');
+    }
   });
 
   it('gives null training and names the plan when it is unreadable', () => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyDocument } from '@plansays/training';
+import type { TrainingDocument } from '@plansays/training';
 import { addDays } from '../lib/dates';
 import { launchDemo, openTab, ownPlan, stored } from '../test/demo';
 
@@ -8,7 +9,7 @@ const AFTER_RACE = addDays(TODAY, 35);
 const AFTER_RECOVERY = addDays(AFTER_RACE, 60);
 const MARKER = 'openrun-demo';
 const SETTINGS = {
-  'openrun.format': '5',
+  'openrun.format': '6',
   'openrun.theme': 'dark',
   'openrun.language': 'hu',
   'openrun.unit': 'mi',
@@ -57,6 +58,43 @@ describe('demoView', () => {
   });
 });
 
+describe('exampleFingerprint', () => {
+  // Only what the fingerprint reads, written out so that a new engine doesn't change it
+  const beforeStartTimes = {
+    chain: {
+      currentId: 'demo-race',
+      current: {
+        plan: {
+          request: { kind: 'race', startDate: '2026-11-16' },
+          weeks: [{ sessions: [{ id: '2026-12-23-run-1', date: '2026-12-23', kind: 'run' }] }],
+          log: [{ sessionId: '2026-12-21-run-1', date: '2026-12-21', status: 'done' }],
+        },
+        history: [],
+      },
+    },
+    pastPlans: [
+      {
+        id: 'demo-base',
+        plan: { request: { kind: 'base' }, log: [{ sessionId: '2026-10-05-run-1' }] },
+        history: [],
+        outcome: 'completed',
+      },
+    ],
+    fitness: [],
+    runs: [{ id: 'demo-run-1', distanceM: 8000 }],
+    activities: [{ id: 'demo-strength-1', type: 'strength' }],
+    unit: 'km',
+    hr: { maxHr: 186, restHr: 52 },
+  } as unknown as TrainingDocument;
+
+  // The value is from the version before start times. With another one, no untouched example made
+  // by an earlier version is made again
+  it('of an example without start times is the one it always had', async () => {
+    const tab = await openTab();
+    expect(tab.exampleFingerprint(beforeStartTimes)).toBe('f1c0bc271029db77');
+  });
+});
+
 describe('demoGroupView', () => {
   it('is the example or the own plan as demoView says', async () => {
     const tab = await launchDemo(TODAY);
@@ -71,7 +109,7 @@ describe('demoGroupView', () => {
   });
 
   it('is the own plan when the stored plan cannot be read', async () => {
-    seed({ 'openrun.format': '5', 'openrun.plan': 'nonsense' });
+    seed({ 'openrun.format': '6', 'openrun.plan': 'nonsense' });
     const tab = await openTab();
     expect(tab.demoGroupView(tab.load(TODAY))).toBe('own');
   });

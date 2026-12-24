@@ -66,8 +66,10 @@ afterEach(() => {
 describe.each(phones)('%s, saved in format 5', (_, phone) => {
   const { storage, raw } = open(phone);
 
-  it('is opened as it is', () => {
-    expect(checkStoredFormat(storage)).toBe('ok');
+  it('is opened, and only its format is written again', () => {
+    const setItem = vi.fn(() => true);
+    expect(checkStoredFormat({ ...storage, setItem })).toBe('ok');
+    expect(setItem.mock.calls).toEqual([['openrun.format', '6']]);
   });
 
   it('keeps its plan, every undo entry and what follows', () => {

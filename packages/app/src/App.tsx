@@ -63,6 +63,7 @@ import type {
   Operation,
   OperationBody,
   PlanChangeBody,
+  StartTime,
   TrainingDocument,
 } from '@plansays/training';
 import { defaultDate, localToday } from './lib/dates';
@@ -790,6 +791,17 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (outcome.kind === 'log') for (const warning of outcome.warnings) console.warn(warning);
   };
 
+  // Not a plan change: no preview and nothing to undo
+  const setStartTime = (plannedId: string, time?: StartTime) =>
+    void dispatch({
+      op: 'setStartTime',
+      args: {
+        planId: currentChain().currentId,
+        plannedId,
+        ...(time !== undefined && { time }),
+      },
+    });
+
   // Returns the session's id after the link, as a move to the day of the run changes it
   const linkRun = (link: RunLinkRequest): string => {
     const now = new Date();
@@ -897,6 +909,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     ...(saves && logUnsaved && !(unsaved || writeFailed || archiveFailed)
       ? [notice('logUnsaved', words.logUnsaved)]
       : []),
+    // Gone once the runner has set one, or a server has brought them back
+    ...(saves && loadedPlan && !loaded.startTimesReadable && doc.startTimes === undefined
+      ? [notice('startTimesUnreadable', words.startTimesUnreadable)]
+      : []),
     ...(saves && resultNotice ? [notice('resultUnarchived', words.resultUnarchived)] : []),
     ...(linedDropped === undefined
       ? []
@@ -953,6 +969,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             go={go}
             runs={runs}
             activities={activities}
+            startTimes={doc.startTimes}
             hr={loadHr}
             pendingIds={pendingIds}
             pendingTreadmill={pendingTreadmill}
@@ -1003,6 +1020,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onUndo={undo}
             pendingIds={pendingIds}
             goalResult={goalResult}
+            startTimes={doc.startTimes}
             propose={propose}
             chain={loadedPlan}
             archive={archive}
@@ -1036,6 +1054,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             id={route.id}
             today={today}
             propose={refuse}
+            onStartTime={refuse}
             go={go}
             onLog={refuse}
             indoor={indoor}
@@ -1190,6 +1209,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             today={today}
             until={chainEnd(loadedPlan.current.plan, nextPlan)}
             propose={propose}
+            startTimes={doc.startTimes}
+            onStartTime={setStartTime}
             go={go}
             onLog={log}
             indoor={indoor}

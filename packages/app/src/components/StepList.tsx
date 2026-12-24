@@ -1,7 +1,8 @@
 import { useId } from 'react';
 import type { Block, RunSession, Step } from '@plansays/engine';
-import { goesByEffort, stepGoalParts, stepName, stepSections, stepTarget } from '../lib/session';
-import type { Mode } from '../lib/session';
+import { stepSections } from '@plansays/text';
+import type { Mode } from '@plansays/text';
+import { goesByEffort, stepGoalParts, stepName, stepTarget } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { Measure } from './Measure';

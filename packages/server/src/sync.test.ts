@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import * as engine from '@plansays/engine';
 import { ENGINE_VERSION } from '@plansays/engine';
 import type { IsoDate, PlanRequest, RunRecord, RunSession, TrackPoint } from '@plansays/engine';
 import * as training from '@plansays/training';
@@ -26,6 +27,18 @@ import {
   startTestServer,
   type TestServer,
 } from './test-helpers.js';
+
+// The engine version this server has; undefined for the real one
+const serverEngine = vi.hoisted((): { version?: string } => ({}));
+vi.mock('@plansays/engine', async (original) => {
+  const actual = await original<typeof engine>();
+  return {
+    ...actual,
+    get ENGINE_VERSION() {
+      return serverEngine.version ?? actual.ENGINE_VERSION;
+    },
+  };
+});
 
 // Passes through to the real engine; one test makes it return a document that does not check
 vi.mock('@plansays/training', async (original) => {
@@ -65,6 +78,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  delete serverEngine.version;
   await server.close();
 });
 
@@ -79,7 +93,7 @@ async function call(
   path: string,
   key: string | undefined,
   body?: unknown,
-  headers: Record<string, string> = { 'OpenRun-Client-Version': '0.2.0' },
+  headers: Record<string, string> = { 'OpenRun-Client-Version': '0.4.0' },
 ): Promise<Answer> {
   const res = await fetch(server.url + path, {
     method,
@@ -175,7 +189,7 @@ describe('the document', () => {
     const status = await call('GET', '/api/status', ada);
     expect(status).toEqual({
       status: 200,
-      body: { server: '0.3.0', engine: ENGINE_VERSION, minimumClient: '0.2.0', account: 'Ada' },
+      body: { server: '0.4.0', engine: ENGINE_VERSION, minimumClient: '0.4.0', account: 'Ada' },
     });
 
     const upload = uploadDoc();
@@ -437,6 +451,40 @@ describe('an operation', () => {
       });
     }
     expect(count(server.db, 'documents')).toBe(0);
+  });
+
+  it('asks to update a server from before start times', async () => {
+    const operation = make({
+      op: 'setStartTime',
+      args: { planId: 'p1', plannedId: '2026-12-14-run-1', time: '18:00' },
+    });
+    serverEngine.version = '0.4.0';
+    expect(await send(ada, { base: 0, operation })).toEqual({
+      status: 422,
+      body: { status: 'updateServer', engine: '0.4.0' },
+    });
+  });
+
+  it('brings a start time set on one device to another', async () => {
+    await sendNow(ada, startPlan);
+    const { generation, version, document } = await current(ada);
+    const session = document.chain?.current.plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.date > TODAY) as RunSession;
+    const operation = make({
+      op: 'setStartTime',
+      args: { planId: document.chain?.currentId ?? 'none', plannedId: session.id, time: '18:00' },
+    });
+    const res = await send(ada, { generation, base: version, operation });
+    expect(res.body).toMatchObject({ status: 'applied', version: version + 1 });
+
+    expect((await current(ada2)).document.startTimes).toEqual({ [session.id]: '18:00' });
+    const news = await call(
+      'GET',
+      `/api/operations?generation=${generation}&after=${version}`,
+      ada2,
+    );
+    expect(news.body.operations).toMatchObject([{ version: version + 1, operation }]);
   });
 });
 
@@ -806,13 +854,15 @@ describe('every sync route', () => {
   it('asks an old or unnamed client to update', async () => {
     for (const headers of [
       { 'OpenRun-Client-Version': '0.1.0' },
+      // It would drop the start times of a download
+      { 'OpenRun-Client-Version': '0.3.0' },
       {},
       { 'OpenRun-Client-Version': 'new' },
     ]) {
       for (const [method, path, body] of routes) {
         expect(await call(method, path, ada, body, headers)).toEqual({
           status: 426,
-          body: { status: 'updateApp', minimum: '0.2.0' },
+          body: { status: 'updateApp', minimum: '0.4.0' },
         });
       }
     }
@@ -1001,7 +1051,7 @@ describe('CORS for the app', () => {
       const res = await fetch(`${server.url}/api/status`, {
         headers: {
           Origin: APP,
-          'OpenRun-Client-Version': '0.2.0',
+          'OpenRun-Client-Version': '0.4.0',
           ...(key && { Authorization: `Bearer ${key}` }),
         },
       });
@@ -1144,7 +1194,7 @@ describe('a key that stops working', () => {
       headers: {
         Authorization: `Bearer ${ada}`,
         'Content-Type': 'application/json',
-        'OpenRun-Client-Version': '0.2.0',
+        'OpenRun-Client-Version': '0.4.0',
       },
       body: stream,
       duplex: 'half',
@@ -1193,7 +1243,7 @@ describe('a key that stops working', () => {
 });
 
 describe("the runner's time zone and waiting runs", () => {
-  const V = { 'OpenRun-Client-Version': '0.2.0' };
+  const V = { 'OpenRun-Client-Version': '0.4.0' };
   const stored = (name: string) =>
     server.db.prepare('SELECT time_zone, waiting FROM accounts WHERE name = ?').get(name) as {
       time_zone: string | null;
@@ -1257,7 +1307,7 @@ describe("the runner's time zone and waiting runs", () => {
 });
 
 describe("the runner's language", () => {
-  const V = { 'OpenRun-Client-Version': '0.2.0' };
+  const V = { 'OpenRun-Client-Version': '0.4.0' };
   const stored = () =>
     server.db.prepare("SELECT locale FROM accounts WHERE name = 'Ada'").get()?.['locale'];
   const sync = (language?: string) =>

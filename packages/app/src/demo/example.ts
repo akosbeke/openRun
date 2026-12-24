@@ -7,10 +7,11 @@ import type {
   PlanRequest,
   RunRecord,
   RunSession,
+  Session,
   Weekday,
 } from '@plansays/engine';
 import { applyOperation, emptyDocument, makeOperation } from '@plansays/training';
-import type { Outcome, OperationBody, TrainingDocument } from '@plansays/training';
+import type { Outcome, OperationBody, StartTime, TrainingDocument } from '@plansays/training';
 import { addDays, nextMonday, weekOn } from '../lib/dates';
 import { trackJson } from '../lib/trainingStore';
 import { DEMO_SOURCE, MAX_HR, RUNNER_AGE, localInstant, seeded, simulateRun } from './simulateRun';
@@ -120,6 +121,12 @@ function strengthActivity(id: string, date: IsoDate, seed: number): ActivityReco
   };
 }
 
+// Around a working day, at the hours the recorded sessions have
+function plannedTime({ kind, date }: Session): StartTime {
+  if (kind === 'strength') return '18:00';
+  return ['sat', 'sun'].includes(weekdayOf(date)) ? '09:00' : '06:30';
+}
+
 // A made-up runner halfway through a plan, built the way the app would have recorded them
 export function buildExample({ today, unit }: { today: IsoDate; unit: DistanceUnit }): {
   doc: TrainingDocument;
@@ -185,6 +192,15 @@ export function buildExample({ today, unit }: { today: IsoDate; unit: DistanceUn
     }
   }
   apply({ op: 'advance', args: {} }, today);
+  const upcoming = sessionsOf(chainOf(doc).current.plan).filter((s) => s.date > today);
+  for (const session of upcoming.slice(0, 2)) {
+    const args = {
+      planId: chainOf(doc).currentId,
+      plannedId: plannedId(session),
+      time: plannedTime(session),
+    };
+    apply({ op: 'setStartTime', args }, today);
+  }
   // No operation can name a lined up plan; the app rebuilds the follower's id from its request
   const chain = { ...chainOf(doc), currentId: RACE_PLAN_ID };
   return { doc: { ...doc, chain }, tracks: trackJson(records) };

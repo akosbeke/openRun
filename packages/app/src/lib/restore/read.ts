@@ -20,6 +20,7 @@ import { isRecord } from '@plansays/training';
 import { saveChain } from '../planStore';
 import { MAX_HISTORY } from '@plansays/training';
 import { RUN_SUMMARIES_KEY } from '../runStore';
+import { START_TIMES_KEY } from '../startTimeStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 
@@ -55,6 +56,7 @@ const MISSING_KINDS: Record<Missing['kind'], true> = {
   pastPlans: true,
   pastPlan: true,
   fitness: true,
+  startTimes: true,
   unit: true,
   theme: true,
   language: true,
@@ -247,6 +249,9 @@ export function readRestoreFile(text: string, today: IsoDate): RestoreFile | Ref
   writeTraining(file.training, parts);
   const pastPlans = writePastPlans(file.pastPlans, parts);
   parts.data.set(FITNESS_KEY, JSON.stringify(file.fitness ?? null));
+  if (file.startTimes !== undefined) {
+    parts.data.set(START_TIMES_KEY, JSON.stringify(file.startTimes));
+  }
   writeSettings(file.settings, parts);
   writeRuns(file.runs, tracks, parts);
   writeActivities(file.activities, parts);

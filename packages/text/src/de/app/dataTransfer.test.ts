@@ -48,6 +48,7 @@ describe('restore', () => {
         pastPlans: 'Frühere Pläne',
         runs: 'Läufe',
         activities: 'Aktivitäten',
+        startTimes: 'Startzeiten',
         unlogged: 'Seit dem Speichern dieser Datei',
         lost: 'Nicht lesbar',
       },
@@ -98,6 +99,13 @@ describe('restore', () => {
     expect(restore.activities(added, unreadable)).toBe(said);
   });
 
+  it('counts the start times that go or change', () => {
+    expect([1, 2].map(restore.startTimes)).toEqual([
+      '1 Startzeit hier wird gelöscht oder geändert',
+      '2 Startzeiten hier werden gelöscht oder geändert',
+    ]);
+  });
+
   it('counts runs without a log', () => {
     expect([1, 2, 5].map(restore.unlogged)).toEqual([
       '1 Lauf bleibt unter „Aktivität“, ist aber nicht im Plan eingetragen',
@@ -118,6 +126,7 @@ describe('restore', () => {
         pastPlans: 1,
         activities: 1,
         runs: 1,
+        startTimes: 1,
         heartRate: 1,
         theme: 1,
         language: 1,
@@ -134,7 +143,7 @@ describe('restore', () => {
         activity: 1,
         run: 2,
       },
-      '2 Läufe, 1 Aktivität, Details zu 3 Läufen, 1 früherer Plan, 2 Änderungen, 1 Eintrag, der nächste Plan, der vorgemerkte Plan, ein Wettkampfergebnis, der Formverlauf, die Maßeinheit, das Design, die Sprache, die Herzfrequenz-Einstellungen, die Läufe, die Aktivitäten, die früheren Pläne',
+      '2 Läufe, 1 Aktivität, Details zu 3 Läufen, 1 früherer Plan, 2 Änderungen, 1 Eintrag, der nächste Plan, der vorgemerkte Plan, ein Wettkampfergebnis, der Formverlauf, die Startzeiten, die Maßeinheit, das Design, die Sprache, die Herzfrequenz-Einstellungen, die Läufe, die Aktivitäten, die früheren Pläne',
     ],
   ])('names what cannot be read: %j', (counts, said) => {
     expect(restore.lost(counts)).toBe(said);

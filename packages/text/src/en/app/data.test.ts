@@ -21,6 +21,7 @@ it('names a change by its note, or by what was done', () => {
       'advance',
       'setUnit',
       'setHr',
+      'setStartTime',
       'recordRuns',
       'deleteRuns',
       'linkRun',
@@ -42,6 +43,7 @@ it('names a change by its note, or by what was done', () => {
     'Next plan started',
     'Distance unit',
     'Heart rate setting',
+    'Start time',
     'Logged run',
     'Deleted runs',
     'Linked run',
@@ -87,13 +89,14 @@ it.each([
 
 it('says what could not be read, saved or deleted', () => {
   const { planUnreadable, unreadable, notSaving, unsaved, logUnsaved, ...rest } = data.notice;
-  const { archiveFailed, resultUnarchived, deleteFailed } = rest;
+  const { startTimesUnreadable, archiveFailed, resultUnarchived, deleteFailed } = rest;
   expect({
     planUnreadable,
     unreadable,
     notSaving,
     unsaved,
     logUnsaved,
+    startTimesUnreadable,
     archiveFailed,
     resultUnarchived,
     deleteFailed,
@@ -109,6 +112,7 @@ it('says what could not be read, saved or deleted', () => {
     },
     unsaved: "Couldn't save on this device. This change will be lost when you close the app.",
     logUnsaved: "Your fitness history couldn't be saved. It will be rebuilt from your plan.",
+    startTimesUnreadable: "Your saved start times couldn't be read. Set them again.",
     archiveFailed:
       "Your finished plan couldn't be saved under Past plans. Free up space on this device or reopen the app to try again.",
     resultUnarchived: "Your result is saved on your plan but couldn't be added to Past plans.",

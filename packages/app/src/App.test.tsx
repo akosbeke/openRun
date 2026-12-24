@@ -36,6 +36,7 @@ import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 import { FITNESS_KEY, FITNESS_REJECTED_KEY } from './lib/fitnessLog';
+import { START_TIMES_KEY, START_TIMES_REJECTED_KEY } from './lib/startTimeStore';
 import { HR_KEY } from './lib/hrSetting';
 import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
@@ -4292,6 +4293,83 @@ describe('App tab bar and warnings', () => {
   });
 });
 
+const START_TIMES_UNREADABLE = "Your saved start times couldn't be read. Set them again.";
+
+describe('App with start times it cannot read', () => {
+  it('says so and leaves them stored', async () => {
+    storeFixture('benchmark');
+    localStorage.setItem(START_TIMES_KEY, 'not json');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.location.hash = '#/today?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByText(START_TIMES_UNREADABLE)).toBeTruthy();
+    expect(localStorage.getItem(START_TIMES_KEY)).toBe('not json');
+  });
+
+  it('says nothing without a plan to set them in', async () => {
+    localStorage.setItem(START_TIMES_KEY, 'not json');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.location.hash = '#/today?date=2026-12-11';
+    render(<App />);
+    await screen.findByRole('navigation');
+    expect(screen.queryByText(START_TIMES_UNREADABLE)).toBeNull();
+  });
+
+  it('says nothing when it can read them', async () => {
+    storeFixture('benchmark');
+    localStorage.setItem(START_TIMES_KEY, '{"2026-12-14-run-1":"18:00"}');
+    window.location.hash = '#/today?date=2026-12-11';
+    render(<App />);
+    await screen.findByRole('navigation');
+    expect(screen.queryByText(START_TIMES_UNREADABLE)).toBeNull();
+  });
+});
+
+describe('App start times', () => {
+  const RUN = '2026-12-26-run-1';
+  const openTime = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Start time/ }));
+  };
+  const stored = () => JSON.parse(localStorage.getItem(START_TIMES_KEY) ?? 'null') as unknown;
+
+  it('a time saves at once, is no plan change, and stays with a moved session until removed', async () => {
+    storeFixture('benchmark');
+    window.location.hash = `#/workout/${RUN}?date=2026-12-11`;
+    render(<App />);
+    await openTime();
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '18:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await dateLabel('Sat 26 Dec 2026 · 18:00')).toBeTruthy();
+    expect(stored()).toEqual({ [RUN]: '18:00' });
+    expect(storedChain().history).toEqual([]);
+
+    await openMove();
+    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(await dateLabel('Fri 25 Dec 2026 · 18:00')).toBeTruthy();
+
+    await openTime();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the time' }));
+    expect(await dateLabel('Fri 25 Dec 2026')).toBeTruthy();
+    expect(stored()).toBeNull();
+  });
+
+  it('shows no time on the pages of the next plan', async () => {
+    const chain = rebuildNext(newChainState(fixturePlans.benchmark, newId(new Date())), 'km');
+    saveChain(writeStorage, chain);
+    const next = chain.next?.plan.weeks[0]?.sessions[0];
+    if (next === undefined) throw new Error('expected a next plan');
+    localStorage.setItem(START_TIMES_KEY, JSON.stringify({ [next.id]: '18:00' }));
+    window.location.hash = `#/past/next/workout/${next.id}?date=2026-12-11`;
+    render(<App />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText(/18:00/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+  });
+});
+
 describe('App sync', () => {
   const ADDRESS = 'https://run.example.com';
   type Call = { method: string; path: string; body: unknown; unit: string | null };
@@ -4317,7 +4395,7 @@ describe('App sync', () => {
       vi.fn(async (input: string, init: RequestInit) => {
         // The version check before the first request
         if (input === `${ADDRESS}/health`) {
-          return new Response(JSON.stringify({ app: 'openrun', server: '0.2.0' }));
+          return new Response(JSON.stringify({ app: 'openrun', server: '0.4.0' }));
         }
         const call: Call = {
           method: init.method ?? 'GET',
@@ -4360,6 +4438,20 @@ describe('App sync', () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(serverConnect.getKey).not.toHaveBeenCalled();
     expect(localStorage.getItem(SYNC_KEY)).toBeNull();
+  });
+
+  it('connected, start times it cannot read come back from the server, and the notice goes', async () => {
+    const id = storedChain().plan.weeks[0]?.sessions[0]?.id ?? '';
+    localStorage.setItem(START_TIMES_KEY, JSON.stringify({ [id]: '18:00' }));
+    connect();
+    localStorage.setItem(START_TIMES_KEY, 'not json');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    openSettings();
+    await waitFor(() =>
+      expect(localStorage.getItem(START_TIMES_KEY)).toBe(JSON.stringify({ [id]: '18:00' })),
+    );
+    expect(localStorage.getItem(START_TIMES_REJECTED_KEY)).toBe('not json');
+    await waitFor(() => expect(screen.queryByText(START_TIMES_UNREADABLE)).toBeNull());
   });
 
   it('with no server, a new language is sent nowhere', async () => {
@@ -4405,12 +4497,142 @@ describe('App sync', () => {
     expect(storedSync().queue).toEqual([]);
   });
 
+  const openStartTime = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Start time/ }));
+  };
+  const saveTime = (value: string) => {
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  };
+
+  it('connected, a start time that is already set is not sent', async () => {
+    connect();
+    let server = confirmedDoc();
+    let version = 3;
+    answer = (call) => {
+      if (call.method === 'GET') return { status: 200, body: { operations: [], more: false } };
+      server = applyOperation(server, (call.body as { operation: Operation }).operation).doc;
+      version++;
+      return {
+        status: 200,
+        body: {
+          status: 'applied',
+          generation: 'gen-1',
+          version,
+          fingerprint: fingerprint(server),
+          outcome: { kind: 'none' },
+        },
+      };
+    };
+    window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
+    render(<App />);
+    await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
+    for (const time of ['18:00', '18:00', '19:00']) {
+      await openStartTime();
+      saveTime(time);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+    // The last one arrives after anything the second would have sent
+    await waitFor(() => expect(server.startTimes).toEqual({ '2026-12-26-run-1': '19:00' }));
+    const session = { planId: server.chain?.currentId, plannedId: '2026-12-26-run-1' };
+    expect(sent().map((c) => (c.body as { operation: Operation }).operation.args)).toEqual([
+      { ...session, time: '18:00' },
+      { ...session, time: '19:00' },
+    ]);
+  });
+
+  it('refuses a start time for a session another device logged while the sheet was open', async () => {
+    vi.setSystemTime(new Date('2026-12-12T12:00:00'));
+    connect();
+    const sessionId = '2026-12-12-run-1';
+    window.location.hash = `#/workout/${sessionId}?date=2026-12-12`;
+    render(<App />);
+    await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
+    await openStartTime();
+    const fromOtherDevice = makeOperation(
+      {
+        op: 'logSession',
+        args: { entry: { sessionId, date: '2026-12-12', status: 'skipped', skipReason: 'ill' } },
+      },
+      { today: '2026-12-12', at: '2026-12-12T11:00:00.000Z' },
+      [],
+    );
+    answer = () => ({
+      status: 200,
+      body: {
+        operations: [{ version: 4, id: 'other-1', operation: fromOtherDevice }],
+        more: false,
+      },
+    });
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(storedChain().plan.log).toHaveLength(1));
+    saveTime('18:00');
+    const dialog = within(screen.getByRole('dialog', { name: 'Start time' }));
+    expect(dialog.getByText("The start time of a logged session can't be changed.")).toBeTruthy();
+    expect(localStorage.getItem(START_TIMES_KEY)).toBeNull();
+    expect(sent()).toEqual([]);
+  });
+
+  describe('when another device swaps two runs while the start time sheet is open', () => {
+    const RUN = '2026-12-26-run-1';
+    const other = fixturePlans.benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.date > '2026-12-20' && s.id !== RUN) as RunSession;
+
+    const openThenSwap = async (startTimes: Record<string, string>) => {
+      localStorage.setItem(START_TIMES_KEY, JSON.stringify(startTimes));
+      connect();
+      window.location.hash = `#/workout/${RUN}?date=2026-12-11`;
+      render(<App />);
+      await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
+      await openStartTime();
+      const swap = makeOperation(
+        {
+          op: 'moveSession',
+          args: { sessionId: RUN, toDate: other.date },
+          entry: { id: 'e1', note: { kind: 'easeBackIn' } },
+        },
+        { today: '2026-12-11', at: '2026-12-11T11:00:00.000Z' },
+        [],
+      );
+      answer = () => ({
+        status: 200,
+        body: { operations: [{ version: 4, id: 'other-1', operation: swap }], more: false },
+      });
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      // The other run is now at the address of the page
+      await waitFor(() => {
+        const here = storedChain().plan.weeks.flatMap((w) => w.sessions);
+        expect(here.find((s) => s.id === RUN)).toMatchObject({ movedFrom: other.date });
+      });
+    };
+    const stored = () => JSON.parse(localStorage.getItem(START_TIMES_KEY) ?? 'null') as unknown;
+
+    it('saves the time on the run the sheet was opened for', async () => {
+      await openThenSwap({});
+      saveTime('18:00');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(stored()).toEqual({ [RUN]: '18:00' });
+    });
+
+    it.each([
+      ['both runs have one', { [RUN]: '18:00', [other.id]: '07:00' }, { [other.id]: '07:00' }],
+      ['the other run has none', { [RUN]: '18:00' }, null],
+    ])('removes the time of that run when %s', async (_, startTimes, left) => {
+      await openThenSwap(startTimes);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove the time' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(stored()).toEqual(left);
+    });
+  });
+
   it('connected, tells a server that knows it the language in use and the region', async () => {
     connect();
     appSettings.setLanguage.mockResolvedValue(undefined);
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).endsWith('/health')
-        ? new Response(JSON.stringify({ app: 'openrun', server: '0.3.0' }))
+        ? new Response(JSON.stringify({ app: 'openrun', server: '0.4.0' }))
         : new Response(JSON.stringify({ operations: [], more: false })),
     );
     const languages = () =>

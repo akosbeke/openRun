@@ -105,13 +105,10 @@ const MAX_WAITING = 100;
 
 const CHECK_TIMEOUT_MS = 5000;
 
-// An older server knows only the format of the test versions: it refuses this app's training, or
-// keeps it in a database that a newer server refuses to open
-const MIN_SERVER_VERSION = '0.2.0';
-
-const LANGUAGE_HEADER = 'OpenRun-Language';
-// An older server can refuse the header in the preflight, and then every request fails
-const LANGUAGE_SERVER_VERSION = '0.3.0';
+// A server before 0.4.0 drops the start times of a whole upload. One before 0.2.0 knows only the
+// format of the test versions: it refuses this app's training, or keeps it in a database that a
+// newer server refuses to open
+const MIN_SERVER_VERSION = '0.4.0';
 
 // Only the error's name: its message may carry the address, the key or a body
 const trace = (what: string, e: unknown): void =>
@@ -210,8 +207,6 @@ export function createClient(opts: ClientOptions): Client {
     return true;
   }
 
-  const knowsLanguage = () => isAtLeast(serverVersion, LANGUAGE_SERVER_VERSION);
-
   // Asked before the first request, until it is new enough: no training reaches an older server
   async function serverProblem(): Promise<'offline' | 'updateServer' | undefined> {
     if (isAtLeast(serverVersion, MIN_SERVER_VERSION)) return undefined;
@@ -247,7 +242,7 @@ export function createClient(opts: ClientOptions): Client {
     }
     const problem = await serverProblem();
     if (problem !== undefined) return problem;
-    const language = knowsLanguage() ? opts.language?.() : undefined;
+    const language = opts.language?.();
     const body = init.body === undefined ? undefined : JSON.stringify(init.body);
     let response: Response;
     try {
@@ -255,7 +250,7 @@ export function createClient(opts: ClientOptions): Client {
         method,
         headers: {
           ...headers,
-          ...(language !== undefined && { [LANGUAGE_HEADER]: language }),
+          ...(language !== undefined && { 'OpenRun-Language': language }),
           ...(body !== undefined && { 'Content-Type': 'application/json' }),
         },
         ...(body !== undefined && { body }),
@@ -264,10 +259,13 @@ export function createClient(opts: ClientOptions): Client {
       trace('The server could not be reached', e);
       // The rest is about a refused preflight, which a page of the server itself does not need
       if ('session' in opts) return 'offline';
-      // An older server was put back and refused the language in the preflight, so the request never
-      // reached it: it goes again without
-      if (language !== undefined && (await readVersion(AbortSignal.timeout(CHECK_TIMEOUT_MS)))) {
-        if (!knowsLanguage()) return call(method, path, init);
+      // An older server was put back and refused the language in the preflight
+      if (
+        language !== undefined &&
+        (await readVersion(AbortSignal.timeout(CHECK_TIMEOUT_MS))) &&
+        !isAtLeast(serverVersion, MIN_SERVER_VERSION)
+      ) {
+        return 'updateServer';
       }
       // Without the language, which says nothing about whether the server is too old
       return (await tooOld(headers)) ? 'updateServer' : 'offline';
@@ -373,10 +371,6 @@ export function createClient(opts: ClientOptions): Client {
     generation: string,
     seen: Seen,
   ): Promise<LogPage | { status: 'download' | 'diverged' | Failure }> {
-    // A catch-up starts here: the server may have been updated since it was last asked
-    if (opts.language !== undefined && serverVersion !== undefined && !knowsLanguage()) {
-      await readVersion(AbortSignal.timeout(CHECK_TIMEOUT_MS));
-    }
     const query = new URLSearchParams({
       generation,
       after: String(seen.version),

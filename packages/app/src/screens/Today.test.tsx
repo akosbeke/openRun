@@ -759,3 +759,57 @@ it('shows the note it is given under the week, before the other notices', () => 
   expect(note.previousElementSibling?.classList.contains('week')).toBe(true);
   expect(note.nextElementSibling?.classList.contains('notice')).toBe(true);
 });
+
+describe('Today with start times', () => {
+  const strength = sessionsOn(benchmark, RUN_DAY).find((s) => s.kind === 'strength');
+  if (!strength) throw new Error('expected strength');
+  const startTimes = { [cruise.id]: '18:00', [strength.id]: '19:30' };
+
+  it('shows the time of each session of the day, and says it in the week strip', () => {
+    show(RUN_DAY, { startTimes });
+    expect(screen.getByText('Threshold · 18:00')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Strength/ }).textContent).toMatch(/ · 19:30/);
+    expect(
+      screen.getByRole('button', { name: /^Thursday 26 November, .*18:00, .*19:30, planned$/ }),
+    ).toBeTruthy();
+  });
+
+  it('shows no time for a run that is logged', () => {
+    show(RUN_DAY, { startTimes, plan: logged({ status: 'skipped', skipReason: 'noTime' }) });
+    expect(screen.queryByText(/18:00/)).toBeNull();
+    expect(screen.getByText(/19:30/)).toBeTruthy();
+  });
+
+  it('shows and says no time for a run that waits for its treadmill speeds', () => {
+    show(RUN_DAY, {
+      startTimes: { [cruise.id]: '18:00' },
+      pendingTreadmill: [
+        { planId: 'p1', plannedId: cruise.id, sessionId: cruise.id, date: RUN_DAY, effort: 8 },
+      ],
+    });
+    expect(screen.getByText('Recorded')).toBeTruthy();
+    expect(screen.queryByText(/18:00/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Thursday 26 November, .*recorded/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /18:00/ })).toBeNull();
+  });
+
+  it('shows and says no time for a planned activity that is done', () => {
+    const day = '2026-11-27';
+    const plan = withActivity(benchmark, { date: day, type: 'hike', minutes: 180 }, '2026-11-23');
+    const hike = sessionsOn(plan, day).find((s) => s.kind === 'activity');
+    const done: ActivityRecord = {
+      id: 'a1',
+      source: { bundleId: 'com.apple.health.test' },
+      start: '2026-11-27T07:00:00.000Z',
+      end: '2026-11-27T08:00:00.000Z',
+      date: '2026-11-27',
+      type: 'hike',
+      durationS: 3600,
+    };
+    show(day, { plan, activities: [done], startTimes: { [hike?.id ?? '']: '20:00' } });
+    expect(screen.getByText('Planned activity · done')).toBeTruthy();
+    expect(screen.queryByText(/20:00/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Friday 27 November, .*done/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /20:00/ })).toBeNull();
+  });
+});

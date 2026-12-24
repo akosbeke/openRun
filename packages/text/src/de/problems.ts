@@ -127,6 +127,8 @@ export function problemText(f: Format): ProblemText {
         return 'Diese Einheit ist nicht mehr in deinem Plan.';
       case 'session-past':
         return 'Diese Einheit liegt in der Vergangenheit.';
+      case 'start-time-logged':
+        return 'Die Startzeit einer eingetragenen Einheit lässt sich nicht ändern.';
       case 'move-after-plan':
         return `Wähle einen Tag bis zum ${f.date(problem.params.until, 'short')}, dann endet dieser Plan.`;
       case 'move-race':

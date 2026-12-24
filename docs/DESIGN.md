@@ -467,6 +467,10 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - **Race and tune-up:** name and distance, with a flag. A race shows goal, fitness today and
     estimated finish; a tune-up its target.
   - **Strength only:** a neutral panel with type, minutes and intensity.
+  - **With a start time:** the time stands after the word above the title, "Threshold · 18:00", until
+    the session is done, recorded or skipped; a missed one keeps it. The day's other session, a
+    planned activity and the next run under a rest day show theirs in their quiet line. The week
+    strip only reads it out.
 - **Rest:** a neutral panel, not a link. "Yesterday was hard. Today is when it pays off." after a done
   run whose day was Threshold or Hard, a race or a tune-up, else "Nothing planned today.", or "Nothing
   planned." on another day. Under it, the next run in its own colour.
@@ -510,7 +514,8 @@ From top to bottom: header, overview, weeks, your plans, history, details.
   race", "Building back").
   - **A row per day:** weekday, shape, name and size, then a check when done, else a chevron. Under the
     name: "Skipped", "Missed", "Recorded" for a run that waits for its treadmill speeds, the type and
-    intensity of strength, or a tune-up's target.
+    intensity of strength, or a tune-up's target. A start time has its own line under that, in the
+    same style.
   - **Today's row** is filled with the day's effort colour; on a day with strength, rest or a skipped
     run with `inset`.
   - A session opens its workout, a rest day opens Today on that date.
@@ -559,7 +564,14 @@ From top to bottom: header, overview, weeks, your plans, history, details.
 ### Workout detail
 - **Hero:** the day's panel from Today as the top of the page, up to the edges of the screen: back,
   date, "More", then the same words, shape and figures. Strength and skipped runs have a neutral one.
-  - **More** opens Move to another day. Without a possible move there is no button.
+  - A start time stands after the date, "Thu 26 Nov 2026 · 18:00", until the session is done,
+    recorded or skipped.
+  - **More** opens a sheet, "Change this session": Move to another day for a run and strength, Shorten
+    and Hot day for a run, and Start time for every session, with the time that is set or "Not set".
+    A past or logged session has no button.
+  - **Start time** opens a sheet with the system's time field, Save, and "Remove the time" when one is
+    set. It saves at once, without a preview and without a line in History, as the plan stays the
+    same. A moved session keeps its time.
 - **Outdoor / Treadmill switch:** paces become km/h or mph, and rests become "Walk".
 - **Steps,** in one panel:
   - Warm-up, main part and cool-down, each step with its length and its pace, speed, heart rate zone

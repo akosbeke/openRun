@@ -64,6 +64,7 @@ describe('fingerprint', () => {
       pastPlans: [{ id: 'p0' } as TrainingDocument['pastPlans'][number]],
       unit: 'mi',
       hr: { maxHr: 190 },
+      startTimes: { '2026-12-14-run-1': '18:00' },
     };
     expect(fingerprint(other)).toBe(fingerprint(doc));
   });

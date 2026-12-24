@@ -5,7 +5,7 @@ import type { ExportSnapshot, Missing } from './collect';
 
 export const EXPORT_FORMAT = 'openrun-export';
 // Every change to the format bumps this, also an added optional field
-export const EXPORT_VERSION = 5;
+export const EXPORT_VERSION = 6;
 
 export type ExportContext = {
   readonly snapshot: ExportSnapshot;
@@ -53,6 +53,7 @@ export async function* jsonChunks(
     training: snapshot.training,
     pastPlans: snapshot.pastPlans,
     fitness: snapshot.fitness,
+    ...(snapshot.startTimes !== undefined && { startTimes: snapshot.startTimes }),
   };
   const lines = Object.entries(head).map(([key, value]) => `"${key}":${JSON.stringify(value)}`);
   yield `{\n${lines.join(',\n')},\n"runs":[`;

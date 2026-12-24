@@ -47,6 +47,7 @@ it('lists what can be changed about a session', () => {
         noPaces: 'Nincs benne céltempó',
       },
     },
+    startTime: { title: 'Kezdési idő', notSet: 'Nincs megadva' },
   });
 });
 
@@ -290,4 +291,8 @@ it('asks before a new plan replaces the current one', () => {
     body: 'A mostani terved félbehagyottként a korábbi tervek közé kerül.',
     confirm: 'Új terv indítása',
   });
+});
+
+it('asks for a start time', () => {
+  expect(adjust.startTime).toEqual({ time: 'Időpont', remove: 'Időpont törlése' });
 });

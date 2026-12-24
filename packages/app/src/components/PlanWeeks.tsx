@@ -16,7 +16,13 @@ import { unbroken } from '@plansays/text';
 import type { SessionState, Text } from '@plansays/text';
 import { addDays, weekEnd } from '../lib/dates';
 import { watchDayDrag } from '../lib/dayDrag';
-import { dayLabel, mainSession, sessionSeconds, sessionState } from '../lib/dayState';
+import {
+  dayLabel,
+  mainSession,
+  sessionSeconds,
+  sessionState,
+  startTimeText,
+} from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { activitySize, sized } from '../lib/format';
 import { tapHaptic } from '../lib/haptics';
@@ -112,13 +118,14 @@ function SessionDay({
   const { profile } = ctx.plan;
   const state = sessionState(session, ctx);
   const done = state === 'done';
+  const startTime = startTimeText(session, ctx, text);
   const said = rowNote(session, state, ctx.plan, text);
   // As on Today, strength, an activity and a skipped run have no colour
   const colourless = session.kind === 'strength' || session.kind === 'activity';
   const effort = colourless || state === 'skipped' ? undefined : dayEffort(session, profile);
   const look = now ? fillProps('plan-day plan-day-today', effort) : { className: 'plan-day' };
   const label = text.plan.session.rowLabel(
-    { session, state },
+    { session, state, startTime },
     session.kind === 'run' ? changedForActivity(session, ctx.plan) : undefined,
     activities.map((a) => sized(a, unit)),
     unit,
@@ -142,6 +149,7 @@ function SessionDay({
           {unbroken(text.sessionName(session, unit))}
         </span>
         {said !== undefined && <span className="plan-day-note">{unbroken(said)}</span>}
+        {startTime !== undefined && <span className="plan-day-note">{startTime}</span>}
         <ActivityLines activities={activities} />
       </span>
       <span className="plan-day-size">{unbroken(text.plan.session.size(session, unit))}</span>

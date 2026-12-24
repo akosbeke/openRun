@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { plannedId } from '@plansays/engine';
 import type { DistanceUnit, IsoDate } from '@plansays/engine';
 import { rebuildNext } from '@plansays/training';
 import { addDays, sessionsOn } from '../lib/dates';
@@ -53,6 +54,22 @@ function runToday(tab: Tab): string {
   return run.id;
 }
 
+const setTime = (plannedId: string, time?: string) =>
+  ({
+    op: 'setStartTime',
+    args: { planId: RACE_PLAN_ID, plannedId, ...(time !== undefined && { time }) },
+  }) as const;
+
+// A session that the example gives a start time
+function timedSession(tab: Tab): string {
+  const { startTimes = {} } = tab.load(TODAY).doc;
+  const timed = chainOf(tab, TODAY)
+    .current.plan.weeks.flatMap((w) => w.sessions)
+    .find((s) => plannedId(s) in startTimes);
+  if (!timed) throw new Error('No session with a start time');
+  return plannedId(timed);
+}
+
 const logDone = (sessionId: string, date: IsoDate) =>
   ({ op: 'logSession', args: { entry: { sessionId, date, status: 'done' } } }) as const;
 
@@ -101,6 +118,7 @@ describe('a first visit', () => {
       fitnessRebuilt: false,
       runsDropped: 0,
       runsReadable: true,
+      startTimesReadable: true,
     });
     expectExampleOf(tab, TODAY);
     expect(marker()).toEqual({
@@ -135,7 +153,7 @@ describe('a first visit', () => {
   it('leaves training alone that another tab saved while the example was built', async () => {
     meanwhile.run = () => localStorage.setItem('openrun.plan', 'of the other tab');
     await launchDemo(TODAY);
-    expect(stored()).toEqual({ [FORMAT]: '5', 'openrun.plan': 'of the other tab' });
+    expect(stored()).toEqual({ [FORMAT]: '6', 'openrun.plan': 'of the other tab' });
   });
 });
 
@@ -184,7 +202,7 @@ describe('a return to an untouched example', () => {
       'openrun.theme': 'dark',
       'openrun.language': 'hu',
       'openrun.unit': 'mi',
-      [FORMAT]: '5',
+      [FORMAT]: '6',
     });
   });
 
@@ -244,6 +262,9 @@ describe('an example the visitor changed', () => {
       (tab) => tab.change(TODAY, { op: 'setHr', args: { setting: { maxHr: 180 } } }),
     ],
     ['a run set to the treadmill', (tab) => setTreadmill(tab, [runToday(tab)])],
+    ['a start time', (tab) => tab.change(TODAY, setTime(runToday(tab), '18:00'))],
+    ['another start time', (tab) => tab.change(TODAY, setTime(timedSession(tab), '12:15'))],
+    ['a start time removed', (tab) => tab.change(TODAY, setTime(timedSession(tab)))],
     [
       'a lined-up plan',
       (tab) =>
@@ -341,7 +362,7 @@ describe('an unreadable marker', () => {
       localStorage.clear();
       localStorage.setItem(MARKER, value);
       await launchDemo(TOMORROW, 'build-2');
-      expect(stored()).toEqual({ [FORMAT]: '5', [MARKER]: value });
+      expect(stored()).toEqual({ [FORMAT]: '6', [MARKER]: value });
     },
   );
 });
@@ -365,7 +386,7 @@ describe('storage that refuses the example', () => {
     ['the fitness log', () => 'openrun.fitness', 'the example was not saved'],
     ['the marker', () => MARKER, 'the marker was not saved'],
   ])('leaves nothing half-written without room for %s', async (_, key, reason) => {
-    const kept = { [FORMAT]: '5', 'openrun.theme': 'dark', [DRAFT]: DRAFT_VALUE };
+    const kept = { [FORMAT]: '6', 'openrun.theme': 'dark', [DRAFT]: DRAFT_VALUE };
     for (const [name, value] of Object.entries(kept)) localStorage.setItem(name, value);
 
     let full = refuse(key());
@@ -404,7 +425,7 @@ describe('storage that refuses the example', () => {
     expect(stored()).toEqual(before);
     full.mockRestore();
     expect(await tab.retryStoredFormat()).toBe('saved');
-    expect(stored()).toEqual({ ...before, [FORMAT]: '5' });
+    expect(stored()).toEqual({ ...before, [FORMAT]: '6' });
   });
 
   it('leaves the earlier example when the new one cannot be built', async () => {
@@ -421,7 +442,7 @@ describe('storage that refuses the example', () => {
   it('says which step of the example failed', async () => {
     simulated.broken = true;
     await launchDemo(TODAY);
-    expect(stored()).toEqual({ [FORMAT]: '5' });
+    expect(stored()).toEqual({ [FORMAT]: '6' });
     expect(vi.mocked(console.error).mock.calls).toEqual([
       [
         expect.stringMatching(

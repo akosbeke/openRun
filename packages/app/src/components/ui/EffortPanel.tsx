@@ -73,7 +73,7 @@ export function EffortPanel({
   children,
 }: {
   effort?: Effort;
-  kicker?: string;
+  kicker?: string | undefined;
   glyph?: ReactNode;
   icon: IconName;
   title: string;

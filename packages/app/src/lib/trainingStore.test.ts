@@ -18,6 +18,7 @@ import { IMPORT_KEY } from './import/importState';
 import { PLAN_KEY, saveChain } from './planStore';
 import { RUN_SUMMARIES_KEY } from './runStore';
 import { flushStorage, holdStorage, readWriteStorage, storageHeld, trackStore } from './storage';
+import { START_TIMES_KEY, START_TIMES_REJECTED_KEY } from './startTimeStore';
 import type { TrackStore } from './trackStore';
 import { createTrainingStore, loadTrainingDocument } from './trainingStore';
 import type { RunsOperation } from './trainingStore';
@@ -80,6 +81,13 @@ const runsOp = (body: Extract<OperationBody, { op: RunsOperation['op'] }>) =>
   op(body) as RunsOperation;
 const startPlan = op({ op: 'startPlan', args: { request: race.request, id: 'c1', unit: 'km' } });
 const advance = op({ op: 'advance', args: {} }, AFTER_RACE);
+const session = race.weeks.flatMap((w) => w.sessions)[0];
+if (session === undefined) throw new Error('the plan has no sessions');
+const timeOp = (time?: string) =>
+  op({
+    op: 'setStartTime',
+    args: { planId: 'c1', plannedId: session.id, ...(time !== undefined && { time }) },
+  });
 const setHr = op({ op: 'setHr', args: { setting: { maxHr: 190 } } });
 
 function setUp(
@@ -571,6 +579,68 @@ describe('createTrainingStore', () => {
     expect(JSON.parse(storage.data.get(ACTIVITIES_KEY) ?? '')).toEqual([]);
   });
 
+  it('saves a start time, which a reload has, and removes the key with the last one', () => {
+    const { storage, store } = started();
+    expect(store.dispatch(timeOp('18:00')).saved).toBe(true);
+    expect(storage.writes).toEqual([START_TIMES_KEY]);
+    expect(loadTrainingDocument(storage, START).doc.startTimes).toEqual({ [session.id]: '18:00' });
+    expect(store.dispatch(timeOp()).saved).toBe(true);
+    expect(storage.data.has(START_TIMES_KEY)).toBe(false);
+    expect(loadTrainingDocument(storage, START).doc).not.toHaveProperty('startTimes');
+  });
+
+  it('reports a start time it could not write, and writes it with the next change', () => {
+    const { storage, store } = started();
+    storage.failing.add(START_TIMES_KEY);
+    expect(store.dispatch(timeOp('18:00')).saved).toBe(false);
+    expect(store.savedButArchive()).toBe(false);
+    storage.failing.clear();
+    expect(store.dispatch(setHr).saved).toBe(true);
+    expect(JSON.parse(storage.data.get(START_TIMES_KEY) ?? '')).toEqual({ [session.id]: '18:00' });
+  });
+
+  it('keeps the stored start times as long as the stored plan is the one they belong to', () => {
+    const { storage, store } = started();
+    store.dispatch(timeOp('18:00'));
+    storage.failing.add(archiveKey('c1'));
+    const other = op({ op: 'startPlan', args: { request: race.request, id: 'c2', unit: 'km' } });
+    expect(store.dispatch(other).saved).toBe(false);
+    expect(store.doc()).not.toHaveProperty('startTimes');
+    expect(storage.data.has(START_TIMES_KEY)).toBe(true);
+    storage.failing.clear();
+    expect(store.saveDirty().saved).toBe(true);
+    expect(storage.data.has(START_TIMES_KEY)).toBe(false);
+  });
+
+  it('copies start times it cannot read aside before the first new one replaces them', () => {
+    const { storage, store } = started();
+    storage.data.set(START_TIMES_KEY, 'not json');
+    store.dispatch(setHr);
+    expect(storage.data.get(START_TIMES_KEY)).toBe('not json');
+    expect(store.dispatch(timeOp('18:00')).saved).toBe(true);
+    expect(storage.data.get(START_TIMES_REJECTED_KEY)).toBe('not json');
+    expect(JSON.parse(storage.data.get(START_TIMES_KEY) ?? '')).toEqual({ [session.id]: '18:00' });
+  });
+
+  it('never overwrites start times it could not copy aside, and reports the new one unsaved', () => {
+    const { storage, store } = started();
+    storage.data.set(START_TIMES_KEY, 'not json');
+    storage.failing.add(START_TIMES_REJECTED_KEY);
+    expect(store.dispatch(timeOp('18:00')).saved).toBe(false);
+    expect(store.dispatch(timeOp()).saved).toBe(false);
+    expect(storage.data.get(START_TIMES_KEY)).toBe('not json');
+    storage.failing.clear();
+    expect(store.dispatch(timeOp('18:00')).saved).toBe(true);
+    expect(storage.data.get(START_TIMES_REJECTED_KEY)).toBe('not json');
+  });
+
+  it('replace saves the start times of the new document', async () => {
+    const { storage, store } = started();
+    const next = applyOperation(store.doc(), timeOp('18:00')).doc;
+    expect((await store.replace(next, new Map())).saved).toBe(true);
+    expect(JSON.parse(storage.data.get(START_TIMES_KEY) ?? '')).toEqual(next.startTimes);
+  });
+
   it('replace saves a run added by catch-up with its track', async () => {
     const { storage, tracks, store } = started();
     const record = runRecord('r1', '2026-12-01T08:00:00.000Z');
@@ -761,6 +831,15 @@ describe('loadTrainingDocument', () => {
     const loaded = loadTrainingDocument(storage, today);
     expect(loaded).toMatchObject({ fitnessWritable: true, fitnessRebuilt: true });
     expect(storage.data.get(FITNESS_REJECTED_KEY)).toBe('not json');
+  });
+
+  it('reports start times it cannot read and leaves them where they are', () => {
+    const storage = memoryStorage({ [START_TIMES_KEY]: 'not json' });
+    const loaded = loadTrainingDocument(storage, today);
+    expect(loaded.startTimesReadable).toBe(false);
+    expect(loaded.doc).not.toHaveProperty('startTimes');
+    expect(storage.data.get(START_TIMES_KEY)).toBe('not json');
+    expect(loadTrainingDocument(memoryStorage(), today).startTimesReadable).toBe(true);
   });
 
   it('reports an invalid plan and the unreadable run list', () => {

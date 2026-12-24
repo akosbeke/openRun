@@ -40,6 +40,13 @@ test.describe('the first visit', () => {
     await expect(page.getByRole('heading', { name: 'Week 6', exact: true })).toBeVisible();
   });
 
+  test('the next sessions have a start time', async ({ page }) => {
+    await openExample(page);
+    await page.goto('/#/today?date=2026-12-25');
+    await expect(page.getByText(/ · 06:30$/)).toBeVisible();
+    await expect(page.getByText(/ · 18:00$/)).toBeVisible();
+  });
+
   test('Plan offers a new plan, and not the developer view', async ({ page }) => {
     await openExample(page);
     await tab(page, 'Plan').click();

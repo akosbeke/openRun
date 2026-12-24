@@ -455,6 +455,7 @@ const OPERATIONS: Record<SyncedOperation, null> = {
   advance: null,
   setUnit: null,
   setHr: null,
+  setStartTime: null,
   recordRuns: null,
   deleteRuns: null,
   linkRun: null,
@@ -477,6 +478,7 @@ const LOST: Record<LostData, Some<number>> = {
   raceResult: [1],
   racePlanId: [1],
   fitness: [1],
+  startTimes: [1],
   unit: [1],
   theme: [1],
   language: [1],
@@ -866,7 +868,7 @@ export const EXAMPLES: Examples<Shown> = {
         [{ session: RUN, state: 'upcoming' }, MOVED, [], 'km'],
         [{ session: STRENGTH_DAY, state: 'skipped' }, undefined, [LOGGED_RIDE], 'km'],
         [{ session: { ...RUN, nameId: 'easy' }, state: 'waiting' }, undefined, [], 'km'],
-        [{ session: HIKE, state: 'upcoming' }, undefined, [], 'km'],
+        [{ session: HIKE, state: 'upcoming', startTime: '9:00' }, undefined, [], 'km'],
         [{ session: TUNE_UP, state: 'upcoming' }, undefined, [], 'km'],
       ],
       effortShape: [[[2, 4, 1, 5, 3]]],
@@ -1289,6 +1291,7 @@ export const EXAMPLES: Examples<Shown> = {
         [3, true],
         [0, true],
       ],
+      startTimes: [[1], [3]],
       unlogged: [[1], [3]],
       lost: byCode(keysOf(LOST), (kind) => {
         const [first, ...others] = LOST[kind];

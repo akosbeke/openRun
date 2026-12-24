@@ -11,8 +11,9 @@ import type {
 } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { sessionsOn } from '../lib/dates';
-import { mainSession, sessionState } from '../lib/dayState';
+import { mainSession, sessionState, startTimeText } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
+import { factLine } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import { toHash } from '../lib/route';
 import { typedName } from '../lib/ownWords';
@@ -50,16 +51,19 @@ function logRow(
 }
 
 function SessionRow({
+  ctx,
   session,
   date,
   unit,
 }: {
+  ctx: DayContext;
   session: Session;
   date: IsoDate;
   unit: DistanceUnit;
 }) {
-  const words = useText().plan.session;
-  const sub = words.note(session);
+  const text = useText();
+  const words = text.plan.session;
+  const sub = factLine(words.note(session), startTimeText(session, ctx, text));
   return (
     <Row
       icon={session.kind === 'strength' ? 'strength' : 'activity'}
@@ -138,7 +142,7 @@ export function DayRows({
         {sessions
           .filter((s) => s !== main && s.kind !== 'activity')
           .map((s) => (
-            <SessionRow key={s.id} session={s} date={date} unit={unit} />
+            <SessionRow key={s.id} ctx={ctx} session={s} date={date} unit={unit} />
           ))}
         {run && !waiting && !logFor(plan, run.id) && (
           <WatchStatus state={watch} session={run} today={ctx.today} onTurnOn={onTurnOn} />

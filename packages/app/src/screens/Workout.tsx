@@ -22,22 +22,25 @@ import {
   distanceMetres,
   linkableRuns,
   logFor,
+  plannedId,
   runBestEfforts,
-  shortenLimits,
   strengthChecklist,
 } from '@plansays/engine';
+import { canSetStartTime, startTimeOf } from '@plansays/training';
+import type { StartTime, StartTimes } from '@plansays/training';
 import { BackLink } from '../components/BackLink';
 import { HeatSheet } from '../components/HeatSheet';
 import { LinkSheet, runLinkRows } from '../components/LinkSheet';
 import type { RunLinkRequest } from '../components/LinkSheet';
 import { LogSheet, logStart } from '../components/LogSheet';
-import { MoveSheet, moveDays } from '../components/MoveSheet';
+import { MoveSheet } from '../components/MoveSheet';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { HeroBody, useSessionHero } from '../components/SessionHero';
 import type { SessionHero } from '../components/SessionHero';
-import { SessionSheet, heatOff } from '../components/SessionSheet';
+import { SessionSheet } from '../components/SessionSheet';
 import { ShortenSheet } from '../components/ShortenSheet';
+import { StartTimeSheet } from '../components/StartTimeSheet';
 import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
 import { WatchStatus } from '../components/WatchStatus';
@@ -50,16 +53,18 @@ import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
+import { startTimeText } from '../lib/dayState';
+import type { DayContext } from '../lib/dayState';
+import { factLine } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { toHash } from '../lib/route';
 import { otherReasons, purposeOf } from '../lib/session';
-import type { Mode } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { unbroken } from '@plansays/text';
-import type { Text } from '@plansays/text';
+import type { Mode, Text } from '@plansays/text';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 
@@ -129,41 +134,52 @@ type Activities = { activities: readonly ActivityRecord[] };
 
 type Watch = { watch: WatchState; onTurnOn: () => void };
 
-// until: the plan's last day in its chain
-type MoveProps = {
+// until: the plan's last day in its chain; startTimes: of the current plan only; onStartTime:
+// by planned id; without a time removes it, and throws the engine's refusal
+type ChangeProps = {
   plan: Plan;
   date: IsoDate;
   today: IsoDate;
   until?: IsoDate;
   propose: Propose;
+  startTimes?: StartTimes | undefined;
+  onStartTime: (plannedId: string, time?: StartTime) => void;
   go: Go;
 };
 
-type PageProps = MoveProps & ReadOnly & Notices;
-
-const canMove = (session: RunSession | StrengthSession, { plan, today, until }: MoveProps) =>
-  moveDays(plan, session, today, until).length > 0;
-
-const canChange = (session: RunSession | StrengthSession, move: MoveProps) =>
-  canMove(session, move) ||
-  (session.kind === 'run' &&
-    (shortenLimits(move.plan, session.id, move.today) !== undefined ||
-      heatOff(move.plan, session, move.today) === undefined));
+type PageProps = ChangeProps & ReadOnly & Notices;
 
 // A workout of a past plan or of the follower is read-only: nothing on it can be changed
 function Page({
   session,
+  ctx,
   hero: { effort, bars, figures, mark, ...head },
   readOnly,
   notices,
   children,
-  ...move
-}: PageProps & { session: Session; hero: SessionHero; children: ReactNode }) {
-  const { format, plan: words } = useText();
-  const { plan, date, today, until, propose, go } = move;
-  const [sheet, setSheet] = useState<'session' | 'move' | 'shorten' | 'heat'>();
+  plan,
+  date,
+  today,
+  until,
+  propose,
+  startTimes,
+  onStartTime,
+  go,
+}: PageProps & {
+  session: Session;
+  ctx: DayContext;
+  hero: SessionHero;
+  children: ReactNode;
+}) {
+  const text = useText();
+  // A sync can put another session on this page while the start time sheet is open
+  const [sheet, setSheet] = useState<
+    'session' | 'move' | 'shorten' | 'heat' | { startTimeOf: Session }
+  >();
   const close = () => setSheet(undefined);
   const movable = session.kind === 'run' || session.kind === 'strength' ? session : undefined;
+  const timed = typeof sheet === 'object' ? sheet.startTimeOf : session;
+  const time = startTimeOf({ startTimes }, timed);
   return (
     <div className="workout-page columns">
       <div {...fillProps('effort-hero', effort)} data-session={session.id}>
@@ -176,14 +192,17 @@ function Page({
               <Icon name="back" />
             </BackLink>
           }
-          sub={format.date(session.date, 'long')}
+          sub={factLine(
+            text.format.date(session.date, 'long'),
+            startTimeText(session, { ...ctx, startTimes }, text),
+          )}
           action={
+            // Whatever else can change, a start time can be set
             !readOnly &&
-            movable &&
-            canChange(movable, move) && (
+            canSetStartTime(plan, session, today) && (
               <IconButton
                 icon="more"
-                label={words.session.page.more}
+                label={text.plan.session.page.more}
                 onClick={() => setSheet('session')}
               />
             )
@@ -196,15 +215,17 @@ function Page({
         {notices}
         {children}
       </div>
-      {sheet === 'session' && movable && (
+      {sheet === 'session' && (
         <SessionSheet
           plan={plan}
-          session={movable}
+          session={session}
           today={today}
           {...(until !== undefined && { until })}
           onMove={() => setSheet('move')}
           onShorten={() => setSheet('shorten')}
           onHeat={() => setSheet('heat')}
+          {...(time !== undefined && { time })}
+          onStartTime={() => setSheet({ startTimeOf: session })}
           onClose={close}
         />
       )}
@@ -230,6 +251,13 @@ function Page({
       )}
       {sheet === 'heat' && session.kind === 'run' && (
         <HeatSheet plan={plan} session={session} today={today} propose={propose} onClose={close} />
+      )}
+      {typeof sheet === 'object' && (
+        <StartTimeSheet
+          {...(time !== undefined && { time })}
+          onSave={(next) => onStartTime(plannedId(timed), next)}
+          onClose={close}
+        />
       )}
     </div>
   );
@@ -277,7 +305,8 @@ function RunPage({
   const pending = pendingTreadmill.find((t) => t.sessionId === run.id);
   const log = logFor(plan, run.id);
   const record = runs.find((r) => r.id === log?.runId);
-  const hero = useSessionHero(run, { plan, today, pendingIds }, record, mode);
+  const ctx = { plan, today, pendingIds };
+  const hero = useSessionHero(run, ctx, record, mode);
   // An open session can be linked before its day, to a run made earlier in the week
   const started = today >= run.date;
   // A treadmill run done before its planned day takes its speeds at once
@@ -285,7 +314,7 @@ function RunPage({
   const linkable = readOnly || pending ? [] : linkableRuns(plan, run, counted, takenRunIds);
   const trialTimeS = timeTrialTime(record);
   return (
-    <Page {...page} session={run} hero={hero}>
+    <Page {...page} session={run} ctx={ctx} hero={hero}>
       {/* Kept on the device that sends the workout to a watch, so not in the web view */}
       {!readOnly && !__SERVED__ && (
         <Segmented
@@ -443,7 +472,7 @@ function RacePage({
       : takesResult(race.distanceM, race.date, today));
   const close = () => setOpen(false);
   return (
-    <Page {...page} session={race} hero={hero}>
+    <Page {...page} session={race} ctx={ctx} hero={hero}>
       {goalRace && (
         <TextPanel
           title={words.figure.fitnessToday}
@@ -493,27 +522,30 @@ function RacePage({
 
 function StrengthPage({ session, ...page }: PageProps & { session: StrengthSession }) {
   const { plan, today } = page;
-  const hero = useSessionHero(session, { plan, today, pendingIds: [] }, undefined);
+  const ctx = { plan, today, pendingIds: [] };
+  const hero = useSessionHero(session, ctx, undefined);
   return (
-    <Page {...page} session={session} hero={hero}>
+    <Page {...page} session={session} ctx={ctx} hero={hero}>
       <StrengthBlock items={strengthChecklist(plan, session.id)} />
       <Why session={session} hero={hero} />
     </Page>
   );
 }
 
-// An activity is not sent to the Watch and can't be moved or shortened, only removed
+// An activity is not sent to the Watch and can't be moved or shortened, only given a start time or
+// removed
 function ActivityPage({
   session,
   activities,
   ...page
 }: PageProps & Activities & { session: ActivitySession }) {
   const { plan, today, readOnly, propose, go } = page;
-  const hero = useSessionHero(session, { plan, today, pendingIds: [], activities }, undefined);
+  const ctx = { plan, today, pendingIds: [], activities };
+  const hero = useSessionHero(session, ctx, undefined);
   const { change, plan: words } = useText();
   const unit = useUnit();
   return (
-    <Page {...page} session={session} hero={hero}>
+    <Page {...page} session={session} ctx={ctx} hero={hero}>
       <Why session={session} hero={hero} />
       {!readOnly && session.date >= today && (
         <Panel>

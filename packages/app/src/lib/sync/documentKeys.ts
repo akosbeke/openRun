@@ -5,6 +5,7 @@ import { FITNESS_KEY, FITNESS_REJECTED_KEY, saveFitnessLog } from '../fitnessLog
 import { HR_KEY, saveHrSetting } from '../hrSetting';
 import { PLAN_KEY, REJECTED_KEY, saveChain } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY } from '../runStore';
+import { START_TIMES_KEY, START_TIMES_REJECTED_KEY, saveStartTimes } from '../startTimeStore';
 import { UNIT_KEY, saveUnit } from '../unit';
 
 const TRAINING_KEYS = new Set([
@@ -19,6 +20,8 @@ const TRAINING_KEYS = new Set([
   ACTIVITIES_KEY,
   UNIT_KEY,
   HR_KEY,
+  START_TIMES_KEY,
+  START_TIMES_REJECTED_KEY,
 ]);
 const PAST_PLAN = archiveKey('');
 
@@ -48,5 +51,6 @@ export function documentKeys(doc: TrainingDocument): Map<string, string> {
   saveActivities(storage, doc.activities);
   if (doc.unit !== undefined) saveUnit(storage, doc.unit);
   saveHrSetting(storage, doc.hr);
+  if (doc.startTimes !== undefined) saveStartTimes(storage, doc.startTimes);
   return keys;
 }

@@ -12,7 +12,7 @@ stores. This file is the reference behind it.
 The database upgrades itself when the server starts after an update. An upgrade can't be undone: an
 older version refuses to start on the upgraded database, so going back means restoring a backup.
 
-The server and the app must both be 0.2.0 or later. An older app can't sync with this server, and the
+The server and the app must both be 0.4.0 or later. An older app can't sync with this server, and the
 app asks for an update of an older server.
 
 ### Data from before 0.2.0

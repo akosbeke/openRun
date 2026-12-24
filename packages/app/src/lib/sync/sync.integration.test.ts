@@ -21,6 +21,7 @@ import type { PlanStorage } from '../planStore';
 import { readRestoreFile } from '../restore/read';
 import type { RestoreFile } from '../restore/read';
 import type { StorageHold } from '../storage';
+import { START_TIMES_KEY } from '../startTimeStore';
 import { webTrackStore } from '../trackStore';
 import type { TrackStore } from '../trackStore';
 import { createTrainingStore, loadTrainingDocument } from '../trainingStore';
@@ -62,6 +63,7 @@ const example: TrainingDocument = {
   activities: snapshot.activities,
   unit: 'mi',
   hr: snapshot.settings.heartRate,
+  ...(snapshot.startTimes !== undefined && { startTimes: snapshot.startTimes }),
 };
 
 const make = (body: OperationBody): Operation => makeOperation(body, { today, at }, []);
@@ -352,7 +354,7 @@ describe('sync against the real server', () => {
 
   it('connects to no server that is too old, and sends it no training', async () => {
     const phone = await newPhone(example, exampleTracks);
-    phone.oldServer = '0.1.0';
+    phone.oldServer = '0.3.0';
     const before = new Map(phone.entries);
     expect(await connect(server.url, connectDeps(phone))).toEqual({
       kind: 'failed',
@@ -369,7 +371,7 @@ describe('sync against the real server', () => {
   it('a connected phone keeps its changes until a server that is too old is updated', async () => {
     const phone = await phoneWith(example, exampleTracks);
     launch(phone);
-    phone.oldServer = '0.1.0';
+    phone.oldServer = '0.3.0';
     phone.requests.length = 0;
     await phone.sync?.syncNow();
     await change(phone, goalTime(3000));
@@ -388,7 +390,7 @@ describe('sync against the real server', () => {
     const connection = phone.sync.connection();
     if (connection === undefined) throw new Error('not connected');
     await resumeChoice(connection, connectDeps(phone));
-    phone.oldServer = '0.1.0';
+    phone.oldServer = '0.3.0';
     phone.requests.length = 0;
     expect(await finishChoice('phone', connectDeps(phone))).toMatchObject({ kind: 'failed' });
     expect(phone.requests).toEqual([]);
@@ -403,6 +405,21 @@ describe('sync against the real server', () => {
     phone.language = 'en-DE';
     await phone.sync.syncNow();
     expect(locale()).toBe('en-DE');
+  });
+
+  it('start times go with an upload, a change and a download', async () => {
+    const phone = await phoneWith(example, exampleTracks);
+    expect((await serverDoc(phone.key)).doc.startTimes).toEqual(example.startTimes);
+    const planId = example.chain?.currentId ?? 'none';
+    const plannedId = '2026-12-16-race-1';
+    await change(phone, make({ op: 'setStartTime', args: { planId, plannedId, time: '09:15' } }));
+    await phone.sync.syncNow();
+    const startTimes = { ...example.startTimes, [plannedId]: '09:15' };
+    expect((await serverDoc(phone.key)).doc.startTimes).toEqual(startTimes);
+
+    const other = await phoneWith(undefined);
+    expect(other.store.doc().startTimes).toEqual(startTimes);
+    expect(JSON.parse(other.entries.get(START_TIMES_KEY) ?? '')).toEqual(startTimes);
   });
 
   it("an empty account takes the phone's training", async () => {

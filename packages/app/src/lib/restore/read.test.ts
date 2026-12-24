@@ -105,6 +105,32 @@ describe('readRestoreFile', () => {
     expectRestOf(result, ['settings']);
   });
 
+  it('reads the start times', () => {
+    const result = readFile(clone());
+    expect(result.snapshot.startTimes).toEqual(example.startTimes);
+  });
+
+  it('reads a version 5 file, which has no start times', () => {
+    const file = clone();
+    file.version = 5;
+    delete file.startTimes;
+    const result = readFile(file);
+    expect(result.snapshot).not.toHaveProperty('startTimes');
+    expect(result.unreadable).toEqual([]);
+    expectRestOf(result, []);
+  });
+
+  it.each([null, [], { x: '18:00' }, { '2026-12-16-race-1': '7:00' }])(
+    'names start times it cannot read and reads the rest: %j',
+    (startTimes) => {
+      const result = readFile({ ...clone(), startTimes });
+      expect(result.snapshot).not.toHaveProperty('startTimes');
+      expect(counts(result)).toEqual(['startTimes']);
+      expect([...result.lost]).toEqual(['startTimes']);
+      expectRestOf(result, []);
+    },
+  );
+
   it('names activities that are missing', () => {
     const file = clone();
     delete file.activities;

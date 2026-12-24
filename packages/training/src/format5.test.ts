@@ -89,6 +89,10 @@ function* objectsIn(v: unknown): Generator<Record<string, unknown>> {
   }
 }
 
+// Added after format 5, so its files can't hold one. Those of format 6 do (see format6.test.ts)
+const LATER_OPERATIONS: readonly Operation['op'][] = ['setStartTime'];
+const LATER_PROBLEMS: readonly Problem['code'][] = ['start-time-logged'];
+
 const NAMES = readdirSync(new URL('./fixtures/format5/', import.meta.url));
 
 // How a file is read, by its prefix or its whole name, so a file added later is read too. The
@@ -153,8 +157,16 @@ describe('the files of format 5 together', () => {
       () => valuesOf('kind', listed('adjustments')),
     ],
     ['kind of change', CHANGE_NOTE_KINDS, () => valuesOf('kind', recordsIn('note'))],
-    ['kind of operation', OPERATION_KINDS, () => valuesOf('op')],
-    ['code of a problem', PROBLEM_CODES, () => valuesOf('code')],
+    [
+      'kind of operation',
+      OPERATION_KINDS.filter((kind) => !LATER_OPERATIONS.includes(kind)),
+      () => valuesOf('op'),
+    ],
+    [
+      'code of a problem',
+      PROBLEM_CODES.filter((code) => !LATER_PROBLEMS.includes(code)),
+      () => valuesOf('code'),
+    ],
     ['code of a reason', Object.keys(REASON_CODES), reasonCodes],
     ['dismissal', Object.keys(DISMISSALS), () => new Set(objects.flatMap((o) => Object.keys(o)))],
   ])('hold every %s', (_, kinds, found) => {

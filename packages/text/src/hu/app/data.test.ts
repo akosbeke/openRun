@@ -23,6 +23,7 @@ it.each<[SyncedOperation, string]>([
   ['advance', 'Következő terv indulása'],
   ['setUnit', 'Mértékegység'],
   ['setHr', 'Pulzusbeállítás'],
+  ['setStartTime', 'Kezdési idő'],
   ['recordRuns', 'Futás rögzítése'],
   ['deleteRuns', 'Futások törlése'],
   ['linkRun', 'Futás összekapcsolása'],
@@ -82,6 +83,7 @@ it('says what could not be read, saved or deleted', () => {
     unsaved: 'Nem sikerült menteni ezen az eszközön. Ha bezárod az appot, ez a módosítás elvész.',
     logUnsaved:
       'Az edzettségi előzményeidet nem sikerült menteni. A terved alapján újra kiszámoljuk őket.',
+    startTimesUnreadable: 'A mentett kezdési időket nem sikerült beolvasni. Állítsd be őket újra.',
     archiveFailed:
       'A befejezett tervedet nem sikerült a korábbi tervek közé menteni. Szabadíts fel helyet ezen az eszközön, vagy nyisd meg újra az appot, és újra megpróbáljuk.',
     resultUnarchived:

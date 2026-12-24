@@ -1,6 +1,17 @@
 import { FEET_PER_METRE, metresPer } from '@plansays/engine';
 import type { ActivityRecord, ActivityType, DistanceUnit } from '@plansays/engine';
 import type { Amount, Text } from '@plansays/text';
+import type { StartTime } from '@plansays/training';
+
+// "18:00", as the language writes it
+export function startTime(time: StartTime, text: Text): string {
+  const [hours = 0, minutes = 0] = time.split(':').map(Number);
+  return text.format.timeOfDay(hours, minutes);
+}
+
+// Quiet facts on one line, or undefined without any
+export const factLine = (...facts: readonly (string | undefined)[]): string | undefined =>
+  facts.filter((fact) => fact !== undefined).join(' · ') || undefined;
 
 type Sized = Pick<ActivityRecord, 'distanceM' | 'durationS'>;
 
