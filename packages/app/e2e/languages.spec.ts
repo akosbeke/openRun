@@ -175,6 +175,9 @@ const SCREENS: Record<string, readonly Screen[]> = {
     '/fitness',
     '/insights',
     '/zones',
+  ].map(page),
+  // Apart from the others: one test for all of them takes too long on CI
+  'settings and workouts': [
     '/settings',
     // In a browser these show Settings; calendar.spec.ts and SettingsServer.test.tsx have the pages
     '/settings/calendar',
