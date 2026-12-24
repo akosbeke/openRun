@@ -257,11 +257,14 @@ const checkQualityFlag: Check = (plan) => {
 // Every run of a recovery plan stays easy, except the strides session of the last week
 const checkRecoveryEffort: Check = (plan) => {
   if (plan.request.kind !== 'recovery') return;
-  const last = plan.weeks.at(-1);
-  for (const { week, session } of allSessions(plan)) {
-    if (!isRun(session) || session.effort <= RECOVERY_MAX_EFFORT) continue;
-    if (week === last && session.templateId === RECOVERY_LAST_WEEK_STRIDES) continue;
-    fail('recoveryEffort', week.index, `run ${session.id} is effort ${session.effort}`);
+  const weeks = plannedWeeks(plan);
+  const last = weeks.at(-1);
+  for (const week of weeks) {
+    for (const run of runsOf(week)) {
+      if (run.effort <= RECOVERY_MAX_EFFORT) continue;
+      if (week === last && run.templateId === RECOVERY_LAST_WEEK_STRIDES) continue;
+      fail('recoveryEffort', week.index, `run ${run.id} is effort ${run.effort}`);
+    }
   }
 };
 

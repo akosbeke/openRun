@@ -1,7 +1,7 @@
 import { plannedWeeks } from './acrossweeks.js';
 import { addDays, mondayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
-import { weekTotals } from './generate.js';
+import { withSessions } from './generate.js';
 import {
   checkedInput,
   extendPlan,
@@ -44,18 +44,7 @@ export function cutPlanAt(plan: Plan, end: IsoDate): Plan | undefined {
     .filter((w) => w.startDate <= end)
     .map((w) => {
       const sessions = w.sessions.filter((s) => s.date <= end);
-      if (sessions.length === w.sessions.length) return w;
-      // weekTotals leaves the distance out when a session has none
-      const { index, startDate, phase, isCutback, adjustment } = w;
-      return {
-        index,
-        startDate,
-        phase,
-        isCutback,
-        ...(adjustment && { adjustment }),
-        sessions,
-        ...weekTotals(sessions),
-      };
+      return sessions.length === w.sessions.length ? w : withSessions(w, sessions);
     });
   const last = weeks.at(-1);
   if (last === undefined) return undefined;

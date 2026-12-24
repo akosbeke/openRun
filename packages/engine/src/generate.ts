@@ -1,4 +1,3 @@
-import { plannedWeeks } from './acrossweeks.js';
 import { checkPlan, PLAN_WIDE } from './checks.js';
 import { addDays, daysBetween, mondayOf, WEEKDAYS, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
@@ -752,6 +751,22 @@ export function weekTotals(sessions: readonly Session[]): {
   };
 }
 
+// The week with other sessions: sorted, its totals made again
+export function withSessions(week: Week, sessions: readonly Session[]): Week {
+  // weekTotals leaves the distance out when a session has none
+  const { index, startDate, phase, isCutback, adjustment } = week;
+  const sorted = sortSessions(sessions);
+  return {
+    index,
+    startDate,
+    phase,
+    isCutback,
+    ...(adjustment && { adjustment }),
+    ...weekTotals(sorted),
+    sessions: sorted,
+  };
+}
+
 function toWeek(
   index: number,
   startDate: IsoDate,
@@ -1036,11 +1051,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
       // The recovery and the base after it are sized from the volume the plan built up to
       fitness: {
         ...req.fitness,
-        weeklyVolumeKm: preRaceKm(
-          plannedWeeks({ weeks }),
-          req.runner.level,
-          profile.conversionPace,
-        ),
+        weeklyVolumeKm: preRaceKm(weeks, req.runner.level, profile.conversionPace),
       },
       style: req.style,
       strength: req.strength,

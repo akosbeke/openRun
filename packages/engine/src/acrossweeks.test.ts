@@ -10,7 +10,7 @@ import { runsOf } from './fixtures/weeks.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
 import { extendPlan, regenerateFrom, relocated } from './operations.js';
-import type { IsoDate, Plan, RunSession, Session, Week } from './types.js';
+import type { IsoDate, Plan, PlanRequest, RunSession, Session, Week } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
 
@@ -128,6 +128,17 @@ describe('the limits', () => {
     expect(() => checkPlan(crossedTo(plan, run, sundayOf(before)))).not.toThrow();
   });
 
+  it('accepts the strides of the last recovery week moved to the week before', () => {
+    const recovery = generatePlan(RUNNERS.recoveryAfterMarathon);
+    const lastWeek = recovery.weeks.at(-1) as Week;
+    const strides = runsOf(lastWeek).find((s) => s.templateId === 'easy-strides') as RunSession;
+    const before = recovery.weeks.at(-2) as Week;
+    const restDay = [6, 5, 4]
+      .map((n) => addDays(before.startDate, n))
+      .find((d) => !before.sessions.some((s) => s.date === d)) as IsoDate;
+    expect(() => checkPlan(crossedTo(recovery, strides, restDay))).not.toThrow();
+  });
+
   it('fails a run moved into the week of a Monday-to-Wednesday race', () => {
     const request = benchmarkRequest();
     if (request.kind !== 'race') throw new Error('not a race request');
@@ -138,7 +149,7 @@ describe('the limits', () => {
 });
 
 describe('the volume a plan built up to', () => {
-  const request = RUNNERS.baseOpenEnded;
+  const request = RUNNERS.baseOpenEnded as PlanRequest;
   const base = generatePlan(request);
   const { availableDays, longRunDay, runsPerWeek } = request.runner;
   const last = base.weeks.filter((w) => !w.isCutback).at(-1) as Week;
@@ -156,5 +167,24 @@ describe('the volume a plan built up to', () => {
     const onDays = regenerateFrom(base, week(base, 2).startDate, { days });
     const added = (p: Plan) => extendPlan(p).proposed.weeks.slice(p.weeks.length);
     expect(added(withoutMonday(onDays))).toEqual(added(onDays));
+  });
+
+  it('counts a run once when its week and the later week it is in are both rebuilt', () => {
+    const start = (index: number) => week(base, index).startDate;
+    const onDays = [
+      [2, 3],
+      [4, 4],
+    ].reduce(
+      (p, [from, runs]) =>
+        regenerateFrom(p, start(from as number), {
+          days: { availableDays, longRunDay, runsPerWeek: runs as number },
+        }),
+      base,
+    );
+    const run = runsOf(week(onDays, 3)).at(-1) as RunSession;
+    const moved = crossedTo(onDays, run, addDays(start(4), 1));
+    const rebuilt = (p: Plan) => regenerateFrom(p, start(2), { fitness: p.request.fitness });
+    expect(week(rebuilt(moved), 5).plannedDurationS).toBe(11022);
+    expect(rebuilt(moved).weeks).toEqual(rebuilt(onDays).weeks);
   });
 });

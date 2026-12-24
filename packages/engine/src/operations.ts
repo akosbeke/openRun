@@ -225,9 +225,11 @@ function continued(
   const last = before.at(-1);
   const groupStart = last ? addDays(mondayOf(last.startDate), 7) : request.startDate;
   const changed = (plan.adjustments ?? []).some((a) => a.kind === 'days' && a.from <= groupStart);
-  // The stored weeks after `before` can hold a run planned in it
-  const planned = plannedWeeks({ weeks: [...before, ...plan.weeks.slice(before.length)] });
-  const reference = changed ? planned.slice(0, before.length).filter(isLoaded).at(-1) : undefined;
+  // A kept week counts what the stored plan planned in it. A rebuilt one is no longer the stored
+  // week, and plans its runs again, so it counts only its own
+  const planned = plannedWeeks(plan);
+  const counted = before.map((w, i) => (w === plan.weeks[i] ? (planned[i] as Week) : w));
+  const reference = changed ? counted.filter(isLoaded).at(-1) : undefined;
   const onDays = { ...request, runner: { ...request.runner, ...days } };
   // Weeks past the stored plan keep the style and unit of its last week
   const startOf = (index: number): IsoDate =>
