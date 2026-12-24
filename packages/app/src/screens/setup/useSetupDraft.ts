@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { emptyDraft } from '../../lib/setup/draft';
+import { useCallback, useEffect, useState } from 'react';
 import type { SetupDraft } from '../../lib/setup/draft';
 import { clearDraft, saveDraft } from '../../lib/setup/storage';
 import { writeStorage } from '../../lib/storage';
@@ -14,22 +13,13 @@ export function applyPatch(draft: SetupDraft, patch: DraftPatch): SetupDraft {
   return Object.fromEntries(kept) as unknown as SetupDraft;
 }
 
+// clear leaves the answers on screen until setup is left
 export function useSetupDraft(
   initial: () => SetupDraft,
 ): [SetupDraft, (patch: DraftPatch) => void, () => void] {
   const [draft, setDraft] = useState(initial);
-  // The emptied draft is not saved, so a cleared draft leaves nothing in storage
-  const cleared = useRef<SetupDraft | undefined>(undefined);
-  useEffect(() => {
-    if (draft !== cleared.current) saveDraft(writeStorage, draft);
-  }, [draft]);
+  useEffect(() => saveDraft(writeStorage, draft), [draft]);
   const update = useCallback((patch: DraftPatch) => setDraft((d) => applyPatch(d, patch)), []);
-  const { mode } = draft;
-  const clear = useCallback(() => {
-    const fresh = emptyDraft(mode);
-    cleared.current = fresh;
-    setDraft(fresh);
-    clearDraft(writeStorage);
-  }, [mode]);
+  const clear = useCallback(() => clearDraft(writeStorage), []);
   return [draft, update, clear];
 }

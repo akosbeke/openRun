@@ -64,14 +64,21 @@ describe('SetupFlow', () => {
     expect(window.location.hash).toBe('#/plan');
   });
 
-  it('discards the draft and returns to the plan on Close, leaving no step behind', async () => {
-    openOn('#/today', '#/plan', '#/setup/kind', '#/setup/race');
-    const { clear } = renderStep('race', { mode: 'new', kind: 'race' });
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(clear).toHaveBeenCalledOnce();
-    expect(window.location.hash).toBe('#/plan');
-    await waitFor(() => expect(history.state).toEqual({ index: 1, from: '#/today' }));
-  });
+  it.each([
+    ['#/plan', 'new'],
+    ['#/plans', 'new'],
+    ['#/plans', 'next'],
+  ] as const)(
+    'discards the draft on Close and goes back to %s, which opened a %s plan',
+    async (hash, mode) => {
+      openOn('#/today', hash, '#/setup/kind', '#/setup/race');
+      const { clear } = renderStep('race', { mode, kind: 'race' });
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      expect(clear).toHaveBeenCalledOnce();
+      await waitFor(() => expect(window.location.hash).toBe(hash));
+      expect(history.state).toEqual({ index: 1, from: '#/today' });
+    },
+  );
 
   it('goes back to the stored plan from the first step of a next plan, and Close leaves', () => {
     openOn('#/setup/kind');

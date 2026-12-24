@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import type { IsoDate } from '@plansays/engine';
 import type { Loaded } from '../../lib/planSource';
 import { replaceHash } from '../../lib/navigation';
-import { parseHash, setupHash } from '../../lib/route';
+import { setupHash } from '../../lib/route';
 import { localToday } from '../../lib/dates';
 import { resumeDraft } from '../../lib/setup/draft';
 import type { SetupStep } from '@plansays/text';
@@ -35,10 +35,8 @@ export const SetupRoute: FC<{
   const open = canOpen(draft, step);
   const target = open ? undefined : firstIncomplete(draft);
 
-  // Leaving setup (Close) empties the draft before the route changes; that must not pull the user back
   useEffect(() => {
-    const inSetup = parseHash(window.location.hash).route.name === 'setup';
-    if (target !== undefined && inSetup) replaceHash(setupHash(target));
+    if (target !== undefined) replaceHash(setupHash(target));
   }, [target]);
 
   if (!open) return null;

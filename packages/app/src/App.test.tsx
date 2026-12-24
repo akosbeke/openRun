@@ -1861,6 +1861,31 @@ describe('App', () => {
     await waitFor(() => expect(window.location.hash).toBe('#/setup/kind'));
   });
 
+  it.each(['New plan', 'Set up next plan'])(
+    'closing setup opened with %s on Your plans goes back there',
+    async (name) => {
+      storeFixture('benchmark');
+      window.location.hash = '#/plans?date=2026-12-11';
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+      expect(await screen.findByRole('heading', { level: 1, name: 'Your plans' })).toBeTruthy();
+      expect(window.location.hash).toBe('#/plans?date=2026-12-11');
+      expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+    },
+  );
+
+  it('closing setup opened on Plan goes back to the week picked', async () => {
+    storeFixture('benchmark');
+    window.location.hash = '#/plan?date=2026-12-11';
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: /^Week 8, / }));
+    fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    expect(await screen.findByRole('list', { name: 'Week 8 days' })).toBeTruthy();
+  });
+
   it('redirects a step the draft cannot open to the first incomplete step', async () => {
     window.location.hash = '#/setup/preview';
     render(<App />);

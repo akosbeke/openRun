@@ -16,11 +16,11 @@ describe('useSetupDraft', () => {
     });
   });
 
-  it('clears the draft in memory and in storage', () => {
+  it('clears the stored draft, and keeps the answers on screen until setup is left', () => {
     const { result } = renderHook(() => useSetupDraft(() => ({ v: 1, mode: 'new' })));
     act(() => result.current[1]({ kind: 'base', base: { ceilingKm: 40 } }));
     act(() => result.current[2]());
-    expect(result.current[0]).toEqual({ v: 1, mode: 'new' });
+    expect(result.current[0]).toEqual({ v: 1, mode: 'new', kind: 'base', base: { ceilingKm: 40 } });
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 

@@ -11,12 +11,17 @@ import {
   fitness,
   frames,
   isoDaysFromToday,
+  openFromPlan,
   pickDays,
+  pickWeek,
   raceStep,
+  scrollY,
   start,
   strengthOff,
   style,
+  tab,
   week,
+  weekDays,
   you,
 } from './helpers';
 import { expect, test } from './test';
@@ -450,6 +455,70 @@ test.describe('New plan over an existing plan', () => {
     // Back goes where it went from Plan before setup opened, past the steps
     await page.goBack();
     await expect(page).toHaveURL(/#\/today/);
+  });
+
+  for (const name of ['New plan', 'Set up next plan']) {
+    test(`Close goes back to Your plans after ${name}`, async ({ page }) => {
+      await createRacePlan(page);
+      await tab(page, 'Plan').click();
+      await expectStill(page);
+      await openFromPlan(page, 'Your plans');
+      const title = page.getByRole('heading', { level: 1 });
+      await page.getByRole('button', { name }).click();
+      await expectStep(page, 'kind');
+      await expectStill(page);
+      await cont(page);
+      await expectStill(page);
+
+      await page.getByRole('button', { name: 'Close' }).click();
+      await expect(title).toHaveText('Your plans');
+      await expect(title).toBeFocused();
+
+      // Forward starts setup again, without the answers
+      await page.goForward();
+      await expectStep(page, 'kind');
+      await page.getByRole('button', { name: 'Close' }).click();
+      await expect(title).toHaveText('Your plans');
+
+      // Plan is behind it once
+      await page.goBack();
+      await expect(title).toHaveText('Plan');
+      await expect(page).toHaveURL(/#\/plan/);
+      expect(await page.evaluate(() => history.state.index)).toBe(0);
+    });
+  }
+
+  test('Close goes back to the week and the place on Plan, also after a reload in setup', async ({
+    page,
+  }) => {
+    await createRacePlan(page);
+    await tab(page, 'Plan').click();
+    await expectStill(page);
+    await pickWeek(page, 8);
+    const newPlan = page.getByRole('button', { name: 'New plan' });
+    const open = async () => {
+      await newPlan.scrollIntoViewIfNeeded();
+      const before = await scrollY(page);
+      expect(before).toBeGreaterThan(300);
+      await newPlan.click();
+      await expectStep(page, 'kind');
+      await expectStill(page);
+      await cont(page);
+      await expectStill(page);
+      return before;
+    };
+
+    const before = await open();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(weekDays(page)).toHaveAccessibleName('Week 8 days');
+    await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
+
+    await open();
+    await page.reload();
+    await expectStep(page, 'race');
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(newPlan).toBeVisible();
+    expect(await page.evaluate(() => history.state.index)).toBe(0);
   });
 
   for (const { name, width, height } of [

@@ -3,6 +3,7 @@ import { afterEach, vi } from 'vitest';
 import { useHashRoute } from '../useHashRoute';
 import {
   cameFromHash,
+  closeSetup,
   followPlace,
   followSwipeBack,
   goBack,
@@ -609,6 +610,90 @@ describe('leaving setup', () => {
       expect(go).not.toHaveBeenCalled();
       expect(window.location.hash).toBe('#/today');
     });
+  });
+});
+
+describe('closing setup', () => {
+  let place: Place;
+  let stop: () => void;
+  const open = () => {
+    place = openPlace();
+    stop = followPlace((next) => (place = next));
+  };
+  // Opens a page with the given pages behind it, each pushed from the one before
+  const openOn = (...hashes: [string, ...string[]]) => {
+    history.replaceState(null, '', hashes[0]);
+    open();
+    for (const hash of hashes.slice(1)) pushHash(hash);
+  };
+  const settled = (index: number) => vi.waitFor(() => expect(place.index).toBe(index));
+  beforeEach(() => void vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined));
+  afterEach(() => {
+    stop();
+    vi.restoreAllMocks();
+  });
+
+  it('goes back to the page that opened it, not to home', async () => {
+    openOn('#/plan', '#/plans?date=2026-12-11', '#/setup/kind', '#/setup/race');
+    closeSetup('#/plan');
+    await settled(1);
+    expect(window.location.hash).toBe('#/plans?date=2026-12-11');
+    expect(history.state).toEqual({ index: 1, from: '#/plan' });
+    expect(place).toMatchObject({ nav: 'pop', animated: false, left: '#/setup/race' });
+    // Back goes where it went before setup
+    goBack('#/plan');
+    await settled(0);
+    expect(window.location.hash).toBe('#/plan');
+  });
+
+  it('keeps the scroll, the names and the week of that page', async () => {
+    openOn('#/today', '#/plan');
+    keepHere('earlierWeeks');
+    keepWeek({ planId: 'p1', index: 8 });
+    const scrollY = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(640);
+    pushHash('#/setup/kind');
+    scrollY.mockReturnValue(0);
+    pushHash('#/setup/race');
+    closeSetup('#/plan');
+    await settled(1);
+    expect(place.scrollY).toBe(640);
+    expect(keptHere('earlierWeeks')).toBe(true);
+    expect(keptWeek()).toEqual({ planId: 'p1', index: 8 });
+  });
+
+  it('after a reload in the middle of it, still goes back past every step', async () => {
+    openOn('#/plan', '#/plans', '#/setup/kind', '#/setup/race');
+    stop();
+    open();
+    pushHash('#/setup/you');
+    closeSetup('#/plan');
+    await settled(1);
+    expect(window.location.hash).toBe('#/plans');
+  });
+
+  it('goes to home in place of the first step when setup was the first page', async () => {
+    openOn('#/setup/kind', '#/setup/race');
+    closeSetup('#/today');
+    expect(place.hash).toBe('#/today');
+    await vi.waitFor(() => expect(history.state).toEqual({ index: 0 }));
+    expect(window.location.hash).toBe('#/today');
+  });
+
+  it('goes to home when the history does not reach back to the page that opened it', () => {
+    vi.spyOn(history, 'go').mockImplementation(() => undefined);
+    openOn('#/plans', '#/setup/kind', '#/setup/race');
+    vi.spyOn(history, 'length', 'get').mockReturnValue(2);
+    closeSetup('#/plan');
+    expect(place.hash).toBe('#/plan');
+  });
+
+  it('goes back once on a double click', () => {
+    // The browser goes back a moment later
+    const go = vi.spyOn(history, 'go').mockImplementation(() => undefined);
+    openOn('#/today', '#/plan', '#/setup/kind');
+    closeSetup('#/plan');
+    closeSetup('#/plan');
+    expect(go).toHaveBeenCalledExactlyOnceWith(-1);
   });
 });
 

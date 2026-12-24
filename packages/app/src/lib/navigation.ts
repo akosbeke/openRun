@@ -131,7 +131,7 @@ export const cameFromHash = (): string | undefined => readEntry()?.from;
 
 let here: Place = { hash: '', index: 0, nav: 'replace', animated: false };
 let onChange: ((place: Place) => void) | undefined;
-// True from goBack until the app has gone back
+// True from goBack or closeSetup until the app has gone back
 let goingBack = false;
 // From leaveSetup until the browser has gone back past the steps: the entry it goes back to, and
 // the timer that gives up on it
@@ -314,6 +314,20 @@ export function leaveSetup(hash: string) {
   }, UNWIND_LIMIT_MS);
   unwinding = { to: behind, timer };
   window.history.go(behind - here.index);
+}
+
+// Goes back past setup's steps to the page that opened it, as Back on its first step does, or to
+// home with nothing before it
+export function closeSetup(home: string) {
+  if (goingBack || unwinding) return;
+  const opener = (here.setupStart ?? here.index) - 1;
+  const steps = here.index - opener;
+  if (opener < 0 || steps < 1 || steps >= window.history.length) {
+    leaveSetup(home);
+    return;
+  }
+  goingBack = true;
+  window.history.go(-steps);
 }
 
 // While setup's steps are dropped, a change would land on the wrong entry

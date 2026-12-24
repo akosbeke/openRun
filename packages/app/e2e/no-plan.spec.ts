@@ -25,7 +25,9 @@ test.describe('without a plan', () => {
     await expectStep(page, 'kind');
     await expectStill(page);
     await page.getByRole('button', { name: 'Close' }).click();
-    await expect(page).toHaveURL(/#\/today$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start a plan' })).toBeVisible();
+    // Back on the first entry, with nothing behind it
+    expect(await page.evaluate(() => history.state)).toEqual({ index: 0 });
   });
 });

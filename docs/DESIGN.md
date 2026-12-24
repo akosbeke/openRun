@@ -398,8 +398,9 @@ returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
   behind it, in setup after a jump back from the preview, and while a sheet is open. A swipe from
   the right edge (forward) or from the middle of the page does nothing. Android and browsers keep
   their own Back.
-- Finishing or closing setup leaves no setup steps in the history. When setup was the first page,
-  the page it goes to takes the place of its first step.
+- Finishing or closing setup leaves no setup steps behind the page it goes to. Closing goes back to the
+  page that opened setup, such as Your plans, or Plan with the week picked, at the same scroll position.
+  When setup was the first page, the page it goes to takes the place of its first step.
 
 **The focus** of VoiceOver and the keyboard moves along, without a scroll:
 
@@ -775,8 +776,9 @@ the progress line but no close button.
 Pages without a tab bar, one topic each: plan kind, the race (or base, or the race you ran), you, your
 week, fitness, start date, strength, style, then the preview.
 
-- **Top:** a round back button, a progress line and a round close button, back to Plan, or to Today
-  when there is no plan. Back on the first step returns to the page that opened setup.
+- **Top:** a round back button, a progress line and a round close button. Close, and Back on the
+  first step, return to the page that opened setup. With nothing before it they go to Plan, or to Today
+  when there is no plan.
 - **Heading:** a small word for the topic ("About you"), the question, and one sentence on why it is
   asked.
 - **Answers** are rows with a ring in a panel, or chips, weekdays, steppers and fields on the page. A
