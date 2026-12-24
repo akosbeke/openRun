@@ -2,10 +2,6 @@ import type { DistanceUnit, RunSession, Session, Step } from '@plansays/engine';
 import { stepGoal, stepPace, stepSections } from './steps.js';
 import type { Text } from './text.js';
 
-// A race or a tune-up race without a name of its own is named by its distance
-const namedByLength = (s: Session): boolean =>
-  (s.kind === 'race' || s.kind === 'tuneUp') && s.name === undefined;
-
 function titleOf(
   session: Session,
   done: { distanceM?: number } | undefined,
@@ -17,7 +13,9 @@ function titleOf(
     const { distanceM } = done;
     return distanceM === undefined ? name : `${name}, ${text.format.runDistance(distanceM, unit)}`;
   }
-  return namedByLength(session) ? name : text.plan.session.nameAndSize(session, unit);
+  // Its name is its distance; nameAndSize leaves the size out for a race only
+  if (session.kind === 'tuneUp' && session.name === undefined) return name;
+  return text.plan.session.nameAndSize(session, unit);
 }
 
 // "no faster than 6:10 /km". Others may see the calendar, so a step with only a heart rate zone has its

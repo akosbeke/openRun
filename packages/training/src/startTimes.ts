@@ -19,10 +19,10 @@ export const startTimeOf = (
 export const canSetStartTime = (plan: Plan, session: Session, today: IsoDate): boolean =>
   session.date >= today && logFor(plan, session.id) === undefined;
 
-function withStartTimes(doc: TrainingDocument, entries: [string, StartTime][]): TrainingDocument {
+function withStartTimes(doc: TrainingDocument, times: StartTimes): TrainingDocument {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { startTimes, ...rest } = doc;
-  return entries.length === 0 ? rest : { ...rest, startTimes: Object.fromEntries(entries) };
+  return Object.keys(times).length === 0 ? rest : { ...rest, startTimes: times };
 }
 
 export function withStartTime(
@@ -49,12 +49,16 @@ export function withStartTime(
   // The same document tells the caller there is nothing to send
   if (doc.startTimes?.[id] === time) return doc;
   const others = Object.entries(doc.startTimes ?? {}).filter(([key]) => key !== id);
-  return withStartTimes(doc, time === undefined ? others : [...others, [id, time]]);
+  return withStartTimes(
+    doc,
+    Object.fromEntries(time === undefined ? others : [...others, [id, time]]),
+  );
 }
 
-// A new plan can give its own sessions the same ids. A planned id starts with its date
+// A planned id starts with its date
+export const startTimesBefore = (times: StartTimes | undefined, date: IsoDate): StartTimes =>
+  Object.fromEntries(Object.entries(times ?? {}).filter(([id]) => id.slice(0, 10) < date));
+
+// A new plan can give its own sessions the same ids
 export const withTimesBefore = (doc: TrainingDocument, date: IsoDate): TrainingDocument =>
-  withStartTimes(
-    doc,
-    Object.entries(doc.startTimes ?? {}).filter(([id]) => id.slice(0, 10) < date),
-  );
+  withStartTimes(doc, startTimesBefore(doc.startTimes, date));

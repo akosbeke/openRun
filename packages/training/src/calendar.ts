@@ -48,6 +48,8 @@ function durationS(session: Session): number {
   }
 }
 
+const statusOf = (plan: Plan, session: Session) => logFor(plan, session.id)?.status;
+
 function plannedTime(doc: TrainingDocument, session: Session): EntryTime {
   const { date } = session;
   const time = startTimeOf(doc, session);
@@ -112,10 +114,11 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
   const linked = withCopies(runs, linkedRunIds(doc));
   const freeRuns = runs.filter((r) => !linked.has(r.id));
 
-  const foundIn = (id: string, plan: Plan | undefined): Found[] =>
-    (plan?.weeks ?? []).flatMap((w) =>
+  const foundIn = (id: string, plan: Plan | undefined): Found[] => {
+    if (plan === undefined) return [];
+    return plan.weeks.flatMap((w) =>
       w.sessions.flatMap((session): Found[] => {
-        if (plan === undefined || logFor(plan, session.id)?.status === 'skipped') return [];
+        if (statusOf(plan, session) === 'skipped') return [];
         const entry = { id: `${id}/${plannedId(session)}`, session, plan };
         const record = recordOf(doc, freeRuns, plan, session);
         if (record === undefined) {
@@ -126,6 +129,7 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
         return [{ entry: { ...entry, when: { kind: 'exact', start, end }, done }, record }];
       }),
     );
+  };
 
   // Filled plan by plan, newest first: a restored backup can leave two versions of one plan, and
   // the newer one shows what both hold
@@ -134,7 +138,7 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
   const starts: IsoDate[] = [];
   const byPlan: CalendarEntry[][] = [];
   const isDone = ({ entry, record }: Found): boolean =>
-    record !== undefined || logFor(entry.plan, entry.session.id)?.status === 'done';
+    record !== undefined || statusOf(entry.plan, entry.session) === 'done';
 
   const add = (plan: Plan, found: readonly Found[], keep: (f: Found) => boolean): void => {
     const kept = found.filter((f) => (f.record === undefined || !claimed.has(f.record)) && keep(f));
@@ -149,10 +153,9 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
     const early = leftEarly(past);
     // In UTC, as the document holds no time zone: it can be a day off the runner's own
     const archiveDay = archivedAt.slice(0, 10);
-    add(plan, foundIn(id, end === undefined ? plan : cutPlanAt(plan, end)), (f) => {
-      const { session } = f.entry;
-      const { record } = f;
-      if (logFor(plan, session.id)?.status === 'done') {
+    add(plan, foundIn(id, end === undefined ? plan : cutPlanAt(plan, end)), ({ entry, record }) => {
+      const { session } = entry;
+      if (statusOf(plan, session) === 'done') {
         return record !== undefined || !doneIds.has(plannedId(session));
       }
       // A race or an activity from before the runner left the plan
@@ -181,10 +184,8 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
     .filter(
       ({ plan, session, done }) =>
         done !== undefined ||
-        logFor(plan, session.id)?.status !== 'done' ||
+        statusOf(plan, session) !== 'done' ||
         !recorded.has(plannedId(session)),
     )
-    .sort((a, b) =>
-      a.session.date < b.session.date ? -1 : a.session.date > b.session.date ? 1 : 0,
-    );
+    .sort((a, b) => a.session.date.localeCompare(b.session.date));
 }

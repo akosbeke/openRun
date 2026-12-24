@@ -10,7 +10,7 @@ import type {
 } from '@plansays/engine';
 import { ACTIVITIES_KEY, sortNewest } from '../activityStore';
 import { ARCHIVE_KEY, ARCHIVE_REJECTED_KEY, archiveKey, loadWholeArchive } from '../archiveStore';
-import { advance, archived, linkedRunIds, rebuildNext } from '@plansays/training';
+import { advance, archived, linkedRunIds, rebuildNext, startTimesBefore } from '@plansays/training';
 import type { ArchivedPlan, ChainState, StartTimes } from '@plansays/training';
 import { localToday } from '../dates';
 import { chainOf, collectExport } from '../export/collect';
@@ -376,9 +376,7 @@ function mergeStartTimes(
   changes: Changes,
 ): void {
   if (training === null) return;
-  const { startDate } = training.plan.request;
-  const earlier = Object.entries(here ?? {}).filter(([id]) => id.slice(0, 10) < startDate);
-  const merged = { ...startTimes, ...Object.fromEntries(earlier) };
+  const merged = { ...startTimes, ...startTimesBefore(here, training.plan.request.startDate) };
   if (Object.keys(merged).length > 0) saveStartTimes(changes, merged);
   else changes.remove.push(START_TIMES_KEY);
 }

@@ -256,8 +256,12 @@ export function createClient(opts: ClientOptions): Client {
       // The rest is about a refused preflight, which a page of the server itself does not need
       if ('session' in opts) return 'offline';
       // An older server was put back and refused the language in the preflight
-      if (language !== undefined && (await readVersion(AbortSignal.timeout(CHECK_TIMEOUT_MS)))) {
-        if (!isAtLeast(serverVersion, MIN_SERVER_VERSION)) return 'updateServer';
+      if (
+        language !== undefined &&
+        (await readVersion(AbortSignal.timeout(CHECK_TIMEOUT_MS))) &&
+        !isAtLeast(serverVersion, MIN_SERVER_VERSION)
+      ) {
+        return 'updateServer';
       }
       // Without the language, which says nothing about whether the server is too old
       return (await tooOld(headers)) ? 'updateServer' : 'offline';
