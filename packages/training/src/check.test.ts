@@ -169,6 +169,27 @@ describe('checkDocument', () => {
     rejects(fitness, `fitness[${at}].cause.note`);
   });
 
+  it('passes start times by planned id, and a document without them', () => {
+    const startTimes = { '2026-12-14-run-1': '18:00', '2027-01-24-race-1': '09:30' };
+    expect(checkDocument({ ...copy(), startTimes })).toEqual({ ...doc, startTimes });
+    expect(checkDocument(copy())).not.toHaveProperty('startTimes');
+    expect(checkDocument({ ...copy(), startTimes: {} })).not.toHaveProperty('startTimes');
+  });
+
+  it.each([
+    [['18:00']],
+    [null],
+    ['18:00'],
+    [{ 'no-such-id': '18:00' }],
+    [{ '2026-13-14-run-1': '18:00' }],
+    [{ '2026-12-14-swim-1': '18:00' }],
+    [{ '2026-12-14-run-1x': '18:00' }],
+    [{ '2026-12-14-run-1': '24:00' }],
+    [{ '2026-12-14-run-1': 1800 }],
+  ])('refuses the start times %j', (startTimes) => {
+    rejects({ ...copy(), startTimes }, 'startTimes');
+  });
+
   it('passes the empty document', () => {
     expect(checkDocument(emptyDocument)).toEqual(emptyDocument);
   });

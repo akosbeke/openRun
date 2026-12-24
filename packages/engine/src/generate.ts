@@ -72,7 +72,7 @@ import { preRaceKm, volumeCurve } from './volumes.js';
 import type { WeekVolume } from './volumes.js';
 
 // Also raised when an operation gives another result, so an older server asks for its update
-export const ENGINE_VERSION = '0.4.0';
+export const ENGINE_VERSION = '0.5.0';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type RunWalkRequest = Extract<PlanRequest, { kind: 'runWalk' }>;

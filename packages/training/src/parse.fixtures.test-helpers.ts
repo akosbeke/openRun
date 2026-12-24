@@ -311,6 +311,7 @@ export const parseFixtures: readonly { op: Operation; doc: TrainingDocument }[] 
   { op: make({ op: 'setRaceResult', args: { result: raceResult } }), doc },
   { op: make({ op: 'advance', args: {} }), doc },
   { op: make({ op: 'setUnit', args: { unit: 'mi' } }), doc },
+  { op: make({ op: 'setStartTime', args: { sessionId: run.id, time: '18:00' } }), doc },
   {
     op: make({
       op: 'setHr',

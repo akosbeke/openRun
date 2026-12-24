@@ -46,6 +46,7 @@ import { applyProposal, newChainState, recordChange, undoTo, updatePlan } from '
 import type { ChainState } from './plan.js';
 import { applyDeletions, importRuns, runAt, snapshot } from './runImport.js';
 import type { ImportOutcome } from './runImport.js';
+import { withStartTime, withTimesBefore } from './startTimes.js';
 
 export type Outcome =
   | { readonly kind: 'none' }
@@ -330,6 +331,7 @@ type ChainOperation = Exclude<
       | 'startPlan'
       | 'setUnit'
       | 'setHr'
+      | 'setStartTime'
       | 'recordRuns'
       | 'deleteRuns'
       | 'linkRun'
@@ -412,7 +414,7 @@ function applied(
 ): { doc: TrainingDocument; outcome: Outcome } {
   switch (op.op) {
     case 'startPlan':
-      return { doc: started(doc, op), outcome: NONE };
+      return { doc: withTimesBefore(started(doc, op), op.today), outcome: NONE };
     case 'setUnit': {
       const { unit } = op.args;
       const { chain } = doc;
@@ -422,6 +424,8 @@ function applied(
     }
     case 'setHr':
       return { doc: { ...doc, hr: op.args.setting }, outcome: NONE };
+    case 'setStartTime':
+      return { doc: withStartTime(doc, op), outcome: NONE };
     case 'recordRuns':
       return { doc: { ...doc, runs: withRuns(doc.runs, op.args.records) }, outcome: NONE };
     case 'deleteRuns':

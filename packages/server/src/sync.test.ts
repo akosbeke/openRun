@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import * as engine from '@plansays/engine';
 import { ENGINE_VERSION } from '@plansays/engine';
 import type { IsoDate, PlanRequest, RunRecord, RunSession, TrackPoint } from '@plansays/engine';
 import * as training from '@plansays/training';
@@ -26,6 +27,18 @@ import {
   startTestServer,
   type TestServer,
 } from './test-helpers.js';
+
+// The engine version this server has; undefined for the real one
+const serverEngine = vi.hoisted((): { version?: string } => ({}));
+vi.mock('@plansays/engine', async (original) => {
+  const actual = await original<typeof engine>();
+  return {
+    ...actual,
+    get ENGINE_VERSION() {
+      return serverEngine.version ?? actual.ENGINE_VERSION;
+    },
+  };
+});
 
 // Passes through to the real engine; one test makes it return a document that does not check
 vi.mock('@plansays/training', async (original) => {
@@ -65,6 +78,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  delete serverEngine.version;
   await server.close();
 });
 
@@ -436,6 +450,40 @@ describe('an operation', () => {
       });
     }
     expect(count(server.db, 'documents')).toBe(0);
+  });
+
+  it('asks to update a server from before start times', async () => {
+    const operation = make({
+      op: 'setStartTime',
+      args: { sessionId: '2026-12-14-run-1', time: '18:00' },
+    });
+    serverEngine.version = '0.4.0';
+    expect(await send(ada, { base: 0, operation })).toEqual({
+      status: 422,
+      body: { status: 'updateServer', engine: '0.4.0' },
+    });
+  });
+
+  it('brings a start time set on one device to another', async () => {
+    await sendNow(ada, startPlan);
+    const { generation, version, document } = await current(ada);
+    const session = document.chain?.current.plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.date > TODAY) as RunSession;
+    const operation = make({
+      op: 'setStartTime',
+      args: { sessionId: session.id, time: '18:00' },
+    });
+    const res = await send(ada, { generation, base: version, operation });
+    expect(res.body).toMatchObject({ status: 'applied', version: version + 1 });
+
+    expect((await current(ada2)).document.startTimes).toEqual({ [session.id]: '18:00' });
+    const news = await call(
+      'GET',
+      `/api/operations?generation=${generation}&after=${version}`,
+      ada2,
+    );
+    expect(news.body.operations).toMatchObject([{ version: version + 1, operation }]);
   });
 });
 

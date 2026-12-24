@@ -65,7 +65,7 @@ describe('parseOperation', () => {
   // call the kind invalid. Change both here together
   it('raises the engine version with every new kind', () => {
     expect({ version: ENGINE_VERSION, kinds: [...OPERATION_KINDS].sort() }).toEqual({
-      version: '0.4.0',
+      version: '0.5.0',
       kinds: [
         'addActivity',
         'addTuneUp',
@@ -97,6 +97,7 @@ describe('parseOperation', () => {
         'setGoalTime',
         'setHr',
         'setRaceResult',
+        'setStartTime',
         'setUnit',
         'shortenForActivity',
         'shortenSession',
@@ -296,6 +297,17 @@ describe('parseOperation', () => {
     const op = fixture('addTuneUp');
     const unnamed = { ...op, args: { race: { date: '2027-01-02', distanceM: 5000 } } };
     expect(parsed(json(unnamed))).toEqual(unnamed);
+  });
+
+  it('takes a start time from 00:00 to 23:59, or none to remove it', () => {
+    const op = fixture('setStartTime') as Extract<Operation, { op: 'setStartTime' }>;
+    const timed = (time: unknown) => ({ ...op, args: { ...op.args, time } });
+    for (const time of ['00:00', '23:59']) expect(parsed(timed(time))).toEqual(timed(time));
+    expect(parsed(json(timed(undefined)))).toEqual(json(timed(undefined)));
+    for (const time of ['24:00', '7:00', '18:00:00', 1800, null]) {
+      expect(() => parsed(timed(time)), String(time)).toThrow(InvalidOperationError);
+      expect(() => parsed(timed(time)), String(time)).toThrow(/args\.time/);
+    }
   });
 
   it('names the path in the error', () => {

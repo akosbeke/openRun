@@ -98,6 +98,7 @@ export type SyncedOperation =
   | 'advance'
   | 'setUnit'
   | 'setHr'
+  | 'setStartTime'
   | 'recordRuns'
   | 'deleteRuns'
   | 'linkRun'

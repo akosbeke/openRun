@@ -455,6 +455,7 @@ const OPERATIONS: Record<SyncedOperation, null> = {
   advance: null,
   setUnit: null,
   setHr: null,
+  setStartTime: null,
   recordRuns: null,
   deleteRuns: null,
   linkRun: null,

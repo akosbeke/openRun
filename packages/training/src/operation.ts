@@ -48,6 +48,7 @@ import type {
 import type { TrainingDocument } from './document.js';
 import type { ChainState } from './plan.js';
 import type { ImportInput } from './runImport.js';
+import type { StartTime } from './startTimes.js';
 
 // What the runner asked for, before it gets its undo entry (the preview works on this)
 export type PlanChangeBody =
@@ -87,6 +88,8 @@ export type OperationBody =
   | { op: 'advance'; args: Record<string, never> }
   | { op: 'setUnit'; args: { unit: DistanceUnit } }
   | { op: 'setHr'; args: { setting: HrSetting } }
+  // For a session of the current plan; no time removes it
+  | { op: 'setStartTime'; args: { sessionId: string; time?: StartTime } }
   // Runs recorded without the import: the backfill, and runs not logged
   | { op: 'recordRuns'; args: { records: readonly RunRecord[] } }
   // Also unlinks them in the current plan and the follower

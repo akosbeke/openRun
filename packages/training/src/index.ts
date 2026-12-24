@@ -19,3 +19,5 @@ export * from './plan.js';
 export * from './read.js';
 export * from './runImport.js';
 export * from './shape.js';
+export { canSetStartTime, isStartTime, startTimeOf } from './startTimes.js';
+export type { StartTime, StartTimes } from './startTimes.js';
