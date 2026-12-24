@@ -43,6 +43,6 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
 
 it('says on Today that the calendar is not updated and where to read why', () => {
   expect(calendar.notUpdated).toBe(
-    'Der Kalender wird nicht aktualisiert. Warum, steht in den Einstellungen.',
+    'Der Kalender wird nicht aktualisiert. Tippe hier für den Grund.',
   );
 });

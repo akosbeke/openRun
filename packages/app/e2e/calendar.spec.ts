@@ -84,12 +84,18 @@ for (const language of ['en', 'hu', 'de'] as const)
     await says(calendar.removeFailed, false);
     await answering(page, { replaceAll: 'calendarGone' });
     await row.click();
-    await says(calendar.gone, false);
+    await says(calendar.gone, true);
+
+    // Today says it too, and leads back
+    await page.evaluate(() => void (location.hash = '#/'));
+    const notice = page.getByRole('link', { name: calendar.notUpdated });
+    await expect(notice).toBeVisible();
+    await expectFits(page);
+    await notice.click();
+    await says(calendar.gone, true);
 
     // The longest line: turned off while storage refuses writes, with a failed removal
     await answering(page, { remove: 'failed' });
-    await row.click();
-    await expect(row).toBeChecked();
     await holdStorage(page);
     await row.click();
     await says(`${calendar.removeFailed} ${calendar.notKept.off}`, false);
