@@ -53,11 +53,10 @@ import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
 import { toHash } from '../lib/route';
 import { otherReasons, purposeOf } from '../lib/session';
-import type { Mode } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { unbroken } from '@plansays/text';
-import type { Text } from '@plansays/text';
+import type { Mode, Text } from '@plansays/text';
 import type { WatchState } from '../lib/watch/sync';
 import type { Go } from '../useHashRoute';
 

@@ -1,5 +1,6 @@
 import { generatePlan } from '@plansays/engine';
 import { textFor } from '@plansays/text';
+import type { Mode } from '@plansays/text';
 import type { DistanceUnit, Effort, Profile, RunSession, Session, Step } from '@plansays/engine';
 import { fixturePlans, withTuneUp } from '../test/plans';
 import { raceSession } from './dates';
@@ -9,11 +10,9 @@ import {
   purposeOf,
   sessionBars,
   stepName,
-  stepSections,
   stepTarget,
   otherReasons,
 } from './session';
-import type { Mode } from './session';
 import { wordsOf } from '../test/measure';
 
 const text = textFor('en');
@@ -228,29 +227,6 @@ describe('sessionBars', () => {
     const profile = profileOf('benchmark');
     expect(sessionBars(race, profile)).toEqual([{ weight: 1, effort: 5, rest: false }]);
     expect(sessionBars(strength, profile)).toBe('strength');
-  });
-});
-
-describe('stepSections', () => {
-  it('splits a session into warm-up, main and cool-down', () => {
-    const s = findRun('benchmark', 'intervals-1000');
-    const sections = stepSections(s);
-    expect(sections.map((x) => text.shared.stepGroup[x.group])).toEqual([
-      'Warm-up',
-      'Main',
-      'Cool-down',
-    ]);
-    expect(sections[0]?.blocks).toEqual([{ repeat: 1, steps: [s.warmup] }]);
-    expect(sections[1]?.blocks).toBe(s.blocks);
-  });
-
-  it('leaves out empty sections', () => {
-    const s = findRun('runWalkFirstTimer', 'run-walk');
-    const bare: RunSession = { ...s, blocks: s.blocks };
-    delete (bare as { warmup?: Step }).warmup;
-    delete (bare as { cooldown?: Step }).cooldown;
-    const titles = stepSections(bare).map((x) => text.shared.stepGroup[x.group]);
-    expect(titles).toEqual(['Main']);
   });
 });
 

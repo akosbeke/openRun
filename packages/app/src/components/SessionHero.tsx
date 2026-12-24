@@ -11,12 +11,11 @@ import type {
   Session,
   ShapeBar,
 } from '@plansays/engine';
-import type { Text } from '@plansays/text';
+import type { Mode, Text } from '@plansays/text';
 import { shapeBars } from '@plansays/training';
 import { sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { dayEffort, mainPaceParts, otherReasons, purposeOf } from '../lib/session';
-import type { Mode } from '../lib/session';
 import { typedName } from '../lib/ownWords';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';

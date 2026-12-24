@@ -2,7 +2,6 @@ import { chainEnd, stepDurationS } from '@plansays/engine';
 import type {
   ActivitySession,
   ActivityType,
-  Block,
   DistanceUnit,
   Effort,
   IsoDate,
@@ -15,14 +14,9 @@ import type {
   Step,
   StrengthSession,
 } from '@plansays/engine';
-import type { Measure, Measures, StepGroup, Text } from '@plansays/text';
+import { stepGoal, stepPace } from '@plansays/text';
+import type { Measure, Mode, PaceForms, Text } from '@plansays/text';
 import { shapeBars } from '@plansays/training';
-
-export type Mode = 'outdoor' | 'treadmill';
-export type StepSection = {
-  group: StepGroup;
-  blocks: readonly Block[];
-};
 
 const EFFORTS: readonly Effort[] = [1, 2, 3, 4, 5];
 
@@ -118,37 +112,11 @@ export function sessionBars(s: Session, profile: Profile): readonly ShapeBar[] |
   }
 }
 
-export function stepSections(s: RunSession): StepSection[] {
-  const single = (step: Step): Block => ({ repeat: 1, steps: [step] });
-  const sections: StepSection[] = [];
-  if (s.warmup) sections.push({ group: 'warmup', blocks: [single(s.warmup)] });
-  if (s.blocks.length > 0) sections.push({ group: 'main', blocks: s.blocks });
-  if (s.cooldown) sections.push({ group: 'cooldown', blocks: [single(s.cooldown)] });
-  return sections;
-}
-
-// s: the session the step is in. The 5 km of a time trial is named as a race
-export function stepGoalParts(step: Step, s: RunSession, unit: DistanceUnit, text: Text): Measure {
-  const { goal } = step;
-  const trial = s.templateId === 'time-trial-5k' && s.blocks.some((b) => b.steps.includes(step));
-  return trial && goal.type === 'distance'
-    ? text.format.raceDistanceParts(goal.metres, unit)
-    : text.format.stepGoalParts(goal, unit);
-}
-
-type PaceForms<T> = Pick<Measures<T>, 'paceRange' | 'paceCeiling' | 'speedRange' | 'speedCeiling'>;
-
-function stepPace<T>(
-  { target: { pace, paceCeiling } }: Step,
-  mode: Mode,
-  unit: DistanceUnit,
-  format: PaceForms<T>,
-): T | undefined {
-  const outdoor = mode === 'outdoor';
-  if (pace) return outdoor ? format.paceRange(pace, unit) : format.speedRange(pace, unit);
-  if (paceCeiling === undefined) return undefined;
-  return outdoor ? format.paceCeiling(paceCeiling, unit) : format.speedCeiling(paceCeiling, unit);
-}
+export const stepGoalParts = (step: Step, s: RunSession, unit: DistanceUnit, text: Text): Measure =>
+  stepGoal(step, s, unit, {
+    raceDistance: text.format.raceDistanceParts,
+    stepGoal: text.format.stepGoalParts,
+  });
 
 // format: text.format, or its unbroken forms
 export function stepTarget(
