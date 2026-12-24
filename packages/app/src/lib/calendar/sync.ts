@@ -35,13 +35,29 @@ const codeOf = (e: unknown): string | undefined =>
 // For logs: a message may hold the words of an event
 export const calendarErrorLabel = (e: unknown): string => codeOf(e) ?? errorName(e);
 
-// The phone refuses some forms of an instant that a run can have, such as T24:00:00Z
-const instant = (time: string): string => new Date(time).toISOString();
+// The phone refuses a longer entry, and with it the whole list
+const LONGEST_S = 48 * 60 * 60;
+const clamp = (n: number, min: number, max: number): number => Math.min(Math.max(n, min), max);
 
-const nativeTime = (when: CalendarEntry['when']): NativeCalendarTime =>
-  when.kind === 'exact'
-    ? { kind: 'exact', start: instant(when.start), end: instant(when.end) }
-    : when;
+// The phone also refuses a fraction of a second, an end before the start, and some forms of an instant
+// that a run can have, such as T24:00:00Z
+export function nativeTime(when: CalendarEntry['when']): NativeCalendarTime {
+  switch (when.kind) {
+    case 'day':
+      return when;
+    case 'local':
+      return { ...when, durationS: clamp(Math.round(when.durationS), 1, LONGEST_S) };
+    case 'exact': {
+      const start = Date.parse(when.start);
+      const end = clamp(Date.parse(when.end), start, start + LONGEST_S * 1000);
+      return {
+        kind: 'exact',
+        start: new Date(start).toISOString(),
+        end: new Date(end).toISOString(),
+      };
+    }
+  }
+}
 
 export function calendarEvents(
   doc: TrainingDocument,

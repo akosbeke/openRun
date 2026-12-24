@@ -6,7 +6,7 @@ import type { TrainingDocument } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
 import { holdStorage, readWriteStorage } from '../storage';
-import { ON_KEY, REMOVE_KEY, calendarEvents, createCalendarSync } from './sync';
+import { ON_KEY, REMOVE_KEY, calendarEvents, createCalendarSync, nativeTime } from './sync';
 
 const text = textFor('en');
 const plan = fixturePlans.benchmark;
@@ -58,6 +58,30 @@ describe('calendarEvents', () => {
     expect(events.filter((e) => e.when.kind === 'exact').map((e) => e.when)).toEqual([
       { kind: 'exact', start: `${run.date}T22:00:00.000Z`, end: next },
     ]);
+  });
+});
+
+// One entry the phone refuses would stop the whole calendar
+describe('nativeTime', () => {
+  const start = '2026-12-20T07:00:00.000Z';
+  it.each([
+    [3000, 3000],
+    [2999.6, 3000],
+    [0.2, 1],
+    [172_801, 172_800],
+    [1e18, 172_800],
+  ])('gives a planned entry of %s s as %s s', (durationS, given) => {
+    const when = { kind: 'local', date: '2026-12-20', time: '18:00' } as const;
+    expect(nativeTime({ ...when, durationS })).toEqual({ ...when, durationS: given });
+  });
+
+  it.each([
+    ['2026-12-20T08:00:00.000Z', '2026-12-20T08:00:00.000Z'],
+    ['2026-12-22T07:00:01.000Z', '2026-12-22T07:00:00.000Z'],
+    ['9999-12-31T00:00:00.000Z', '2026-12-22T07:00:00.000Z'],
+    ['2026-12-20T06:00:00.000Z', start],
+  ])('ends a finished run of up to %s at %s', (end, given) => {
+    expect(nativeTime({ kind: 'exact', start, end })).toEqual({ kind: 'exact', start, end: given });
   });
 });
 
