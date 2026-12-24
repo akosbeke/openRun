@@ -813,17 +813,10 @@ export function moveSession(
     return crosses ? withSessions(w, sessions) : { ...w, sessions: sortSessions(sessions) };
   };
   const proposal = checkedProposal(plan, { ...plan, weeks: plan.weeks.map(placed) });
-  if (!crosses) return proposal;
-  const weekChanges = plan.weeks.flatMap((w, i) =>
-    touched.includes(w)
-      ? [
-          {
-            index: w.index,
-            before: totalsOf(w),
-            after: totalsOf(proposal.proposed.weeks[i] as Week),
-          },
-        ]
-      : [],
-  );
-  return { ...proposal, weekChanges };
+  const weekChanges = plan.weeks.flatMap((w, i) => {
+    const before = totalsOf(w);
+    const after = totalsOf(proposal.proposed.weeks[i] as Week);
+    return deepEqual(before, after) ? [] : [{ index: w.index, before, after }];
+  });
+  return weekChanges.length > 0 ? { ...proposal, weekChanges } : proposal;
 }

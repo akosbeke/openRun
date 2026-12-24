@@ -1,3 +1,4 @@
+import { weekOn } from './acrossweeks.js';
 import { rebuiltWeek } from './adjust.js';
 import { ACTIVITY_TYPES } from './activityrecord.js';
 import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
@@ -34,7 +35,6 @@ import type {
   Reason,
   RunSession,
   Session,
-  Week,
 } from './types.js';
 import { int, object, oneOf } from './validate.js';
 
@@ -47,10 +47,7 @@ export type PlannedActivity = {
 
 type ActivityPlanRecord = Extract<NonNullable<Plan['adjustments']>[number], { kind: 'activity' }>;
 
-const weekEnd = (w: Week): IsoDate => addDays(mondayOf(w.startDate), 6);
 const allSessions = (plan: Plan): Session[] => plan.weeks.flatMap((w) => w.sessions);
-const weekOf = (plan: Plan, date: IsoDate): Week | undefined =>
-  plan.weeks.find((w) => date >= w.startDate && date <= weekEnd(w));
 
 const isLongOrQuality = (s: RunSession): boolean => {
   const { role } = getTemplate(s.templateId);
@@ -142,7 +139,7 @@ export function clearForActivity(
 }
 
 function withSession(plan: Plan, activity: PlannedActivity): Plan {
-  const week = weekOf(plan, activity.date);
+  const week = weekOn(plan, activity.date);
   if (!week)
     throw new InvalidRequestError('activity.date', 'must fall within the plan', {
       code: 'date-outside-plan',

@@ -990,6 +990,13 @@ describe('moveSession', () => {
       expect(problem(() => move(there, '2026-12-14', 'run', '2026-12-11'))).toBe('move-other-week');
     });
 
+    it('refuses a swap that takes the other strength session out of its range', () => {
+      const there = move(benchPlan, '2026-12-02', 'strength', '2026-12-11').proposed;
+      expect(problem(() => move(there, '2026-12-16', 'strength', '2026-12-11'))).toBe(
+        'move-other-week',
+      );
+    });
+
     it.each(['2027-01-18', '2027-01-19', '2027-01-20'])(
       'refuses the week of a race on %s, Monday to Wednesday',
       (date) => {
@@ -1029,8 +1036,11 @@ describe('moveSession', () => {
       });
     });
 
-    it('a move within a week has no weekChanges', () => {
+    it('a move that changes no week total has no weekChanges', () => {
       expect(move(benchPlan, '2026-12-03', 'run', '2026-12-05')).not.toHaveProperty('weekChanges');
+      expect(move(benchPlan, '2026-12-02', 'strength', '2026-12-08')).not.toHaveProperty(
+        'weekChanges',
+      );
     });
   });
 
@@ -1062,6 +1072,18 @@ describe('moveSession', () => {
   });
 
   describe('moveDays', () => {
+    // Tries `reach` days to each side: past the range of a session on its planned day
+    const acceptedDays = (plan: Plan, s: Session, reach = 15): IsoDate[] =>
+      Array.from({ length: 2 * reach + 1 }, (_, i) => addDays(s.date, i - reach)).filter((day) => {
+        try {
+          moveSession(plan, s.id, day);
+          return true;
+        } catch (e) {
+          if (!(e instanceof InvalidRequestError)) throw e;
+          return false;
+        }
+      });
+
     it('stops at the last day given', () => {
       const id = idOf(benchPlan, '2026-12-05', 'run');
       expect(moveDays(benchPlan, id, '2026-12-08').at(-1)).toBe('2026-12-08');
@@ -1075,15 +1097,6 @@ describe('moveSession', () => {
 
     it.each(Object.entries(RUNNERS))('lists exactly the days moveSession accepts: %s', (_, req) => {
       const plan = generatePlan(req);
-      const accepts = (id: string, day: IsoDate): boolean => {
-        try {
-          moveSession(plan, id, day);
-          return true;
-        } catch (e) {
-          if (!(e instanceof InvalidRequestError)) throw e;
-          return false;
-        }
-      };
       // All weeks of the eight plans take over 15 seconds, so a long plan gives some and its last
       const { length } = plan.weeks;
       const step = length > 12 ? 4 : 2;
@@ -1091,10 +1104,23 @@ describe('moveSession', () => {
       const sample = weeks.flatMap((w) => w.sessions);
       const kindsIn = (sessions: readonly Session[]) => new Set(sessions.map((s) => s.kind));
       expect(kindsIn(sample)).toEqual(kindsIn(plan.weeks.flatMap((w) => w.sessions)));
-      for (const s of sample) {
-        const days = Array.from({ length: 31 }, (_, i) => addDays(s.date, i - 15));
-        expect(moveDays(plan, s.id), s.id).toEqual(days.filter((d) => accepts(s.id, d)));
-      }
+      for (const s of sample) expect(moveDays(plan, s.id), s.id).toEqual(acceptedDays(plan, s));
+    });
+
+    it('lists exactly the days moveSession accepts once sessions crossed a week', () => {
+      const moves = [
+        ['2026-12-07', 'run', '2026-12-06'],
+        ['2026-12-05', 'run', '2026-12-11'],
+        ['2026-12-16', 'strength', '2026-12-08'],
+        ['2026-12-21', 'run', '2026-12-19'],
+      ] as const;
+      const plan = moves.reduce(
+        (p, [from, kind, to]) => move(p, from, kind, to).proposed,
+        benchPlan,
+      );
+      const near = [2, 3, 4, 5].flatMap((index) => week(plan, index).sessions);
+      expect(near.filter((s) => 'movedFrom' in s)).toHaveLength(5);
+      for (const s of near) expect(moveDays(plan, s.id), s.id).toEqual(acceptedDays(plan, s, 21));
     });
   });
 
