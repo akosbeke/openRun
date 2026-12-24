@@ -1610,6 +1610,23 @@ describe('App', () => {
     );
   });
 
+  it('has no developer view while the stored plan could not be read, until a new plan', async () => {
+    localStorage.setItem(PLAN_KEY, 'garbage');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    storeDraft(completeDraft('first'));
+    window.location.hash = '#/settings/developer';
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Developer' })).toBeNull();
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/settings\?/));
+    expect(localStorage.getItem(PLAN_KEY)).toBe('garbage');
+
+    act(() => goToHash('#/setup/preview'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create plan' }));
+    act(() => goToHash('#/settings'));
+    expect(await screen.findByRole('link', { name: 'Developer' })).toBeTruthy();
+  });
+
   it('picking another plan archives the current one as abandoned', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/settings/developer';

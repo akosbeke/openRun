@@ -465,12 +465,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     historyAccess === undefined ? undefined : historyAccess === 'asked',
     unit,
   );
+  const planUnread = loaded.invalid && loadedPlan === undefined;
   // With part of the training unread the calendar stays as it is: sending the rest would remove
   // entries or their times. A new plan and new start times take the place of unreadable ones
   const unread = ((): UnreadTraining | undefined => {
     const { archiveReadable, runsReadable, activitiesReadable } = loaded;
     if (unreadable || !archiveReadable || !runsReadable || !activitiesReadable) return 'records';
-    if (loaded.invalid && loadedPlan === undefined) return 'plan';
+    if (planUnread) return 'plan';
     return loaded.startTimesReadable || doc.startTimes !== undefined ? undefined : 'startTimes';
   })();
   const calendar = useCalendarSync(unread ?? doc, unit);
@@ -582,13 +583,14 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (noPage) replaceHash(toHash({ name: 'today' }, date));
   }, [noPage, date]);
 
-  // Pages this device doesn't have; it shows Settings. A plan picked in the developer view would take
-  // the place of one that could not be read
+  // A plan picked in the developer view would take the place of one that could not be read
+  const developer = !__DEMO__ && !unreadable && !planUnread;
+  // Pages this device doesn't have; it shows Settings
   const onIPhone = Capacitor.getPlatform() === 'ios';
   const noSettingsPage =
     (route.name === 'settingsServer' && !native) ||
     (route.name === 'settingsCalendar' && !onIPhone) ||
-    (route.name === 'settingsDeveloper' && unreadable);
+    (route.name === 'settingsDeveloper' && !developer);
   useEffect(() => {
     if (noSettingsPage) replaceHash(toHash({ name: 'settings' }, date));
   }, [noSettingsPage, date]);
@@ -1226,7 +1228,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               setLanguageUnsaved(!chooseLanguage(next));
             }}
             version={__APP_VERSION__}
-            developer={!__DEMO__ && !unreadable}
+            developer={developer}
             server={{ ...server, flow: connectFlow }}
             demo={
               __DEMO__ ? (
@@ -1262,7 +1264,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             exportOnly={__SERVED__}
           />
         )}
-        {!__DEMO__ && route.name === 'settingsDeveloper' && !unreadable && (
+        {!__DEMO__ && route.name === 'settingsDeveloper' && developer && (
           <Picker
             back={
               <BackLink className="icon-button" href={toHash({ name: 'settings' }, date)}>
