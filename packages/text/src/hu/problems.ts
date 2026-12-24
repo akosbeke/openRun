@@ -309,6 +309,8 @@ export function problemText(f: Format): ProblemText {
 
       case 'lined-start':
         return 'Válassz holnapi vagy későbbi kezdőnapot.';
+      case 'next-moved-session':
+        return 'Áttettél egy edzést azokból a hetekből, amelyeket a következő terved felvált. Előbb tedd vissza.';
       case 'undo-loses-run':
         return 'Ezt a módosítást nem lehet visszavonni, mert elveszne vele egy már teljesített futásod.';
       case 'change-not-found':

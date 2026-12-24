@@ -149,6 +149,8 @@ export interface ProblemParams {
 
   // A plan lined up behind an open-ended base starts tomorrow at the earliest
   readonly 'lined-start': undefined;
+  // A session held before the next plan starts was planned after that, and the next plan has it too
+  readonly 'next-moved-session': undefined;
   readonly 'undo-loses-run': undefined;
   readonly 'change-not-found': undefined;
 }
@@ -305,6 +307,7 @@ const CHECKS: {
   'rep-speed-range': { minKph: number, maxKph: number },
   'rep-speed-step': { step: number, unit: among('km', 'mi') },
   'lined-start': null,
+  'next-moved-session': null,
   'undo-loses-run': null,
   'change-not-found': null,
 };

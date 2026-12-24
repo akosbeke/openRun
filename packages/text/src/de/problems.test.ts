@@ -420,6 +420,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   ],
 
   'lined-start': [[NONE, 'Wähle ein Startdatum nach dem heutigen Tag.']],
+  'next-moved-session': [
+    [
+      NONE,
+      'Du hast eine Einheit aus den Wochen verschoben, die dein nächster Plan ersetzt. Verschiebe sie zuerst zurück.',
+    ],
+  ],
   'undo-loses-run': [
     [
       NONE,

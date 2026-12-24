@@ -324,6 +324,8 @@ export function problemText(f: Format): ProblemText {
 
       case 'lined-start':
         return 'Wähle ein Startdatum nach dem heutigen Tag.';
+      case 'next-moved-session':
+        return 'Du hast eine Einheit aus den Wochen verschoben, die dein nächster Plan ersetzt. Verschiebe sie zuerst zurück.';
       case 'undo-loses-run':
         return 'Diese Änderung lässt sich nicht rückgängig machen, ohne dass einer deiner Läufe verloren geht.';
       case 'change-not-found':

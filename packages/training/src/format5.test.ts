@@ -96,6 +96,7 @@ const LATER_PROBLEMS: readonly Problem['code'][] = [
   'start-time-logged',
   'move-race-week',
   'days-moved-runs',
+  'next-moved-session',
 ];
 
 const NAMES = readdirSync(new URL('./fixtures/format5/', import.meta.url));

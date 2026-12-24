@@ -352,6 +352,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [{ step: 0.1, unit: 'mi' }, 'Az ismétlések sebességét 0,1 mph-s lépésekben lehet megadni.'],
   ],
   'lined-start': [[NONE, 'Válassz holnapi vagy későbbi kezdőnapot.']],
+  'next-moved-session': [
+    [
+      NONE,
+      'Áttettél egy edzést azokból a hetekből, amelyeket a következő terved felvált. Előbb tedd vissza.',
+    ],
+  ],
   'undo-loses-run': [
     [
       NONE,

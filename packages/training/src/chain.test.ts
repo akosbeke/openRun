@@ -7,6 +7,7 @@ import {
   generatePlan,
   logFor,
   logSession,
+  moveSession,
   repeatWeek,
 } from '@plansays/engine';
 import type { DistanceUnit, Plan, PlanRequest, Problem, RaceResult } from '@plansays/engine';
@@ -20,6 +21,7 @@ import {
   followerStart,
   lineUp,
   newChainState,
+  newPlanState,
   rebuildNext,
   recordChange,
   removeLined,
@@ -124,6 +126,42 @@ describe('rebuildNext', () => {
       params: { minWeeks: 4, availableWeeks: 1 },
     });
     expect(state.lined).toBeDefined();
+  });
+
+  describe('with a session moved out of the weeks the follower replaces', () => {
+    const START = '2027-01-04';
+    const { half205Hilly, baseOpenEnded } = fixturePlans;
+    const lined = { ...half205Hilly.request, startDate: START };
+    const moved = (plan: Plan, id: string, toDate: string): Plan =>
+      moveSession(plan, id, toDate).proposed;
+    const linedAfter = (plan: Plan): ChainState => lineUp(chainOf(plan), lined, LINE_UP_DAY, 'km');
+
+    it.each(['2026-12-29', '2027-01-03'])('says so when the follower has it too: %s', (day) => {
+      const state = linedAfter(moved(baseOpenEnded, '2027-01-10-run-1', day));
+      expect(state.next).toBeUndefined();
+      expect(state.nextError).toEqual({ code: 'next-moved-session' });
+      expect(state.lined).toEqual(lined);
+    });
+
+    it('builds the follower once it is moved back', () => {
+      const away = moved(baseOpenEnded, '2027-01-10-run-1', '2026-12-29');
+      const back = moved(away, '2026-12-29-run-1', '2027-01-10');
+      const state = withCurrent(linedAfter(away), updatePlan(newPlanState(away), back), 'km');
+      expect(state.nextError).toBeUndefined();
+      expect(state.next?.plan.request.startDate).toBe(START);
+    });
+
+    it('builds a follower that does not have it', () => {
+      const state = linedAfter(moved(baseOpenEnded, '2027-01-04-run-1', '2027-01-02'));
+      expect(state.nextError).toBeUndefined();
+      expect(state.next?.plan.request.startDate).toBe(START);
+    });
+
+    it('builds a follower after a move within the weeks it replaces', () => {
+      const state = linedAfter(moved(baseOpenEnded, '2027-01-10-run-1', '2027-01-09'));
+      expect(state.nextError).toBeUndefined();
+      expect(state.next).toBeDefined();
+    });
   });
 
   it('a follower that builds again clears the earlier reason', () => {
