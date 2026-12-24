@@ -267,6 +267,23 @@ final class CalendarChangesTests: XCTestCase {
         assertChanges(try calendar.changes(to: [a]), add: ["p/a"])
     }
 
+    // Clearing the recurrence of the runner's own series would destroy it
+    func testPrefersASingleEventToASeriesThatStartsInItsSlot() throws {
+        var calendar = try Written([a])
+        let event = calendar.existing[0].with(url: .some(nil))
+        for (ours, theirs) in [("x", "y"), ("y", "x")] {
+            let single = event.with(itemId: ours)
+            let series = [0, 7, 14].map { event.with(itemId: theirs, times: shifted(event.times, days: $0)) }
+            for existing in [[single] + series, series + [single]] {
+                calendar.existing = existing
+                let changes = try calendar.changes(to: [a])
+                assertChanges(changes)
+                XCTAssertEqual(changes.matched, ["p/a": ours])
+                assertChanges(try calendar.changes(to: []), remove: [ours])
+            }
+        }
+    }
+
     func testAnEventListedTwiceIsNotRepeating() throws {
         var calendar = try Written([a, b])
         calendar.existing += calendar.existing
@@ -319,6 +336,7 @@ final class CalendarChangesTests: XCTestCase {
         }
         assertChanges(try changes(item.with(itemId: "new", url: .some(nil))), add: ["p/b"])
         assertChanges(try changes(item.with(url: .some(nil))))
+        assertChanges(try changes(item.with(itemId: "new")))
     }
 
     // MARK: Times

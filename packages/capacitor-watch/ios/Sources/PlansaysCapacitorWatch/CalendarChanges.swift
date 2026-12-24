@@ -184,9 +184,10 @@ func entryId(_ url: URL?) -> String? {
 
 // The app's own events by entry id; one entry can have several. Accounts can drop the URL, and a full
 // sync gives new item ids, so an event is known by its marker, else its item id, else by being equal
-// to what was last written. Every other event is the runner's.
+// to what was last written. Every other event is the runner's. A series can be one of theirs that
+// starts when ours does, so an equal event that doesn't repeat goes first.
 private func ownEvents(
-    _ events: [ExistingEvent], record: [String: WrittenEvent], timeZone: TimeZone
+    _ events: [ExistingEvent], repeating: Set<String>, record: [String: WrittenEvent], timeZone: TimeZone
 ) -> [String: [ExistingEvent]] {
     let entryByItem = Dictionary(record.map { ($1.itemId, $0) }, uniquingKeysWith: min)
     var own: [String: [ExistingEvent]] = [:]
@@ -199,8 +200,10 @@ private func ownEvents(
         }
     }
     for (id, written) in record.sorted(by: { $0.key < $1.key }) where own[id] == nil {
-        let match = unknown.firstIndex { isAsWritten($0, written, in: timeZone) }
-        if let match { own[id] = [unknown.remove(at: match)] }
+        let equal = unknown.indices.filter { isAsWritten(unknown[$0], written, in: timeZone) }
+        if let match = equal.first(where: { !repeating.contains(unknown[$0].itemId) }) ?? equal.first {
+            own[id] = [unknown.remove(at: match)]
+        }
     }
     return own
 }
@@ -214,7 +217,8 @@ func calendarChanges(
     let events = occurrences.values
         .compactMap { $0.min { $0.times.start < $1.times.start } }
         .sorted { $0.itemId < $1.itemId }
-    let own = ownEvents(events, record: record, timeZone: timeZone)
+    let repeating = Set(occurrences.filter { Set($0.value.map(\.times.start)).count > 1 }.keys)
+    let own = ownEvents(events, repeating: repeating, record: record, timeZone: timeZone)
 
     var add: [WantedEvent] = []
     var update: [(itemId: String, event: WantedEvent)] = []
@@ -234,11 +238,10 @@ func calendarChanges(
             continue
         }
         matched[event.id] = current.itemId
-        let isRepeating = Set(occurrences[current.itemId, default: []].map(\.times.start)).count > 1
         let isUpToDate = isAsWanted(current)
             && (current.notes ?? "") == (event.notes ?? "")
             && (current.isFree ?? times.allDay) == times.allDay
-            && !isRepeating
+            && !repeating.contains(current.itemId)
         if !isUpToDate { update.append((current.itemId, event)) }
     }
     let ownIds = Set(own.values.joined().map(\.itemId))
