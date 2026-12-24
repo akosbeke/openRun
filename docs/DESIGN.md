@@ -770,6 +770,9 @@ light for the top level, T3 to T5 for the pages).
   - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
+  - **Calendar:** a switch, off by default. The line under it says what it does, or what is wrong and what
+    to do. Unlike the Watch row it keeps its switch when iOS refuses access, as it stays wanted and
+    works again once access is back.
 - **Your server,** on iPhone only, after "Watch and Health": one row in a panel of its own, with no
   group label. Its value is the sync status in short: a green dot with "Up to date", an amber dot with
   the waiting or blocked wording, "Disconnected" (the key was removed on the server) or "Not

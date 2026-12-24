@@ -57,15 +57,25 @@ it('speaks of no phone when a change made in a browser is undone', () => {
 });
 
 it.each([
-  ['iPhone', false, 'Deine Daten wurden von diesem iPhone gelöscht.'],
-  ['browser', false, 'Deine Daten wurden aus diesem Browser gelöscht.'],
+  ['iPhone', undefined, 'Deine Daten wurden von diesem iPhone gelöscht.'],
+  ['browser', undefined, 'Deine Daten wurden aus diesem Browser gelöscht.'],
   [
     'iPhone',
-    true,
+    'watch',
     'Deine Daten wurden von diesem iPhone gelöscht. Auf deiner Watch sind vielleicht noch Einheiten. Plan Says Run versucht weiter, sie zu entfernen.',
   ],
-] as const)('says the data is deleted from the %s (Watch left: %s)', (device, watchLeft, said) => {
-  expect(data.notice.deleted(device, watchLeft)).toBe(said);
+  [
+    'iPhone',
+    'calendar',
+    'Deine Daten wurden von diesem iPhone gelöscht. Nur der Kalender mit deinen Einheiten ist vielleicht noch da. Plan Says Run versucht weiter, ihn zu entfernen.',
+  ],
+  [
+    'iPhone',
+    'watchAndCalendar',
+    'Deine Daten wurden von diesem iPhone gelöscht. Vielleicht sind noch Einheiten auf deiner Watch und der Kalender mit deinen Einheiten auf diesem iPhone. Plan Says Run versucht weiter, beides zu entfernen.',
+  ],
+] as const)('says the data is deleted from the %s (left: %s)', (device, left, said) => {
+  expect(data.notice.deleted(device, left)).toBe(said);
 });
 
 it('says what could not be read, saved or deleted', () => {

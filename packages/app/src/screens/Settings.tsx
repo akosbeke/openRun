@@ -18,6 +18,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { SwitchRow } from '../components/ui/Switch';
+import type { CalendarSwitch } from '../lib/calendar/useCalendarSync';
 import type { HistoryAccess } from '../lib/import/useHealthHistory';
 import type { LanguageChoice } from '../lib/language';
 import type { Propose } from '../lib/planStore';
@@ -90,6 +91,24 @@ function WatchSetting({
   );
 }
 
+function CalendarSetting({ calendar }: { calendar: CalendarSwitch }) {
+  const { calendar: words } = useText();
+  const { on, state, removeFailed, notKept } = calendar;
+  const problems = [
+    state === 'gone' && words.gone,
+    removeFailed && words.removeFailed,
+    notKept && words.notKept[notKept],
+  ].filter((problem) => typeof problem === 'string');
+  return (
+    <SwitchRow
+      title={words.title}
+      sub={problems.length > 0 ? problems.join(' ') : words[state]}
+      on={on}
+      onChange={on ? calendar.turnOff : () => void calendar.turnOn()}
+    />
+  );
+}
+
 function HealthSheet({ access, onClose }: { access: HistoryAccess; onClose(): void }) {
   const { health, shared } = useText();
   const words = health.access;
@@ -140,6 +159,7 @@ export type SettingsProps = {
   clearFailed: boolean;
   onWatchOn(): void;
   onWatchOff(): void;
+  calendar?: CalendarSwitch | undefined; // only on the iPhone
   health: {
     access: HistoryAccess | undefined;
     readBackAsked: boolean | undefined;
@@ -169,6 +189,7 @@ export function Settings({
   clearFailed,
   onWatchOn,
   onWatchOff,
+  calendar,
   health,
   theme,
   onTheme,
@@ -241,6 +262,7 @@ export function Settings({
               onClick={readBackAsked ? () => setHealthOpen(true) : health.onAllow}
             />
           )}
+          {calendar && <CalendarSetting calendar={calendar} />}
         </Group>
       )}
       {native && (

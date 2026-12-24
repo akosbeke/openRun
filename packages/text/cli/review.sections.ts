@@ -97,6 +97,7 @@ export const SECTIONS = {
   serverAccount: ['server.account'],
   assistant: ['coach'],
   demo: ['demo'],
+  calendar: ['calendar'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type SectionId = keyof typeof SECTIONS;

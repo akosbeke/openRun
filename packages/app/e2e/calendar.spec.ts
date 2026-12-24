@@ -1,0 +1,84 @@
+import { textFor } from '@plansays/text';
+import type { Page } from '@playwright/test';
+import { expect, test } from './test';
+import { expectFits, open } from './textFit';
+
+test.use({ timezoneId: 'Europe/Berlin', reducedMotion: 'reduce' });
+
+type Answers = { replaceAll?: string; remove?: string };
+
+// The app as on an iPhone without any file yet, which takes every write. The calendar answers, and
+// fails with the code in window.calendarFails; the app allows for the plugins that are missing
+const asIPhone = (page: Page, language: string) =>
+  page.addInitScript((spoken) => {
+    const fails: Record<string, string | undefined> = {};
+    const answer = async (plugin: string, method: string) => {
+      const code = method === 'readFile' ? 'OS-PLUG-FILE-0008' : fails[method];
+      if (code !== undefined) throw Object.assign(new Error(code), { code });
+      return plugin === 'Filesystem' ? { files: [] } : { authorization: 'authorized' };
+    };
+    const plugins = {
+      AppSettings: ['region', 'setLanguage', 'setStatusBar'],
+      CalendarSync: ['status', 'requestAuthorization', 'replaceAll', 'remove'],
+      Filesystem: ['readFile', 'readdir', 'writeFile', 'rename', 'deleteFile'],
+    };
+    Object.assign(window, {
+      calendarFails: fails,
+      plansaysSkipWelcome: true,
+      plansaysPhone: { languages: [spoken] },
+      CapacitorCustomPlatform: { name: 'ios', plugins: {} },
+      Capacitor: {
+        nativePromise: answer,
+        PluginHeaders: Object.entries(plugins).map(([name, methods]) => ({
+          name,
+          methods: methods.map((method) => ({ name: method, rtype: 'promise' })),
+        })),
+      },
+    });
+  }, language);
+
+// What the plugin answers from now on
+const answering = (page: Page, answers: Answers) =>
+  page.evaluate(
+    (codes) =>
+      Object.assign((window as unknown as { calendarFails: object }).calendarFails, {
+        replaceAll: undefined,
+        remove: undefined,
+        ...codes,
+      }),
+    answers,
+  );
+const comeBack = (page: Page) =>
+  page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+for (const language of ['en', 'hu', 'de'] as const)
+  test(`the calendar row fits, whatever it says: ${language}`, async ({ page }) => {
+    const { calendar } = textFor(language);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await asIPhone(page, language);
+    await open(page, '/settings');
+    const row = page.getByRole('switch', { name: calendar.title });
+    const says = async (text: string, on: boolean) => {
+      await expect(row).toHaveAccessibleDescription(text);
+      await expect(row).toBeChecked({ checked: on });
+      await expectFits(page);
+    };
+    await says(calendar.off, false);
+    await row.click();
+    await says(calendar.on, true);
+    for (const [code, text] of [
+      ['notAuthorized', calendar.denied],
+      ['noAccount', calendar.noAccount],
+      ['failed', calendar.failed],
+    ] as const) {
+      await answering(page, { replaceAll: code });
+      await comeBack(page);
+      await says(text, true);
+    }
+    await answering(page, { remove: 'failed' });
+    await row.click();
+    await says(calendar.removeFailed, false);
+    await answering(page, { replaceAll: 'calendarGone' });
+    await row.click();
+    await says(calendar.gone, false);
+  });

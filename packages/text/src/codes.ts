@@ -66,6 +66,9 @@ export type FitnessSource =
 // What the app runs on
 export type Device = 'iPhone' | 'browser';
 
+// What a delete of all data could not remove yet
+export type LeftByDelete = 'watch' | 'calendar' | 'watchAndCalendar';
+
 // Why the connect to the runner's own server failed; unknown: an error with no reason of its own
 export type ConnectProblem =
   | 'badAddress'

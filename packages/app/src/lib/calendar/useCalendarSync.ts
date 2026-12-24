@@ -13,12 +13,7 @@ import type { CalendarResult } from './sync';
 // next launch
 export type CalendarState = 'off' | CalendarResult;
 
-// Keeps the calendar on the iPhone in step with the training while the switch is on.
-// doc: undefined when the training can't be read
-export function useCalendarSync(
-  doc: TrainingDocument | undefined,
-  unit: DistanceUnit,
-): {
+export type CalendarSwitch = {
   // Where the switch stands
   on: boolean;
   state: CalendarState;
@@ -29,7 +24,14 @@ export function useCalendarSync(
   notKept: 'on' | 'off' | undefined;
   turnOn(): Promise<void>;
   turnOff(): void;
-} {
+};
+
+// Keeps the calendar on the iPhone in step with the training while the switch is on.
+// doc: undefined when the training can't be read
+export function useCalendarSync(
+  doc: TrainingDocument | undefined,
+  unit: DistanceUnit,
+): CalendarSwitch {
   const onIPhone = Capacitor.getPlatform() === 'ios';
   const text = useText();
   const latest = useRef({ doc, unit, text });
@@ -48,7 +50,7 @@ export function useCalendarSync(
     onIPhone && calendar.isOn() ? 'on' : 'off',
   );
   const [removeFailed, setRemoveFailed] = useState(false);
-  const [notKept, setNotKept] = useState<'on' | 'off'>();
+  const [notKept, setNotKept] = useState<CalendarSwitch['notKept']>();
   // iOS was asked for access since the launch, or need not be
   const asked = useRef(false);
 

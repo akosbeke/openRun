@@ -31,6 +31,7 @@ import type {
   RaceResult,
   SessionLog,
 } from '@plansays/engine';
+import type { LeftByDelete } from '@plansays/text';
 import { BackLink } from './components/BackLink';
 import { ChangePreview } from './components/ChangePreview';
 import { DemoGroup } from './components/DemoGroup';
@@ -194,6 +195,13 @@ export function App({ wiped }: { wiped?: Wiped | undefined }) {
   }
   return <OpenApp deleted={wiped} />;
 }
+
+const LEFT_BY_DELETE = {
+  done: undefined,
+  doneExceptWatch: 'watch',
+  doneExceptCalendar: 'calendar',
+  doneExceptWatchAndCalendar: 'watchAndCalendar',
+} as const satisfies Record<Exclude<Wiped, 'failed'>, LeftByDelete | undefined>;
 
 // deleted: how the delete of all data before this launch ended; undefined without one
 function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined }) {
@@ -451,7 +459,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     loaded.runsReadable &&
     loaded.activitiesReadable &&
     (loaded.startTimesReadable || doc.startTimes !== undefined);
-  useCalendarSync(wholeDoc ? doc : undefined, unit);
+  const calendar = useCalendarSync(wholeDoc ? doc : undefined, unit);
   const backfill = useBackfill({
     active: historyAccess === 'asked' && !welcoming,
     storedIds: runIds,
@@ -882,8 +890,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // be read
   const noPlanNotice = ((): string | undefined => {
     if (!deleted) return loaded.invalid ? words.planUnreadable : undefined;
-    const watchLeft = deleted === 'doneExceptWatch' || deleted === 'doneExceptWatchAndCalendar';
-    return words.deleted(native ? 'iPhone' : 'browser', watchLeft);
+    return words.deleted(native ? 'iPhone' : 'browser', LEFT_BY_DELETE[deleted]);
   })();
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
   const context = { unit, today };
@@ -1150,6 +1157,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               turnOn();
             }}
             onWatchOff={turnOff}
+            calendar={Capacitor.getPlatform() === 'ios' ? calendar : undefined}
             health={{
               access: historyAccess,
               readBackAsked,

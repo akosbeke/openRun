@@ -401,6 +401,33 @@ describe('App', () => {
       },
     );
 
+    const calendarRow = () => screen.findByRole<HTMLInputElement>('switch', { name: 'Calendar' });
+
+    it('says in Settings how it stands, and turns it off there', async () => {
+      calendarPlugin.replaceAll.mockRejectedValue(
+        Object.assign(new Error('private details'), { code: 'noAccount' }),
+      );
+      storeFixture('benchmark');
+      window.location.hash = '#/settings?date=2026-12-11';
+      render(<App />);
+      const row = await calendarRow();
+      expect(row.checked).toBe(true);
+      expect(await screen.findByText(/^No account on this iPhone/)).toBeTruthy();
+      fireEvent.click(row);
+      await waitFor(() => expect(calendarPlugin.remove).toHaveBeenCalledTimes(1));
+      expect((await calendarRow()).checked).toBe(false);
+      expect(localStorage.getItem(CALENDAR_ON_KEY)).toBeNull();
+    });
+
+    it('has no row in Settings on Android', async () => {
+      native.platform = 'android';
+      storeFixture('benchmark');
+      window.location.hash = '#/settings?date=2026-12-11';
+      render(<App />);
+      expect(await screen.findByText('Watch and Health')).toBeTruthy();
+      expect(screen.queryByRole('switch', { name: 'Calendar' })).toBeNull();
+    });
+
     it('removes a calendar that a delete had to leave', async () => {
       localStorage.clear();
       localStorage.setItem(REMOVE_KEY, '1');
@@ -892,8 +919,13 @@ describe('App', () => {
     ],
     [
       true,
+      'doneExceptCalendar',
+      'Your data is deleted from this iPhone. Only the calendar with your sessions may still be there. Plan Says Run will keep trying to remove it.',
+    ],
+    [
+      true,
       'doneExceptWatchAndCalendar',
-      'Your data is deleted from this iPhone. Workouts may still be on your Watch. Plan Says Run will keep trying to remove them.',
+      'Your data is deleted from this iPhone. Workouts may still be on your Watch, and the calendar with your sessions on this iPhone. Plan Says Run will keep trying to remove them.',
     ],
   ] as const)(
     'after Delete my data Today says the data is deleted (native: %s, %s)',
