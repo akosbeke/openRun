@@ -132,9 +132,10 @@ iPhone or in the browser, also while the app is open. Android's own setting is n
 | A slow start | a light runs laps through the logo, 1 s each |
 | The app is ready | a final lap fills the logo, and the day's colour grows into its panel, 1.3 s |
 
-- Another day or week on Today changes at once, and so do Plan's earlier weeks when they open.
+- Another day or week on Today changes at once. So do the week on Plan, and the earlier weeks on All
+  weeks when they open.
 - Leaving setup changes the page at once.
-- A week tapped in Plan's chart scrolls into view. With Reduced Motion it jumps there.
+- A week tapped in a plan's chart scrolls into view. With Reduced Motion it jumps there.
 - A page that opens under the loading screen, such as a workout from a notification, changes at once.
 - **Reduced Motion:** pages and sheets only fade, and a switch changes at once. The logo stands still
   and then fades, 150 ms. Without view transitions a page changes at once.
@@ -224,9 +225,9 @@ Every screen is built from the same parts (`components/ui/`), and every sheet fr
 - **Switch row:** a row that ends in a switch. A tap on its name or the switch turns it on or off; one
   on the text below does nothing.
 - **Segmented:** a pill track, with the chosen segment filled in `ink`.
-- **Button:** primary (filled `ink`) or quiet (`inset`; `panel` in a screen header, in setup and on an
-  `inset` block), 52 high and full width; 44 high and as wide as its text in a header or row. A button
-  that is off fades to 40%. Links inside a sentence are underlined.
+- **Button:** primary (filled `ink`) or quiet (`inset`; `panel` in a column of the page itself, in a
+  screen header, in setup and on an `inset` block), 52 high and full width; 44 high and as wide as its
+  text in a header or row. A button that is off fades to 40%. Links inside a sentence are underlined.
 - **Notice:** a panel with a message and up to three buttons.
 - **Fields and choices** have no border. They are filled with `panel` on a page and `inset` in a sheet
   or panel. A chosen day or chip is filled with `ink`.
@@ -318,7 +319,7 @@ or an AI proposal (in-app or through MCP, not built yet). It opens in a sheet.
 - **Nothing changes:** the preview says so and has no Apply.
 - **Out of date,** when a run arrives or the plan changes while it is open: it says so in `ink`, Apply
   is gone, and Close is left.
-- An applied change goes to **Plan → History**, with undo. Undo keeps the runs done since the
+- An applied change goes to **Plan → Changes**, with undo. Undo keeps the runs done since the
   change and gives back the days after them.
 - **Re-check,** for a change made on the phone that the server worked out differently: the title is
   the change, a line says "Your plan changed on another device since you made this. This is what it
@@ -387,8 +388,9 @@ A floating bar at the bottom with an icon and a label per tab: **Today · Plan �
 returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
 
 - With nothing before it, a page goes to its parent: a workout, the pace check and Settings to Today,
-  a past or next plan to Plan, its workouts to that plan, a run, Fitness, Records and the zones to
-  Activity. A reload keeps where you came from.
+  All weeks, Your plans, Paces and zones, Changes and a past or next plan to Plan, its workouts to
+  that plan, a run, Fitness, Records and the zones to Activity, and the pages of Settings to Settings.
+  A reload keeps where you came from.
 - Tabs and days leave no trail, so Back never walks through them.
 - A moved session takes the place of the old one, so Back never lands on a session that is gone.
 - On iPhone a swipe from the left edge does what the back button does, with the page behind it
@@ -408,7 +410,8 @@ returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
 | A tab in the tab bar | nowhere: it stays on the tab |
 | The "Today" pill | today in the week strip |
 | A moved session | the title of its new page |
-| Undo in Plan's history | the title of Plan. When undo asks first, the question; Keep goes back to Undo |
+| A week in Plan's chart, or its previous and next | nowhere: it stays on the bar or the button, also when the button goes off at the end of the plan |
+| Undo on Changes | the title of Changes. When undo asks first, the question; Keep goes back to Undo |
 | Closing a sheet | what opened it, or the title of the page when that is gone |
 
 The keyboard's focus has a ring in ink, 2 wide and 2 away from the control. On a filled panel that is a
@@ -431,9 +434,10 @@ phone never gets there, also on its side.
   Activity, a run and a workout. The left one holds the first half of the phone's page, so the order
   for the keyboard and a screen reader stays the same. The title, the week strip and notices take the
   whole width, and so does a column with nothing beside it, as on Activity without runs. On Today the
-  day keeps its width, so it doesn't jump from one day to the next.
-- **One column** of at most 560: every other page, starting at the same left edge. Setup and the
-  welcome are in the middle.
+  day keeps its width, so it doesn't jump from one day to the next. Plan has the overview and the ways
+  to adjust at the left, and the week, the rows and New plan at the right.
+- **One column** of at most 560: every other page, such as All weeks and Your plans, starting at the
+  same left edge. Setup and the welcome are in the middle.
 - **A workout** has its hero at the left, with all corners round. It stays in view while the steps
   scroll, in windows at least 700 high and not with large text.
 - **Sheets** are in the middle of the window, at most 480 wide, and still close by the bar on top, a
@@ -452,8 +456,8 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   a "Today" pill goes back. The round button opens Settings.
 - **A new day,** at midnight or when the app comes back: the page moves from the old today to the new
   one. Another day that was opened stays.
-- **Other days** are reached through the week strip. Further away, Plan's rows open them: a session
-  opens its workout, a rest day opens Today on that date.
+- **Other days** are reached through the week strip. Further away, the rows on Plan and All weeks open
+  them: a session opens its workout, a rest day opens Today on that date.
 - **Notices:** failed import, re-check card, pace suggestion, skipped run, missed runs, next goal, race
   result.
 - **Re-check card,** while connected to a server: "Check a change again", "Your plan has changed since
@@ -499,25 +503,31 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - A quick session ("Not on the plan? Give me a session").
 
 ### Plan
-From top to bottom: header, overview, weeks, your plans, history, details.
+Plan shows one week. The other weeks, the plans, the paces and the changes have pages of their own
+(mockups P1 and P3 to P7). From top to bottom: header, overview, adjust, the week, rows, New plan.
 
 - **Header:** "Plan", with the race and its date under it ("Spring 10K, 14 March"). A plan without a
-  race shows its name and its length. The round button opens Adjust.
+  race shows its name and its length.
 - **Overview,** one panel:
   - **Figures,** for a race: the countdown ("Race in 6 weeks 4 days"), the estimated finish, and your
     goal if you have one.
   - **Chart:** a bar per week, as high as its planned distance, or its time when not every week has a
     distance. The bar is `inset` and fills with `ink` from the bottom by the share of its runs that are
     done.
-    - This week has a ring and a bold number. From 17 weeks on, not every week has its number.
+    - The week shown below has a ring, and this week a bold number. From 17 weeks on, not every week
+      has its number.
     - The phases, such as Base, Build, Peak and Taper, stand under their weeks; a name that doesn't
       fit becomes its first letter. The race is a flag over the last bar.
-    - Tap a week to scroll to it. An earlier week opens first.
-  - **Fitness today,** for a race: the time for the race distance and where it comes from. It opens the
-    pace check.
-- **Weeks,** a panel each: "Week 3" and its distance or time ("12 of 34 km" once something is done),
-  then its dates, its phase, "Cutback week" and what was adjusted ("Away", "Easing off", "Tune-up
-  race", "Building back").
+    - Tap a week to show it below. The page scrolls only when the week's title is out of view.
+- **Adjust,** a panel: "Not feeling well, or going away?", "Tell the plan, and it makes room for it.",
+  the quiet buttons **Not feeling 100%** and **Going away**, which open their sheets, and a row **More
+  ways to adjust**, which opens the Adjust sheet.
+- **The week,** a panel: "Week 3", then a line with its dates, its phase, "Cutback week", what was
+  adjusted ("Away", "Easing off", "Tune-up race", "Building back") and its distance or time ("12 of
+  34 km" once something is done). Beside them, round buttons for the previous and the next week, off at
+  the ends of the plan.
+  - It opens on this week, before the plan on the first and after it on the last. Another week stays
+    when you come Back to Plan, and is forgotten after another tab.
   - **A row per day:** weekday, shape, name and size, then a check when done, else a chevron. Under the
     name: "Skipped", "Missed", "Recorded" for a run that waits for its treadmill speeds, the type and
     intensity of strength, or a tune-up's target. A start time has its own line under that, in the
@@ -525,34 +535,56 @@ From top to bottom: header, overview, weeks, your plans, history, details.
   - **Today's row** is filled with the day's effort colour; on a day with strength, rest or a skipped
     run with `inset`.
   - A session opens its workout, a rest day opens Today on that date.
-  - **Drag a session to another day** of the week it was planned for, the week before or the week
-    after: hold it for a moment by touch, or drag it with the mouse. The row lifts on `inset` with a
-    shadow and follows. Days that can't take it fade, in every open week, and the day under it has a
-    frame in `ink`. The drop opens the change preview; anywhere else, such as between two weeks, and
-    Escape, puts the row back. A run or strength session that is done or past, and a race, stay in
-    place. Move to another day on the workout does the same without dragging.
-  - **Earlier weeks** are folded behind a button, "2 earlier weeks". They are still open when you come
-    Back from a workout, and folded again after another tab. A plan that is over folds none.
-- **Your plans:** the next plan with "Set up next plan", or Change and Remove; past plans with their
-  dates, outcome, distance and race time; New plan and Plans.
-- **History:** the last 20 applied changes, each with its date and Undo. An older one first asks, as
-  it also undoes the later ones.
-- **Details:** pace zones, heart rate zones, VDOT and the plan's warnings.
-  - Warnings that differ only in their week share one line: "Weeks 4, 8 and 16–18: …". Three or more
-    weeks in a row become a range.
+  - **Drag a session to another day** of the week: hold it for a moment by touch, or drag it with the
+    mouse. The row lifts on `inset` with a shadow and follows. Days that can't take it fade, and the day
+    under it has a frame in `ink`. The drop opens the change preview; anywhere else, and Escape, puts
+    the row back. A run or strength session that is done or past, and a race, stay in place. Move to
+    another day on the workout does the same without dragging.
+  - **All weeks,** a quiet button under Sunday, opens every week.
+- **Rows,** in one panel, each with what is behind it:
+  - **Your plans:** why the next plan couldn't be built or this one extended, else "Next: Recovery, 1
+    week", else "Past and next plans".
+  - **Paces and zones:** "Fitness today: 10K in 51:53" for a race, else "What your sessions are based
+    on".
+  - **Changes,** once there is one: "Last one 21 Dec, with Undo".
+- **New plan,** a quiet button with a plus icon. It is left out when stored data couldn't be read.
 - **Without a plan:** "Plan" with "No plan right now", the same Start a plan panel as Today, then
   Past plans when there are any. Pages of the current plan open Today instead.
-- **A past plan and the next plan** open the same page with a back button: the chart, the weeks and the
-  details, without actions. Nothing is folded and no row is today's.
-- **Adjust** opens a sheet of rows:
-  - Going away, Not feeling 100%, Add a tune-up race, Update race time, Goal time, Change running days,
-    Volume and difficulty.
-  - Goal time is only there for a race, and Update race time not for run/walk. A tune-up race is off
-    without a goal race. Strength setup is off: "Coming later".
+- **Adjust** opens a sheet of rows, with "You see every change before it happens." under its title:
+  - **Life gets in the way:** Not feeling 100%, Going away, At altitude.
+  - **Add something:** Tune-up race, Activity.
+  - **Change the plan:** Running days, Volume and difficulty, Race time, Goal time.
+  - Goal time is only there for a race, and Race time not for run/walk. A tune-up race is off without
+    a goal race.
   - Every option ends in a change preview.
   - A change never touches a run that is done: days off and easing skip its day, and days, volume,
     difficulty and units start from a later Monday.
-- **Pace check,** a page that opens from Fitness today, and from "Why" in a pace suggestion:
+- **All weeks,** "Hold a session to move it": a panel per week, "Week 3" with its distance or time at
+  the right, then the line and the rows as on Plan.
+  - A session can also be dragged to the week before or after the one it was planned for. Days that
+    can't take it fade in every open week, and a drop between two weeks puts the row back.
+  - **Earlier weeks** are folded behind a button, "2 earlier weeks". They are still open when you come
+    Back from a workout. A plan that is over folds none.
+- **Your plans:**
+  - **Now:** the plan's name, its dates and "Week 6 of 10". An open-ended plan says "Week 6". It opens
+    Plan.
+  - **Next:** the next plan with "Set up next plan", or Change and Remove, and what went wrong with it.
+  - **Past:** past plans with their dates, outcome, distance and race time, when there are any.
+  - **New plan,** the primary button.
+- **Paces and zones:**
+  - **Fitness today,** for a race: the time for the race distance and where it comes from. It opens the
+    pace check.
+  - Pace zones and heart rate zones, a table each.
+  - **Notes on your plan:** its warnings, then "Your paces come from a VDOT of 38.3.", or that the
+    sessions go by effort. Warnings that differ only in their week share one line: "Weeks 4, 8 and
+    16–18: …". Three or more weeks in a row become a range.
+- **Changes:** the last 20 applied changes, each with its date and Undo. An older one first asks, as
+  it also undoes the later ones. With none left it says "No changes to undo."
+- **A past plan and the next plan** open one page with a back button: the chart, every week, the zones
+  and the notes, without actions. Nothing is folded and no row is today's. A week tapped in the chart
+  scrolls to its panel.
+- **Pace check,** a page that opens from Fitness today on Paces and zones, and from "Why" in a pace
+  suggestion:
   - **The status** as a figure: "On target", "Running fast" or "Struggling", with "Since 2 Dec" under
     it. It judges the last three sessions with rep paces. Without one it reads "No paced runs since 2
     Dec".
@@ -566,7 +598,7 @@ From top to bottom: header, overview, weeks, your plans, history, details.
 - **Not built yet:**
   - A List / Month toggle: the month view shows micro shapes in a grid.
   - Strength setup.
-  - In the details: your setup answers and export (an ICS feed URL). Export as JSON is in Settings.
+  - On Paces and zones: your setup answers and export (an ICS feed URL). Export as JSON is in Settings.
 
 ### Workout detail
 - **Hero:** the day's panel from Today as the top of the page, up to the edges of the screen: back,
@@ -580,7 +612,7 @@ From top to bottom: header, overview, weeks, your plans, history, details.
     was planned for, the one before and the one after. Its own day and days that can't take it are
     disabled.
   - **Start time** opens a sheet with the system's time field, Save, and "Remove the time" when one is
-    set. It saves at once, without a preview and without a line in History, as the plan stays the
+    set. It saves at once, without a preview and without a line in Changes, as the plan stays the
     same. A moved session keeps its time.
 - **Outdoor / Treadmill switch:** paces become km/h or mph, and rests become "Walk".
 - **Steps,** in one panel:
@@ -753,8 +785,8 @@ week, fitness, start date, strength, style, then the preview.
   answered. A double tap counts as one, so no step is skipped.
 - **First step:** the plan kinds. Units, restore, export and delete are in Settings.
 - **Preview:** the plan's name with its dates, length and distance, the weekly chart, the plan's
-  warnings (grouped as in Plan), and "Built from": a row per answer that opens its step. Create plan
-  asks first when it replaces a plan.
+  warnings (grouped as in Paces and zones), and "Built from": a row per answer that opens its step.
+  Create plan asks first when it replaces a plan.
   - A plan that can't be built says why in a notice, with a button to the answer to change.
   - The weeks of the chart open nothing here.
 - **Second plan:** the same steps with your last answers filled in. A plan after the current one shows
@@ -793,7 +825,8 @@ light for the top level, T3 to T5 for the pages).
     by its own name. Without a choice the row says which language the device gives. The app and the
     open sheet change with the tap.
 - **Your data:** one row in a panel of its own, with no group label. It opens the Your data page.
-- **About:** source code and licence, with the version under it.
+- **About:** source code and licence, then **Developer** (mockup P7), with the version under it.
+  Developer is left out when stored data couldn't be read, as an example plan would replace it.
 - **Not built yet:**
   - How far ahead to schedule workouts.
   - Workout defaults: pace targets on easy runs, open warm-up, track mode.
@@ -848,7 +881,7 @@ read back runs, and says where to allow workouts on the Watch. Without a paired 
 
 ### Browser demo
 
-The public demo is the web app with an example runner. It leaves out the developer's Plans page and
+The public demo is the web app with an example runner. It leaves out the Developer page and
 has its own "not found" page. It adds only this, built from the parts above.
 
 - **The note on Today:** the first notice under the week strip, while the example is shown: a title
@@ -885,9 +918,10 @@ is a training week: each day is a section with one idea, and the pictures and fi
 - **Text:** "free and open-source", not just "free". "When your next race is", never "your race", which
   has a second meaning.
 
-### Plans and error pages
+### Developer and error pages
 
-- **Plans** is a page for developers: example plans as rows, and a box for a request as JSON.
+- **Developer** opens from Settings, also without a plan: example plans as rows, and a box for a
+  request as JSON. It is in English only.
 - **A page that can't be shown** says why, with a button that leads on or the back button. Its text is
   the title when it has no other.
 - **When deleting the data could not finish,** the app only says so and asks to be reopened.
@@ -968,3 +1002,6 @@ filling the screen per step, and tabular numbers.
 ## 9. Mockups
 
 The mockups are in `design/mockups/`. Some of their text is not in the app, as it has no data for it.
+
+The Plan screen's are P1 (Plan), P3 (All weeks), P4 (the Adjust sheet), P5 (Your plans), P6 (Paces and
+zones), P7 (Developer), P8 (a drag across weeks) and P9 (its preview).
