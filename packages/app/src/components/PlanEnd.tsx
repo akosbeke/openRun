@@ -12,6 +12,19 @@ import { Row } from './ui/Row';
 
 export type Chain = Pick<ChainState, 'next' | 'nextError' | 'extendError' | 'lined'>;
 
+type NextWords = Pick<Text['plan']['next'], 'recovery' | 'easyRunning' | 'starts'>;
+
+// The next plan in the words of the place that names it
+export function nextText(
+  { plan: { request, weeks, openEnded }, lined }: NonNullable<Chain['next']>,
+  unit: DistanceUnit,
+  words: NextWords,
+): string {
+  if (request.kind === 'recovery') return words.recovery(weeks.length);
+  if (!lined && openEnded) return words.easyRunning;
+  return words.starts(request, request.startDate, unit);
+}
+
 // What Your plans says under its name on Plan: first what went wrong, so it isn't missed there
 export function plansSummary(
   { next, nextError, extendError }: Chain,
@@ -21,10 +34,11 @@ export function plansSummary(
   if (nextError !== undefined) return problems.notBuilt(nextError, unit);
   if (extendError !== undefined) return problems.notExtended(extendError, unit);
   if (next === undefined) return rows.plans;
-  const { request, weeks, openEnded } = next.plan;
-  if (request.kind === 'recovery') return rows.nextRecovery(weeks.length);
-  if (!next.lined && openEnded) return rows.nextEasyRunning;
-  return rows.nextStarts(request, request.startDate, unit);
+  return nextText(next, unit, {
+    recovery: rows.nextRecovery,
+    easyRunning: rows.nextEasyRunning,
+    starts: rows.nextStarts,
+  });
 }
 
 export const Status = ({ text }: { text: string }) => (

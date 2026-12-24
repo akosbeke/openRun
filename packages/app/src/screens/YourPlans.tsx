@@ -4,7 +4,7 @@ import type { DistanceUnit, IsoDate, Plan } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { followerStart } from '@plansays/training';
 import { BackLink } from '../components/BackLink';
-import { PastPlanRows, Status, hasPastPlans } from '../components/PlanEnd';
+import { PastPlanRows, Status, hasPastPlans, nextText } from '../components/PlanEnd';
 import type { Chain } from '../components/PlanEnd';
 import { Button } from '../components/ui/Button';
 import { Group } from '../components/ui/Group';
@@ -55,17 +55,6 @@ function CurrentPlan({
   );
 }
 
-function nextText(
-  { plan, lined }: NonNullable<Chain['next']>,
-  unit: DistanceUnit,
-  text: Text,
-): string {
-  const words = text.plan.next;
-  if (plan.request.kind === 'recovery') return words.recovery(plan.weeks.length);
-  if (!lined && plan.openEnded) return words.easyRunning;
-  return words.starts(plan.request, plan.request.startDate, unit);
-}
-
 function NextPlan({
   plan,
   date,
@@ -86,7 +75,7 @@ function NextPlan({
   const waiting = next?.lined ? undefined : lined;
   return (
     <Group label={text.plan.group.next}>
-      {next && <Row title={nextText(next, unit, text)} href={toHash({ name: 'next' }, date)} />}
+      {next && <Row title={nextText(next, unit, words)} href={toHash({ name: 'next' }, date)} />}
       {waiting && (
         <Row
           title={words.starts(waiting, followerStart(plan, next?.plan) ?? waiting.startDate, unit)}

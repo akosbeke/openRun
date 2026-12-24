@@ -42,7 +42,7 @@ export const HUNGARIAN: ReviewWords = {
     changeSession: 'Egy edzés módosítása',
     log: 'Futás naplózása',
     proposal: 'Egy módosítás előnézete',
-    changes: 'A módosítások nevei az előzményekben',
+    changes: 'A módosítások nevei a Módosítások oldalon',
     problems: 'Ha valami nem lehetséges: hibaüzenetek',
     activity: 'Napló',
     records: 'Rekordok',

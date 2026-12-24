@@ -42,7 +42,7 @@ export const GERMAN: ReviewWords = {
     changeSession: 'Eine Einheit ändern',
     log: 'Einen Lauf eintragen',
     proposal: 'Vorschau einer Änderung',
-    changes: 'Namen der Änderungen im Verlauf',
+    changes: 'Namen der Änderungen auf der Seite „Änderungen“',
     problems: 'Wenn etwas nicht geht: Fehlermeldungen',
     activity: 'Aktivität',
     records: 'Rekorde',

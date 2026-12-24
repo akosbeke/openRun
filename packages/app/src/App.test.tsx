@@ -5007,7 +5007,12 @@ describe('App sync', () => {
     await waitFor(() => expect(storedSync().confirmed.version).toBe(5));
   });
 
-  it('a confirmed document without a chain replaces the plan under an open page', async () => {
+  it.each([
+    ['#/insights', 'Pace check'],
+    ['#/plans', 'Your plans'],
+    ['#/paces', 'Paces and zones'],
+    ['#/changes', 'Changes'],
+  ])('a confirmed document without a chain takes the plan from under %s', async (path, title) => {
     const { chain, ...rest } = confirmedDoc();
     expect(chain).toBeDefined();
     const state: SyncState = {
@@ -5016,8 +5021,9 @@ describe('App sync', () => {
       queue: [],
     };
     localStorage.setItem(SYNC_KEY, JSON.stringify(state));
-    window.location.hash = '#/insights?date=2026-12-11';
+    window.location.hash = `${path}?date=2026-12-11`;
     render(<App />);
+    expect(screen.getByRole('heading', { level: 1, name: title })).toBeTruthy();
     await waitFor(() => expect(window.location.hash).toBe('#/today?date=2026-12-11'));
     expect(await screen.findByRole('button', { name: 'Start a plan' })).toBeTruthy();
     expect(localStorage.getItem(PLAN_KEY)).toBeNull();
