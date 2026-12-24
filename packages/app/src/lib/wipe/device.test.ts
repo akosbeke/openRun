@@ -5,7 +5,11 @@ const plugins = vi.hoisted(() => ({
   replaceAll: vi.fn(),
 }));
 const calendar = vi.hoisted(() => ({ remove: vi.fn() }));
-const marker = vi.hoisted(() => ({ text: '' }));
+const platform = vi.hoisted(() => ({ name: 'ios' }));
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { getPlatform: () => platform.name },
+  registerPlugin: () => ({}),
+}));
 vi.mock('@plansays/capacitor-watch', () => ({
   RunImport: {},
   AppSettings: {},
@@ -15,7 +19,7 @@ vi.mock('@plansays/capacitor-watch', () => ({
 vi.mock('@capacitor/filesystem', () => ({
   Directory: { Library: 'LIBRARY', Cache: 'CACHE' },
   Encoding: { UTF8: 'utf8' },
-  Filesystem: { readFile: async () => ({ data: marker.text }) },
+  Filesystem: {},
 }));
 
 import { capacitorWipeDevice } from './device';
@@ -93,14 +97,14 @@ describe('removing the calendar at launch', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    marker.text = 'calendar+delete';
+    platform.name = 'ios';
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.resetAllMocks();
   });
 
-  it('removes it when the delete was asked for with a calendar', async () => {
+  it('always asks for it, as the switch is deleted by then', async () => {
     calendar.remove.mockResolvedValue(undefined);
     expect(await capacitorWipeDevice().removeCalendar()).toBe(true);
     expect(calendar.remove).toHaveBeenCalledTimes(1);
@@ -108,8 +112,8 @@ describe('removing the calendar at launch', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it('leaves the calendars alone when the switch was never on', async () => {
-    marker.text = 'delete';
+  it('does nothing on Android', async () => {
+    platform.name = 'android';
     expect(await capacitorWipeDevice().removeCalendar()).toBe(true);
     expect(calendar.remove).not.toHaveBeenCalled();
   });

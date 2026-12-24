@@ -1,7 +1,6 @@
 export interface WipeDevice {
   marked(): Promise<boolean>;
-  // calendar: there may be a calendar on the iPhone to remove
-  mark(calendar: boolean): Promise<void>;
+  mark(): Promise<void>;
   unmark(): Promise<void>; // missing is fine
   resetNative(): Promise<void>;
   removeFolders(): Promise<void>; // missing is fine

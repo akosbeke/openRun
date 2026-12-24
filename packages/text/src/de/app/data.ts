@@ -45,9 +45,9 @@ const LEFT: Record<LeftByDelete, string> = {
   watch:
     'Auf deiner Watch sind vielleicht noch Einheiten. Plan Says Run versucht weiter, sie zu entfernen.',
   calendar:
-    'Nur der Kalender mit deinen Einheiten ist vielleicht noch da. Plan Says Run versucht weiter, ihn zu entfernen.',
+    'Der Kalender mit deinen Einheiten ist vielleicht noch da, ebenso die Liste seiner Einträge in der App. Plan Says Run versucht weiter, beides zu entfernen.',
   watchAndCalendar:
-    'Vielleicht sind noch Einheiten auf deiner Watch und der Kalender mit deinen Einheiten auf diesem iPhone. Plan Says Run versucht weiter, beides zu entfernen.',
+    'Auf deiner Watch sind vielleicht noch Einheiten. Der Kalender mit deinen Einheiten ist vielleicht noch auf diesem iPhone, ebenso die Liste seiner Einträge in der App. Plan Says Run versucht weiter, alles zu entfernen.',
 };
 
 // A connect and a restore need everything stored here

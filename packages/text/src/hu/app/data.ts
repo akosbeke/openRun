@@ -44,9 +44,9 @@ const DELETED: Record<Device, string> = {
 const LEFT: Record<LeftByDelete, string> = {
   watch: 'Az órádon még maradhattak edzések. A Plan Says Run továbbra is próbálja törölni őket.',
   calendar:
-    'Csak az edzéseid naptára maradhatott még rajta. A Plan Says Run továbbra is próbálja törölni.',
+    'Az edzéseid naptára még megmaradhatott, és az app listája is a naptár bejegyzéseiről. A Plan Says Run továbbra is próbálja törölni őket.',
   watchAndCalendar:
-    'Az órádon még maradhattak edzések, ezen az iPhone-on pedig az edzéseid naptára. A Plan Says Run továbbra is próbálja törölni őket.',
+    'Az órádon még maradhattak edzések. Ezen az iPhone-on megmaradhatott az edzéseid naptára, és az app listája is a naptár bejegyzéseiről. A Plan Says Run továbbra is próbálja törölni őket.',
 };
 
 // A connect and a restore need everything stored here

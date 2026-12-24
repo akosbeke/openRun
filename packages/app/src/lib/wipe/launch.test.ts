@@ -90,11 +90,6 @@ describe('finishing a delete at launch', () => {
     expect(calls.slice(-3)).toEqual(['clearWatchLater', 'removeCalendarLater', 'unmark']);
   });
 
-  it('says when both the watch and the calendar are left', async () => {
-    const { device } = fakeDevice({ watchCleared: false, calendarRemoved: false });
-    expect(await finishWipe(device)).toBe('doneExceptWatchAndCalendar');
-  });
-
   it.each<Step>([
     'resetNative',
     'removeFolders',

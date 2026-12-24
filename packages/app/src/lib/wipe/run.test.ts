@@ -124,24 +124,6 @@ describe('runWipe on iOS', () => {
     await expect(trackStore().write('a', '[]')).rejects.toThrow('on hold');
   });
 
-  it.each([
-    ['openrun.calendar.on', true],
-    ['openrun.calendar.removePending', true],
-    ['openrun.unit', false],
-  ])('marks whether there is a calendar to remove, with only %s stored', async (key, calendar) => {
-    const { runWipe, writeStorage } = await launch();
-    writeStorage.setItem(key, '1');
-    expect(await runWipe()).toBe('deleted');
-    expect(device.mark).toHaveBeenCalledExactlyOnceWith(calendar);
-  });
-
-  it('marks a calendar when the stored files could not be read', async () => {
-    fs.readdir.mockRejectedValueOnce(new Error('io'));
-    const { runWipe } = await launch();
-    expect(await runWipe()).toBe('deleted');
-    expect(device.mark).toHaveBeenCalledExactlyOnceWith(true);
-  });
-
   it('delete removes the device key before it marks', async () => {
     const { runWipe } = await launch();
     device.mark.mockImplementation(async () => {

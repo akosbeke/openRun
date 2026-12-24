@@ -44,9 +44,9 @@ const DELETED: Record<Device, string> = {
 const LEFT: Record<LeftByDelete, string> = {
   watch: 'Workouts may still be on your Watch. Plan Says Run will keep trying to remove them.',
   calendar:
-    'Only the calendar with your sessions may still be there. Plan Says Run will keep trying to remove it.',
+    "The calendar with your sessions may still be there, and so may the app's list of its entries. Plan Says Run will keep trying to remove both.",
   watchAndCalendar:
-    'Workouts may still be on your Watch, and the calendar with your sessions on this iPhone. Plan Says Run will keep trying to remove them.',
+    "Workouts may still be on your Watch. The calendar with your sessions may still be on this iPhone, and so may the app's list of its entries. Plan Says Run will keep trying to remove them.",
 };
 
 // A change that was made here first

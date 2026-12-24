@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type {
   CalendarSyncPlugin,
   NativeCalendarEvent,
@@ -19,9 +20,10 @@ export const REMOVE_KEY = 'openrun.calendar.removePending';
 type Read = Pick<PlanStorage, 'getItem'>;
 export const isCalendarOn = (storage: Read): boolean => storage.getItem(ON_KEY) === '1';
 export const isRemovalPending = (storage: Read): boolean => storage.getItem(REMOVE_KEY) !== null;
-// Whether there may be a calendar to remove
-export const hasCalendar = (storage: Read): boolean =>
-  isCalendarOn(storage) || isRemovalPending(storage);
+// Whether there may be a calendar to remove, also when that can't be read
+export const mayHaveCalendar = (storage: Read & { loaded(): boolean }): boolean =>
+  Capacitor.getPlatform() === 'ios' &&
+  (!storage.loaded() || isCalendarOn(storage) || isRemovalPending(storage));
 
 // How an update ended. unreadable: nothing was sent, as a stored list of the training can't be read.
 // gone: the calendar can't be found: deleted, or its account is signed out or still downloading

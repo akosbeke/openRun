@@ -163,7 +163,7 @@ it('says what a delete takes and what stays', () => {
     what: 'A terveid, a futásaid, az edzettségi előzményeid és a beállításaid',
     fromWatch: 'Törlődnek az órádról',
     watchWhat: 'A Plan Says Run által beütemezett edzések',
-    calendarWhat: 'A Plan Says Run által a naptárába írt edzések',
+    calendarWhat: 'Az edzések, amelyeket a Plan Says Run a saját naptárába írt',
     kept: 'Nem törlődnek',
     keptWhat: {
       iPhone:

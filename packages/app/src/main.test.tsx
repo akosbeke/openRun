@@ -21,6 +21,7 @@ vi.mock('@plansays/capacitor-watch', () => ({
     setLanguage: vi.fn(async () => undefined),
     setStatusBar: vi.fn(async () => undefined),
   },
+  CalendarSync: { remove: vi.fn(async () => undefined) },
   WatchScheduler: { status: async () => ({ supported: false, authorization: 'notDetermined' }) },
 }));
 vi.mock('./lib/sync/serverConnect', () => ({

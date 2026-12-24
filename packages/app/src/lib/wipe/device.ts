@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { AppSettings, CalendarSync, RunImport, WatchScheduler } from '@plansays/capacitor-watch';
 import { REMOVE_KEY, calendarErrorLabel } from '../calendar/sync';
@@ -14,20 +15,6 @@ export const DELETED_FLAG = 'openrun-deleted';
 const MARKER = { path: 'openrun-delete', directory: Directory.Library };
 // Anything else in the marker is a half write: the delete was then never decided
 const MARKED = 'delete';
-// The switch of the calendar is in a folder that is deleted before the calendar is removed, and a
-// stop between the two must not forget it
-const MARKED_WITH_CALENDAR = 'calendar+delete';
-
-// undefined: there is no marker
-async function readMarker(): Promise<unknown> {
-  try {
-    const { data } = await Filesystem.readFile({ ...MARKER, encoding: Encoding.UTF8 });
-    return data;
-  } catch (e) {
-    if (isNotFound(e)) return undefined;
-    throw e;
-  }
-}
 
 async function ignoreMissing(task: Promise<unknown>): Promise<void> {
   try {
@@ -79,12 +66,16 @@ async function emptyWatch(limit: AbortSignal): Promise<string | undefined> {
 export function capacitorWipeDevice(): WipeDevice {
   return {
     async marked() {
-      const marker = await readMarker();
-      return marker === MARKED || marker === MARKED_WITH_CALENDAR;
+      try {
+        const { data } = await Filesystem.readFile({ ...MARKER, encoding: Encoding.UTF8 });
+        return data === MARKED;
+      } catch (e) {
+        if (isNotFound(e)) return false;
+        throw e;
+      }
     },
-    async mark(calendar) {
-      const data = calendar ? MARKED_WITH_CALENDAR : MARKED;
-      await Filesystem.writeFile({ ...MARKER, data, encoding: Encoding.UTF8 });
+    async mark() {
+      await Filesystem.writeFile({ ...MARKER, data: MARKED, encoding: Encoding.UTF8 });
     },
     unmark: () => ignoreMissing(Filesystem.deleteFile(MARKER)),
     async resetNative() {
@@ -104,7 +95,8 @@ export function capacitorWipeDevice(): WipeDevice {
     clearWatch: () => withinLimit('empty the watch', emptyWatch),
     clearWatchLater: () => capacitorBackend().write(fileName(CLEAR_KEY), '1'),
     async removeCalendar() {
-      if ((await readMarker()) !== MARKED_WITH_CALENDAR) return true;
+      if (Capacitor.getPlatform() !== 'ios') return true;
+      // Also when the switch was off: it is deleted by now, and without a calendar this does nothing
       return withinLimit('remove the calendar', () =>
         CalendarSync.remove().then(() => undefined, calendarErrorLabel),
       );

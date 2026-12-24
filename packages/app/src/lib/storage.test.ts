@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const native = vi.hoisted(() => ({ on: false }));
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.on } }));
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => native.on, getPlatform: () => 'ios' },
+}));
 
 // Files by path, as in the iOS library folder
 const files = vi.hoisted(() => new Map<string, string>());
@@ -280,23 +282,17 @@ describe('a delete at launch on native storage', () => {
     expect([...files.keys()]).toEqual([]);
   });
 
-  it.each(['del', 'calendar+del'])(
-    'ignores a marker that was not written whole: %s',
-    async (half) => {
-      files.set(MARKER, half);
-      const { readStorage, wiped } = await launch();
-      expect(wiped).toBeUndefined();
-      expect(readStorage.getItem('openrun.plan')).toBe('old plan');
-      expect(plugins.reset).not.toHaveBeenCalled();
-    },
-  );
+  it.each(['del', ''])('ignores a marker that was not written whole: "%s"', async (half) => {
+    files.set(MARKER, half);
+    const { readStorage, wiped } = await launch();
+    expect(wiped).toBeUndefined();
+    expect(readStorage.getItem('openrun.plan')).toBe('old plan');
+    expect(plugins.reset).not.toHaveBeenCalled();
+  });
 
   it('finishes a delete that the device marked', async () => {
     const { capacitorWipeDevice } = await import('./wipe/device');
-    await capacitorWipeDevice().mark(false);
-    expect((await launch()).wiped).toBe('done');
-    expect(plugins.removeCalendar).not.toHaveBeenCalled();
-    await capacitorWipeDevice().mark(true);
+    await capacitorWipeDevice().mark();
     expect((await launch()).wiped).toBe('done');
     expect(plugins.removeCalendar).toHaveBeenCalledTimes(1);
     expect([...files.keys()]).toEqual([]);
@@ -305,7 +301,7 @@ describe('a delete at launch on native storage', () => {
   it('takes a mark back, also when there is none', async () => {
     const { capacitorWipeDevice } = await import('./wipe/device');
     const device = capacitorWipeDevice();
-    await device.mark(false);
+    await device.mark();
     await device.unmark();
     await device.unmark();
     expect(files.has(MARKER)).toBe(false);
@@ -374,7 +370,7 @@ describe('a delete at launch on native storage', () => {
 
   // The folders are deleted first, so what is left to do may not depend on them
   it('removes the calendar also at the launch after a stop at a folder', async () => {
-    files.set(MARKER, 'calendar+delete');
+    files.set(MARKER, 'delete');
     const rmdir = fs.rmdir.getMockImplementation();
     if (!rmdir) throw new Error('no fake rmdir');
     fs.rmdir.mockImplementationOnce(rmdir).mockRejectedValueOnce(new Error('io'));
@@ -386,7 +382,7 @@ describe('a delete at launch on native storage', () => {
   });
 
   it('notes to remove the calendar later when it cannot', async () => {
-    files.set(MARKER, 'calendar+delete');
+    files.set(MARKER, 'delete');
     plugins.removeCalendar.mockRejectedValueOnce(
       Object.assign(new Error('private details'), { code: 'failed' }),
     );
