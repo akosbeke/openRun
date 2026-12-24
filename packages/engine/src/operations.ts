@@ -859,9 +859,9 @@ function dayRefusal(
   return undefined;
 }
 
-// The days moveSession accepts, in order; past days are the caller's to drop. until: as there
+// The days moveSession accepts, in order; past days are the caller's to drop. until: as there. Doesn't
+// check the plan, as a page asks this for every session it shows
 export function moveDays(plan: Plan, sessionId: string, until?: IsoDate): IsoDate[] {
-  checkedInput(plan);
   if (until !== undefined) isoDate(until, 'until');
   const session = movableSession(plan, sessionId);
   if (session instanceof InvalidRequestError) return [];

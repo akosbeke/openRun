@@ -22,8 +22,10 @@ export const isMovable = (s: Session): s is Movable => s.kind === 'run' || s.kin
 
 const plannedDate = (s: Session): IsoDate => (isMovable(s) ? (s.movedFrom ?? s.date) : s.date);
 
-export const weekOn = (plan: Plan, date: IsoDate): Week | undefined =>
-  plan.weeks.find((w) => date >= w.startDate && date <= addDays(mondayOf(w.startDate), 6));
+export function weekOn(plan: Plan, date: IsoDate): Week | undefined {
+  const week = plan.weeks.filter((w) => date >= w.startDate).at(-1);
+  return week && date <= addDays(mondayOf(week.startDate), 6) ? week : undefined;
+}
 
 // The week a session was planned in, wherever it is now
 export function homeWeek(plan: Plan, s: Session): Week {
