@@ -102,6 +102,11 @@ const leftEarly = ({ outcome, plan, end }: ArchivedPlan): boolean =>
 
 type Found = { readonly entry: CalendarEntry; readonly record?: RecordedItem };
 
+// Plans archived together, as a restore does, can be listed in any order
+const newestFirst = (a: ArchivedPlan, b: ArchivedPlan): number =>
+  Date.parse(b.archivedAt) - Date.parse(a.archivedAt) ||
+  Date.parse(b.plan.request.startDate) - Date.parse(a.plan.request.startDate);
+
 export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[] {
   const { chain, pastPlans, runs } = doc;
   const linked = withCopies(runs, linkedRunIds(doc));
@@ -164,7 +169,8 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
   }
   // A plan can be archived already while the stored chain still holds it
   const live = [chain?.currentId, chain?.next?.id];
-  for (const past of pastPlans) if (!live.includes(past.id)) addPast(past);
+  const past = pastPlans.filter((p) => !live.includes(p.id));
+  for (const p of past.sort(newestFirst)) addPast(p);
 
   const entries = byPlan.reverse().flat();
   // A recorded run wins over a log by hand of the same session, also a newer plan's

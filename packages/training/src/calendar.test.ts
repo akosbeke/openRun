@@ -615,6 +615,51 @@ describe('two versions of one plan in the calendar', () => {
   });
 });
 
+// A restore archives every plan it moves past at one instant, and lists them in either order
+describe('plans archived at one instant in the calendar', () => {
+  const FAR = '2028-03-01';
+  const moved = apply(doc, { op: 'advance', args: {} }, FAR);
+  const [base, recovery, raced] = moved.pastPlans as [ArchivedPlan, ArchivedPlan, ArchivedPlan];
+
+  it('are whole, whichever way they are listed', () => {
+    expect(moved.pastPlans.map((p) => p.plan.request.kind)).toEqual(['base', 'recovery', 'race']);
+    expect(new Set(moved.pastPlans.map((p) => p.archivedAt)).size).toBe(1);
+    const swapped = checkDocument({ ...moved, pastPlans: [raced, recovery, base] });
+    for (const d of [checkDocument(moved), swapped]) {
+      for (const { id, plan: p } of [base, recovery, raced]) {
+        expect(
+          entriesOf(d, id).map((e) => e.session.id),
+          p.request.kind,
+        ).toEqual(sessions(p).map((s) => s.id));
+      }
+    }
+    expect(calendarEntries(swapped)).toEqual(calendarEntries(moved));
+  });
+
+  it('show each session once beside a second version of one of them', () => {
+    const copy: ArchivedPlan = { ...raced, id: 'copy', outcome: 'abandoned' };
+    for (const pastPlans of [
+      [copy, raced, recovery, base],
+      [raced, recovery, base, copy],
+      [base, recovery, raced, copy],
+    ]) {
+      const d = checkDocument({ ...moved, pastPlans });
+      expect(entriesOf(d, recovery.id)).toHaveLength(sessions(recovery.plan).length);
+      const sessionIds = (x: TrainingDocument) => calendarEntries(x).map((e) => e.session.id);
+      expect(sessionIds(d)).toEqual(sessionIds(moved));
+    }
+  });
+
+  it('are ordered by the instant, whatever its offset', () => {
+    // 10:00 UTC written with an offset, an hour before the copy, though its text sorts after it
+    const older = { ...raced, archivedAt: `${FAR}T12:00:00.000+02:00` };
+    const newer = { ...raced, id: 'copy', archivedAt: `${FAR}T11:00:00.000Z` };
+    const d = { ...moved, pastPlans: [older, newer] };
+    expect(entriesOf(d, 'copy')).toHaveLength(sessions(raced.plan).length);
+    expect(entriesOf(d, raced.id)).toEqual([]);
+  });
+});
+
 it('gives two activities of one type on one day the same record', () => {
   const DATE = '2026-12-12';
   const cycle = {
