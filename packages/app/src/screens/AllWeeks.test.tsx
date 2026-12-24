@@ -6,6 +6,7 @@ import { beforeEach, vi } from 'vitest';
 import { moveDays } from '../components/MoveSheet';
 import { openPlace } from '../lib/navigation';
 import { toHash } from '../lib/route';
+import { yogaOn } from '../test/activity';
 import { layOutRows } from '../test/layOutRows';
 import { fixturePlans } from '../test/plans';
 import { AllWeeks } from './AllWeeks';
@@ -64,6 +65,26 @@ describe('AllWeeks', () => {
     );
     fireEvent.click(button);
     expect(weekTitles()).toHaveLength(9);
+  });
+
+  it('shows the start time and the activities of a day', () => {
+    show(benchmark, '2026-11-23', {
+      startTimes: { '2026-11-26-run-1': '18:00' },
+      activities: [yogaOn('2026-11-27')],
+    });
+    expect(screen.getByRole('link', { name: /^Thursday 26 November, .*, 18:00, / })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /^Friday 27 November, .*, Yoga 30 min$/ }),
+    ).toBeTruthy();
+  });
+
+  it('says a run is recorded while its treadmill speeds are missing, and a race done', () => {
+    show(benchmark, '2027-01-13', {
+      pendingIds: ['2027-01-11-run-1'],
+      goalResult: { distanceM: 10_000, timeS: 2980, date: '2027-01-24' },
+    });
+    expect(screen.getByRole('link', { name: /^Monday 11 January, .*, recorded$/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Sunday 24 January, .*, done$/ })).toBeTruthy();
   });
 
   it('works out the days to drag to only for the weeks that are not folded', () => {

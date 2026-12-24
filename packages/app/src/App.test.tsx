@@ -1897,6 +1897,22 @@ describe('App', () => {
     },
   );
 
+  it.each(['#/plan', '#/weeks'])('shows start times and the race result on %s', async (hash) => {
+    const { benchmark } = fixturePlans;
+    const run = benchmark.weeks.at(-1)?.sessions.find((x) => x.kind === 'run');
+    if (!run) throw new Error('expected a run in the last week');
+    saveChain(writeStorage, {
+      ...newChainState(benchmark, newId(new Date())),
+      raceResult: { distanceM: 10_000, timeS: 2980, date: '2027-01-24' },
+    });
+    localStorage.setItem(START_TIMES_KEY, JSON.stringify({ [run.id]: '18:00' }));
+    window.location.hash = hash;
+    render(<App />);
+    if (hash === '#/plan') fireEvent.click(screen.getByRole('button', { name: /^Week 9, / }));
+    expect(await screen.findByRole('link', { name: /, 18:00, planned$/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Sunday 24 January, .*, done$/ })).toBeTruthy();
+  });
+
   it('closing setup opened on Plan goes back to the week picked', async () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';

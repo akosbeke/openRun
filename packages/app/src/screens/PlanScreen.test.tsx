@@ -9,6 +9,7 @@ import { FIXTURES } from '../lib/planSource';
 import type { ArchivedPlan, HistoryEntry } from '@plansays/training';
 import { openPlace, pushHash } from '../lib/navigation';
 import { toHash } from '../lib/route';
+import { yogaOn } from '../test/activity';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { layOutRows } from '../test/layOutRows';
 import { customRacePlan, fixturePlans, raceChain } from '../test/plans';
@@ -210,6 +211,20 @@ describe('PlanScreen', () => {
       ]);
     });
 
+    // Whichever side of UTC the clock is, one of them is on another day there
+    it.each([
+      ['just after midnight', 0],
+      ['just before midnight', 23],
+    ])('dates the newest change by the day it was here, %s', (_case, hour) => {
+      const newest = {
+        ...entry,
+        id: 'e2',
+        appliedAt: new Date(2026, 11, 21, hour, 30).toISOString(),
+      };
+      showChain(benchmark, { history: [newest, entry] });
+      expect(screen.getByRole('link', { name: 'Changes Last one 21 Dec, with Undo' })).toBeTruthy();
+    });
+
     it('says that the next plan could not be built', () => {
       showChain(benchmark, { chain: { nextError: { code: 'general' } } });
       expect(
@@ -368,6 +383,18 @@ describe('PlanScreen', () => {
     expect(screen.getByRole('link', { name: /^Monday 11 January, .*, recorded$/ })).toBeTruthy();
     pickWeek(9);
     expect(screen.getByRole('link', { name: /^Sunday 24 January, .*, done$/ })).toBeTruthy();
+  });
+
+  it('shows the start time and the activities of a day in the week', () => {
+    showChain(benchmark, {
+      today: '2026-11-23',
+      startTimes: { '2026-11-26-run-1': '18:00' },
+      activities: [yogaOn('2026-11-27')],
+    });
+    expect(screen.getByRole('link', { name: /^Thursday 26 November, .*, 18:00, / })).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /^Friday 27 November, .*, Yoga 30 min$/ }),
+    ).toBeTruthy();
   });
 
   it('shows a run/walk plan by kind and length', () => {
