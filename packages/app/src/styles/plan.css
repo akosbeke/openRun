@@ -153,14 +153,13 @@ button.chart-week {
   flex-wrap: wrap;
 }
 
-/* Scrolled to, the top of its panel shows too, clear of the phone's status bar, or the line under it,
-   clear of the tab bar */
-.plan-week-title {
-  --under: calc(24 * var(--u) + var(--space-2));
+/* Scrolled to, the top of its panel shows too, clear of the phone's status bar */
+.plan-week-title,
+.plan-week-text {
   scroll-margin-top: calc(26px + env(safe-area-inset-top));
-  scroll-margin-bottom: calc(
-    var(--tabbar-height) + var(--space-2) + var(--under) + env(safe-area-inset-bottom)
-  );
+}
+
+.plan-week-title {
   font-size: calc(20 * var(--u-title));
   line-height: calc(26 * var(--u-title));
   font-weight: 650;
@@ -187,7 +186,9 @@ button.chart-week {
   margin-bottom: var(--space-2);
 }
 
+/* Scrolled to at the bottom, it is clear of the tab bar */
 .plan-week-steps > .plan-week-text {
+  scroll-margin-bottom: calc(var(--tabbar-height) + var(--space-4) + env(safe-area-inset-bottom));
   flex: 1;
   min-width: 0;
 }

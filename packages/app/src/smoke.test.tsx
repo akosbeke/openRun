@@ -30,6 +30,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
   it('renders the Plan screen', () => {
     expectCleanOutput(
       <PlanScreen
+        planId="p1"
         activities={[]}
         plan={plan}
         date={start}

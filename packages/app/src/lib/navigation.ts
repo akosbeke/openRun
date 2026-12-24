@@ -138,8 +138,10 @@ let goingBack = false;
 let unwinding: { to: number; timer: number } | undefined;
 const UNWIND_LIMIT_MS = 1000;
 const scrolls = new Map<number, number>();
-// What a page keeps for the way back, by entry. week: the index of the week picked on Plan
-type Kept = { names: ReadonlySet<string>; week?: number };
+// The week picked on Plan. planId: the plan it is of, as the next one has the same numbers
+type PickedWeek = { planId: string; index: number };
+// What a page keeps for the way back, by entry
+type Kept = { names: ReadonlySet<string>; week?: PickedWeek | undefined };
 const kept = new Map<number, Kept>();
 
 export const keptHere = (name: string): boolean => kept.get(here.index)?.names.has(name) ?? false;
@@ -153,10 +155,10 @@ export function keepHere(name: string, keep = true) {
   kept.set(here.index, { ...before, names });
 }
 
-export const keptWeek = (): number | undefined => kept.get(here.index)?.week;
+export const keptWeek = (): PickedWeek | undefined => kept.get(here.index)?.week;
 
-export function keepWeek(index: number) {
-  kept.set(here.index, { names: new Set(), ...kept.get(here.index), week: index });
+export function keepWeek(week: PickedWeek | undefined) {
+  kept.set(here.index, { names: new Set(), ...kept.get(here.index), week });
 }
 
 const ownEntry = (): Entry =>

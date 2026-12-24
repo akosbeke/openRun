@@ -1363,6 +1363,22 @@ describe('App', () => {
       expect(storedRequest()?.kind).toBe('recovery');
       expect(screen.queryByText(/^This day is outside this plan/)).toBeNull();
     });
+
+    it('shows the current week of the plan that takes over at midnight, not the one picked', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      vi.setSystemTime(new Date('2027-01-03T23:59:00'));
+      const { baseOpenEnded, half205Hilly } = fixturePlans;
+      const base = newChainState(baseOpenEnded, newId(new Date()));
+      const half = { ...half205Hilly.request, startDate: '2027-01-04' };
+      saveChain(writeStorage, lineUp(base, half, '2027-01-03', 'km'));
+      window.location.hash = '#/plan?date=2027-01-03';
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: /^Week 2, / }));
+      expect(screen.getByRole('list', { name: 'Week 2 days' })).toBeTruthy();
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(storedRequest()?.kind).toBe('race');
+      expect(screen.getByRole('list', { name: 'Week 1 days' })).toBeTruthy();
+    });
   });
 
   it('the switch waits for the first import pass on native', async () => {

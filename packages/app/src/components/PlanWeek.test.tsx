@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, logSession } from '@plansays/engine';
+import { InvalidRequestError, generatePlan, logSession } from '@plansays/engine';
+import { useState } from 'react';
 import { vi } from 'vitest';
+import type { Plan } from '@plansays/engine';
+import type { Propose } from '../lib/planStore';
 import { layOutRows } from '../test/layOutRows';
 import { fixturePlans } from '../test/plans';
 import { moveDays } from './MoveSheet';
@@ -17,7 +20,11 @@ const ALL_WEEKS = '#/weeks?date=2026-12-08';
 
 const planWeek = (
   index: number,
-  { plan = benchmark, onWeek = vi.fn(), propose = vi.fn() } = {},
+  {
+    plan = benchmark,
+    onWeek = vi.fn(),
+    propose = vi.fn(),
+  }: { plan?: Plan; onWeek?: (index: number) => void; propose?: Propose } = {},
 ) => {
   const week = plan.weeks.find((w) => w.index === index);
   if (!week) throw new Error(`no week ${index}`);
@@ -81,6 +88,56 @@ describe('PlanWeek', () => {
     expect(document.activeElement).toBe(next);
     expect(head()).toBe(told);
     expect(told?.textContent).toMatch(/^Week 4/);
+  });
+
+  // Goes to the week asked for, as Plan does
+  function Weeks({ from, plan = benchmark }: { from: number; plan?: Plan }) {
+    const [index, setIndex] = useState(from);
+    return planWeek(index, { plan, onWeek: setIndex });
+  }
+  const twoWeeks = { ...benchmark, weeks: benchmark.weeks.slice(0, 2) };
+
+  it.each([
+    ['last', 'Next week', 'Previous week', 8, benchmark],
+    ['first', 'Previous week', 'Next week', 2, benchmark],
+    ['last of two', 'Next week', 'Previous week', 1, twoWeeks],
+  ])('moves the focus to the other button at the %s week', (_case, name, other, from, plan) => {
+    render(<Weeks from={from} plan={plan} />);
+    const focus = vi.spyOn(button(other), 'focus');
+    button(name).focus();
+    fireEvent.click(button(name));
+    expect(button(name).disabled).toBe(true);
+    expect(document.activeElement).toBe(button(other));
+    // Without a scroll, and with the ring only after a key
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
+  });
+
+  it('keeps the focus on the button while there are more weeks', () => {
+    render(<Weeks from={3} />);
+    button('Next week').focus();
+    fireEvent.click(button('Next week'));
+    expect(document.activeElement).toBe(button('Next week'));
+  });
+
+  it('says why a move is refused until another week is shown', async () => {
+    const propose = vi.fn(() => {
+      throw new InvalidRequestError('toDate', 'other week', { code: 'move-other-week' });
+    });
+    const { rerender } = render(planWeek(3, { propose }));
+    const { at } = layOutRows();
+    fireEvent.mouseDown(
+      document.querySelector('[data-day="2026-12-08"] a') as Element,
+      at('2026-12-08'),
+    );
+    fireEvent.mouseMove(window, at('2026-12-09'));
+    fireEvent.mouseUp(window, at('2026-12-09'));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    // A drop swallows the click that follows it, until the next task
+    await new Promise((resolve) => setTimeout(resolve));
+    rerender(planWeek(4, { propose }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    rerender(planWeek(3, { propose }));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('opens all weeks from a button under its days', () => {

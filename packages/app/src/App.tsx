@@ -1049,6 +1049,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         {route.name === 'plan' && loadedPlan && (
           <PlanScreen
             activities={activities}
+            planId={loadedPlan.currentId}
             plan={loadedPlan.current.plan}
             date={date}
             today={today}

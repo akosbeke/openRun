@@ -181,20 +181,29 @@ describe('history entries', () => {
     openAt('#/plan');
     expect(keptWeek()).toBeUndefined();
     keepHere('open');
-    keepWeek(0);
-    expect(keptWeek()).toBe(0);
-    keepWeek(3);
+    keepWeek({ planId: 'a', index: 0 });
+    expect(keptWeek()).toEqual({ planId: 'a', index: 0 });
+    keepWeek({ planId: 'a', index: 3 });
     keepHere('other');
     act(() => pushHash('#/workout/a'));
     expect(keptWeek()).toBeUndefined();
     act(() => history.back());
-    expect(keptWeek()).toBe(3);
+    expect(keptWeek()).toEqual({ planId: 'a', index: 3 });
     expect(keptHere('open')).toBe(true);
     act(() => replaceHash('#/plan?date=2026-12-12'));
-    expect(keptWeek()).toBe(3);
+    expect(keptWeek()).toEqual({ planId: 'a', index: 3 });
     act(() => replaceHash('#/today'));
     act(() => replaceHash('#/plan'));
     expect(keptWeek()).toBeUndefined();
+  });
+
+  it('lets go of a week, and not of the names beside it', () => {
+    openAt('#/plan');
+    keepHere('open');
+    keepWeek({ planId: 'a', index: 3 });
+    keepWeek(undefined);
+    expect(keptWeek()).toBeUndefined();
+    expect(keptHere('open')).toBe(true);
   });
 
   it('lets go of a name, and of every name after a reload', () => {

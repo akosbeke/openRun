@@ -53,6 +53,7 @@ function headerLine(plan: Plan, today: IsoDate, unit: DistanceUnit, text: Text):
 }
 
 type Editable = {
+  planId: string;
   history: readonly HistoryEntry[];
   // None: some stored data could not be read, so no plan is set up
   onNewPlan: (() => void) | undefined;
@@ -173,6 +174,7 @@ const ReadOnlyPlan: FC<Common & ReadOnly> = ({ plan, date, today, activities, re
 };
 
 const CurrentPlan: FC<Common & Editable> = ({
+  planId,
   plan,
   date,
   today,
@@ -202,10 +204,14 @@ const CurrentPlan: FC<Common & Editable> = ({
   const close = () => setSheet(undefined);
   const [picked, setPicked] = useState(keptWeek);
   const { shown, end, until } = planPart(plan, chain.next?.plan);
-  const week = shown.weeks.find((w) => w.index === picked) ?? defaultWeek(shown, today);
+  const followed = defaultWeek(shown, today);
+  const pickedIndex = picked?.planId === planId ? picked.index : undefined;
+  const week = shown.weeks.find((w) => w.index === pickedIndex) ?? followed;
+  // Back on the week Plan opens on, it follows the day again
   const pick = (index: number) => {
-    keepWeek(index);
-    setPicked(index);
+    const next = index === followed.index ? undefined : { planId, index };
+    keepWeek(next);
+    setPicked(next);
   };
   const race = raceSession(plan);
   const lastChange = history[0];

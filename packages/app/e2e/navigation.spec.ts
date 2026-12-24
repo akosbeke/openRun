@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { generatePlan } from '@plansays/engine';
 import type { Locator, Page } from '@playwright/test';
 import {
   backToPlan,
@@ -7,11 +9,14 @@ import {
   pickWeek,
   runPanel,
   scrollY,
+  storedPlan,
   tab,
   weekDays,
 } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 import { expect, test } from './test';
+
+const BENCHMARK = new URL('../../../packages/engine/fixtures/benchmark.json', import.meta.url);
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 // A workout's Back is an icon that says where it goes
@@ -278,6 +283,56 @@ test.describe('navigation', () => {
     await pickWeek(page, 6);
     await page.waitForTimeout(300);
     expect(await scrollY(page)).toBe(before);
+  });
+
+  test('a bar shows the whole line under the title when it wraps', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.clock.setFixedTime(new Date('2026-11-24T12:00:00'));
+    const request = JSON.parse(readFileSync(BENCHMARK, 'utf8'));
+    await page.addInitScript(
+      (items) => {
+        for (const [key, value] of Object.entries(items))
+          localStorage.setItem(key, JSON.stringify(value));
+      },
+      storedPlan(generatePlan(request)),
+    );
+    await page.goto('/#/plan');
+    await expectStill(page);
+    await pickWeek(page, 8);
+    const line = page.getByText(/ · Cutback week/);
+    expect((await line.boundingBox())?.height).toBeGreaterThan(30);
+    const bar = page.getByRole('navigation', { name: 'Main' });
+    const room = async () => {
+      const [under, top] = [await line.boundingBox(), await bar.boundingBox()];
+      return under && top ? Math.round(top.y - under.y - under.height) : NaN;
+    };
+    await expect.poll(room).toBeGreaterThanOrEqual(0);
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    expect(await room()).toBeGreaterThanOrEqual(0);
+  });
+
+  test('a week button at the end of the plan gives the focus to the other one', async ({
+    page,
+  }) => {
+    await createRacePlan(page);
+    await tab(page, 'Plan').click();
+    await expectStill(page);
+    const bars = page.getByRole('group', { name: 'Weeks' }).getByRole('button');
+    await bars.nth((await bars.count()) - 2).click();
+    const [previous, next] = ['Previous week', 'Next week'].map((name) =>
+      page.getByRole('button', { name }),
+    ) as [Locator, Locator];
+    await next.focus();
+    await page.keyboard.press('Enter');
+    await expect(next).toBeDisabled();
+    await expect(previous).toBeFocused();
+    expect(await ringOf(previous)).toBe('solid');
+
+    await previous.click();
+    await next.click();
+    await expect(previous).toBeFocused();
+    expect(await ringOf(previous)).toBe('none');
   });
 
   test('a workout opened from Today goes back to the same date', async ({ page }) => {

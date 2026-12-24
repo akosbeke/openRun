@@ -1,6 +1,6 @@
 import { textFor } from '@plansays/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan } from '@plansays/engine';
+import { generatePlan, moveSession } from '@plansays/engine';
 import type { IsoDate, Plan } from '@plansays/engine';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
@@ -27,6 +27,7 @@ const show = (
   render(
     <PlanScreen
       activities={[]}
+      planId="p1"
       plan={plan}
       date={date}
       today={date}
@@ -44,6 +45,7 @@ const showChain = (plan: Plan, more: Partial<Editable>) =>
   render(
     <PlanScreen
       activities={[]}
+      planId="p1"
       plan={plan}
       date="2027-01-10"
       today="2027-01-10"
@@ -256,7 +258,8 @@ describe('PlanScreen', () => {
       expect(pressedWeeks()).toEqual(['Week 3']);
       expect(currentWeeks()).toEqual([expect.stringMatching(/^Week 8, /)]);
       expect(scroll).toHaveBeenCalledExactlyOnceWith({ behavior: 'smooth', block: 'nearest' });
-      expect((scroll.mock.contexts[0] as Element).textContent).toBe('Week 3');
+      // With the line under the title, however many rows it takes
+      expect((scroll.mock.contexts[0] as Element).textContent).toMatch(/^Week 37–13 Dec · .*\skm$/);
     });
 
     it('changes with its buttons, without a scroll', () => {
@@ -282,27 +285,62 @@ describe('PlanScreen', () => {
       expect(shownWeeks()).toEqual(['Week 8']);
     });
 
+    const screenOf = (plan: Plan, today: IsoDate, planId = 'p1') => (
+      <PlanScreen
+        activities={[]}
+        planId={planId}
+        plan={plan}
+        date={today}
+        today={today}
+        pendingIds={[]}
+        history={[]}
+        onNewPlan={vi.fn()}
+        propose={vi.fn()}
+        chain={{}}
+      />
+    );
+
     it('stays picked as the plan changes, while the plan has it', () => {
-      const screenOf = (plan: Plan) => (
-        <PlanScreen
-          activities={[]}
-          plan={plan}
-          date="2026-12-15"
-          today="2026-12-15"
-          pendingIds={[]}
-          history={[]}
-          onNewPlan={vi.fn()}
-          propose={vi.fn()}
-          chain={{}}
-        />
-      );
-      const { rerender } = render(screenOf(baseOpenEnded));
+      const { rerender } = render(screenOf(baseOpenEnded, '2026-12-15'));
       pickWeek(4);
-      rerender(screenOf({ ...baseOpenEnded, warnings: [] }));
+      rerender(screenOf({ ...baseOpenEnded, warnings: [] }, '2026-12-15'));
       expect(shownWeeks()).toEqual(['Week 4']);
-      rerender(screenOf({ ...baseOpenEnded, weeks: baseOpenEnded.weeks.slice(0, 3) }));
+      const shorter = { ...baseOpenEnded, weeks: baseOpenEnded.weeks.slice(0, 3) };
+      rerender(screenOf(shorter, '2026-12-15'));
       expect(shownWeeks()).toEqual(['Week 1']);
       expect(pressedWeeks()).toEqual(['Week 1']);
+    });
+
+    it('is the current one of another plan, while Plan is open and on the way back', () => {
+      const { request } = fixturePlans.half205Hilly;
+      const half = generatePlan({ ...request, startDate: '2027-01-04' });
+      const { rerender, unmount } = render(screenOf(baseOpenEnded, '2027-01-03'));
+      pickWeek(2);
+      rerender(screenOf(half, '2027-01-04', 'p2'));
+      expect(shownWeeks()).toEqual(['Week 1']);
+      expect(pressedWeeks()).toEqual(['Week 1']);
+      unmount();
+      render(screenOf(half, '2027-01-04', 'p2'));
+      expect(shownWeeks()).toEqual(['Week 1']);
+    });
+
+    it.each([
+      [
+        'its buttons',
+        () => void fireEvent.click(screen.getByRole('button', { name: 'Previous week' })),
+      ],
+      ['its bar', () => pickWeek(7)],
+    ])('follows the day again once %s went back to the current one', (_case, goBack) => {
+      const { rerender, unmount } = render(screenOf(benchmark, '2027-01-10'));
+      expect(shownWeeks()).toEqual(['Week 7']);
+      fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+      goBack();
+      expect(shownWeeks()).toEqual(['Week 7']);
+      rerender(screenOf(benchmark, '2027-01-11'));
+      expect(shownWeeks()).toEqual(['Week 8']);
+      unmount();
+      render(screenOf(benchmark, '2027-01-11'));
+      expect(shownWeeks()).toEqual(['Week 8']);
     });
 
     it('opens all weeks with the viewed date', () => {
@@ -476,6 +514,32 @@ describe('PlanScreen chain', () => {
       expect(shownWeeks()).toEqual(['Week 4']);
       expect(currentWeeks()).toEqual(current);
     });
+  });
+
+  it('shows and drags a session planned after the takeover and moved before it', async () => {
+    const { proposed: base } = moveSession(baseOpenEnded, '2027-01-04-run-1', '2027-01-02');
+    const { request } = fixturePlans.half205Hilly;
+    const lined = generatePlan({ ...request, startDate: '2027-01-04' });
+    const propose = vi.fn();
+    showChain(base, {
+      today: '2027-01-01',
+      propose,
+      chain: { next: { plan: lined, lined: true, id: 'n1' }, lined: lined.request },
+    });
+    expect(shownWeeks()).toEqual(['Week 3']);
+    const { at } = layOutRows();
+    fireEvent.mouseDown(
+      document.querySelector('[data-drag-id="2027-01-02-run-1"] a') as Element,
+      at('2027-01-02'),
+    );
+    fireEvent.mouseMove(window, at('2027-01-03'));
+    fireEvent.mouseUp(window, at('2027-01-03'));
+    expect(propose).toHaveBeenCalledExactlyOnceWith({
+      op: 'moveSession',
+      args: { sessionId: '2027-01-02-run-1', toDate: '2027-01-03' },
+    });
+    // A drop swallows the click that follows it, until the next task
+    await new Promise((resolve) => setTimeout(resolve));
   });
 
   it('drags a session within the week shown', async () => {
@@ -656,6 +720,7 @@ describe('PlanScreen in miles', () => {
     renderInMiles(
       <PlanScreen
         activities={[]}
+        planId="p1"
         plan={{ ...benchmark, warnings: [] }}
         date="2027-01-10"
         today="2027-01-10"

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { Week } from '@plansays/engine';
 import { useText } from '../lib/text';
 import { WeekPanel, useSessionDrag } from './WeekPanel';
@@ -19,7 +20,9 @@ export function PlanWeek({
   allWeeks: string;
 }) {
   const { shared } = useText();
-  const { weeks, dragging } = useSessionDrag(props, drag);
+  const { weeks, dragging, forgetDrop } = useSessionDrag(props, drag);
+  // Why a move was refused goes with the week it was in
+  useEffect(forgetDrop, [forgetDrop, week.startDate]);
   const at = props.plan.weeks.indexOf(week);
   const to = (other: Week | undefined) => other && (() => onWeek(other.index));
   return (

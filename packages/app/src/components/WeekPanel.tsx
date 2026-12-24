@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import type {
   ActivityRecord,
   ActivitySession,
@@ -27,6 +28,7 @@ import { tapHaptic } from '../lib/haptics';
 import { toHash } from '../lib/route';
 import { changedForActivity, dayEffort, sessionBars } from '../lib/session';
 import { nameClass } from '../lib/ownWords';
+import { focusOn } from '../lib/pageFocus';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
@@ -282,7 +284,8 @@ export function useSessionDrag(
     ...(drag?.id === session.id && { 'data-lifted': true }),
   });
   const errorIn = (week: Week) => (week.sessions.some((s) => s.id === dropped) ? error : undefined);
-  return { weeks, dragging: { dayProps, sessionProps, errorIn } };
+  const forgetDrop = useCallback(() => setDropped(undefined), []);
+  return { weeks, dragging: { dayProps, sessionProps, errorIn }, forgetDrop };
 }
 
 type Dragging = ReturnType<typeof useSessionDrag>['dragging'];
@@ -293,8 +296,40 @@ export const lastDay = (week: Week, until: IsoDate | undefined): IsoDate => {
   return until !== undefined && until < sunday ? until : sunday;
 };
 
+// What a scroll to a week brings on screen
+const weekId = (index: number) => `week-${index}`;
+
 // To the week before and after; undefined at the ends of the plan
 type WeekSteps = { onPrevious: (() => void) | undefined; onNext: (() => void) | undefined };
+
+// At an end of the plan the pressed button turns off, so the focus goes to the other one
+function StepButtons({ onPrevious, onNext }: WeekSteps) {
+  const { today } = useText().plan;
+  const previous = useRef<HTMLButtonElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const press = (step: () => void, pressed: typeof next, other: typeof next) => () => {
+    flushSync(step);
+    if (pressed.current?.disabled && other.current) focusOn(other.current);
+  };
+  return (
+    <>
+      <IconButton
+        ref={previous}
+        icon="back"
+        label={today.previousWeek}
+        onClick={onPrevious && press(onPrevious, previous, next)}
+        disabled={!onPrevious}
+      />
+      <IconButton
+        ref={next}
+        icon="chevron"
+        label={today.nextWeek}
+        onClick={onNext && press(onNext, next, previous)}
+        disabled={!onNext}
+      />
+    </>
+  );
+}
 
 // steps: with them the head has their buttons, and the volume goes into the line under the title
 export function WeekPanel({
@@ -332,39 +367,26 @@ export function WeekPanel({
     .filter(Boolean)
     .join(' · ');
   const days = daysOf(week).filter((d) => d <= last);
-  const title = (
-    <h2 id={`week-${index}`} className="plan-week-title">
-      {words.title(index)}
-    </h2>
-  );
+  const id = weekId(index);
   return (
     <Panel>
       {steps ? (
         <div className="plan-week-head plan-week-steps">
           {/* Tells a screen reader the week it changed to */}
-          <div className="plan-week-text" aria-live="polite" aria-atomic="true">
-            {title}
+          <div id={id} className="plan-week-text" aria-live="polite" aria-atomic="true">
+            <h2 className="plan-week-title">{words.title(index)}</h2>
             <p className="plan-week-sub">
               {sub} · <span className="plan-week-amount">{volume}</span>
             </p>
           </div>
-          <IconButton
-            icon="back"
-            label={text.plan.today.previousWeek}
-            onClick={steps.onPrevious}
-            disabled={!steps.onPrevious}
-          />
-          <IconButton
-            icon="chevron"
-            label={text.plan.today.nextWeek}
-            onClick={steps.onNext}
-            disabled={!steps.onNext}
-          />
+          <StepButtons {...steps} />
         </div>
       ) : (
         <>
           <div className="plan-week-head">
-            {title}
+            <h2 id={id} className="plan-week-title">
+              {words.title(index)}
+            </h2>
             <span className="plan-week-volume">{volume}</span>
           </div>
           <p className="plan-week-sub">{sub}</p>
@@ -412,8 +434,8 @@ export function WeekPanel({
 }
 
 export function scrollToWeek(index: number, block: 'start' | 'nearest') {
-  const heading = document.getElementById(`week-${index}`);
-  if (!heading) throw new Error(`No heading for week ${index}`);
+  const head = document.getElementById(weekId(index));
+  if (!head) throw new Error(`No head for week ${index}`);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  heading.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block });
+  head.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block });
 }
