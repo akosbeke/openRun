@@ -91,12 +91,13 @@ export const SECTIONS = {
   error: ['shell.error', 'shell.errorOnServer'],
   formats: ['format'],
   // Last, so that no other row gets a new number
-  outside: ['shell.start', 'health.purpose', 'health.notification.missedRuns'],
+  outside: ['shell.start', 'calendar.purpose', 'health.purpose', 'health.notification.missedRuns'],
   serverSignIn: ['server'],
   serverConnect: ['server.connect'],
   serverAccount: ['server.account'],
   assistant: ['coach'],
   demo: ['demo'],
+  calendar: ['calendar'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type SectionId = keyof typeof SECTIONS;

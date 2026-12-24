@@ -23,6 +23,7 @@ import {
 import { rebuildNext } from '@plansays/training';
 import type { ArchivedPlan, ChainState } from '@plansays/training';
 import { localToday } from '../dates';
+import { ON_KEY, REMOVE_KEY } from '../calendar/sync';
 import { chainOf, collectExport } from '../export/collect';
 import type { ExportTraining } from '../export/collect';
 import exampleJson from '../export/example-export.json';
@@ -997,7 +998,7 @@ it('gives no start time of the plan in the file to the plan that followed it sin
 
 describe('mergeRestore: settings and working state', () => {
   const WORKING = [IMPORT_KEY, INDOOR_KEY, DRAFT_KEY];
-  const DEVICE = [OFF_KEY, SENT_KEY, BACKFILL_KEY];
+  const DEVICE = [OFF_KEY, SENT_KEY, BACKFILL_KEY, ON_KEY, REMOVE_KEY];
 
   it.each([
     ['unreadable', unreadablePlan],
@@ -1118,7 +1119,7 @@ describe('mergeRestore: settings and working state', () => {
     expect(unknown.data.get(LANGUAGE_KEY)).toBe('hu');
   });
 
-  it('clears working state but not the Watch or backfill keys', () => {
+  it('clears working state but not the Watch, calendar or backfill keys', () => {
     const storage = memoryStorage();
     for (const key of [...WORKING, ...DEVICE]) storage.data.set(key, '1');
     restore(example, storage);

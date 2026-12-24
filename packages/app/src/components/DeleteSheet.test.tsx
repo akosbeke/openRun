@@ -7,6 +7,7 @@ function show(over: Partial<Parameters<typeof DeleteSheet>[0]> = {}) {
   render(
     <DeleteSheet
       native={true}
+      calendar={false}
       host={undefined}
       unreadable={false}
       canExport={true}
@@ -53,6 +54,21 @@ describe('DeleteSheet', () => {
     expect(line('Removed from your Watch')).toBe('The workouts Plan Says Run scheduled');
     expect(line('Not deleted')).toBe('Runs in Apple Health, files you exported and iPhone backups');
     screen.getByText("This can't be undone.");
+  });
+
+  it('names the sessions in the calendar among what goes from the iPhone, only when there is one', () => {
+    show({ calendar: true });
+    expect(
+      [...(screen.getByText('Deleted from this iPhone').nextElementSibling?.children ?? [])].map(
+        (p) => p.textContent,
+      ),
+    ).toEqual([
+      'Your plans, runs, fitness history and settings',
+      'The sessions Plan Says Run added to its calendar',
+    ]);
+    cleanup();
+    show();
+    expect(screen.queryByText(/calendar/)).toBeNull();
   });
 
   it('names the browser, without the Watch and Apple Health', () => {

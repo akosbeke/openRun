@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const native = vi.hoisted(() => ({ on: false }));
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.on } }));
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => native.on, getPlatform: () => 'ios' },
+}));
 
 // Files by path, as in the iOS library folder
 const files = vi.hoisted(() => new Map<string, string>());
@@ -51,11 +53,13 @@ const plugins = vi.hoisted(() => ({
   setTheme: vi.fn(async () => undefined),
   status: vi.fn(async () => ({ supported: false, authorization: 'notDetermined' })),
   replaceAll: vi.fn(async () => ({ scheduled: [] })),
+  removeCalendar: vi.fn(async () => undefined),
 }));
 vi.mock('@plansays/capacitor-watch', () => ({
   RunImport: { reset: plugins.reset },
   AppSettings: { setTheme: plugins.setTheme },
   WatchScheduler: { status: plugins.status, replaceAll: plugins.replaceAll },
+  CalendarSync: { remove: plugins.removeCalendar },
 }));
 
 // A fresh module is a fresh launch
@@ -278,8 +282,8 @@ describe('a delete at launch on native storage', () => {
     expect([...files.keys()]).toEqual([]);
   });
 
-  it('ignores a marker that was not written whole', async () => {
-    files.set(MARKER, 'del');
+  it.each(['del', ''])('ignores a marker that was not written whole: "%s"', async (half) => {
+    files.set(MARKER, half);
     const { readStorage, wiped } = await launch();
     expect(wiped).toBeUndefined();
     expect(readStorage.getItem('openrun.plan')).toBe('old plan');
@@ -290,6 +294,7 @@ describe('a delete at launch on native storage', () => {
     const { capacitorWipeDevice } = await import('./wipe/device');
     await capacitorWipeDevice().mark();
     expect((await launch()).wiped).toBe('done');
+    expect(plugins.removeCalendar).toHaveBeenCalledTimes(1);
     expect([...files.keys()]).toEqual([]);
   });
 
@@ -361,6 +366,31 @@ describe('a delete at launch on native storage', () => {
 
     expect((await launch()).wiped).toBe('done');
     expect([...files.keys()]).toEqual([]);
+  });
+
+  // The folders are deleted first, so what is left to do may not depend on them
+  it('removes the calendar also at the launch after a stop at a folder', async () => {
+    files.set(MARKER, 'delete');
+    const rmdir = fs.rmdir.getMockImplementation();
+    if (!rmdir) throw new Error('no fake rmdir');
+    fs.rmdir.mockImplementationOnce(rmdir).mockRejectedValueOnce(new Error('io'));
+    expect((await launch()).wiped).toBe('failed');
+    expect(plugins.removeCalendar).not.toHaveBeenCalled();
+    expect((await launch()).wiped).toBe('done');
+    expect(plugins.removeCalendar).toHaveBeenCalledTimes(1);
+    expect([...files.keys()]).toEqual([]);
+  });
+
+  it('notes to remove the calendar later when it cannot', async () => {
+    files.set(MARKER, 'delete');
+    plugins.removeCalendar.mockRejectedValueOnce(
+      Object.assign(new Error('private details'), { code: 'failed' }),
+    );
+    const { readStorage, wiped } = await launch();
+    expect(wiped).toBe('doneExceptCalendar');
+    expect([...files.keys()]).toEqual(['openrun/openrun.calendar.removePending.json']);
+    expect(readStorage.getItem('openrun.calendar.removePending')).toBe('1');
+    expect(error.mock.calls).toEqual([['Could not remove the calendar: failed']]);
   });
 
   it('empties the watch', async () => {

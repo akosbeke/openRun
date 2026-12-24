@@ -42,7 +42,7 @@ import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
 import { IMPORT_FAILED_KEY } from './lib/import/importStatus';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
-import { readWriteStorage, writeStorage } from './lib/storage';
+import { readStorage, readWriteStorage, writeStorage } from './lib/storage';
 import { LanguageProvider } from './components/LanguageProvider';
 import { appConnectFlow } from './lib/sync/appSync';
 import type { ConnectFlow } from './lib/sync/appSync';
@@ -51,6 +51,7 @@ import { SYNC_KEY } from './lib/sync/state';
 import type { SyncState } from './lib/sync/types';
 import { loadTrainingDocument } from './lib/trainingStore';
 import { UNIT_KEY } from './lib/unit';
+import { ON_KEY as CALENDAR_ON_KEY, REMOVE_KEY } from './lib/calendar/sync';
 import { INDOOR_KEY } from './lib/watch/indoor';
 import { SENT_KEY } from './lib/watch/sync';
 import { OFF_KEY } from './lib/watch/useWatchSync';
@@ -110,6 +111,12 @@ const runImport = vi.hoisted(() => ({
   foundActivities: vi.fn(),
   efforts: vi.fn(),
 }));
+const calendarPlugin = vi.hoisted(() => ({
+  status: vi.fn(),
+  requestAuthorization: vi.fn(),
+  replaceAll: vi.fn(),
+  remove: vi.fn(),
+}));
 const appSettings = vi.hoisted(() => ({
   region: vi.fn(),
   setLanguage: vi.fn(),
@@ -119,6 +126,7 @@ vi.mock('@plansays/capacitor-watch', () => ({
   WatchScheduler: watchPlugin,
   RunImport: runImport,
   AppSettings: appSettings,
+  CalendarSync: calendarPlugin,
 }));
 const native = vi.hoisted(() => ({ on: false, platform: 'ios' }));
 vi.mock('@capacitor/core', async (importOriginal) => {
@@ -331,6 +339,192 @@ describe('App', () => {
     expect(watchPlugin.status).not.toHaveBeenCalled();
     expect(watchPlugin.requestAuthorization).not.toHaveBeenCalled();
     expect(watchPlugin.replaceAll).not.toHaveBeenCalled();
+  });
+
+  describe('with the calendar switch on', () => {
+    beforeEach(() => {
+      native.on = true;
+      localStorage.setItem(CALENDAR_ON_KEY, '1');
+      watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
+      runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+      runImport.finished.mockResolvedValue(undefined);
+      runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+      appSettings.region.mockResolvedValue({ region: 'DE' });
+      calendarPlugin.replaceAll.mockResolvedValue(undefined);
+      calendarPlugin.remove.mockResolvedValue(undefined);
+    });
+    const lastSent = () =>
+      (calendarPlugin.replaceAll.mock.lastCall?.[0] as { events: { id: string; title: string }[] })
+        .events;
+
+    it('sends the training to the iPhone calendar', async () => {
+      storeFixture('benchmark');
+      const { chain } = loadTrainingDocument(readWriteStorage, '2026-12-11').doc;
+      render(<App />);
+      await waitFor(() => expect(calendarPlugin.replaceAll).toHaveBeenCalled());
+      expect(lastSent().map((e) => e.id)).toContain(`${chain?.currentId}/2026-12-08-run-1`);
+    });
+
+    it('sends nothing while the stored plan cannot be read, which would empty the calendar', async () => {
+      localStorage.setItem(PLAN_KEY, 'garbage');
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      render(<App />);
+      expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(calendarPlugin.replaceAll).not.toHaveBeenCalled();
+      expect(calendarPlugin.remove).not.toHaveBeenCalled();
+    });
+
+    it.each([ARCHIVE_KEY, RUN_SUMMARIES_KEY, ACTIVITIES_KEY, START_TIMES_KEY])(
+      'sends nothing while the whole of %s cannot be read',
+      async (key) => {
+        storeFixture('benchmark');
+        localStorage.setItem(key, 'garbage');
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        render(<App />);
+        await dateLabel('Friday 11 December');
+        await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+        expect(calendarPlugin.replaceAll).not.toHaveBeenCalled();
+        expect(calendarPlugin.remove).not.toHaveBeenCalled();
+      },
+    );
+
+    it('sends nothing when a stored file could not be read at launch, and says what helps', async () => {
+      vi.spyOn(readStorage, 'loaded').mockReturnValue(false);
+      storeFixture('benchmark');
+      window.location.hash = '#/settings?date=2026-12-11';
+      render(<App />);
+      expect(await screen.findByText(/^Some of your saved training couldn't be read/)).toBeTruthy();
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(calendarPlugin.replaceAll).not.toHaveBeenCalled();
+    });
+
+    it('sends again once a new plan takes the place of one that cannot be read', async () => {
+      localStorage.setItem(PLAN_KEY, 'garbage');
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      storeDraft(completeDraft('first'));
+      window.location.hash = '#/setup/preview';
+      render(<App />);
+      const create = await screen.findByRole('button', { name: 'Create plan' });
+      expect(calendarPlugin.replaceAll).not.toHaveBeenCalled();
+      fireEvent.click(create);
+      await waitFor(() => expect(calendarPlugin.replaceAll).toHaveBeenCalled());
+      expect(lastSent().length).toBeGreaterThan(20);
+    });
+
+    it('sends again once a start time is set after some that cannot be read', async () => {
+      const id = '2026-12-26-run-1';
+      storeFixture('benchmark');
+      localStorage.setItem(START_TIMES_KEY, 'garbage');
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      window.location.hash = `#/workout/${id}?date=2026-12-11`;
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Start time/ }));
+      fireEvent.change(screen.getByLabelText('Time'), { target: { value: '18:00' } });
+      expect(calendarPlugin.replaceAll).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(calendarPlugin.replaceAll).toHaveBeenCalled());
+      expect(lastSent().find((e) => e.id.endsWith(`/${id}`))).toMatchObject({
+        when: { kind: 'local', time: '18:00' },
+      });
+    });
+
+    it.each([ARCHIVE_KEY, RUN_SUMMARIES_KEY, ACTIVITIES_KEY])(
+      'still sends when one record of %s cannot be read',
+      async (key) => {
+        storeFixture('benchmark');
+        localStorage.setItem(key, '["gone"]');
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        render(<App />);
+        await waitFor(() => expect(calendarPlugin.replaceAll).toHaveBeenCalled());
+        expect(lastSent().length).toBeGreaterThan(20);
+      },
+    );
+
+    const calendarRow = () => screen.findByRole<HTMLInputElement>('switch', { name: 'Calendar' });
+
+    it('says in Settings how it stands, and turns it off there', async () => {
+      calendarPlugin.replaceAll.mockRejectedValue(
+        Object.assign(new Error('private details'), { code: 'noAccount' }),
+      );
+      storeFixture('benchmark');
+      window.location.hash = '#/settings?date=2026-12-11';
+      render(<App />);
+      const row = await calendarRow();
+      expect(row.checked).toBe(true);
+      expect(await screen.findByText(/^No account on this iPhone/)).toBeTruthy();
+      fireEvent.click(row);
+      await waitFor(() => expect(calendarPlugin.remove).toHaveBeenCalledTimes(1));
+      expect((await calendarRow()).checked).toBe(false);
+      expect(localStorage.getItem(CALENDAR_ON_KEY)).toBeNull();
+    });
+
+    it.each([
+      [[PLAN_KEY], /^Your saved plan couldn't be read.* Start a new plan/],
+      [
+        [START_TIMES_KEY],
+        /^Your saved start times couldn't be read, so .* Set them again in your plan/,
+      ],
+      [[ARCHIVE_KEY], /^Some of your saved training couldn't be read/],
+      [[RUN_SUMMARIES_KEY], /^Some of your saved training couldn't be read/],
+      [[ACTIVITIES_KEY], /^Some of your saved training couldn't be read/],
+      [[PLAN_KEY, ACTIVITIES_KEY], /^Some of your saved training couldn't be read/],
+      [[START_TIMES_KEY, RUN_SUMMARIES_KEY], /^Some of your saved training couldn't be read/],
+    ])('says in Settings what helps while %j cannot be read', async (keys, said) => {
+      storeFixture('benchmark');
+      for (const key of keys) localStorage.setItem(key, 'garbage');
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      window.location.hash = '#/settings?date=2026-12-11';
+      render(<App />);
+      const row = await calendarRow();
+      await waitFor(() => {
+        const sub = document.getElementById(row.getAttribute('aria-describedby') ?? '');
+        expect(sub?.textContent).toMatch(said);
+      });
+    });
+
+    const STOPPED = "The calendar isn't being updated. Settings says why.";
+    it.each(['notAuthorized', 'noAccount', 'failed', 'calendarGone'])(
+      'says on Today that it is not updated after %s, until it is',
+      async (code) => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        calendarPlugin.status.mockResolvedValue({ authorization: 'denied' });
+        calendarPlugin.replaceAll.mockRejectedValue(Object.assign(new Error('private'), { code }));
+        storeFixture('benchmark');
+        render(<App />);
+        expect(await screen.findByText(STOPPED)).toBeTruthy();
+        calendarPlugin.replaceAll.mockResolvedValue(undefined);
+        await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+        await waitFor(() => expect(screen.queryByText(STOPPED)).toBeNull());
+      },
+    );
+
+    it('says on Today without a plan that it is not updated', async () => {
+      calendarPlugin.status.mockResolvedValue({ authorization: 'denied' });
+      calendarPlugin.replaceAll.mockRejectedValue(
+        Object.assign(new Error('private'), { code: 'notAuthorized' }),
+      );
+      render(<App />);
+      expect(await screen.findByText(STOPPED)).toBeTruthy();
+    });
+
+    it('has no row in Settings on Android', async () => {
+      native.platform = 'android';
+      storeFixture('benchmark');
+      window.location.hash = '#/settings?date=2026-12-11';
+      render(<App />);
+      expect(await screen.findByText('Watch and Health')).toBeTruthy();
+      expect(screen.queryByRole('switch', { name: 'Calendar' })).toBeNull();
+    });
+
+    it('removes a calendar that a delete had to leave', async () => {
+      localStorage.clear();
+      localStorage.setItem(REMOVE_KEY, '1');
+      render(<App wiped="doneExceptCalendar" />);
+      await waitFor(() => expect(localStorage.getItem(REMOVE_KEY)).toBeNull());
+      expect(calendarPlugin.remove).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('logs a watch run moved to the day it was run as a change that can be undone', async () => {
@@ -812,6 +1006,16 @@ describe('App', () => {
       true,
       'doneExceptWatch',
       'Your data is deleted from this iPhone. Workouts may still be on your Watch. Plan Says Run will keep trying to remove them.',
+    ],
+    [
+      true,
+      'doneExceptCalendar',
+      "Your data is deleted from this iPhone. The calendar with your sessions may still be there, and so may the app's list of its entries. Plan Says Run will keep trying to remove both.",
+    ],
+    [
+      true,
+      'doneExceptWatchAndCalendar',
+      "Your data is deleted from this iPhone. Workouts may still be on your Watch. The calendar with your sessions may still be on this iPhone, and so may the app's list of its entries. Plan Says Run will keep trying to remove them.",
     ],
   ] as const)(
     'after Delete my data Today says the data is deleted (native: %s, %s)',

@@ -57,15 +57,25 @@ it('speaks of no phone when a change made in a browser is undone', () => {
 });
 
 it.each([
-  ['iPhone', false, 'Az adataidat töröltük erről az iPhone-ról.'],
-  ['browser', false, 'Az adataidat töröltük ebből a böngészőből.'],
+  ['iPhone', undefined, 'Az adataidat töröltük erről az iPhone-ról.'],
+  ['browser', undefined, 'Az adataidat töröltük ebből a böngészőből.'],
   [
     'iPhone',
-    true,
+    'watch',
     'Az adataidat töröltük erről az iPhone-ról. Az órádon még maradhattak edzések. A Plan Says Run továbbra is próbálja törölni őket.',
   ],
-] as const)('says the data is deleted from the %s (Watch left: %s)', (device, watchLeft, said) => {
-  expect(data.notice.deleted(device, watchLeft)).toBe(said);
+  [
+    'iPhone',
+    'calendar',
+    'Az adataidat töröltük erről az iPhone-ról. Az edzéseid naptára még megmaradhatott, és az app listája is a naptár bejegyzéseiről. A Plan Says Run továbbra is próbálja törölni őket.',
+  ],
+  [
+    'iPhone',
+    'watchAndCalendar',
+    'Az adataidat töröltük erről az iPhone-ról. Az órádon még maradhattak edzések. Ezen az iPhone-on megmaradhatott az edzéseid naptára, és az app listája is a naptár bejegyzéseiről. A Plan Says Run továbbra is próbálja törölni őket.',
+  ],
+] as const)('says the data is deleted from the %s (left: %s)', (device, left, said) => {
+  expect(data.notice.deleted(device, left)).toBe(said);
 });
 
 it('says what could not be read, saved or deleted', () => {

@@ -1,4 +1,10 @@
-import type { Device, RefusalReason, SyncedChange, SyncedOperation } from '../../codes.js';
+import type {
+  Device,
+  LeftByDelete,
+  RefusalReason,
+  SyncedChange,
+  SyncedOperation,
+} from '../../codes.js';
 import type { Shared } from '../../en/app/shared.js';
 import type { ChangeContext, ChangeText } from '../../en/changes.js';
 import type { ProblemText } from '../../en/problems.js';
@@ -32,6 +38,16 @@ const OPERATIONS: Record<SyncedOperation, string> = {
 const DELETED: Record<Device, string> = {
   iPhone: 'Deine Daten wurden von diesem iPhone gelöscht.',
   browser: 'Deine Daten wurden aus diesem Browser gelöscht.',
+};
+
+// After DELETED
+const LEFT: Record<LeftByDelete, string> = {
+  watch:
+    'Auf deiner Watch sind vielleicht noch Einheiten. Plan Says Run versucht weiter, sie zu entfernen.',
+  calendar:
+    'Der Kalender mit deinen Einheiten ist vielleicht noch da, ebenso die Liste seiner Einträge in der App. Plan Says Run versucht weiter, beides zu entfernen.',
+  watchAndCalendar:
+    'Auf deiner Watch sind vielleicht noch Einheiten. Der Kalender mit deinen Einheiten ist vielleicht noch auf diesem iPhone, ebenso die Liste seiner Einträge in der App. Plan Says Run versucht weiter, alles zu entfernen.',
 };
 
 // A connect and a restore need everything stored here
@@ -94,10 +110,8 @@ export function dataText(
         'Dein Ergebnis ist in deinem Plan gespeichert, ließ sich aber nicht zu den früheren Plänen hinzufügen.',
       deleteFailed:
         'Deine Daten ließen sich nicht vollständig löschen. Öffne Plan Says Run neu, um es erneut zu versuchen.',
-      deleted: (device, watchLeft) =>
-        watchLeft
-          ? `${DELETED[device]} Auf deiner Watch sind vielleicht noch Einheiten. Plan Says Run versucht weiter, sie zu entfernen.`
-          : DELETED[device],
+      deleted: (device, left) =>
+        left === undefined ? DELETED[device] : `${DELETED[device]} ${LEFT[left]}`,
       refused: (made, reason, context, device) =>
         `Die Änderung „${changeName(made, context)}“ ließ sich im Plan auf deinem Server nicht vornehmen. ${refusal(reason, context, device)}`,
     },

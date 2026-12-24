@@ -136,6 +136,7 @@ describe('delete', () => {
     expect(remove.what).toBe('Your plans, runs, fitness history and settings');
     expect(remove.fromWatch).toBe('Removed from your Watch');
     expect(remove.watchWhat).toBe('The workouts Plan Says Run scheduled');
+    expect(remove.calendarWhat).toBe('The sessions Plan Says Run added to its calendar');
     expect(remove.kept).toBe('Not deleted');
     expect(remove.keptWhat).toEqual({
       iPhone: 'Runs in Apple Health, files you exported and iPhone backups',

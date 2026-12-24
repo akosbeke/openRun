@@ -482,10 +482,13 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - The day's other session, such as strength after the run.
   - Apple Watch, until the run is logged or recorded: "On your Apple Watch" with a check, when it will
     be sent, what went wrong, or "Turn on". Races are not sent. No row when no Apple Watch is paired.
+  - Calendar, on iPhone only and on every day, while its switch is on but access, an account or the
+    calendar is missing or an update failed: "The calendar isn't being updated. Settings says why." It
+    opens Settings.
 - **Outside the plan:** a notice with the plan's dates and "Go to plan start".
 - **Without a plan:** the header, a notice when the last import failed, then a panel, "No plan
   yet", "What's next?", one line on what a plan gives and **Start a plan**, which opens setup. Under
-  it, "Done today" lists the day's runs and activities.
+  it, the calendar's row when there is one, and "Done today" lists the day's runs and activities.
 - **Not built yet:**
   - A readiness note, only when relevant: "HRV is below your usual. Want an easier version?" It opens
     a change preview.
@@ -709,8 +712,8 @@ the progress line but no close button.
 
 - **Page 1, "How Plan Says Run works":** three rows with a coloured icon each: your plan, on your Apple
   Watch, back from Apple Health. Under them the privacy line, behind a lock icon: "Your runs stay on
-  this phone, or on your own server. Nothing goes anywhere else." The footer says what iOS asks next, above Continue
-  and a quiet "Not now".
+  this phone, or on your own server. They only go anywhere else if you turn that on." The footer says
+  what iOS asks next, above Continue and a quiet "Not now".
   - **Continue** asks iOS for the Watch, then for Health, then opens page 2.
   - **Not now** opens a sheet, "Continue without access?", with what is missed without each, and
     **Allow access** (as Continue) or **Not now**, which asks nothing, turns the watch off and opens
@@ -771,6 +774,11 @@ light for the top level, T3 to T5 for the pages).
   - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
+  - **Calendar:** a switch, off by default. The line under it says what it does, or what is wrong and what
+    to do. Before it is on, the line also says that the calendar goes to an account such as iCloud, with
+    finished runs. Unlike the Watch row it keeps its switch when iOS refuses access or the calendar
+    can't be found, as it stays wanted and works again once either is back. A calendar the runner
+    deleted comes back only when they turn the switch off and on.
 - **Your server,** on iPhone only, after "Watch and Health": one row in a panel of its own, with no
   group label. Its value is the sync status in short: a green dot with "Up to date", an amber dot with
   the waiting or blocked wording, "Disconnected" (the key was removed on the server) or "Not
@@ -791,7 +799,7 @@ light for the top level, T3 to T5 for the pages).
 **Your server page** (T3 connected, T4 not connected), on iPhone only: the round back button and the
 title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from
 here. Back goes to Settings.
-- Not connected: "Connect a server" ("Optional. Without one, everything stays on this phone."), which
+- Not connected: "Connect a server" ("Optional. Without one, your training is kept on this phone."), which
   opens a sheet for the server's address and then the server's own sign-in page. Connected: the host
   with "Signed in as …", a status row, and "Disconnect". The group's note is under the panel.
 - **Status row:** a title and a sub line, a dot and sometimes a quiet button. The dot is green

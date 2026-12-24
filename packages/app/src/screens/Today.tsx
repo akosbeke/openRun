@@ -103,6 +103,7 @@ export const Today: FC<{
   onLink: OnLink;
   watch: WatchState;
   onTurnOn: () => void;
+  calendarStopped?: boolean; // the switch is on, but the calendar isn't updated
   importSettled: boolean;
   importFailedAt?: string;
   // The runs were imported; only the activities were not
@@ -133,6 +134,7 @@ export const Today: FC<{
   onLink,
   watch,
   onTurnOn,
+  calendarStopped = false,
   importSettled,
   importFailedAt,
   importFailedActivitiesOnly,
@@ -255,6 +257,7 @@ export const Today: FC<{
               onLink={onLink}
               watch={watch}
               onTurnOn={onTurnOn}
+              calendarStopped={calendarStopped}
             />
           </div>
         </>

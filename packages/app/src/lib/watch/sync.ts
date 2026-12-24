@@ -10,6 +10,7 @@ import type { Language, Text, WatchErrorCode } from '@plansays/text';
 import { IMPORT_KEEP_DAYS } from '@plansays/training';
 import type { PlanStorage } from '../planStore';
 import { addDays, findSession } from '../dates';
+import { createNewestQueue } from '../newestQueue';
 
 export const SYNC_KEY = 'openrun.watch.sync';
 export const SENT_KEY = 'openrun.watch.sent';
@@ -159,15 +160,9 @@ type Deps = {
   now: () => Date;
   text: () => Text;
 };
-type Waiting = {
-  start: () => Promise<unknown>;
-  resolve: (r: unknown) => void;
-  reject: (e: unknown) => void;
-};
 
 export function createWatchSync({ plugin, storage, now, text }: Deps) {
-  let busy = false;
-  let waiting: Waiting | undefined;
+  const enqueue = createNewestQueue();
 
   async function run(
     plans: readonly Plan[],
@@ -193,27 +188,6 @@ export function createWatchSync({ plugin, storage, now, text }: Deps) {
       );
     saveSyncResult(storage, result);
     return result;
-  }
-
-  async function drain<T>(start: () => Promise<T>): Promise<T> {
-    busy = true;
-    try {
-      return await start();
-    } finally {
-      const next = waiting;
-      waiting = undefined;
-      if (next) drain(next.start).then(next.resolve, next.reject);
-      else busy = false;
-    }
-  }
-
-  // One request at a time; of the requests that wait, only the newest runs
-  function enqueue<T>(start: () => Promise<T>): Promise<T | undefined> {
-    if (!busy) return drain(start);
-    waiting?.resolve(undefined);
-    return new Promise(
-      (resolve, reject) => (waiting = { start, resolve: resolve as Waiting['resolve'], reject }),
-    );
   }
 
   return {

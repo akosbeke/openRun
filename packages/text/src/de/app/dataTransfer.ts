@@ -127,6 +127,7 @@ export const removeText: Text['data']['remove'] = {
   what: 'Deine Pläne, deine Läufe, dein Formverlauf und deine Einstellungen',
   fromWatch: 'Wird von deiner Watch entfernt',
   watchWhat: 'Die Einheiten, die Plan Says Run geplant hat',
+  calendarWhat: 'Die Einheiten, die Plan Says Run in seinen Kalender eingetragen hat',
   kept: 'Wird nicht gelöscht',
   keptWhat: {
     iPhone: 'Läufe in Apple Health, von dir exportierte Dateien und iPhone-Backups',

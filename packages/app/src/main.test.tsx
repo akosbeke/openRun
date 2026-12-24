@@ -21,6 +21,7 @@ vi.mock('@plansays/capacitor-watch', () => ({
     setLanguage: vi.fn(async () => undefined),
     setStatusBar: vi.fn(async () => undefined),
   },
+  CalendarSync: { remove: vi.fn(async () => undefined) },
   WatchScheduler: { status: async () => ({ supported: false, authorization: 'notDetermined' }) },
 }));
 vi.mock('./lib/sync/serverConnect', () => ({
@@ -285,6 +286,13 @@ describe('a launch on iOS', () => {
     screen.getByText(/set up again\. Your runs can be read from Health again\.$/);
     expect(app.rendered).not.toHaveBeenCalled();
     expect(files).toEqual(before);
+  });
+
+  it('names the calendar among what goes while its switch is on', async () => {
+    seedFiles({ ...OLD, 'openrun.calendar.on': '1' });
+    await launch();
+    fireEvent.click(screen.getByRole('button', { name: RESET }));
+    screen.getByText('The sessions Plan Says Run added to its calendar');
   });
 
   it('deletes old files at the launch after the runner confirmed, then marks the phone', async () => {

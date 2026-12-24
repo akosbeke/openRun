@@ -4,10 +4,17 @@ const plugins = vi.hoisted(() => ({
   status: vi.fn(),
   replaceAll: vi.fn(),
 }));
+const calendar = vi.hoisted(() => ({ remove: vi.fn() }));
+const platform = vi.hoisted(() => ({ name: 'ios' }));
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { getPlatform: () => platform.name },
+  registerPlugin: () => ({}),
+}));
 vi.mock('@plansays/capacitor-watch', () => ({
   RunImport: {},
   AppSettings: {},
   WatchScheduler: plugins,
+  CalendarSync: calendar,
 }));
 vi.mock('@capacitor/filesystem', () => ({
   Directory: { Library: 'LIBRARY', Cache: 'CACHE' },
@@ -82,5 +89,48 @@ describe('emptying the watch at launch', () => {
     expect(await capacitorWipeDevice().clearWatch()).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
     expect(error).not.toHaveBeenCalled();
+  });
+});
+
+describe('removing the calendar at launch', () => {
+  let error: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    platform.name = 'ios';
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.resetAllMocks();
+  });
+
+  it('always asks for it, as the switch is deleted by then', async () => {
+    calendar.remove.mockResolvedValue(undefined);
+    expect(await capacitorWipeDevice().removeCalendar()).toBe(true);
+    expect(calendar.remove).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it('does nothing on Android', async () => {
+    platform.name = 'android';
+    expect(await capacitorWipeDevice().removeCalendar()).toBe(true);
+    expect(calendar.remove).not.toHaveBeenCalled();
+  });
+
+  it('gives up when the removal never answers', async () => {
+    calendar.remove.mockReturnValue(new Promise(() => undefined));
+    const removed = capacitorWipeDevice().removeCalendar();
+    await vi.advanceTimersByTimeAsync(LIMIT);
+    expect(await removed).toBe(false);
+    expect(error.mock.calls).toEqual([['Could not remove the calendar: timeout']]);
+  });
+
+  it('logs only the code of a failure', async () => {
+    calendar.remove.mockRejectedValue(
+      Object.assign(new Error('private details'), { code: 'notAuthorized' }),
+    );
+    expect(await capacitorWipeDevice().removeCalendar()).toBe(false);
+    expect(error.mock.calls).toEqual([['Could not remove the calendar: notAuthorized']]);
   });
 });

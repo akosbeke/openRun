@@ -1,4 +1,10 @@
-import type { Device, RefusalReason, SyncedChange, SyncedOperation } from '../../codes.js';
+import type {
+  Device,
+  LeftByDelete,
+  RefusalReason,
+  SyncedChange,
+  SyncedOperation,
+} from '../../codes.js';
 import type { Shared } from '../../en/app/shared.js';
 import type { ChangeContext, ChangeText } from '../../en/changes.js';
 import type { ProblemText } from '../../en/problems.js';
@@ -32,6 +38,15 @@ const OPERATIONS: Record<SyncedOperation, string> = {
 const DELETED: Record<Device, string> = {
   iPhone: 'Az adataidat töröltük erről az iPhone-ról.',
   browser: 'Az adataidat töröltük ebből a böngészőből.',
+};
+
+// After DELETED
+const LEFT: Record<LeftByDelete, string> = {
+  watch: 'Az órádon még maradhattak edzések. A Plan Says Run továbbra is próbálja törölni őket.',
+  calendar:
+    'Az edzéseid naptára még megmaradhatott, és az app listája is a naptár bejegyzéseiről. A Plan Says Run továbbra is próbálja törölni őket.',
+  watchAndCalendar:
+    'Az órádon még maradhattak edzések. Ezen az iPhone-on megmaradhatott az edzéseid naptára, és az app listája is a naptár bejegyzéseiről. A Plan Says Run továbbra is próbálja törölni őket.',
 };
 
 // A connect and a restore need everything stored here
@@ -93,10 +108,8 @@ export function dataText(
         'Az eredményedet a tervedben elmentettük, de a korábbi tervekhez nem sikerült hozzáadni.',
       deleteFailed:
         'Az adataid törlését nem sikerült befejezni. Nyisd meg újra a Plan Says Runt, és újra megpróbáljuk.',
-      deleted: (device, watchLeft) =>
-        watchLeft
-          ? `${DELETED[device]} Az órádon még maradhattak edzések. A Plan Says Run továbbra is próbálja törölni őket.`
-          : DELETED[device],
+      deleted: (device, left) =>
+        left === undefined ? DELETED[device] : `${DELETED[device]} ${LEFT[left]}`,
       refused: (made, reason, context, device) =>
         `Ezt a módosítást nem sikerült végrehajtani a szervereden lévő terven: „${changeName(made, context)}”. ${refusal(reason, context, device)}`,
     },

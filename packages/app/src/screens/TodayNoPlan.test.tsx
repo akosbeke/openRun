@@ -45,6 +45,15 @@ describe('TodayNoPlan', () => {
     expect(onStart).toHaveBeenCalledOnce();
   });
 
+  it('says when the calendar is not updated', () => {
+    show();
+    expect(screen.queryByText(/calendar/)).toBeNull();
+    cleanup();
+    show({ calendarStopped: true });
+    const row = screen.getByRole('link', { name: /^The calendar isn't being updated\./ });
+    expect(row.getAttribute('href')).toBe('#/settings?date=2026-12-21');
+  });
+
   it('cannot be dismissed', () => {
     show();
     expect(screen.queryByRole('button', { name: /dismiss|close/i })).toBeNull();

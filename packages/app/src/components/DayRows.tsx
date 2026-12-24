@@ -20,6 +20,7 @@ import { typedName } from '../lib/ownWords';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import type { WatchState } from '../lib/watch/sync';
+import { CalendarStopped } from './CalendarStopped';
 import { LinkSheet, runDetails, runLinkRows } from './LinkSheet';
 import type { OnLink } from './LinkSheet';
 import { LogSheet, logStart } from './LogSheet';
@@ -78,7 +79,7 @@ function SessionRow({
 // The rows under the day's panel. plan: the whole plan a log goes into, as ctx holds only the part
 // before a follower takes over; indoor: the ids of the sessions run on a treadmill; runIds: the
 // stored run records; counted: those records without their copies; takenRunIds: the ones that can't be
-// linked
+// linked; calendarStopped: the switch is on, but the calendar isn't updated
 export function DayRows({
   ctx,
   plan,
@@ -92,6 +93,7 @@ export function DayRows({
   onLink,
   watch,
   onTurnOn,
+  calendarStopped,
 }: {
   ctx: DayContext;
   plan: Plan;
@@ -105,6 +107,7 @@ export function DayRows({
   onLink: OnLink;
   watch: WatchState;
   onTurnOn: () => void;
+  calendarStopped: boolean;
 }) {
   const unit = useUnit();
   const text = useText();
@@ -147,6 +150,7 @@ export function DayRows({
         {run && !waiting && !logFor(plan, run.id) && (
           <WatchStatus state={watch} session={run} today={ctx.today} onTurnOn={onTurnOn} />
         )}
+        {calendarStopped && <CalendarStopped date={date} />}
       </Panel>
       {run && open === 'log' && (
         <LogSheet

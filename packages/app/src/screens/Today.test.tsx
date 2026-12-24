@@ -87,6 +87,25 @@ const workout = (s: Session, date: IsoDate) => toHash({ name: 'workout', id: s.i
 const isAfter = (a: Node, b: Node) =>
   Boolean(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
 
+describe('Today with a calendar that is not updated', () => {
+  const NOT_UPDATED = /^The calendar isn't being updated\. Settings says why\./;
+
+  it.each([
+    ['a run day', RUN_DAY],
+    ['a day without a run', '2026-11-27'],
+  ])('says so on %s and leads to Settings', (_, date) => {
+    show(date, { calendarStopped: true });
+    expect(screen.getByRole('link', { name: NOT_UPDATED }).getAttribute('href')).toBe(
+      toHash({ name: 'settings' }, date),
+    );
+  });
+
+  it('says nothing while it is updated or off', () => {
+    show(RUN_DAY);
+    expect(screen.queryByText(NOT_UPDATED)).toBeNull();
+  });
+});
+
 describe('Today header', () => {
   it('names the day, with the date under it', () => {
     show(RUN_DAY);

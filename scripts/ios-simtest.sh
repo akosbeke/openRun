@@ -6,6 +6,7 @@
 # Docker on a fresh data folder (port SIMTEST_SERVER_PORT, default 18081), stopped on exit.
 # The tests are shared between SIMTEST_SIMULATORS simulators (default 2): the booted iPhone and
 # copies of it named "Plan Says Run simtest N", which are created once and shut down after the run.
+# With more than one iPhone booted, SIMTEST_UDID names the one to use.
 # A failed test doesn't stop the others; the run then ends with a list of them and exit status 1.
 # Needs Node 24 and a booted iPhone simulator; Docker too for ServerConnectUITests.
 set -euo pipefail
@@ -16,7 +17,7 @@ dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
 # ServerConnectUITests is the longest, so it comes first
-classes=(ServerConnectUITests SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests WelcomeTests)
+classes=(ServerConnectUITests SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests WelcomeTests CalendarTests)
 tests_dir="$ios/App/AppUITests"
 
 for file in "$tests_dir"/*Tests.swift; do
@@ -39,7 +40,12 @@ if [ "$node_major" != "24" ]; then
 fi
 
 copy_name="Plan Says Run simtest"
-udid="$(xcrun simctl list devices booted | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' || true)"
+booted="$(xcrun simctl list devices booted)"
+udid="${SIMTEST_UDID:-$(grep -E '^ +iPhone' <<< "$booted" | head -1 | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' || true)}"
+if [ -n "${SIMTEST_UDID:-}" ] && ! grep -qF "($udid)" <<< "$booted"; then
+  echo "SIMTEST_UDID is not a booted simulator: $udid" >&2
+  exit 1
+fi
 if [ -z "$udid" ]; then
   echo "No booted iPhone simulator; boot one first (xcrun simctl boot <name>)" >&2
   exit 1
@@ -193,7 +199,7 @@ check_files() {
       ;;
     ServerConnectUITests/*) check_server ;;
     WelcomeTests/*) check_file "$data/Library/openrun/openrun.welcomed.json" ;;
-    SetupTests/* | HistoryTests/* | ThemeTests/* | LaunchTests/* | ExportTests/* | RestoreTests/*) ;;
+    SetupTests/* | HistoryTests/* | ThemeTests/* | LaunchTests/* | ExportTests/* | RestoreTests/* | CalendarTests/*) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
   esac
 }
@@ -302,9 +308,9 @@ check_server() {
   access_token="$(json_field access_token <<<"$answer" 2>/dev/null)" || access_token=""
   [ -n "$access_token" ] && [ "$access_token" != None ] || { echo "The server's token answer has no access_token" >&2; exit 1; }
   (umask 077 && printf 'Authorization: Bearer %s\n' "$access_token" >"$auth")
-  generation="$(curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.2.0' "$server_url/api/status" | json_field generation)" \
+  generation="$(curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.4.0' "$server_url/api/status" | json_field generation)" \
     || { echo "The server has no training for the runner" >&2; exit 1; }
-  curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.2.0' "$server_url/api/operations?generation=$generation&after=0" |
+  curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.4.0' "$server_url/api/operations?generation=$generation&after=0" |
     python3 -c '
 import json, sys
 log = json.load(sys.stdin)["operations"]

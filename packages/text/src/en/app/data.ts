@@ -1,4 +1,10 @@
-import type { Device, RefusalReason, SyncedChange, SyncedOperation } from '../../codes.js';
+import type {
+  Device,
+  LeftByDelete,
+  RefusalReason,
+  SyncedChange,
+  SyncedOperation,
+} from '../../codes.js';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
 import type { ChangeContext, ChangeText } from '../changes.js';
@@ -32,6 +38,15 @@ const OPERATIONS: Record<SyncedOperation, string> = {
 const DELETED: Record<Device, string> = {
   iPhone: 'Your data is deleted from this iPhone.',
   browser: 'Your data is deleted from this browser.',
+};
+
+// After DELETED
+const LEFT: Record<LeftByDelete, string> = {
+  watch: 'Workouts may still be on your Watch. Plan Says Run will keep trying to remove them.',
+  calendar:
+    "The calendar with your sessions may still be there, and so may the app's list of its entries. Plan Says Run will keep trying to remove both.",
+  watchAndCalendar:
+    "Workouts may still be on your Watch. The calendar with your sessions may still be on this iPhone, and so may the app's list of its entries. Plan Says Run will keep trying to remove them.",
 };
 
 // A change that was made here first
@@ -93,11 +108,9 @@ export function dataText(
         "Your finished plan couldn't be saved under Past plans. Free up space on this device or reopen the app to try again.",
       resultUnarchived: "Your result is saved on your plan but couldn't be added to Past plans.",
       deleteFailed: "Couldn't finish deleting your data. Reopen Plan Says Run to try again.",
-      // watchLeft: workouts may still be on the Watch
-      deleted: (device: Device, watchLeft: boolean): string =>
-        watchLeft
-          ? `${DELETED[device]} Workouts may still be on your Watch. Plan Says Run will keep trying to remove them.`
-          : DELETED[device],
+      // left: what may still be there, which the app tries to remove later
+      deleted: (device: Device, left?: LeftByDelete): string =>
+        left === undefined ? DELETED[device] : `${DELETED[device]} ${LEFT[left]}`,
       // A change made here that is not on the server's plan
       // device: where the change was made
       refused: (

@@ -98,7 +98,7 @@ describe('Welcome, how Plan Says Run works', () => {
       expect.stringContaining('Back from Apple Health'),
     ]);
     const privacy = screen.getByText(
-      'Your runs stay on this phone, or on your own server. Nothing goes anywhere else.',
+      'Your runs stay on this phone, or on your own server. They only go anywhere else if you turn that on.',
     );
     expect(privacy.closest('.welcome-privacy')?.querySelector('svg')).toBeInstanceOf(SVGElement);
     screen.getByRole('progressbar', { name: 'Step 1 of 2' });
@@ -232,7 +232,7 @@ describe('Welcome, where your training lives', () => {
     const group = within(screen.getByRole('radiogroup', { name: 'Where your training lives' }));
     const radios = group.getAllByRole('radio');
     expect(radios.map((r) => r.closest('label')?.textContent)).toEqual([
-      'This phone onlyStart fresh. Everything stays on this iPhone.',
+      'This phone onlyStart fresh. Your training is kept on this iPhone.',
       'My Plan Says Run serverConnect a server you run, so your training stays in sync.',
       'A file from beforeRestore an export from Plan Says Run on another phone.',
     ]);

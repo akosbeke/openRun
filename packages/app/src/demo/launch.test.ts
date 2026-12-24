@@ -116,6 +116,8 @@ describe('a first visit', () => {
       fitnessWritable: true,
       fitnessStored: true,
       fitnessRebuilt: false,
+      archiveReadable: true,
+      activitiesReadable: true,
       runsDropped: 0,
       runsReadable: true,
       startTimesReadable: true,

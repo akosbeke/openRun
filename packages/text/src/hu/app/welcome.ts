@@ -25,7 +25,7 @@ export const WELCOME: Text['welcome'] = {
     healthWithoutWatch:
       'A más appokkal rögzített futásaid az Egészség appból érkeznek, és összekapcsolhatod őket a terveddel.',
     privacy:
-      'A futásaid ezen a telefonon vagy a saját szervereden maradnak. Semmi nem megy máshová.',
+      'A futásaid ezen a telefonon vagy a saját szervereden maradnak. Máshová csak akkor kerülnek, ha te bekapcsolod.',
     asksNext: (watch) =>
       watch
         ? 'Az iOS most engedélyt kér: először az Apple Watchhoz, aztán az Egészséghez.'
@@ -57,7 +57,7 @@ export const WELCOME: Text['welcome'] = {
     option: {
       phone: {
         label: 'Csak ezen a telefonon',
-        detail: 'Tiszta lappal indulsz. Minden ezen az iPhone-on marad.',
+        detail: 'Tiszta lappal indulsz. Az edzésadataidat ez az iPhone tárolja.',
       },
       server: {
         label: 'A saját Plan Says Run-szerveremen',

@@ -3,6 +3,7 @@ import type { FC, ReactNode } from 'react';
 import { DeleteSheet } from '../components/DeleteSheet';
 import { Button } from '../components/ui/Button';
 import { Notice } from '../components/ui/Notice';
+import { mayHaveCalendar } from '../lib/calendar/sync';
 import { readStorage } from '../lib/storage';
 import { readStoredFormat } from '../lib/storedFormat';
 import { useText } from '../lib/text';
@@ -42,6 +43,7 @@ export const OldData: FC = () => {
       {wipe.phase !== 'closed' && (
         <DeleteSheet
           native={native}
+          calendar={mayHaveCalendar(readStorage)}
           host={undefined}
           unreadable={false}
           canExport={false}

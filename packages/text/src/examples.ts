@@ -1301,9 +1301,11 @@ export const EXAMPLES: Examples<Shown> = {
     remove: { disconnects: [['run.example.com']] },
     notice: {
       deleted: [
-        ['iPhone', false],
-        ['iPhone', true],
-        ['browser', false],
+        ['iPhone'],
+        ['iPhone', 'watch'],
+        ['iPhone', 'calendar'],
+        ['iPhone', 'watchAndCalendar'],
+        ['browser'],
       ],
       refused: [
         [{ note: { kind: 'easeBackIn' } }, 'notAllowed', CONTEXT, 'iPhone'],

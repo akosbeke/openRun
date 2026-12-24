@@ -1,2 +1,4 @@
+/* calendar.purpose of packages/text */
+NSCalendarsFullAccessUsageDescription = "A Plan Says Run a saját naptárába írja az edzéseidet, és naprakészen tartja őket. Ehhez teljes hozzáférés kell, mert az iOS enélkül nem engedi, hogy egy app módosítsa a saját bejegyzéseit.";
 /* health.purpose of packages/text */
 NSHealthShareUsageDescription = "A Plan Says Run azért olvassa be a futásaidat és a többi edzésedet a pulzusoddal és az edzés intenzitásával együtt, hogy naplózza őket, és ellenőrizze a tempóidat, a születési dátumodat pedig azért, hogy megbecsülje a maximális pulzusodat.";

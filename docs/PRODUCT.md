@@ -42,7 +42,7 @@ product and its own look. No points, no shop, no marketing.
 | Quick session | "Give me a session now": easy / tempo / intervals / hills / long, sized to your plan | Runna's "Choose a workout" grid |
 | Settings | Units (km or miles; the plan can follow), theme, language, haptics, reminder time, data export, restore and delete, your server (sync between your devices) | Only what's needed |
 | Watch | WorkoutKit scheduling of the next 7–14 days; read results back from HealthKit | Own watch app later |
-| Calendar feed | A start time for a session, shown in the app. Later: the sessions in the iPhone's own calendar, and a link from your server (ICS) for any calendar app | |
+| Calendar feed | A start time for a session, shown in the app. On the iPhone a switch in Settings, off by default, keeps the sessions in a calendar of their own; the runner's other calendars and own events are never touched. It is in a calendar account, iCloud first, and finished runs show their time and distance. Later: a link from your server (ICS) for any calendar app | |
 
 ### Change
 

@@ -101,7 +101,7 @@ describe('the sync status', () => {
 it('asks for the address of a server', () => {
   expect(server.connect).toMatchObject({
     title: 'Server verbinden',
-    optional: 'Optional. Ohne Server bleibt alles auf diesem Telefon.',
+    optional: 'Optional. Ohne Server wird dein Training auf diesem Telefon gespeichert.',
     note: 'Ein Server, den du selbst betreibst, speichert dein Training, damit auch dein KI-Assistent und ein Browser es nutzen können.',
     sub: 'Die Adresse deines eigenen Plan-Says-Run-Servers.',
     address: 'Serveradresse',

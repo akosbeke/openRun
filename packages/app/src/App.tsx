@@ -31,6 +31,7 @@ import type {
   RaceResult,
   SessionLog,
 } from '@plansays/engine';
+import type { LeftByDelete } from '@plansays/text';
 import { BackLink } from './components/BackLink';
 import { ChangePreview } from './components/ChangePreview';
 import { DemoGroup } from './components/DemoGroup';
@@ -66,6 +67,8 @@ import type {
   StartTime,
   TrainingDocument,
 } from '@plansays/training';
+import { isStopped, useCalendarSync } from './lib/calendar/useCalendarSync';
+import type { UnreadTraining } from './lib/calendar/useCalendarSync';
 import { defaultDate, localToday } from './lib/dates';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { useBackfill } from './lib/import/useBackfill';
@@ -193,6 +196,13 @@ export function App({ wiped }: { wiped?: Wiped | undefined }) {
   }
   return <OpenApp deleted={wiped} />;
 }
+
+const LEFT_BY_DELETE = {
+  done: undefined,
+  doneExceptWatch: 'watch',
+  doneExceptCalendar: 'calendar',
+  doneExceptWatchAndCalendar: 'watchAndCalendar',
+} as const satisfies Record<Exclude<Wiped, 'failed'>, LeftByDelete | undefined>;
 
 // deleted: how the delete of all data before this launch ended; undefined without one
 function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined }) {
@@ -447,6 +457,16 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     historyAccess === undefined ? undefined : historyAccess === 'asked',
     unit,
   );
+  // With part of the training unread the calendar stays as it is: sending the rest would remove
+  // entries or their times. A new plan and new start times take the place of unreadable ones
+  const unread = ((): UnreadTraining | undefined => {
+    const { archiveReadable, runsReadable, activitiesReadable } = loaded;
+    if (unreadable || !archiveReadable || !runsReadable || !activitiesReadable) return 'records';
+    if (loaded.invalid && loadedPlan === undefined) return 'plan';
+    return loaded.startTimesReadable || doc.startTimes !== undefined ? undefined : 'startTimes';
+  })();
+  const calendar = useCalendarSync(unread ?? doc, unit);
+  const calendarStopped = isStopped(calendar.state);
   const backfill = useBackfill({
     active: historyAccess === 'asked' && !welcoming,
     storedIds: runIds,
@@ -877,7 +897,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // be read
   const noPlanNotice = ((): string | undefined => {
     if (!deleted) return loaded.invalid ? words.planUnreadable : undefined;
-    return words.deleted(native ? 'iPhone' : 'browser', deleted === 'doneExceptWatch');
+    return words.deleted(native ? 'iPhone' : 'browser', LEFT_BY_DELETE[deleted]);
   })();
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
   const context = { unit, today };
@@ -957,6 +977,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             runs={runs}
             activities={activities}
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
+            calendarStopped={calendarStopped}
             onStart={unreadable ? undefined : startPlan}
           />
         )}
@@ -983,6 +1004,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onLink={linkRun}
             watch={watch}
             onTurnOn={turnOn}
+            calendarStopped={calendarStopped}
             importSettled={importSettled}
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}
@@ -1145,6 +1167,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               turnOn();
             }}
             onWatchOff={turnOff}
+            calendar={Capacitor.getPlatform() === 'ios' ? calendar : undefined}
             health={{
               access: historyAccess,
               readBackAsked,

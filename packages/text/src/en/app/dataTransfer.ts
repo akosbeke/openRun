@@ -133,6 +133,7 @@ export const removeText = {
   what: 'Your plans, runs, fitness history and settings',
   fromWatch: 'Removed from your Watch',
   watchWhat: 'The workouts Plan Says Run scheduled',
+  calendarWhat: 'The sessions Plan Says Run added to its calendar',
   kept: 'Not deleted',
   keptWhat: {
     iPhone: 'Runs in Apple Health, files you exported and iPhone backups',

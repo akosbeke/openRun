@@ -38,7 +38,7 @@ export function healthText(f: Format, { session }: PlanText) {
     history: {
       ask: {
         title: 'See your past runs',
-        body: 'Plan Says Run reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server.',
+        body: 'Plan Says Run reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server. Only if you turn on the calendar do their times and distances go there too.',
         action: 'Read my runs',
       },
       reading: {

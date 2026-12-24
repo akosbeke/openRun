@@ -67,6 +67,7 @@ export const GERMAN: ReviewWords = {
     serverAccount: 'Seiten des Servers: dein Konto',
     assistant: 'Was dir der Assistent zeigt',
     demo: 'Demo im Browser',
+    calendar: 'Kalender auf dem iPhone',
   },
   unsure: [
     // Paces, sessions and races
