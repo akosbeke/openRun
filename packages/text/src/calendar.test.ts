@@ -11,19 +11,17 @@ import type {
 } from '@plansays/engine';
 import { calendarEntries, emptyDocument, newChainState, rebuildNext } from '@plansays/training';
 import { RUNNERS } from '../../engine/src/fixtures/runners.js';
-import { benchmarkRequest } from '../../engine/src/fixtures/requests.js';
 import { calendarWords } from './calendar.js';
 import { LANGUAGES, textFor } from './text.js';
 
 type Known = keyof typeof LANGUAGES;
 const languages = Object.keys(LANGUAGES) as Known[];
-const plan = generatePlan(benchmarkRequest());
 
 const wordsOf = (
   session: Session,
   language: Known,
   { unit = 'km', done }: { unit?: DistanceUnit; done?: { distanceM?: number } } = {},
-) => calendarWords({ session, plan, ...(done && { done }) }, unit, textFor(language));
+) => calendarWords({ session, ...(done && { done }) }, unit, textFor(language));
 const titlesOf = (session: Session, done?: { distanceM?: number }) =>
   languages.map((language) => wordsOf(session, language, done && { done }).title);
 
@@ -159,8 +157,9 @@ describe('the description of a planned run', () => {
       'en',
       [
         'Warm-up: 2 km · no faster than 6:10 /km',
-        'Run 5 × 1 km · 4:20–4:30 /km',
-        'Recover 5 × 2:30 min · Recovery',
+        '5 ×',
+        '– Run 1 km · 4:20–4:30 /km',
+        '– Recover 2:30 min',
         'Cool-down: 1.5 km · no faster than 6:10 /km',
       ],
     ],
@@ -168,8 +167,9 @@ describe('the description of a planned run', () => {
       'hu',
       [
         'Bemelegítés: 2 km · 6:10 /km vagy lassabb',
-        'Futás 5 × 1 km · 4:20–4:30 /km',
-        'Pihenő 5 × 2:30 perc · Regeneráló',
+        '5 ×',
+        '– Futás 1 km · 4:20–4:30 /km',
+        '– Pihenő 2:30 perc',
         'Levezetés: 1,5 km · 6:10 /km vagy lassabb',
       ],
     ],
@@ -177,13 +177,31 @@ describe('the description of a planned run', () => {
       'de',
       [
         'Einlaufen: 2 km · 6:10 /km oder langsamer',
-        'Laufen 5 × 1 km · 4:20–4:30 /km',
-        'Trabpause 5 × 2:30 min · Regeneration',
+        '5 ×',
+        '– Laufen 1 km · 4:20–4:30 /km',
+        '– Trabpause 2:30 min',
         'Auslaufen: 1,5 km · 6:10 /km oder langsamer',
       ],
     ],
-  ])('has a line for each step of intervals: %s', (language, lines) => {
+  ])('shows that the steps of intervals alternate: %s', (language, lines) => {
     expect(wordsOf(intervals, language).description).toBe(lines.join('\n'));
+  });
+
+  it('keeps a repeated single step on one line', () => {
+    const sprint = step('run', { seconds: 20 }, { effort: 5 });
+    const sprints = { ...timed, blocks: [{ repeat: 6, steps: [sprint] }] };
+    expect(languages.map((l) => wordsOf(sprints, l).description)).toEqual([
+      'Run 6 × 20 s · Hard',
+      'Futás 6 × 20 mp · Kemény',
+      'Laufen 6 × 20 s · Hart',
+    ]);
+  });
+
+  it('keeps the pace of a recovery that has one', () => {
+    const jog = step('recover', { seconds: 90 }, { paceCeiling: 400, effort: 1 });
+    expect(wordsOf({ ...timed, blocks: [{ repeat: 1, steps: [jog] }] }, 'en').description).toBe(
+      'Recover 90 s · no faster than 6:40 /km',
+    );
   });
 
   it('has the planned effort in place of a heart rate zone', () => {

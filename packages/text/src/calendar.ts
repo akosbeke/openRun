@@ -1,4 +1,4 @@
-import type { DistanceUnit, Plan, RunSession, Session } from '@plansays/engine';
+import type { DistanceUnit, RunSession, Session, Step } from '@plansays/engine';
 import { stepGoal, stepPace, stepSections } from './steps.js';
 import type { Text } from './text.js';
 
@@ -20,28 +20,36 @@ function titleOf(
   return namedByLength(session) ? name : text.plan.session.nameAndSize(session, unit);
 }
 
-// A line for each step: "Run 5 × 1 km · 4:20–4:30 /km". Others may see the calendar, so a step with
-// only a heart rate zone has its effort instead
+// "no faster than 6:10 /km". Others may see the calendar, so a step with only a heart rate zone has its
+// effort instead; the name of a recovery says that already
+const targetOf = (step: Step, unit: DistanceUnit, text: Text): string | undefined =>
+  stepPace(step, 'outdoor', unit, text.format) ??
+  (step.kind === 'recover' ? undefined : text.effortName[step.target.effort]);
+
+// A line for each step: "Run 6 × 20 s · Hard". Repeated steps that alternate stand under their "5 ×"
 const stepLines = (run: RunSession, unit: DistanceUnit, text: Text): string[] =>
   stepSections(run).flatMap(({ group, blocks }) =>
-    blocks.flatMap(({ repeat, steps }) =>
-      steps.map((step) => {
+    blocks.flatMap(({ repeat, steps }) => {
+      const alternate = repeat > 1 && steps.length > 1;
+      const lines = steps.map((step) => {
         const name = text.stepName[step.kind];
         const goal = stepGoal(step, run, unit, text.format);
-        const work = repeat > 1 ? `${name} ${repeat} × ${goal}` : `${name} ${goal}`;
-        const target =
-          stepPace(step, 'outdoor', unit, text.format) ?? text.effortName[step.target.effort];
-        if (group === 'main') return `${work} · ${target}`;
+        const work = repeat > 1 && !alternate ? `${name} ${repeat} × ${goal}` : `${name} ${goal}`;
         // As in the app, a warm-up or a cool-down says how it is done only when it is not run
-        const part = step.kind === 'run' ? goal : work;
-        return `${text.shared.stepGroup[group]}: ${part} · ${target}`;
-      }),
-    ),
+        const said =
+          group === 'main'
+            ? work
+            : `${text.shared.stepGroup[group]}: ${step.kind === 'run' ? goal : work}`;
+        const target = targetOf(step, unit, text);
+        return target === undefined ? said : `${said} · ${target}`;
+      });
+      return alternate ? [`${repeat} ×`, ...lines.map((line) => `– ${line}`)] : lines;
+    }),
   );
 
 // The words of a calendar entry, as plain text
 export function calendarWords(
-  { session, done }: { session: Session; plan: Plan; done?: { distanceM?: number } },
+  { session, done }: { session: Session; done?: { distanceM?: number } },
   unit: DistanceUnit,
   text: Text,
 ): { title: string; description?: string } {
