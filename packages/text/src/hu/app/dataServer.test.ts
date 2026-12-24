@@ -79,7 +79,7 @@ describe('the sync status', () => {
       },
       choose: {
         title: 'Választanod kell',
-        sub: 'A szervereden lévő edzésadatokat egy másik eszközön lecserélték. Döntsd el, melyikeket tartod meg.',
+        sub: 'A szervereden lévő edzésadatokat egy másik eszközön lecserélték, vagy biztonsági mentésből állították vissza. Döntsd el, melyikeket tartod meg.',
       },
     });
   });

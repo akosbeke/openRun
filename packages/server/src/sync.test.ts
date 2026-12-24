@@ -678,6 +678,17 @@ describe('a database put back from a backup', () => {
     ).toMatchObject({ status: 200, body: { version: 2 } });
   });
 
+  it('names the last change of a phone that does not know it', async () => {
+    await send(ada, { id: 'a1', base: 0, operation: setHr(181) });
+    const { generation } = await current(ada);
+    await send(ada, { id: 'a2', generation, base: 1, operation: setHr(182) });
+    const page = (query: string) =>
+      call('GET', `/api/operations?generation=${generation}&${query}`, ada);
+    expect((await page('after=1')).body).toMatchObject({ last: 'a1', operations: [{ id: 'a2' }] });
+    expect((await page('after=1&last=a1')).body).not.toHaveProperty('last');
+    expect((await page('after=0')).body).not.toHaveProperty('last');
+  });
+
   it('names the last change of the document, and none on a new one', async () => {
     await call('POST', '/api/document', ada, uploadDoc());
     const { generation } = await current(ada);

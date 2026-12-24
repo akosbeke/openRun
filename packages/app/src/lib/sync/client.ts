@@ -54,6 +54,8 @@ export type ServerStatus = {
 export type LogPage = {
   operations: { version: number; id: string; operation: Operation }[];
   more: boolean;
+  // The id of the operation at the phone's version, when the phone named none
+  last?: string;
 };
 
 // What the phone confirmed last. A server whose history does not hold it answers diverged
@@ -400,7 +402,7 @@ export function createClient(opts: ClientOptions): Client {
           }
           return { version: e.version, id: e.id, operation: parseOperation(e.operation, today) };
         });
-        return { operations: entries, more: b.more };
+        return { operations: entries, more: b.more, ...(isText(b.last) && { last: b.last }) };
       } catch (e) {
         if (e instanceof InvalidOperationError) return { status: await unreadable() };
         throw e;

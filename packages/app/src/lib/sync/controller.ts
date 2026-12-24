@@ -264,6 +264,9 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         }
       }
       setOffline(false);
+      if (next.confirmed.last === undefined && page.last !== undefined) {
+        next = { ...next, confirmed: { ...next.confirmed, last: page.last } };
+      }
       for (const entry of page.operations) {
         const before = next.confirmed.doc;
         try {

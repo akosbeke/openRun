@@ -494,9 +494,12 @@ export function registerSync(router: Router, deps: AppDeps): void {
         last = row.version;
       }
       const more = last < position.version;
+      // For a phone that has none yet, from an older app; without it a restore can go unnoticed
+      const atAfter = lastSeen === undefined ? operationAt(db, accountId, after) : undefined;
+      const seenLast = atAfter === undefined ? '' : `,"last":${JSON.stringify(atAfter)}`;
       return rawJson(
         200,
-        `{"generation":${JSON.stringify(generation)},"version":${position.version},"operations":[${entries.join(',')}],"more":${more}}`,
+        `{"generation":${JSON.stringify(generation)},"version":${position.version},"operations":[${entries.join(',')}],"more":${more}${seenLast}}`,
       );
     }),
   );

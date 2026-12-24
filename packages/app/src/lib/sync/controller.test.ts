@@ -231,6 +231,19 @@ describe('sync controller', () => {
     expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
   });
 
+  it('keeps the last change the server names, for state from before the app kept it', async () => {
+    const operations = vi.fn<Client['operations']>().mockResolvedValue({
+      operations: [],
+      more: false,
+      last: 'op-3',
+    });
+    const { sync, storage } = setup(empty, { operations });
+    await sync.syncNow();
+    expect(stored(storage)?.confirmed).toMatchObject({ version: 3, last: 'op-3' });
+    await sync.syncNow();
+    expect(operations.mock.lastCall?.[1]).toMatchObject({ version: 3, last: 'op-3' });
+  });
+
   it("another device's run arrives and is saved through replace", async () => {
     const operations = vi
       .fn<Client['operations']>()
