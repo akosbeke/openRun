@@ -2,9 +2,10 @@ import Capacitor
 import CryptoKit
 import EventKit
 
-// Messages hold no words or times of an event
+// Messages go to the log, so they hold no words or times of an event
 enum CalendarSyncError: Error, Equatable {
-    case notAuthorized, calendarGone, noAccount, invalidEvent
+    case notAuthorized, calendarGone, noAccount
+    case invalidEvent(rule: String, index: Int?)
     case failed(step: String, domain: String, code: Int)
 
     var code: String {
@@ -22,7 +23,7 @@ enum CalendarSyncError: Error, Equatable {
         case .notAuthorized: "Plan Says Run has no full access to the calendars"
         case .calendarGone: "the calendar of Plan Says Run was deleted"
         case .noAccount: "no account takes a new calendar"
-        case .invalidEvent: "events must be a list of calendar events"
+        case .invalidEvent(let rule, let index): "invalid event\(index.map { " \($0)" } ?? "s"): \(rule)"
         case .failed(let step, let domain, let code): "\(step) failed (\(domain) \(code))"
         }
     }
@@ -54,11 +55,10 @@ struct CalendarRecordStore {
     private static let key = "openrun.calendar.record"
     let defaults: UserDefaults
 
-    // One that can't be read counts as none: the calendar is then found by its events, as after a reinstall
-    func read() -> CalendarRecord {
-        guard let data = defaults.data(forKey: Self.key),
-              let record = try? JSONDecoder().decode(CalendarRecord.self, from: data) else { return CalendarRecord() }
-        return record
+    // An empty one when the app never made a calendar here
+    func read() throws -> CalendarRecord {
+        guard let data = defaults.data(forKey: Self.key) else { return CalendarRecord() }
+        return try JSONDecoder().decode(CalendarRecord.self, from: data)
     }
 
     func write(_ record: CalendarRecord) throws {
@@ -71,7 +71,8 @@ struct CalendarRecordStore {
 }
 
 private let year: TimeInterval = 366 * 24 * 60 * 60
-// Far beyond any plan: a calendar goes only when it holds nothing of the runner's
+// Far beyond any plan, as a calendar goes only when it holds nothing of the runner's. No search goes
+// further from today
 private let farReach = 50 * year
 
 // A calendar the app's events are removed from
@@ -99,17 +100,20 @@ final class CalendarSync {
     private let records: CalendarRecordStore
     private let now: () -> Date
     private let timeZone: () -> TimeZone
+    private let logLine: (String) -> Void
     private let queue = DispatchQueue(label: "run.plansays.calendar")
 
     init(
         store: CalendarStore, defaults: UserDefaults, now: @escaping () -> Date = Date.init,
         // The zone EventKit gives all-day events in
-        timeZone: @escaping () -> TimeZone = { NSTimeZone.default }
+        timeZone: @escaping () -> TimeZone = { NSTimeZone.default },
+        logLine: @escaping (String) -> Void = { NSLog("%@", "CalendarSync: \($0)") }
     ) {
         self.store = store
         records = CalendarRecordStore(defaults: defaults)
         self.now = now
         self.timeZone = timeZone
+        self.logLine = logLine
     }
 
     func authorization() -> EKAuthorizationStatus {
@@ -120,7 +124,7 @@ final class CalendarSync {
         do {
             try await store.requestAccess()
         } catch {
-            return .failure(failure("asking for access", error))
+            return .failure(log(error, as: "asking for access"))
         }
         return .success(store.authorization())
     }
@@ -135,12 +139,7 @@ final class CalendarSync {
 
     private func run(_ work: @escaping () throws -> Void, done: @escaping (Result<Void, CalendarSyncError>) -> Void) {
         queue.async {
-            done(Result {
-                try work()
-            }.mapError { error in
-                if error is CalendarChangesError { return .invalidEvent }
-                return error as? CalendarSyncError ?? self.failure("keeping the calendar", error)
-            })
+            done(Result { try work() }.mapError { self.log($0) })
         }
     }
 
@@ -153,7 +152,7 @@ final class CalendarSync {
     private func replace(with wanted: [WantedEvent]) throws {
         try begin()
         let zone = timeZone()
-        let record = records.read()
+        let record = readRecord()
         let times = Dictionary(
             uniqueKeysWithValues: try wanted.map { ($0.id, try eventTimes($0.when, in: zone)) })
         let range = searchRange(Array(times.values), record, reach: year)
@@ -216,6 +215,16 @@ final class CalendarSync {
         try cleanOthers(updated)
     }
 
+    // One that can't be read counts as none: the calendar is then found by its events, as after a reinstall
+    private func readRecord() -> CalendarRecord {
+        do {
+            return try records.read()
+        } catch {
+            log(error, as: "reading the record")
+            return CalendarRecord()
+        }
+    }
+
     // The recorded calendar, else another one of ours, else a new one unless the runner deleted it
     private func calendarToUpdate(_ record: CalendarRecord) throws -> StoredCalendar {
         if let recorded = recordedCalendar(record) { return recorded }
@@ -258,7 +267,7 @@ final class CalendarSync {
     }
 
     private func removeOwn() throws {
-        let record = records.read()
+        let record = try step("reading the record") { try records.read() }
         guard record.calendarId != nil else { return } // It never made one here
         try begin()
         var failed: Error?
@@ -297,7 +306,7 @@ final class CalendarSync {
                     try step("removing the calendar") { try store.removeCalendar(cleaning.calendar.id) }
                 }
             } catch let error as CalendarSyncError where error.isRefusal {
-                // It stays, without our events
+                log(error) // It stays, without our events
             }
         }
         try commit { try removeEvents(cleaning.own) }
@@ -308,7 +317,8 @@ final class CalendarSync {
     }
 
     // A full sync, a reinstall or another device can leave a calendar of ours that is not the recorded
-    // one. A partner's shared one has the same title and markers of the app too, but of other plans.
+    // one. A partner's shared one has the same title and markers of the app too, but of other plans. Only
+    // a partner with a plan from the same exported file has the same: their entries go, no other events.
     private func otherCalendars(_ record: CalendarRecord) -> [StoredCalendar] {
         store.calendars()
             .filter { $0.id != record.calendarId && $0.isWritable && [Self.title, record.title].contains($0.title) }
@@ -344,7 +354,13 @@ final class CalendarSync {
 
     private func removeEvents(_ itemIds: some Sequence<String>) throws {
         for itemId in itemIds {
-            try step("removing an event") { try store.removeEvent(itemId) }
+            try step("removing an event") {
+                do {
+                    try store.removeEvent(itemId)
+                } catch CalendarStoreError.noSuchEvent {
+                    // Done: a moved occurrence of a series can go with it
+                }
+            }
         }
     }
 
@@ -358,6 +374,7 @@ final class CalendarSync {
             } catch let error as CalendarSyncError {
                 store.reset()
                 guard error.isRefusal else { throw error }
+                log(error)
             }
         }
         throw CalendarSyncError.noAccount
@@ -366,9 +383,10 @@ final class CalendarSync {
     private func searchRange(_ times: [EventTimes], _ record: CalendarRecord, reach: TimeInterval) -> DateInterval {
         let all = times + record.entries.values.map(\.times)
         let today = now()
-        let start = all.map(\.start).reduce(today, min)
-        let end = all.map(\.end).reduce(today, max)
-        return DateInterval(start: start.addingTimeInterval(-reach), end: end.addingTimeInterval(reach))
+        let start = all.map(\.start).reduce(today, min).addingTimeInterval(-reach)
+        let end = all.map(\.end).reduce(today, max).addingTimeInterval(reach)
+        return DateInterval(
+            start: max(start, today.addingTimeInterval(-farReach)), end: min(end, today.addingTimeInterval(farReach)))
     }
 
     // All of the changes or none
@@ -382,10 +400,17 @@ final class CalendarSync {
         }
     }
 
-    // Names the step and the code only
-    private func log(_ error: Error) {
-        let error = error as? CalendarSyncError ?? failure("cleaning a calendar", error)
-        NSLog("CalendarSync: \(error.message)")
+    // step: where another error than the sync's own happened
+    @discardableResult
+    func log(_ error: Error, as step: String = "keeping the calendar") -> CalendarSyncError {
+        let known: CalendarSyncError
+        if case CalendarChangesError.invalid(let rule, let index) = error {
+            known = .invalidEvent(rule: rule, index: index)
+        } else {
+            known = error as? CalendarSyncError ?? failure(step, error)
+        }
+        logLine(known.message)
+        return known
     }
 
     private func step<T>(_ name: String, _ body: () throws -> T) throws -> T {
@@ -414,7 +439,7 @@ private func singleEvents(_ events: [ExistingEvent]) -> [String: ExistingEvent] 
     }
 }
 
-// What an account can make of an event it stores: other notes, rounded times
+// What an account can make of an event it stores; see WrittenEvent
 private func isRewrite(_ event: ExistingEvent, of wanted: WantedEvent, at times: EventTimes, in zone: TimeZone) -> Bool {
     let isClose = { (a: Date, b: Date) in abs(a.timeIntervalSince(b)) < 60 }
     let sameTime = times.allDay
@@ -477,11 +502,15 @@ public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func replaceAll(_ call: CAPPluginCall) {
-        // JSONSerialization raises an exception Swift can't catch
-        guard let raw = call.getArray("events"), JSONSerialization.isValidJSONObject(raw),
-              let data = try? JSONSerialization.data(withJSONObject: raw),
-              let events = try? decodeWantedEvents(data) else {
-            return settle(call, .failure(.invalidEvent))
+        let events: [WantedEvent]
+        do {
+            // JSONSerialization raises an exception Swift can't catch
+            guard let raw = call.getArray("events"), JSONSerialization.isValidJSONObject(raw) else {
+                throw CalendarChangesError.invalid("not a list")
+            }
+            events = try decodeWantedEvents(JSONSerialization.data(withJSONObject: raw))
+        } catch {
+            return settle(call, .failure(sync.log(error)))
         }
         sync.replaceAll(events) { self.settle(call, $0) }
     }

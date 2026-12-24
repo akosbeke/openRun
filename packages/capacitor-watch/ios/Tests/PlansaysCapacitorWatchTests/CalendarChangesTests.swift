@@ -477,6 +477,9 @@ final class CalendarChangesTests: XCTestCase {
             "[\(event("p/a", "Run", localTime("18:00", "0")))]",
             "[\(event("p/a", "Run", localTime("18:00", "-60")))]",
             "[\(event("p/a", "Run", localTime("18:00", "1.5")))]",
+            "[\(event("p/a", "Run", localTime("18:00", "172801")))]",
+            "[\(event("p/a", "Run", localTime("18:00", "1e18")))]",
+            "[\(event("p/a", "Run", exact("2026-12-20T07:00:00Z", "2026-12-22T07:00:01Z")))]",
             "[\(event("p/a", "Run", exact("2026-12-20", "2026-12-20T08:00:00Z")))]",
             "[\(event("p/a", "Run", exact("2026-02-30T07:00:00Z", "2026-12-20T08:00:00Z")))]",
             "[\(event("p/a", "Run", exact("2026-12-20T08:00:00Z", "2026-12-20T07:00:00Z")))]",
@@ -487,6 +490,33 @@ final class CalendarChangesTests: XCTestCase {
         for json in bad {
             XCTAssertThrowsError(try decodeWantedEvents(Data(json.utf8)), json) { error in
                 guard case CalendarChangesError.invalid = error else { return XCTFail("got \(error)") }
+            }
+        }
+    }
+
+    func testTakesEntriesOfUpToTwoDays() throws {
+        for when in [
+            WantedTime.local(date: "2026-12-20", time: "07:00", durationS: 172_800),
+            .exact(start: instant("2026-12-20T07:00:00Z"), end: instant("2026-12-22T07:00:00Z")),
+        ] {
+            let times = try eventTimes(when, in: budapest)
+            XCTAssertEqual(times.end.timeIntervalSince(times.start), 2 * day)
+        }
+    }
+
+    func testNamesTheRuleAndThePlaceOfAnInvalidEventButNoValue() {
+        let good = #"{"id": "p/a", "title": "Run", "when": {"kind": "day", "date": "2026-12-29"}}"#
+        for (bad, rule) in [
+            (good, "two events have one id"),
+            (#"{"id": "p/b", "title": " ", "when": {"kind": "day", "date": "2026-12-29"}}"#, "no title"),
+            (#"{"id": "p/b", "title": "Run", "when": {"kind": "week"}}"#, "unknown kind of time"),
+            (#"{"id": "p/b", "title": "Run", "when": {"kind": "local", "date": "2026-12-29", "time": "18:00", "durationS": 1.5}}"#,
+             "can't be read"),
+            (#"{"id": "p/b", "title": "Run", "when": {"kind": "day", "date": 5}}"#, "when.date can't be read"),
+            (#"{"id": "p/b", "title": "Run"}"#, "when is missing"),
+        ] {
+            XCTAssertThrowsError(try decodeWantedEvents(Data("[\(good), \(bad)]".utf8))) {
+                XCTAssertEqual($0 as? CalendarChangesError, .invalid(rule, index: 1))
             }
         }
     }

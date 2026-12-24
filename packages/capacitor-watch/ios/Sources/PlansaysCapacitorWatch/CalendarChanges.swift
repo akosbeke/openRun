@@ -26,8 +26,8 @@ extension WantedTime: Decodable {
             self = .exact(
                 start: try parseInstant(try c.decode(String.self, forKey: .start)),
                 end: try parseInstant(try c.decode(String.self, forKey: .end)))
-        case let other:
-            throw CalendarChangesError.invalid("unknown kind of time \(other)")
+        default:
+            throw CalendarChangesError.invalid("unknown kind of time")
         }
     }
 }
@@ -54,13 +54,17 @@ struct ExistingEvent {
     let isFree: Bool? // nil: the calendar has no availability
 }
 
-// What was last written for an entry
+// What was last written for an entry. An account can keep an event in its own way, with other notes or
+// rounded times. An event that differs from the entry but is one of `accepted` is left, while `wanted`
+// is still what is wanted; else every sync would write it again. Accepted are the event as read back
+// after the save, and one that differed at the next sync by no more than an account changes
+// (isRewrite). Any other difference is an edit of the runner's, and the entry is written again.
 struct WrittenEvent: Codable {
     var itemId: String
     let title: String
     let times: EventTimes
     let timeZone: String // the identifier of the zone it was written in
-    // Hashes of what was wanted, and of what an account can make of it, which is left as it is
+    // Hashes
     var wanted: String?
     var accepted: [String] = []
 }
@@ -72,29 +76,50 @@ struct CalendarChanges {
     let matched: [String: String] // entry id to its current item id, updated or not
 }
 
+// The rule that is broken and the place of the event in the list, never a value: it goes to the log
 enum CalendarChangesError: Error, Equatable {
-    case invalid(String)
+    case invalid(String, index: Int? = nil)
+}
+
+// One that can't be read keeps its place in the list
+private struct ReadEvent: Decodable {
+    let event: Result<WantedEvent, Error>
+
+    init(from decoder: Decoder) {
+        event = Result { try WantedEvent(from: decoder) }
+    }
+}
+
+// Some errors of the decoder hold the value
+private func brokenRule(_ error: Error) -> String {
+    let name = { (path: [CodingKey]) in path.filter { $0.intValue == nil }.map(\.stringValue).joined(separator: ".") }
+    switch error as? DecodingError {
+    case .keyNotFound(let key, let context): return "\(name(context.codingPath + [key])) is missing"
+    case .typeMismatch(_, let context), .valueNotFound(_, let context), .dataCorrupted(let context):
+        return "\(name(context.codingPath)) can't be read"
+    default: return "can't be read"
+    }
 }
 
 func decodeWantedEvents(_ data: Data) throws -> [WantedEvent] {
-    let events: [WantedEvent]
-    do {
-        events = try JSONDecoder().decode([WantedEvent].self, from: data)
-    } catch let error as DecodingError {
-        throw CalendarChangesError.invalid("malformed calendar event: \(error)")
+    guard let read = try? JSONDecoder().decode([ReadEvent].self, from: data) else {
+        throw CalendarChangesError.invalid("not a list")
     }
     var ids = Set<String>()
-    for event in events {
-        guard !event.id.isEmpty else { throw CalendarChangesError.invalid("an event needs an id") }
-        guard ids.insert(event.id).inserted else {
-            throw CalendarChangesError.invalid("\(event.id): two events have this id")
+    return try read.enumerated().map { index, read in
+        do {
+            let event = try read.event.get()
+            guard !event.id.isEmpty else { throw CalendarChangesError.invalid("no id") }
+            guard ids.insert(event.id).inserted else { throw CalendarChangesError.invalid("two events have one id") }
+            guard !event.title.allSatisfy(\.isWhitespace) else { throw CalendarChangesError.invalid("no title") }
+            _ = try eventTimes(event.when, in: .gmt)
+            return event
+        } catch CalendarChangesError.invalid(let rule, _) {
+            throw CalendarChangesError.invalid(rule, index: index)
+        } catch {
+            throw CalendarChangesError.invalid(brokenRule(error), index: index)
         }
-        guard !event.title.allSatisfy(\.isWhitespace) else {
-            throw CalendarChangesError.invalid("\(event.id): an event needs a title")
-        }
-        _ = try eventTimes(event.when, in: .gmt)
     }
-    return events
 }
 
 // Whole seconds, as calendars keep them: a fraction would look like a change every time
@@ -103,11 +128,18 @@ private func parseInstant(_ text: String) throws -> Date {
     let instant = #/([0-9-]{10})T([0-9:]{5})(:[0-5][0-9])?(?:\.[0-9]+)?(.+)/#
     guard let match = text.wholeMatch(of: instant), match.4.wholeMatch(of: zone) != nil,
           let date = ISO8601DateFormatter().date(from: "\(match.1)T\(match.2)\(match.3 ?? ":00")\(match.4)") else {
-        throw CalendarChangesError.invalid("\(text) is not an instant")
+        throw CalendarChangesError.invalid("not an instant")
     }
     // The formatter also accepts 30 February
     _ = try clockDate(String(match.1), time: String(match.2), in: .gmt)
     return date
+}
+
+// Longer than any session. A manipulated file can hold any number
+private let longestS: TimeInterval = 48 * 60 * 60
+
+private func checkLength(_ durationS: TimeInterval) throws {
+    guard durationS <= longestS else { throw CalendarChangesError.invalid("longer than 48 hours") }
 }
 
 // A planned time is on the clock of `timeZone`. An all-day event starts and ends on its day.
@@ -118,12 +150,14 @@ func eventTimes(_ when: WantedTime, in timeZone: TimeZone) throws -> EventTimes 
         return EventTimes(start: day, end: day, allDay: true)
     case .local(let date, let time, let durationS):
         guard durationS > 0 else {
-            throw CalendarChangesError.invalid("a duration of \(durationS) s is not positive")
+            throw CalendarChangesError.invalid("the duration is not positive")
         }
+        try checkLength(Double(durationS))
         let start = try clockDate(date, time: time, in: timeZone)
         return EventTimes(start: start, end: start.addingTimeInterval(Double(durationS)), allDay: false)
     case .exact(let start, let end):
         guard end >= start else { throw CalendarChangesError.invalid("an event ends before its start") }
+        try checkLength(end.timeIntervalSince(start))
         return EventTimes(start: start, end: end, allDay: false)
     }
 }
@@ -140,12 +174,12 @@ private func clockDate(_ date: String, time: String = "00:00", in timeZone: Time
           let clock = time.wholeMatch(of: #/(\d{2}):(\d{2})/#),
           let year = Int(day.1), let month = Int(day.2), let dayOfMonth = Int(day.3),
           let hour = Int(clock.1), let minute = Int(clock.2) else {
-        throw CalendarChangesError.invalid("\(date) \(time) is not YYYY-MM-DD HH:MM")
+        throw CalendarChangesError.invalid("not YYYY-MM-DD HH:MM")
     }
     let parts = DateComponents(year: year, month: month, day: dayOfMonth, hour: hour, minute: minute)
     // Checked in GMT, which skips no time
     guard parts.isValidDate(in: gregorian(in: .gmt)), let result = gregorian(in: timeZone).date(from: parts) else {
-        throw CalendarChangesError.invalid("\(date) \(time) is not a date and time")
+        throw CalendarChangesError.invalid("not a date and time")
     }
     return result
 }

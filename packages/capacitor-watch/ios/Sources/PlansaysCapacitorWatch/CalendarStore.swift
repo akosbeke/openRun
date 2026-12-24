@@ -27,7 +27,7 @@ protocol CalendarStore: AnyObject {
     func save(
         _ event: WantedEvent, at times: EventTimes, in timeZone: TimeZone, calendar: String, itemId: String?
     ) throws -> () -> ExistingEvent
-    // Removes a repeating event with all its occurrences
+    // Removes a repeating event with all its occurrences. Throws noSuchEvent when it is gone
     func removeEvent(_ itemId: String) throws
     func commit() throws
 }
@@ -168,6 +168,10 @@ func existingEvent(_ event: EKEvent) throws -> ExistingEvent {
         isFree: hasAvailability(event.calendar) ? event.availability == .free : nil)
 }
 
+func availability(_ times: EventTimes) -> EKEventAvailability {
+    times.allDay ? .free : .busy
+}
+
 // Leaves everything else as the runner set it, such as alarms
 func fill(
     _ event: EKEvent, with wanted: WantedEvent, at times: EventTimes, in timeZone: TimeZone, hasAvailability: Bool
@@ -181,7 +185,7 @@ func fill(
     event.timeZone = times.allDay ? nil : timeZone
     event.startDate = times.start
     event.endDate = times.end
-    if hasAvailability { event.availability = times.allDay ? .free : .busy }
+    if hasAvailability { event.availability = availability(times) }
 }
 
 // Saving and removing return false without an error when there was nothing to do. Swift throws that

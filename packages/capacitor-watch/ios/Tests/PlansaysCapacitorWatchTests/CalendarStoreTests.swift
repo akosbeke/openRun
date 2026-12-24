@@ -60,6 +60,12 @@ final class CalendarStoreTests: XCTestCase {
         }
     }
 
+    // An event that isn't saved has no availability to read back
+    func testAllDayEntriesAreFreeAndTimedOnesBusy() throws {
+        XCTAssertEqual(availability(try eventTimes(strength.when, in: budapest)), .free)
+        XCTAssertEqual(availability(try eventTimes(run.when, in: budapest)), .busy)
+    }
+
     // A work account must not get the training while there is iCloud
     func testTriesICloudThenTheDefaultAccountThenThePhone() {
         let all: [(id: String, type: EKSourceType, title: String)] = [
@@ -131,7 +137,7 @@ final class EventKitStoreTests: XCTestCase {
         defer { result { sync.remove(done: $0) } }
 
         result { sync.replaceAll(events, done: $0) }
-        let first = CalendarRecordStore(defaults: defaults).read()
+        let first = try CalendarRecordStore(defaults: defaults).read()
         let calendar = try XCTUnwrap(first.calendarId)
         let existing = try EventKitStore().events(
             in: calendar, DateInterval(start: Date(timeIntervalSince1970: 1_790_000_000), duration: 366 * 86400))
@@ -142,7 +148,7 @@ final class EventKitStoreTests: XCTestCase {
 
         result { sync.replaceAll(events, done: $0) }
         XCTAssertEqual(
-            CalendarRecordStore(defaults: defaults).read().entries.mapValues(\.itemId), first.entries.mapValues(\.itemId))
+            try CalendarRecordStore(defaults: defaults).read().entries.mapValues(\.itemId), first.entries.mapValues(\.itemId))
 
         result { sync.remove(done: $0) }
         XCTAssertFalse(EventKitStore().calendars().contains { $0.id == calendar })
