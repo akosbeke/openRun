@@ -886,7 +886,11 @@ describe('moving a run back after the plan changed', () => {
     it('eases a long run that the race had shortened on another day', () => {
       const raced = race(move(plan, '2026-12-07', '2026-12-10'), '2026-12-08');
       expect(roleOn(raced, '2026-12-10')).toBe('long');
-      expect(roleOn(move(raced, '2026-12-10', '2026-12-07'), '2026-12-07')).toBe('easy');
+      const back = move(raced, '2026-12-10', '2026-12-07');
+      expect(roleOn(back, '2026-12-07')).toBe('easy');
+      const codes = runOn(back, '2026-12-07').why.map((r) => r.code);
+      expect(codes).toContain('TUNE_UP_BEFORE');
+      expect(codes).not.toContain('TUNE_UP_AFTER');
     });
   });
 });

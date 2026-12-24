@@ -306,7 +306,11 @@ export function easeBesideTuneUps(plan: Plan, ids: readonly string[]): Plan {
       code: day < 0 ? 'TUNE_UP_BEFORE' : 'TUNE_UP_AFTER',
       params: { week: w.index },
     };
-    if (s.kind === 'run' && (isHard(s) || isLongRun(s))) return besideRace(plan, s, day, reason);
+    if (s.kind === 'run' && (isHard(s) || isLongRun(s))) {
+      // The race may have eased it on the other day, for the other side of the race
+      const why = s.why.filter((r) => r.code !== 'TUNE_UP_BEFORE' && r.code !== 'TUNE_UP_AFTER');
+      return besideRace(plan, { ...s, why }, day, reason);
+    }
     if (s.kind === 'strength' && day < 0 && isLowerStrength(s) && s.intensity !== 'light') {
       return easedStrength(s, reason);
     }
