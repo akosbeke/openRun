@@ -265,7 +265,7 @@ describe('the calendar link on the account page', () => {
     expect(address).toMatch(/^http:\/\/localhost:\d+\/calendar\/[\w-]{43}\.ics$/);
     expect(await feed(address)).toBe(200);
     expect(/<input[^>]*\/calendar\/[^>]*>/.exec(page)?.[0]).toMatch(/type="text"[^>]* readonly/);
-    expect(page).toContain('Copy the link now: it is shown only once.');
+    expect(page).toContain('Copy it now: it is shown only once.');
     expect(page).toMatch(/<button[^>]* hidden>\s*Copy\s*<\/button>/);
     expect(page).toContain('<script src="/copy.js" defer></script>');
 
@@ -274,7 +274,7 @@ describe('the calendar link on the account page', () => {
     expect(addressIn(later)).toBeUndefined();
     expect(later).not.toContain(/calendar\/([\w-]{43})/.exec(address)?.[1]);
     expect(later).toContain('You made a link on 2026-12-20 08:00 UTC.');
-    expect(later).toContain('The old link stops working at once.');
+    expect(later).toContain('the old one stops working at once.');
     expect(later).toContain('Replace the link');
     expect(later).toContain('Remove the link');
     expect(later).not.toMatch(/Make a link|<script/);

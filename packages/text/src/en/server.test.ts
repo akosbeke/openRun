@@ -186,15 +186,15 @@ it('offers a calendar link', () => {
   const { calendar } = server.account;
   expect(calendar).toEqual({
     title: 'Calendar link',
-    what: 'Subscribe to this address in your calendar app to see your sessions there. Changes can take hours to show, and longer in Google Calendar.',
+    what: 'With a link, your calendar app can show your sessions. Changes can take hours to show there, and longer in Google Calendar.',
     who: 'Anyone with the link can see your sessions and when you ran. Google Calendar only works if this server can be reached from the internet.',
     make: 'Make a link',
     replace: 'Replace the link',
     remove: 'Remove the link',
     copy: 'Copy',
     copied: 'Copied',
-    once: 'Copy the link now: it is shown only once.',
-    oldStops: 'The old link stops working at once.',
+    once: 'Subscribe to this address in your calendar app. Copy it now: it is shown only once.',
+    oldStops: 'If you replace or remove the link, the old one stops working at once.',
     made: expect.any(Function) as unknown,
   });
   expect(calendar.made(USED)).toBe('You made a link on 2026-12-09 09:05 UTC.');

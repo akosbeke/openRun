@@ -195,15 +195,15 @@ it('offers a calendar link', () => {
   const { calendar } = server.account;
   expect(calendar).toEqual({
     title: 'Naptárlink',
-    what: 'Iratkozz fel erre a címre a naptárappodban, és ott is látni fogod az edzéseidet. A változások néha csak órák múlva jelennek meg, a Google Naptárban még később.',
+    what: 'Egy linkkel a naptárappod is meg tudja mutatni az edzéseidet. A változások néha csak órák múlva jelennek meg benne, a Google Naptárban még később.',
     who: 'Aki ismeri a linket, láthatja az edzéseidet, és azt is, hogy mikor futottál. A Google Naptár csak akkor működik, ha ez a szerver elérhető az internetről.',
     make: 'Link létrehozása',
     replace: 'Link cseréje',
     remove: 'Link törlése',
     copy: 'Másolás',
     copied: 'Másolva',
-    once: 'Másold ki most a linket, mert csak egyszer jelenik meg.',
-    oldStops: 'A régi link a cserével azonnal érvényét veszti.',
+    once: 'Iratkozz fel erre a címre a naptárappodban. Másold ki most, mert csak egyszer jelenik meg.',
+    oldStops: 'Ha lecseréled vagy törlöd a linket, a régi azonnal érvényét veszti.',
     made: expect.any(Function) as unknown,
   });
   expect(calendar.made(USED)).toBe('Már van linked. Létrehozva: 2026. dec. 9. 9:05 (UTC).');

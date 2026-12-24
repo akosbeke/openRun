@@ -168,18 +168,18 @@ export function serverPages(plural: Plural) {
       noAssistants: 'No assistants connected.',
       calendar: {
         title: 'Calendar link',
-        what: 'Subscribe to this address in your calendar app to see your sessions there. Changes can take hours to show, and longer in Google Calendar.',
+        what: 'With a link, your calendar app can show your sessions. Changes can take hours to show there, and longer in Google Calendar.',
         who: 'Anyone with the link can see your sessions and when you ran. Google Calendar only works if this server can be reached from the internet.',
         make: 'Make a link',
         // With the new address, in a field
-        once: 'Copy the link now: it is shown only once.',
+        once: 'Subscribe to this address in your calendar app. Copy it now: it is shown only once.',
         copy: 'Copy',
         copied: 'Copied',
         // at: when the link was made
         made: (at: string) => `You made a link on ${timeText(at)}.`,
         replace: 'Replace the link',
-        // Below replace
-        oldStops: 'The old link stops working at once.',
+        // Below replace and remove
+        oldStops: 'If you replace or remove the link, the old one stops working at once.',
         remove: 'Remove the link',
       },
       changePassword: { title: 'Change password', action: 'Change password' },

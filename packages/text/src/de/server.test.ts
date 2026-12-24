@@ -195,15 +195,15 @@ it('offers a calendar link', () => {
   const { calendar } = server.account;
   expect(calendar).toEqual({
     title: 'Kalenderlink',
-    what: 'Abonniere diese Adresse in deiner Kalender-App, um deine Einheiten dort zu sehen. Änderungen erscheinen manchmal erst nach Stunden, in Google Kalender noch später.',
+    what: 'Mit einem Link kann deine Kalender-App deine Einheiten anzeigen. Änderungen erscheinen dort manchmal erst nach Stunden, in Google Kalender noch später.',
     who: 'Wer den Link hat, kann deine Einheiten sehen und wann du gelaufen bist. Google Kalender funktioniert nur, wenn dieser Server aus dem Internet erreichbar ist.',
     make: 'Link erstellen',
     replace: 'Link ersetzen',
     remove: 'Link entfernen',
     copy: 'Kopieren',
     copied: 'Kopiert',
-    once: 'Kopiere den Link jetzt: Er wird nur einmal angezeigt.',
-    oldStops: 'Der alte Link funktioniert dann sofort nicht mehr.',
+    once: 'Abonniere diese Adresse in deiner Kalender-App. Kopiere sie jetzt: Sie wird nur einmal angezeigt.',
+    oldStops: 'Wenn du den Link ersetzt oder entfernst, funktioniert der alte sofort nicht mehr.',
     made: expect.any(Function) as unknown,
   });
   expect(calendar.made(USED)).toBe('Du hast am 9. Dez. 2026, 09:05 Uhr (UTC) einen Link erstellt.');
