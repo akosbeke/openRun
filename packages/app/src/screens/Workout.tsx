@@ -21,21 +21,23 @@ import {
   linkableRuns,
   logFor,
   runBestEfforts,
-  shortenLimits,
   strengthChecklist,
 } from '@plansays/engine';
+import { canSetStartTime, startTimeOf } from '@plansays/training';
+import type { StartTime, StartTimes } from '@plansays/training';
 import { BackLink } from '../components/BackLink';
 import { HeatSheet } from '../components/HeatSheet';
 import { LinkSheet, runLinkRows } from '../components/LinkSheet';
 import type { RunLinkRequest } from '../components/LinkSheet';
 import { LogSheet, logStart } from '../components/LogSheet';
-import { MoveSheet, moveDays } from '../components/MoveSheet';
+import { MoveSheet } from '../components/MoveSheet';
 import { RaceResultSheet } from '../components/RaceResultSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { HeroBody, useSessionHero } from '../components/SessionHero';
 import type { SessionHero } from '../components/SessionHero';
-import { SessionSheet, heatOff } from '../components/SessionSheet';
+import { SessionSheet } from '../components/SessionSheet';
 import { ShortenSheet } from '../components/ShortenSheet';
+import { StartTimeSheet } from '../components/StartTimeSheet';
 import { StepList } from '../components/StepList';
 import { StrengthBlock } from '../components/StrengthBlock';
 import { WatchStatus } from '../components/WatchStatus';
@@ -48,6 +50,8 @@ import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
+import { startTimeText } from '../lib/dayState';
+import { factLine } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import type { Propose } from '../lib/planStore';
 import { fitnessSourceLines } from '../lib/raceStats';
@@ -115,26 +119,20 @@ type Activities = { activities: readonly ActivityRecord[] };
 
 type Watch = { watch: WatchState; onTurnOn: () => void };
 
-// until: the plan's last day in its chain
-type MoveProps = {
+// until: the plan's last day in its chain; startTimes: of the current plan only; onStartTime:
+// without a time removes it, and throws the engine's refusal
+type ChangeProps = {
   plan: Plan;
   date: IsoDate;
   today: IsoDate;
   until?: IsoDate;
   propose: Propose;
+  startTimes?: StartTimes | undefined;
+  onStartTime: (sessionId: string, time?: StartTime) => void;
   go: Go;
 };
 
-type PageProps = MoveProps & ReadOnly & Notices;
-
-const canMove = (session: RunSession | StrengthSession, { plan, today, until }: MoveProps) =>
-  moveDays(plan, session, today, until).length > 0;
-
-const canChange = (session: RunSession | StrengthSession, move: MoveProps) =>
-  canMove(session, move) ||
-  (session.kind === 'run' &&
-    (shortenLimits(move.plan, session.id, move.today) !== undefined ||
-      heatOff(move.plan, session, move.today) === undefined));
+type PageProps = ChangeProps & ReadOnly & Notices;
 
 // A workout of a past plan or of the follower is read-only: nothing on it can be changed
 function Page({
@@ -143,13 +141,20 @@ function Page({
   readOnly,
   notices,
   children,
-  ...move
+  plan,
+  date,
+  today,
+  until,
+  propose,
+  startTimes,
+  onStartTime,
+  go,
 }: PageProps & { session: Session; hero: SessionHero; children: ReactNode }) {
-  const { format, plan: words } = useText();
-  const { plan, date, today, until, propose, go } = move;
-  const [sheet, setSheet] = useState<'session' | 'move' | 'shorten' | 'heat'>();
+  const text = useText();
+  const [sheet, setSheet] = useState<'session' | 'move' | 'shorten' | 'heat' | 'startTime'>();
   const close = () => setSheet(undefined);
   const movable = session.kind === 'run' || session.kind === 'strength' ? session : undefined;
+  const time = startTimeOf({ startTimes }, session);
   return (
     <div className="workout-page columns">
       <div {...fillProps('effort-hero', effort)} data-session={session.id}>
@@ -162,14 +167,17 @@ function Page({
               <Icon name="back" />
             </BackLink>
           }
-          sub={format.date(session.date, 'long')}
+          sub={factLine(
+            text.format.date(session.date, 'long'),
+            startTimeText(session, { plan, startTimes }, text),
+          )}
           action={
+            // Whatever else can change, a start time can be set
             !readOnly &&
-            movable &&
-            canChange(movable, move) && (
+            canSetStartTime(plan, session, today) && (
               <IconButton
                 icon="more"
-                label={words.session.page.more}
+                label={text.plan.session.page.more}
                 onClick={() => setSheet('session')}
               />
             )
@@ -182,15 +190,17 @@ function Page({
         {notices}
         {children}
       </div>
-      {sheet === 'session' && movable && (
+      {sheet === 'session' && (
         <SessionSheet
           plan={plan}
-          session={movable}
+          session={session}
           today={today}
           {...(until !== undefined && { until })}
           onMove={() => setSheet('move')}
           onShorten={() => setSheet('shorten')}
           onHeat={() => setSheet('heat')}
+          {...(time !== undefined && { time })}
+          onStartTime={() => setSheet('startTime')}
           onClose={close}
         />
       )}
@@ -216,6 +226,13 @@ function Page({
       )}
       {sheet === 'heat' && session.kind === 'run' && (
         <HeatSheet plan={plan} session={session} today={today} propose={propose} onClose={close} />
+      )}
+      {sheet === 'startTime' && (
+        <StartTimeSheet
+          {...(time !== undefined && { time })}
+          onSave={(next) => onStartTime(session.id, next)}
+          onClose={close}
+        />
       )}
     </div>
   );
@@ -486,7 +503,8 @@ function StrengthPage({ session, ...page }: PageProps & { session: StrengthSessi
   );
 }
 
-// An activity is not sent to the Watch and can't be moved or shortened, only removed
+// An activity is not sent to the Watch and can't be moved or shortened, only given a start time or
+// removed
 function ActivityPage({
   session,
   activities,

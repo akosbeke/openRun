@@ -515,3 +515,40 @@ describe('DayPanel with a planned activity', () => {
     expect(row.textContent).not.toContain('Planned');
   });
 });
+
+describe('DayPanel with a start time', () => {
+  const startTimes = { [cruise.id]: '18:00' };
+
+  it('shows it beside the word above the title', () => {
+    render(<DayPanel ctx={ctx(RUN_DAY, { startTimes })} date={RUN_DAY} />);
+    expect(kicker()).toBe('Threshold · 18:00');
+  });
+
+  it('shows none once the run is logged', async () => {
+    const plan = logged({ effort: 5 });
+    render(<DayPanel ctx={ctx(RUN_DAY, { plan, startTimes })} date={RUN_DAY} />);
+    await act(async () => undefined);
+    expect(kicker()).toBe('Done');
+    expect(screen.queryByText(/18:00/)).toBeNull();
+  });
+
+  it('shows it on the next run under a rest day', () => {
+    const next = runOn(benchmark, '2026-11-28');
+    const at = ctx(REST_DAY, { startTimes: { [next.id]: '09:00' } });
+    render(<DayPanel ctx={at} date={REST_DAY} />);
+    expect(screen.getByRole('link', { name: /^Tomorrow · 09:00 / })).toBeTruthy();
+  });
+
+  it('shows it on an activity beside the run', () => {
+    const plan = withActivity(
+      benchmark,
+      { date: '2026-12-19', type: 'yoga', minutes: 30 },
+      '2026-12-11',
+    );
+    const yoga = sessionsOn(plan, '2026-12-19').find((s) => s.kind === 'activity');
+    const at = ctx('2026-12-19', { plan, startTimes: { [yoga?.id ?? '']: '20:00' } });
+    render(<DayPanel ctx={at} date="2026-12-19" />);
+    expect(screen.getByText('Planned · 20:00')).toBeTruthy();
+    expect(kicker()).not.toContain('20:00');
+  });
+});

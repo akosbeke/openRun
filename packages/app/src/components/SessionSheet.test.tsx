@@ -1,22 +1,28 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { logSession } from '@plansays/engine';
 import type { IsoDate, Plan } from '@plansays/engine';
+import type { StartTime } from '@plansays/training';
 import { vi } from 'vitest';
 import { findSession } from '../lib/dates';
-import { fixturePlans } from '../test/plans';
+import { fixturePlans, withActivity, withTuneUp } from '../test/plans';
 import { SessionSheet } from './SessionSheet';
 
 const { benchmark } = fixturePlans;
 const TODAY = '2026-12-11';
 
-const show = (id: string, today: IsoDate = TODAY, until?: IsoDate, plan: Plan = benchmark) => {
+const show = (
+  id: string,
+  today: IsoDate = TODAY,
+  until?: IsoDate,
+  plan: Plan = benchmark,
+  time?: StartTime,
+) => {
   const session = findSession(plan, id);
-  if (session?.kind !== 'run' && session?.kind !== 'strength') {
-    throw new Error(`expected a run or strength session ${id}`);
-  }
+  if (!session) throw new Error(`expected a session ${id}`);
   const onMove = vi.fn();
   const onShorten = vi.fn();
   const onHeat = vi.fn();
+  const onStartTime = vi.fn();
   render(
     <SessionSheet
       plan={plan}
@@ -26,10 +32,12 @@ const show = (id: string, today: IsoDate = TODAY, until?: IsoDate, plan: Plan = 
       onMove={onMove}
       onShorten={onShorten}
       onHeat={onHeat}
+      {...(time !== undefined && { time })}
+      onStartTime={onStartTime}
       onClose={vi.fn()}
     />,
   );
-  return { onMove, onShorten, onHeat };
+  return { onMove, onShorten, onHeat, onStartTime };
 };
 
 const options = () =>
@@ -46,6 +54,7 @@ describe('SessionSheet', () => {
       ['Move to another day Within this week ', false],
       ['Shorten Same session, less time ', false],
       ['Hot day Eases the paces for the heat ', false],
+      ['Start time Not set ', false],
     ]);
     const [move, shorten] = options();
     if (!move || !shorten) throw new Error('expected two rows');
@@ -61,6 +70,7 @@ describe('SessionSheet', () => {
       ['Move to another day Within this week ', false],
       ["Shorten A time trial can't be shortened ", true],
       ['Hot day Eases the paces for the heat ', false],
+      ['Start time Not set ', false],
     ]);
   });
 
@@ -71,7 +81,10 @@ describe('SessionSheet', () => {
 
   it('offers no Shorten for strength', () => {
     show('2026-12-16-strength-1');
-    expect(rows()).toEqual([['Move to another day Within this week ', false]]);
+    expect(rows()).toEqual([
+      ['Move to another day Within this week ', false],
+      ['Start time Not set ', false],
+    ]);
   });
 
   it('offers Hot day for an upcoming run and not for strength', () => {
@@ -118,6 +131,29 @@ describe('SessionSheet', () => {
       ['Move to another day No free day this week ', true],
       ['Shorten Same session, less time ', false],
       ['Hot day Eases the paces for the heat ', false],
+      ['Start time Not set ', false],
     ]);
+  });
+
+  it('shows the start time that is set and opens it', () => {
+    const { onStartTime } = show('2026-12-15-run-1', TODAY, undefined, benchmark, '18:00');
+    expect(rows()).toContainEqual(['Start time 18:00 ', false]);
+    fireEvent.click(screen.getByRole('button', { name: /^Start time/ }));
+    expect(onStartTime).toHaveBeenCalledOnce();
+  });
+
+  it('offers only a start time for a race, a tune-up and an activity', () => {
+    const hiked = withActivity(benchmark, { date: '2026-12-18', type: 'hike', minutes: 90 }, TODAY);
+    const raced = withTuneUp(benchmark, { date: '2026-12-19', distanceM: 5000 });
+    for (const [plan, kind] of [
+      [benchmark, 'race'],
+      [hiked, 'activity'],
+      [raced, 'tuneUp'],
+    ] as const) {
+      const session = plan.weeks.flatMap((w) => w.sessions).find((x) => x.kind === kind);
+      show(session?.id ?? '', TODAY, undefined, plan);
+      expect(rows(), kind).toEqual([['Start time Not set ', false]]);
+      cleanup();
+    }
   });
 });

@@ -7,8 +7,9 @@ import type {
   Session,
 } from '@plansays/engine';
 import { nextRunAfter, sessionsOn } from '../lib/dates';
-import { dayTitle, mainSession, restLine, sessionState } from '../lib/dayState';
+import { dayTitle, mainSession, restLine, sessionState, startTimeText } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
+import { factLine } from '../lib/format';
 import { toHash } from '../lib/route';
 import { dayEffort } from '../lib/session';
 import { nameClass } from '../lib/ownWords';
@@ -34,9 +35,16 @@ function SessionPanel({
   session: Session;
   run: RunSummary | undefined;
 }) {
-  const { bars, figures, mark = 'chevron', ...head } = useSessionHero(session, ctx, run);
+  const text = useText();
+  const { bars, figures, mark = 'chevron', kicker, ...head } = useSessionHero(session, ctx, run);
   return (
-    <EffortPanel {...head} icon={mark} href={workoutHref(session, date)} session={session.id}>
+    <EffortPanel
+      {...head}
+      kicker={factLine(kicker, startTimeText(session, ctx, text))}
+      icon={mark}
+      href={workoutHref(session, date)}
+      session={session.id}
+    >
       <HeroBody bars={bars} figures={figures} size="panel" />
     </EffortPanel>
   );
@@ -50,7 +58,9 @@ function NextRun({ ctx, date }: { ctx: DayContext; date: IsoDate }) {
   return (
     <a {...fillProps('next-run', dayEffort(next, ctx.plan.profile))} href={workoutHref(next, date)}>
       <span className="next-run-text">
-        <span className="next-run-day">{dayTitle(next.date, ctx.today, text)}</span>{' '}
+        <span className="next-run-day">
+          {factLine(dayTitle(next.date, ctx.today, text), startTimeText(next, ctx, text))}
+        </span>{' '}
         <span className={nameClass('next-run-name', next)}>
           {text.plan.session.nameAndSize(next, unit, { unbroken: true })}
         </span>
@@ -66,7 +76,10 @@ function PlannedRow({ ctx, session }: { ctx: DayContext; session: ActivitySessio
   const text = useText();
   const state = sessionState(session, ctx);
   const done = state === 'done';
-  const note = text.plan.session.activityNote(state, session.effort);
+  const note = factLine(
+    text.plan.session.activityNote(state, session.effort),
+    startTimeText(session, ctx, text),
+  );
   return (
     <li>
       <a

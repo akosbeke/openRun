@@ -150,7 +150,11 @@ describe('setting a start time', () => {
     );
     expect(canSetStartTime(plan, run, run.date)).toBe(true);
     expect(canSetStartTime(planOf(logged), run, run.date)).toBe(false);
-    expect(() => setTime(logged, run, '18:00', run.date)).toThrow(InvalidRequestError);
+    for (const time of ['18:00', undefined]) {
+      expect(() => setTime(logged, run, time, run.date)).toThrow(
+        expect.objectContaining({ problem: { code: 'start-time-logged' } }),
+      );
+    }
   });
 
   it('is refused without a plan', () => {
@@ -188,6 +192,14 @@ describe('a start time after a plan change', () => {
       { op: 'shortenSession', args: { sessionId: run.id, target: { seconds: 1800 } } },
     ],
     ['heat', { op: 'hotDay', args: { day: { date: run.date, celsius: 32 } } }],
+    ['easing off', { op: 'easeOff', args: { window: { start: TODAY, days: 14 } } }],
+    [
+      'altitude',
+      {
+        op: 'atAltitude',
+        args: { stay: { window: { start: '2026-12-14', days: 7 }, metres: 3000 } },
+      },
+    ],
   ])('is kept by %s and by undoing it', (_what, body) => {
     const after = change(timed, body);
     expect(planned(after, run.id)).not.toEqual(run);

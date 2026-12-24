@@ -12,7 +12,7 @@ export const isStartTime = (v: unknown): v is StartTime =>
   typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
 export const startTimeOf = (
-  doc: Pick<TrainingDocument, 'startTimes'>,
+  doc: { readonly startTimes?: StartTimes | undefined },
   session: Session,
 ): StartTime | undefined => doc.startTimes?.[plannedId(session)];
 
@@ -41,7 +41,9 @@ export function withStartTime(
     throw new InvalidRequestError('sessionId', 'is in the past', { code: 'session-past' });
   }
   if (!canSetStartTime(plan, session, op.today)) {
-    throw new InvalidRequestError('sessionId', 'a logged session takes no start time');
+    throw new InvalidRequestError('sessionId', 'a logged session takes no start time', {
+      code: 'start-time-logged',
+    });
   }
   const id = plannedId(session);
   const others = Object.entries(doc.startTimes ?? {}).filter(([key]) => key !== id);

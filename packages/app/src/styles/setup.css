@@ -186,11 +186,11 @@ legend.setup-label {
 }
 
 /* The look of iOS ignores the width and makes the field run off the page */
-.setup-input[type='date'] {
+.setup-input:is([type='date'], [type='time']) {
   appearance: none;
 }
 
-/* iOS centres the value of a date field */
+/* iOS centres the value of a date or time field */
 .setup-input::-webkit-date-and-time-value {
   text-align: left;
 }

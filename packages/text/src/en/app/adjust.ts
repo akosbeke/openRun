@@ -76,6 +76,7 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
           noPaces: 'No pace targets to ease',
         },
       },
+      startTime: { title: 'Start time', notSet: 'Not set' },
     },
 
     // shared.previewChange, where the button has less room
@@ -181,6 +182,9 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
         `Paces ease from ${f.temperature(from, unit)}. From ${f.temperature(noPacesFrom, unit)} the run goes by effort and heart rate.`,
       clear: 'Not hot after all',
     },
+
+    // The time of day a session starts
+    startTime: { time: 'Time', remove: 'Remove the time' },
 
     log: {
       outcome: 'Outcome',

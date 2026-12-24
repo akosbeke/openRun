@@ -868,7 +868,7 @@ export const EXAMPLES: Examples<Shown> = {
         [{ session: RUN, state: 'upcoming' }, MOVED, [], 'km'],
         [{ session: STRENGTH_DAY, state: 'skipped' }, undefined, [LOGGED_RIDE], 'km'],
         [{ session: { ...RUN, nameId: 'easy' }, state: 'waiting' }, undefined, [], 'km'],
-        [{ session: HIKE, state: 'upcoming' }, undefined, [], 'km'],
+        [{ session: HIKE, state: 'upcoming', startTime: '9:00' }, undefined, [], 'km'],
         [{ session: TUNE_UP, state: 'upcoming' }, undefined, [], 'km'],
       ],
       effortShape: [[[2, 4, 1, 5, 3]]],

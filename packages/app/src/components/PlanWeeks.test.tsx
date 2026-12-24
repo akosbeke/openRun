@@ -635,3 +635,22 @@ describe('dragging a session', () => {
     expect(document.querySelector('[data-drag-id]')).toBeNull();
   });
 });
+
+describe('PlanWeeks with start times', () => {
+  const run = sessionOn(benchmark, '2026-11-26');
+  const strength = sessionOn(benchmark, '2026-11-26', 'strength');
+  const startTimes = { [run.id]: '18:00', [strength.id]: '19:30' };
+
+  it('shows the time on its own line under the name, and reads it out', () => {
+    show(benchmark, FIRST_DAY, { startTimes });
+    const timed = row(/^Thursday 26 November, .*, 18:00, planned$/);
+    expect(within(timed).getByText('18:00').className).toBe('plan-day-note');
+    expect(within(row(/19:30, planned$/)).getByText('19:30')).toBeTruthy();
+  });
+
+  it('shows no time for a run that is logged', () => {
+    show(log(benchmark, '2026-11-26', 'skipped'), '2026-11-26', { startTimes });
+    expect(screen.queryByText(/18:00/)).toBeNull();
+    expect(screen.queryByRole('link', { name: /18:00/ })).toBeNull();
+  });
+});

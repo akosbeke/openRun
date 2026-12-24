@@ -47,6 +47,7 @@ it('lists what can be changed about a session', () => {
         noPaces: 'Ohne Pace-Vorgaben',
       },
     },
+    startTime: { title: 'Startzeit', notSet: 'Nicht festgelegt' },
   });
 });
 
@@ -288,4 +289,8 @@ it('asks before a new plan replaces the current one', () => {
     body: 'Dein aktueller Plan bleibt unter „Frühere Pläne“ erhalten, als abgebrochen.',
     confirm: 'Neuen Plan starten',
   });
+});
+
+it('asks for a start time', () => {
+  expect(adjust.startTime).toEqual({ time: 'Uhrzeit', remove: 'Uhrzeit entfernen' });
 });

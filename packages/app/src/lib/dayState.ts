@@ -9,11 +9,14 @@ import type {
 } from '@plansays/engine';
 import { addDays, nearDay, planRange, sessionsOn } from './dates';
 import type { SessionState, Text } from '@plansays/text';
-import { sized } from './format';
+import { startTimeOf } from '@plansays/training';
+import type { StartTimes } from '@plansays/training';
+import { sized, startTime } from './format';
 import { dayEffort } from './session';
 
 // end: the plan's last day, when the plan that follows takes over within its last week;
-// activities: the stored ones, which make a planned activity done
+// activities: the stored ones, which make a planned activity done; startTimes: of the
+// current plan only
 export interface DayContext {
   plan: Plan;
   end?: IsoDate | undefined;
@@ -21,6 +24,7 @@ export interface DayContext {
   pendingIds: readonly string[];
   goalResult?: RaceResult | undefined;
   activities?: readonly ActivityRecord[] | undefined;
+  startTimes?: StartTimes | undefined;
 }
 
 const MIN_SCALE_S = 3600;
@@ -40,6 +44,16 @@ export function sessionState(s: Session, ctx: DayContext): SessionState {
     return 'past';
   }
   return s.date === ctx.today ? 'today' : 'upcoming';
+}
+
+// The start time to show with a session; none once it is logged, as the log says what happened
+export function startTimeText(
+  session: Session,
+  ctx: Pick<DayContext, 'plan' | 'startTimes'>,
+  text: Text,
+): string | undefined {
+  const time = startTimeOf(ctx, session);
+  return time === undefined || logFor(ctx.plan, session.id) ? undefined : startTime(time, text);
 }
 
 export function shownRange({ plan, end }: DayContext): { start: IsoDate; end: IsoDate } {
@@ -101,7 +115,11 @@ export function dayLabel(
 ): string {
   const day =
     sessions.length > 0
-      ? sessions.map((session) => ({ session, state: sessionState(session, ctx) }))
+      ? sessions.map((session) => ({
+          session,
+          state: sessionState(session, ctx),
+          startTime: startTimeText(session, ctx, text),
+        }))
       : isOutside(date, ctx)
         ? 'outsidePlan'
         : 'rest';

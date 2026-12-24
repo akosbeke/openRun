@@ -11,6 +11,7 @@ import {
   LONG_NAMES,
   RACE,
   SETUP_STEPS,
+  START_TIMES,
   done,
   expectFits,
   expectLabelsFit,
@@ -127,6 +128,12 @@ const setup = (step: string, kind: string): Screen => ({
   hash: `/setup/${step}`,
   data: { 'openrun.setupDraft': { ...DRAFT, kind } },
 });
+// With a start time on every session
+const timed = (hash: string): Screen => ({
+  name: `start time: ${hash}`,
+  hash,
+  data: { ...DATA, 'openrun.startTimes': START_TIMES },
+});
 const empty = (hash: string): Screen => ({ name: `no plan: ${hash}`, hash, data: {} });
 
 // An export with more to say: a run and a setting that can't be read, and a gap of its own
@@ -167,6 +174,10 @@ const SCREENS: Record<string, readonly Screen[]> = {
     '/settings/data',
     ...[hard, done, strength, race].map(workout),
   ].map(page),
+  'start times': [
+    ...['/today?date=2026-12-16', '/today?date=2026-12-17', '/today?date=2027-01-24', '/plan'],
+    ...[hard, strength, race].map(workout),
+  ].map(timed),
   // The server and which training to keep are only on the iPhone: KeepWhichSheet.test.tsx
   sheets: [
     sheet('Adjust', '/plan', adjust()),
@@ -183,6 +194,7 @@ const SCREENS: Record<string, readonly Screen[]> = {
     }),
     sheet('Altitude', '/plan', adjust('altitude')),
     sheet('Session', workout(hard), session()),
+    sheet('Start time', workout(hard), session('startTime')),
     sheet('Shorten', workout(hard), session('shorten')),
     sheet('Move', workout(hard), session('move')),
     sheet('A change', workout(hard), async (page, text) => {

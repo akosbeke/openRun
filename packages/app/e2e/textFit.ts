@@ -49,6 +49,11 @@ export const done = sessionThat((s) => s.kind === 'run' && s.date === run.date);
 export const strength = sessionThat((s) => s.kind === 'strength' && s.date > TODAY);
 export const race = sessionThat((s) => s.kind === 'race');
 
+// Every session of the plan at the widest time of day
+export const START_TIMES = Object.fromEntries(
+  plan.weeks.flatMap((w) => w.sessions).map((s) => [s.id, '20:00']),
+);
+
 const { track, ...summary } = run;
 export const DATA = {
   ...storedPlan(plan, [

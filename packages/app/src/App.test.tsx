@@ -4300,6 +4300,15 @@ describe('App with start times it cannot read', () => {
     expect(localStorage.getItem(START_TIMES_KEY)).toBe('not json');
   });
 
+  it('says nothing without a plan to set them in', async () => {
+    localStorage.setItem(START_TIMES_KEY, 'not json');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.location.hash = '#/today?date=2026-12-11';
+    render(<App />);
+    await screen.findByRole('navigation');
+    expect(screen.queryByText(START_TIMES_UNREADABLE)).toBeNull();
+  });
+
   it('says nothing when it can read them', async () => {
     storeFixture('benchmark');
     localStorage.setItem(START_TIMES_KEY, '{"2026-12-14-run-1":"18:00"}');
@@ -4307,6 +4316,51 @@ describe('App with start times it cannot read', () => {
     render(<App />);
     await screen.findByRole('navigation');
     expect(screen.queryByText(START_TIMES_UNREADABLE)).toBeNull();
+  });
+});
+
+describe('App start times', () => {
+  const RUN = '2026-12-26-run-1';
+  const openTime = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Start time/ }));
+  };
+  const stored = () => JSON.parse(localStorage.getItem(START_TIMES_KEY) ?? 'null') as unknown;
+
+  it('a time saves at once, is no plan change, and stays with a moved session until removed', async () => {
+    storeFixture('benchmark');
+    window.location.hash = `#/workout/${RUN}?date=2026-12-11`;
+    render(<App />);
+    await openTime();
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '18:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await dateLabel('Sat 26 Dec 2026 · 18:00')).toBeTruthy();
+    expect(stored()).toEqual({ [RUN]: '18:00' });
+    expect(storedChain().history).toEqual([]);
+
+    await openMove();
+    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(await dateLabel('Fri 25 Dec 2026 · 18:00')).toBeTruthy();
+
+    await openTime();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the time' }));
+    expect(await dateLabel('Fri 25 Dec 2026')).toBeTruthy();
+    expect(stored()).toBeNull();
+  });
+
+  it('shows no time on the pages of the next plan', async () => {
+    const chain = rebuildNext(newChainState(fixturePlans.benchmark, newId(new Date())), 'km');
+    saveChain(writeStorage, chain);
+    const next = chain.next?.plan.weeks[0]?.sessions[0];
+    if (next === undefined) throw new Error('expected a next plan');
+    localStorage.setItem(START_TIMES_KEY, JSON.stringify({ [next.id]: '18:00' }));
+    window.location.hash = `#/past/next/workout/${next.id}?date=2026-12-11`;
+    render(<App />);
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByText(/18:00/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
   });
 });
 

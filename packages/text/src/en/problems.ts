@@ -113,6 +113,8 @@ export function problemText(f: Format, plural: Plural) {
         return 'This session is no longer in your plan.';
       case 'session-past':
         return 'This session is in the past.';
+      case 'start-time-logged':
+        return "The start time of a logged session can't be changed.";
       case 'move-after-plan':
         return `This plan ends on ${f.date(problem.params.until, 'short')}. Pick a day up to then.`;
       case 'move-race':

@@ -138,6 +138,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'move-tune-up': [[NONE, "A tune-up race can't be moved."]],
   'move-activity': [[NONE, "A planned activity can't be moved. Remove it and add it again."]],
   'move-logged': [[NONE, "A logged session can't be moved."]],
+  'start-time-logged': [[NONE, "The start time of a logged session can't be changed."]],
   'move-same-day': [[NONE, 'This session is already on that day. Pick another day.']],
   'move-other-week': [[NONE, 'A session can only move within its own week.']],
   'move-past-race': [[NONE, 'Pick a day before your race.']],

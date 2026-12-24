@@ -219,8 +219,10 @@ describe('text size', () => {
     expect(sizes).toHaveLength(2);
   });
 
-  it('a date field leaves out the look of iOS, which is wider than the page', () => {
-    expect(read('./setup.css')).toMatch(/\.setup-input\[type='date'\] \{[^}]*appearance: none/);
+  it('a date or time field leaves out the look of iOS, which is wider than the page', () => {
+    expect(read('./setup.css')).toMatch(
+      /\.setup-input:is\(\[type='date'\], \[type='time'\]\) \{[^}]*appearance: none/,
+    );
   });
 
   it('text in a field is never under 16 px, as iOS would zoom in', () => {

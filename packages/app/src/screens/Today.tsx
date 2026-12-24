@@ -10,6 +10,7 @@ import type {
   SessionLog,
 } from '@plansays/engine';
 import { chainEnd, chainPart, logFor } from '@plansays/engine';
+import type { StartTimes } from '@plansays/training';
 import type { SyncedChange } from '@plansays/text';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { ActivitySuggestion } from '../components/ActivitySuggestion';
@@ -88,6 +89,7 @@ export const Today: FC<{
   go: Go;
   runs: readonly RunSummary[];
   activities: readonly ActivityRecord[];
+  startTimes?: StartTimes | undefined;
   hr: LoadHr;
   pendingIds: readonly string[];
   pendingTreadmill: readonly PendingTreadmill[];
@@ -117,6 +119,7 @@ export const Today: FC<{
   go,
   runs,
   activities,
+  startTimes,
   hr,
   pendingIds,
   pendingTreadmill,
@@ -148,6 +151,7 @@ export const Today: FC<{
     pendingIds,
     goalResult,
     activities,
+    startTimes,
   };
   const { start, end } = shownRange(ctx);
   const text = useText();

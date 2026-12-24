@@ -208,6 +208,16 @@ describe('labels for screen readers', () => {
     );
   });
 
+  it('says the start time of a session after its size', () => {
+    const timed = { session: run, state: 'today', startTime: '18:00' } as const;
+    expect(words.dayLabel(run.date, [timed, { session: strength, state: 'today' }], [], 'km')).toBe(
+      'Donnerstag, 26. November, 400er-Wiederholungen 8 km, 18:00, geplant, Krafttraining 45 min, geplant',
+    );
+    expect(words.rowLabel(timed, undefined, [], 'km')).toBe(
+      'Donnerstag, 26. November, 400er-Wiederholungen, 8 km, 18:00, geplant',
+    );
+  });
+
   it('has the note of a session before its size', () => {
     const label = (session: Session) =>
       words.rowLabel({ session, state: 'today' }, undefined, [], 'km');

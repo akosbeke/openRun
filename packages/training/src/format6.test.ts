@@ -1,5 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
+import { readProblem } from '@plansays/engine';
+import type { Problem } from '@plansays/engine';
 import { checkDocument } from './check.js';
 import type { Operation } from './operation.js';
 import { parseOperation } from './parse.js';
@@ -24,5 +26,11 @@ describe('data saved in format 6', () => {
       ['setStartTime', false],
     ]);
     for (const op of operations) expect(parseOperation(op, '2026-12-14')).toEqual(op);
+  });
+
+  it('reads the refusal of a start time without a loss', () => {
+    const problems = golden('problems.json') as Problem[];
+    expect(problems.map(({ code }) => code)).toEqual(['start-time-logged']);
+    for (const problem of problems) expect(readProblem(problem)).toEqual(problem);
   });
 });

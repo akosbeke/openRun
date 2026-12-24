@@ -119,3 +119,8 @@ it('has whole sentences for each unit', () => {
     mi: 'Other distance in miles',
   });
 });
+
+it('asks for a start time', () => {
+  expect(adjust.sessionOption.startTime).toEqual({ title: 'Start time', notSet: 'Not set' });
+  expect(adjust.startTime).toEqual({ time: 'Time', remove: 'Remove the time' });
+});

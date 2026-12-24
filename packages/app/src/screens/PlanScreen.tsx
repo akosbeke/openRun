@@ -25,7 +25,7 @@ import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
-import type { ArchivedPlan, HistoryEntry } from '@plansays/training';
+import type { ArchivedPlan, HistoryEntry, StartTimes } from '@plansays/training';
 import type { ArchiveList } from '../lib/archiveStore';
 import { raceSession, weekOn } from '../lib/dates';
 import { onFirstClick } from '../lib/navigation';
@@ -56,6 +56,7 @@ type Editable = {
   onUndo: (id: string) => void;
   pendingIds: readonly string[];
   goalResult?: RaceResult | undefined;
+  startTimes?: StartTimes | undefined;
   propose: Propose;
   chain: Chain;
   archive: ArchiveList;
@@ -191,6 +192,7 @@ export const PlanScreen: FC<
     onUndo,
     pendingIds,
     goalResult,
+    startTimes,
     propose,
     chain,
     archive,
@@ -228,7 +230,7 @@ export const PlanScreen: FC<
         <PlanWeeks
           ref={weeks}
           plan={shown}
-          ctx={{ plan: shown, today, pendingIds, goalResult }}
+          ctx={{ plan: shown, today, pendingIds, goalResult, startTimes }}
           href={(id) => toHash({ name: 'workout', id }, date)}
           activities={activities}
           until={shown === plan ? undefined : end}

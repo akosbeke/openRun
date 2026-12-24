@@ -49,6 +49,7 @@ export interface ProblemParams {
 
   readonly 'session-not-in-plan': undefined;
   readonly 'session-past': undefined;
+  readonly 'start-time-logged': undefined;
   readonly 'move-after-plan': { readonly until: IsoDate };
   readonly 'move-race': undefined;
   readonly 'move-tune-up': undefined;
@@ -214,6 +215,7 @@ const CHECKS: {
   'no-week-left': { after: among('result', 'today') },
   'session-not-in-plan': null,
   'session-past': null,
+  'start-time-logged': null,
   'move-after-plan': { until: day },
   'move-race': null,
   'move-tune-up': null,

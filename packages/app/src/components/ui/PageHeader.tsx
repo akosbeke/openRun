@@ -12,7 +12,7 @@ export const PageHeader = ({
   back: ReactNode;
   title?: string;
   ownWords?: boolean; // the title is Plan Says Run's own, nothing the runner typed
-  sub?: string;
+  sub?: string | undefined;
   action?: ReactNode;
 }) => (
   <header className={title === undefined ? 'page-header page-header-untitled' : 'page-header'}>

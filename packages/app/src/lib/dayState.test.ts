@@ -13,6 +13,7 @@ import {
   restLine,
   sessionSeconds,
   sessionState,
+  startTimeText,
 } from './dayState';
 import type { DayContext } from './dayState';
 
@@ -311,5 +312,28 @@ describe('dayLabel', () => {
     expect(at(ctx(addDays(run.date, 1)))).toMatch(/, missed$/);
     expect(at(ctx(run.date))).toMatch(/, planned$/);
     expect(at(ctx(addDays(run.date, -1)))).toMatch(/, planned$/);
+  });
+});
+
+describe('startTimeText', () => {
+  const startTimes = { [run.id]: '07:05' };
+
+  it('is the time set for the session, as the language writes it', () => {
+    expect(startTimeText(run, ctx(run.date, { startTimes }), text)).toBe('07:05');
+    expect(startTimeText(run, ctx(run.date, { startTimes }), textFor('hu'))).toBe('7:05');
+  });
+
+  it('is nothing without a time, and for a session that is logged', () => {
+    expect(startTimeText(run, ctx(run.date), text)).toBeUndefined();
+    expect(startTimeText(strength, ctx(run.date, { startTimes }), text)).toBeUndefined();
+    for (const status of ['done', 'skipped'] as const) {
+      const c = ctx(run.date, { plan: logged(plan, run, status), startTimes });
+      expect(startTimeText(run, c, text), status).toBeUndefined();
+    }
+  });
+
+  it('is in the label of its day', () => {
+    const c = ctx(run.date, { startTimes });
+    expect(dayLabel(run.date, [run], c, 'km', text)).toMatch(/, 07:05, planned$/);
   });
 });

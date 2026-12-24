@@ -72,6 +72,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
           noPaces: 'Nincs benne céltempó',
         },
       },
+      startTime: { title: 'Kezdési idő', notSet: 'Nincs megadva' },
     },
 
     preview: PREVIEW,
@@ -164,6 +165,8 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
         `${withEnding(f.temperature(from, unit), '-tól')} lassabbak a tempók. ${withEnding(f.temperature(noPacesFrom, unit), '-tól')} nincs céltempó, intenzitás és pulzus alapján futsz.`,
       clear: 'Mégsincs meleg',
     },
+
+    startTime: { time: 'Időpont', remove: 'Időpont törlése' },
 
     log: {
       outcome: 'Teljesítetted?',

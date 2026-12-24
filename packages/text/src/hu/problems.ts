@@ -114,6 +114,8 @@ export function problemText(f: Format): ProblemText {
         return 'Ez az edzés már nincs a tervedben.';
       case 'session-past':
         return 'Ez az edzés a múltban van.';
+      case 'start-time-logged':
+        return 'A naplózott edzés kezdési idejét nem lehet módosítani.';
       case 'move-after-plan':
         return `Ez a terv ${withEnding(f.date(problem.params.until, 'short'), '-ig')} tart. Válassz egy napot a terv végéig.`;
       case 'move-race':
