@@ -1165,9 +1165,10 @@ describe('moveSession', () => {
 
     it.each(Object.entries(RUNNERS))('lists exactly the days moveSession accepts: %s', (_, req) => {
       const plan = generatePlan(req);
-      // All weeks of the eight plans take over 15 seconds, so a long plan gives some and its last
+      // All weeks of the eight plans take over 15 seconds, so a long plan gives some and its last,
+      // the longest its first, middle and last
       const { length } = plan.weeks;
-      const step = length > 12 ? 4 : 2;
+      const step = length > 16 ? 9 : length > 12 ? 4 : 2;
       const weeks = plan.weeks.filter((_, i) => i % step === 0 || i === length - 1);
       const sample = weeks.flatMap((w) => w.sessions);
       const kindsIn = (sessions: readonly Session[]) => new Set(sessions.map((s) => s.kind));

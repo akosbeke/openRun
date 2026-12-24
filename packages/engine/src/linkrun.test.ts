@@ -199,6 +199,25 @@ describe('linkRun in a neighbouring week', () => {
     expect(logFor(result.plan, longRun.id)).toMatchObject({ date: longRun.date, runId: 'R1' });
   });
 
+  it.each([
+    ['takes its planned strength to a day without strength', '2026-12-11', '2026-12-11'],
+    [
+      'leaves both strength sessions where they are when the day has one',
+      '2026-12-09',
+      '2026-12-03',
+    ],
+  ])('%s', (_what, day, strengthDay) => {
+    const thursday = runs.find((s) => s.date === '2026-12-03') as RunSession;
+    const result = linkRun(plan, thursday.id, summary(day), today);
+    expect(runById(result.plan, result.sessionId)?.date).toBe(day);
+    const strength = result.plan.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.kind === 'strength');
+    const dayOf = (id: string) => strength.find((s) => plannedId(s) === id)?.date;
+    expect(dayOf('2026-12-03-strength-1')).toBe(strengthDay);
+    expect(dayOf('2026-12-09-strength-1')).toBe('2026-12-09');
+  });
+
   it('takes a run of the first week from before a plan that starts mid-week', () => {
     const midweek = generatePlan({ ...benchmarkRequest(), startDate: '2026-11-25' });
     const [session] = midweek.weeks.flatMap(runsIn) as [RunSession];

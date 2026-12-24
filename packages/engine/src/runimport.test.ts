@@ -26,6 +26,7 @@ import type {
   WatchMode,
 } from './types.js';
 import { changeUnit } from './reunit.js';
+import { undoPlan } from './undo.js';
 import { watchWorkout } from './watch.js';
 
 const plan = generatePlan(benchmarkRequest());
@@ -427,6 +428,46 @@ describe('importRun', () => {
       expect(result).not.toHaveProperty('movedFrom');
       expect(result.plan.weeks).toEqual(p.weeks);
       expect(logFor(result.plan, longRun.id)).toMatchObject({ date: longRun.date });
+    });
+
+    const thursday = runs.find((s) => s.date === '2026-12-03') as RunSession;
+    const strengthOf = (p: Plan) =>
+      p.weeks
+        .flatMap((w) => w.sessions)
+        .filter((s) => s.kind === 'strength')
+        .map((s) => [plannedId(s), s.date]);
+
+    it('takes its planned strength to a day without strength', () => {
+      const friday = '2026-12-11';
+      const result = logged(plan, thursday, friday);
+      expect(runById(result.plan, result.sessionId)?.date).toBe(friday);
+      expect(strengthOf(result.plan)).toContainEqual(['2026-12-03-strength-1', friday]);
+    });
+
+    it('leaves both strength sessions where they are when the day has one', () => {
+      const result = logged(plan, thursday, '2026-12-09');
+      expect(runById(result.plan, result.sessionId)?.date).toBe('2026-12-09');
+      expect(result.movedFrom).toEqual({ sessionId: thursday.id, date: thursday.date });
+      expect(strengthOf(result.plan)).toEqual(strengthOf(plan));
+      expect(undoPlan(plan, result.plan).weeks).toEqual(plan.weeks);
+    });
+
+    it('within a week, and when the runner moves it, the strength sessions still swap', () => {
+      const wednesday = '2026-12-02';
+      const swapped = [
+        ['2026-12-02-strength-1', '2026-12-03'],
+        ['2026-12-03-strength-1', wednesday],
+      ];
+      expect(strengthOf(logged(plan, thursday, wednesday).plan)).toEqual(
+        expect.arrayContaining(swapped),
+      );
+      const byHand = moveSession(plan, thursday.id, '2026-12-09').proposed;
+      expect(strengthOf(byHand)).toEqual(
+        expect.arrayContaining([
+          ['2026-12-03-strength-1', '2026-12-09'],
+          ['2026-12-09-strength-1', '2026-12-03'],
+        ]),
+      );
     });
 
     it('two weeks away it is logged on its planned day', () => {
