@@ -1,13 +1,8 @@
 import XCTest
 @testable import PlansaysCapacitorWatch
 
-private let budapest = TimeZone(identifier: "Europe/Budapest")!
-private let newYork = TimeZone(identifier: "America/New_York")!
 private let auckland = TimeZone(identifier: "Pacific/Auckland")!
-
-private func instant(_ iso: String) -> Date {
-    ISO8601DateFormatter().date(from: iso)!
-}
+private let day: TimeInterval = 86400
 
 private func local(_ date: String, _ time: String = "18:00", minutes: Int = 60) -> WantedTime {
     .local(date: date, time: time, durationS: minutes * 60)
@@ -40,23 +35,6 @@ private struct Written {
     func changes(to wanted: [WantedEvent], in zone: TimeZone = budapest) throws -> CalendarChanges {
         try calendarChanges(wanted: wanted, existing: existing, record: record, timeZone: zone)
     }
-}
-
-private extension ExistingEvent {
-    func with(
-        itemId: String? = nil, url: URL?? = nil, title: String? = nil, notes: String?? = nil,
-        times: EventTimes? = nil, isFree: Bool?? = nil
-    ) -> ExistingEvent {
-        ExistingEvent(
-            itemId: itemId ?? self.itemId, url: url ?? self.url, title: title ?? self.title,
-            notes: notes ?? self.notes, times: times ?? self.times, isFree: isFree ?? self.isFree)
-    }
-}
-
-private func shifted(_ times: EventTimes, days: Double) -> EventTimes {
-    EventTimes(
-        start: times.start.addingTimeInterval(days * 86400), end: times.end.addingTimeInterval(days * 86400),
-        allDay: times.allDay)
 }
 
 private func assertChanges(
@@ -217,7 +195,7 @@ final class CalendarChangesTests: XCTestCase {
     func testRepairsAnEventTheRunnerMadeRepeat() throws {
         var calendar = try Written([a])
         let event = calendar.existing[0]
-        calendar.existing.append(event.with(times: shifted(event.times, days: 7)))
+        calendar.existing.append(event.moved(by: 7 * day))
         assertChanges(try calendar.changes(to: [a]), update: ["item-p/a": "p/a"])
         assertChanges(try calendar.changes(to: []), remove: ["item-p/a"])
     }
@@ -260,10 +238,10 @@ final class CalendarChangesTests: XCTestCase {
     func testMatchesARepeatingEventByItsFirstOccurrence() throws {
         var calendar = try Written([a])
         let first = calendar.existing[0].with(itemId: "new", url: .some(nil))
-        calendar.existing = [first.with(times: shifted(first.times, days: 7)), first]
+        calendar.existing = [first.moved(by: 7 * day), first]
         assertChanges(try calendar.changes(to: [a]), update: ["new": "p/a"])
         // A series of the runner's that only passes our event's time
-        calendar.existing = [first, first.with(times: shifted(first.times, days: -7))]
+        calendar.existing = [first, first.moved(by: -7 * day)]
         assertChanges(try calendar.changes(to: [a]), add: ["p/a"])
     }
 
@@ -273,7 +251,7 @@ final class CalendarChangesTests: XCTestCase {
         let event = calendar.existing[0].with(url: .some(nil))
         for (ours, theirs) in [("x", "y"), ("y", "x")] {
             let single = event.with(itemId: ours)
-            let series = [0, 7, 14].map { event.with(itemId: theirs, times: shifted(event.times, days: $0)) }
+            let series = [0, 7, 14].map { event.with(itemId: theirs, times: event.times.moved(by: $0 * day)) }
             for existing in [[single] + series, series + [single]] {
                 calendar.existing = existing
                 let changes = try calendar.changes(to: [a])
@@ -310,7 +288,7 @@ final class CalendarChangesTests: XCTestCase {
     func testKeepsOurEventAndRemovesACopyTheRunnerMadeOfIt() throws {
         var calendar = try Written([a])
         let ours = calendar.existing[0]
-        let copy = ours.with(itemId: "copy", times: shifted(ours.times, days: 1))
+        let copy = ours.with(itemId: "copy", times: ours.times.moved(by: day))
         for existing in [[ours, copy], [copy, ours]] {
             calendar.existing = existing
             let changes = try calendar.changes(to: [a])
@@ -322,7 +300,7 @@ final class CalendarChangesTests: XCTestCase {
     func testPutsBackAnEventMovedToAnotherDayWithOnlyItsItemIdLeft() throws {
         var calendar = try Written([a])
         let event = calendar.existing[0]
-        calendar.existing[0] = event.with(url: .some(nil), title: "Run", times: shifted(event.times, days: 1))
+        calendar.existing[0] = event.with(url: .some(nil), title: "Run", times: event.times.moved(by: day))
         assertChanges(try calendar.changes(to: [a]), update: ["item-p/a": "p/a"])
     }
 

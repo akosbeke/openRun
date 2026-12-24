@@ -3,13 +3,7 @@ import EventKit
 import XCTest
 @testable import PlansaysCapacitorWatch
 
-private let budapest = TimeZone(identifier: "Europe/Budapest")!
-private let newYork = TimeZone(identifier: "America/New_York")!
 private let day: TimeInterval = 86400
-
-private func instant(_ iso: String) -> Date {
-    ISO8601DateFormatter().date(from: iso)!
-}
 
 private func wanted(
     _ id: String, _ title: String = "Easy run", notes: String? = nil, _ date: String = "2026-12-28", time: String? = "18:00"
@@ -192,23 +186,6 @@ private final class FakeCalendarStore: CalendarStore {
     }
 }
 
-private extension ExistingEvent {
-    func with(
-        itemId: String? = nil, url: URL?? = nil, title: String? = nil, notes: String?? = nil, times: EventTimes? = nil,
-        isFree: Bool?? = nil
-    ) -> ExistingEvent {
-        ExistingEvent(
-            itemId: itemId ?? self.itemId, url: url ?? self.url, title: title ?? self.title,
-            notes: notes ?? self.notes, times: times ?? self.times, isFree: isFree ?? self.isFree)
-    }
-
-    func moved(by seconds: TimeInterval) -> ExistingEvent {
-        with(times: EventTimes(
-            start: times.start.addingTimeInterval(seconds), end: times.end.addingTimeInterval(seconds),
-            allDay: times.allDay))
-    }
-}
-
 final class CalendarSyncPluginTests: XCTestCase {
     private var suite: String!
     private var defaults: UserDefaults!
@@ -235,6 +212,10 @@ final class CalendarSyncPluginTests: XCTestCase {
             store: store, defaults: defaults, now: { instant("2026-12-24T10:00:00Z") }, timeZone: { [zone] in zone })
     }
 
+    private var storedRecord: Data? {
+        get { defaults.data(forKey: "openrun.calendar.record") }
+        set { defaults.set(newValue, forKey: "openrun.calendar.record") }
+    }
     private var record: CalendarRecord { CalendarRecordStore(defaults: defaults).read() }
 
     private func result(_ start: (@escaping (Result<Void, CalendarSyncError>) -> Void) -> Void) -> CalendarSyncError? {
@@ -464,7 +445,7 @@ final class CalendarSyncPluginTests: XCTestCase {
                 && self.store.events("Easy run").count == 1 }
             let stop = {
                 if stopped == nil && isStop() {
-                    stopped = (self.store.content, self.defaults.data(forKey: "openrun.calendar.record"))
+                    stopped = (self.store.content, self.storedRecord)
                 }
             }
             if afterCommit { store.onCommitted = stop } else { store.onRemoveEvent = stop }
@@ -474,7 +455,7 @@ final class CalendarSyncPluginTests: XCTestCase {
 
             let (content, data) = try XCTUnwrap(stopped)
             store.content = content
-            defaults.set(data, forKey: "openrun.calendar.record")
+            storedRecord = data
             XCTAssertNil(replaceAll([run]))
             XCTAssertEqual(store.titles, ["Easy run"])
             XCTAssertNil(remove())
@@ -531,11 +512,11 @@ final class CalendarSyncPluginTests: XCTestCase {
 
     func testReadsARecordOfAnEarlierVersion() throws {
         replaceAll([run])
-        let data = try XCTUnwrap(defaults.data(forKey: "openrun.calendar.record"))
+        let data = try XCTUnwrap(storedRecord)
         var stored = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         for key in ["emptied", "plans"] { stored[key] = nil }
         stored["items"] = ["item-1"] // no longer written
-        defaults.set(try JSONSerialization.data(withJSONObject: stored), forKey: "openrun.calendar.record")
+        storedRecord = try JSONSerialization.data(withJSONObject: stored)
         XCTAssertEqual(record.calendarId, "calendar-default")
         XCTAssertEqual(Array(record.entries.keys), ["p/run"])
     }
@@ -654,14 +635,14 @@ final class CalendarSyncPluginTests: XCTestCase {
 
     func testAFailedCommitChangesNothing() throws {
         replaceAll([run])
-        let before = defaults.dictionaryRepresentation()["openrun.calendar.record"] as? Data
+        let before = try XCTUnwrap(storedRecord)
         store.commitError = EKError(.internalFailure)
         let resets = store.resets
         XCTAssertEqual(
             replaceAll([strength]), .failed(step: "saving the calendar", domain: EKErrorDomain, code: 5))
         XCTAssertEqual(store.resets, resets + 2) // before the work and after the failure
         XCTAssertEqual(store.titles, ["Easy run"])
-        XCTAssertEqual(defaults.data(forKey: "openrun.calendar.record"), try XCTUnwrap(before))
+        XCTAssertEqual(storedRecord, before)
         store.commitError = nil
         XCTAssertNil(replaceAll([strength]))
         XCTAssertEqual(store.titles, ["Strength"])
@@ -763,13 +744,13 @@ final class CalendarSyncPluginTests: XCTestCase {
 
     func testTheRecordHoldsNoNotes() throws {
         replaceAll([run])
-        let data = try XCTUnwrap(defaults.data(forKey: "openrun.calendar.record"))
+        let data = try XCTUnwrap(storedRecord)
         XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("8 km"))
     }
 
     func testABrokenRecordCountsAsNone() {
         replaceAll([run])
-        defaults.set(Data("no JSON".utf8), forKey: "openrun.calendar.record")
+        storedRecord = Data("no JSON".utf8)
         XCTAssertNil(replaceAll([run]))
         XCTAssertEqual(store.content.calendars.count, 1)
         XCTAssertEqual(store.titles, ["Easy run"])

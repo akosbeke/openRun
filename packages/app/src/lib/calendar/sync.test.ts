@@ -1,7 +1,7 @@
 import { logSession } from '@plansays/engine';
 import type { RunSummary } from '@plansays/engine';
 import { calendarWords, textFor } from '@plansays/text';
-import { calendarEntries, newChainState } from '@plansays/training';
+import { calendarEntries, emptyDocument, newChainState } from '@plansays/training';
 import type { TrainingDocument } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
@@ -11,12 +11,8 @@ import { ON_KEY, REMOVE_KEY, calendarEvents, createCalendarSync } from './sync';
 const text = textFor('en');
 const plan = fixturePlans.benchmark;
 const doc: TrainingDocument = {
+  ...emptyDocument,
   chain: newChainState(plan, 'c1'),
-  pastPlans: [],
-  fitness: [],
-  runs: [],
-  activities: [],
-  hr: {},
 };
 const run = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
 if (run === undefined) throw new Error('no run');

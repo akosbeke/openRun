@@ -46,6 +46,8 @@ struct CalendarRecord: Codable {
     // Until every other calendar is clean: the plans of earlier entries, to know ours by
     var plans: [String]?
     var entries: [String: WrittenEvent] = [:]
+
+    var knownPlans: Set<String> { Set(entries.keys.compactMap(planId) + (plans ?? [])) }
 }
 
 struct CalendarRecordStore {
@@ -157,26 +159,9 @@ final class CalendarSync {
         let range = searchRange(Array(times.values), record, reach: year)
 
         var known = record
-        known.plans = Set((wanted.map(\.id) + record.entries.keys).compactMap(planId) + (record.plans ?? [])).sorted()
+        known.plans = record.knownPlans.union(wanted.map(\.id).compactMap(planId)).sorted()
 
-        let calendar: StoredCalendar
-        if let recorded = recordedCalendar(record) {
-            calendar = recorded
-        } else {
-            let others = try otherCalendars(known).compactMap { try examine($0, known) }.filter { !$0.own.isEmpty }
-            if let ours = others.first(where: { !$0.holdsOtherPlans }) {
-                calendar = ours.calendar
-            } else if record.calendarId != nil {
-                for other in others {
-                    do { try commit { try removeEvents(other.own) } } catch { log(error) }
-                }
-                records.clear()
-                throw CalendarSyncError.calendarGone
-            } else {
-                calendar = try makeCalendar()
-            }
-        }
-
+        let calendar = try calendarToUpdate(known)
         let found = try search(calendar, range)
         let existing = found + (try recordedEvents(record, in: calendar, missingFrom: found))
         let changes = try calendarChanges(
@@ -203,7 +188,8 @@ final class CalendarSync {
         // of the runner
         var entries: [String: WrittenEvent] = [:]
         for event in wanted {
-            let before = changes.matched[event.id].flatMap { single[$0] }
+            let itemId = changes.matched[event.id]
+            let before = itemId.flatMap { single[$0] }
             if let saved = readBack[event.id]?() {
                 let wantedDigest = digest(event, times[event.id]!)
                 var accepted = [digest(saved)]
@@ -215,9 +201,9 @@ final class CalendarSync {
                 entries[event.id] = WrittenEvent(
                     itemId: saved.itemId, title: saved.title, times: saved.times, timeZone: zone.identifier,
                     wanted: wantedDigest, accepted: accepted)
-            } else if let itemId = changes.matched[event.id], var known = record.entries[event.id] {
-                known.itemId = itemId
-                entries[event.id] = known
+            } else if let itemId, var written = record.entries[event.id] {
+                written.itemId = itemId
+                entries[event.id] = written
             } else if let before {
                 entries[event.id] = WrittenEvent(
                     itemId: before.itemId, title: before.title, times: before.times, timeZone: zone.identifier)
@@ -228,6 +214,19 @@ final class CalendarSync {
             plans: known.plans, entries: entries)
         try records.write(updated)
         try cleanOthers(updated)
+    }
+
+    // The recorded calendar, else another one of ours, else a new one unless the runner deleted it
+    private func calendarToUpdate(_ record: CalendarRecord) throws -> StoredCalendar {
+        if let recorded = recordedCalendar(record) { return recorded }
+        let others = try otherCalendars(record).compactMap { try examine($0, record) }.filter { !$0.own.isEmpty }
+        if let ours = others.first(where: { !$0.holdsOtherPlans }) { return ours.calendar }
+        guard record.calendarId != nil else { return try makeCalendar() }
+        for other in others {
+            do { try commit { try removeEvents(other.own) } } catch { log(error) }
+        }
+        records.clear()
+        throw CalendarSyncError.calendarGone
     }
 
     // A failure waits for the next update. The calendars stay, also empty: their account may still be
@@ -318,7 +317,7 @@ final class CalendarSync {
 
     // What is ours in another calendar; nil when it is not one of ours
     private func examine(_ calendar: StoredCalendar, _ record: CalendarRecord) throws -> Cleaning? {
-        let plans = Set(record.entries.keys.compactMap(planId) + (record.plans ?? []))
+        let plans = record.knownPlans
         let existing = try search(calendar, searchRange([], record, reach: farReach))
         let withMarker = existing.filter { entryId($0.url) != nil }
         let marked = withMarker.filter { entryId($0.url).flatMap(planId).map(plans.contains) ?? false }
@@ -411,7 +410,7 @@ private func planId(_ entryId: String) -> String? {
 // By item id, without those the runner made repeat
 private func singleEvents(_ events: [ExistingEvent]) -> [String: ExistingEvent] {
     Dictionary(grouping: events, by: \.itemId).compactMapValues { occurrences in
-        Set(occurrences.map(\.times.start)).count == 1 ? occurrences.first : nil
+        isRepeating(occurrences) ? nil : occurrences.first
     }
 }
 

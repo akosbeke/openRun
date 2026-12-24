@@ -211,6 +211,11 @@ private func ownEvents(
     return own
 }
 
+// occurrences: all there are with one item id
+func isRepeating(_ occurrences: [ExistingEvent]) -> Bool {
+    Set(occurrences.map(\.times.start)).count > 1
+}
+
 func calendarChanges(
     wanted: [WantedEvent], existing: [ExistingEvent], record: [String: WrittenEvent], timeZone: TimeZone
 ) throws -> CalendarChanges {
@@ -220,7 +225,7 @@ func calendarChanges(
     let events = occurrences.values
         .compactMap { $0.min { $0.times.start < $1.times.start } }
         .sorted { $0.itemId < $1.itemId }
-    let repeating = Set(occurrences.filter { Set($0.value.map(\.times.start)).count > 1 }.keys)
+    let repeating = Set(occurrences.filter { isRepeating($0.value) }.keys)
     let own = ownEvents(events, repeating: repeating, record: record, timeZone: timeZone)
 
     var add: [WantedEvent] = []

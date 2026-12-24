@@ -1,11 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { DistanceUnit } from '@plansays/engine';
 import { textFor } from '@plansays/text';
-import { newChainState } from '@plansays/training';
+import { emptyDocument, newChainState } from '@plansays/training';
 import type { TrainingDocument } from '@plansays/training';
 import { createElement } from 'react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { fixturePlans } from '../../test/plans';
 import { holdStorage } from '../storage';
 import { TextContext } from '../text';
@@ -33,17 +34,19 @@ vi.mock('@capacitor/core', async (importOriginal) => {
   };
 });
 
-const docOf = (plan = fixturePlans.benchmark): TrainingDocument => ({
-  chain: newChainState(plan, 'c1'),
-  pastPlans: [],
-  fitness: [],
-  runs: [],
-  activities: [],
-  hr: {},
-});
-const doc = docOf();
+const doc: TrainingDocument = {
+  ...emptyDocument,
+  chain: newChainState(fixturePlans.benchmark, 'c1'),
+};
 const english = textFor('en');
 const rejected = (code: string) => Object.assign(new Error('private details'), { code });
+// Holds the next call until the returned function answers it
+const holdNext = <T = void>(call: Mock) => {
+  let answer: (value: T) => void = () => undefined;
+  call.mockReturnValueOnce(new Promise<T>((resolve) => (answer = resolve)));
+  return answer;
+};
+type Access = { authorization: string };
 const comeBack = () => act(async () => void document.dispatchEvent(new Event('visibilitychange')));
 
 type Props = { doc: TrainingDocument | UnreadTraining; unit: DistanceUnit };
@@ -115,8 +118,7 @@ describe('useCalendarSync', () => {
 
   it('asks for access when turned on, then sends every session', async () => {
     const { result } = open();
-    let allow: (answer: { authorization: string }) => void = () => undefined;
-    plugin.requestAuthorization.mockReturnValue(new Promise((resolve) => (allow = resolve)));
+    const allow = holdNext<Access>(plugin.requestAuthorization);
     let turned: Promise<void> | undefined;
     act(() => void (turned = result.current.turnOn()));
     expect(plugin.requestAuthorization).toHaveBeenCalledTimes(1);
@@ -137,8 +139,7 @@ describe('useCalendarSync', () => {
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
     sent(doc, 'km', english);
 
-    const other = docOf(fixturePlans.benchmark);
-    await change({ doc: { ...other, startTimes: {} } });
+    await change({ doc: { ...doc, startTimes: {} } });
     expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
     await change({ unit: 'mi' });
     expect(plugin.replaceAll).toHaveBeenCalledTimes(3);
@@ -240,8 +241,7 @@ describe('useCalendarSync', () => {
   });
 
   it('sends nothing when turned off while iOS asks', async () => {
-    let allow: (answer: { authorization: string }) => void = () => undefined;
-    plugin.requestAuthorization.mockReturnValue(new Promise((resolve) => (allow = resolve)));
+    const allow = holdNext<Access>(plugin.requestAuthorization);
     const { result } = open();
     let turned: Promise<void> | undefined;
     act(() => void (turned = result.current.turnOn()));
@@ -268,8 +268,7 @@ describe('useCalendarSync', () => {
   });
 
   it('ends with the calendar removed when turned off during an update', async () => {
-    let finish: () => void = () => undefined;
-    plugin.replaceAll.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    const finish = holdNext(plugin.replaceAll);
     const { result } = await openOn();
     act(() => result.current.turnOff());
     expect(result.current.state).toBe('off');
@@ -363,11 +362,9 @@ describe('useCalendarSync', () => {
   });
 
   it('does not run a waiting removal once turned on again, also while iOS still asks', async () => {
-    let finish: () => void = () => undefined;
-    plugin.replaceAll.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    const finish = holdNext(plugin.replaceAll);
     const { result } = await openOn();
-    let allow: (answer: { authorization: string }) => void = () => undefined;
-    plugin.requestAuthorization.mockReturnValue(new Promise((resolve) => (allow = resolve)));
+    const allow = holdNext<Access>(plugin.requestAuthorization);
     act(() => result.current.turnOff());
     let turned: Promise<void> | undefined;
     act(() => void (turned = result.current.turnOn()));
@@ -407,8 +404,7 @@ describe('useCalendarSync', () => {
     });
 
     it('asks once when turned off and on again while the access is being read', async () => {
-      let read: (status: { authorization: string }) => void = () => undefined;
-      plugin.status.mockReturnValue(new Promise((resolve) => (read = resolve)));
+      const read = holdNext<Access>(plugin.status);
       const { result } = await openOn();
       await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(1));
       act(() => result.current.turnOff());
@@ -420,8 +416,7 @@ describe('useCalendarSync', () => {
     });
 
     it('does not ask while a delete holds the storage, but once it is over', async () => {
-      let read: (status: { authorization: string }) => void = () => undefined;
-      plugin.status.mockReturnValueOnce(new Promise((resolve) => (read = resolve)));
+      const read = holdNext<Access>(plugin.status);
       const { result } = await openOn();
       await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(1));
       const hold = holdStorage();

@@ -2,8 +2,6 @@ import EventKit
 import XCTest
 @testable import PlansaysCapacitorWatch
 
-private let budapest = TimeZone(identifier: "Europe/Budapest")!
-
 // Works on events that are never saved, which needs no access
 final class CalendarStoreTests: XCTestCase {
     private let store = EKEventStore()

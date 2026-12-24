@@ -72,7 +72,7 @@ export function createCalendarSync({ plugin, storage, events }: Deps) {
   // Kept here too, so turning off holds for this session when storage refuses it
   let on = isCalendarOn(storage);
   let removalPending = isRemovalPending(storage);
-  let turnedOn = 0; // how often
+  let timesTurnedOn = 0;
 
   async function send(): Promise<CalendarResult> {
     try {
@@ -99,10 +99,10 @@ export function createCalendarSync({ plugin, storage, events }: Deps) {
   // calendar again
   async function runUpdate(): Promise<CalendarResult | undefined> {
     if (!on) return undefined;
-    const started = turnedOn;
+    const before = timesTurnedOn;
     const result = await send();
     // Turned off meanwhile, and maybe on again: then it says nothing about the newest choice
-    if (!on || turnedOn !== started) return undefined;
+    if (!on || timesTurnedOn !== before) return undefined;
     if (result === 'gone') {
       on = false;
       storage.removeItem(ON_KEY);
@@ -147,7 +147,7 @@ export function createCalendarSync({ plugin, storage, events }: Deps) {
       storage.removeItem(REMOVE_KEY);
       on = true;
       removalPending = false;
-      turnedOn++;
+      timesTurnedOn++;
       return true;
     },
     // The calendar is still to be removed. Returns whether the choice was kept: when not, it is off
