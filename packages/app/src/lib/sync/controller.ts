@@ -6,6 +6,7 @@ import type { Operation, TrainingDocument } from '@plansays/training';
 import type { PlanStorage } from '../planStore';
 import { trackJson } from '../trainingStore';
 import type { TrainingStore } from '../trainingStore';
+import { isAtLeast } from '../version';
 import type { Client, SendAnswer, Seen } from './client';
 import {
   applyLog,
@@ -214,8 +215,8 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
 
   // Pages are applied to `next` and kept whole: an answer that stops catch-up partway changes nothing,
   // so no run arrives without its track. false when sending has to stop; else the plan's fingerprint
-  // at version `at`, when the log passed it. Another engine version can make another plan of the same
-  // change, so from the first such change on the log is only read, and the document downloaded
+  // at version `at`, when the log passed it. An older engine can have made another plan of the
+  // same change, so from the first such change on the log is only read, and the document downloaded
   async function catchUp(at?: number): Promise<false | { print?: string }> {
     if (state === undefined) return false;
     let next: SyncState = state;
@@ -283,7 +284,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         next = { ...next, confirmed: { ...next.confirmed, last: page.last } };
       }
       for (const entry of page.operations) {
-        replays &&= entry.operation.engineVersion === ENGINE_VERSION;
+        replays &&= isAtLeast(entry.operation.engineVersion, ENGINE_VERSION);
         if (!replays) {
           checkOrder(seen.version, entry.version);
           seen = { version: entry.version, last: entry.id };

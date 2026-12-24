@@ -1,4 +1,4 @@
-import { logFor } from '@plansays/engine';
+import { ENGINE_VERSION, logFor } from '@plansays/engine';
 import type { IsoDate, RunRecord, TrackPoint } from '@plansays/engine';
 import { applyOperation, emptyDocument, fingerprint, makeOperation } from '@plansays/training';
 import type { Operation, OperationBody, TrainingDocument } from '@plansays/training';
@@ -1074,7 +1074,7 @@ describe('sync controller', () => {
     });
   });
 
-  describe('a log with a change made by another engine version', () => {
+  describe('a log with a change made by an older engine', () => {
     const old = (op: Operation): Operation => ({ ...op, engineVersion: '0.7.0' });
     const g1 = goalTime('e1', 3000);
     const mine = runsOf('r2');
@@ -1116,6 +1116,54 @@ describe('sync controller', () => {
       expect(ctx.sync.status()).toEqual({ kind: 'upToDate', at: later });
       expect(ctx.sync.refusals()).toEqual([]);
     });
+
+    it.each([
+      ['the same', ENGINE_VERSION],
+      // As text it would sort before this version
+      ['a newer', '0.10.0'],
+      ['a much newer', '1.0.0'],
+    ])('replays a change made by %s engine', async (_, engineVersion) => {
+      const other = { ...runsOf('r1'), engineVersion };
+      const fetched = vi.fn(document);
+      const operations = () => page([{ version: 4, id: 'other-1', operation: other }]);
+      const ctx = setup(empty, { operations, document: fetched });
+
+      await ctx.sync.syncNow();
+
+      expect(fetched).not.toHaveBeenCalled();
+      expect(ctx.replaceAll).not.toHaveBeenCalled();
+      expect(ctx.store.doc().runs.map((x) => x.id)).toEqual(['r1']);
+      expect(stored(ctx.storage)?.confirmed).toMatchObject({ version: 4, last: 'other-1' });
+      expect(ctx.sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+
+    it.each([true, false])(
+      'downloads once and not on the next sync, in place: %s',
+      async (inPlace) => {
+        const log = [
+          { version: 4, id: 'other-1', operation: old(runsOf('r1')) },
+          { version: 5, id: 'other-3', operation: old(g1) },
+          { version: 6, id: 'other-2', operation: goalTime('o1', 2900) },
+        ];
+        const operations = vi.fn<Client['operations']>((_, seen) =>
+          page(log.filter((e) => e.version > seen.version)),
+        );
+        const fetched = vi.fn(document);
+        const client = { operations, document: fetched, track: () => Promise.resolve(track) };
+        const ctx = setup(empty, client, inPlace);
+        await ctx.sync.syncNow();
+        // Not in place, the app starts again with the state it was given
+        const state = ctx.replaceAll.mock.calls[0]?.[2]();
+        const next = inPlace ? ctx : setup(state as SyncState, client);
+
+        await next.sync.syncNow();
+
+        expect(operations.mock.calls.map(([, seen]) => seen.version)).toEqual([3, 6]);
+        expect(fetched).toHaveBeenCalledTimes(1);
+        expect(next.replaceAll).not.toHaveBeenCalled();
+        expect(next.sync.status()).toEqual({ kind: 'upToDate', at: later });
+      },
+    );
 
     it('keeps what waits when the download restarts the app', async () => {
       const ctx = setup(withQueue(g1, mine), {
