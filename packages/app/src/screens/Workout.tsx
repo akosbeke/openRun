@@ -8,6 +8,7 @@ import type {
   Plan,
   RaceResult,
   RaceSession,
+  Reason,
   RunSession,
   RunSummary,
   Session,
@@ -16,6 +17,7 @@ import type {
   TuneUpSession,
 } from '@plansays/engine';
 import {
+  InvalidRequestError,
   STANDARD_DISTANCES,
   distanceMetres,
   linkableRuns,
@@ -74,6 +76,17 @@ const TextPanel = ({ title, texts }: { title: string; texts: readonly string[] }
     </Panel>
   );
 
+// None for a reason in a damaged plan, or one of a later version, that has no words here
+function knownReason(reason: Reason, unit: DistanceUnit, text: Text): string[] {
+  try {
+    return [text.reason(reason, unit)];
+  } catch (e) {
+    if (!(e instanceof InvalidRequestError)) throw e;
+    console.warn('Leaving out a reason this version does not know', e);
+    return [];
+  }
+}
+
 // The reasons the hero does not show already
 function Why({ session, hero }: { session: Session; hero: SessionHero }) {
   const unit = useUnit();
@@ -81,7 +94,7 @@ function Why({ session, hero }: { session: Session; hero: SessionHero }) {
   const purpose = purposeOf(session);
   const texts = [...(purpose ? [purpose] : []), ...otherReasons(session)]
     .filter((reason) => reason !== hero.reason)
-    .map((reason) => text.reason(reason, unit));
+    .flatMap((reason) => knownReason(reason, unit, text));
   return <TextPanel title={text.plan.session.page.why} texts={texts} />;
 }
 

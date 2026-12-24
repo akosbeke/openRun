@@ -27,6 +27,7 @@ import {
   title,
 } from './grammar.js';
 import type { Case } from './grammar.js';
+import { strengthWordFor } from '../wordFor.js';
 import { runName } from './runNames.js';
 
 const PHASE_TEXT: Record<PhaseName, string> = {
@@ -192,7 +193,7 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'QUALITY_FIT_TO_WEEK':
         return weekWarning(reason, [reason.params.week]);
       case 'STRENGTH_PLACEMENT':
-        return `${title(strengthNoun(reason.params.type))} ${PLACEMENT_TEXT[reason.params.reason]}.`;
+        return `${title(strengthNoun(reason.params.type))} ${strengthWordFor(PLACEMENT_TEXT, reason.params.reason, 'placement')}.`;
       case 'INJURY_GROWTH_REDUCED':
         return 'Dein Wochenumfang steigt langsamer, weil du schon verletzt warst.';
       case 'VOLUME_LIMITED_BY_RUNS': {

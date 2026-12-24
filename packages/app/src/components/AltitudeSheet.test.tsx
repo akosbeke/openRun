@@ -58,6 +58,16 @@ describe('AltitudeSheet', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it.each(['2,500', '2.500', '2 500', '2\u00a0500', '2’500'])(
+    'takes the elevation with a separator, as the hint writes it: %s',
+    (typed) => {
+      const { propose } = show();
+      stay('2026-12-14', '2026-12-20', typed);
+      fireEvent.click(preview());
+      expect(propose.mock.calls[0]?.[1]).toBe('At 2,500 m 14–20 Dec');
+    },
+  );
+
   it('takes feet from a miles runner and records whole metres', () => {
     const { propose } = show(benchmark, renderInMiles);
     expect(screen.getByLabelText('Elevation in ft')).toBeTruthy();

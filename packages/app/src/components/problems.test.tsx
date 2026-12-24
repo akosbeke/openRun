@@ -890,13 +890,13 @@ const ROWS: Row[] = [
   [
     'shortenDistance',
     'a longer distance',
-    'Enter between 3.5 km and 5.5 km.',
+    'Enter between 3.5 km and 5.4 km.',
     shorten({ metres: 90_000 }, benchmark, '2026-12-15-run-1'),
   ],
   [
     'shortenDistance',
     'too short a distance',
-    'Enter between 3.5 km and 5.5 km.',
+    'Enter between 3.5 km and 5.4 km.',
     shorten({ metres: 500 }, benchmark, '2026-12-15-run-1'),
   ],
   [

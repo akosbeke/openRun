@@ -181,7 +181,7 @@ export function reasonTexts(f: Format): Pick<Text, 'reason' | 'warnings'> {
       case 'QUALITY_FIT_TO_WEEK':
         return weekWarning(reason, [reason.params.week]);
       case 'STRENGTH_PLACEMENT':
-        return `${STRENGTH_TEXT[reason.params.type]} ${PLACEMENT_TEXT[reason.params.reason]}.`;
+        return `${strengthWordFor(STRENGTH_TEXT, reason.params.type, 'type')} ${strengthWordFor(PLACEMENT_TEXT, reason.params.reason, 'placement')}.`;
       case 'INJURY_GROWTH_REDUCED':
         return 'A korábbi sérüléseid miatt lassabban nő a heti táv.';
       case 'VOLUME_LIMITED_BY_RUNS':

@@ -1,6 +1,6 @@
 import { textFor } from '@plansays/text';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { PlanInvariantError, generatePlan, shortenSession } from '@plansays/engine';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { PlanInvariantError, generatePlan, shortenLimits, shortenSession } from '@plansays/engine';
 import type { Plan } from '@plansays/engine';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
@@ -80,7 +80,7 @@ describe('ShortenSheet', () => {
     const { session, propose, onClose } = show(TIMED, TIMED_RUN);
     expect(screen.getByRole('heading', { name: 'Shorten' })).toBeTruthy();
     expect(input('Length in minutes').value).toBe('55');
-    expect(screen.getByText('Between 15 and 55 min')).toBeTruthy();
+    expect(screen.getByText('Between 15 and 54 min')).toBeTruthy();
     type('Length in minutes', '40');
     fireEvent.click(preview());
     expect(propose).toHaveBeenCalledOnce();
@@ -92,7 +92,7 @@ describe('ShortenSheet', () => {
   it('shortens a run of a plan by distance in miles', () => {
     const { session, propose } = show(milesPlan(), MILES_RUN, renderInMiles);
     expect(input('Length in miles').value).toBe('3.5');
-    expect(screen.getByText(/^Between [\d.]+ mi and 3\.5 mi$/)).toBeTruthy();
+    expect(screen.getByText(/^Between [\d.]+ mi and 3\.4 mi$/)).toBeTruthy();
     expectNoKm();
     type('Length in miles', '3');
     fireEvent.click(preview());
@@ -105,7 +105,7 @@ describe('ShortenSheet', () => {
   it('opens with the length in the numbers of the region, which goes back as it is', () => {
     const { propose } = opened(fixturePlans.benchmark, KM_RUN);
     expect(input('Length in km').value).toBe('5,5');
-    expect(screen.getByText(/^Between [\d,]+ km and 5,5 km$/)).toBeTruthy();
+    expect(screen.getByText(/^Between [\d,]+ km and 5,4 km$/)).toBeTruthy();
     fireEvent.click(preview());
     expect(propose).toHaveBeenCalledWith({
       op: 'shortenSession',
@@ -124,10 +124,31 @@ describe('ShortenSheet', () => {
   it('takes the least distance the hint gives', () => {
     // At least 3 km: 20 minutes at easy pace (2.929 km) up to whole 500 m steps
     const { propose } = show(fixturePlans.half205Hilly, '2026-12-17-run-1');
-    expect(screen.getByText('Between 3 km and 8 km')).toBeTruthy();
+    expect(screen.getByText('Between 3 km and 7.9 km')).toBeTruthy();
     type('Length in km', '3');
     fireEvent.click(preview());
     expect(propose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['kilometres', fixturePlans.benchmark, render, 'Length in km', / and ([\d.]+) km$/],
+    ['miles', milesPlan(), renderInMiles, 'Length in miles', / and ([\d.]+) mi$/],
+    ['minutes', TIMED, render, 'Length in minutes', / and (\d+) min$/],
+  ] as const)('takes the greatest length the hint gives in %s, for every run', (...given) => {
+    const [, plan, render_, label, hint] = given;
+    const runs = plan.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.kind === 'run' && shortenLimits(plan, s.id, TODAY) !== undefined);
+    expect(runs.length).toBeGreaterThan(10);
+    for (const run of runs) {
+      const { propose } = show(plan, run.id, render_);
+      const most = hint.exec(screen.getByText(/^Between /).textContent.replaceAll('\u00a0', ' '));
+      type(label, most?.[1] ?? '');
+      fireEvent.click(preview());
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(propose).toHaveBeenCalledOnce();
+      cleanup();
+    }
   });
 
   it('takes the least distance the hint gives in miles', () => {
@@ -149,7 +170,7 @@ describe('ShortenSheet', () => {
     const { propose } = show(milesPlan(), MILES_RUN, renderInMiles);
     type('Length in miles', '1.5');
     fireEvent.click(preview());
-    expect(screen.getByRole('alert').textContent).toBe('Enter between 2\u00a0mi and 3.5\u00a0mi.');
+    expect(screen.getByRole('alert').textContent).toBe('Enter between 2\u00a0mi and 3.4\u00a0mi.');
     expectNoKm();
     expect(propose).not.toHaveBeenCalled();
   });
