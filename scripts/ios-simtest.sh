@@ -6,6 +6,7 @@
 # Docker on a fresh data folder (port SIMTEST_SERVER_PORT, default 18081), stopped on exit.
 # The tests are shared between SIMTEST_SIMULATORS simulators (default 2): the booted iPhone and
 # copies of it named "Plan Says Run simtest N", which are created once and shut down after the run.
+# With more than one iPhone booted, SIMTEST_UDID names the one to use.
 # A failed test doesn't stop the others; the run then ends with a list of them and exit status 1.
 # Needs Node 24 and a booted iPhone simulator; Docker too for ServerConnectUITests.
 set -euo pipefail
@@ -39,7 +40,12 @@ if [ "$node_major" != "24" ]; then
 fi
 
 copy_name="Plan Says Run simtest"
-udid="$(xcrun simctl list devices booted | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' || true)"
+booted="$(xcrun simctl list devices booted)"
+udid="${SIMTEST_UDID:-$(grep -E '^ +iPhone' <<< "$booted" | head -1 | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}' || true)}"
+if [ -n "${SIMTEST_UDID:-}" ] && ! grep -qF "($udid)" <<< "$booted"; then
+  echo "SIMTEST_UDID is not a booted simulator: $udid" >&2
+  exit 1
+fi
 if [ -z "$udid" ]; then
   echo "No booted iPhone simulator; boot one first (xcrun simctl boot <name>)" >&2
   exit 1
