@@ -313,6 +313,27 @@ describe('Workout', () => {
     expect(container.querySelector('b')).toBeNull();
   });
 
+  it('leaves out a reason this version does not know', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const id = '2026-12-03-strength-1';
+    const damaged = structuredClone(benchmark) as unknown as {
+      weeks: { sessions: { id: string; why: unknown[] }[] }[];
+    };
+    const session = damaged.weeks.flatMap((w) => w.sessions).find((s) => s.id === id);
+    session?.why.push(
+      { code: 'STRENGTH_PLACEMENT', params: { type: 'legs', reason: 'restDay' } },
+      { code: 'NOT_A_CODE' },
+    );
+    show(id);
+    const known = screen.getByRole('region', { name: text.plan.session.page.why }).textContent;
+    cleanup();
+    render(<Workout plan={damaged as unknown as Plan} date="2026-12-01" id={id} {...props} />);
+    expect(screen.getByRole('region', { name: text.plan.session.page.why }).textContent).toBe(
+      known,
+    );
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
+
   it('shows More for a future run and strength session, not for the race or a past session', () => {
     show('2026-12-12-run-1');
     expect(moveButton()).toBeTruthy();

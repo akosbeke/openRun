@@ -55,6 +55,7 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
       'in',
       'Max',
       'Minute',
+      'moderate',
       'Name',
       'Open Source',
       'optional',

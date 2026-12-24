@@ -268,7 +268,8 @@ describe('the pages of setup', () => {
         },
         separate: {
           label: 'An eigenen Tagen',
-          detail: 'An lockeren Tagen oder Ruhetagen, mindestens zwei Tage vor einem harten Lauf.',
+          detail:
+            'An lockeren Tagen oder Ruhetagen. Moderate und schwere Einheiten liegen mindestens zwei Tage vor einem harten Lauf.',
         },
       },
     });
