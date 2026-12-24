@@ -363,33 +363,13 @@ button.chart-week {
   grid-row: 1;
 }
 
-/* Your plans, the history and the details */
-
-.plan-group + .plan-group,
-.plan-group + .row {
-  border-top: 1px solid var(--line);
-}
-
-.plan-group + .plan-group {
-  padding-top: var(--space-3);
-}
-
-.plan-group-title {
-  font-size: calc(15 * var(--u));
-  line-height: calc(20 * var(--u));
-  font-weight: 600;
-  color: var(--ink-2);
-}
+/* The plans, the paces and the changes */
 
 .plan-text {
   padding: var(--space-1) 0;
   font-size: calc(16 * var(--u));
   line-height: calc(22 * var(--u));
   overflow-wrap: break-word;
-}
-
-.plan-text + .plan-group-title {
-  margin-top: var(--space-2);
 }
 
 .plan-buttons {

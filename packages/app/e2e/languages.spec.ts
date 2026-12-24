@@ -145,7 +145,7 @@ const FILE = JSON.stringify({
   missing: [{ kind: 'track', id: 'run-outdoor' }],
 });
 
-// Left out: /plans, the picker of test plans for developers, which stays English
+// Left out: /settings/developer, the picker of test plans for developers, which stays English
 const SCREENS: Record<string, readonly Screen[]> = {
   'setup and an app without a plan': [
     ...['/today', '/plan', '/activity'].map(empty),
@@ -162,6 +162,9 @@ const SCREENS: Record<string, readonly Screen[]> = {
     '/today?date=2026-12-18',
     '/today?date=2027-01-24',
     '/plan',
+    '/plans',
+    '/paces',
+    '/changes',
     '/activity',
     '/activities',
     `/run/${run.id}`,

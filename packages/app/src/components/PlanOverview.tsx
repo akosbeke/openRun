@@ -1,15 +1,12 @@
 import { daysBetween, logFor } from '@plansays/engine';
 import type { IsoDate, Plan, RaceSession, Week } from '@plansays/engine';
-import { unbroken } from '@plansays/text';
 import type { Amount, Text } from '@plansays/text';
 import { raceSession } from '../lib/dates';
-import { fitnessSourceLines } from '../lib/raceStats';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { Figures } from './ui/Figures';
 import { Icon } from './ui/Icon';
 import { Panel } from './ui/Panel';
-import { Row } from './ui/Row';
 
 const BAR_MAX = 96;
 const BAR_MIN = 8;
@@ -164,17 +161,14 @@ export function PlanOverview({
   shown,
   current,
   today,
-  fitnessHref,
   onWeek,
 }: {
   plan: Plan;
   shown: Plan;
   current: number | undefined;
   today?: IsoDate;
-  fitnessHref?: string;
   onWeek?: (index: number) => void;
 }) {
-  const unit = useUnit();
   const text = useText();
   const race = raceSession(plan);
   const chart = <VolumeChart plan={shown} current={current} onWeek={onWeek} />;
@@ -183,16 +177,6 @@ export function PlanOverview({
     <Panel>
       <Figures figures={raceFigures(race, today, text)} />
       {chart}
-      <Row
-        title={text.plan.session.figure.fitnessToday}
-        sub={fitnessSourceLines(plan, today, unit, text).map((line, i) => (
-          <span key={i} className="row-sub-line">
-            {unbroken(line)}{' '}
-          </span>
-        ))}
-        value={text.format.raceTime(race.targetTimeS)}
-        {...(fitnessHref !== undefined && { href: fitnessHref })}
-      />
     </Panel>
   );
 }

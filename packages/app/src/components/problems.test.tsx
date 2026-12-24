@@ -44,7 +44,7 @@ import { HeatSheet } from './HeatSheet';
 import { LinkSheet } from './LinkSheet';
 import { LogSheet } from './LogSheet';
 import { MoveSheet } from './MoveSheet';
-import { YourPlans } from './PlanEnd';
+import { YourPlans } from '../screens/YourPlans';
 import { RaceResultSheet } from './RaceResultSheet';
 import { RaceTimeSheet } from './RaceTimeSheet';
 import { ShortenSheet } from './ShortenSheet';
@@ -1422,6 +1422,7 @@ const showNext = ([, , date]: Next) => {
     <YourPlans
       plan={recovery}
       date={TODAY}
+      today={TODAY}
       chain={lineUp(recoveryEnd, request, TODAY, 'km')}
       archive={{ entries: [], dropped: 0, indexReadable: true }}
       onNewPlan={vi.fn()}

@@ -1,4 +1,4 @@
-import { createRacePlan, historyEntries, weekDays } from './helpers';
+import { createRacePlan, expectLastChange, undoOnlyChange, weekDays } from './helpers';
 import { expect, test } from './test';
 
 test.describe('change running days', () => {
@@ -20,7 +20,7 @@ test.describe('change running days', () => {
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(historyEntries(page)).toHaveText(/^Change running days: from /);
+    await expectLastChange(page, /^Change running days: from /);
     const run = (weekday: string) =>
       weekDays(page)
         .nth(3)
@@ -29,8 +29,7 @@ test.describe('change running days', () => {
     await expect(run('Wednesday')).toHaveCount(1);
     await expect(run('Thursday')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(historyEntries(page)).toHaveCount(0);
+    await undoOnlyChange(page);
     await expect(run('Thursday')).toHaveCount(1);
     await expect(run('Wednesday')).toHaveCount(0);
   });

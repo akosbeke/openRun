@@ -314,7 +314,7 @@ export function problemText(f: Format): ProblemText {
       case 'undo-loses-run':
         return 'Ezt a módosítást nem lehet visszavonni, mert elveszne vele egy már teljesített futásod.';
       case 'change-not-found':
-        return 'Ez a módosítás már nincs az előzmények között.';
+        return 'Ez a módosítás már nincs a módosítások között.';
     }
   };
 }

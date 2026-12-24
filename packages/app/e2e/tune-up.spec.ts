@@ -1,4 +1,4 @@
-import { createRacePlan, historyEntries, isoDaysFromToday } from './helpers';
+import { createRacePlan, expectLastChange, undoOnlyChange, isoDaysFromToday } from './helpers';
 import { expect, test } from './test';
 
 test.describe('tune-up race', () => {
@@ -19,10 +19,9 @@ test.describe('tune-up race', () => {
 
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(page.getByText(/^Tune-up · /)).toBeVisible();
-    await expect(historyEntries(page)).toHaveText(/^Tune-up race: Tune-up 5K/);
+    await expectLastChange(page, /^Tune-up race: Tune-up 5K/);
 
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(historyEntries(page)).toHaveCount(0);
+    await undoOnlyChange(page);
     await expect(page.getByText(/^Tune-up · /)).toHaveCount(0);
   });
 });

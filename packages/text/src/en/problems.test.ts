@@ -294,7 +294,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [NONE, 'You moved a session out of the weeks your next plan replaces. Move it back first.'],
   ],
   'undo-loses-run': [[NONE, "This change can't be undone without losing a run you've done."]],
-  'change-not-found': [[NONE, 'This change is no longer in the history.']],
+  'change-not-found': [[NONE, 'This change is no longer under Changes.']],
 };
 
 const rows = Object.entries(SENTENCES).flatMap(([code, cases]) =>

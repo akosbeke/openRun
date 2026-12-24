@@ -145,10 +145,10 @@ describe('weeks', () => {
 
 describe('the plan that follows', () => {
   it('has its labels', () => {
-    expect([plan.yourPlans, plan.newPlan, plan.plans]).toEqual(['Terveid', 'Új terv', 'Tervek']);
-    const { heading, setUp, change, easyRunning, missing } = plan.next;
-    expect([heading, setUp, change, easyRunning, missing]).toEqual([
-      'Következő terv',
+    expect(plan.newPlan).toBe('Új terv');
+    expect(plan.group).toEqual({ now: 'Jelenlegi', next: 'Következő', past: 'Korábbi' });
+    const { setUp, change, easyRunning, missing } = plan.next;
+    expect([setUp, change, easyRunning, missing]).toEqual([
       'Következő terv beállítása',
       'Módosítás',
       'Könnyű futások, amíg nem választasz új célt',
@@ -188,6 +188,23 @@ describe('the plan that follows', () => {
   });
 });
 
+it('says what is behind the rows of the plan', () => {
+  const { rows } = plan;
+  expect([1, 2].map(rows.nextRecovery)).toEqual([
+    'Következik: regeneráció, 1 hét',
+    'Következik: regeneráció, 2 hét',
+  ]);
+  expect(rows.nextEasyRunning).toBe('Következik: könnyű futások, amíg nem választasz új célt');
+  expect(rows.nextStarts(runWalk, '2027-02-01', 'km')).toBe(
+    'Következik: Futás-séta terv, febr. 1-jétől',
+  );
+  expect(rows.plans).toBe('Korábbi és következő tervek');
+  expect(rows.fitness(10_000, 3113, 'km')).toBe('Mostani edzettség: 10 km 51:53 alatt');
+  expect(rows.paces).toBe('Erre épülnek az edzéseid');
+  expect(rows.lastChange('2026-12-21')).toBe('Utolsó: dec. 21., visszavonható');
+  expect(plan.week.ofPlan(6, 10)).toBe('6. hét (összesen 10)');
+});
+
 it('sums up a past plan', () => {
   const { distanceDone, raceTime, ...labels } = plan.past;
   expect(labels).toEqual({
@@ -205,7 +222,7 @@ it('sums up a past plan', () => {
 it('gives the details of a plan', () => {
   const { hrZone, vdot, ...labels } = plan.details;
   expect(labels).toEqual({
-    heading: 'A terv részletei',
+    heading: 'Megjegyzések a tervedhez',
     paceZones: 'Tempózónák',
     paceZone: {
       easyCeiling: 'Könnyű',
@@ -215,20 +232,20 @@ it('gives the details of a plan', () => {
       repetition: 'Ismétlés',
     },
     hrZones: 'Pulzuszónák',
-    noPaces: 'Céltempók nélkül, intenzitás szerint',
+    noPaces: 'Az edzéseidnél az intenzitás számít, nem a tempó.',
     warnings: 'Figyelmeztetések',
   });
   expect(hrZone(3)).toBe('3. zóna');
-  expect(vdot(42, false)).toBe('VDOT 42,0');
-  expect(vdot(41.96, true)).toBe('VDOT 42,0 (becsült)');
+  expect(vdot(42, false)).toBe('A tempóid alapja ez a VDOT-érték: 42,0.');
+  expect(vdot(41.96, true)).toBe('A tempóid alapja ez a becsült VDOT-érték: 42,0.');
   expect(plan.climb(42.4, 'km')).toBe('42 m szint');
   expect(plan.climb(42.4, 'mi')).toBe('139 ft szint');
 });
 
 it('asks before it undoes more than one change', () => {
-  const { undoesLater, ...labels } = plan.history;
+  const { undoesLater, ...labels } = plan.changes;
   expect(labels).toEqual({
-    heading: 'Előzmények',
+    none: 'Nincs visszavonható módosítás.',
     undo: 'Visszavonás',
     undoAll: 'Összes visszavonása',
     keep: 'Megtartás',

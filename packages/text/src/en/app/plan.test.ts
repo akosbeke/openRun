@@ -15,7 +15,7 @@ describe('counts', () => {
     expect(plan.header.weeks(runWalk, n, 'km')).toBe(header);
     expect(plan.next.recovery(n)).toBe(recovery);
     expect(plan.week.earlier(n)).toBe(earlier);
-    expect(plan.history.undoesLater(n)).toBe(`This also undoes ${later}.`);
+    expect(plan.changes.undoesLater(n)).toBe(`This also undoes ${later}.`);
   });
 });
 
@@ -113,11 +113,34 @@ describe('the plan that follows', () => {
   });
 });
 
+describe('the rows of the plan', () => {
+  const { rows } = plan;
+
+  it('names the next plan', () => {
+    expect([1, 2].map(rows.nextRecovery)).toEqual([
+      'Next: Recovery, 1 week',
+      'Next: Recovery, 2 weeks',
+    ]);
+    expect(rows.nextEasyRunning).toBe('Next: easy running until you pick a goal');
+    expect(rows.nextStarts(runWalk, '2027-02-01', 'km')).toBe('Next: Run/walk plan, starts 1 Feb');
+  });
+
+  it('gives the fitness of today and the day of the last change', () => {
+    expect(rows.fitness(10_000, 3113, 'km')).toBe('Fitness today: 10 km in 51:53');
+    expect(rows.fitness(10_000, 3113, 'mi')).toBe('Fitness today: 10K in 51:53');
+    expect(rows.lastChange('2026-12-21')).toBe('Last one 21 Dec, with Undo');
+  });
+});
+
+it('says how far the plan is', () => {
+  expect(plan.week.ofPlan(6, 10)).toBe('Week 6 of 10');
+});
+
 it('sums up a past plan and its details', () => {
   expect(plan.past.distanceDone(19_000, 45_500, 'km')).toBe('19 km of 45.5 km');
   expect(plan.past.raceTime(2980)).toBe('Race 49:40');
-  expect(plan.details.vdot(42, false)).toBe('VDOT 42.0');
-  expect(plan.details.vdot(41.96, true)).toBe('VDOT 42.0 (estimated)');
+  expect(plan.details.vdot(42, false)).toBe('Your paces come from a VDOT of 42.0.');
+  expect(plan.details.vdot(41.96, true)).toBe('Your paces come from a VDOT of 42.0 (estimated).');
   expect(plan.details.hrZone(3)).toBe('Zone 3');
   expect(plan.climb(42.4, 'km')).toBe('42 m climb');
   expect(plan.climb(42.4, 'mi')).toBe('139 ft climb');

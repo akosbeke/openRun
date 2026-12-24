@@ -33,10 +33,30 @@ export const PAGES = {
     hash: () => '/plan',
     shows: (page, _, { todayRun }) => [
       link(page, `workout/${todayRun}`),
-      link(page, 'next'),
-      link(page, 'past/demo-base'),
+      link(page, 'plans'),
+      link(page, 'paces'),
     ],
     empty: (page, { plan }) => [page.getByText(plan.none.title)],
+  },
+  plans: {
+    hash: () => '/plans',
+    shows: (page) => [link(page, 'plan'), link(page, 'next'), link(page, 'past/demo-base')],
+    empty: () => [],
+  },
+  paces: {
+    hash: () => '/paces',
+    shows: (page, { plan }) => [
+      link(page, 'insights'),
+      panel(page, plan.details.paceZones),
+      panel(page, plan.details.hrZones),
+    ],
+    empty: (page, { plan }) => [page.getByText(plan.details.noPaces)],
+  },
+  // The example is a plan as it was made, with nothing to undo
+  changes: {
+    hash: () => '/changes',
+    shows: (page, { plan }) => [page.getByText(plan.changes.none)],
+    empty: () => [],
   },
   insights: {
     hash: () => '/insights',
@@ -99,6 +119,7 @@ export const PAGES = {
   },
   settingsCalendar: { exempt: 'Only on the iPhone; a browser shows Settings instead' },
   settingsServer: { exempt: 'Only on the iPhone; a browser shows Settings instead' },
+  settingsDeveloper: { exempt: 'The demo build leaves it out' },
   settingsData: {
     hash: () => '/settings/data',
     shows: () => [],
@@ -167,5 +188,4 @@ export const PAGES = {
     shows: (page, { setup }) => [page.getByRole('heading', { name: setup.step.kind.title })],
     empty: () => [],
   },
-  plans: { exempt: 'The developer view, which the demo build leaves out' },
 } satisfies Record<Route['name'], DemoPage>;

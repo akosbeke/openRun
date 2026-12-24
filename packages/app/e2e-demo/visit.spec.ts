@@ -53,12 +53,13 @@ test.describe('the first visit', () => {
     await expect(page.getByText(/ · 18:00$/)).toBeVisible();
   });
 
-  test('Plan offers a new plan, and not the developer view', async ({ page }) => {
+  test('Plan offers a new plan, and Settings not the developer view', async ({ page }) => {
     await openExample(page);
     await tab(page, 'Plan').click();
-    const plans = page.getByRole('region', { name: 'Your plans' });
-    await expect(plans.getByRole('button', { name: 'New plan' })).toBeVisible();
-    await expect(page.locator('a[href*="#/plans"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'New plan' })).toBeVisible();
+    await page.goto('/#/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await expect(page.locator('a[href*="#/settings/developer"]')).toHaveCount(0);
   });
 
   test('a recorded run has its reps, splits and heart rate chart', async ({ page }) => {

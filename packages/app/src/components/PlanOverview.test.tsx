@@ -69,15 +69,6 @@ describe('PlanOverview', () => {
     render(overview(withoutForecast(benchmark), { today: TODAY }));
     expect(screen.queryByText('Estimated finish')).toBeNull();
     expect(screen.getByText('Race in')).toBeTruthy();
-    expect(screen.getByText('Fitness today')).toBeTruthy();
-  });
-
-  it('opens the pace check from the fitness row', () => {
-    render(overview(benchmark, { today: TODAY, fitnessHref: '#/insights' }));
-    const link = screen.getByRole('link', { name: /^Fitness today/ });
-    expect(link.getAttribute('href')).toBe('#/insights');
-    expect(link.textContent).toContain(text.format.raceTime(raceOf(benchmark).targetTimeS));
-    expect(link.textContent).toContain('from the 10K time you entered, 15 Nov');
   });
 
   it.each([
@@ -87,7 +78,6 @@ describe('PlanOverview', () => {
     const { container } = render(overview(plan, more));
     expect(weekButtons()).toHaveLength(plan.weeks.length);
     expect(container.querySelector('.figures')).toBeNull();
-    expect(screen.queryByText('Fitness today')).toBeNull();
   });
 
   it('each week is a button that jumps to it', () => {

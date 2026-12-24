@@ -45,6 +45,9 @@ describe('places', () => {
     ).toEqual([
       ['today', 'Today', 'Back to Today'],
       ['plan', 'Plan', 'Back to Plan'],
+      ['yourPlans', 'Your plans', 'Back to Your plans'],
+      ['paces', 'Paces and zones', 'Back to Paces and zones'],
+      ['changes', 'Changes', 'Back to Changes'],
       ['activity', 'Activity', 'Back to Activity'],
       ['allActivities', 'All activities', 'Back to All activities'],
       ['records', 'Records', 'Back to Records'],
@@ -53,6 +56,7 @@ describe('places', () => {
       ['calendar', 'Calendar', 'Back to Calendar'],
       ['server', 'Your server', 'Back to Your server'],
       ['data', 'Your data', 'Back to Your data'],
+      ['developer', 'Developer', 'Back to Developer'],
       ['run', 'Run', 'Back to Run'],
       ['workout', 'Workout', 'Back to Workout'],
       ['pastPlan', 'Past plan', 'Back to Past plan'],

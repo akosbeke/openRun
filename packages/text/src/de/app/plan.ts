@@ -110,6 +110,7 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
 
     week: {
       title: (index) => `Woche ${index}`,
+      ofPlan: (index, last) => `Woche ${index} von ${last}`,
       days: (index) => `Tage in Woche ${index}`,
       distanceDone,
       timeDone: (doneS, plannedS) => `${f.duration(doneS)} von ${f.duration(plannedS)}`,
@@ -118,12 +119,23 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       earlier: (n) => plural(n, { one: `${n} frühere Woche`, other: `${n} frühere Wochen` }),
     },
 
-    yourPlans: 'Deine Pläne',
     newPlan: 'Neuer Plan',
-    plans: 'Pläne',
+
+    rows: {
+      nextRecovery: (n) => `Als Nächstes: Regeneration, ${weeksText(n)}`,
+      nextEasyRunning: 'Als Nächstes: lockere Läufe, bis du ein Ziel wählst',
+      nextStarts: (request, start, unit) =>
+        `Als Nächstes: ${planName(request, unit)}, Start am ${f.date(start, 'short')}`,
+      plans: 'Frühere und nächste Pläne',
+      fitness: (distanceM, timeS, unit) =>
+        `Aktuelle Form: ${f.raceDistance(distanceM, unit)} in ${f.raceTime(timeS)}`,
+      paces: 'Worauf deine Einheiten beruhen',
+      lastChange: (date) => `Letzte am ${f.date(date, 'short')}, lässt sich rückgängig machen`,
+    },
+
+    group: { now: 'Aktuell', next: 'Als Nächstes', past: 'Früher' },
 
     next: {
-      heading: 'Nächster Plan',
       setUp: 'Nächsten Plan einrichten',
       change: 'Ändern',
       recovery: (n) => `Regeneration, ${weeksText(n)}`,
@@ -148,18 +160,19 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
     },
 
     details: {
-      heading: 'Details zum Plan',
+      heading: 'Hinweise zu deinem Plan',
       paceZones: 'Pace-Zonen',
       paceZone: PACE_ZONES,
       hrZones: 'Pulszonen',
       hrZone: (zone) => `Zone ${zone}`,
-      vdot: (vdot, estimated) => `VDOT ${f.vdot(vdot)}${estimated ? ' (geschätzt)' : ''}`,
-      noPaces: 'Ohne Pace-Vorgaben, nach Intensität',
+      vdot: (vdot, estimated) =>
+        `Deine Paces beruhen auf einem VDOT von ${f.vdot(vdot)}${estimated ? ' (geschätzt)' : ''}.`,
+      noPaces: 'Deine Einheiten richten sich nach der Intensität, nicht nach der Pace.',
       warnings: 'Hinweise',
     },
 
-    history: {
-      heading: 'Verlauf',
+    changes: {
+      none: 'Es gibt keine Änderungen, die du rückgängig machen kannst.',
       undo: 'Rückgängig',
       undoesLater: (n) =>
         plural(n, {

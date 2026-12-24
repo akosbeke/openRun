@@ -7,6 +7,8 @@ export type Route =
   | { name: 'today' }
   | { name: 'plan' }
   | { name: 'plans' }
+  | { name: 'paces' }
+  | { name: 'changes' }
   | { name: 'insights' }
   | { name: 'activity' }
   | { name: 'activities' }
@@ -17,6 +19,7 @@ export type Route =
   | { name: 'settingsCalendar' }
   | { name: 'settingsServer' }
   | { name: 'settingsData' }
+  | { name: 'settingsDeveloper' }
   | { name: 'run'; id: string }
   | { name: 'workout'; id: string }
   | { name: 'next' }
@@ -53,8 +56,9 @@ const isSetupStep = (s: string): s is SetupStep => (SETUP_STEPS as readonly stri
 
 function parseRoute(path: string): Route {
   if (path === '/plan') return { name: 'plan' };
-  // The demo has no developer view
-  if (path === '/plans' && !__DEMO__) return { name: 'plans' };
+  if (path === '/plans') return { name: 'plans' };
+  if (path === '/paces') return { name: 'paces' };
+  if (path === '/changes') return { name: 'changes' };
   if (path === '/insights') return { name: 'insights' };
   if (path === '/activity') return { name: 'activity' };
   if (path === '/activities') return { name: 'activities' };
@@ -65,6 +69,8 @@ function parseRoute(path: string): Route {
   if (path === '/settings/calendar') return { name: 'settingsCalendar' };
   if (path === '/settings/server') return { name: 'settingsServer' };
   if (path === '/settings/data') return { name: 'settingsData' };
+  // The demo has no developer view
+  if (path === '/settings/developer' && !__DEMO__) return { name: 'settingsDeveloper' };
   if (path === '/next') return { name: 'next' };
   if (path.startsWith(PAST_PREFIX)) return parsePast(path) ?? { name: 'today' };
   if (path === SETUP_PREFIX || path.startsWith(`${SETUP_PREFIX}/`)) {
@@ -106,6 +112,8 @@ function routePath(route: Exclude<Route, { name: 'setup' }>): string {
       return '/settings/server';
     case 'settingsData':
       return '/settings/data';
+    case 'settingsDeveloper':
+      return '/settings/developer';
     default:
       return `/${route.name}`;
   }

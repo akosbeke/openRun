@@ -8,7 +8,7 @@ export type ChangeContext = { readonly unit: DistanceUnit; readonly today: IsoDa
 
 const UNIT_WORDS: Record<DistanceUnit, string> = { km: 'kilometres', mi: 'miles' };
 
-// The title of a change, in its preview, the plan's history and the fitness log
+// The title of a change, in its preview, the plan's changes and the fitness log
 export function changeText(f: Format) {
   const { tuneUpName } = distanceNames(f);
   const shortDate = (date: IsoDate) => f.date(date, 'short');

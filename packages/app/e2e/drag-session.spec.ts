@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { generatePlan } from '@plansays/engine';
 import type { Locator, Page } from '@playwright/test';
-import { dragFinger, expectStill, frames, scrollY, storedPlan } from './helpers';
+import { dragFinger, expectStill, frames, scrollY, storedPlan, undoOnlyChange } from './helpers';
 import { expect, test } from './test';
 
 // Week 3 of the plan: Mon long, Tue easy, Wed upper body, Thu tempo and legs, Sat easy
@@ -66,7 +66,7 @@ async function expectAcrossWeeks(page: Page) {
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(week(page, 2).locator(`[data-day="${SUNDAY}"]`)).toHaveText(/Long run/);
   await expect(rows(page, MONDAY)).toHaveText(/Rest/);
-  await page.getByRole('region', { name: 'History' }).getByRole('button', { name: 'Undo' }).click();
+  await undoOnlyChange(page);
   await expect(rows(page, SUNDAY)).toHaveText(/Rest/);
   await expect(week(page).locator(`[data-day="${MONDAY}"]`)).toHaveText(/Long run/);
 }

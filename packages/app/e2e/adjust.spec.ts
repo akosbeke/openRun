@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { createRacePlan, historyEntries, weekDays } from './helpers';
+import { createRacePlan, expectLastChange, undoOnlyChange, weekDays } from './helpers';
 import { expect, test } from './test';
 
 const MAX_ROWS = 14;
@@ -54,7 +54,7 @@ test.describe('adjusting a plan', () => {
 
     const preview = page.getByRole('dialog', { name: 'Proposed change' });
     await expect(preview).toContainText('Move');
-    await expect(preview).toContainText('Applied changes go to Plan › History');
+    await expect(preview).toContainText('Applied changes go to Plan › Changes');
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -64,17 +64,15 @@ test.describe('adjusting a plan', () => {
 
     await page.goto('/#/plan');
     const originalRow = weekDays(page).locator(`a[href^="${originalId}?"]`);
-    const label = historyEntries(page);
-    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
-    await expect(label).toHaveText(new RegExp(`^Move .* to ${day}`));
+    const label = new RegExp(`^Move .* to ${day}`);
+    await expectLastChange(page, label);
     const movedRow = weekDays(page).locator(`a[href^="${movedId}?"]`);
     await expect(movedRow).toHaveAccessibleName(new RegExp(`^${day}`));
 
     await page.reload();
-    await expect(label).toHaveText(new RegExp(`^Move .* to ${day}`));
+    await expectLastChange(page, label);
 
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(label).toHaveCount(0);
+    await undoOnlyChange(page);
     await expect(originalRow).toHaveAccessibleName(new RegExp(`^${originalDay}`));
     await originalRow.click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
@@ -100,6 +98,6 @@ test.describe('adjusting a plan', () => {
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(historyEntries(page)).toHaveText(/^Update race time/);
+    await expectLastChange(page, /^Update race time/);
   });
 });

@@ -214,7 +214,7 @@ describe('the preview of a change', () => {
         'Deine Läufe oder dein Plan haben sich geändert, während das hier offen war. Schließe die Vorschau und nimm die Änderung erneut vor.',
       apply: 'Übernehmen',
       historyNote:
-        'Übernommene Änderungen stehen unter Plan › Verlauf. Dort kannst du sie rückgängig machen.',
+        'Übernommene Änderungen stehen unter Plan › Änderungen. Dort kannst du sie rückgängig machen.',
     });
   });
 

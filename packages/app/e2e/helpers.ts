@@ -70,9 +70,36 @@ export const tab = (page: Page, name: string) =>
 // The days of each week that Plan shows
 export const weekDays = (page: Page) => page.getByRole('list', { name: /^Week \d+ days$/ });
 
-// The changes that Plan's History lists, newest first
-export const historyEntries = (page: Page) =>
-  page.getByRole('region', { name: 'History' }).getByRole('listitem');
+// From Plan, to the page behind one of its rows
+export async function openFromPlan(page: Page, name: 'Your plans' | 'Paces and zones' | 'Changes') {
+  await page
+    .getByRole('main')
+    .getByRole('link', { name: new RegExp(`^${name} `) })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+  await expectStill(page);
+}
+
+export async function backToPlan(page: Page) {
+  await page.getByRole('link', { name: 'Back to Plan', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Plan', exact: true })).toBeVisible();
+  await expectStill(page);
+}
+
+// On Plan: what the page Changes lists, once it is open, newest first
+export async function expectLastChange(page: Page, change: RegExp) {
+  await openFromPlan(page, 'Changes');
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveText(change);
+  await backToPlan(page);
+}
+
+// From Plan and back, with the only change undone
+export async function undoOnlyChange(page: Page) {
+  await openFromPlan(page, 'Changes');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('No changes to undo.')).toBeVisible();
+  await backToPlan(page);
+}
 
 export async function expectNoSidewaysScroll(page: Page) {
   const { wide, shown } = await page.evaluate(() => ({

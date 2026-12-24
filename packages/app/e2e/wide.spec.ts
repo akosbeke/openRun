@@ -18,10 +18,10 @@ test.describe('a wide window', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();
   });
 
-  test('has the weeks of the plan beside its paces', async ({ page }) => {
+  test('has the weeks of the plan beside the way to its paces', async ({ page }) => {
     await tab(page, 'Plan').click();
     const weeks = await page.getByRole('list', { name: 'Week 1 days' }).boundingBox();
-    const paces = await page.getByText('Pace zones', { exact: true }).boundingBox();
+    const paces = await page.getByRole('link', { name: /^Paces and zones / }).boundingBox();
     if (!weeks || !paces) throw new Error('Plan has no weeks or paces');
     expect(paces.x).toBeGreaterThan(weeks.x + weeks.width);
     expect(await scrollY(page)).toBe(0);

@@ -14,7 +14,7 @@ const object = (noun: Noun): string => capital(inForm(noun, 'none', 'accusative'
 
 const yourDative = (noun: Noun): string => inForm(noun, 'your', 'dative');
 
-// The title of a change, in its preview, the plan's history and the fitness log
+// The title of a change, in its preview, the plan's changes and the fitness log
 export function changeText(f: Format): ChangeText {
   const shortDate = (date: IsoDate) => f.date(date, 'short');
   return (note, { unit, today }) => {

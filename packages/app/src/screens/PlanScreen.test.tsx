@@ -1,3 +1,4 @@
+import { textFor } from '@plansays/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { generatePlan, moveSession } from '@plansays/engine';
 import type { IsoDate, Plan } from '@plansays/engine';
@@ -18,7 +19,6 @@ const show = (
   date: IsoDate,
   onNewPlan = vi.fn(),
   history: readonly HistoryEntry[] = [],
-  onUndo = vi.fn(),
   propose = vi.fn(),
 ) =>
   render(
@@ -30,16 +30,12 @@ const show = (
       pendingIds={[]}
       history={history}
       onNewPlan={onNewPlan}
-      onUndo={onUndo}
       propose={propose}
       chain={{}}
-      archive={{ entries: [], dropped: 0, indexReadable: true }}
-      onLineUp={vi.fn()}
-      onRemoveLined={vi.fn()}
     />,
   );
 
-type Editable = Extract<ComponentProps<typeof PlanScreen>, { onLineUp: unknown }>;
+type Editable = Extract<ComponentProps<typeof PlanScreen>, { onNewPlan: unknown }>;
 
 const showChain = (plan: Plan, more: Partial<Editable>) =>
   render(
@@ -51,12 +47,8 @@ const showChain = (plan: Plan, more: Partial<Editable>) =>
       pendingIds={[]}
       history={[]}
       onNewPlan={vi.fn()}
-      onUndo={vi.fn()}
       propose={vi.fn()}
       chain={{}}
-      archive={{ entries: [], dropped: 0, indexReadable: true }}
-      onLineUp={vi.fn()}
-      onRemoveLined={vi.fn()}
       {...more}
     />,
   );
@@ -101,12 +93,6 @@ describe('PlanScreen', () => {
     show(benchmark, '2027-01-10');
     expect(screen.getByText('Race in').parentElement?.textContent).toBe('Race in 2 weeks');
     expect(screen.getByText('Estimated finish')).toBeTruthy();
-  });
-
-  it('links the fitness row to the insights page', () => {
-    show(benchmark, '2026-12-11');
-    const link = screen.getByRole('link', { name: /^Fitness today/ });
-    expect(link.getAttribute('href')).toBe(toHash({ name: 'insights' }, '2026-12-11'));
   });
 
   it('counts down and marks the week from today, not from the date in the route', () => {
@@ -161,30 +147,68 @@ describe('PlanScreen', () => {
     expect(link?.textContent).toContain('10\u00a0km');
   });
 
-  it('puts your plans, the history and the details after the weeks', () => {
+  describe('after the weeks', () => {
     const entry: HistoryEntry = {
       id: 'e1',
       note: { kind: 'move', session: 'long-easy', fromDate: '2026-12-12', toDate: '2026-12-13' },
       appliedAt: new Date(2026, 11, 10, 12).toISOString(),
       before: benchmark,
     };
-    const onUndo = vi.fn();
-    show(benchmark, '2026-12-01', vi.fn(), [entry], onUndo);
-    const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(titles.slice(titles.indexOf('Week 9') + 1)).toEqual([
-      'Your plans',
-      'History',
-      'Pace zones',
-      'Heart rate zones',
-      'Plan details',
-    ]);
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(onUndo).toHaveBeenCalledExactlyOnceWith('e1');
-  });
+    const rows = () =>
+      screen
+        .getAllByRole('link', { name: /^(Your plans|Paces and zones|Changes) / })
+        .map((a) => [a.textContent?.trim(), a.getAttribute('href')]);
+    const to = (name: 'plans' | 'paces' | 'changes', date: IsoDate) => toHash({ name }, date);
 
-  it('shows no History section before any change', () => {
-    show(benchmark, '2026-12-01');
-    expect(screen.queryByRole('heading', { name: 'History' })).toBeNull();
+    it('opens the plans, the paces and the changes from rows', () => {
+      const date = '2026-12-01';
+      const { recovery } = raceChain();
+      showChain(benchmark, {
+        date,
+        history: [entry],
+        chain: { next: { plan: recovery, lined: false, id: 'n1' } },
+      });
+      const race = raceSession(benchmark);
+      const time = textFor('en').format.raceTime(race?.targetTimeS ?? NaN);
+      expect(rows()).toEqual([
+        ['Your plans Next: Recovery, 1 week', to('plans', date)],
+        [`Paces and zones Fitness today: 10\u00a0km in ${time}`, to('paces', date)],
+        ['Changes Last one 10 Dec, with Undo', to('changes', date)],
+      ]);
+    });
+
+    it('has no changes before the first, and no fitness without a race', () => {
+      show(runWalkFirstTimer, '2026-12-14');
+      expect(rows()).toEqual([
+        ['Your plans Past and next plans', to('plans', '2026-12-14')],
+        ['Paces and zones What your sessions are based on', to('paces', '2026-12-14')],
+      ]);
+    });
+
+    it('says that the next plan could not be built', () => {
+      showChain(benchmark, { chain: { nextError: { code: 'general' } } });
+      expect(
+        screen.getByRole('link', { name: "Your plans Your next plan couldn't be built." }),
+      ).toBeTruthy();
+    });
+
+    it('has a button for a new plan, unless stored data could not be read', () => {
+      const onNewPlan = vi.fn();
+      const { unmount } = show(benchmark, '2026-12-01', onNewPlan);
+      fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
+      expect(onNewPlan).toHaveBeenCalledOnce();
+      unmount();
+      showChain(benchmark, { onNewPlan: undefined });
+      expect(screen.queryByRole('button', { name: 'New plan' })).toBeNull();
+    });
+
+    it('has none of what the rows open', () => {
+      show(benchmark, '2026-12-01', vi.fn(), [entry]);
+      const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+      expect(titles.at(-1)).toBe('Week 9');
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+      expect(screen.queryByRole('link', { name: /^Fitness today/ })).toBeNull();
+    });
   });
 
   it('opens the earlier weeks and scrolls to the one tapped in the chart', () => {
@@ -247,7 +271,7 @@ describe('PlanScreen', () => {
 
   it('opens one sheet at a time from Adjust to the race time preview', () => {
     const propose = vi.fn();
-    show(benchmark, '2026-12-11', vi.fn(), [], vi.fn(), propose);
+    show(benchmark, '2026-12-11', vi.fn(), [], propose);
     fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
     expect(screen.getByRole('dialog', { name: 'Adjust your plan' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
@@ -487,11 +511,10 @@ describe('PlanScreen chain', () => {
     for (const name of ['Adjust plan', 'New plan', 'Set up next plan']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
-    expect(screen.queryByRole('link', { name: 'Plans' })).toBeNull();
-    for (const name of ['Your plans', 'Next plan', 'Past plans', 'History']) {
-      expect(screen.queryByRole('region', { name })).toBeNull();
-    }
-    expect(screen.getByRole('region', { name: 'Plan details' })).toBeTruthy();
+    expect(
+      screen.queryByRole('link', { name: /^(Your plans|Paces and zones|Changes) / }),
+    ).toBeNull();
+    expect(screen.getByRole('region', { name: 'Notes on your plan' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Back to Plan' }).getAttribute('href')).toBe(
       toHash({ name: 'plan' }, '2027-03-01'),
     );
@@ -506,7 +529,7 @@ describe('PlanScreen chain', () => {
 });
 
 describe('PlanScreen in miles', () => {
-  it('shows the header, the weeks and the details in miles', () => {
+  it('shows the header, the weeks and the rows in miles', () => {
     renderInMiles(
       <PlanScreen
         activities={[]}
@@ -516,12 +539,8 @@ describe('PlanScreen in miles', () => {
         pendingIds={[]}
         history={[]}
         onNewPlan={vi.fn()}
-        onUndo={vi.fn()}
         propose={vi.fn()}
         chain={{}}
-        archive={{ entries: [], dropped: 0, indexReadable: true }}
-        onLineUp={vi.fn()}
-        onRemoveLined={vi.fn()}
       />,
     );
     expect(screen.getByText('10K race, 24 January')).toBeTruthy();

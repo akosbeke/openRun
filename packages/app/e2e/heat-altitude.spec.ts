@@ -1,4 +1,4 @@
-import { createRacePlan, historyEntries, isoDaysFromToday, pacedQualityRuns } from './helpers';
+import { createRacePlan, expectLastChange, isoDaysFromToday, pacedQualityRuns } from './helpers';
 import { expect, test } from './test';
 
 const slowestPace = (page: import('@playwright/test').Page, id: string) =>
@@ -40,7 +40,7 @@ test.describe('hot day', () => {
     await expect(page.getByText(/Paces eased by [\d.]+% for 30\s°C heat\./)).toBeVisible();
     expect(await slowestPace(page, run.id)).toBeGreaterThan(before);
     await page.goto('/#/plan');
-    await expect(historyEntries(page)).toHaveText(/^Hot /);
+    await expectLastChange(page, /^Hot /);
   });
 });
 

@@ -177,6 +177,7 @@ export type SettingsProps = {
   language: LanguageChoice;
   onLanguage(language: LanguageChoice): void;
   version: string;
+  developer: boolean; // whether there is a developer view
   server: ServerSync;
   demo?: ReactNode; // the browser demo's group
   served?: ReactNode; // the server's group in the web view it serves
@@ -203,6 +204,7 @@ export function Settings({
   language,
   onLanguage,
   version,
+  developer,
   server,
   demo,
   served,
@@ -323,6 +325,13 @@ export function Settings({
           href={SOURCE}
           external
         />
+        {developer && (
+          <Row
+            title={shared.place.developer}
+            ownWords
+            href={toHash({ name: 'settingsDeveloper' }, date)}
+          />
+        )}
       </Group>
       <p className="settings-footer">{words.footer(version)}</p>
       {unitOpen && canFollow && plan !== undefined && (

@@ -432,7 +432,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
       'Diese Änderung lässt sich nicht rückgängig machen, ohne dass einer deiner Läufe verloren geht.',
     ],
   ],
-  'change-not-found': [[NONE, 'Diese Änderung ist nicht mehr im Verlauf.']],
+  'change-not-found': [[NONE, 'Diese Änderung ist nicht mehr unter Änderungen zu finden.']],
 };
 
 const rows = Object.entries(SENTENCES).flatMap(([code, cases]) =>

@@ -6,8 +6,7 @@ import type { Text } from '@plansays/text';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { BackLink } from '../components/BackLink';
 import { AdjustSheet } from '../components/AdjustSheet';
-import { History } from '../components/History';
-import { PastPlanRows, PlanDetails, YourPlans, hasPastPlans } from '../components/PlanEnd';
+import { PastPlanRows, PlanDetails, hasPastPlans, plansSummary } from '../components/PlanEnd';
 import type { Chain } from '../components/PlanEnd';
 import { PlanOverview } from '../components/PlanOverview';
 import { PlanWeeks } from '../components/PlanWeeks';
@@ -24,10 +23,11 @@ import { Button, IconButton } from '../components/ui/Button';
 import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
+import { Row } from '../components/ui/Row';
 import { ScreenHeader } from '../components/ui/ScreenHeader';
 import type { ArchivedPlan, HistoryEntry, StartTimes } from '@plansays/training';
 import type { ArchiveList } from '../lib/archiveStore';
-import { raceSession, weekOn } from '../lib/dates';
+import { localToday, raceSession, weekOn } from '../lib/dates';
 import { onFirstClick } from '../lib/navigation';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
@@ -53,15 +53,11 @@ type Editable = {
   history: readonly HistoryEntry[];
   // None: some stored data could not be read, so no plan is set up
   onNewPlan: (() => void) | undefined;
-  onUndo: (id: string) => void;
   pendingIds: readonly string[];
   goalResult?: RaceResult | undefined;
   startTimes?: StartTimes | undefined;
   propose: Propose;
   chain: Chain;
-  archive: ArchiveList;
-  onLineUp: (() => void) | undefined;
-  onRemoveLined: () => void;
   readOnly?: undefined;
 };
 
@@ -186,24 +182,16 @@ export const PlanScreen: FC<
       </div>
     );
   }
-  const {
-    history,
-    onNewPlan,
-    onUndo,
-    pendingIds,
-    goalResult,
-    startTimes,
-    propose,
-    chain,
-    archive,
-    onLineUp,
-    onRemoveLined,
-  } = props;
+  const { history, onNewPlan, pendingIds, goalResult, startTimes, propose, chain } = props;
   // An open-ended base ends where its follower takes over; a follower that takes over before the
   // base starts is switched to on the next advance
   const next = chain.next?.plan;
   const shown = chainPart(plan, next) ?? plan;
   const end = chainEnd(plan, next);
+  const race = raceSession(plan);
+  const lastChange = history[0];
+  const { place } = text.shared;
+  const { rows } = text.plan;
   const changeProps = { plan, today, pendingIds, propose, onClose: close };
   return (
     <div className="plan columns">
@@ -224,7 +212,6 @@ export const PlanScreen: FC<
           shown={shown}
           current={today > end ? undefined : weekOn(shown, today)?.index}
           today={today}
-          fitnessHref={toHash({ name: 'insights' }, date)}
           onWeek={showWeek}
         />
         <PlanWeeks
@@ -238,17 +225,34 @@ export const PlanScreen: FC<
         />
       </div>
       <div className="column">
-        <YourPlans
-          plan={plan}
-          date={date}
-          chain={chain}
-          archive={archive}
-          onNewPlan={onNewPlan}
-          onLineUp={onLineUp}
-          onRemoveLined={onRemoveLined}
-        />
-        <History history={history} today={today} onUndo={onUndo} />
-        <PlanDetails plan={plan} />
+        <Group>
+          <Row
+            title={place.yourPlans}
+            ownWords
+            sub={plansSummary(chain, unit, text)}
+            href={toHash({ name: 'plans' }, date)}
+          />
+          <Row
+            title={place.paces}
+            ownWords
+            sub={race ? rows.fitness(race.distanceM, race.targetTimeS, unit) : rows.paces}
+            href={toHash({ name: 'paces' }, date)}
+          />
+          {lastChange && (
+            <Row
+              title={place.changes}
+              ownWords
+              sub={rows.lastChange(localToday(new Date(lastChange.appliedAt)))}
+              href={toHash({ name: 'changes' }, date)}
+            />
+          )}
+        </Group>
+        {onNewPlan && (
+          <Button kind="quiet" onClick={onNewPlan}>
+            <Icon name="plus" size={20} />
+            {text.plan.newPlan}
+          </Button>
+        )}
       </div>
       {sheet === 'adjust' && (
         <AdjustSheet

@@ -92,6 +92,9 @@ export function scrollToTop() {
 const PLACES: Partial<Record<Route['name'], NamedPlace>> = {
   today: 'today',
   plan: 'plan',
+  plans: 'yourPlans',
+  paces: 'paces',
+  changes: 'changes',
   activity: 'activity',
   activities: 'allActivities',
   records: 'records',
@@ -100,6 +103,7 @@ const PLACES: Partial<Record<Route['name'], NamedPlace>> = {
   settingsCalendar: 'calendar',
   settingsServer: 'server',
   settingsData: 'data',
+  settingsDeveloper: 'developer',
   run: 'run',
   workout: 'workout',
   pastWorkout: 'workout',

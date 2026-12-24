@@ -7,6 +7,7 @@ import {
   createRacePlan,
   expectToday,
   fitness,
+  openFromPlan,
   seedRun,
   start,
   storedData,
@@ -110,7 +111,8 @@ test.describe('restore', () => {
 
     await page.goto('/#/plan');
     await expect(page.getByText(/^Spring 10K,/)).toBeVisible();
-    const past = page.getByRole('region', { name: 'Past plans' }).getByRole('link');
+    await openFromPlan(page, 'Your plans');
+    const past = page.getByRole('region', { name: 'Past' }).getByRole('link');
     await expect(past).toHaveCount(1);
     await expect(past).toContainText('Base plan');
   });

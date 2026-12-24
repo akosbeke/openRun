@@ -273,7 +273,7 @@ describe('ChangePreview', () => {
     const onCancel = vi.fn();
     show(swap(), onApply, onCancel);
     expect(
-      screen.getByText('Applied changes go to Plan › History, where you can undo them.'),
+      screen.getByText('Applied changes go to Plan › Changes, where you can undo them.'),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(onApply).toHaveBeenCalledOnce();

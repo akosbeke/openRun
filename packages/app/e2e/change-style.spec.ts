@@ -1,4 +1,4 @@
-import { createRacePlan, historyEntries } from './helpers';
+import { createRacePlan, expectLastChange, undoOnlyChange } from './helpers';
 import { expect, test } from './test';
 
 test.describe('change volume and difficulty', () => {
@@ -21,9 +21,8 @@ test.describe('change volume and difficulty', () => {
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(historyEntries(page)).toHaveText(/^Volume and difficulty: from /);
+    await expectLastChange(page, /^Volume and difficulty: from /);
 
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(historyEntries(page)).toHaveCount(0);
+    await undoOnlyChange(page);
   });
 });

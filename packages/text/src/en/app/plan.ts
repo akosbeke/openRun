@@ -118,6 +118,7 @@ export function planText(f: Format, plural: Plural, shared: Shared, problemText:
 
     week: {
       title: (index: number) => `Week ${index}`,
+      ofPlan: (index: number, last: number) => `Week ${index} of ${last}`,
       days: (index: number) => `Week ${index} days`,
       distanceDone: (doneM: number, plannedM: number, unit: DistanceUnit) =>
         `${f.distanceNumber(doneM, unit)} of ${f.distance(plannedM, unit)}`,
@@ -128,12 +129,30 @@ export function planText(f: Format, plural: Plural, shared: Shared, problemText:
       earlier: (n: number) => plural(n, { one: `${n} earlier week`, other: `${n} earlier weeks` }),
     },
 
-    yourPlans: 'Your plans',
     newPlan: 'New plan',
-    plans: 'Plans',
+
+    // On Plan, under the names of the pages it opens
+    rows: {
+      nextRecovery: (weeks: number) =>
+        plural(weeks, {
+          one: `Next: Recovery, ${weeks} week`,
+          other: `Next: Recovery, ${weeks} weeks`,
+        }),
+      nextEasyRunning: 'Next: easy running until you pick a goal',
+      nextStarts: (request: PlanRequest, start: IsoDate, unit: DistanceUnit) =>
+        `Next: ${planName(request, unit)}, starts ${f.date(start, 'short')}`,
+      plans: 'Past and next plans',
+      fitness: (distanceM: number, timeS: number, unit: DistanceUnit) =>
+        `Fitness today: ${f.raceDistance(distanceM, unit)} in ${f.raceTime(timeS)}`,
+      // Of a plan without a race
+      paces: 'What your sessions are based on',
+      lastChange: (date: IsoDate) => `Last one ${f.date(date, 'short')}, with Undo`,
+    },
+
+    // The groups of Your plans
+    group: { now: 'Now', next: 'Next', past: 'Past' },
 
     next: {
-      heading: 'Next plan',
       setUp: 'Set up next plan',
       change: 'Change',
       recovery: (weeks: number) =>
@@ -170,19 +189,21 @@ export function planText(f: Format, plural: Plural, shared: Shared, problemText:
     },
 
     details: {
-      heading: 'Plan details',
+      heading: 'Notes on your plan',
       paceZones: 'Pace zones',
       paceZone: PACE_ZONES,
       hrZones: 'Heart rate zones',
       hrZone: (zone: number) => `Zone ${zone}`,
       vdot: (vdot: number, estimated: boolean) =>
-        estimated ? `VDOT ${f.vdot(vdot)} (estimated)` : `VDOT ${f.vdot(vdot)}`,
-      noPaces: 'Paces by effort',
+        estimated
+          ? `Your paces come from a VDOT of ${f.vdot(vdot)} (estimated).`
+          : `Your paces come from a VDOT of ${f.vdot(vdot)}.`,
+      noPaces: 'Your sessions go by effort, not by pace.',
       warnings: 'Warnings',
     },
 
-    history: {
-      heading: 'History',
+    changes: {
+      none: 'No changes to undo.',
       undo: 'Undo',
       undoesLater: (n: number) =>
         plural(n, {

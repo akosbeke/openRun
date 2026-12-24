@@ -165,6 +165,9 @@ test.describe('settings', () => {
     await createRacePlan(page);
     await page.goto('/#/settings');
     const row = page.getByRole('link', { name: /^Your data/ });
+    await expect(row).toBeVisible();
+    // A tap during the page change would be tried again, from another scroll
+    await expectStill(page);
     await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const before = await scrollY(page);
     expect(before).toBeGreaterThan(0);

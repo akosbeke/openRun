@@ -1,4 +1,10 @@
-import { createRacePlan, historyEntries } from './helpers';
+import {
+  backToPlan,
+  createRacePlan,
+  expectLastChange,
+  openFromPlan,
+  undoOnlyChange,
+} from './helpers';
 import { expect, test } from './test';
 
 test.describe('race forecast', () => {
@@ -8,8 +14,10 @@ test.describe('race forecast', () => {
 
     const forecast = page.locator('.figure', { hasText: 'Estimated finish' });
     await expect(forecast.locator('.figure-value')).toHaveText(/^\d{1,2}:\d{2}–\d{1,2}:\d{2}$/);
+    await openFromPlan(page, 'Paces and zones');
     await expect(page.getByText('Fitness today')).toBeVisible();
     await expect(page.getByText('from the 10K time you entered')).toBeVisible();
+    await backToPlan(page);
     await expect(page.getByText('Your goal', { exact: true })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Adjust plan' }).click();
@@ -24,10 +32,9 @@ test.describe('race forecast', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
     await expect(page.getByText('Your goal', { exact: true })).toBeVisible();
     await expect(page.getByText('50:00', { exact: true })).toBeVisible();
-    await expect(historyEntries(page)).toHaveText(/^Goal time: 50:00/);
+    await expectLastChange(page, /^Goal time: 50:00/);
 
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(historyEntries(page)).toHaveCount(0);
+    await undoOnlyChange(page);
     await expect(page.getByText('Your goal', { exact: true })).toHaveCount(0);
   });
 });

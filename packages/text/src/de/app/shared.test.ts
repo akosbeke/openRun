@@ -31,6 +31,9 @@ it('names each place, and the way back to it', () => {
   ).toEqual([
     ['today', 'Heute', 'Zurück zu Heute'],
     ['plan', 'Plan', 'Zurück zum Plan'],
+    ['yourPlans', 'Deine Pläne', 'Zurück zu deinen Plänen'],
+    ['paces', 'Paces und Zonen', 'Zurück zu Paces und Zonen'],
+    ['changes', 'Änderungen', 'Zurück zu den Änderungen'],
     ['activity', 'Aktivität', 'Zurück zu Aktivität'],
     ['allActivities', 'Alle Aktivitäten', 'Zurück zu allen Aktivitäten'],
     ['records', 'Rekorde', 'Zurück zu den Rekorden'],
@@ -39,6 +42,7 @@ it('names each place, and the way back to it', () => {
     ['calendar', 'Kalender', 'Zurück zum Kalender'],
     ['server', 'Dein Server', 'Zurück zu deinem Server'],
     ['data', 'Deine Daten', 'Zurück zu deinen Daten'],
+    ['developer', 'Für Entwickler', 'Zurück zur Seite für Entwickler'],
     ['run', 'Lauf', 'Zurück zum Lauf'],
     ['workout', 'Einheit', 'Zurück zur Einheit'],
     ['pastPlan', 'Früherer Plan', 'Zurück zum früheren Plan'],

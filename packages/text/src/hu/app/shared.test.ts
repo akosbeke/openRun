@@ -32,6 +32,9 @@ it('names each place, and the way back to it', () => {
   ).toEqual([
     ['today', 'Ma', 'Vissza a mai naphoz'],
     ['plan', 'Terv', 'Vissza a tervhez'],
+    ['yourPlans', 'Terveid', 'Vissza a terveidhez'],
+    ['paces', 'Tempók és zónák', 'Vissza a tempókhoz és zónákhoz'],
+    ['changes', 'Módosítások', 'Vissza a módosításokhoz'],
     ['activity', 'Napló', 'Vissza a naplóhoz'],
     ['allActivities', 'Összes tevékenység', 'Vissza az összes tevékenységhez'],
     ['records', 'Rekordok', 'Vissza a rekordokhoz'],
@@ -40,6 +43,7 @@ it('names each place, and the way back to it', () => {
     ['calendar', 'Naptár', 'Vissza a naptárhoz'],
     ['server', 'Saját szerver', 'Vissza a saját szerverhez'],
     ['data', 'Saját adatok', 'Vissza a saját adatokhoz'],
+    ['developer', 'Fejlesztőknek', 'Vissza a fejlesztői oldalhoz'],
     ['run', 'Futás', 'Vissza a futáshoz'],
     ['workout', 'Edzés', 'Vissza az edzéshez'],
     ['pastPlan', 'Korábbi terv', 'Vissza a korábbi tervhez'],

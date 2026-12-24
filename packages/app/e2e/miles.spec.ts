@@ -2,9 +2,10 @@ import type { Page } from '@playwright/test';
 import {
   chooseUnit,
   createRacePlan,
+  expectLastChange,
   expectStill,
-  historyEntries,
   pacedQualityRuns,
+  undoOnlyChange,
 } from './helpers';
 import { expect, test } from './test';
 
@@ -111,9 +112,8 @@ test.describe('miles', () => {
     await expect(heading).toHaveText(/(?<![\d.])\d+(\.5)?\smi\b/);
 
     await page.goto('/#/plan');
-    await expect(historyEntries(page)).toHaveText(/^Plan in miles: from /);
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(historyEntries(page)).toHaveCount(0);
+    await expectLastChange(page, /^Plan in miles: from /);
+    await undoOnlyChange(page);
     await expect.poll(laterRun).toBe(before.miles);
 
     await page.reload();

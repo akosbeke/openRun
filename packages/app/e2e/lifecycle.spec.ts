@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { generatePlan, moveSession } from '@plansays/engine';
 import type { PlanRequest } from '@plansays/engine';
 import type { Page } from '@playwright/test';
-import { createRacePlan, expectStill, expectToday, storedPlan } from './helpers';
+import { createRacePlan, expectStill, expectToday, openFromPlan, storedPlan } from './helpers';
 import { expect, test } from './test';
 
 // The day after the stored plan's race, as a Date at noon
@@ -31,16 +31,18 @@ test.describe('plan lifecycle', () => {
     await expectToday(page);
     await page.goto('/#/plan');
     await expect(page.getByText(/^Recovery plan,/)).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Past plans' })).toBeVisible();
+    await openFromPlan(page, 'Your plans');
+    await expect(page.getByRole('region', { name: 'Past' })).toBeVisible();
   });
 
   test('a past plan opens read-only', async ({ page }) => {
     await openAfterRace(page);
     await page.goto('/#/plan');
 
-    const past = page.getByRole('region', { name: 'Past plans' });
-    await expect(past).toBeVisible();
     await expect(page.getByRole('button', { name: 'Adjust plan' })).toBeVisible();
+    await openFromPlan(page, 'Your plans');
+    const past = page.getByRole('region', { name: 'Past' });
+    await expect(past).toBeVisible();
     await past.getByRole('link').first().click();
 
     await expect(page).toHaveURL(/#\/past\//);
@@ -75,8 +77,8 @@ test.describe('plan lifecycle', () => {
       },
       { ...stored, 'openrun.plan': { ...stored['openrun.plan'], lined } },
     );
-    await page.goto('/#/plan');
-    const next = page.getByRole('region', { name: 'Next plan' });
+    await page.goto('/#/plans');
+    const next = page.getByRole('region', { name: 'Next' });
     await expect(next.getByRole('status')).toHaveText(
       "Your next plan couldn't be built. You moved a session out of the weeks your next plan replaces. Move it back first.",
     );
@@ -88,7 +90,7 @@ test.describe('plan lifecycle', () => {
     await page.getByRole('button', { name: /^Sunday 10 Jan/ }).click();
     await page.getByRole('button', { name: 'Apply' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
-    await page.goto('/#/plan');
+    await page.goto('/#/plans');
     await expect(next.getByRole('link', { name: /starts 4 Jan/ })).toBeVisible();
     await expect(next.getByRole('status')).toHaveCount(0);
   });

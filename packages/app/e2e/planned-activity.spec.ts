@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { generatePlan } from '@plansays/engine';
 import type { Session } from '@plansays/engine';
-import { historyEntries, storedPlan, tab } from './helpers';
+import { expectLastChange, storedPlan, tab } from './helpers';
 import { expect, test } from './test';
 
 // The benchmark plan on the Tuesday of its first week. A hard 3 h hike on the Sunday before the
@@ -56,7 +56,7 @@ test.describe('planned activity', () => {
 
     await tab(page, 'Plan').click();
     await expect(page.getByText('Moved for your hike')).toBeVisible();
-    await expect(historyEntries(page).first()).toHaveText(/^Add hike/);
+    await expectLastChange(page, /^Add hike/);
 
     await page.getByRole('link', { name: /, Hike, Planned · hard, 3 h$/ }).click();
     await page.getByRole('button', { name: /^Remove hike/ }).click();

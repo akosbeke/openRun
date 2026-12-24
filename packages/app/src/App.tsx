@@ -111,10 +111,12 @@ import { errorName } from './lib/wipe/launch';
 import type { Wiped } from './lib/wipe/launch';
 import { Activity } from './screens/Activity';
 import { AllActivities } from './screens/AllActivities';
+import { Changes } from './screens/Changes';
 import { Fitness } from './screens/Fitness';
 import { Records } from './screens/Records';
 import { Picker } from './screens/Picker';
 import { PaceInsights } from './screens/PaceInsights';
+import { Paces } from './screens/Paces';
 import { PlanEmpty, PlanScreen } from './screens/PlanScreen';
 import { RunRoute } from './screens/RunScreen';
 import { Settings } from './screens/Settings';
@@ -127,6 +129,7 @@ import { Today } from './screens/Today';
 import { TodayNoPlan } from './screens/TodayNoPlan';
 import { Welcome } from './screens/Welcome';
 import { Workout } from './screens/Workout';
+import { YourPlans } from './screens/YourPlans';
 import { ServedGroup } from './served/ServedGroup';
 import { act, actionLabel, servedNotice } from './served/status';
 import { useServedSession } from './served/useServedSession';
@@ -159,6 +162,8 @@ const needsPlan = (route: Route): boolean =>
   route.name === 'insights' ||
   route.name === 'next' ||
   route.name === 'plans' ||
+  route.name === 'paces' ||
+  route.name === 'changes' ||
   (route.name === 'pastWorkout' && route.plan === NEXT);
 
 const notice = (code: AppNotice['code'], text: string): AppNotice => ({ code, text });
@@ -305,7 +310,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // Read again when the chain changes, as a switch adds an entry
   const archive = useMemo(
     () =>
-      route.name === 'plan'
+      route.name === 'plan' || route.name === 'plans'
         ? loadArchive(readStorage)
         : { entries: [], dropped: 0, indexReadable: true },
     [route.name, loadedPlan],
@@ -575,11 +580,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (noPage) replaceHash(toHash({ name: 'today' }, date));
   }, [noPage, date]);
 
-  // Pages this device doesn't have; it shows Settings
+  // Pages this device doesn't have; it shows Settings. A plan picked in the developer view would take
+  // the place of one that could not be read
   const onIPhone = Capacitor.getPlatform() === 'ios';
   const noSettingsPage =
     (route.name === 'settingsServer' && !native) ||
-    (route.name === 'settingsCalendar' && !onIPhone);
+    (route.name === 'settingsCalendar' && !onIPhone) ||
+    (route.name === 'settingsDeveloper' && unreadable);
   useEffect(() => {
     if (noSettingsPage) replaceHash(toHash({ name: 'settings' }, date));
   }, [noSettingsPage, date]);
@@ -691,9 +698,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (request) saveDraft(writeStorage, requestToDraft(request));
     go({ name: 'setup', step: 'kind' }, date);
   };
-  // Replacing the fallback base abandons nothing, so it is not asked
+  // Without a plan, or with the fallback base, nothing is abandoned, so it is not asked
   const pickPlan = (next: Loaded) => {
-    if (currentChain().fallback) selectRequest(next);
+    const { chain } = store.doc();
+    if (chain === undefined || chain.fallback) selectRequest(next);
     else setReplacing(next);
   };
 
@@ -1044,16 +1052,28 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             today={today}
             history={loadedPlan.current.history}
             onNewPlan={unreadable ? undefined : startPlan}
-            onUndo={undo}
             pendingIds={pendingIds}
             goalResult={goalResult}
             startTimes={doc.startTimes}
             propose={propose}
             chain={loadedPlan}
+          />
+        )}
+        {route.name === 'plans' && loadedPlan && (
+          <YourPlans
+            plan={loadedPlan.current.plan}
+            date={date}
+            today={today}
+            chain={loadedPlan}
             archive={archive}
+            onNewPlan={unreadable ? undefined : startPlan}
             onLineUp={unreadable ? undefined : setUpNext}
             onRemoveLined={() => dispatch({ op: 'removeLined', args: {} })}
           />
+        )}
+        {route.name === 'paces' && plan && <Paces plan={plan} date={date} today={today} />}
+        {route.name === 'changes' && loadedPlan && (
+          <Changes history={loadedPlan.current.history} date={date} today={today} onUndo={undo} />
         )}
         {notViewed}
         {view && viewId !== undefined && (route.name === 'past' || route.name === 'next') && (
@@ -1188,6 +1208,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               setLanguageUnsaved(!chooseLanguage(next));
             }}
             version={__APP_VERSION__}
+            developer={!__DEMO__ && !unreadable}
             server={{ ...server, flow: connectFlow }}
             demo={
               __DEMO__ ? (
@@ -1223,10 +1244,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             exportOnly={__SERVED__}
           />
         )}
-        {!__DEMO__ && route.name === 'plans' && plan && (
+        {!__DEMO__ && route.name === 'settingsDeveloper' && !unreadable && (
           <Picker
             back={
-              <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>
+              <BackLink className="icon-button" href={toHash({ name: 'settings' }, date)}>
                 <Icon name="back" />
               </BackLink>
             }

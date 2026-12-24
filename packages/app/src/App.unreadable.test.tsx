@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { PLAN_KEY } from './lib/planStore';
@@ -68,10 +68,19 @@ describe('stored data that could not be read', () => {
     );
     open('#/plan?date=2026-12-11');
     expect(await screen.findByText(NOTICE)).toBeTruthy();
-    const plans = within(screen.getByRole('region', { name: 'Your plans' }));
-    for (const title of ['New plan', 'Plans', 'Set up next plan', 'Change']) {
-      expect(plans.queryByText(title)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New plan' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: /^Your plans / }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your plans' })).toBeTruthy();
+    for (const name of ['New plan', 'Set up next plan', 'Change']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
     }
+  });
+
+  it('shows Settings, without a way to the developer view, instead of that view', async () => {
+    open('#/settings/developer');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Developer' })).toBeNull();
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/settings\?/));
   });
 
   it('says before a delete that the data is still there', async () => {
