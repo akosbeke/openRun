@@ -279,7 +279,15 @@ test.describe('navigation', () => {
     await expect.poll(room).toBeLessThan(30);
     await expect(title).toBeInViewport();
 
-    const before = await scrollY(page);
+    // The smooth scroll has ended when the page stays where it is
+    let before = NaN;
+    await expect
+      .poll(async () => {
+        const last = before;
+        before = await scrollY(page);
+        return before === last;
+      })
+      .toBe(true);
     await pickWeek(page, 6);
     await page.waitForTimeout(300);
     expect(await scrollY(page)).toBe(before);
