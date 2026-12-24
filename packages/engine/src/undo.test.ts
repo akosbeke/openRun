@@ -11,7 +11,14 @@ import { generatePlan } from './generate.js';
 import { linkRun, unlinkLog } from './linkrun.js';
 import { countsForPaceCheck, logSession, pacedReps } from './log.js';
 import { addActivity } from './plannedactivity.js';
-import { extendPlan, lastDay, moveSession, plannedId, recalibrate } from './operations.js';
+import {
+  extendPlan,
+  lastDay,
+  moveSession,
+  plannedId,
+  recalibrate,
+  repeatWeek,
+} from './operations.js';
 import { runDaysOn, styleOn, unitOn } from './records.js';
 import { changeStyle } from './restyle.js';
 import { changeUnit } from './reunit.js';
@@ -502,5 +509,33 @@ describe('undo after a run that crossed a week took the planned day of another',
       expect(undone.log?.map((l) => l.sessionId)).toEqual(['2026-11-29-run-1', '2026-12-01-run-1']);
       expect(() => checkPlan(undone)).not.toThrow();
     }
+  });
+});
+
+describe('undoing a repeated week after a run of the next week was done in it', () => {
+  const plan = generatePlan(RUNNERS.runWalkFirstTimer as PlanRequest);
+  const weekOf = (index: number) => plan.weeks.find((w) => w.index === index) as Week;
+  const sunday = addDays(weekOf(2).startDate, 6);
+  const runs = (p: Plan) => p.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'run');
+  const next = weekOf(3).sessions.filter((s) => s.kind === 'run');
+
+  // Any run of the next week, done on the Sunday of the week that is repeated
+  const doneOn = (run: Session): Plan => {
+    const moved = moveSession(plan, run.id, sunday).proposed;
+    const { id, date } = runs(moved).find((s) => s.date === sunday) as Session;
+    return logSession(moved, { sessionId: id, date, status: 'done', effort: 3 }, date);
+  };
+
+  it.each(next.map((s) => [s.date, s] as const))('gives the plan back: run of %s', (_, run) => {
+    const before = doneOn(run);
+    expect(undoPlan(before, repeatWeek(before, 2).proposed)).toEqual(before);
+  });
+
+  it('gives the plan back when the week was repeated twice', () => {
+    const before = doneOn(next[0] as Session);
+    const once = repeatWeek(before, 2).proposed;
+    const twice = repeatWeek(once, 2).proposed;
+    expect(undoPlan(once, twice)).toEqual(once);
+    expect(undoPlan(before, twice, [], [once])).toEqual(before);
   });
 });
