@@ -123,6 +123,8 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       earlier: (n) => plural(n, { one: `${n} frühere Woche`, other: `${n} frühere Wochen` }),
     },
 
+    allWeeks: { sub: 'Halte eine Einheit gedrückt, um sie zu verschieben' },
+
     newPlan: 'Neuer Plan',
 
     rows: {

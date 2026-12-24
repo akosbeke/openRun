@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { generatePlan } from '@plansays/engine';
 import type { Session } from '@plansays/engine';
-import { expectLastChange, storedPlan, tab } from './helpers';
+import { backToPlan, expectLastChange, openAllWeeks, pickWeek, storedPlan, tab } from './helpers';
 import { expect, test } from './test';
 
 // The benchmark plan on the Tuesday of its first week. A hard 3 h hike on the Sunday before the
@@ -55,8 +55,11 @@ test.describe('planned activity', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Hike' })).toBeVisible();
 
     await tab(page, 'Plan').click();
+    await openAllWeeks(page);
     await expect(page.getByText('Moved for your hike')).toBeVisible();
+    await backToPlan(page);
     await expectLastChange(page, /^Add hike/);
+    await pickWeek(page, 2);
 
     await page.getByRole('link', { name: /, Hike, Planned · hard, 3 h$/ }).click();
     await page.getByRole('button', { name: /^Remove hike/ }).click();

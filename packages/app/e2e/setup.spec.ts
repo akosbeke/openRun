@@ -451,4 +451,29 @@ test.describe('New plan over an existing plan', () => {
     await page.goBack();
     await expect(page).toHaveURL(/#\/today/);
   });
+
+  for (const { name, width, height } of [
+    { name: 'a phone', width: 375, height: 812 },
+    { name: 'a wide screen', width: 1280, height: 800 },
+  ])
+    test(`a second click on Close hits nothing on Plan on ${name}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await createRacePlan(page);
+      await page.goto('/#/plan');
+      await page.getByRole('button', { name: 'New plan' }).click();
+      await expectStill(page);
+      const box = await page.getByRole('button', { name: 'Close' }).boundingBox();
+      if (!box) throw new Error('Setup has no Close');
+      await page.getByRole('button', { name: 'Close' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Plan' })).toBeVisible();
+      await expectStill(page);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const hit = await page.evaluate(({ x, y, width, height }) => {
+        const corners = [0, 0.5, 1].flatMap((h) => [0, 0.5, 1].map((v) => [h, v] as const));
+        return corners.some(([h, v]) =>
+          document.elementFromPoint(x + h * width, y + v * height)?.closest('a, button'),
+        );
+      }, box);
+      expect(hit).toBe(false);
+    });
 });

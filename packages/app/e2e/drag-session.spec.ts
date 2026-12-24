@@ -1,7 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { generatePlan } from '@plansays/engine';
 import type { Locator, Page } from '@playwright/test';
-import { dragFinger, expectStill, frames, scrollY, storedPlan, undoOnlyChange } from './helpers';
+import {
+  backToPlan,
+  dragFinger,
+  expectStill,
+  frames,
+  openAllWeeks,
+  scrollY,
+  storedPlan,
+  undoOnlyChange,
+} from './helpers';
 import { expect, test } from './test';
 
 // Week 3 of the plan: Mon long, Tue easy, Wed upper body, Thu tempo and legs, Sat easy
@@ -24,22 +33,22 @@ const week = (page: Page, index = 3) => page.getByRole('list', { name: `Week ${i
 const rows = (page: Page, day: string) => page.locator(`[data-day="${day}"]`);
 const preview = (page: Page) => page.getByRole('dialog', { name: 'Proposed change' });
 
-async function openPlan(page: Page, today = TODAY) {
+async function openPlan(page: Page, today = TODAY, path = 'plan') {
   await page.clock.setFixedTime(new Date(`${today}T12:00:00`));
   await page.addInitScript((items) => {
     if (localStorage.getItem('openrun.plan') !== null) return;
     for (const [key, value] of Object.entries(items))
       localStorage.setItem(key, JSON.stringify(value));
   }, storedPlan(plan));
-  await page.goto('/#/plan');
+  await page.goto(`/#/${path}`);
   await expect(week(page)).toBeVisible();
   await expectStill(page);
   await week(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
 }
 
-// Where the weeks of the move meet, in the middle of the window
+// On All weeks, where the weeks of the move meet, in the middle of the window
 async function openBeforeMonday(page: Page) {
-  await openPlan(page, FRIDAY_BEFORE);
+  await openPlan(page, FRIDAY_BEFORE, 'weeks');
   await rows(page, MONDAY).evaluate((el) => el.scrollIntoView({ block: 'center' }));
 }
 
@@ -66,7 +75,9 @@ async function expectAcrossWeeks(page: Page) {
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(week(page, 2).locator(`[data-day="${SUNDAY}"]`)).toHaveText(/Long run/);
   await expect(rows(page, MONDAY)).toHaveText(/Rest/);
+  await backToPlan(page);
   await undoOnlyChange(page);
+  await openAllWeeks(page);
   await expect(rows(page, SUNDAY)).toHaveText(/Rest/);
   await expect(week(page).locator(`[data-day="${MONDAY}"]`)).toHaveText(/Long run/);
 }
@@ -96,7 +107,7 @@ for (const { name, width, height } of [
     // Above the panel of the other week
     expect(await isLiftedAt(page, to)).toBe(true);
     await page.mouse.up();
-    await expect(page).toHaveURL(/#\/plan/);
+    await expect(page).toHaveURL(/#\/weeks/);
     await expectAcrossWeeks(page);
   });
 
@@ -130,13 +141,32 @@ test('a drop between two weeks opens nothing', async ({ page }) => {
   await expect(page.locator('[data-lifted]')).toHaveCount(0);
   await frames(page);
   await expect(preview(page)).toBeHidden();
-  await expect(page).toHaveURL(/#\/plan/);
+  await expect(page).toHaveURL(/#\/weeks/);
+});
+
+test('a run held at the edge of All weeks scrolls them', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await openBeforeMonday(page);
+  const from = await middle(rows(page, MONDAY));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  // Below the last day it can go to, then above the first
+  await page.mouse.move(from.x, 580, { steps: 6 });
+  const start = await scrollY(page);
+  await expect.poll(() => scrollY(page)).toBeGreaterThan(start + 200);
+  await page.mouse.move(from.x, 20, { steps: 6 });
+  const low = await scrollY(page);
+  await expect.poll(() => scrollY(page)).toBeLessThan(low - 200);
+  await expect(page.locator('[data-lifted]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(preview(page)).toBeHidden();
 });
 
 test('the menu moves a run to the week before by keyboard, and the page follows', async ({
   page,
 }) => {
-  await openPlan(page, FRIDAY_BEFORE);
+  await openPlan(page, FRIDAY_BEFORE, 'weeks');
   await rows(page, MONDAY).getByRole('link').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Mon 7 Dec 2026')).toBeVisible();

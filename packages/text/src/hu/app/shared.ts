@@ -10,6 +10,7 @@ import { ACTIVITY_TAB, ALL_ACTIVITIES, PREVIEW } from './fragments.js';
 const PLACE_NAMES: Record<Place, string> = {
   today: 'Ma',
   plan: 'Terv',
+  weeks: 'Összes hét',
   yourPlans: 'Terveid',
   paces: 'Tempók és zónák',
   changes: 'Módosítások',
@@ -30,6 +31,7 @@ const PLACE_NAMES: Record<Place, string> = {
 const BACK_TO: Record<Place, string> = {
   today: 'Vissza a mai naphoz',
   plan: 'Vissza a tervhez',
+  weeks: 'Vissza az összes héthez',
   yourPlans: 'Vissza a terveidhez',
   paces: 'Vissza a tempókhoz és zónákhoz',
   changes: 'Vissza a módosításokhoz',

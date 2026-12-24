@@ -13,6 +13,7 @@ import { daysText } from './fragments.js';
 const PLACE_NAMES: Record<Place, string> = {
   today: 'Heute',
   plan: 'Plan',
+  weeks: 'Alle Wochen',
   yourPlans: 'Deine Pläne',
   paces: 'Paces und Zonen',
   changes: 'Änderungen',
@@ -33,6 +34,7 @@ const PLACE_NAMES: Record<Place, string> = {
 const BACK_TO: Record<Place, string> = {
   today: 'Zurück zu Heute',
   plan: 'Zurück zum Plan',
+  weeks: 'Zurück zu allen Wochen',
   yourPlans: 'Zurück zu deinen Plänen',
   paces: 'Zurück zu Paces und Zonen',
   changes: 'Zurück zu den Änderungen',

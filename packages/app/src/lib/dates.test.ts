@@ -1,4 +1,4 @@
-import { generatePlan } from '@plansays/engine';
+import { cutPlanAt, generatePlan } from '@plansays/engine';
 import type { Plan, TuneUpSession } from '@plansays/engine';
 import { describe, expect, it } from 'vitest';
 import { FIXTURES } from './planSource';
@@ -7,6 +7,7 @@ import {
   addDays,
   changeMondays,
   defaultDate,
+  defaultWeek,
   findSession,
   isValidIsoDate,
   localToday,
@@ -154,6 +155,27 @@ describe('mid-week lead-in week', () => {
     expect(weekOn(plan, '2026-12-14')?.index).toBe(1);
     expect(weekOn(plan, '2026-12-15')?.index).toBe(1);
     expect(sessionsOn(plan, '2026-12-14').map((s) => s.id)).toEqual(['2026-12-14-run-1']);
+  });
+});
+
+describe('defaultWeek', () => {
+  const leadIn = generatePlan({ ...marathon315.request, startDate: '2026-12-09' });
+  const cut = cutPlanAt(baseOpenEnded, '2027-01-05');
+  if (!cut) throw new Error('expected a part of the base');
+
+  it.each([
+    ['the current week', benchmark, '2026-12-10', 3],
+    ['the current week on its Sunday', benchmark, '2026-12-13', 3],
+    ['the first before the start', benchmark, '2026-11-01', 1],
+    ['the last after the end', benchmark, '2027-03-01', 9],
+    ['a lead-in week 0', leadIn, '2026-12-10', 0],
+    ['a lead-in week 0 before the start', leadIn, '2026-12-08', 0],
+    ['week 1 after a lead-in week', leadIn, '2026-12-14', 1],
+    ['the last week of a base cut mid-week', cut, '2027-01-05', 4],
+    ['that week too once its follower takes over', cut, '2027-01-06', 4],
+    ['that week too after its Sunday', cut, '2027-01-12', 4],
+  ])('is %s', (_case, plan, today, index) => {
+    expect(defaultWeek(plan, today).index).toBe(index);
   });
 });
 

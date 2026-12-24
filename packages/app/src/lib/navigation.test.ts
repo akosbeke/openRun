@@ -8,7 +8,9 @@ import {
   goBack,
   isTab,
   keepHere,
+  keepWeek,
   keptHere,
+  keptWeek,
   leaveSetup,
   navKind,
   openPlace,
@@ -72,6 +74,7 @@ it('names the places Back can lead to', () => {
   expect(placeOf({ name: 'settingsCalendar' })).toBe('calendar');
   expect(placeOf({ name: 'settingsData' })).toBe('data');
   expect(placeOf({ name: 'settingsDeveloper' })).toBe('developer');
+  expect(placeOf({ name: 'weeks' })).toBe('weeks');
   expect(placeOf({ name: 'plans' })).toBe('yourPlans');
   expect(placeOf({ name: 'paces' })).toBe('paces');
   expect(placeOf({ name: 'changes' })).toBe('changes');
@@ -172,6 +175,26 @@ describe('history entries', () => {
     act(() => history.back());
     act(() => pushHash('#/past/b'));
     expect(keptHere('open')).toBe(false);
+  });
+
+  it('keeps the week for its entry only, beside its names', () => {
+    openAt('#/plan');
+    expect(keptWeek()).toBeUndefined();
+    keepHere('open');
+    keepWeek(0);
+    expect(keptWeek()).toBe(0);
+    keepWeek(3);
+    keepHere('other');
+    act(() => pushHash('#/workout/a'));
+    expect(keptWeek()).toBeUndefined();
+    act(() => history.back());
+    expect(keptWeek()).toBe(3);
+    expect(keptHere('open')).toBe(true);
+    act(() => replaceHash('#/plan?date=2026-12-12'));
+    expect(keptWeek()).toBe(3);
+    act(() => replaceHash('#/today'));
+    act(() => replaceHash('#/plan'));
+    expect(keptWeek()).toBeUndefined();
   });
 
   it('lets go of a name, and of every name after a reload', () => {

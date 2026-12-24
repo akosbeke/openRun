@@ -164,6 +164,7 @@ const SCREENS: Record<string, readonly Screen[]> = {
     '/today?date=2026-12-18',
     '/today?date=2027-01-24',
     '/plan',
+    '/weeks',
     '/plans',
     '/paces',
     '/changes',
@@ -182,7 +183,13 @@ const SCREENS: Record<string, readonly Screen[]> = {
     ...[hard, done, strength, race].map(workout),
   ].map(page),
   'start times': [
-    ...['/today?date=2026-12-16', '/today?date=2026-12-17', '/today?date=2027-01-24', '/plan'],
+    ...[
+      '/today?date=2026-12-16',
+      '/today?date=2026-12-17',
+      '/today?date=2027-01-24',
+      '/plan',
+      '/weeks',
+    ],
     ...[hard, strength, race].map(workout),
   ].map(timed),
   // The server and which training to keep are only on the iPhone: KeepWhichSheet.test.tsx
@@ -285,7 +292,7 @@ for (const language of TRANSLATED)
       await page.goto('/');
       await store(page, LONG_NAMES.data);
       const hashes = LONG_NAMES.sessions.flatMap((s) => [`/today?date=${s.date}`, workout(s)]);
-      for (const hash of ['/plan', ...hashes])
+      for (const hash of ['/plan', '/weeks', ...hashes])
         await test.step(hash, async () => {
           await show(page, { name: hash, hash }, language, 320);
           await expectFits(page, [16]);

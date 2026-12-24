@@ -45,6 +45,7 @@ describe('places', () => {
     ).toEqual([
       ['today', 'Today', 'Back to Today'],
       ['plan', 'Plan', 'Back to Plan'],
+      ['weeks', 'All weeks', 'Back to All weeks'],
       ['yourPlans', 'Your plans', 'Back to Your plans'],
       ['paces', 'Paces and zones', 'Back to Paces and zones'],
       ['changes', 'Changes', 'Back to Changes'],

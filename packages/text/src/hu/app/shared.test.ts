@@ -32,6 +32,7 @@ it('names each place, and the way back to it', () => {
   ).toEqual([
     ['today', 'Ma', 'Vissza a mai naphoz'],
     ['plan', 'Terv', 'Vissza a tervhez'],
+    ['weeks', 'Összes hét', 'Vissza az összes héthez'],
     ['yourPlans', 'Terveid', 'Vissza a terveidhez'],
     ['paces', 'Tempók és zónák', 'Vissza a tempókhoz és zónákhoz'],
     ['changes', 'Módosítások', 'Vissza a módosításokhoz'],

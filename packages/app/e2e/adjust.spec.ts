@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { createRacePlan, expectLastChange, undoOnlyChange, weekDays, openAdjust } from './helpers';
+import {
+  backToPlan,
+  createRacePlan,
+  expectLastChange,
+  openAdjust,
+  openAllWeeks,
+  undoOnlyChange,
+  weekDays,
+} from './helpers';
 import { expect, test } from './test';
 
 const MAX_ROWS = 14;
@@ -21,7 +29,7 @@ async function openMove(page: Page): Promise<boolean> {
 test.describe('adjusting a plan', () => {
   test('move a session, see the preview, apply, reload, undo', async ({ page }) => {
     await createRacePlan(page);
-    await page.goto('/#/plan');
+    await page.goto('/#/weeks');
     const rows = weekDays(page).locator('a[href*="/workout/"]');
     await expect(rows.first()).toBeVisible();
     const found = await rows.evaluateAll((els) =>
@@ -67,12 +75,15 @@ test.describe('adjusting a plan', () => {
     const label = new RegExp(`^Move .* to ${day}`);
     await expectLastChange(page, label);
     const movedRow = weekDays(page).locator(`a[href^="${movedId}?"]`);
+    await openAllWeeks(page);
     await expect(movedRow).toHaveAccessibleName(new RegExp(`^${day}`));
+    await backToPlan(page);
 
     await page.reload();
     await expectLastChange(page, label);
 
     await undoOnlyChange(page);
+    await openAllWeeks(page);
     await expect(originalRow).toHaveAccessibleName(new RegExp(`^${originalDay}`));
     await originalRow.click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);

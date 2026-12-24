@@ -10,6 +10,7 @@ export type NamedDistance = '1k' | 'mile' | StandardDistance;
 export type Place =
   | 'today'
   | 'plan'
+  | 'weeks'
   | 'yourPlans'
   | 'paces'
   | 'changes'

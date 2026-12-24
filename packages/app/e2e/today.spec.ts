@@ -65,9 +65,9 @@ test.describe('the day on Today', () => {
     await expect(page).toHaveURL(new RegExp(`date=${isoDaysFromToday(24)}$`));
   });
 
-  test('a rest day in Plan opens on Today, and the Today button returns', async ({ page }) => {
+  test('a rest day in the plan opens on Today, and the Today button returns', async ({ page }) => {
     await createRacePlan(page);
-    await page.goto('/#/plan');
+    await page.goto('/#/weeks');
     const rest = page.getByRole('link', { name: /, rest$/ }).nth(5);
     const href = await rest.getAttribute('href');
     await rest.click();

@@ -92,6 +92,7 @@ export function scrollToTop() {
 const PLACES: Partial<Record<Route['name'], NamedPlace>> = {
   today: 'today',
   plan: 'plan',
+  weeks: 'weeks',
   plans: 'yourPlans',
   paces: 'paces',
   changes: 'changes',
@@ -137,17 +138,25 @@ let goingBack = false;
 let unwinding: { to: number; timer: number } | undefined;
 const UNWIND_LIMIT_MS = 1000;
 const scrolls = new Map<number, number>();
-// Names a page keeps for the way back, by entry
-const kept = new Map<number, ReadonlySet<string>>();
+// What a page keeps for the way back, by entry. week: the index of the week picked on Plan
+type Kept = { names: ReadonlySet<string>; week?: number };
+const kept = new Map<number, Kept>();
 
-export const keptHere = (name: string): boolean => kept.get(here.index)?.has(name) ?? false;
+export const keptHere = (name: string): boolean => kept.get(here.index)?.names.has(name) ?? false;
 
 // Kept for the entry on screen, like its scroll: gone after another tab or a reload
 export function keepHere(name: string, keep = true) {
-  const names = new Set(kept.get(here.index));
+  const before = kept.get(here.index);
+  const names = new Set(before?.names);
   if (keep) names.add(name);
   else names.delete(name);
-  kept.set(here.index, names);
+  kept.set(here.index, { ...before, names });
+}
+
+export const keptWeek = (): number | undefined => kept.get(here.index)?.week;
+
+export function keepWeek(index: number) {
+  kept.set(here.index, { names: new Set(), ...kept.get(here.index), week: index });
 }
 
 const ownEntry = (): Entry =>
@@ -260,10 +269,10 @@ function settleLeftSetup(landed: Entry) {
       window.history.pushState(entry, '', here.hash);
     }
   }
-  const names = kept.get(here.index);
+  const onShown = kept.get(here.index);
   kept.delete(here.index);
-  if (names === undefined) kept.delete(entry.index);
-  else kept.set(entry.index, names);
+  if (onShown === undefined) kept.delete(entry.index);
+  else kept.set(entry.index, onShown);
   const { hash, nav, animated, scrollY, left, byTabBar } = here;
   here = {
     ...entry,

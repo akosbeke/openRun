@@ -6,6 +6,7 @@ import type { SetupStep } from '@plansays/text';
 export type Route =
   | { name: 'today' }
   | { name: 'plan' }
+  | { name: 'weeks' }
   | { name: 'plans' }
   | { name: 'paces' }
   | { name: 'changes' }
@@ -56,6 +57,7 @@ const isSetupStep = (s: string): s is SetupStep => (SETUP_STEPS as readonly stri
 
 function parseRoute(path: string): Route {
   if (path === '/plan') return { name: 'plan' };
+  if (path === '/weeks') return { name: 'weeks' };
   if (path === '/plans') return { name: 'plans' };
   if (path === '/paces') return { name: 'paces' };
   if (path === '/changes') return { name: 'changes' };

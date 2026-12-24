@@ -4,6 +4,8 @@ import {
   undoOnlyChange,
   isoDaysFromToday,
   openAdjust,
+  openAllWeeks,
+  backToPlan,
 } from './helpers';
 import { expect, test } from './test';
 
@@ -23,10 +25,13 @@ test.describe('tune-up race', () => {
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
+    await openAllWeeks(page);
     await expect(page.getByText(/^Tune-up · /)).toBeVisible();
+    await backToPlan(page);
     await expectLastChange(page, /^Tune-up race: Tune-up 5K/);
 
     await undoOnlyChange(page);
+    await openAllWeeks(page);
     await expect(page.getByText(/^Tune-up · /)).toHaveCount(0);
   });
 });

@@ -137,6 +137,7 @@ describe('weeks', () => {
 
 describe('the plan that follows', () => {
   it('has its labels', () => {
+    expect(plan.allWeeks).toEqual({ sub: 'Halte eine Einheit gedrückt, um sie zu verschieben' });
     expect(plan.newPlan).toBe('Neuer Plan');
     expect(plan.group).toEqual({ now: 'Aktuell', next: 'Als Nächstes', past: 'Früher' });
     const { setUp, change, easyRunning, missing } = plan.next;

@@ -4,6 +4,8 @@ import {
   isoDaysFromToday,
   undoOnlyChange,
   openAdjust,
+  openAllWeeks,
+  backToPlan,
 } from './helpers';
 import { expect, test } from './test';
 
@@ -25,11 +27,14 @@ test.describe('time off', () => {
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
+    await openAllWeeks(page);
     const away = page.getByText(/ · Away$/);
     await expect(away.first()).toBeVisible();
+    await backToPlan(page);
     await expectLastChange(page, /^Going away/);
 
     await undoOnlyChange(page);
+    await openAllWeeks(page);
     await expect(away).toHaveCount(0);
   });
 
@@ -47,6 +52,7 @@ test.describe('time off', () => {
 
     await expect(page.getByRole('dialog')).toBeHidden();
     await expectLastChange(page, /^Not feeling 100%/);
+    await openAllWeeks(page);
     await expect(page.getByText(/ · Easing off$/).first()).toBeVisible();
   });
 });

@@ -1,4 +1,12 @@
-import { createRacePlan, expectLastChange, undoOnlyChange, weekDays, openAdjust } from './helpers';
+import {
+  backToPlan,
+  createRacePlan,
+  expectLastChange,
+  openAdjust,
+  openAllWeeks,
+  undoOnlyChange,
+  weekDays,
+} from './helpers';
 import { expect, test } from './test';
 
 test.describe('change running days', () => {
@@ -25,10 +33,13 @@ test.describe('change running days', () => {
         .nth(3)
         .getByRole('link', { name: new RegExp(`^${weekday} `) })
         .and(page.locator('a[href*="/workout/"]'));
+    await openAllWeeks(page);
     await expect(run('Wednesday')).toHaveCount(1);
     await expect(run('Thursday')).toHaveCount(0);
+    await backToPlan(page);
 
     await undoOnlyChange(page);
+    await openAllWeeks(page);
     await expect(run('Thursday')).toHaveCount(1);
     await expect(run('Wednesday')).toHaveCount(0);
   });

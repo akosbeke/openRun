@@ -79,7 +79,9 @@ button.chart-week {
   border-radius: 6px;
 }
 
-.chart-week[aria-current='true'] .chart-bar {
+/* Around the week shown, or the current one where none is picked */
+.chart-week[aria-pressed='true'] .chart-bar,
+.chart-week[aria-current='true']:not([aria-pressed]) .chart-bar {
   outline: 2px solid var(--ink);
 }
 
@@ -151,9 +153,14 @@ button.chart-week {
   flex-wrap: wrap;
 }
 
-/* Scrolled to, the top of its panel shows too, clear of the phone's status bar */
+/* Scrolled to, the top of its panel shows too, clear of the phone's status bar, or the line under it,
+   clear of the tab bar */
 .plan-week-title {
+  --under: calc(24 * var(--u) + var(--space-2));
   scroll-margin-top: calc(26px + env(safe-area-inset-top));
+  scroll-margin-bottom: calc(
+    var(--tabbar-height) + var(--space-2) + var(--under) + env(safe-area-inset-bottom)
+  );
   font-size: calc(20 * var(--u-title));
   line-height: calc(26 * var(--u-title));
   font-weight: 650;
@@ -171,6 +178,40 @@ button.chart-week {
   line-height: calc(20 * var(--u));
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
+}
+
+/* On Plan, with the way to the week before and after */
+.plan-week-steps {
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.plan-week-steps > .plan-week-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* With large text the buttons go under it, as a long word needs the whole width */
+:root[data-text='large'] .plan-week-steps > .plan-week-text {
+  flex-basis: 100%;
+}
+
+.plan-week-steps .plan-week-sub {
+  margin-bottom: 0;
+}
+
+/* On a line of its own when it doesn't fit, not cut in two */
+.plan-week-amount {
+  display: inline-block;
+}
+
+.plan-week-steps > .icon-button {
+  background: var(--inset);
+}
+
+.plan-week-days + .button {
+  margin-top: 20px;
 }
 
 /* A filled last day stands as far from the bottom of the panel as from its sides */

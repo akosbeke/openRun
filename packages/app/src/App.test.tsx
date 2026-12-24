@@ -977,6 +977,7 @@ describe('App', () => {
     '#/workout/x',
     '#/insights',
     '#/next',
+    '#/weeks',
     '#/plans',
     '#/paces',
     '#/changes',
@@ -2593,6 +2594,7 @@ describe('App', () => {
 
     const label = 'Tune-up race: Tune-up 5K, 19 Dec';
     expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
     expect(screen.getAllByText(/^Tune-up · Predicted /)).toHaveLength(1);
     await openChanges();
     expect(screen.getByText(label)).toBeTruthy();
@@ -2685,9 +2687,12 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    const row = (await screen.findAllByRole('link')).find((a) =>
-      a.getAttribute('href')?.startsWith('#/workout/2026-12-26-run-1?'),
-    );
+    const next = await screen.findByRole('button', { name: 'Next week' });
+    fireEvent.click(next);
+    fireEvent.click(next);
+    const row = screen
+      .getAllByRole('link')
+      .find((a) => a.getAttribute('href')?.startsWith('#/workout/2026-12-26-run-1?'));
     if (!row) throw new Error('expected the session on Plan');
     fireEvent.click(row);
     await openMove();
@@ -2701,6 +2706,9 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Back to Plan' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Plan' })).toBeTruthy();
     expect(window.location.hash).toBe('#/plan?date=2026-12-11');
+    // Still in the week it was picked from
+    const days = within(screen.getByRole('list', { name: 'Week 5 days' }));
+    expect(days.getByRole('link', { name: /^Friday 25 December, Split tempo, / })).toBeTruthy();
   });
 
   it('a move on easy running stays before the day a lined-up plan takes over, and the plan still follows', async () => {
@@ -4411,6 +4419,7 @@ describe('App tab bar and warnings', () => {
     ['a run', '#/run/nope?date=2026-12-11'],
     ['zones', '#/zones?date=2026-12-11'],
     ['insights', '#/insights?date=2026-12-11'],
+    ['all weeks', '#/weeks?date=2026-12-11'],
     ['Your plans', '#/plans?date=2026-12-11'],
     ['the paces', '#/paces?date=2026-12-11'],
     ['the changes', '#/changes?date=2026-12-11'],
@@ -4441,6 +4450,7 @@ describe('App tab bar and warnings', () => {
   });
 
   it.each([
+    ['#/weeks', 'All weeks', 'Back to Plan', '#/plan'],
     ['#/plans', 'Your plans', 'Back to Plan', '#/plan'],
     ['#/paces', 'Paces and zones', 'Back to Plan', '#/plan'],
     ['#/changes', 'Changes', 'Back to Plan', '#/plan'],
@@ -5004,6 +5014,7 @@ describe('App sync', () => {
 
   it.each([
     ['#/insights', 'Pace check'],
+    ['#/weeks', 'All weeks'],
     ['#/plans', 'Your plans'],
     ['#/paces', 'Paces and zones'],
     ['#/changes', 'Changes'],

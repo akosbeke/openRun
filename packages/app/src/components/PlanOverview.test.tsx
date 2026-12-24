@@ -94,6 +94,17 @@ describe('PlanOverview', () => {
     expect(onWeek).toHaveBeenCalledExactlyOnceWith(3);
   });
 
+  it('presses the bar of the week shown, and none without one', () => {
+    const pressed = () => weekButtons().map((b) => b.getAttribute('aria-pressed'));
+    const { rerender } = render(overview(benchmark, { current: 3, shownWeek: 5 }));
+    expect(pressed()).toEqual(benchmark.weeks.map((w) => String(w.index === 5)));
+    expect(screen.getByRole('button', { name: /^Week 3,/ }).getAttribute('aria-current')).toBe(
+      'true',
+    );
+    rerender(overview(benchmark, { current: 3 }));
+    expect(pressed()).toEqual(benchmark.weeks.map(() => null));
+  });
+
   it('only names the weeks when they open nothing', () => {
     render(<PlanOverview plan={benchmark} shown={benchmark} current={undefined} />);
     expect(within(weeks()).queryByRole('button')).toBeNull();

@@ -67,8 +67,24 @@ export async function dragFinger(
 export const tab = (page: Page, name: string) =>
   page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name });
 
-// The days of each week that Plan shows
+// The days of each week on the page
 export const weekDays = (page: Page) => page.getByRole('list', { name: /^Week \d+ days$/ });
+
+// On Plan: shows a week with its bar in the chart
+export async function pickWeek(page: Page, index: number) {
+  await page
+    .getByRole('group', { name: 'Weeks' })
+    .getByRole('button', { name: new RegExp(`^Week ${index}, `) })
+    .click();
+  await expect(weekDays(page)).toHaveAccessibleName(`Week ${index} days`);
+}
+
+// From Plan, to every week
+export async function openAllWeeks(page: Page) {
+  await page.getByRole('link', { name: 'All weeks', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'All weeks' })).toBeVisible();
+  await expectStill(page);
+}
 
 // From Plan, to the page behind one of its rows
 export async function openFromPlan(page: Page, name: 'Your plans' | 'Paces and zones' | 'Changes') {

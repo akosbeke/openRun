@@ -39,6 +39,7 @@ for (const unit of ['km', 'mi'] as const)
         '/settings/server',
         '/settings/data',
         '/settings/developer',
+        '/weeks',
         '/plans',
         '/paces',
         '/changes',

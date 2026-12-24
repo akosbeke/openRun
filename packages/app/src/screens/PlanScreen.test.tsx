@@ -1,15 +1,18 @@
 import { textFor } from '@plansays/text';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, moveSession } from '@plansays/engine';
+import { generatePlan } from '@plansays/engine';
 import type { IsoDate, Plan } from '@plansays/engine';
 import type { ComponentProps } from 'react';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { findSession, raceSession } from '../lib/dates';
 import { FIXTURES } from '../lib/planSource';
 import type { ArchivedPlan, HistoryEntry } from '@plansays/training';
+import { openPlace, pushHash } from '../lib/navigation';
 import { toHash } from '../lib/route';
 import { expectNoKm, renderInMiles } from '../test/miles';
+import { layOutRows } from '../test/layOutRows';
 import { customRacePlan, fixturePlans, raceChain } from '../test/plans';
+import { proposing } from '../test/propose';
 import { PlanEmpty, PlanScreen } from './PlanScreen';
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
@@ -61,14 +64,28 @@ const currentWeeks = () =>
     .map((b) => b.getAttribute('aria-label'));
 
 const weekHeadings = () => screen.getAllByRole('heading', { level: 2, name: /^Week \d+$/ });
+const shownWeeks = () => weekHeadings().map((h) => h.textContent);
+const pressedWeeks = () =>
+  weekButtons()
+    .filter((b) => b.getAttribute('aria-pressed') === 'true')
+    .map((b) => b.getAttribute('aria-label')?.split(',')[0]);
+const pickWeek = (index: number) =>
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Week ${index}, `) }));
+
+const originalScroll = Element.prototype.scrollIntoView;
+const scroll = vi.fn();
+beforeEach(() => {
+  // The week picked is kept in the history entry
+  openPlace();
+  scroll.mockReset();
+  Element.prototype.scrollIntoView = scroll;
+});
+afterEach(() => {
+  Element.prototype.scrollIntoView = originalScroll;
+  vi.restoreAllMocks();
+});
 
 describe('PlanScreen', () => {
-  const originalScroll = Element.prototype.scrollIntoView;
-  afterEach(() => {
-    Element.prototype.scrollIntoView = originalScroll;
-    vi.restoreAllMocks();
-  });
-
   const subLine = () => screen.getByRole('heading', { level: 1 }).nextElementSibling?.textContent;
 
   const namedRace = (name: string): Plan => {
@@ -140,16 +157,16 @@ describe('PlanScreen', () => {
   it('links the race row to the race', () => {
     const race = raceSession(benchmark);
     if (!race) throw new Error('expected a race');
-    show(benchmark, '2026-11-26');
+    show(benchmark, '2027-01-20');
     const link = screen
       .getAllByRole('link')
       .find(
-        (a) => a.getAttribute('href') === toHash({ name: 'workout', id: race.id }, '2026-11-26'),
+        (a) => a.getAttribute('href') === toHash({ name: 'workout', id: race.id }, '2027-01-20'),
       );
     expect(link?.textContent).toContain('10\u00a0km');
   });
 
-  describe('after the weeks', () => {
+  describe('after the week', () => {
     const entry: HistoryEntry = {
       id: 'e1',
       note: { kind: 'move', session: 'long-easy', fromDate: '2026-12-12', toDate: '2026-12-13' },
@@ -207,29 +224,93 @@ describe('PlanScreen', () => {
     it('has none of what the rows open', () => {
       show(benchmark, '2026-12-01', vi.fn(), [entry]);
       const titles = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-      expect(titles.at(-1)).toBe('Week 9');
+      expect(titles.at(-1)).toBe('Week 2');
       expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
       expect(screen.queryByRole('link', { name: /^Fitness today/ })).toBeNull();
     });
   });
 
-  it('opens the earlier weeks and scrolls to the one tapped in the chart', () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    show(benchmark, '2027-01-12');
-    expect(weekHeadings().map((h) => h.textContent)).toEqual(['Week 8', 'Week 9']);
-    fireEvent.click(screen.getByRole('button', { name: /^Week 3, / }));
-    expect(weekHeadings()).toHaveLength(9);
-    expect(scroll).toHaveBeenCalledOnce();
-    expect((scroll.mock.contexts[0] as Element).textContent).toBe('Week 3');
-  });
+  describe('the week', () => {
+    it('is the current one, by today and not by the date in the route', () => {
+      showChain(benchmark, { date: '2026-12-01', today: '2027-01-12' });
+      expect(shownWeeks()).toEqual(['Week 8']);
+      expect(pressedWeeks()).toEqual(['Week 8']);
+      expect(screen.getByRole('link', { current: 'date' }).getAttribute('aria-label')).toMatch(
+        /^Tuesday 12 January, /,
+      );
+    });
 
-  it('folds and fills by today, not by the date in the route', () => {
-    showChain(benchmark, { date: '2026-12-01', today: '2027-01-12' });
-    expect(screen.getByRole('button', { name: '7 earlier weeks' })).toBeTruthy();
-    expect(screen.getByRole('link', { current: 'date' }).getAttribute('aria-label')).toMatch(
-      /^Tuesday 12 January, /,
-    );
+    it.each([
+      ['the first before the plan starts', '2026-11-01', 'Week 1'],
+      ['the last after its end', '2027-02-01', 'Week 9'],
+    ])('is %s', (_case, today, week) => {
+      show(benchmark, today);
+      expect(shownWeeks()).toEqual([week]);
+      expect(currentWeeks()).toEqual([]);
+    });
+
+    it('is the one tapped in the chart, scrolled to only as far as needed', () => {
+      show(benchmark, '2027-01-12');
+      pickWeek(3);
+      expect(shownWeeks()).toEqual(['Week 3']);
+      expect(pressedWeeks()).toEqual(['Week 3']);
+      expect(currentWeeks()).toEqual([expect.stringMatching(/^Week 8, /)]);
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ behavior: 'smooth', block: 'nearest' });
+      expect((scroll.mock.contexts[0] as Element).textContent).toBe('Week 3');
+    });
+
+    it('changes with its buttons, without a scroll', () => {
+      show(benchmark, '2027-01-12');
+      fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+      expect(shownWeeks()).toEqual(['Week 7']);
+      expect(pressedWeeks()).toEqual(['Week 7']);
+      fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+      expect(shownWeeks()).toEqual(['Week 9']);
+      expect(scroll).not.toHaveBeenCalled();
+    });
+
+    it('stays picked for the history entry only', () => {
+      const first = show(benchmark, '2027-01-12');
+      pickWeek(3);
+      first.unmount();
+      const back = show(benchmark, '2027-01-12');
+      expect(shownWeeks()).toEqual(['Week 3']);
+      back.unmount();
+      pushHash('#/settings');
+      show(benchmark, '2027-01-12');
+      expect(shownWeeks()).toEqual(['Week 8']);
+    });
+
+    it('stays picked as the plan changes, while the plan has it', () => {
+      const screenOf = (plan: Plan) => (
+        <PlanScreen
+          activities={[]}
+          plan={plan}
+          date="2026-12-15"
+          today="2026-12-15"
+          pendingIds={[]}
+          history={[]}
+          onNewPlan={vi.fn()}
+          propose={vi.fn()}
+          chain={{}}
+        />
+      );
+      const { rerender } = render(screenOf(baseOpenEnded));
+      pickWeek(4);
+      rerender(screenOf({ ...baseOpenEnded, warnings: [] }));
+      expect(shownWeeks()).toEqual(['Week 4']);
+      rerender(screenOf({ ...baseOpenEnded, weeks: baseOpenEnded.weeks.slice(0, 3) }));
+      expect(shownWeeks()).toEqual(['Week 1']);
+      expect(pressedWeeks()).toEqual(['Week 1']);
+    });
+
+    it('opens all weeks with the viewed date', () => {
+      showChain(benchmark, { date: '2026-12-01' });
+      expect(screen.getByRole('link', { name: 'All weeks' }).getAttribute('href')).toBe(
+        toHash({ name: 'weeks' }, '2026-12-01'),
+      );
+    });
   });
 
   it('says a run is recorded while its treadmill speeds are missing, and a race done', () => {
@@ -242,6 +323,7 @@ describe('PlanScreen', () => {
       goalResult: { distanceM: 10_000, timeS: 2980, date: race.date },
     });
     expect(screen.getByRole('link', { name: /^Monday 11 January, .*, recorded$/ })).toBeTruthy();
+    pickWeek(9);
     expect(screen.getByRole('link', { name: /^Sunday 24 January, .*, done$/ })).toBeTruthy();
   });
 
@@ -266,7 +348,7 @@ describe('PlanScreen', () => {
   it('renders every fixture without throwing', () => {
     for (const plan of Object.values(fixturePlans)) {
       const { unmount } = show(plan, plan.weeks[0]?.startDate ?? '2026-12-14');
-      expect(weekHeadings()).toHaveLength(plan.weeks.length);
+      expect(weekHeadings()).toHaveLength(1);
       unmount();
     }
   });
@@ -293,7 +375,7 @@ describe('PlanScreen', () => {
       within(screen.getByRole('region', { name: 'Not feeling well, or going away?' }));
     const dialogs = () => screen.queryAllByRole('dialog').map((d) => d.getAttribute('aria-label'));
 
-    it('has its panel between the overview and the weeks', () => {
+    it('has its panel between the overview and the week', () => {
       show(benchmark, '2026-12-11');
       const title = panel().getByRole('heading', { level: 2 });
       const chart = screen.getByRole('group', { name: 'Weeks' });
@@ -364,14 +446,18 @@ describe('PlanScreen chain', () => {
         chain: { next: { plan: lined, lined: true, id: 'n1' }, lined: lined.request },
       });
 
-    it('shows no day after the takeover', () => {
+    it('shows no week and no day after the takeover', () => {
       showOn('2026-12-15');
-      expect(weekHeadings()).toHaveLength(4);
+      expect(weekButtons()).toHaveLength(4);
+      pickWeek(4);
       const days = within(screen.getByRole('list', { name: 'Week 4 days' }));
       expect(days.getAllByRole('link').map((a) => a.getAttribute('aria-label'))).toEqual([
         expect.stringMatching(/^Monday 4 January, /),
         'Tuesday 5 January, rest',
       ]);
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Next week' }).disabled).toBe(
+        true,
+      );
     });
 
     it('ends the activity sheet’s dates at the takeover', () => {
@@ -382,57 +468,51 @@ describe('PlanScreen chain', () => {
       expect((within(sheet).getByLabelText('Date') as HTMLInputElement).max).toBe('2027-01-05');
     });
 
-    it('marks and folds weeks until its last day', () => {
-      showOn('2027-01-05');
-      expect(currentWeeks()).toEqual([expect.stringMatching(/^Week 4, /)]);
-      expect(screen.getByRole('button', { name: '3 earlier weeks' })).toBeTruthy();
-    });
-
-    it('marks and folds none once its follower should have taken over', () => {
-      showOn('2027-01-06');
-      expect(currentWeeks()).toEqual([]);
-      expect(screen.queryByRole('button', { name: /earlier week/ })).toBeNull();
+    it.each([
+      ['on its last day', '2027-01-05', [expect.stringMatching(/^Week 4, /)]],
+      ['once its follower should have taken over', '2027-01-06', []],
+    ])('shows the last week %s', (_case, today, current) => {
+      showOn(today);
+      expect(shownWeeks()).toEqual(['Week 4']);
+      expect(currentWeeks()).toEqual(current);
     });
   });
 
-  it('drags a session planned after the takeover to the days before it', async () => {
-    const { proposed: base } = moveSession(baseOpenEnded, '2027-01-04-run-1', '2027-01-02');
-    const { request } = fixturePlans.half205Hilly;
-    const lined = generatePlan({ ...request, startDate: '2027-01-04' });
-    const propose = vi.fn();
-    showChain(base, {
-      today: '2027-01-01',
-      propose,
-      chain: { next: { plan: lined, lined: true, id: 'n1' }, lined: lined.request },
-    });
-    const rows = [...document.querySelectorAll<HTMLElement>('[data-day]')];
-    expect(rows.at(-1)?.dataset['day']).toBe('2027-01-03');
-    // No layout here: rows of 50 px
-    const box = (top: number, bottom: number) => ({ left: 0, right: 300, top, bottom }) as DOMRect;
-    rows.forEach((r, i) => (r.getBoundingClientRect = () => box(i * 50, i * 50 + 50)));
-    const weeks = document.querySelector('.plan-weeks') as HTMLElement;
-    weeks.getBoundingClientRect = () => box(0, rows.length * 50);
-    const at = (day: IsoDate) => ({
-      clientX: 100,
-      clientY: rows.findIndex((r) => r.dataset['day'] === day) * 50 + 25,
-    });
-
-    fireEvent.mouseDown(document.querySelector('[data-drag-id="2027-01-02-run-1"] a') as Element, {
-      ...at('2027-01-02'),
-    });
-    fireEvent.mouseMove(window, at('2027-01-03'));
-    expect(rows.filter((r) => r.dataset['drop'] !== 'off').map((r) => r.dataset['day'])).toEqual([
-      '2027-01-01',
-      '2027-01-02',
-      '2027-01-03',
+  it('drags a session within the week shown', async () => {
+    const { propose, proposed } = proposing(benchmark, '2026-12-08');
+    showChain(benchmark, { today: '2026-12-08', propose });
+    const { rows, at } = layOutRows();
+    expect([rows[0], rows.at(-1)].map((r) => r?.dataset['day'])).toEqual([
+      '2026-12-07',
+      '2026-12-13',
     ]);
-    fireEvent.mouseUp(window, at('2027-01-03'));
-    expect(propose).toHaveBeenCalledExactlyOnceWith({
-      op: 'moveSession',
-      args: { sessionId: '2027-01-02-run-1', toDate: '2027-01-03' },
+    fireEvent.mouseDown(document.querySelector('[data-day="2026-12-08"] a') as Element, {
+      ...at('2026-12-08'),
     });
+    fireEvent.mouseMove(window, at('2026-12-09'));
+    fireEvent.mouseUp(window, at('2026-12-09'));
+    expect(proposed.mock.calls[0]?.[1]).toBe('Move Easy run to Wednesday');
     // A drop swallows the click that follows it, until the next task
     await new Promise((resolve) => setTimeout(resolve));
+  });
+
+  it('a read-only plan has every week, and a bar scrolls to one', () => {
+    render(
+      <PlanScreen
+        activities={[]}
+        plan={race}
+        date="2027-03-01"
+        today="2027-03-01"
+        readOnly={{ title: 'Spring 10K', outcome: 'completed', id: 'a1', pendingIds: [] }}
+      />,
+    );
+    expect(weekHeadings()).toHaveLength(9);
+    expect(pressedWeeks()).toEqual([]);
+    expect(screen.queryByRole('link', { name: 'All weeks' })).toBeNull();
+    pickWeek(3);
+    expect(weekHeadings()).toHaveLength(9);
+    expect(scroll).toHaveBeenCalledExactlyOnceWith({ behavior: 'smooth', block: 'start' });
+    expect((scroll.mock.contexts[0] as Element).textContent).toBe('Week 3');
   });
 
   it('a past plan stopped halfway has no missed run after that day, and no current week', () => {
@@ -587,7 +667,7 @@ describe('PlanScreen in miles', () => {
       />,
     );
     expect(screen.getByText('10K race, 24 January')).toBeTruthy();
-    expect(screen.getByText('21.8 mi')).toBeTruthy();
+    expect(screen.getByText('26 mi')).toBeTruthy();
     expectNoKm();
   });
 

@@ -149,6 +149,7 @@ describe('weeks', () => {
 
 describe('the plan that follows', () => {
   it('has its labels', () => {
+    expect(plan.allWeeks).toEqual({ sub: 'Tarts lenyomva egy edzést az áthelyezéshez' });
     expect(plan.newPlan).toBe('Új terv');
     expect(plan.group).toEqual({ now: 'Jelenlegi', next: 'Következő', past: 'Korábbi' });
     const { setUp, change, easyRunning, missing } = plan.next;

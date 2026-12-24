@@ -67,6 +67,7 @@ describe('parseHash', () => {
     ['settingsCalendar', '/settings/calendar'],
     ['settingsData', '/settings/data'],
     ['settingsDeveloper', '/settings/developer'],
+    ['weeks', '/weeks'],
     ['plans', '/plans'],
     ['paces', '/paces'],
     ['changes', '/changes'],

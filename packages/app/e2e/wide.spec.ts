@@ -1,4 +1,13 @@
-import { createRacePlan, expectNoSidewaysScroll, runPanel, scrollY, tab } from './helpers';
+import type { Locator } from '@playwright/test';
+import {
+  createRacePlan,
+  expectNoSidewaysScroll,
+  expectStill,
+  runPanel,
+  scrollY,
+  tab,
+  weekDays,
+} from './helpers';
 import { expect, test } from './test';
 
 test.describe('a wide window', () => {
@@ -18,15 +27,45 @@ test.describe('a wide window', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible();
   });
 
-  test('has the weeks of the plan beside the way to its paces', async ({ page }) => {
+  test('has the chart and the ways to adjust beside the week, the rows and New plan', async ({
+    page,
+  }) => {
     await tab(page, 'Plan').click();
-    const weeks = await page.getByRole('list', { name: 'Week 1 days' }).boundingBox();
-    const paces = await page.getByRole('link', { name: /^Paces and zones / }).boundingBox();
-    if (!weeks || !paces) throw new Error('Plan has no weeks or paces');
-    expect(paces.x).toBeGreaterThan(weeks.x + weeks.width);
+    await expectStill(page);
+    const main = page.getByRole('main');
+    const boxes = async (...parts: Locator[]) =>
+      Promise.all(
+        parts.map(async (part) => {
+          const box = await part.boundingBox();
+          if (!box) throw new Error(`Not on Plan: ${part}`);
+          return box;
+        }),
+      );
+    const left = await boxes(
+      main.getByRole('group', { name: 'Weeks' }),
+      main.getByRole('button', { name: 'More ways to adjust' }),
+    );
+    const right = await boxes(
+      weekDays(page),
+      main.getByRole('link', { name: 'All weeks', exact: true }),
+      main.getByRole('link', { name: /^Paces and zones / }),
+      main.getByRole('button', { name: 'New plan' }),
+    );
+    const edge = Math.max(...left.map((b) => b.x + b.width));
+    for (const { x } of right) expect(x).toBeGreaterThan(edge);
     expect(await scrollY(page)).toBe(0);
     await expectNoSidewaysScroll(page);
   });
+
+  for (const path of ['weeks', 'plans', 'paces', 'changes'])
+    test(`has one column on ${path}`, async ({ page }) => {
+      await page.goto(`/#/${path}`);
+      await expect(page.getByRole('link', { name: /^Back to / })).toBeVisible();
+      await expectStill(page);
+      const main = await page.getByRole('main').boundingBox();
+      expect(main?.width).toBe(560);
+      await expectNoSidewaysScroll(page);
+    });
 
   test('opens a sheet in the middle', async ({ page }) => {
     await tab(page, 'Plan').click();

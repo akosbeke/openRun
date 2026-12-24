@@ -134,6 +134,9 @@ export function planText(f: Format, plural: Plural, shared: Shared, problemText:
       earlier: (n: number) => plural(n, { one: `${n} earlier week`, other: `${n} earlier weeks` }),
     },
 
+    // Under the title of All weeks
+    allWeeks: { sub: 'Hold a session to move it' },
+
     newPlan: 'New plan',
 
     // On Plan, under the names of the pages it opens

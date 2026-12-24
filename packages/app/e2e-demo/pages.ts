@@ -38,6 +38,14 @@ export const PAGES = {
     ],
     empty: (page, { plan }) => [page.getByText(plan.none.title)],
   },
+  weeks: {
+    hash: () => '/weeks',
+    shows: (page, { plan }, { todayRun }) => [
+      page.getByText(plan.allWeeks.sub),
+      link(page, `workout/${todayRun}`),
+    ],
+    empty: () => [],
+  },
   plans: {
     hash: () => '/plans',
     shows: (page) => [link(page, 'plan'), link(page, 'next'), link(page, 'past/demo-base')],

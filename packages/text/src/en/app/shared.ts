@@ -21,6 +21,7 @@ import { DISTANCE_LABELS, DISTANCE_TITLES } from '../distances.js';
 const PLACE_NAMES: Record<Place, string> = {
   today: 'Today',
   plan: 'Plan',
+  weeks: 'All weeks',
   yourPlans: 'Your plans',
   paces: 'Paces and zones',
   changes: 'Changes',
@@ -41,6 +42,7 @@ const PLACE_NAMES: Record<Place, string> = {
 const BACK_TO: Record<Place, string> = {
   today: 'Back to Today',
   plan: 'Back to Plan',
+  weeks: 'Back to All weeks',
   yourPlans: 'Back to Your plans',
   paces: 'Back to Paces and zones',
   changes: 'Back to Changes',

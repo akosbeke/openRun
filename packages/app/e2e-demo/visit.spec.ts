@@ -230,7 +230,7 @@ test.describe('the next visit', () => {
 
   test("can drag Monday's run to the Sunday before", async ({ page }) => {
     await openExample(page);
-    await page.goto('/#/plan');
+    await page.goto('/#/weeks');
     await expectStill(page);
     const monday = page.locator('[data-day="2026-12-28"]');
     await monday.evaluate((el) => el.scrollIntoView({ block: 'center' }));

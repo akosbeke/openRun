@@ -118,6 +118,8 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       earlier: (n) => `${n} korábbi hét`,
     },
 
+    allWeeks: { sub: 'Tarts lenyomva egy edzést az áthelyezéshez' },
+
     newPlan: 'Új terv',
 
     rows: {

@@ -39,7 +39,7 @@ export function IconButton({
 }: {
   icon: IconName;
   label: string;
-  onClick?: OnClick;
+  onClick?: OnClick | undefined;
 } & ({ href?: undefined; disabled?: boolean } | { href: string; disabled?: never })) {
   return href === undefined ? (
     <button

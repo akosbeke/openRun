@@ -111,6 +111,7 @@ import { errorName } from './lib/wipe/launch';
 import type { Wiped } from './lib/wipe/launch';
 import { Activity } from './screens/Activity';
 import { AllActivities } from './screens/AllActivities';
+import { AllWeeks } from './screens/AllWeeks';
 import { Changes } from './screens/Changes';
 import { Fitness } from './screens/Fitness';
 import { Records } from './screens/Records';
@@ -161,6 +162,7 @@ const needsPlan = (route: Route): boolean =>
   route.name === 'workout' ||
   route.name === 'insights' ||
   route.name === 'next' ||
+  route.name === 'weeks' ||
   route.name === 'plans' ||
   route.name === 'paces' ||
   route.name === 'changes' ||
@@ -1052,6 +1054,19 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             today={today}
             history={loadedPlan.current.history}
             onNewPlan={unreadable ? undefined : startPlan}
+            pendingIds={pendingIds}
+            goalResult={goalResult}
+            startTimes={doc.startTimes}
+            propose={propose}
+            chain={loadedPlan}
+          />
+        )}
+        {route.name === 'weeks' && loadedPlan && (
+          <AllWeeks
+            activities={activities}
+            plan={loadedPlan.current.plan}
+            date={date}
+            today={today}
             pendingIds={pendingIds}
             goalResult={goalResult}
             startTimes={doc.startTimes}
