@@ -112,7 +112,10 @@ export function serverText(
 
     web: {
       note: 'Dein Training liegt auf deinem Server. Dieser Browser merkt sich nur Design und Sprache.',
-      account: { title: 'Kontoseite', sub: 'Passwort, Geräte, Assistenten und Abmelden' },
+      account: {
+        title: 'Kontoseite',
+        sub: 'Passwort, Geräte, Assistenten, Kalenderlink und Abmelden',
+      },
       status: {
         offline: (n) =>
           n === 0

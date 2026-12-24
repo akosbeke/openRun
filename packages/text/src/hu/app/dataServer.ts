@@ -93,7 +93,10 @@ export function serverText(
 
     web: {
       note: 'Az edzésadataid a szervereden vannak. Ez a böngésző csak a témát és a nyelvet jegyzi meg.',
-      account: { title: 'Fiókoldal', sub: 'Jelszó, eszközök, asszisztensek és kijelentkezés' },
+      account: {
+        title: 'Fiókoldal',
+        sub: 'Jelszó, eszközök, asszisztensek, naptárlink és kijelentkezés',
+      },
       status: {
         offline: (n) =>
           n === 0

@@ -187,7 +187,9 @@ it('offers a calendar link', () => {
   expect(calendar).toEqual({
     title: 'Calendar link',
     what: 'With a link, your calendar app can show your sessions. Changes can take hours to show there, and longer in Google Calendar.',
-    who: 'Anyone with the link can see your sessions and when you ran. Google Calendar only works if this server can be reached from the internet.',
+    who: 'Anyone with the link can see your sessions, and when and how far you ran. Google Calendar only works if this server can be reached from the internet.',
+    notBoth:
+      'If the calendar is turned on in the iPhone app, turn it off there before you use a link, or you see each session twice.',
     make: 'Make a link',
     replace: 'Replace the link',
     remove: 'Remove the link',
@@ -203,7 +205,7 @@ it('offers a calendar link', () => {
 it('deletes the account', () => {
   expect(server.account.delete).toEqual({
     title: 'Delete account',
-    sub: 'This deletes your training, its history, your devices and your assistants from this server.',
+    sub: 'This deletes your training, its history, your devices, your assistants and your calendar link from this server.',
     action: 'Delete my account',
     notAdmin: 'The admin account can’t be deleted.',
     done: { title: 'Account deleted', text: 'Your account and its training are deleted.' },

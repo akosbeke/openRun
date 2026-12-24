@@ -165,12 +165,14 @@ export function serverPages(f: Format): Text['server'] {
       calendar: {
         title: 'Kalenderlink',
         what: 'Mit einem Link kann deine Kalender-App deine Einheiten anzeigen. Änderungen erscheinen dort manchmal erst nach Stunden, in Google Kalender noch später.',
-        who: 'Wer den Link hat, kann deine Einheiten sehen und wann du gelaufen bist. Google Kalender funktioniert nur, wenn dieser Server aus dem Internet erreichbar ist.',
+        who: 'Wer den Link hat, kann deine Einheiten sehen, und auch, wann und wie weit du gelaufen bist. Google Kalender funktioniert nur, wenn dieser Server aus dem Internet erreichbar ist.',
+        notBoth:
+          'Wenn der Kalender in der iPhone-App eingeschaltet ist, schalte ihn dort aus, bevor du einen Link nutzt, sonst siehst du jede Einheit doppelt.',
         make: 'Link erstellen',
         once: 'Abonniere diese Adresse in deiner Kalender-App. Kopiere sie jetzt: Sie wird nur einmal angezeigt.',
         copy: 'Kopieren',
         copied: 'Kopiert',
-        made: (at) => `Du hast am ${time(at)} einen Link erstellt.`,
+        made: (at) => `Du hast schon einen Link. Erstellt: ${time(at)}.`,
         replace: 'Link ersetzen',
         oldStops:
           'Wenn du den Link ersetzt oder entfernst, funktioniert der alte sofort nicht mehr.',
@@ -179,7 +181,7 @@ export function serverPages(f: Format): Text['server'] {
       changePassword: { title: 'Passwort ändern', action: 'Passwort ändern' },
       delete: {
         title: 'Konto löschen',
-        sub: 'Das löscht dein Training samt Verlauf, deine Geräte und deine Assistenten von diesem Server.',
+        sub: 'Das löscht dein Training samt Verlauf, deine Geräte, deine Assistenten und deinen Kalenderlink von diesem Server.',
         action: 'Mein Konto löschen',
         notAdmin: 'Das Admin-Konto lässt sich nicht löschen.',
         done: {

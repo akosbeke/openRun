@@ -196,7 +196,9 @@ it('offers a calendar link', () => {
   expect(calendar).toEqual({
     title: 'Kalenderlink',
     what: 'Mit einem Link kann deine Kalender-App deine Einheiten anzeigen. Änderungen erscheinen dort manchmal erst nach Stunden, in Google Kalender noch später.',
-    who: 'Wer den Link hat, kann deine Einheiten sehen und wann du gelaufen bist. Google Kalender funktioniert nur, wenn dieser Server aus dem Internet erreichbar ist.',
+    who: 'Wer den Link hat, kann deine Einheiten sehen, und auch, wann und wie weit du gelaufen bist. Google Kalender funktioniert nur, wenn dieser Server aus dem Internet erreichbar ist.',
+    notBoth:
+      'Wenn der Kalender in der iPhone-App eingeschaltet ist, schalte ihn dort aus, bevor du einen Link nutzt, sonst siehst du jede Einheit doppelt.',
     make: 'Link erstellen',
     replace: 'Link ersetzen',
     remove: 'Link entfernen',
@@ -206,13 +208,15 @@ it('offers a calendar link', () => {
     oldStops: 'Wenn du den Link ersetzt oder entfernst, funktioniert der alte sofort nicht mehr.',
     made: expect.any(Function) as unknown,
   });
-  expect(calendar.made(USED)).toBe('Du hast am 9. Dez. 2026, 09:05 Uhr (UTC) einen Link erstellt.');
+  expect(calendar.made(USED)).toBe(
+    'Du hast schon einen Link. Erstellt: 9. Dez. 2026, 09:05 Uhr (UTC).',
+  );
 });
 
 it('deletes the account', () => {
   expect(server.account.delete).toEqual({
     title: 'Konto löschen',
-    sub: 'Das löscht dein Training samt Verlauf, deine Geräte und deine Assistenten von diesem Server.',
+    sub: 'Das löscht dein Training samt Verlauf, deine Geräte, deine Assistenten und deinen Kalenderlink von diesem Server.',
     action: 'Mein Konto löschen',
     notAdmin: 'Das Admin-Konto lässt sich nicht löschen.',
     done: {

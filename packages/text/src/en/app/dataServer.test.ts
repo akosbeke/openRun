@@ -235,7 +235,7 @@ describe('the web view of a server', () => {
     );
     expect(web.account).toEqual({
       title: 'Account page',
-      sub: 'Password, devices, assistants and signing out',
+      sub: 'Password, devices, assistants, calendar link and signing out',
     });
     expect(web.status.tooLarge).toEqual({
       title: "Can't save a change",

@@ -157,7 +157,9 @@ export function serverPages(f: Format): Text['server'] {
       calendar: {
         title: 'Naptárlink',
         what: 'Egy linkkel a naptárappod is meg tudja mutatni az edzéseidet. A változások néha csak órák múlva jelennek meg benne, a Google Naptárban még később.',
-        who: 'Aki ismeri a linket, láthatja az edzéseidet, és azt is, hogy mikor futottál. A Google Naptár csak akkor működik, ha ez a szerver elérhető az internetről.',
+        who: 'Aki ismeri a linket, láthatja az edzéseidet, és azt is, hogy mikor és mennyit futottál. A Google Naptár csak akkor működik, ha ez a szerver elérhető az internetről.',
+        notBoth:
+          'Ha az iPhone-appban be van kapcsolva a naptár, kapcsold ki, mielőtt linket használsz, különben minden edzést kétszer látsz.',
         make: 'Link létrehozása',
         once: 'Iratkozz fel erre a címre a naptárappodban. Másold ki most, mert csak egyszer jelenik meg.',
         copy: 'Másolás',
@@ -170,7 +172,7 @@ export function serverPages(f: Format): Text['server'] {
       changePassword: { title: 'Jelszó módosítása', action: 'Jelszó módosítása' },
       delete: {
         title: 'Fiók törlése',
-        sub: 'Ezzel törlöd erről a szerverről az edzésadataidat az előzményeikkel együtt, valamint az eszközeidet és az asszisztenseidet.',
+        sub: 'Ezzel törlöd erről a szerverről az edzésadataidat az előzményeikkel együtt, valamint az eszközeidet, az asszisztenseidet és a naptárlinkedet.',
         action: 'Fiókom törlése',
         notAdmin: 'Az admin fiókját nem lehet törölni.',
         done: {

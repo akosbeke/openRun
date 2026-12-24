@@ -126,7 +126,10 @@ export function serverText(
     // Settings and the notice on top say the same, so each sub reads without its title
     web: {
       note: 'Your training is on your server. This browser keeps only the theme and the language.',
-      account: { title: 'Account page', sub: 'Password, devices, assistants and signing out' },
+      account: {
+        title: 'Account page',
+        sub: 'Password, devices, assistants, calendar link and signing out',
+      },
       status: {
         // n: the changes the server doesn't have
         offline: (n: number): string =>

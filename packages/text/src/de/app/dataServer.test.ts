@@ -278,7 +278,7 @@ describe('the web view of a server', () => {
     );
     expect(web.account).toEqual({
       title: 'Kontoseite',
-      sub: 'Passwort, Geräte, Assistenten und Abmelden',
+      sub: 'Passwort, Geräte, Assistenten, Kalenderlink und Abmelden',
     });
     expect(web.status.tooLarge).toEqual({
       title: 'Änderung zu groß',
