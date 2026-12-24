@@ -1048,6 +1048,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
         )}
         {route.name === 'plan' && loadedPlan && (
           <PlanScreen
+            // An open sheet is about the plan it was opened on
+            key={loadedPlan.currentId}
             activities={activities}
             planId={loadedPlan.currentId}
             plan={loadedPlan.current.plan}

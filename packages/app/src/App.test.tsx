@@ -1379,6 +1379,21 @@ describe('App', () => {
       expect(storedRequest()?.kind).toBe('race');
       expect(screen.getByRole('list', { name: 'Week 1 days' })).toBeTruthy();
     });
+
+    it('closes a sheet of Plan as the next plan takes over at midnight', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      vi.setSystemTime(new Date('2027-01-24T23:59:00'));
+      storeFixture('benchmark');
+      window.location.hash = '#/plan?date=2027-01-24';
+      render(<App />);
+      fireEvent.click(screen.getByRole('button', { name: /^More ways to adjust/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Tune-up race/ }));
+      expect(screen.getByRole('dialog', { name: 'Add a tune-up race' })).toBeTruthy();
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(storedRequest()?.kind).toBe('recovery');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('heading', { level: 1, name: 'Plan' })).toBeTruthy();
+    });
   });
 
   it('the switch waits for the first import pass on native', async () => {
