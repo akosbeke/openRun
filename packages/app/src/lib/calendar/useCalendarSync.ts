@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { CalendarSync } from '@plansays/capacitor-watch';
 import type { DistanceUnit } from '@plansays/engine';
 import type { TrainingDocument } from '@plansays/training';
-import { readWriteStorage } from '../storage';
+import { readWriteStorage, storageHeld } from '../storage';
 import { useText } from '../text';
 import { calendarErrorLabel, calendarEvents, createCalendarSync } from './sync';
 import type { CalendarResult } from './sync';
@@ -24,9 +24,9 @@ export function useCalendarSync(
   state: CalendarState;
   // The switch is off, but the calendar could not be removed yet
   removeFailed: boolean;
-  // The last choice could not be stored. The switch is off then; after turning off, only until the
+  // The choice that could not be stored. The switch is off then; after turning off, only until the
   // next launch
-  notKept: boolean;
+  notKept: 'on' | 'off' | undefined;
   turnOn(): Promise<void>;
   turnOff(): void;
 } {
@@ -48,7 +48,7 @@ export function useCalendarSync(
     onIPhone && calendar.isOn() ? 'on' : 'off',
   );
   const [removeFailed, setRemoveFailed] = useState(false);
-  const [notKept, setNotKept] = useState(false);
+  const [notKept, setNotKept] = useState<'on' | 'off'>();
   // iOS was asked for access since the launch, or need not be
   const asked = useRef(false);
 
@@ -77,7 +77,6 @@ export function useCalendarSync(
   const update = useCallback(async () => {
     const result = await calendar.update();
     if (result === 'denied' && !asked.current) {
-      asked.current = true;
       const neverAsked = await CalendarSync.status().then(
         ({ authorization }) => authorization === 'notDetermined',
         (e: unknown) => {
@@ -85,8 +84,11 @@ export function useCalendarSync(
           return false;
         },
       );
-      if (!calendar.isOn()) return;
-      if (neverAsked) return askAndSend();
+      // Turned off meanwhile, or asked, as turning on does
+      if (!calendar.isOn() || asked.current) return;
+      if (!neverAsked) asked.current = true;
+      // A delete is under way, and one that fails leaves the question for later
+      else if (!storageHeld()) return askAndSend();
     }
     if (result !== undefined) setState(result);
   }, [calendar, askAndSend]);
@@ -99,7 +101,8 @@ export function useCalendarSync(
   const check = useCallback(() => {
     if (!onIPhone) return;
     if (calendar.isOn()) return void update();
-    setNotKept(!calendar.keepOff());
+    const kept = calendar.keepOff();
+    setNotKept((was) => (was === 'on' ? was : kept ? undefined : 'off'));
     if (calendar.isRemovalPending()) void remove();
   }, [onIPhone, calendar, update, remove]);
 
@@ -122,7 +125,7 @@ export function useCalendarSync(
     async turnOn() {
       if (!onIPhone) return;
       const kept = calendar.turnOn();
-      setNotKept(!kept);
+      setNotKept(kept ? undefined : 'on');
       if (!kept) return setState('off');
       setRemoveFailed(false);
       setState('on');
@@ -130,7 +133,7 @@ export function useCalendarSync(
     },
     turnOff() {
       if (!onIPhone) return;
-      setNotKept(!calendar.turnOff());
+      setNotKept(calendar.turnOff() ? undefined : 'off');
       setState('off');
       void remove();
     },

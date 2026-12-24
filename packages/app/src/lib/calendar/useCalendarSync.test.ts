@@ -96,7 +96,7 @@ describe('useCalendarSync', () => {
     const { result } = open();
     await comeBack();
     expect(result.current).toEqual(
-      expect.objectContaining({ on: false, state: 'off', removeFailed: false, notKept: false }),
+      expect.objectContaining({ on: false, state: 'off', removeFailed: false, notKept: undefined }),
     );
     untouched();
   });
@@ -200,15 +200,23 @@ describe('useCalendarSync', () => {
   });
 
   it('stays off and says so when turning on could not be kept', async () => {
+    const { result, change } = open();
     const hold = holdStorage();
     try {
-      const { result } = open();
       await act(() => result.current.turnOn());
-      expect(result.current).toMatchObject({ on: false, state: 'off', notKept: true });
+      const refused = { on: false, state: 'off', notKept: 'on' };
+      expect(result.current).toMatchObject(refused);
+      await comeBack();
+      await change({ unit: 'mi' });
+      expect(result.current).toMatchObject(refused);
       untouched();
     } finally {
       hold.release();
     }
+    await comeBack();
+    expect(result.current.notKept).toBe('on');
+    await act(() => result.current.turnOn());
+    expect(result.current).toMatchObject({ on: true, state: 'on', notKept: undefined });
   });
 
   it('sends nothing when turned off while iOS asks', async () => {
@@ -297,18 +305,41 @@ describe('useCalendarSync', () => {
     const hold = holdStorage();
     try {
       await act(async () => result.current.turnOff());
-      expect(result.current).toMatchObject({ on: false, state: 'off', notKept: true });
+      expect(result.current).toMatchObject({ on: false, state: 'off', notKept: 'off' });
       expect(plugin.remove).toHaveBeenCalledTimes(1);
       await change({ unit: 'mi' });
       await comeBack();
-      expect(result.current).toMatchObject({ on: false, notKept: true });
+      expect(result.current).toMatchObject({ on: false, notKept: 'off' });
       expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
     } finally {
       hold.release();
     }
     await comeBack();
-    expect(result.current.notKept).toBe(false);
+    expect(result.current.notKept).toBeUndefined();
     expect(localStorage.getItem(ON_KEY)).toBeNull();
+  });
+
+  it('keeps a refused turn-off and its failed removal once storage accepts writes again', async () => {
+    const { result } = await openOn();
+    plugin.remove.mockRejectedValue(rejected('failed'));
+    const hold = holdStorage();
+    try {
+      await act(async () => result.current.turnOff());
+      expect(result.current).toMatchObject({ on: false, removeFailed: true, notKept: 'off' });
+      expect(localStorage.getItem(ON_KEY)).toBe('1');
+    } finally {
+      hold.release();
+    }
+    await comeBack();
+    expect(result.current).toMatchObject({ on: false, removeFailed: true, notKept: undefined });
+    expect(localStorage.getItem(ON_KEY)).toBeNull();
+    expect(localStorage.getItem(REMOVE_KEY)).toBe('1');
+
+    plugin.remove.mockResolvedValue(undefined);
+    await comeBack();
+    expect(result.current.removeFailed).toBe(false);
+    expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
   });
 
   it('does not run a waiting removal once turned on again, also while iOS still asks', async () => {
@@ -353,6 +384,38 @@ describe('useCalendarSync', () => {
       await comeBack();
       expect(plugin.requestAuthorization).toHaveBeenCalledTimes(1);
       expect(result.current.state).toBe('denied');
+    });
+
+    it('asks once when turned off and on again while the access is being read', async () => {
+      let read: (status: { authorization: string }) => void = () => undefined;
+      plugin.status.mockReturnValue(new Promise((resolve) => (read = resolve)));
+      const { result } = await openOn();
+      await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(1));
+      act(() => result.current.turnOff());
+      plugin.replaceAll.mockResolvedValue(undefined);
+      await act(() => result.current.turnOn());
+      await act(async () => read({ authorization: 'notDetermined' }));
+      expect(plugin.requestAuthorization).toHaveBeenCalledTimes(1);
+      expect(result.current).toMatchObject({ on: true, state: 'on' });
+    });
+
+    it('does not ask while a delete holds the storage, but once it is over', async () => {
+      let read: (status: { authorization: string }) => void = () => undefined;
+      plugin.status.mockReturnValueOnce(new Promise((resolve) => (read = resolve)));
+      const { result } = await openOn();
+      await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(1));
+      const hold = holdStorage();
+      try {
+        await act(async () => read({ authorization: 'notDetermined' }));
+        await comeBack();
+        expect(plugin.requestAuthorization).not.toHaveBeenCalled();
+        expect(result.current).toMatchObject({ on: true, state: 'denied' });
+      } finally {
+        hold.release();
+      }
+      // As after a delete that failed
+      await comeBack();
+      await waitFor(() => expect(plugin.requestAuthorization).toHaveBeenCalledTimes(1));
     });
 
     it('waits with the question until the training can be read', async () => {
