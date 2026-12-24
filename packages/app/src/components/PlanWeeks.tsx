@@ -1,4 +1,4 @@
-import { useImperativeHandle, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { chainEnd } from '@plansays/engine';
@@ -15,16 +15,21 @@ import type {
 import { unbroken } from '@plansays/text';
 import type { SessionState, Text } from '@plansays/text';
 import { addDays, weekEnd } from '../lib/dates';
+import { watchDayDrag } from '../lib/dayDrag';
 import { dayLabel, mainSession, sessionSeconds, sessionState } from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { activitySize, sized } from '../lib/format';
+import { tapHaptic } from '../lib/haptics';
 import { keepHere, keptHere } from '../lib/navigation';
 import { toHash } from '../lib/route';
 import { changedForActivity, dayEffort, sessionBars } from '../lib/session';
 import { nameClass } from '../lib/ownWords';
+import type { Propose } from '../lib/planStore';
+import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { ActivityGlyph } from './ActivityRow';
+import { moveDays } from './MoveSheet';
 import { WorkoutShape } from './WorkoutShape';
 import { fillProps } from './ui/EffortPanel';
 import { Icon } from './ui/Icon';
@@ -188,7 +193,70 @@ function RestDay({
   );
 }
 
-// last: its last day in the plan; today left out: no day is filled
+type Drag = { id: string; from: IsoDate; days: readonly IsoDate[]; over: IsoDate | undefined };
+
+// Drags a session of the week to another day, which opens the preview of the move
+function useSessionDrag(
+  week: Week,
+  daysFor: (session: Session) => readonly IsoDate[],
+  propose: Propose | undefined,
+) {
+  const list = useRef<HTMLUListElement>(null);
+  const [drag, setDrag] = useState<Drag>();
+  const [error, setError] = useProblem();
+
+  const sessionOf = (id: string): Session => {
+    const session = week.sessions.find((s) => s.id === id);
+    if (!session) throw new Error(`No session ${id} in week ${week.index}`);
+    return session;
+  };
+  const lift = (id: string) => {
+    const session = sessionOf(id);
+    tapHaptic();
+    setDrag({ id, from: session.date, days: daysFor(session), over: undefined });
+  };
+  const drop = (id: string, toDate: IsoDate) => {
+    if (!daysFor(sessionOf(id)).includes(toDate)) return;
+    setError(undefined);
+    try {
+      propose?.({ op: 'moveSession', args: { sessionId: id, toDate } });
+    } catch (e) {
+      setError(e);
+    }
+  };
+  const latest = useRef({ lift, drop });
+  latest.current = { lift, drop };
+
+  const on = propose !== undefined;
+  useEffect(() => {
+    if (!on) return;
+    if (!list.current) throw new Error('The days are not on the page');
+    return watchDayDrag(list.current, {
+      lift: (id) => latest.current.lift(id),
+      over: (over) => setDrag((d) => d && (d.over === over ? d : { ...d, over })),
+      drop: (id, day) => latest.current.drop(id, day),
+      end: () => setDrag(undefined),
+    });
+  }, [on]);
+
+  // What the row of a day shows while a session is dragged
+  const dayProps = (day: IsoDate) => {
+    const takes = drag === undefined || day === drag.from || drag.days.includes(day);
+    const over = drag !== undefined && day !== drag.from && day === drag.over;
+    return {
+      'data-day': day,
+      ...(takes ? over && { 'data-drop': 'over' } : { 'data-drop': 'off' }),
+    };
+  };
+  const sessionProps = (session: Session) => ({
+    ...(on && daysFor(session).length > 0 && { 'data-drag-id': session.id }),
+    ...(drag?.id === session.id && { 'data-lifted': true }),
+  });
+  return { list, error, dayProps, sessionProps };
+}
+
+// last: its last day in the plan; today left out: no day is filled; propose: with it the sessions
+// can be dragged
 function WeekPanel({
   week,
   last,
@@ -197,6 +265,8 @@ function WeekPanel({
   href,
   readOnly,
   activities,
+  until,
+  propose,
 }: {
   week: Week;
   last: IsoDate;
@@ -205,9 +275,14 @@ function WeekPanel({
   href: (id: string) => string;
   readOnly: boolean;
   activities: readonly ActivityRecord[];
+  until: IsoDate | undefined;
+  propose: Propose | undefined;
 }) {
   const unit = useUnit();
   const text = useText();
+  const daysFor = (s: Session) =>
+    s.kind === 'run' || s.kind === 'strength' ? moveDays(ctx.plan, s, ctx.today, until) : [];
+  const { list, error, dayProps, sessionProps } = useSessionDrag(week, daysFor, propose);
   const words = text.plan.week;
   const { index, startDate, phase, isCutback, adjustment } = week;
   const sub = [
@@ -226,14 +301,19 @@ function WeekPanel({
         <span className="plan-week-volume">{unbroken(weekVolume(week, ctx, unit, text))}</span>
       </div>
       <p className="plan-week-sub">{sub.filter(Boolean).join(' · ')}</p>
-      <ul className="plan-week-days" aria-label={words.days(index)}>
+      {error !== undefined && (
+        <p role="alert" className="sheet-message">
+          {unbroken(error)}
+        </p>
+      )}
+      <ul ref={list} className="plan-week-days" aria-label={words.days(index)}>
         {days.map((day) => {
           const sessions = week.sessions.filter((s) => s.date === day);
           const main = mainSession(sessions);
           const own = activities.filter((a) => a.date === day);
           if (main === undefined)
             return (
-              <li key={day}>
+              <li key={day} {...dayProps(day)}>
                 <RestDay
                   day={day}
                   now={day === today}
@@ -244,7 +324,7 @@ function WeekPanel({
               </li>
             );
           return sessions.map((s, i) => (
-            <li key={s.id}>
+            <li key={s.id} {...dayProps(day)} {...sessionProps(s)}>
               <SessionDay
                 session={s}
                 weekday={i === 0 ? text.format.date(day, 'weekday') : undefined}
@@ -271,7 +351,8 @@ function scrollToWeek(index: number) {
 // show: opens the earlier weeks if the week is one of them, then scrolls to it
 export type WeeksHandle = { show: (index: number) => void };
 
-// until: the plan's last day, when its follower takes over within the week
+// until: the plan's last day, when its follower takes over within the week; propose: with it the
+// sessions can be dragged to another day
 export function PlanWeeks({
   plan,
   ctx,
@@ -279,6 +360,7 @@ export function PlanWeeks({
   activities,
   until,
   readOnly = false,
+  propose,
   ref,
 }: {
   plan: Plan;
@@ -287,6 +369,7 @@ export function PlanWeeks({
   activities: readonly ActivityRecord[];
   until?: IsoDate | undefined;
   readOnly?: boolean;
+  propose?: Propose;
   ref?: Ref<WeeksHandle>;
 }) {
   const text = useText();
@@ -320,6 +403,8 @@ export function PlanWeeks({
       href={href}
       readOnly={readOnly}
       activities={activities}
+      until={until}
+      propose={propose}
     />
   );
   return (

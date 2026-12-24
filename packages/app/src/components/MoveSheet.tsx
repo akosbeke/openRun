@@ -9,7 +9,7 @@ import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Row } from './ui/Row';
 
-type Movable = RunSession | StrengthSession;
+export type Movable = RunSession | StrengthSession;
 
 // By id, not weekOn: a lead-in week that starts mid-week ends on Sunday, not six days later
 function weekOf(plan: Plan, session: Movable): Plan['weeks'][number] {
@@ -18,10 +18,12 @@ function weekOf(plan: Plan, session: Movable): Plan['weeks'][number] {
   return week;
 }
 
-// The days a session can move to. Same range as the engine (week start to Sunday, before the race,
+// The days a session can move to: none once it is logged or its day is over. Same range as the engine (week start to Sunday, before the race,
 // up to until), not in the past, not a tune-up day, and for a run not a day whose logged run would
 // have to swap away
 export function moveDays(plan: Plan, session: Movable, today: IsoDate, until?: IsoDate): IsoDate[] {
+  // A move changes the session id, which would orphan its log
+  if (session.date < today || logFor(plan, session.id) !== undefined) return [];
   const week = weekOf(plan, session);
   const monday = addDays(weekEnd(week), -6);
   const race = week.sessions.find((s) => s.kind === 'race');

@@ -514,6 +514,11 @@ From top to bottom: header, overview, weeks, your plans, history, details.
   - **Today's row** is filled with the day's effort colour; on a day with strength, rest or a skipped
     run with `inset`.
   - A session opens its workout, a rest day opens Today on that date.
+  - **Drag a session to another day** of its week: hold it for a moment by touch, or drag it with the
+    mouse. The row lifts on `inset` with a shadow and follows. Days that can't take it fade, and the
+    day under it has a frame in `ink`. The drop opens the change preview; anywhere else, and Escape,
+    puts the row back. A run or strength session that is done or past, and a race, stay in place. Move
+    to another day on the workout does the same without dragging.
   - **Earlier weeks** are folded behind a button, "2 earlier weeks". They are still open when you come
     Back from a workout, and folded again after another tab. A plan that is over folds none.
 - **Your plans:** the next plan with "Set up next plan", or Change and Remove; past plans with their
@@ -547,7 +552,6 @@ From top to bottom: header, overview, weeks, your plans, history, details.
   - Sessions without rep paces are listed under the chart.
   - A plan that sets paces by effort has no pace check, and the page says so.
 - **Not built yet:**
-  - Long-press to drag a session, with the preview on drop. Move to another day is on the workout.
   - A List / Month toggle: the month view shows micro shapes in a grid.
   - Strength setup.
   - In the details: your setup answers and export (an ICS feed URL). Export as JSON is in Settings.

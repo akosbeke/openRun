@@ -1,8 +1,9 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   cont,
   createPlan,
   expectStep,
+  expectStill,
   expectToday,
   runPanel,
   start,
@@ -193,5 +194,28 @@ test.describe('the next visit', () => {
     await page.reload();
     await expect(runPanel(page)).toBeVisible();
     expect(await marker(page)).toEqual(made);
+  });
+
+  test('can drag a session to another day', async ({ page }) => {
+    await openExample(page);
+    await page.goto('/#/plan');
+    await expectStill(page);
+    const session = page.locator('[data-drag-id]').first();
+    await session.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const week = page.locator('.plan-week-days:has([data-drag-id])').first();
+    const middle = async (row: Locator) => {
+      const box = await row.boundingBox();
+      if (!box) throw new Error('The row is not on the page');
+      return [box.x + box.width / 2, box.y + box.height / 2] as const;
+    };
+    const day = await session.getAttribute('data-day');
+    const [x, y] = await middle(session);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 10);
+    const free = week.locator(`[data-day]:not([data-drop="off"], [data-day="${day}"])`).first();
+    await page.mouse.move(...(await middle(free)), { steps: 4 });
+    await page.mouse.up();
+    await expect(page.getByRole('dialog', { name: 'Proposed change' })).toBeVisible();
   });
 });

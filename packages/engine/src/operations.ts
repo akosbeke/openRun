@@ -633,6 +633,10 @@ function movedTo(s: Movable, date: IsoDate): Movable {
   return Object.fromEntries(Object.entries(next).filter(([k]) => k !== 'movedFrom')) as Movable;
 }
 
+// The run and the strength session planned with it, not one it shares the day with since a move
+const plannedWith = (run: Movable, day: readonly Movable[]): Movable[] =>
+  day.filter((s) => (s.movedFrom ?? s.date) === (run.movedFrom ?? run.date));
+
 const isMovable = (s: Session): s is Movable => s.kind === 'run' || s.kind === 'strength';
 
 // until: the last day the plan runs in its chain, such as an open-ended base whose follower takes
@@ -694,11 +698,22 @@ export function moveSession(
     throw new InvalidRequestError('toDate', 'is a tune-up race day', { code: 'move-on-tune-up' });
   }
   const from = session.date;
-  // A run takes its whole day with it; a strength session goes alone
-  const travels = (s: Session): s is Movable =>
-    isMovable(s) && s.date === from && (session.kind === 'run' || s.id === session.id);
-  const swapsBack = (s: Session): s is Movable =>
-    isMovable(s) && s.date === toDate && (session.kind === 'run' || s.kind === 'strength');
+  const on = (date: IsoDate): Movable[] =>
+    week.sessions.filter((s): s is Movable => isMovable(s) && s.date === date);
+  const here = on(from);
+  const there = on(toDate);
+  // Two runs swap, but a run joins a day with only strength
+  const leaving = session.kind === 'run' ? plannedWith(session, here) : [session];
+  const otherRun = session.kind === 'run' ? there.find((s) => s.kind === 'run') : undefined;
+  const returning = otherRun ? plannedWith(otherRun, there) : [];
+  // A day holds one strength session, so where both days have one, they move together or not at all
+  const isStrength = (s: Movable): boolean => s.kind === 'strength';
+  const strengthsSwap =
+    here.some(isStrength) && there.some(isStrength) && [...leaving, ...returning].some(isStrength);
+  const moves = (s: Session, day: readonly Movable[], going: readonly Movable[]): s is Movable =>
+    isMovable(s) && day.includes(s) && (going.includes(s) || (strengthsSwap && isStrength(s)));
+  const travels = (s: Session): s is Movable => moves(s, here, leaving);
+  const swapsBack = (s: Session): s is Movable => moves(s, there, returning);
   if (week.sessions.some((s) => swapsBack(s) && logFor(plan, s.id))) {
     throw new InvalidRequestError('toDate', 'holds a logged session', { code: 'move-on-logged' });
   }

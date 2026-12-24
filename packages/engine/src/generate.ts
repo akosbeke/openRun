@@ -71,7 +71,8 @@ import { distanceMetres, predictRaceTimeS } from './vdot.js';
 import { preRaceKm, volumeCurve } from './volumes.js';
 import type { WeekVolume } from './volumes.js';
 
-export const ENGINE_VERSION = '0.3.0';
+// Also raised when an operation gives another result, so an older server asks for its update
+export const ENGINE_VERSION = '0.4.0';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type RunWalkRequest = Extract<PlanRequest, { kind: 'runWalk' }>;

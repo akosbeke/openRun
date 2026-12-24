@@ -720,6 +720,51 @@ describe('moveSession', () => {
     expect(onDate(joined, '2026-12-02')).toEqual([]);
   });
 
+  const kinds = (plan: Plan, date: string) =>
+    onDate(plan, date).map((s) => (s.kind === 'strength' ? s.type : s.kind));
+
+  it('a run joins the strength session of a day without a run', () => {
+    const { proposed, diff } = move(benchPlan, '2026-12-01', 'run', '2026-12-02');
+    expect(kinds(proposed, '2026-12-02')).toEqual(['run', 'upper']);
+    expect(onDate(proposed, '2026-12-01')).toEqual([]);
+    expect(onDate(proposed, '2026-12-02').at(-1)).toEqual(onDate(benchPlan, '2026-12-02')[0]);
+    expect(diff.days.map((d) => d.date)).toEqual(['2026-12-01', '2026-12-02']);
+  });
+
+  it('a run that joined a strength session leaves without it', () => {
+    const joined = move(benchPlan, '2026-12-01', 'run', '2026-12-02').proposed;
+    expect(move(joined, '2026-12-02', 'run', '2026-12-01').proposed).toEqual(benchPlan);
+    const onward = move(joined, '2026-12-02', 'run', '2026-12-04').proposed;
+    expect(kinds(onward, '2026-12-02')).toEqual(['upper']);
+    expect(kinds(onward, '2026-12-04')).toEqual(['run']);
+  });
+
+  it('a run that swaps back leaves the strength session it had joined', () => {
+    const joined = move(benchPlan, '2026-12-01', 'run', '2026-12-02').proposed;
+    const { proposed } = move(joined, '2026-12-05', 'run', '2026-12-02');
+    expect(kinds(proposed, '2026-12-02')).toEqual(['run', 'upper']);
+    expect(kinds(proposed, '2026-12-05')).toEqual(['run']);
+  });
+
+  it('a run with its own strength session swaps that with the one on a day without a run', () => {
+    const { proposed } = move(benchPlan, '2026-12-03', 'run', '2026-12-02');
+    expect(kinds(proposed, '2026-12-02')).toEqual(['run', 'lower']);
+    expect(kinds(proposed, '2026-12-03')).toEqual(['upper']);
+  });
+
+  it('a day never gets two strength sessions when a joined run swaps with a run and its strength', () => {
+    const joined = move(benchPlan, '2026-12-01', 'run', '2026-12-02').proposed;
+    const { proposed } = move(joined, '2026-12-02', 'run', '2026-12-03');
+    expect(kinds(proposed, '2026-12-02')).toEqual(['run', 'lower']);
+    expect(kinds(proposed, '2026-12-03')).toEqual(['run', 'upper']);
+  });
+
+  it('a hard run and its leg day that moved together keep moving together', () => {
+    const moved = move(benchPlan, '2026-12-03', 'run', '2026-12-04').proposed;
+    const { proposed } = move(moved, '2026-12-04', 'run', '2026-12-05');
+    expect(kinds(proposed, '2026-12-05')).toEqual(['run', 'lower']);
+  });
+
   describe('with a tune-up race', () => {
     const tuneUp: TuneUpSession = {
       kind: 'tuneUp',

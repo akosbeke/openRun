@@ -1,13 +1,27 @@
 import { createRef } from 'react';
 import type { ComponentProps } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { cutPlanAt, generatePlan, logSession, removeActivity } from '@plansays/engine';
-import type { ActivityRecord, IsoDate, Plan, Session, SessionLog } from '@plansays/engine';
+import {
+  InvalidRequestError,
+  cutPlanAt,
+  generatePlan,
+  logSession,
+  removeActivity,
+} from '@plansays/engine';
+import type {
+  ActivityRecord,
+  IsoDate,
+  Plan,
+  Proposal,
+  Session,
+  SessionLog,
+} from '@plansays/engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DayContext } from '../lib/dayState';
 import { openPlace } from '../lib/navigation';
 import { renderInMiles } from '../test/miles';
 import { fixturePlans, withActivity, withTuneUp } from '../test/plans';
+import { proposing } from '../test/propose';
 import { ActivityGlyph } from './ActivityRow';
 import { PlanWeeks } from './PlanWeeks';
 import type { WeeksHandle } from './PlanWeeks';
@@ -504,5 +518,120 @@ describe('showing a week', () => {
     const target = scroll.mock.contexts[0] as Element;
     expect(target.textContent).toBe('Week 3');
     expect(target.isConnected).toBe(true);
+  });
+});
+
+describe('dragging a session', () => {
+  // Week 3: Mon long, Tue easy, Wed upper, Thu tempo + lower, Sat easy
+  const TODAY = '2026-12-08';
+  const ROW_PX = 50;
+
+  const showDraggable = (plan: Plan = benchmark, options: Options = {}) => {
+    const { propose, proposed } = proposing(plan, TODAY);
+    const result = render(
+      <PlanWeeks
+        plan={plan}
+        ctx={{ plan, today: TODAY, pendingIds: [] }}
+        activities={[]}
+        href={(id) => `#/workout/${id}`}
+        propose={propose}
+        {...(options.until !== undefined && { until: options.until })}
+      />,
+    );
+    return { ...result, proposed };
+  };
+  const week = () => screen.getByRole('list', { name: 'Week 3 days' });
+  const rows = () => [...week().children] as HTMLElement[];
+  const rowOn = (date: IsoDate) => {
+    const found = rows().find((r) => r.dataset['day'] === date);
+    if (!found) throw new Error(`no row on ${date}`);
+    return found;
+  };
+  const y = (date: IsoDate) => 200 + rows().indexOf(rowOn(date)) * ROW_PX + ROW_PX / 2;
+  // jsdom has no layout
+  const layOut = () => {
+    const box = (top: number, bottom: number) => ({ left: 0, right: 300, top, bottom }) as DOMRect;
+    rows().forEach((r, i) => {
+      r.getBoundingClientRect = () => box(200 + i * ROW_PX, 200 + (i + 1) * ROW_PX);
+    });
+    week().getBoundingClientRect = () => box(200, 200 + rows().length * ROW_PX);
+  };
+  const dragOver = (from: IsoDate, to: IsoDate) => {
+    layOut();
+    const link = within(rowOn(from)).getByRole('link');
+    fireEvent.mouseDown(link, { clientX: 100, clientY: y(from) });
+    fireEvent.mouseMove(window, { clientX: 100, clientY: y(to) });
+  };
+  const drop = (on: IsoDate) => fireEvent.mouseUp(window, { clientX: 100, clientY: y(on) });
+  const marked = (mark: string) =>
+    rows()
+      .filter((r) => r.dataset['drop'] === mark)
+      .map((r) => r.dataset['day']);
+
+  it('proposes the move of a run onto the strength day it joins', () => {
+    const { proposed } = showDraggable();
+    dragOver('2026-12-08', '2026-12-09');
+    expect(marked('over')).toEqual(['2026-12-09']);
+    drop('2026-12-09');
+    const [proposal, label] = proposed.mock.calls[0] as [Proposal, string];
+    expect(label).toBe('Move Easy run to Wednesday');
+    expect(proposal.diff.days.map((d) => d.after.map((s) => s.kind))).toEqual([
+      [],
+      ['run', 'strength'],
+    ]);
+    expect(marked('over')).toEqual([]);
+  });
+
+  it('dims the days that cannot take the session, and a drop there does nothing', () => {
+    const { proposed } = showDraggable(benchmark, { until: '2026-12-12' });
+    dragOver('2026-12-08', '2026-12-07');
+    expect(marked('off')).toEqual(['2026-12-07']);
+    expect(marked('over')).toEqual([]);
+    drop('2026-12-07');
+    expect(proposed).not.toHaveBeenCalled();
+    expect(marked('off')).toEqual([]);
+  });
+
+  it('a session put back on its own day stays', () => {
+    const { proposed } = showDraggable();
+    dragOver('2026-12-08', '2026-12-09');
+    fireEvent.mouseMove(window, { clientX: 100, clientY: y('2026-12-08') });
+    drop('2026-12-08');
+    expect(proposed).not.toHaveBeenCalled();
+  });
+
+  it('done, past and race sessions and rest days cannot be dragged', () => {
+    showDraggable(log(benchmark, '2026-12-08'));
+    const draggable = (r: HTMLElement) => r.dataset['dragId'] !== undefined;
+    expect(
+      rows()
+        .filter(draggable)
+        .map((r) => r.dataset['day']),
+    ).toEqual(['2026-12-09', '2026-12-10', '2026-12-10', '2026-12-12']);
+    expect(document.querySelector('[data-drag-id*="race"]')).toBeNull();
+  });
+
+  it('says in the week why a move is refused', () => {
+    render(
+      <PlanWeeks
+        plan={benchmark}
+        ctx={{ plan: benchmark, today: TODAY, pendingIds: [] }}
+        activities={[]}
+        href={(id) => `#/workout/${id}`}
+        propose={() => {
+          throw new InvalidRequestError('toDate', 'other week', { code: 'move-other-week' });
+        }}
+      />,
+    );
+    dragOver('2026-12-08', '2026-12-09');
+    drop('2026-12-09');
+    expect(screen.getByRole('alert').textContent).toBe(
+      'A session can only move within its own week.',
+    );
+  });
+
+  it('a plan that is only read has nothing to drag', () => {
+    show(benchmark, TODAY, { readOnly: true });
+    expect(document.querySelector('[data-drag-id]')).toBeNull();
   });
 });

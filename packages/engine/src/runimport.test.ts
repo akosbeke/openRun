@@ -63,6 +63,26 @@ const sentOf = (session: RunSession, mode: WatchMode = 'outdoor'): SentWorkout =
 });
 
 describe('importRun', () => {
+  it('a run done on a day with only strength joins it, and the strength session stays', () => {
+    const sessions = plan.weeks.flatMap((w) => w.sessions);
+    const strength = sessions.find(
+      (s) =>
+        s.kind === 'strength' &&
+        !runs.some((r) => r.date === s.date) &&
+        runs.some((r) => r.date === addDays(s.date, -1) && mondayOf(r.date) === mondayOf(s.date)),
+    );
+    const run = runs.find((r) => strength && r.date === addDays(strength.date, -1));
+    if (!strength || !run) throw new Error('no run the day before a strength day');
+    const result = importRun(plan, sentOf(run), found(run, { date: strength.date }), today);
+    if (result.kind !== 'logged') throw new Error('not logged');
+    const after = result.plan.weeks.flatMap((w) => w.sessions);
+    expect(after.filter((s) => s.date === strength.date).map((s) => s.kind)).toEqual([
+      'run',
+      'strength',
+    ]);
+    expect(after).toContainEqual(strength);
+  });
+
   it('logs a matching outdoor quality run with rep speeds and the watch effort', () => {
     const run = found(quality, { effort: 7 });
     const result = importRun(plan, sentOf(quality), run, today);
