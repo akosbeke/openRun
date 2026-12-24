@@ -194,7 +194,11 @@ export function buildExample({ today, unit }: { today: IsoDate; unit: DistanceUn
   apply({ op: 'advance', args: {} }, today);
   const upcoming = sessionsOf(chainOf(doc).current.plan).filter((s) => s.date > today);
   for (const session of upcoming.slice(0, 2)) {
-    const args = { sessionId: session.id, time: plannedTime(session) };
+    const args = {
+      planId: chainOf(doc).currentId,
+      plannedId: plannedId(session),
+      time: plannedTime(session),
+    };
     apply({ op: 'setStartTime', args }, today);
   }
   // No operation can name a lined up plan; the app rebuilds the follower's id from its request

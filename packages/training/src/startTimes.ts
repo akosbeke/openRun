@@ -8,13 +8,20 @@ export type StartTime = string; // "HH:MM", 00:00 to 23:59
 // By planned id, so a time stays with its session however the session moves
 export type StartTimes = Readonly<Record<string, StartTime>>;
 
+// Captures its date
+export const PLANNED_ID = /^(\d{4}-\d{2}-\d{2})-(?:run|race|tuneUp|strength|activity)-\d+$/;
+
 export const isStartTime = (v: unknown): v is StartTime =>
   typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
 export const startTimeOf = (
   doc: { readonly startTimes?: StartTimes | undefined },
   session: Session,
-): StartTime | undefined => doc.startTimes?.[plannedId(session)];
+): StartTime | undefined => {
+  const { startTimes = {} } = doc;
+  const id = plannedId(session);
+  return Object.hasOwn(startTimes, id) ? startTimes[id] : undefined;
+};
 
 export const canSetStartTime = (plan: Plan, session: Session, today: IsoDate): boolean =>
   session.date >= today && logFor(plan, session.id) === undefined;
@@ -29,25 +36,26 @@ export function withStartTime(
   doc: TrainingDocument,
   op: Extract<Operation, { op: 'setStartTime' }>,
 ): TrainingDocument {
-  const { sessionId, time } = op.args;
-  const { plan } = chainOf(doc).current;
-  const session = plan.weeks.flatMap((w) => w.sessions).find((s) => s.id === sessionId);
-  if (session === undefined) {
-    throw new InvalidRequestError('sessionId', 'is not a session of the plan', {
+  const { planId, plannedId: id, time } = op.args;
+  const { current, currentId } = chainOf(doc);
+  const { plan } = current;
+  const session = plan.weeks.flatMap((w) => w.sessions).find((s) => plannedId(s) === id);
+  // Another plan can have a session with the same id
+  if (planId !== currentId || session === undefined) {
+    throw new InvalidRequestError('plannedId', 'is not a session of the plan', {
       code: 'session-not-in-plan',
     });
   }
   if (session.date < op.today) {
-    throw new InvalidRequestError('sessionId', 'is in the past', { code: 'session-past' });
+    throw new InvalidRequestError('plannedId', 'is in the past', { code: 'session-past' });
   }
   if (!canSetStartTime(plan, session, op.today)) {
-    throw new InvalidRequestError('sessionId', 'a logged session takes no start time', {
+    throw new InvalidRequestError('plannedId', 'a logged session takes no start time', {
       code: 'start-time-logged',
     });
   }
-  const id = plannedId(session);
   // The same document tells the caller there is nothing to send
-  if (doc.startTimes?.[id] === time) return doc;
+  if (startTimeOf(doc, session) === time) return doc;
   const others = Object.entries(doc.startTimes ?? {}).filter(([key]) => key !== id);
   return withStartTimes(
     doc,

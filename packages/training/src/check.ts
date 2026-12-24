@@ -24,7 +24,7 @@ import {
   readLined,
   readNext,
 } from './read.js';
-import { isStartTime } from './startTimes.js';
+import { PLANNED_ID, isStartTime } from './startTimes.js';
 import type { StartTimes } from './startTimes.js';
 
 // A document, or a part of one, that the app's readers would not take whole. The message names
@@ -207,8 +207,6 @@ function checkDepth(v: unknown): void {
     for (const child of Object.values(value)) open.push([child, depth + 1]);
   }
 }
-
-const PLANNED_ID = /^(\d{4}-\d{2}-\d{2})-(?:run|race|tuneUp|strength|activity)-\d+$/;
 
 // undefined when there are none
 export function checkStartTimes(v: unknown): StartTimes | undefined {

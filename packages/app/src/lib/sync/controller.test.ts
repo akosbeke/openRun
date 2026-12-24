@@ -258,7 +258,10 @@ describe('sync controller', () => {
       .flatMap((w) => w.sessions)
       .find((s) => s.date >= today);
     if (session === undefined) throw new Error('no session left');
-    const time = make({ op: 'setStartTime', args: { sessionId: session.id, time: '18:00' } });
+    const time = make({
+      op: 'setStartTime',
+      args: { planId: doc.chain?.currentId ?? 'none', plannedId: session.id, time: '18:00' },
+    });
     const { sync, replaced } = setup(empty, {
       operations: () => page([{ version: 4, id: 'other-1', operation: time }]),
     });

@@ -20,6 +20,7 @@ import {
   distanceMetres,
   linkableRuns,
   logFor,
+  plannedId,
   runBestEfforts,
   strengthChecklist,
 } from '@plansays/engine';
@@ -121,7 +122,7 @@ type Activities = { activities: readonly ActivityRecord[] };
 type Watch = { watch: WatchState; onTurnOn: () => void };
 
 // until: the plan's last day in its chain; startTimes: of the current plan only; onStartTime:
-// without a time removes it, and throws the engine's refusal
+// by planned id; without a time removes it, and throws the engine's refusal
 type ChangeProps = {
   plan: Plan;
   date: IsoDate;
@@ -129,7 +130,7 @@ type ChangeProps = {
   until?: IsoDate;
   propose: Propose;
   startTimes?: StartTimes | undefined;
-  onStartTime: (sessionId: string, time?: StartTime) => void;
+  onStartTime: (plannedId: string, time?: StartTime) => void;
   go: Go;
 };
 
@@ -237,7 +238,7 @@ function Page({
       {sheet === 'startTime' && (
         <StartTimeSheet
           {...(time !== undefined && { time })}
-          onSave={(next) => onStartTime(session.id, next)}
+          onSave={(next) => onStartTime(plannedId(session), next)}
           onClose={close}
         />
       )}

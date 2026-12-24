@@ -33,7 +33,7 @@ import type {
 import type { Operation, OperationBody, PlanChange } from './operation.js';
 import { isRecord } from './read.js';
 import type { FoundTrackPoint, ImportInput, ImportState } from './runImport.js';
-import { isStartTime } from './startTimes.js';
+import { PLANNED_ID, isStartTime } from './startTimes.js';
 import type { StartTime } from './startTimes.js';
 
 // An operation from outside that is not one Plan Says Run makes. The message names the path
@@ -111,6 +111,11 @@ function day(v: unknown, path: string): IsoDate {
 function instant(v: unknown, path: string): string {
   if (typeof v !== 'string' || !isInstant(v)) fail(path, 'is not an ISO instant');
   return v;
+}
+
+function planned(v: unknown, path: string): string {
+  if (!PLANNED_ID.test(id(v, path))) fail(path, 'is not a planned id');
+  return v as string;
 }
 
 function startTime(v: unknown, path: string): StartTime {
@@ -512,7 +517,8 @@ const ARGS: { [K in Operation['op']]: (a: Obj, today: IsoDate) => ArgsOf<K> } = 
     setting: engine(() => checkHrSetting(a.setting, today), 'hr', 'args.setting'),
   }),
   setStartTime: (a) => ({
-    sessionId: id(a.sessionId, 'args.sessionId'),
+    planId: id(a.planId, 'args.planId'),
+    plannedId: planned(a.plannedId, 'args.plannedId'),
     ...opt(a, 'time', 'args', startTime),
   }),
   recordRuns: (a) => ({

@@ -54,8 +54,11 @@ function runToday(tab: Tab): string {
   return run.id;
 }
 
-const setTime = (sessionId: string, time?: string) =>
-  ({ op: 'setStartTime', args: { sessionId, ...(time !== undefined && { time }) } }) as const;
+const setTime = (plannedId: string, time?: string) =>
+  ({
+    op: 'setStartTime',
+    args: { planId: RACE_PLAN_ID, plannedId, ...(time !== undefined && { time }) },
+  }) as const;
 
 // A session that the example gives a start time
 function timedSession(tab: Tab): string {
@@ -64,7 +67,7 @@ function timedSession(tab: Tab): string {
     .current.plan.weeks.flatMap((w) => w.sessions)
     .find((s) => plannedId(s) in startTimes);
   if (!timed) throw new Error('No session with a start time');
-  return timed.id;
+  return plannedId(timed);
 }
 
 const logDone = (sessionId: string, date: IsoDate) =>

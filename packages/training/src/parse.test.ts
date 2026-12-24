@@ -65,7 +65,7 @@ describe('parseOperation', () => {
   // call the kind invalid. Change both here together
   it('raises the engine version with every new kind', () => {
     expect({ version: ENGINE_VERSION, kinds: [...OPERATION_KINDS].sort() }).toEqual({
-      version: '0.5.0',
+      version: '0.7.0',
       kinds: [
         'addActivity',
         'addTuneUp',
@@ -307,6 +307,16 @@ describe('parseOperation', () => {
     for (const time of ['24:00', '7:00', '18:00:00', 1800, null]) {
       expect(() => parsed(timed(time)), String(time)).toThrow(InvalidOperationError);
       expect(() => parsed(timed(time)), String(time)).toThrow(/args\.time/);
+    }
+  });
+
+  it('takes a start time only for the id a session is planned with', () => {
+    const op = fixture('setStartTime') as Extract<Operation, { op: 'setStartTime' }>;
+    const planned = (id: unknown) => ({ ...op, args: { ...op.args, plannedId: id } });
+    expect(parsed(planned('2026-12-12-tuneUp-1'))).toEqual(planned('2026-12-12-tuneUp-1'));
+    for (const id of ['', '__proto__', 'constructor', 'run-1', '2026-12-12-rest-1', 1, undefined]) {
+      expect(() => parsed(planned(id)), String(id)).toThrow(InvalidOperationError);
+      expect(() => parsed(planned(id)), String(id)).toThrow(/args\.plannedId/);
     }
   });
 

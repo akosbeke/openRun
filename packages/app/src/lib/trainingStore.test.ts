@@ -84,7 +84,10 @@ const advance = op({ op: 'advance', args: {} }, AFTER_RACE);
 const session = race.weeks.flatMap((w) => w.sessions)[0];
 if (session === undefined) throw new Error('the plan has no sessions');
 const timeOp = (time?: string) =>
-  op({ op: 'setStartTime', args: { sessionId: session.id, ...(time !== undefined && { time }) } });
+  op({
+    op: 'setStartTime',
+    args: { planId: 'c1', plannedId: session.id, ...(time !== undefined && { time }) },
+  });
 const setHr = op({ op: 'setHr', args: { setting: { maxHr: 190 } } });
 
 function setUp(

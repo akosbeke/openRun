@@ -4529,9 +4529,10 @@ describe('App sync', () => {
     }
     // The last one arrives after anything the second would have sent
     await waitFor(() => expect(server.startTimes).toEqual({ '2026-12-26-run-1': '19:00' }));
+    const session = { planId: server.chain?.currentId, plannedId: '2026-12-26-run-1' };
     expect(sent().map((c) => (c.body as { operation: Operation }).operation.args)).toEqual([
-      { sessionId: '2026-12-26-run-1', time: '18:00' },
-      { sessionId: '2026-12-26-run-1', time: '19:00' },
+      { ...session, time: '18:00' },
+      { ...session, time: '19:00' },
     ]);
   });
 

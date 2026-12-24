@@ -455,7 +455,7 @@ describe('an operation', () => {
   it('asks to update a server from before start times', async () => {
     const operation = make({
       op: 'setStartTime',
-      args: { sessionId: '2026-12-14-run-1', time: '18:00' },
+      args: { planId: 'p1', plannedId: '2026-12-14-run-1', time: '18:00' },
     });
     serverEngine.version = '0.4.0';
     expect(await send(ada, { base: 0, operation })).toEqual({
@@ -472,7 +472,7 @@ describe('an operation', () => {
       .find((s) => s.kind === 'run' && s.date > TODAY) as RunSession;
     const operation = make({
       op: 'setStartTime',
-      args: { sessionId: session.id, time: '18:00' },
+      args: { planId: document.chain?.currentId ?? 'none', plannedId: session.id, time: '18:00' },
     });
     const res = await send(ada, { generation, base: version, operation });
     expect(res.body).toMatchObject({ status: 'applied', version: version + 1 });

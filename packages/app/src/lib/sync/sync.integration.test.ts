@@ -406,10 +406,11 @@ describe('sync against the real server', () => {
   it('start times go with an upload, a change and a download', async () => {
     const phone = await phoneWith(example, exampleTracks);
     expect((await serverDoc(phone.key)).doc.startTimes).toEqual(example.startTimes);
-    const sessionId = '2026-12-16-race-1';
-    await change(phone, make({ op: 'setStartTime', args: { sessionId, time: '09:15' } }));
+    const planId = example.chain?.currentId ?? 'none';
+    const plannedId = '2026-12-16-race-1';
+    await change(phone, make({ op: 'setStartTime', args: { planId, plannedId, time: '09:15' } }));
     await phone.sync.syncNow();
-    const startTimes = { ...example.startTimes, [sessionId]: '09:15' };
+    const startTimes = { ...example.startTimes, [plannedId]: '09:15' };
     expect((await serverDoc(phone.key)).doc.startTimes).toEqual(startTimes);
 
     const other = await phoneWith(undefined);

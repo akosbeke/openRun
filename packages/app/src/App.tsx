@@ -786,10 +786,14 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   };
 
   // Not a plan change: no preview and nothing to undo
-  const setStartTime = (sessionId: string, time?: StartTime) =>
+  const setStartTime = (plannedId: string, time?: StartTime) =>
     void dispatch({
       op: 'setStartTime',
-      args: { sessionId, ...(time !== undefined && { time }) },
+      args: {
+        planId: currentChain().currentId,
+        plannedId,
+        ...(time !== undefined && { time }),
+      },
     });
 
   // Returns the session's id after the link, as a move to the day of the run changes it

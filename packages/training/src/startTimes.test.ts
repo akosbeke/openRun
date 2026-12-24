@@ -23,12 +23,21 @@ const apply = (d: TrainingDocument, body: OperationBody, today = TODAY): Trainin
   applyOperation(d, makeOperation(body, { today, at: `${today}T10:00:00.000Z` }, [])).doc;
 const change = (d: TrainingDocument, body: PlanChangeBody): TrainingDocument =>
   apply(d, { ...body, entry: { id: 'e1', note: { kind: 'easeBackIn' } } });
-const setTime = (d: TrainingDocument, session: Session, time?: string, today = TODAY) =>
-  apply(
-    d,
-    { op: 'setStartTime', args: { sessionId: session.id, ...(time !== undefined && { time }) } },
-    today,
+const timeOp = (d: TrainingDocument, session: Session, time?: string, today = TODAY) =>
+  makeOperation(
+    {
+      op: 'setStartTime',
+      args: {
+        planId: d.chain?.currentId ?? 'none',
+        plannedId: plannedId(session),
+        ...(time !== undefined && { time }),
+      },
+    },
+    { today, at: `${today}T10:00:00.000Z` },
+    [],
   );
+const setTime = (d: TrainingDocument, session: Session, time?: string, today = TODAY) =>
+  applyOperation(d, timeOp(d, session, time, today)).doc;
 
 const planOf = (d: TrainingDocument): Plan => {
   if (d.chain === undefined) throw new Error('expected a plan');
@@ -64,6 +73,13 @@ describe('isStartTime', () => {
       expect(isStartTime(v)).toBe(false);
     },
   );
+});
+
+describe('the start time of a session', () => {
+  // Such as a crafted file can hold: the names are found on every object
+  it.each(['constructor', '__proto__'])('is none for one with the id %s', (id) => {
+    expect(startTimeOf({ startTimes: { [run.id]: '18:00' } }, { ...run, id })).toBeUndefined();
+  });
 });
 
 describe('setting a start time', () => {
@@ -224,6 +240,33 @@ describe('a start time after a plan change', () => {
     expect(sessions(planOf(away)).some((s) => plannedId(s) === run.id)).toBe(false);
     const undone = apply(away, { op: 'undo', args: { entryId: 'e1' } });
     expect(timeOf(undone, run.id)).toBe('18:00');
+  });
+});
+
+// The other device's change reached the server first, so the time is applied after it
+describe('a start time set on another device while the plan changed', () => {
+  const op = timeOp(doc, run, '18:00');
+  const replayed = (d: TrainingDocument) => applyOperation(d, op).doc;
+  const move = (toDate: IsoDate) =>
+    change(doc, { op: 'moveSession', args: { sessionId: run.id, toDate } });
+
+  it('lands on the same run after it swapped days with another', () => {
+    const after = replayed(move(other.date));
+    expect(timeOf(after, run.id)).toBe('18:00');
+    expect(timeOf(after, other.id)).toBeUndefined();
+  });
+
+  it('lands on the same run after it moved', () => {
+    expect(timeOf(replayed(move(freeDay)), run.id)).toBe('18:00');
+  });
+
+  it('is refused after a new plan, also when that has a session of the same id', () => {
+    const { request } = fixturePlans.benchmark;
+    const replaced = apply(doc, { op: 'startPlan', args: { request, id: 'p2', unit: 'km' } });
+    expect(planned(replaced, run.id).id).toBe(run.id);
+    expect(() => replayed(replaced)).toThrow(
+      expect.objectContaining({ problem: { code: 'session-not-in-plan' } }),
+    );
   });
 });
 

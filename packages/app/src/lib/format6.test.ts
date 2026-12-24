@@ -45,7 +45,7 @@ it('a phone keeps the start times of its server and one that waits to be sent', 
   if (typeof state !== 'object') throw new Error('expected the state of the sync');
   const waiting = state.queue.map(({ operation }) => {
     if (operation.op !== 'setStartTime') throw new Error(`unexpected ${operation.op}`);
-    return [operation.args.sessionId, operation.args.time];
+    return [operation.args.plannedId, operation.args.time];
   });
   expect(waiting).toHaveLength(1);
   expect({ ...state.confirmed.doc.startTimes, ...Object.fromEntries(waiting) }).toEqual(

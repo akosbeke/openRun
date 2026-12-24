@@ -38,7 +38,10 @@ const apply = (d: TrainingDocument, body: OperationBody, today = TODAY): Trainin
 const change = (d: TrainingDocument, body: PlanChangeBody): TrainingDocument =>
   apply(d, { ...body, entry: { id: 'e1', note: { kind: 'easeBackIn' } } });
 const setTime = (d: TrainingDocument, session: Session, time: string) =>
-  apply(d, { op: 'setStartTime', args: { sessionId: session.id, time } });
+  apply(d, {
+    op: 'setStartTime',
+    args: { planId: d.chain?.currentId ?? 'none', plannedId: plannedId(session), time },
+  });
 const startPlan = (d: TrainingDocument, id: string, startDate: IsoDate, today: IsoDate) =>
   apply(
     d,

@@ -88,8 +88,9 @@ export type OperationBody =
   | { op: 'advance'; args: Record<string, never> }
   | { op: 'setUnit'; args: { unit: DistanceUnit } }
   | { op: 'setHr'; args: { setting: HrSetting } }
-  // For a session of the current plan; no time removes it
-  | { op: 'setStartTime'; args: { sessionId: string; time?: StartTime } }
+  // For a session of the current plan, planId; no time removes it. By planned id, so it finds the
+  // session when another device moved it first
+  | { op: 'setStartTime'; args: { planId: string; plannedId: string; time?: StartTime } }
   // Runs recorded without the import: the backfill, and runs not logged
   | { op: 'recordRuns'; args: { records: readonly RunRecord[] } }
   // Also unlinks them in the current plan and the follower
