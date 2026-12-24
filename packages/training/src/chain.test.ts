@@ -2,6 +2,7 @@ import {
   EngineError,
   InvalidRequestError,
   PlanInvariantError,
+  checkPlan,
   extendIfDue,
   extendPlan,
   generatePlan,
@@ -136,19 +137,46 @@ describe('rebuildNext', () => {
       moveSession(plan, id, toDate).proposed;
     const linedAfter = (plan: Plan): ChainState => lineUp(chainOf(plan), lined, LINE_UP_DAY, 'km');
 
-    it.each(['2026-12-29', '2027-01-03'])('says so when the follower has it too: %s', (day) => {
+    const all = (plan: Plan | undefined) => plan?.weeks.flatMap((w) => w.sessions) ?? [];
+    const usual = generatePlan(lined);
+
+    it.each(['2026-12-29', '2027-01-03'])('gives the follower an id of its own: %s', (day) => {
       const state = linedAfter(moved(baseOpenEnded, '2027-01-10-run-1', day));
-      expect(state.next).toBeUndefined();
-      expect(state.nextError).toEqual({ code: 'next-moved-session' });
-      expect(state.lined).toEqual(lined);
+      expect(state.nextError).toBeUndefined();
+      const next = state.next?.plan;
+      expect(all(next).filter((s) => s.date === '2027-01-10' && s.kind === 'run')).toEqual([
+        { ...all(usual).find((s) => s.id === '2027-01-10-run-1'), id: '2027-01-10-run-2' },
+      ]);
+      expect(all(next).filter((s) => s.date !== '2027-01-10')).toEqual(
+        all(usual).filter((s) => s.date !== '2027-01-10'),
+      );
+      expect(() => checkPlan(next as Plan)).not.toThrow();
     });
 
-    it('builds the follower once it is moved back', () => {
+    it('builds the follower after the moved run is done, and takes it up on its day', () => {
+      const away = moved(baseOpenEnded, '2027-01-10-run-1', '2026-12-29');
+      const log = { sessionId: '2026-12-29-run-1', date: '2026-12-29', effort: 3 } as const;
+      const done = logSession(away, { ...log, status: 'done' }, '2026-12-29');
+      const lineUpDay = '2026-12-30';
+      const state = lineUp(chainOf(done), lined, lineUpDay, 'km');
+      const { state: after, archived } = advance(state, START, AT, 'km');
+      expect(after.current.plan).toEqual(state.next?.plan);
+      expect(archived[0]?.plan.log).toEqual(done.log);
+    });
+
+    it('gives the follower its usual ids once the run is moved back', () => {
       const away = moved(baseOpenEnded, '2027-01-10-run-1', '2026-12-29');
       const back = moved(away, '2026-12-29-run-1', '2027-01-10');
       const state = withCurrent(linedAfter(away), updatePlan(newPlanState(away), back), 'km');
-      expect(state.nextError).toBeUndefined();
-      expect(state.next?.plan.request.startDate).toBe(START);
+      expect(state.next?.plan.weeks).toEqual(usual.weeks);
+    });
+
+    it('keeps a log of the follower on its run when the base changes', () => {
+      const state = linedAfter(moved(baseOpenEnded, '2027-01-10-run-1', '2026-12-29'));
+      const entry = { sessionId: '2027-01-10-run-2', date: '2027-01-10', effort: 3 } as const;
+      const logged = logSession(state.next?.plan as Plan, { ...entry, status: 'done' }, entry.date);
+      const rebuilt = rebuildNext(withNext(state, logged), 'km');
+      expect(rebuilt.next?.plan.log).toEqual(logged.log);
     });
 
     it('builds a follower that does not have it', () => {

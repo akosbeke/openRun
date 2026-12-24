@@ -52,11 +52,7 @@ describe('data saved in format 7', () => {
 
   it('reads the refusals that came with them without a loss', () => {
     const problems = golden('problems.json') as Problem[];
-    expect(problems.map(({ code }) => code)).toEqual([
-      'move-race-week',
-      'days-moved-runs',
-      'next-moved-session',
-    ]);
+    expect(problems.map(({ code }) => code)).toEqual(['move-race-week', 'days-moved-runs']);
     for (const problem of problems) expect(readProblem(problem)).toEqual(problem);
   });
 });

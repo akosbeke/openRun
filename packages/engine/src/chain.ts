@@ -1,4 +1,5 @@
 import { plannedWeeks } from './acrossweeks.js';
+import { slotOf } from './adjust.js';
 import { addDays, mondayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { withSessions } from './generate.js';
@@ -10,6 +11,7 @@ import {
   plannedId,
   trainingWeeks,
 } from './operations.js';
+import { sessionId } from './steps.js';
 import {
   BASE_EXTEND_WEEKS,
   BASE_EXTEND_WHEN_WEEKS_LEFT,
@@ -17,7 +19,7 @@ import {
   MAX_BASE_WEEKS,
   MAX_RESULTS,
 } from './tables.js';
-import type { IsoDate, Plan, PlanRequest, RaceResult } from './types.js';
+import type { IsoDate, Plan, PlanRequest, RaceResult, Session } from './types.js';
 import { validateRequest } from './validate.js';
 import { preRaceKm } from './volumes.js';
 
@@ -119,6 +121,26 @@ function follower(plan: Plan, lined: PlanRequest | undefined): PlanRequest {
   const start = followerStartDate(plan);
   if (!lined) return openEndedBase(plan, start);
   return isOpenEndedBase(plan) ? lined : { ...lined, startDate: start };
+}
+
+// `next` with ids that `current` leaves free. A session moved to before `next` starts keeps the planned
+// id of a day `next` replaces, and a session of `next` on that day can have it too: that one gets the
+// next slot
+export function withFreeIds(current: Plan, next: Plan): Plan {
+  const end = chainEnd(current, next);
+  const sessionsOf = (plan: Plan) => plan.weeks.flatMap((w) => w.sessions);
+  const taken = new Set(
+    sessionsOf(current)
+      .filter((s) => s.date <= end)
+      .map(plannedId),
+  );
+  const free = (s: Session): Session => {
+    let slot = slotOf(s.id);
+    while (taken.has(sessionId(s.date, s.kind, slot))) slot += 1;
+    return { ...s, id: sessionId(s.date, s.kind, slot) };
+  };
+  if (!sessionsOf(next).some((s) => taken.has(s.id))) return next;
+  return { ...next, weeks: next.weeks.map((w) => ({ ...w, sessions: w.sessions.map(free) })) };
 }
 
 // Throws when `next` cannot follow `current`: it starts by the end of `current`, or reuses one of

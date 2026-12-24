@@ -308,8 +308,6 @@ export function problemText(f: Format, plural: Plural) {
 
       case 'lined-start':
         return 'Pick a start date after today.';
-      case 'next-moved-session':
-        return 'You moved a session out of the weeks your next plan replaces. Move it back first.';
       case 'undo-loses-run':
         return "This change can't be undone without losing a run you've done.";
       case 'change-not-found':
