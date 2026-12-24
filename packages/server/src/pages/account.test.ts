@@ -1,3 +1,4 @@
+import { request } from 'node:http';
 import { DEFAULT_GRANTS, type Grants } from '@plansays/coach';
 import { createAssistant } from '../assistants.js';
 import {
@@ -194,7 +195,7 @@ describe('the account page', () => {
       { id: own, revoked_at: START.toISOString() },
       { id: others, revoked_at: null },
     ]);
-    expect(await (await runner.get('/account')).text()).not.toContain('iPhone');
+    expect(await (await runner.get('/account')).text()).toContain('No devices are connected.');
   });
 
   it('deletes the runner’s account with the password, and all of its rows', async () => {
@@ -252,7 +253,10 @@ describe('the calendar link on the account page', () => {
   it('offers only to make one while there is none', async () => {
     const page = await (await runner.get('/account')).text();
     expect(page).toContain('<h2 id="calendar">Calendar link</h2>');
-    expect(page).toContain('Anyone with the link can see your sessions and when you ran.');
+    expect(page).toContain(
+      'Anyone with the link can see your sessions, and when and how far you ran.',
+    );
+    expect(page).toMatch(/<p>\s*If the calendar is turned on in the iPhone app, turn it off there/);
     expect(page).toContain(MAKE);
     expect(page).toContain('Make a link');
     expect(page).not.toContain(REMOVE);
@@ -315,6 +319,61 @@ describe('the calendar link on the account page', () => {
       expect((await runner.post(path, {}, opts)).status).toBe(403);
     }
     expect(await feed(address)).toBe(200);
+  });
+
+  /** A post whose body ends only after `between`, which runs once the server knows the session. */
+  async function postAround(path: string, between: () => void) {
+    await runner.get('/account');
+    const token = /name="token" value="([^"]*)"/.exec(runner.lastPage)?.[1] ?? '';
+    const body = new URLSearchParams({ token }).toString();
+    const at = new Date('2026-12-20T09:00:00Z');
+    server.clock.set(at);
+    const seen = () =>
+      server.db.prepare('SELECT last_active_at FROM accounts WHERE id = ?').get(runnerId);
+    return new Promise<{ status: number | undefined; location: string | undefined }>(
+      (resolve, reject) => {
+        const req = request(server.url + path, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'Content-Length': body.length,
+            Origin: server.url,
+            Cookie: `openrun_session=${runner.cookie}`,
+          },
+        });
+        req.on('response', (res) => {
+          res.resume();
+          resolve({ status: res.statusCode, location: res.headers.location });
+        });
+        req.on('error', reject);
+        req.write(body.slice(0, 1));
+        vi.waitFor(() => expect(seen()).toEqual({ last_active_at: at.toISOString() })).then(() => {
+          between();
+          req.end(body.slice(1));
+        }, reject);
+      },
+    );
+  }
+  const endSessions = () =>
+    server.db.prepare('DELETE FROM sessions WHERE account_id = ?').run(runnerId);
+
+  it('makes no link for a session that ended while the post was on its way', async () => {
+    const answer = await postAround('/account/calendar', endSessions);
+    expect(answer).toEqual({ status: 303, location: '/signin' });
+    expect(count(server.db, 'calendar_links')).toBe(0);
+  });
+
+  it('keeps the link when the session ended while its removal was on its way', async () => {
+    const address = await makeLink();
+    const answer = await postAround('/account/calendar/remove', endSessions);
+    expect(answer).toEqual({ status: 303, location: '/signin' });
+    expect(await feed(address)).toBe(200);
+  });
+
+  it('goes to the account page from the address a new link is shown at', async () => {
+    const res = await runner.get('/account/calendar?ui_locales=hu-HU');
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('/account?ui_locales=hu-HU');
   });
 
   it('sends a signed-out visitor to sign-in', async () => {

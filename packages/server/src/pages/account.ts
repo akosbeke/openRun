@@ -13,7 +13,12 @@ import { html, page, type Html } from '../html.js';
 import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';
 import { keepLanguage } from '../language.js';
 import { MIN_PASSWORD_LENGTH } from '../passwords.js';
-import { clearSessionCookie, endAccountSessions, type Session } from '../sessions.js';
+import {
+  clearSessionCookie,
+  endAccountSessions,
+  sessionIsLive,
+  type Session,
+} from '../sessions.js';
 import {
   attempt,
   button,
@@ -48,6 +53,7 @@ export function registerAccount(router: Router, deps: PageDeps): void {
     return html`<h2 id="calendar">${words.title}</h2>
       <p>${words.what}</p>
       <p>${words.who}</p>
+      <p>${words.notBoth}</p>
       ${
         address !== undefined &&
         html`<p>${words.once}</p>
@@ -173,6 +179,16 @@ export function registerAccount(router: Router, deps: PageDeps): void {
   const problemPage = (req: Request, text: Text, session: Session, problem: AccountProblem) =>
     accountPage(req, text, 400, session, { error: text.server.problem(problem) });
 
+  /** Changes the calendar link, unless the session ended while the post was on its way. */
+  function changeCalendarLink<T>(req: Request, session: Session, change: () => T): T {
+    return deps.db.transaction(() => {
+      if (!sessionIsLive(deps.db, session.secret, deps.clock())) {
+        stop(redirect(keepLanguage(req, '/signin')));
+      }
+      return change();
+    });
+  }
+
   /** Checks the session's own password, under the sign-in rate limit. */
   async function confirmPassword(req: Request, text: Text, session: Session, password: string) {
     const keys = [ipKey(deps, req), rateLimitName(session.account.name)];
@@ -248,15 +264,15 @@ export function registerAccount(router: Router, deps: PageDeps): void {
     }),
   );
 
+  // The answer that shows a new link stays in the address bar, where it can be opened again
+  router.get('/account/calendar', (req) => redirect(keepLanguage(req, '/account')));
+
   router.post(
     '/account/calendar',
     pageHandler(async (req, text) => {
       const { session } = await sessionForm(deps, req, text);
-      const calendarAddress = makeCalendarLink(
-        deps.db,
-        deps.config.publicUrl,
-        session.account.id,
-        deps.clock(),
+      const calendarAddress = changeCalendarLink(req, session, () =>
+        makeCalendarLink(deps.db, deps.config.publicUrl, session.account.id, deps.clock()),
       );
       return accountPage(req, text, 200, session, { calendarAddress });
     }),
@@ -266,7 +282,7 @@ export function registerAccount(router: Router, deps: PageDeps): void {
     '/account/calendar/remove',
     pageHandler(async (req, text) => {
       const { session } = await sessionForm(deps, req, text);
-      removeCalendarLink(deps.db, session.account.id);
+      changeCalendarLink(req, session, () => removeCalendarLink(deps.db, session.account.id));
       return redirect(keepLanguage(req, '/account?done=calendar'));
     }),
   );

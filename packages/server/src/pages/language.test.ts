@@ -352,7 +352,13 @@ describe('German', () => {
 describe('the calendar link', () => {
   it.each([
     [HUNGARIAN, 'Naptárlink', 'Link létrehozása', 'Másolás', 'Már van linked. Létrehozva: '],
-    [GERMAN, 'Kalenderlink', 'Link erstellen', 'Kopieren', 'Du hast am 20. Dez. 2026'],
+    [
+      GERMAN,
+      'Kalenderlink',
+      'Link erstellen',
+      'Kopieren',
+      'Du hast schon einen Link. Erstellt: 20. Dez. 2026',
+    ],
   ])('is offered in the browser’s language: %j', async (headers, title, make, copy, made) => {
     const runner = await signUpRunner(server, admin, RUNNER);
     const { page } = await shown(await runner.get('/account', headers));
