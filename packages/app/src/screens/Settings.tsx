@@ -97,11 +97,9 @@ function CalendarSetting({ calendar }: { calendar: CalendarSwitch }) {
   // Just readable again, the update is on its way
   const standing =
     state === 'unreadable' ? (unread ? words.unreadable[unread] : words.on) : words[state];
-  const problems = [
-    state === 'gone' && words.gone,
-    removeFailed && words.removeFailed,
-    notKept && words.notKept[notKept],
-  ].filter((problem) => typeof problem === 'string');
+  const problems = [removeFailed && words.removeFailed, notKept && words.notKept[notKept]].filter(
+    (problem) => typeof problem === 'string',
+  );
   return (
     <SwitchRow
       title={words.title}

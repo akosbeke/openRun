@@ -137,16 +137,91 @@ describe('createCalendarSync', () => {
     expect(error.mock.calls).toEqual(logged);
   });
 
-  it('turns the switch off when the runner deleted the calendar, before a waiting update makes a new one', async () => {
-    localStorage.setItem(ON_KEY, '1');
-    const { sync } = open();
-    const held = holdUpdate();
-    const first = sync.update();
-    const waiting = sync.update();
-    held.fail(rejected('calendarGone'));
-    expect(await Promise.all([first, waiting])).toEqual(['gone', undefined]);
-    expect(localStorage.getItem(ON_KEY)).toBeNull();
-    expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+  describe('with a calendar that cannot be found', () => {
+    // As the plugin: it keeps looking for the recorded one until that is removed
+    let recorded: boolean;
+    let there: boolean;
+    beforeEach(() => {
+      localStorage.setItem(ON_KEY, '1');
+      recorded = true;
+      there = false;
+      plugin.replaceAll.mockImplementation(async () => {
+        if (recorded && !there) throw rejected('calendarGone');
+        recorded = there = true;
+      });
+      plugin.remove.mockImplementation(async () => void (recorded = there = false));
+    });
+
+    it('keeps the switch on, tries again at every update and goes on when it is back', async () => {
+      const { sync } = open();
+      expect([await sync.update(), await sync.update()]).toEqual(['gone', 'gone']);
+      expect(sync.isOn()).toBe(true);
+      expect(localStorage.getItem(ON_KEY)).toBe('1');
+      expect(error).not.toHaveBeenCalled();
+      there = true;
+      expect(await sync.update()).toBe('on');
+      expect(plugin.remove).not.toHaveBeenCalled();
+    });
+
+    it('makes a new one when turned off and on again, but no other by itself', async () => {
+      const { sync } = open();
+      await sync.update();
+      sync.turnOff();
+      expect(await sync.remove()).toBe(true);
+      sync.turnOn();
+      expect(await sync.update()).toBe('on');
+      expect(plugin.remove).toHaveBeenCalledTimes(1);
+      there = false;
+      expect([await sync.update(), await sync.update()]).toEqual(['gone', 'gone']);
+      expect(plugin.remove).toHaveBeenCalledTimes(1);
+    });
+
+    // The removal waits for the running update, and turning on takes its place
+    it('makes a new one also when turned off and on during an update', async () => {
+      const { sync } = open();
+      const held = holdUpdate();
+      const early = sync.update();
+      sync.turnOff();
+      const removed = sync.remove();
+      sync.turnOn();
+      const updated = sync.update();
+      held.fail(rejected('calendarGone'));
+      expect(await Promise.all([early, removed, updated])).toEqual([undefined, undefined, 'on']);
+      expect(plugin.remove).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(ON_KEY)).toBe('1');
+      there = false;
+      expect(await sync.update()).toBe('gone');
+    });
+
+    it('makes a new one when turned on after a removal that failed', async () => {
+      const { sync } = open();
+      sync.turnOff();
+      plugin.remove
+        .mockRejectedValueOnce(rejected('failed'))
+        .mockRejectedValueOnce(rejected('failed'));
+      expect(await sync.remove()).toBe(false);
+      sync.turnOn();
+      expect(await sync.update()).toBe('gone');
+      sync.turnOff();
+      sync.turnOn();
+      expect(await sync.update()).toBe('on');
+    });
+
+    it('makes none when turned off while the missing one is let go', async () => {
+      const { sync } = open();
+      sync.turnOff();
+      sync.turnOn();
+      let finish: () => void = () => undefined;
+      plugin.remove.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+      const updated = sync.update();
+      await vi.waitFor(() => expect(plugin.remove).toHaveBeenCalledTimes(1));
+      sync.turnOff();
+      const removed = sync.remove();
+      finish();
+      expect(await Promise.all([updated, removed])).toEqual([undefined, true]);
+      expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(ON_KEY)).toBeNull();
+    });
   });
 
   it('removes the calendar after a running update when the switch is turned off', async () => {
@@ -193,21 +268,6 @@ describe('createCalendarSync', () => {
     expect(plugin.remove).not.toHaveBeenCalled();
     expect(localStorage.getItem(ON_KEY)).toBe('1');
     expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
-  });
-
-  it('leaves the switch on when the calendar was gone before it was turned on again', async () => {
-    localStorage.setItem(ON_KEY, '1');
-    const { sync } = open();
-    const held = holdUpdate();
-    const early = sync.update();
-    sync.turnOff();
-    const removed = sync.remove();
-    expect(sync.turnOn()).toBe(true);
-    held.fail(rejected('calendarGone'));
-    expect(await Promise.all([early, removed])).toEqual([undefined, undefined]);
-    expect(sync.isOn()).toBe(true);
-    expect(localStorage.getItem(ON_KEY)).toBe('1');
-    expect(await sync.update()).toBe('on');
   });
 
   it('keeps the choice to turn off when storage refuses it, and stores it later', async () => {

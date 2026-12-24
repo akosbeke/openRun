@@ -21,7 +21,7 @@ export const CALENDAR: Text['calendar'] = {
     records:
       'Einige deiner gespeicherten Trainingsdaten ließen sich nicht lesen, deshalb wird der Kalender nicht aktualisiert. Schließe Plan Says Run und öffne es wieder. Wenn das nicht hilft, kann es helfen, eine exportierte Datei wiederherzustellen.',
   },
-  gone: 'Der Kalender ist nicht mehr auf diesem iPhone, deshalb ist das jetzt aus. Schalte es ein, wenn du ihn wieder anlegen möchtest.',
+  gone: 'Plan Says Run findet seinen Kalender nicht, deshalb werden deine Einheiten dort nicht aktualisiert. Wenn du ihn gelöscht hast und wieder haben möchtest, schalte das aus und wieder ein.',
   removeFailed: `Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe, ob die App vollen Zugriff hat: ${CALENDAR_ACCESS}.`,
   notKept: {
     on: 'Deine Auswahl ließ sich nicht speichern, deshalb bleibt das aus. Versuche später noch einmal, es einzuschalten.',

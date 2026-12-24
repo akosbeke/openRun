@@ -302,8 +302,8 @@ describe('Settings', () => {
       "Some of your saved training couldn't be read, so the calendar isn't being updated. Close Plan Says Run and open it again. If that doesn't help, restoring an exported file may.",
     ],
     [
-      { state: 'gone' },
-      'The calendar is no longer on this iPhone, so this was turned off. Turn it on if you want to add it again.',
+      { on: true, state: 'gone' },
+      "Plan Says Run can't find its calendar, so your sessions aren't being updated there. If you deleted it and want it back, turn this off and on again.",
     ],
     [{ removeFailed: true }, NOT_REMOVED],
     [

@@ -252,19 +252,32 @@ describe('useCalendarSync', () => {
     expect(plugin.replaceAll).not.toHaveBeenCalled();
   });
 
-  it('turns off when the runner deleted the calendar, and makes it again only when turned on', async () => {
-    const { result } = await openOn();
-    plugin.replaceAll.mockRejectedValueOnce(rejected('calendarGone'));
-    await comeBack();
-    expect(result.current).toMatchObject({ on: false, state: 'gone' });
-    await comeBack();
-    expect(result.current.state).toBe('gone');
-    expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
-    expect(plugin.remove).not.toHaveBeenCalled();
+  // Nothing about it is stored: each launch finds out again
+  it('stays on while the calendar cannot be found, also after a launch, until it is back', async () => {
+    plugin.replaceAll.mockRejectedValue(rejected('calendarGone'));
+    const first = await openOn();
+    expect(first.result.current).toMatchObject({ on: true, state: 'gone' });
+    first.unmount();
+    expect({ ...localStorage }).toEqual({ [ON_KEY]: '1' });
 
+    const { result, change } = open();
+    await comeBack();
+    expect(result.current).toMatchObject({ on: true, state: 'gone' });
+    plugin.replaceAll.mockResolvedValue(undefined);
+    await change({ doc: { ...doc, startTimes: {} } });
+    expect(result.current).toMatchObject({ on: true, state: 'on' });
+    expect(plugin.remove).not.toHaveBeenCalled();
+  });
+
+  it('removes what is left of a missing calendar when turned off, and starts anew when turned on', async () => {
+    plugin.replaceAll.mockRejectedValue(rejected('calendarGone'));
+    const { result } = await openOn();
+    await act(async () => result.current.turnOff());
+    expect(plugin.remove).toHaveBeenCalledTimes(1);
+    expect(result.current).toMatchObject({ on: false, state: 'off', removeFailed: false });
+    plugin.replaceAll.mockResolvedValue(undefined);
     await act(() => result.current.turnOn());
-    expect(result.current.state).toBe('on');
-    expect(plugin.replaceAll).toHaveBeenCalledTimes(3);
+    expect(result.current).toMatchObject({ on: true, state: 'on' });
   });
 
   it('ends with the calendar removed when turned off during an update', async () => {

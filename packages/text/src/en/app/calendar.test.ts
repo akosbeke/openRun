@@ -30,7 +30,7 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
       records:
         "Some of your saved training couldn't be read, so the calendar isn't being updated. Close Plan Says Run and open it again. If that doesn't help, restoring an exported file may.",
     },
-    gone: 'The calendar is no longer on this iPhone, so this was turned off. Turn it on if you want to add it again.',
+    gone: "Plan Says Run can't find its calendar, so your sessions aren't being updated there. If you deleted it and want it back, turn this off and on again.",
     removeFailed:
       "Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in iOS Settings › Apps › Plan Says Run › Calendars.",
     notKept: {

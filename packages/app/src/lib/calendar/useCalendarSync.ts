@@ -8,9 +8,8 @@ import { useText } from '../text';
 import { calendarErrorLabel, calendarEvents, createCalendarSync, isCalendarOn } from './sync';
 import type { CalendarResult } from './sync';
 
-// The switch is on in all but off and gone. In denied, noAccount, failed and unreadable nothing is
-// updated, and every change or return tries again. gone: the runner deleted the calendar; until the
-// next launch
+// The switch is on in all but off. In those that are neither on nor off nothing is updated, and every
+// change or return tries again
 export type CalendarState = 'off' | CalendarResult;
 
 // What of the training can't be read. A new plan or new start times take the place of the first two;
@@ -124,7 +123,7 @@ export function useCalendarSync(
   }, [check]);
 
   return {
-    on: state !== 'off' && state !== 'gone',
+    on: state !== 'off',
     state,
     removeFailed,
     notKept,

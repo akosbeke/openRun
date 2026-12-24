@@ -21,7 +21,7 @@ enum CalendarSyncError: Error, Equatable {
     var message: String {
         switch self {
         case .notAuthorized: "Plan Says Run has no full access to the calendars"
-        case .calendarGone: "the calendar of Plan Says Run was deleted"
+        case .calendarGone: "the calendar of Plan Says Run can't be found"
         case .noAccount: "no account takes a new calendar"
         case .invalidEvent(let rule, let index): "invalid event\(index.map { " \($0)" } ?? "s"): \(rule)"
         case .failed(let step, let domain, let code): "\(step) failed (\(domain) \(code))"
@@ -153,6 +153,8 @@ final class CalendarSync {
         try begin()
         let zone = timeZone()
         let record = readRecord()
+        // Nothing to make a calendar for. Two phones on one account would empty each other's
+        guard record.calendarId != nil || !wanted.isEmpty else { return }
         let times = Dictionary(
             uniqueKeysWithValues: try wanted.map { ($0.id, try eventTimes($0.when, in: zone)) })
         let range = searchRange(Array(times.values), record, reach: year)
@@ -225,17 +227,15 @@ final class CalendarSync {
         }
     }
 
-    // The recorded calendar, else another one of ours, else a new one unless the runner deleted it
+    // The recorded calendar, else another one of ours, else a new one. One that was recorded and can't
+    // be found is never made again: its account can be signed out or still downloading, so the record
+    // stays for when it is back
     private func calendarToUpdate(_ record: CalendarRecord) throws -> StoredCalendar {
         if let recorded = recordedCalendar(record) { return recorded }
         let others = try otherCalendars(record).compactMap { try examine($0, record) }.filter { !$0.own.isEmpty }
         if let ours = others.first(where: { !$0.holdsOtherPlans }) { return ours.calendar }
-        guard record.calendarId != nil else { return try makeCalendar() }
-        for other in others {
-            do { try commit { try removeEvents(other.own) } } catch { log(error) }
-        }
-        records.clear()
-        throw CalendarSyncError.calendarGone
+        guard record.calendarId == nil else { throw CalendarSyncError.calendarGone }
+        return try makeCalendar()
     }
 
     // A failure waits for the next update. The calendars stay, also empty: their account may still be

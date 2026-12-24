@@ -281,6 +281,20 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertEqual(replaceAll([run]), .noAccount)
     }
 
+    // Two phones on one account would empty each other's
+    func testMakesNoCalendarWhileThereIsNothingToWrite() {
+        XCTAssertNil(replaceAll([]))
+        XCTAssertTrue(store.triedAccounts.isEmpty)
+        XCTAssertNil(record.calendarId)
+        store.status = .denied
+        XCTAssertEqual(replaceAll([]), .notAuthorized)
+        store.status = .fullAccess
+        replaceAll([run])
+        XCTAssertNil(replaceAll([]))
+        XCTAssertEqual(store.content.calendars.count, 1)
+        XCTAssertTrue(store.content.items.isEmpty)
+    }
+
     func testUsesItsCalendarAgainAlsoRenamed() {
         replaceAll([run])
         store.content.calendars = [StoredCalendar(id: "calendar-default", title: "Runs", isWritable: true)]
@@ -389,24 +403,28 @@ final class CalendarSyncPluginTests: XCTestCase {
         replaceAll([run])
         store.content = .init()
         addShared()
-        XCTAssertEqual(replaceAll([run]), .calendarGone)
-        XCTAssertNil(record.calendarId)
+        for _ in 0..<2 { XCTAssertEqual(replaceAll([run]), .calendarGone) }
+        XCTAssertEqual(record.calendarId, "calendar-default")
+        // Turning off takes the copies out of it, and turning on makes our own beside it
+        XCTAssertNil(remove())
         XCTAssertEqual(store.titles, ["Their run"])
-        // The first call after that makes our own beside it
-        store.addEvent("Easy run", "2026-12-29T17:00:00Z", in: "a-shared", url: markerURL("p/run"))
         XCTAssertNil(replaceAll([run]))
         XCTAssertEqual(record.calendarId, "calendar-default")
+        XCTAssertEqual(store.content.calendars.map(\.id), ["a-shared", "calendar-default"])
         XCTAssertEqual(store.titles, ["Easy run", "Their run"])
     }
 
-    func testACalendarIsGoneAlsoWhenCleaningAnotherFails() {
+    func testCleansACopyInASharedCalendarOnceTheMissingOneIsBack() {
         replaceAll([run])
+        let account = store.content
         store.content = .init()
         addShared()
-        store.fixed = ["Easy run"]
         XCTAssertEqual(replaceAll([run]), .calendarGone)
-        XCTAssertNil(record.calendarId)
+        store.content.calendars += account.calendars
+        store.content.items.merge(account.items) { shared, _ in shared }
+        XCTAssertNil(replaceAll([run]))
         XCTAssertEqual(store.titles, ["Easy run", "Their run"])
+        XCTAssertEqual(store.events("Easy run").map(\.itemId), Array(account.items.keys))
     }
 
     func testUpdatesItsCalendarWhenCleaningAnotherFails() {
@@ -606,15 +624,59 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertEqual(record.calendarId, "calendar-default")
     }
 
-    func testDoesNotMakeADeletedCalendarAgainUntilAskedAgain() {
+    // MARK: A missing calendar
+
+    func testGoesOnWithAMissingCalendarOnceItIsBack() throws {
         replaceAll([run])
+        let (account, before) = (store.content, try XCTUnwrap(storedRecord))
+        store.content = .init()
+        for _ in 0..<2 { XCTAssertEqual(replaceAll([run]), .calendarGone) }
+        XCTAssertTrue(store.content.calendars.isEmpty)
+        XCTAssertEqual(storedRecord, before)
+        store.content = account
+        XCTAssertNil(replaceAll([run]))
+        XCTAssertEqual(store.saves, 1)
+        XCTAssertNil(replaceAll([run, strength]))
+        XCTAssertEqual(store.content.calendars.map(\.id), ["calendar-default"])
+        XCTAssertEqual(store.titles, ["Easy run", "Strength"])
+    }
+
+    // On a new iPhone the account gives new ids, and the events can come after the calendar
+    func testAMissingCalendarThatComesBackTakesTheChangedPlan() {
+        replaceAll([run, strength])
+        let account = store.content
+        store.content = .init()
+        XCTAssertEqual(replaceAll([wanted("q/run", "Second plan")]), .calendarGone)
+        XCTAssertEqual(replaceAll([wanted("r/run", "Third plan")]), .calendarGone)
+        store.content = account
+        store.fullSync(dropURLs: false, calendars: ["calendar-default": "new"])
+        let events = store.content.items
+        store.content.items = [:]
+        XCTAssertEqual(replaceAll([wanted("r/run", "Third plan")]), .calendarGone)
+        store.content.items = events
+        XCTAssertNil(replaceAll([wanted("r/run", "Third plan")]))
+        XCTAssertEqual(record.calendarId, "new")
+        XCTAssertEqual(store.content.calendars.count, 1)
+        XCTAssertEqual(store.titles, ["Third plan"])
+    }
+
+    // Removing is also what a delete of everything does
+    func testRemovingAMissingCalendarLetsTheNextCallMakeANewOne() {
+        replaceAll([run])
+        let account = store.content
         store.content = .init()
         XCTAssertEqual(replaceAll([run]), .calendarGone)
-        XCTAssertEqual(store.content.calendars.count, 0)
-        XCTAssertNil(record.calendarId)
-        XCTAssertTrue(record.entries.isEmpty)
+        XCTAssertNil(remove())
+        XCTAssertNil(storedRecord)
         XCTAssertNil(replaceAll([run]))
         XCTAssertEqual(store.titles, ["Easy run"])
+        // The earlier one comes back as well
+        store.content.calendars.append(StoredCalendar(id: "earlier", title: "Plan Says Run", isWritable: true))
+        for (id, item) in account.items {
+            store.content.items["earlier-\(id)"] = .init(calendar: "earlier", event: item.event.with(itemId: "earlier-\(id)"))
+        }
+        XCTAssertNil(replaceAll([run]))
+        XCTAssertEqual(store.content.items.values.map(\.calendar), ["calendar-default"])
     }
 
     // MARK: Its events
@@ -980,7 +1042,7 @@ final class CalendarSyncPluginTests: XCTestCase {
         store.status = .denied
         replaceAll([run])
         XCTAssertEqual(logged, [
-            "the calendar of Plan Says Run was deleted", "Plan Says Run has no full access to the calendars",
+            "the calendar of Plan Says Run can't be found", "Plan Says Run has no full access to the calendars",
         ])
     }
 

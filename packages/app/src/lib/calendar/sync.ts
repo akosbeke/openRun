@@ -24,7 +24,7 @@ export const hasCalendar = (storage: Read): boolean =>
   isCalendarOn(storage) || isRemovalPending(storage);
 
 // How an update ended. unreadable: nothing was sent, as a stored list of the training can't be read.
-// gone: the runner deleted the calendar, which turned the switch off
+// gone: the calendar can't be found: deleted, or its account is signed out or still downloading
 export type CalendarResult = 'on' | 'denied' | 'noAccount' | 'failed' | 'unreadable' | 'gone';
 
 const codeOf = (e: unknown): string | undefined =>
@@ -73,6 +73,8 @@ export function createCalendarSync({ plugin, storage, events }: Deps) {
   let on = isCalendarOn(storage);
   let removalPending = isRemovalPending(storage);
   let timesTurnedOn = 0;
+  // The latest time it was turned on that an update has answered
+  let answered = 0;
 
   async function send(): Promise<CalendarResult> {
     try {
@@ -95,29 +97,38 @@ export function createCalendarSync({ plugin, storage, events }: Deps) {
     }
   }
 
-  // In the queue, so a waiting update sees that the switch went off and doesn't make a deleted
-  // calendar again
+  // Returns whether it worked
+  async function removeCalendar(): Promise<boolean> {
+    try {
+      await plugin.remove();
+      return true;
+    } catch (e) {
+      console.error(`Could not remove the calendar: ${calendarErrorLabel(e)}`);
+      return false;
+    }
+  }
+
+  // In the queue, so a waiting update sees that the switch went off
   async function runUpdate(): Promise<CalendarResult | undefined> {
     if (!on) return undefined;
-    const before = timesTurnedOn;
-    const result = await send();
-    // Turned off meanwhile, and maybe on again: then it says nothing about the newest choice
-    if (!on || timesTurnedOn !== before) return undefined;
-    if (result === 'gone') {
-      on = false;
-      storage.removeItem(ON_KEY);
+    const turn = timesTurnedOn;
+    // Else it was turned off meanwhile, and maybe on again: then this says nothing about the newest
+    // choice
+    const isCurrent = () => on && timesTurnedOn === turn;
+    let result = await send();
+    // Turning on asks for a new calendar, but the removal before it can have failed or been skipped,
+    // and then the plugin still looks for the missing one
+    if (result === 'gone' && turn !== answered && isCurrent()) {
+      if ((await removeCalendar()) && isCurrent()) result = await send();
     }
+    if (!isCurrent()) return undefined;
+    answered = turn;
     return result;
   }
 
   async function runRemove(): Promise<boolean | undefined> {
     if (on) return undefined;
-    try {
-      await plugin.remove();
-    } catch (e) {
-      console.error(`Could not remove the calendar: ${calendarErrorLabel(e)}`);
-      return false;
-    }
+    if (!(await removeCalendar())) return false;
     removalPending = false;
     storage.removeItem(REMOVE_KEY);
     return true;

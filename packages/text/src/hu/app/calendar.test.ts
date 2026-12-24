@@ -31,7 +31,7 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
       records:
         'Néhány mentett edzésadatodat nem sikerült beolvasni, ezért a naptár most nem frissül. Zárd be a Plan Says Runt, és nyisd meg újra. Ha ez nem segít, egy exportált fájl visszaállítása még segíthet.',
     },
-    gone: 'A naptár már nincs meg, ezért ezt kikapcsoltuk. Ha újra szeretnéd a naptárat, kapcsold be.',
+    gone: 'A Plan Says Run nem találja a naptárát, ezért az edzéseid most nem frissülnek benne. Ha törölted, és újra szeretnéd, kapcsold ki ezt, majd újra be.',
     removeFailed:
       'Nem sikerült törölni az edzéseidet a naptárból. A Plan Says Run újra megpróbálja. Ellenőrizd, hogy van-e teljes hozzáférése: iOS Beállítások › Appok › Plan Says Run › Naptárak.',
     notKept: {
