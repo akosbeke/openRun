@@ -7,7 +7,7 @@ import { changeDays } from './days.js';
 import { PlanInvariantError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
-import { marksOf, runsOf } from './fixtures/weeks.js';
+import { marksOf, runsOf, totals } from './fixtures/weeks.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
 import { logSession } from './log.js';
@@ -47,10 +47,6 @@ const week = (p: Pick<Plan, 'weeks'>, index: number): Week => {
   return w;
 };
 const sundayOf = (w: Week): IsoDate => addDays(mondayOf(w.startDate), 6);
-const totals = ({ plannedDurationS, plannedDistanceM }: Week) => ({
-  plannedDurationS,
-  plannedDistanceM,
-});
 const longRun = (w: Week): RunSession => {
   const long = runsOf(w).find((s) => getTemplate(s.templateId).role === 'long');
   if (!long) throw new Error(`no long run in week ${w.index}`);

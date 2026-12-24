@@ -3,6 +3,7 @@ import { addDays, weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
+import { totals } from './fixtures/weeks.js';
 import { applyRealign, easeOff, goAway, rebuiltWeek } from './adjust.js';
 import { generatePlan, sortSessions } from './generate.js';
 import { getTemplate } from './library.js';
@@ -963,10 +964,6 @@ describe('moveSession', () => {
   describe('across weeks', () => {
     const problem = (fn: () => unknown): string | undefined =>
       (errorOf(fn) as InvalidRequestError).problem?.code;
-    const totals = ({ plannedDurationS, plannedDistanceM }: Week) => ({
-      plannedDurationS,
-      plannedDistanceM,
-    });
     const runOn = (plan: Plan, date: string): RunSession => {
       const run = onDate(plan, date).find((s): s is RunSession => s.kind === 'run');
       if (!run) throw new Error(`no run on ${date}`);

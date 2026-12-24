@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import type { Plan, PlanDiff, Proposal, Session } from '@plansays/engine';
+import type { Plan, PlanDiff, Proposal, Session, WeekChange } from '@plansays/engine';
 import { unbroken, weekSizes } from '@plansays/text';
 import { weekOn } from '../lib/dates';
 import { tapHaptic } from '../lib/haptics';
@@ -76,7 +76,7 @@ function DayRow({ day, plan }: { day: Day; plan: Plan }) {
 }
 
 // What the weeks of a move across weeks add up to, before and after
-function WeekTotals({ changes }: { changes: NonNullable<Proposal['weekChanges']> }) {
+function WeekTotals({ changes }: { changes: readonly WeekChange[] }) {
   const unit = useUnit();
   const { adjust, format, plan } = useText();
   return (

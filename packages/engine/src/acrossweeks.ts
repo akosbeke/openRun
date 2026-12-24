@@ -20,7 +20,9 @@ export type Movable = RunSession | StrengthSession;
 
 export const isMovable = (s: Session): s is Movable => s.kind === 'run' || s.kind === 'strength';
 
-const plannedDate = (s: Session): IsoDate => (isMovable(s) ? (s.movedFrom ?? s.date) : s.date);
+// The day a session was planned on, wherever it is now
+export const plannedDate = (s: Session): IsoDate =>
+  isMovable(s) ? (s.movedFrom ?? s.date) : s.date;
 
 export function weekOn(plan: Plan, date: IsoDate): Week | undefined {
   const week = plan.weeks.filter((w) => date >= w.startDate).at(-1);
@@ -41,13 +43,19 @@ export function homeWeek(plan: Plan, s: Session): Week {
   return home;
 }
 
+interface Crossing {
+  readonly session: Movable;
+  readonly held: Week;
+  readonly home: Week;
+}
+
 // The sessions held by another week than the one they were planned in
-function crossings(plan: Plan): { readonly session: Movable; readonly home: Week }[] {
-  return plan.weeks.flatMap((w) =>
-    w.sessions.flatMap((session) => {
+function crossings(plan: Plan): Crossing[] {
+  return plan.weeks.flatMap((held) =>
+    held.sessions.flatMap((session) => {
       if (!isMovable(session) || plannedDate(session) === session.date) return [];
       const home = homeWeek(plan, session);
-      return home === w ? [] : [{ session, home }];
+      return home === held ? [] : [{ session, held, home }];
     }),
   );
 }
@@ -238,21 +246,16 @@ export function carryAcross(
   const movedOut = crossings(stored).filter(
     ({ session, home }) => session.date < monday && home.startDate >= monday,
   );
-  for (const { session, home } of movedOut) {
+  for (const { session, held, home } of movedOut) {
     const pick = madeRoomBy(session, weekAt(home.index).sessions);
     // Less than planned was left of an adjusted session, so its week stays marked
     if (pick) leaveOut(home, pick, isAdjusted(session) ? home.adjustment : undefined);
     const day = pick?.date ?? unclaimedDay(session, home, [...result.values()]);
     if (day === plannedDate(session)) continue;
-    const held = weekAt((weekOn(stored, session.date) as Week).index);
+    const week = weekAt(held.index);
     const onPickedDay = { ...session, movedFrom: day };
-    result.set(
-      held.index,
-      withSessions(
-        held,
-        held.sessions.map((s) => (s === session ? onPickedDay : s)),
-      ),
-    );
+    const sessions = week.sessions.map((s) => (s === session ? onPickedDay : s));
+    result.set(week.index, withSessions(week, sessions));
   }
   for (const session of removed) {
     const home = weekOn(stored, monday) as Week;
@@ -262,8 +265,8 @@ export function carryAcross(
   const tuneUps = new Set(
     stored.weeks.flatMap((w) => w.sessions.filter((s) => s.kind === 'tuneUp').map((s) => s.date)),
   );
-  for (const { session, home } of movedIn(stored, monday)) {
-    const week = weekAt((weekOn(stored, session.date) as Week).index);
+  for (const { session, held, home } of movedIn(stored, monday)) {
+    const week = weekAt(held.index);
     const day = freeDay(session, week, monday, tuneUps);
     if (day === undefined) {
       // The session is dropped, so its own week holds less than planned

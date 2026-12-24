@@ -4,6 +4,7 @@ import {
   isMovable,
   leftBeforeNewDays,
   missingFrom,
+  plannedDate,
   plannedWeeks,
   weeksWithOldRuns,
   weekOn,
@@ -20,7 +21,7 @@ import {
 } from './adjust.js';
 import { checkPlan, isLoaded, planWarnings } from './checks.js';
 import { withConditions } from './conditions.js';
-import { addDays, mondayOf, weekdayOf, windowEnd } from './dates.js';
+import { addDays, mondayOf, sameWeek, weekdayOf, windowEnd } from './dates.js';
 import { EngineFaultError, InvalidRequestError, PlanInvariantError } from './errors.js';
 import { generateWithHorizon, sortSessions, withSessions } from './generate.js';
 import type { GenerateOptions } from './generate.js';
@@ -247,13 +248,12 @@ function continued(
   // A kept week counts what the stored plan planned in it. A rebuilt one is no longer the stored
   // week, and plans its runs again, so it counts only its own
   const planned = plannedWeeks(plan);
-  const counted = before.map((w, i) => (w === plan.weeks[i] ? (planned[i] as Week) : w));
   const exempt = weeksWithOldRuns(plan);
-  const reference = changed
-    ? counted
-        .filter((w, i) => isLoaded(w) && !(before[i] === plan.weeks[i] && exempt.has(w.index)))
-        .at(-1)
-    : undefined;
+  const counted = before.flatMap((w, i) => {
+    if (w !== plan.weeks[i]) return [w];
+    return exempt.has(w.index) ? [] : [planned[i] as Week];
+  });
+  const reference = changed ? counted.filter(isLoaded).at(-1) : undefined;
   const onDays = { ...request, runner: { ...request.runner, ...days } };
   // Weeks past the stored plan keep the style and unit of its last week
   const startOf = (index: number): IsoDate =>
@@ -569,7 +569,7 @@ const movedWeek = (w: Week, weekEnd: IsoDate): Week => ({
 // The sessions planned for a week, for its copy: one that crossed a week is back on its planned day.
 // Where another session has that day now, all are on their planned days.
 function asPlannedWeek(w: Week): Week {
-  const isHere = (s: Session): boolean => mondayOf(s.date) === mondayOf(w.startDate);
+  const isHere = (s: Session): boolean => sameWeek(s.date, w.startDate);
   if (w.sessions.every(isHere)) return w;
   const onPlannedDay = (s: Session): Session =>
     isMovable(s) && s.movedFrom !== undefined ? movedTo(s, s.movedFrom) : s;
@@ -712,7 +712,7 @@ export function extendPlan(plan: Plan): Proposal {
 
 // The first planned date stays across repeated moves; landing back on it clears the marker
 function movedTo(s: Movable, date: IsoDate): Movable {
-  const original = s.movedFrom ?? s.date;
+  const original = plannedDate(s);
   const next = relocated(s, date) as Movable;
   if (date !== original) return { ...next, movedFrom: original };
   return Object.fromEntries(Object.entries(next).filter(([k]) => k !== 'movedFrom')) as Movable;
@@ -736,7 +736,7 @@ function asPlannedNow(plan: Plan, s: Movable, toDate: IsoDate): Movable {
 
 // The run and the strength session planned with it, not one it shares the day with since a move
 const plannedWith = (run: Movable, day: readonly Movable[]): Movable[] =>
-  day.filter((s) => (s.movedFrom ?? s.date) === (run.movedFrom ?? run.date));
+  day.filter((s) => plannedDate(s) === plannedDate(run));
 
 // Whether the date lies in the week the session was planned in, the one before or the one after
 export function inMoveRange(plan: Plan, session: Session, date: IsoDate): boolean {

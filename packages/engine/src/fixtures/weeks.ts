@@ -16,6 +16,11 @@ export const isWhole = (metres: number, stepM: number): boolean =>
 export const inHalfMiles = (w: Week): boolean =>
   sizedMetres(w).every((m) => isWhole(m, MILE_M / 2));
 
+export const totals = ({ plannedDurationS, plannedDistanceM }: Week) => ({
+  plannedDurationS,
+  plannedDistanceM,
+});
+
 // The weeks a plan marks as adjusted, by index
 export const marksOf = (p: Pick<Plan, 'weeks'>): Record<number, Adjustment> =>
   Object.fromEntries(p.weeks.flatMap((w) => (w.adjustment ? [[w.index, w.adjustment]] : [])));

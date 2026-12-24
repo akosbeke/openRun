@@ -48,6 +48,7 @@ const freeDay = (s: RunSession): IsoDate =>
 
 // Week 3's long run on Monday, after a Sunday without a run
 const longRun = runs.find((s) => s.date === '2026-12-07') as RunSession;
+const saturdayRun = runs.find((s) => s.date === '2026-12-05') as RunSession;
 const sunday = '2026-12-06';
 
 const recorded = (session: RunSession, kph: number): RecordedStep[] =>
@@ -177,7 +178,6 @@ describe('linkRun on an open session', () => {
 
 describe('linkRun in a neighbouring week', () => {
   it('a run links to a session of the week before or after', () => {
-    const saturdayRun = runs.find((s) => s.date === '2026-12-05') as RunSession;
     for (const [session, day] of [
       [longRun, sunday],
       [saturdayRun, '2026-12-09'],
@@ -300,7 +300,6 @@ describe('linkRun on a log made by hand', () => {
 });
 
 describe('linkRun in a chain', () => {
-  const saturdayRun = runs.find((s) => s.date === '2026-12-05') as RunSession;
   const linkedOn = (date: IsoDate, until: IsoDate) =>
     linkRun(plan, saturdayRun.id, summary(date), today, undefined, [], until);
 
