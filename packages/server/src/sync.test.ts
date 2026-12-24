@@ -720,7 +720,13 @@ describe('catching up', () => {
     expect(rest.body.operations.map((o: { version: number }) => o.version)).toEqual([501]);
 
     const none = await call('GET', `/api/operations?generation=${generation}&after=501`, ada);
-    expect(none.body).toEqual({ generation, version: 501, operations: [], more: false });
+    expect(none.body).toEqual({
+      generation,
+      version: 501,
+      operations: [],
+      more: false,
+      last: expect.any(String),
+    });
   });
 
   it('ends a page before 4 MB of large tracks', { timeout: 60_000 }, async () => {
