@@ -1,15 +1,25 @@
 export interface WipeDevice {
   marked(): Promise<boolean>;
-  mark(): Promise<void>;
+  // calendar: there may be a calendar on the iPhone to remove
+  mark(calendar: boolean): Promise<void>;
   unmark(): Promise<void>; // missing is fine
   resetNative(): Promise<void>;
   removeFolders(): Promise<void>; // missing is fine
   clearWatch(): Promise<boolean>; // false: workouts may still be there
   clearWatchLater(): Promise<void>;
+  removeCalendar(): Promise<boolean>; // false: it may still be there
+  removeCalendarLater(): Promise<void>;
 }
 
-// doneExceptWatch: workouts may still be on the watch, which is emptied later
-export type Wiped = 'done' | 'doneExceptWatch' | 'failed';
+// Watch: workouts may still be on the watch. Calendar: the calendar may still be on the iPhone.
+// Both are tried again later
+export type Wiped =
+  'done' | 'doneExceptWatch' | 'doneExceptCalendar' | 'doneExceptWatchAndCalendar' | 'failed';
+
+function wipedExcept(watchCleared: boolean, calendarRemoved: boolean): Wiped {
+  if (watchCleared) return calendarRemoved ? 'done' : 'doneExceptCalendar';
+  return calendarRemoved ? 'doneExceptWatch' : 'doneExceptWatchAndCalendar';
+}
 
 // For logs: a message may quote stored data
 export const errorName = (e: unknown) => (e instanceof Error ? e.name : typeof e);
@@ -32,9 +42,15 @@ export async function finishWipe(device: WipeDevice): Promise<Wiped | undefined>
       step = 'clearWatchLater';
       await device.clearWatchLater();
     }
+    step = 'removeCalendar';
+    const calendarRemoved = await device.removeCalendar();
+    if (!calendarRemoved) {
+      step = 'removeCalendarLater';
+      await device.removeCalendarLater();
+    }
     step = 'unmark';
     await device.unmark();
-    return watchCleared ? 'done' : 'doneExceptWatch';
+    return wipedExcept(watchCleared, calendarRemoved);
   } catch (e) {
     console.error(`Could not finish deleting the data (${step}): ${errorName(e)}`);
     return 'failed';

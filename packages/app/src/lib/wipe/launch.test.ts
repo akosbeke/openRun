@@ -4,7 +4,7 @@ import { finishWipe, type WipeDevice } from './launch';
 type Step = keyof WipeDevice;
 
 // Records its calls; the marker stays until unmark succeeds
-function fakeDevice({ marked = true, watchCleared = true } = {}) {
+function fakeDevice({ marked = true, watchCleared = true, calendarRemoved = true } = {}) {
   const calls: Step[] = [];
   let failing: Step | undefined;
   const step = async (name: Step) => {
@@ -28,6 +28,11 @@ function fakeDevice({ marked = true, watchCleared = true } = {}) {
       return watchCleared;
     },
     clearWatchLater: () => step('clearWatchLater'),
+    async removeCalendar() {
+      await step('removeCalendar');
+      return calendarRemoved;
+    },
+    removeCalendarLater: () => step('removeCalendarLater'),
   };
   return { device, calls, fail: (name: Step | undefined) => void (failing = name) };
 }
@@ -48,32 +53,51 @@ describe('finishing a delete at launch', () => {
   it('deletes everything and removes the marker last', async () => {
     const { device, calls } = fakeDevice();
     expect(await finishWipe(device)).toBe('done');
-    expect(calls).toEqual(['marked', 'resetNative', 'removeFolders', 'clearWatch', 'unmark']);
+    expect(calls).toEqual([
+      'marked',
+      'resetNative',
+      'removeFolders',
+      'clearWatch',
+      'removeCalendar',
+      'unmark',
+    ]);
     expect(error).not.toHaveBeenCalled();
   });
 
   it('leaves a note to empty the watch later before it removes the marker', async () => {
     const { device, calls } = fakeDevice({ watchCleared: false });
     expect(await finishWipe(device)).toBe('doneExceptWatch');
-    expect(calls.slice(-3)).toEqual(['clearWatch', 'clearWatchLater', 'unmark']);
+    expect(calls.slice(-4)).toEqual(['clearWatch', 'clearWatchLater', 'removeCalendar', 'unmark']);
   });
 
-  it.each<Step>(['resetNative', 'removeFolders', 'clearWatchLater', 'unmark'])(
-    'stops when %s fails, and finishes at the next launch',
-    async (step) => {
-      const { device, calls, fail } = fakeDevice({ watchCleared: false });
-      fail(step);
-      expect(await finishWipe(device)).toBe('failed');
-      expect(calls.at(-1)).toBe(step);
-      expect(error.mock.calls).toEqual([
-        [`Could not finish deleting the data (${step}): TypeError`],
-      ]);
+  it('leaves a note to remove the calendar later before it removes the marker', async () => {
+    const { device, calls } = fakeDevice({ calendarRemoved: false });
+    expect(await finishWipe(device)).toBe('doneExceptCalendar');
+    expect(calls.slice(-3)).toEqual(['removeCalendar', 'removeCalendarLater', 'unmark']);
+  });
 
-      fail(undefined);
-      expect(await finishWipe(device)).toBe('doneExceptWatch');
-      expect(await finishWipe(device)).toBeUndefined();
-    },
-  );
+  it('says when both the watch and the calendar are left', async () => {
+    const { device } = fakeDevice({ watchCleared: false, calendarRemoved: false });
+    expect(await finishWipe(device)).toBe('doneExceptWatchAndCalendar');
+  });
+
+  it.each<Step>([
+    'resetNative',
+    'removeFolders',
+    'clearWatchLater',
+    'removeCalendarLater',
+    'unmark',
+  ])('stops when %s fails, and finishes at the next launch', async (step) => {
+    const { device, calls, fail } = fakeDevice({ watchCleared: false, calendarRemoved: false });
+    fail(step);
+    expect(await finishWipe(device)).toBe('failed');
+    expect(calls.at(-1)).toBe(step);
+    expect(error.mock.calls).toEqual([[`Could not finish deleting the data (${step}): TypeError`]]);
+
+    fail(undefined);
+    expect(await finishWipe(device)).toBe('doneExceptWatchAndCalendar');
+    expect(await finishWipe(device)).toBeUndefined();
+  });
 
   // A missing marker can be read as missing, so there is one
   it('fails when the marker cannot be read, and finishes at the next launch', async () => {

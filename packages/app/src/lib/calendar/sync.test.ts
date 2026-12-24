@@ -1,0 +1,219 @@
+import { logSession } from '@plansays/engine';
+import type { RunSummary } from '@plansays/engine';
+import { calendarWords, textFor } from '@plansays/text';
+import { calendarEntries, newChainState } from '@plansays/training';
+import type { TrainingDocument } from '@plansays/training';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fixturePlans } from '../../test/plans';
+import { readWriteStorage } from '../storage';
+import { ON_KEY, REMOVE_KEY, calendarEvents, createCalendarSync } from './sync';
+
+const text = textFor('en');
+const plan = fixturePlans.benchmark;
+const doc: TrainingDocument = {
+  chain: newChainState(plan, 'c1'),
+  pastPlans: [],
+  fitness: [],
+  runs: [],
+  activities: [],
+  hr: {},
+};
+const run = plan.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run');
+if (run === undefined) throw new Error('no run');
+
+const rejected = (code: string) => Object.assign(new Error('private details'), { code });
+
+describe('calendarEvents', () => {
+  it('has every entry of the training with its words', () => {
+    const events = calendarEvents(doc, 'km', text);
+    const entries = calendarEntries(doc);
+    expect(entries.length).toBeGreaterThan(20);
+    expect(events).toHaveLength(entries.length);
+    entries.forEach((entry, i) => {
+      const { title, description } = calendarWords(entry, 'km', text);
+      expect(events[i]).toStrictEqual({
+        id: entry.id,
+        title,
+        ...(description !== undefined && { notes: description }),
+        when: entry.when,
+      });
+    });
+  });
+
+  it('gives the times of a finished run in the one form the phone reads', () => {
+    const summary = {
+      id: 'r1',
+      date: run.date,
+      start: `${run.date}T23:00:00+01:00`,
+      end: `${run.date}T24:00:00Z`,
+      distanceM: 5000,
+    } as RunSummary;
+    const logged = logSession(
+      plan,
+      { sessionId: run.id, date: run.date, status: 'done', runId: 'r1' },
+      run.date,
+    );
+    const events = calendarEvents(
+      { ...doc, chain: newChainState(logged, 'c1'), runs: [summary] },
+      'km',
+      text,
+    );
+    const next = new Date(Date.parse(run.date) + 86_400_000).toISOString();
+    expect(events.filter((e) => e.when.kind === 'exact').map((e) => e.when)).toEqual([
+      { kind: 'exact', start: `${run.date}T22:00:00.000Z`, end: next },
+    ]);
+  });
+});
+
+describe('createCalendarSync', () => {
+  const plugin = {
+    status: vi.fn(),
+    requestAuthorization: vi.fn(),
+    replaceAll: vi.fn(),
+    remove: vi.fn(),
+  };
+  let error: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    localStorage.clear();
+    plugin.replaceAll.mockResolvedValue(undefined);
+    plugin.remove.mockResolvedValue(undefined);
+    error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.resetAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  // events: what the training gives at the time it is asked
+  const open = (events = vi.fn(() => calendarEvents(doc, 'km', text))) => ({
+    events,
+    sync: createCalendarSync({ plugin, storage: readWriteStorage, events }),
+  });
+  // Holds the next update until it is let go
+  const holdUpdate = () => {
+    let settle: { resolve: () => void; reject: (e: unknown) => void } | undefined;
+    plugin.replaceAll.mockImplementationOnce(
+      () => new Promise<void>((resolve, reject) => (settle = { resolve, reject })),
+    );
+    return {
+      finish: () => settle?.resolve(),
+      fail: (e: unknown) => settle?.reject(e),
+    };
+  };
+
+  it('sends nothing while the switch is off', async () => {
+    const { sync } = open();
+    expect(await sync.update()).toBeUndefined();
+    expect(plugin.replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing without a training that can be read', async () => {
+    localStorage.setItem(ON_KEY, '1');
+    const sync = createCalendarSync({ plugin, storage: readWriteStorage, events: () => undefined });
+    expect(await sync.update()).toBeUndefined();
+    expect(plugin.replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('sends what the training is when the request starts, and only the newest of those waiting', async () => {
+    localStorage.setItem(ON_KEY, '1');
+    const { sync, events } = open();
+    const held = holdUpdate();
+    const first = sync.update();
+    const second = sync.update();
+    const third = sync.update();
+    events.mockReturnValue([]);
+    held.finish();
+    expect(await Promise.all([first, second, third])).toEqual(['on', undefined, 'on']);
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
+    expect(plugin.replaceAll).toHaveBeenLastCalledWith({ events: [] });
+  });
+
+  it.each([
+    ['notAuthorized', 'denied', []],
+    ['noAccount', 'noAccount', []],
+    ['invalidEvent', 'failed', [['Could not update the calendar: invalidEvent']]],
+    ['failed', 'failed', [['Could not update the calendar: failed']]],
+  ])('keeps the switch on after %s and says %s', async (code, result, logged) => {
+    localStorage.setItem(ON_KEY, '1');
+    plugin.replaceAll.mockRejectedValue(rejected(code));
+    expect(await open().sync.update()).toBe(result);
+    expect(localStorage.getItem(ON_KEY)).toBe('1');
+    expect(error.mock.calls).toEqual(logged);
+  });
+
+  it('turns the switch off when the runner deleted the calendar, before a waiting update makes a new one', async () => {
+    localStorage.setItem(ON_KEY, '1');
+    const { sync } = open();
+    const held = holdUpdate();
+    const first = sync.update();
+    const waiting = sync.update();
+    held.fail(rejected('calendarGone'));
+    expect(await Promise.all([first, waiting])).toEqual(['gone', undefined]);
+    expect(localStorage.getItem(ON_KEY)).toBeNull();
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes the calendar after a running update when the switch is turned off', async () => {
+    localStorage.setItem(ON_KEY, '1');
+    const { sync } = open();
+    const held = holdUpdate();
+    const running = sync.update();
+    const waiting = sync.update();
+    const removed = sync.turnOff();
+    expect(localStorage.getItem(ON_KEY)).toBeNull();
+    expect(localStorage.getItem(REMOVE_KEY)).toBe('1');
+    expect(plugin.remove).not.toHaveBeenCalled();
+    held.finish();
+    expect(await Promise.all([running, waiting, removed])).toEqual([undefined, undefined, true]);
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+    expect(plugin.remove).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
+  });
+
+  it('keeps the mark when the calendar could not be removed, and logs the code only', async () => {
+    localStorage.setItem(ON_KEY, '1');
+    plugin.remove.mockRejectedValueOnce(rejected('notAuthorized'));
+    const { sync } = open();
+    expect(await sync.turnOff()).toBe(false);
+    expect(localStorage.getItem(REMOVE_KEY)).toBe('1');
+    expect(error.mock.calls).toEqual([['Could not remove the calendar: notAuthorized']]);
+    expect(await sync.remove()).toBe(true);
+    expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
+  });
+
+  it('leaves the calendar when the switch is turned on again before a removal starts', async () => {
+    localStorage.setItem(ON_KEY, '1');
+    const { sync } = open();
+    const held = holdUpdate();
+    void sync.update();
+    const removed = sync.turnOff();
+    sync.turnOn();
+    const updated = sync.update();
+    held.finish();
+    expect(await Promise.all([removed, updated])).toEqual([undefined, 'on']);
+    expect(plugin.remove).not.toHaveBeenCalled();
+    expect(localStorage.getItem(ON_KEY)).toBe('1');
+    expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
+  });
+
+  it('has nothing to remove when access was refused from the start', async () => {
+    const { sync } = open();
+    sync.turnOn();
+    plugin.replaceAll.mockRejectedValue(rejected('notAuthorized'));
+    expect(await sync.update()).toBe('denied');
+    expect(await sync.turnOff()).toBeUndefined();
+    expect(plugin.remove).not.toHaveBeenCalled();
+    expect(localStorage.getItem(ON_KEY)).toBeNull();
+    expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
+  });
+
+  it('still has the earlier calendar to remove when access is refused on turning on again', async () => {
+    localStorage.setItem(REMOVE_KEY, '1');
+    const { sync } = open();
+    sync.turnOn();
+    expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
+    plugin.replaceAll.mockRejectedValue(rejected('notAuthorized'));
+    await sync.update();
+    expect(await sync.turnOff()).toBe(true);
+  });
+});

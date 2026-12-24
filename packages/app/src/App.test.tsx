@@ -51,6 +51,7 @@ import { SYNC_KEY } from './lib/sync/state';
 import type { SyncState } from './lib/sync/types';
 import { loadTrainingDocument } from './lib/trainingStore';
 import { UNIT_KEY } from './lib/unit';
+import { ON_KEY as CALENDAR_ON_KEY, REMOVE_KEY } from './lib/calendar/sync';
 import { INDOOR_KEY } from './lib/watch/indoor';
 import { SENT_KEY } from './lib/watch/sync';
 import { OFF_KEY } from './lib/watch/useWatchSync';
@@ -110,6 +111,11 @@ const runImport = vi.hoisted(() => ({
   foundActivities: vi.fn(),
   efforts: vi.fn(),
 }));
+const calendarPlugin = vi.hoisted(() => ({
+  requestAuthorization: vi.fn(),
+  replaceAll: vi.fn(),
+  remove: vi.fn(),
+}));
 const appSettings = vi.hoisted(() => ({
   region: vi.fn(),
   setLanguage: vi.fn(),
@@ -119,6 +125,7 @@ vi.mock('@plansays/capacitor-watch', () => ({
   WatchScheduler: watchPlugin,
   RunImport: runImport,
   AppSettings: appSettings,
+  CalendarSync: calendarPlugin,
 }));
 const native = vi.hoisted(() => ({ on: false, platform: 'ios' }));
 vi.mock('@capacitor/core', async (importOriginal) => {
@@ -331,6 +338,49 @@ describe('App', () => {
     expect(watchPlugin.status).not.toHaveBeenCalled();
     expect(watchPlugin.requestAuthorization).not.toHaveBeenCalled();
     expect(watchPlugin.replaceAll).not.toHaveBeenCalled();
+  });
+
+  describe('with the calendar switch on', () => {
+    beforeEach(() => {
+      native.on = true;
+      localStorage.setItem(CALENDAR_ON_KEY, '1');
+      watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
+      runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+      runImport.finished.mockResolvedValue(undefined);
+      runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+      appSettings.region.mockResolvedValue({ region: 'DE' });
+      calendarPlugin.replaceAll.mockResolvedValue(undefined);
+      calendarPlugin.remove.mockResolvedValue(undefined);
+    });
+    const lastSent = () =>
+      (calendarPlugin.replaceAll.mock.lastCall?.[0] as { events: { id: string; title: string }[] })
+        .events;
+
+    it('sends the training to the iPhone calendar', async () => {
+      storeFixture('benchmark');
+      const { chain } = loadTrainingDocument(readWriteStorage, '2026-12-11').doc;
+      render(<App />);
+      await waitFor(() => expect(calendarPlugin.replaceAll).toHaveBeenCalled());
+      expect(lastSent().map((e) => e.id)).toContain(`${chain?.currentId}/2026-12-08-run-1`);
+    });
+
+    it('sends nothing while the stored plan cannot be read, which would empty the calendar', async () => {
+      localStorage.setItem(PLAN_KEY, 'garbage');
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      render(<App />);
+      expect(await screen.findByText(SETUP_NOTICE)).toBeTruthy();
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(calendarPlugin.replaceAll).not.toHaveBeenCalled();
+      expect(calendarPlugin.remove).not.toHaveBeenCalled();
+    });
+
+    it('removes a calendar that a delete had to leave', async () => {
+      localStorage.clear();
+      localStorage.setItem(REMOVE_KEY, '1');
+      render(<App wiped="doneExceptCalendar" />);
+      await waitFor(() => expect(localStorage.getItem(REMOVE_KEY)).toBeNull());
+      expect(calendarPlugin.remove).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('logs a watch run moved to the day it was run as a change that can be undone', async () => {
@@ -811,6 +861,11 @@ describe('App', () => {
     [
       true,
       'doneExceptWatch',
+      'Your data is deleted from this iPhone. Workouts may still be on your Watch. Plan Says Run will keep trying to remove them.',
+    ],
+    [
+      true,
+      'doneExceptWatchAndCalendar',
       'Your data is deleted from this iPhone. Workouts may still be on your Watch. Plan Says Run will keep trying to remove them.',
     ],
   ] as const)(

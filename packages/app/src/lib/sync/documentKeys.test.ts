@@ -70,6 +70,8 @@ describe('trainingKeys', () => {
       'openrun.sync',
       'openrun.track.r1',
       'openrun.watch.sent',
+      'openrun.calendar.on',
+      'openrun.calendar.removePending',
       'openrun.setupDraft',
       'openrun.import',
     ];

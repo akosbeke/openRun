@@ -41,6 +41,8 @@ describe('checkStoredFormat', () => {
       'openrun.watch.off': '1',
       'openrun.watch.indoor': '[]',
       'openrun.watch.clearPending': '1',
+      'openrun.calendar.on': '1',
+      'openrun.calendar.removePending': '1',
     });
     expect(format).toBe('ok');
     expect(storage.data.get(MARKER)).toBe('6');

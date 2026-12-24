@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
-import { flushStorage, holdStorage } from '../storage';
+import { isCalendarOn, isRemovalPending } from '../calendar/sync';
+import { flushStorage, holdStorage, readStorage } from '../storage';
 import type { StorageHold } from '../storage';
 import { FORMAT_KEY } from '../storedFormat';
 import { ServerConnect } from '../sync/serverConnect';
@@ -47,6 +48,10 @@ async function deleteDeviceKey(): Promise<void> {
   }
 }
 
+// Also when that can't be read
+const mayHaveCalendar = (): boolean =>
+  !readStorage.loaded() || isCalendarOn(readStorage) || isRemovalPending(readStorage);
+
 async function markDevice(): Promise<void> {
   const device = capacitorWipeDevice();
   try {
@@ -56,7 +61,7 @@ async function markDevice(): Promise<void> {
     logFailure('flush', e);
   }
   try {
-    await device.mark();
+    await device.mark(mayHaveCalendar());
   } catch (e) {
     // The write is not atomic: the whole marker may be there despite the error
     try {

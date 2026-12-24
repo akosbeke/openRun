@@ -66,6 +66,7 @@ import type {
   StartTime,
   TrainingDocument,
 } from '@plansays/training';
+import { useCalendarSync } from './lib/calendar/useCalendarSync';
 import { defaultDate, localToday } from './lib/dates';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { useBackfill } from './lib/import/useBackfill';
@@ -441,6 +442,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     historyAccess === undefined ? undefined : historyAccess === 'asked',
     unit,
   );
+  // Without a plan because the stored one can't be read, the calendar stays as it is
+  const docUnread = unreadable || (loaded.invalid && loadedPlan === undefined);
+  useCalendarSync(docUnread ? undefined : doc, unit);
   const backfill = useBackfill({
     active: historyAccess === 'asked' && !welcoming,
     storedIds: runIds,
@@ -871,7 +875,8 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // be read
   const noPlanNotice = ((): string | undefined => {
     if (!deleted) return loaded.invalid ? words.planUnreadable : undefined;
-    return words.deleted(native ? 'iPhone' : 'browser', deleted === 'doneExceptWatch');
+    const watchLeft = deleted === 'doneExceptWatch' || deleted === 'doneExceptWatchAndCalendar';
+    return words.deleted(native ? 'iPhone' : 'browser', watchLeft);
   })();
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
   const context = { unit, today };
