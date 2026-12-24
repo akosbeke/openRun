@@ -622,6 +622,20 @@ describe('repeatWeek', () => {
         expect(week(after, 2).adjustment).toBe('shortened');
       });
 
+      it('not that of a shortened run that is back in the next week', () => {
+        const back = moved(shortenedOn(moved(plan, next, sunday), sunday), sunday, next);
+        expect(week(back, 2).adjustment).toBe('shortened');
+        expect(week(repeatWeek(back, 2).proposed, 3)).toEqual(usual);
+      });
+
+      it('not that of an eased strength session of the next week', () => {
+        const strength = week(plan, 3).sessions.find((s) => s.kind === 'strength') as Session;
+        const here = moveSession(plan, strength.id, sunday).proposed;
+        const eased = easeOff(here, { start: sunday, days: 3 }, start).proposed;
+        expect(week(eased, 2).adjustment).toBe('easing');
+        expect(week(repeatWeek(eased, 2).proposed, 3)).toEqual(usual);
+      });
+
       it('that of a shortened run of their own', () => {
         const both = shortenedOn(shortenedOn(moved(plan, next, sunday), sunday), lastRun.date);
         expect(copyOf(both).adjustment).toBe('shortened');

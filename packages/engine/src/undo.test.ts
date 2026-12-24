@@ -512,6 +512,29 @@ describe('undo after a run that crossed a week took the planned day of another',
   });
 });
 
+it('leaves a done run on its day when it was swapped with its twin of a repeated week', () => {
+  const base = RUNNERS.runWalkFirstTimer as PlanRequest;
+  const days = { availableDays: ['tue', 'thu', 'sun'], longRunDay: 'sun', runsPerWeek: 3 } as const;
+  const plan = generatePlan({ ...base, runner: { ...base.runner, ...days } });
+  const runOn = (p: Plan, date: IsoDate) =>
+    p.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run' && s.date === date) as Session;
+  const move = (p: Plan, from: IsoDate, to: IsoDate) =>
+    moveSession(p, runOn(p, from).id, to).proposed;
+
+  const moved = move(plan, '2026-12-15', '2026-12-25');
+  const repeated = repeatWeek(moved, 1).proposed;
+  const swapped = move(repeated, '2026-12-22', '2027-01-01');
+  const { id, date } = runOn(swapped, '2027-01-01');
+  const done = logSession(swapped, { sessionId: id, date, status: 'done', effort: 3 }, date);
+
+  for (const undone of [
+    undoPlan(plan, done, [], [repeated, moved]),
+    undoPlan(moved, done, [], [repeated]),
+  ]) {
+    expect(undone.log).toMatchObject([{ date: '2027-01-01' }]);
+  }
+});
+
 describe('undoing a repeated week after a run of the next week was done in it', () => {
   const plan = generatePlan(RUNNERS.runWalkFirstTimer as PlanRequest);
   const weekOf = (index: number) => plan.weeks.find((w) => w.index === index) as Week;

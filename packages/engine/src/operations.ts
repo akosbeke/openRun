@@ -590,15 +590,12 @@ function asPlannedWeek(w: Week): Week {
   return withSessions(w, clash ? w.sessions.map(onPlannedDay) : sessions);
 }
 
-// The copy without the week's mark when that came from a session of another week, which is not copied.
-// The mark of a trip stays, as a trip also removes sessions
-function withOwnMark(week: Week, copy: Week): Week {
+// The copy without a mark that came from a session it does not hold. The mark of a trip stays, as a
+// trip also removes sessions
+function withOwnMark(copy: Week): Week {
   const { adjustment, ...unmarked } = copy;
   if (adjustment !== 'shortened' && adjustment !== 'easing') return copy;
-  const visitor = week.sessions.some(
-    (s) => isAdjusted(s) && !sameWeek(plannedDate(s), week.startDate),
-  );
-  return visitor && !copy.sessions.some(isAdjusted) ? unmarked : copy;
+  return copy.sessions.some(isAdjusted) ? copy : unmarked;
 }
 
 // A planned activity belongs to its date: no copy of a week repeats it
@@ -678,10 +675,7 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
   if (at < 0) throw new InvalidRequestError('weekIndex', 'is not a week of the plan');
   const { startDate } = plan.weeks[at] as Week;
   const weekEnd = addDays(startDate, 6);
-  const copied = withOwnMark(
-    plan.weeks[at] as Week,
-    asPlannedWeek(withoutActivities(plannedWeeks(plan)[at] as Week)),
-  );
+  const copied = withOwnMark(asPlannedWeek(withoutActivities(plannedWeeks(plan)[at] as Week)));
   const proposed: Plan = withConditions({
     ...plan,
     phases: plan.phases.map((p) => ({
