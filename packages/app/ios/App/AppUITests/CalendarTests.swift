@@ -1,6 +1,8 @@
 import XCTest
 
 final class CalendarTests: XCTestCase {
+    // A title only one session of the plan has
+    private let session = "Long run, 13 km"
     private let calendar = XCUIApplication(bundleIdentifier: "com.apple.mobilecal")
 
     override func setUp() {
@@ -41,14 +43,15 @@ final class CalendarTests: XCTestCase {
 
         openCalendar()
         XCTAssertTrue(listed("Plan Says Run").waitForExistence(timeout: 10), "The Calendar app has no calendar Plan Says Run")
-        closeList()
-        calendar.buttons["Search"].firstMatch.tap()
-        let search = calendar.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10), "The Calendar app has no search field")
-        search.tap()
-        search.typeText("Easy run")
-        XCTAssertTrue(entry("Easy run").waitForExistence(timeout: 20), "The Calendar app has no session of the plan")
+        let found = searchSession()
         screenshot("calendar-entries")
+        calendar.terminate()
+
+        // Coming back updates the calendar, which must not add the session again
+        app.activate()
+        expectSub(app, "Plan Says Run keeps your sessions up to date")
+        openCalendar()
+        XCTAssertEqual(searchSession(), found, "The session is there another number of times after coming back")
         calendar.terminate()
 
         app.activate()
@@ -94,10 +97,27 @@ final class CalendarTests: XCTestCase {
         calendar.cells.containing(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
     }
 
-    private func entry(_ title: String) -> XCUIElement {
-        // Not the search field, which holds the same words
-        calendar.descendants(matching: .any).matching(NSPredicate(
+    // From the list of calendars. How many entries the session has
+    private func searchSession() -> Int {
+        closeList()
+        calendar.buttons["Search"].firstMatch.tap()
+        let search = calendar.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "The Calendar app has no search field")
+        search.tap()
+        search.typeText(session)
+        let entries = entries(session)
+        XCTAssertTrue(
+            entries.contains { $0.firstMatch.waitForExistence(timeout: 10) }, "The Calendar app has no session of the plan")
+        return entries.map(\.count).reduce(0, +)
+    }
+
+    // The label is on the cell or button, or on a text inside a cell without one. Not the search field,
+    // which holds the same words
+    private func entries(_ title: String) -> [XCUIElementQuery] {
+        let hasTitle = NSPredicate(format: "label CONTAINS %@", title)
+        let labelled = calendar.descendants(matching: .any).matching(NSPredicate(
             format: "(elementType == %d OR elementType == %d) AND label CONTAINS %@",
-            XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue, title)).firstMatch
+            XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue, title))
+        return [labelled, calendar.cells.containing(hasTitle)]
     }
 }
