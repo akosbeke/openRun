@@ -359,6 +359,32 @@ describe('rebuilt weeks', () => {
     expect(roles(week(after, 3))).toEqual(['quality', 'quality']);
   });
 
+  it('the run that moved out makes room on its own day, not the other run like it', () => {
+    const later = moved(plan, '2026-12-12', '2026-12-06');
+    expect(roles(week(plan, 3))).toEqual(['long', 'easy', 'quality', 'quality']);
+    const after = recalibrate(later, result).proposed;
+    expect(runOn(after, '2026-12-06').movedFrom).toBe('2026-12-12');
+    expect(runsOf(week(after, 3)).map((s) => s.date)).toEqual([monday, '2026-12-08', '2026-12-10']);
+  });
+
+  it('keeps strength moved into a rebuilt week', () => {
+    const later = moveSession(plan, '2026-12-02-strength-1', '2026-12-11').proposed;
+    const after = recalibrate(later, result).proposed;
+    const strength = week(after, 3).sessions.find((s) => s.date === '2026-12-11');
+    expect(strength).toMatchObject({ kind: 'strength', movedFrom: '2026-12-02' });
+  });
+
+  it('gives a run moved into a rebuilt week no tune-up day', () => {
+    const request = RUNNERS.firstMarathonInjury as PlanRequest;
+    const [from, to, race] = ['2027-02-14', '2027-02-18', '2027-02-19'] as const;
+    const raced = addTuneUp(generatePlan(request), { date: race, distanceM: 5000 }, today).proposed;
+    const later = moved(raced, from, to);
+    const { longRunDay, runsPerWeek } = request.runner;
+    const days: RunDays = { availableDays: WEEKDAYS, longRunDay, runsPerWeek: runsPerWeek + 1 };
+    const after = changeDays(later, { from: '2027-02-15', days }, from).proposed;
+    expect(crossedFrom(after, from)?.date).toBe('2027-02-20');
+  });
+
   it('a repeated change gives the same plan', () => {
     const later = moved(longOnSunday, '2026-12-05', '2026-12-11');
     const apply = (p: Plan) => regenerateFrom(p, monday, { days: saturdays });
@@ -719,6 +745,29 @@ describe('rebuilt weeks', () => {
       const later = { ...days, availableDays: [...WEEKDAYS], runsPerWeek: days.runsPerWeek + 1 };
       const { proposed } = changeDays(after, { from, days: later }, start);
       expect(weeksWithOldRuns(proposed)).toEqual(new Set([home.index]));
+    });
+
+    describe('and changes again a week later', () => {
+      const twice = (request: PlanRequest, p: Plan, from: IsoDate, runs: [number, number]): Plan =>
+        runs.reduce((q, n, i) => {
+          const change = { from: addDays(mondayOf(from), 7 * i), days: daysOf(request, n) };
+          return changeDays(q, change, '2026-12-06').proposed;
+        }, p);
+
+      it('the later weeks grow as without the move', () => {
+        const from = '2026-12-10';
+        const later = (p: Plan) =>
+          twice(bench, p, from, [6, 7])
+            .weeks.filter((w) => w.startDate > mondayOf(from))
+            .map((w) => ({ roles: roles(w), ...totals(w) }));
+        expect(later(moved(plan, from, '2026-12-06'))).toEqual(later(plan));
+      });
+
+      it('the later weeks do not grow from a week that counts a run of the old days', () => {
+        const request = RUNNERS.beginner5k as PlanRequest;
+        const out = moved(generatePlan(request), '2027-01-05', '2027-01-02');
+        expect(() => twice(request, out, '2027-01-05', [4, 5])).not.toThrow();
+      });
     });
 
     it.each(cases)('undoing the change once the moved run is done: %s', (...c) => {
