@@ -93,7 +93,7 @@ test.describe('linking a run', () => {
     const sheet = page.getByRole('dialog', { name: 'Link to a planned run' });
     // The sizes look as in the session page's sheet, not as the figures of an activity page
     await expect(sheet.locator('.row-value').first()).toHaveCSS('font-weight', '400');
-    await sheet.getByRole('button', { name: /^Easy run/ }).click();
+    await sheet.getByRole('button', { name: /^Easy run Tue 8 Dec/ }).click();
     await expect(sheet).toBeHidden();
     await expect(heading(page, 'Easy run')).toBeVisible();
     const unlink = page.getByRole('button', { name: 'Unlink from Easy run' });

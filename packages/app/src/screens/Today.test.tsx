@@ -746,7 +746,13 @@ describe('Today with a run of another app', () => {
   });
 
   it('leaves a run of another day to the workout page', () => {
-    show(RUN_DAY, { counted: [{ ...other, date: '2026-11-25' }] });
+    // Of the same week, and of the week after
+    show(RUN_DAY, {
+      counted: [
+        { ...other, date: '2026-11-25' },
+        { ...other, id: 'later', date: '2026-12-02' },
+      ],
+    });
     expect(row()).toBeNull();
   });
 

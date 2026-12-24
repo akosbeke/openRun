@@ -2,7 +2,7 @@ import { withConditions } from './conditions.js';
 import { mondayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { countsForPaceCheck, logFor, logSession, pruneLog, runById, unlinkRun } from './log.js';
-import { isoDate } from './operations.js';
+import { inMoveRange, isoDate } from './operations.js';
 import type { Problem } from './problem.js';
 import { matchRecording } from './recording.js';
 import { logDay, onRunDay } from './runimport.js';
@@ -14,6 +14,11 @@ function fail(field: string, message: string, problem?: Problem): never {
 
 const sameWeek = (a: IsoDate, b: IsoDate): boolean => mondayOf(a) === mondayOf(b);
 
+// A plan can start mid-week: a run from earlier in that week can be linked too, though no session
+// can move to its day
+const inLinkRange = (plan: Plan, session: RunSession, runDate: IsoDate): boolean =>
+  sameWeek(session.date, runDate) || inMoveRange(plan, session, runDate);
+
 const isLinked = (plan: Plan, runId: string): boolean =>
   plan.log?.some((l) => l.runId === runId) ?? false;
 
@@ -23,22 +28,26 @@ function takesRun(plan: Plan, sessionId: string): boolean {
   return !log || (log.status === 'done' && log.runId === undefined);
 }
 
-const sameDayFirst =
-  (day: IsoDate) =>
-  (a: { readonly date: IsoDate }, b: { readonly date: IsoDate }): number =>
-    Number(b.date === day) - Number(a.date === day) || a.date.localeCompare(b.date);
+// The same day, then the same week, then the weeks around it, each by date
+function nearestFirst(day: IsoDate) {
+  const rank = (date: IsoDate): number => (date === day ? 0 : sameWeek(date, day) ? 1 : 2);
+  return (a: { readonly date: IsoDate }, b: { readonly date: IsoDate }): number =>
+    rank(a.date) - rank(b.date) || a.date.localeCompare(b.date);
+}
 
-// waiting: ids of sessions whose run still needs its treadmill speeds
+// waiting: ids of sessions whose run still needs its treadmill speeds; until: as in moveSession
 export function linkableSessions(
   plan: Plan,
   runDate: IsoDate,
   waiting: readonly string[],
+  until?: IsoDate,
 ): RunSession[] {
   return plan.weeks
     .flatMap((w) => w.sessions)
     .filter((s): s is RunSession => s.kind === 'run')
-    .filter((s) => sameWeek(s.date, runDate) && !waiting.includes(s.id) && takesRun(plan, s.id))
-    .sort(sameDayFirst(runDate));
+    .filter((s) => until === undefined || s.date <= until)
+    .filter((s) => inLinkRange(plan, s, runDate) && !waiting.includes(s.id) && takesRun(plan, s.id))
+    .sort(nearestFirst(runDate));
 }
 
 export function linkableRuns(
@@ -50,9 +59,9 @@ export function linkableRuns(
   if (!takesRun(plan, session.id)) return [];
   return runs
     .filter(
-      (r) => sameWeek(r.date, session.date) && !takenRunIds.has(r.id) && !isLinked(plan, r.id),
+      (r) => inLinkRange(plan, session, r.date) && !takenRunIds.has(r.id) && !isLinked(plan, r.id),
     )
-    .sort(sameDayFirst(session.date));
+    .sort(nearestFirst(session.date));
 }
 
 // For a session without a log: one logged by hand only gets the run attached
@@ -75,8 +84,10 @@ export function linkRun(
     fail('sessionId', 'is skipped or already has a recorded run', { code: 'link-session-taken' });
   if (isLinked(plan, run.id))
     fail('run.id', 'is already linked to a session', { code: 'link-run-taken' });
-  if (!sameWeek(isoDate(run.date, 'run.date', 'run'), session.date))
-    fail('run.date', 'must be in the same week as the session', { code: 'link-other-week' });
+  if (!inLinkRange(plan, session, isoDate(run.date, 'run.date', 'run')))
+    fail('run.date', 'must be in the week of the session, the one before or the one after', {
+      code: 'link-other-week',
+    });
 
   const log = logFor(plan, sessionId);
   const asksSpeeds = !log && needsSpeeds(session, run);

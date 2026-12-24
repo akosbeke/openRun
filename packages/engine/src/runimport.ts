@@ -23,22 +23,26 @@ import type {
 import { watchWorkout } from './watch.js';
 
 // Moves the session to the day it was run. waiting: ids of sessions done on a treadmill whose speeds
-// are still to be typed; they stay on their day, as a logged session does
+// are still to be typed; they stay on their day, as a logged session does. until: as in moveSession
 export function onRunDay(
   plan: Plan,
   session: RunSession,
   runDate: IsoDate,
   waiting: readonly string[],
+  until?: IsoDate,
 ): { readonly plan: Plan; readonly session: RunSession; readonly movedFrom?: MovedFrom } {
   if (runDate === session.date || doneDays(plan, waiting).has(runDate)) return { plan, session };
-  // A run done in another week is logged on its planned day
-  if (weekOn(plan, runDate) !== weekOn(plan, session.date)) return { plan, session };
+  // Runs swap within a week only: across weeks the runner has to ask for it
+  const week = weekOn(plan, runDate);
+  const hasRun = week?.sessions.some((s) => s.kind === 'run' && s.date === runDate);
+  if (hasRun && week !== weekOn(plan, session.date)) return { plan, session };
   let target: Plan;
   try {
-    target = moveSession(plan, session.id, runDate).proposed;
+    target = moveSession(plan, session.id, runDate, until).proposed;
   } catch (e) {
     if (!(e instanceof InvalidRequestError)) throw e;
-    // The day cannot take the session (a race, a tune-up): the run still counts, on its day
+    // The day cannot take the session (a race, a tune-up, out of range): the run still counts, on
+    // the session's day
     return { plan, session };
   }
   const moved = runById(target, relocated(session, runDate).id);
@@ -49,13 +53,15 @@ export function onRunDay(
 // A run done before its planned day is logged on that day, even when it is after today
 export const logDay = (date: IsoDate, today: IsoDate): IsoDate => (date > today ? date : today);
 
-// Decides what to log for a finished run of the workout sent to the watch. waiting: as in onRunDay
+// Decides what to log for a finished run of the workout sent to the watch. waiting, until: as in
+// onRunDay
 export function importRun(
   plan: Plan,
   sent: SentWorkout,
   run: FoundRun,
   today: IsoDate,
   waiting: readonly string[] = [],
+  until?: IsoDate,
 ): RunImport {
   const session = runByPlannedId(plan, sent.plannedId);
   if (!session) return { kind: 'skipped', reason: 'gone' };
@@ -73,7 +79,7 @@ export function importRun(
       sent.workout,
     ),
   );
-  const placed = onRunDay(plan, session, run.date, waiting);
+  const placed = onRunDay(plan, session, run.date, waiting, until);
   const { id, date } = placed.session;
   const match =
     !changed && countsForPaceCheck(placed.session)

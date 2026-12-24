@@ -401,6 +401,7 @@ export function importRuns(
         },
         today,
         waitingSpeeds,
+        key === 'current' ? end : undefined,
       );
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;

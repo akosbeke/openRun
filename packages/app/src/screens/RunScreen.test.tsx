@@ -10,6 +10,7 @@ import {
   unitSplits,
 } from '@plansays/engine';
 import type {
+  IsoDate,
   PersonalRecords,
   Plan,
   ResolvedZones,
@@ -71,6 +72,7 @@ const show = (
     copies?: ReadonlySet<string>;
     onLink?: OnLink;
     onUnlink?: (runId: string) => void;
+    until?: IsoDate;
   } = {},
 ) =>
   render(
@@ -599,9 +601,12 @@ describe('RunScreen linking', () => {
     if (s?.kind !== 'run') throw new Error(`expected run ${id}`);
     return s;
   };
-  const weekRuns = benchmark.weeks
-    .flatMap((w) => w.sessions)
-    .filter((s) => s.kind === 'run' && s.date >= '2026-11-23' && s.date <= '2026-11-29');
+  const runsFrom = (first: IsoDate, last: IsoDate) =>
+    benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s): s is RunSession => s.kind === 'run' && s.date >= first && s.date <= last);
+  const weekRuns = runsFrom('2026-11-23', '2026-11-29');
+  const nextWeekRuns = runsFrom('2026-11-30', '2026-12-06');
   const linkedTo = (over: Partial<SessionLog> = {}): Plan =>
     logSession(
       benchmark,
@@ -623,13 +628,26 @@ describe('RunScreen linking', () => {
     return within(list).getAllByRole('button');
   };
 
-  it('offers the runs of its week, the same day first', () => {
+  it('offers the same day first, then its week, then the week after', () => {
     show(run, { plan: benchmark });
     const rows = offered();
-    expect(rows).toHaveLength(weekRuns.length);
+    const inOrder = [
+      session(CRUISE),
+      ...weekRuns.filter((s) => s.id !== CRUISE),
+      ...nextWeekRuns,
+    ].map((s) => text.format.date(s.date, 'weekdayShort'));
+    expect(rows).toHaveLength(inOrder.length);
+    for (const [i, day] of inOrder.entries()) expect(rows[i]?.textContent).toContain(day);
     expect(rows[0]?.textContent).toBe(
       `${text.runName(session(CRUISE).nameId)} Thu 26 Nov ${unbroken(text.plan.session.size(session(CRUISE), 'km'))}`,
     );
+  });
+
+  it('offers no session after the day the next plan takes over', () => {
+    show(run, { plan: benchmark, until: '2026-11-30' });
+    const days = offered().map((b) => b.textContent);
+    expect(days).toHaveLength(weekRuns.length + 1);
+    expect(days.at(-1)).toContain('Mon 30 Nov');
   });
 
   it('links the run to the tapped session and closes the sheet', () => {
@@ -642,7 +660,7 @@ describe('RunScreen linking', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('offers nothing without a plan or without a run to link to in its week', () => {
+  it('offers nothing without a plan or without a run to link to in the weeks around it', () => {
     const { unmount } = show(run);
     expect(offer()).toBeNull();
     unmount();
@@ -695,7 +713,7 @@ describe('RunScreen linking', () => {
   it('leaves out a session whose own run waits for its treadmill speeds', () => {
     show(run, { plan: benchmark, pendingTreadmill: [pending('w2')] });
     const texts = offered().map((b) => b.textContent);
-    expect(texts).toHaveLength(weekRuns.length - 1);
+    expect(texts).toHaveLength(weekRuns.length - 1 + nextWeekRuns.length);
     expect(texts.some((t) => t?.includes('Thu 26 Nov'))).toBe(false);
   });
 

@@ -307,7 +307,7 @@ function RunPage({
   const record = runs.find((r) => r.id === log?.runId);
   const ctx = { plan, today, pendingIds };
   const hero = useSessionHero(run, ctx, record, mode);
-  // An open session can be linked before its day, to a run made earlier in the week
+  // An open session can be linked before its day, to a run made earlier
   const started = today >= run.date;
   // A treadmill run done before its planned day takes its speeds at once
   const loggable = !readOnly && (started || pending !== undefined);

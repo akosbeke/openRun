@@ -262,12 +262,18 @@ function LinkRun({
 function PlannedLink({
   run,
   plan,
+  until,
   linked,
   pendingTreadmill,
   takenRunIds,
   onLink,
   onUnlink,
-}: Omit<LinkProps, 'copies'> & { run: RunSummary; plan: Plan; linked: LinkedLog | undefined }) {
+}: Omit<LinkProps, 'copies'> & {
+  run: RunSummary;
+  plan: Plan;
+  until?: IsoDate;
+  linked: LinkedLog | undefined;
+}) {
   if (linked) {
     return (
       <UnlinkRun
@@ -280,7 +286,7 @@ function PlannedLink({
   }
   if (takenRunIds.has(run.id)) return null;
   const waiting = pendingTreadmill.map((t) => t.sessionId);
-  const sessions = linkableSessions(plan, run.date, waiting);
+  const sessions = linkableSessions(plan, run.date, waiting, until);
   if (sessions.length === 0) return null;
   return <LinkRun run={run} plan={plan} sessions={sessions} onLink={onLink} />;
 }
@@ -336,6 +342,8 @@ export function RunScreen({
   zones: ResolvedZones | undefined;
   date: IsoDate;
   plan?: Plan;
+  // The plan's last day in its chain, when the plan after it takes over sooner
+  until?: IsoDate;
   // Left out while Records is still pending, so no run is called a record too soon
   records?: PersonalRecords<RunSummary>;
   deleting?: boolean;

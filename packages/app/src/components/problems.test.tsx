@@ -941,9 +941,9 @@ const ROWS: Row[] = [
   ],
   [
     'link',
-    'a session in another week',
+    'a session two weeks away',
     'A run can only be linked to a session of the same week.',
-    link({ sessionId: '2026-12-01-run-1' }),
+    link({ sessionId: '2026-12-07-run-1' }),
   ],
   [
     'link',
