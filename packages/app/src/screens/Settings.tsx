@@ -91,7 +91,13 @@ function WatchSetting({
   );
 }
 
-function CalendarSetting({ calendar }: { calendar: CalendarSwitch }) {
+function CalendarSetting({
+  calendar,
+  connected,
+}: {
+  calendar: CalendarSwitch;
+  connected: boolean; // to a server
+}) {
   const { calendar: words } = useText();
   const { on, state, removeFailed, notKept, unread } = calendar;
   // Just readable again, the update is on its way
@@ -100,10 +106,11 @@ function CalendarSetting({ calendar }: { calendar: CalendarSwitch }) {
   const problems = [removeFailed && words.removeFailed, notKept && words.notKept[notKept]].filter(
     (problem) => typeof problem === 'string',
   );
+  const sub = !on && connected ? `${standing} ${words.orServerLink}` : standing;
   return (
     <SwitchRow
       title={words.title}
-      sub={problems.length > 0 ? problems.join(' ') : standing}
+      sub={problems.length > 0 ? problems.join(' ') : sub}
       on={on}
       onChange={on ? calendar.turnOff : () => void calendar.turnOn()}
     />
@@ -263,7 +270,12 @@ export function Settings({
               onClick={readBackAsked ? () => setHealthOpen(true) : health.onAllow}
             />
           )}
-          {calendar && <CalendarSetting calendar={calendar} />}
+          {calendar && (
+            <CalendarSetting
+              calendar={calendar}
+              connected={server.sync?.connection() !== undefined}
+            />
+          )}
         </Group>
       )}
       {native && (

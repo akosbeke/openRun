@@ -8,6 +8,8 @@ export const CALENDAR: Text['calendar'] = {
     'A Plan Says Run a saját naptárába írja az edzéseidet, és naprakészen tartja őket. Ehhez teljes hozzáférés kell, mert az iOS enélkül nem engedi, hogy egy app módosítsa a saját bejegyzéseit.',
   title: 'Naptár',
   off: 'A Plan Says Run saját naptárat hoz létre az edzéseidnek, a többi naptáradhoz nem nyúl. A naptár egy naptárfiókba kerül, például az iCloudba, és a befejezett futásaid is benne lesznek, idővel és távval.',
+  orServerLink:
+    'Ezt vagy a szervered naptárlinkjét használd, ne mindkettőt, különben minden edzést kétszer látsz.',
   on: 'A Plan Says Run a saját naptárában tartja naprakészen az edzéseidet. Ha kikapcsolod, törli őket, és a naptárat is, ha nincs benne saját eseményed.',
   denied: `A Plan Says Run teljes hozzáférés nélkül nem tudja frissíteni a naptárat. Itt engedélyezheted: ${CALENDAR_ACCESS}.`,
   noAccount:

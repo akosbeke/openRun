@@ -44,3 +44,9 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
 it('says on Today that the calendar is not updated and where to read why', () => {
   expect(calendar.notUpdated).toBe('A naptár most nem frissül. Az okát a Beállításokban találod.');
 });
+
+it('says not to use it beside the server’s calendar link', () => {
+  expect(calendar.orServerLink).toBe(
+    'Ezt vagy a szervered naptárlinkjét használd, ne mindkettőt, különben minden edzést kétszer látsz.',
+  );
+});

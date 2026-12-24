@@ -43,3 +43,9 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
 it('says on Today that the calendar is not updated and where to read why', () => {
   expect(calendar.notUpdated).toBe("The calendar isn't being updated. Settings says why.");
 });
+
+it('says not to use it beside the server’s calendar link', () => {
+  expect(calendar.orServerLink).toBe(
+    "Use this or your server's calendar link, not both, or you see each session twice.",
+  );
+});

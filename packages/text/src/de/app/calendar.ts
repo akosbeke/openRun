@@ -8,6 +8,8 @@ export const CALENDAR: Text['calendar'] = {
     'Plan Says Run trägt deine Einheiten in einen eigenen Kalender ein und hält sie aktuell. Dafür ist voller Zugriff nötig, weil iOS eine App sonst ihre eigenen Einträge nicht ändern lässt.',
   title: 'Kalender',
   off: 'Plan Says Run legt für deine Einheiten einen eigenen Kalender an und lässt deine anderen Kalender unverändert. Der Kalender kommt in einen Kalender-Account, zum Beispiel iCloud, und enthält auch deine beendeten Läufe mit Zeit und Distanz.',
+  orServerLink:
+    'Nutze entweder diesen Kalender oder den Kalenderlink deines Servers, nicht beides, sonst siehst du jede Einheit doppelt.',
   on: 'Plan Says Run hält deine Einheiten in einem eigenen Kalender aktuell. Beim Ausschalten werden sie entfernt und auch der Kalender, wenn du darin keine eigenen Termine hast.',
   denied: `Ohne vollen Zugriff kann Plan Says Run den Kalender nicht aktualisieren. Erlaube den Zugriff hier: ${CALENDAR_ACCESS}.`,
   noAccount:
