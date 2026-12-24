@@ -221,6 +221,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'start-before-log': [[NONE, 'Válassz egy mai vagy későbbi hétfőt a terveden belül.']],
   'changes-nothing': [[NONE, 'Legalább egy dolgot változtass meg.']],
   'no-effect': [[NONE, 'Ez a módosítás nem érinti a terved hátralévő heteit.']],
+  'days-moved-runs': [
+    [
+      NONE,
+      'Több futást tettél át abból a hétből, mint amennyi benne lenne. Előbb tegyél vissza egyet, vagy kezdd a változtatást egy héttel később.',
+    ],
+  ],
   'repeated-week': [
     [
       { what: 'days' },

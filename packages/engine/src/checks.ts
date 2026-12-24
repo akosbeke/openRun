@@ -1,4 +1,4 @@
-import { plannedWeeks, sizedForOtherRuns } from './acrossweeks.js';
+import { plannedWeeks, weeksWithOldRuns } from './acrossweeks.js';
 import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
@@ -347,7 +347,7 @@ const roundingSlackS = (plan: Plan, w: Week, unit: DistanceUnit): number =>
 const checkGrowth: Check = (plan, unitAt) => {
   const { maxGrowth } = LEVEL_LIMITS[plan.request.runner.level];
   const weeks = plannedWeeks(plan);
-  const exempt = sizedForOtherRuns(plan);
+  const exempt = weeksWithOldRuns(plan);
   let previous: Week | undefined;
   for (const w of weeks.filter((x) => isLoaded(x) && !exempt.has(x.index))) {
     const slackS = roundingSlackS(plan, w, unitAt(w));
@@ -387,7 +387,7 @@ const checkCutback: Check = (plan) => {
 
 const checkLongRunShare: Check = (plan, unitAt) => {
   const { longRunShareCap } = LEVEL_LIMITS[plan.request.runner.level];
-  const exempt = sizedForOtherRuns(plan);
+  const exempt = weeksWithOldRuns(plan);
   for (const w of plannedWeeks(plan).filter((x) => !exempt.has(x.index))) {
     if (SHARE_EXEMPT_PHASES.includes(w.phase) || w.adjustment !== undefined) continue;
     const total = runsOf(w).reduce((sum, s) => sum + s.estimatedDurationS, 0);
@@ -610,7 +610,7 @@ const checkTaper: Check = (plan, unitAt) => {
   if (!first) return;
   const factors = TAPER_FACTORS[taper.length];
   const before = weeks.slice(0, first.index);
-  const exempt = sizedForOtherRuns(plan);
+  const exempt = weeksWithOldRuns(plan);
   const reference = before.filter((w) => isLoaded(w) && !exempt.has(w.index)).pop();
   // Time off or an exempt week after the last loaded one leaves the taper nothing fair to compare
   // against

@@ -264,6 +264,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'start-before-log': [[NONE, 'Wähle einen Montag in deinem Plan, frühestens heute.']],
   'changes-nothing': [[NONE, 'Ändere mindestens eine Sache.']],
   'no-effect': [[NONE, 'Diese Änderung wirkt sich nicht auf die übrigen Wochen deines Plans aus.']],
+  'days-moved-runs': [
+    [
+      NONE,
+      'Du hast mehr Läufe aus dieser Woche verschoben, als sie dann hätte. Verschiebe zuerst einen zurück oder beginne die Änderung eine Woche später.',
+    ],
+  ],
   'repeated-week': [
     [
       { what: 'days' },

@@ -215,6 +215,8 @@ export function problemText(f: Format): ProblemText {
         return 'Ändere mindestens eine Sache.';
       case 'no-effect':
         return 'Diese Änderung wirkt sich nicht auf die übrigen Wochen deines Plans aus.';
+      case 'days-moved-runs':
+        return 'Du hast mehr Läufe aus dieser Woche verschoben, als sie dann hätte. Verschiebe zuerst einen zurück oder beginne die Änderung eine Woche später.';
       case 'repeated-week': {
         const { what } = problem.params;
         return what === 'style'

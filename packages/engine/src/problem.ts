@@ -93,6 +93,7 @@ export interface ProblemParams {
   readonly 'start-before-log': undefined;
   readonly 'changes-nothing': undefined;
   readonly 'no-effect': undefined;
+  readonly 'days-moved-runs': undefined;
   readonly 'repeated-week': { readonly what: 'days' | 'style' | 'unit' };
 
   readonly 'no-goal-race': { readonly for: 'goalTime' | 'tuneUp' };
@@ -256,6 +257,7 @@ const CHECKS: {
   'start-before-log': null,
   'changes-nothing': null,
   'no-effect': null,
+  'days-moved-runs': null,
   'repeated-week': { what: among('days', 'style', 'unit') },
   'no-goal-race': { for: among('goalTime', 'tuneUp') },
   'no-goal-time': null,

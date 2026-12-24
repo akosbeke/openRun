@@ -201,6 +201,8 @@ export function problemText(f: Format, plural: Plural) {
         return 'Change at least one thing.';
       case 'no-effect':
         return "This change doesn't affect the weeks left in your plan.";
+      case 'days-moved-runs':
+        return 'You moved more runs out of that week than it would have. Move one back first, or start the change a week later.';
       case 'repeated-week': {
         const what = { days: 'days', style: 'style', unit: 'units' }[problem.params.what];
         return `Your plan has a repeated week, so its ${what} can't be changed.`;

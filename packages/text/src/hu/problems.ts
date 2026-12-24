@@ -203,6 +203,8 @@ export function problemText(f: Format): ProblemText {
         return 'Legalább egy dolgot változtass meg.';
       case 'no-effect':
         return 'Ez a módosítás nem érinti a terved hátralévő heteit.';
+      case 'days-moved-runs':
+        return 'Több futást tettél át abból a hétből, mint amennyi benne lenne. Előbb tegyél vissza egyet, vagy kezdd a változtatást egy héttel később.';
       case 'repeated-week':
         return `A tervedben van megismételt hét, ezért ${REPEATED[problem.params.what]} nem lehet megváltoztatni.`;
 

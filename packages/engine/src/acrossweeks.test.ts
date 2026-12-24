@@ -1,4 +1,4 @@
-import { homeWeek, plannedWeeks, sizedForOtherRuns } from './acrossweeks.js';
+import { homeWeek, plannedWeeks, weeksWithOldRuns } from './acrossweeks.js';
 import { easeOff, goAway, rebuiltWeek } from './adjust.js';
 import { followOn } from './chain.js';
 import { checkPlan } from './checks.js';
@@ -508,7 +508,7 @@ describe('rebuilt weeks', () => {
     it.each(cases)('the change applies after a move: %s', (...c) => {
       const { after, run, home, days } = setUp(c);
       expect(() => checkPlan(after)).not.toThrow();
-      expect(sizedForOtherRuns(after)).toEqual(new Set([home.index]));
+      expect(weeksWithOldRuns(after)).toEqual(new Set([home.index]));
       expect(mondayOf(run.movedFrom as IsoDate)).toBe(home.startDate);
       const planned = plannedWeeks(after).find((w) => w.index === home.index) as Week;
       expect(runsOf(planned)).toHaveLength(days.runsPerWeek);
@@ -517,7 +517,7 @@ describe('rebuilt weeks', () => {
     it.each(cases)('without a move no week is exempt: %s', (_, request, from, __, days) => {
       const start = mondayOf(from);
       const { proposed } = changeDays(generatePlan(request), { from: start, days }, start);
-      expect(sizedForOtherRuns(proposed)).toEqual(new Set());
+      expect(weeksWithOldRuns(proposed)).toEqual(new Set());
     });
 
     it('strength that goes back home is what its week now plans', () => {
@@ -542,15 +542,75 @@ describe('rebuilt weeks', () => {
       expect(runOn(back, run.movedFrom as IsoDate).blocks).toEqual(run.blocks);
     });
 
-    it('a change that keeps the number of runs exempts no week', () => {
+    it('new days exempt the week whatever the number of runs', () => {
       const after = changeDays(longOnSunday, { from: monday, days: saturdays }, today).proposed;
-      expect(sizedForOtherRuns(after)).toEqual(new Set());
+      expect(weeksWithOldRuns(after)).toEqual(new Set([3]));
+    });
+
+    it('a week without new days, or that only strength left, is judged', () => {
+      expect(weeksWithOldRuns(longOnSunday)).toEqual(new Set());
+      const later = { from: '2026-12-14', days: saturdays };
+      expect(weeksWithOldRuns(changeDays(longOnSunday, later, today).proposed)).toEqual(new Set());
+      const strength = moveSession(plan, '2026-12-09-strength-1', '2026-12-06').proposed;
+      const change = { from: monday, days: { ...saturdays, runsPerWeek: 3 } };
+      expect(weeksWithOldRuns(changeDays(strength, change, today).proposed)).toEqual(new Set());
+    });
+
+    it.each<[string, PlanRequest, IsoDate, IsoDate, number]>([
+      ['4 to 5 and back to 4', bench, '2026-12-03', '2026-11-29', 5],
+      ['3 to 4 and back to 3', half, '2027-02-22', '2027-02-21', 4],
+    ])('the number of runs can change back: %s', (_, request, from, to, runs) => {
+      const start = mondayOf(from);
+      const once = changeDays(
+        generatePlan(request),
+        { from: start, days: daysOf(request, runs) },
+        to,
+      );
+      const out = moved(once.proposed, from, to);
+      const back = { from: start, days: daysOf(request, request.runner.runsPerWeek) };
+      expect(() => changeDays(out, back, to)).not.toThrow();
+    });
+
+    describe('after more runs moved out than the new number', () => {
+      const start = '2026-11-30';
+      const allOut = (
+        [
+          ['2026-11-30', '2026-11-25'],
+          ['2026-12-01', '2026-11-27'],
+          ['2026-12-05', '2026-11-29'],
+          ['2026-12-03', '2026-11-24'],
+        ] as const
+      ).reduce((p, [from, to]) => moved(p, from, to), plan);
+      const days: RunDays = { ...saturdays, runsPerWeek: 3 };
+      const change = (p: Plan, from: IsoDate) => changeDays(p, { from, days }, '2026-11-23');
+
+      it('refuses the change', () => {
+        expect(() => change(allOut, start)).toThrow(
+          expect.objectContaining({
+            field: 'change.days.runsPerWeek',
+            problem: { code: 'days-moved-runs' },
+          }),
+        );
+      });
+
+      it('takes it after one run moved back', () => {
+        const out = runsOf(week(allOut, 1)).filter((s) => s.movedFrom && s.movedFrom >= start);
+        expect(out).toHaveLength(4);
+        for (const run of out) {
+          const back = moveSession(allOut, run.id, run.movedFrom as IsoDate).proposed;
+          expect(() => change(back, start)).not.toThrow();
+        }
+      });
+
+      it('takes it a week later', () => {
+        expect(() => change(allOut, '2026-12-07')).not.toThrow();
+      });
     });
 
     it('a run moved out of a week after the change week exempts nothing', () => {
       const { after } = setUp(cases[1] as Case);
       const later = moved(after, '2026-12-15', '2026-12-13');
-      expect(sizedForOtherRuns(later)).toEqual(sizedForOtherRuns(after));
+      expect(weeksWithOldRuns(later)).toEqual(weeksWithOldRuns(after));
     });
 
     it('the week after an exempt one is still judged', () => {
@@ -620,14 +680,15 @@ describe('rebuilt weeks', () => {
         const { after, run } = set();
         const back = moveSession(after, run.id, run.movedFrom as IsoDate).proposed;
         expect(runOn(back, run.movedFrom as IsoDate).movedFrom).toBeUndefined();
-        expect(sizedForOtherRuns(back)).toEqual(new Set());
+        expect(weeksWithOldRuns(back)).toEqual(new Set());
       });
 
       it('moving the run to the week after its own', () => {
         const { after, run, home } = set();
         const end = addDays(home.startDate, 6);
         const day = moveDays(after, run.id).find((d) => d > end);
-        if (day !== undefined) expect(() => moveSession(after, run.id, day)).not.toThrow();
+        expect(day).toBeDefined();
+        expect(() => moveSession(after, run.id, day as IsoDate)).not.toThrow();
       });
 
       it('a trip', () => {
@@ -661,7 +722,7 @@ describe('rebuilt weeks', () => {
       const from = addDays(start, 7);
       const later = { ...days, availableDays: [...WEEKDAYS], runsPerWeek: days.runsPerWeek + 1 };
       const { proposed } = changeDays(after, { from, days: later }, start);
-      expect(sizedForOtherRuns(proposed)).toEqual(new Set([home.index]));
+      expect(weeksWithOldRuns(proposed)).toEqual(new Set([home.index]));
     });
 
     it.each(cases)('undoing the change once the moved run is done: %s', (...c) => {

@@ -2,9 +2,10 @@ import {
   carryAcross,
   homeWeek,
   isMovable,
+  leftBeforeNewDays,
   missingFrom,
   plannedWeeks,
-  sizedForOtherRuns,
+  weeksWithOldRuns,
   weekOn,
   withoutDoubleAdjustments,
 } from './acrossweeks.js';
@@ -247,7 +248,7 @@ function continued(
   // week, and plans its runs again, so it counts only its own
   const planned = plannedWeeks(plan);
   const counted = before.map((w, i) => (w === plan.weeks[i] ? (planned[i] as Week) : w));
-  const exempt = sizedForOtherRuns(plan);
+  const exempt = weeksWithOldRuns(plan);
   const reference = changed
     ? counted
         .filter((w, i) => isLoaded(w) && !(before[i] === plan.weeks[i] && exempt.has(w.index)))
@@ -701,18 +702,13 @@ function movedTo(s: Movable, date: IsoDate): Movable {
   return Object.fromEntries(Object.entries(next).filter(([k]) => k !== 'movedFrom')) as Movable;
 }
 
-// A run moved out of its week before the number of runs changed keeps its old size while it stays in
-// the weeks before. Back in its own week, or past it, it is the run that the week now plans. So is
-// strength after any change of days: its old type could clash with the new layout.
+// A session moved out of its week before the days changed stays as it was while it is in the weeks
+// before. Back in its own week, or past it, it is what that week now plans: its old size or type
+// could clash with the new layout.
 function asPlannedNow(plan: Plan, s: Movable, toDate: IsoDate): Movable {
   if (isAdjusted(s)) return s;
   const home = homeWeek(plan, s);
-  if (s.date >= home.startDate || toDate < home.startDate) return s;
-  const changed =
-    s.kind === 'run'
-      ? sizedForOtherRuns(plan).has(home.index)
-      : (plan.adjustments ?? []).some((r) => r.kind === 'days' && r.from === home.startDate);
-  if (!changed) return s;
+  if (toDate < home.startDate || !leftBeforeNewDays(plan, s, home)) return s;
   const again = madeAgain(plan, home.startDate);
   // A repeated week lengthens the plan beyond what its request makes
   if (again.weeks.length !== plan.weeks.length) return s;

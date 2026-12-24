@@ -1,3 +1,4 @@
+import { runsMovedOut } from './acrossweeks.js';
 import { InvalidRequestError } from './errors.js';
 import { changeStart, checkedInput, checkedProposal, regenerateLasting } from './operations.js';
 import { checkRunDays, runDaysOn, sameRunDays } from './records.js';
@@ -19,6 +20,14 @@ export function changeDays(
   const days = checkRunDays(fields.days, plan.request.kind, 'change.days');
   if (sameRunDays(days, runDaysOn(plan, from))) {
     throw new InvalidRequestError('change', 'changes nothing', { code: 'changes-nothing' });
+  }
+  // Runs moved to an earlier week still count in this one
+  if (runsMovedOut(plan, from) > days.runsPerWeek) {
+    throw new InvalidRequestError(
+      'change.days.runsPerWeek',
+      'must be at least the number of runs moved out of the first week',
+      { code: 'days-moved-runs' },
+    );
   }
   const proposed = regenerateLasting(plan, from, { days }, 'days');
   return checkedProposal(plan, proposed);

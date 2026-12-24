@@ -6,7 +6,6 @@ import { withSessions } from './generate.js';
 import { getTemplate } from './library.js';
 import { logFor } from './log.js';
 import { deepEqual, plannedId, relocated } from './operations.js';
-import { runDaysOn } from './records.js';
 import type {
   Adjustment,
   IsoDate,
@@ -64,22 +63,27 @@ export function plannedWeeks(plan: Plan): readonly Week[] {
   });
 }
 
-// The weeks from which the number of runs changed while a run of theirs was already moved out, by
-// index. That run keeps its size from the old number of runs, so the week's size as planned is
-// neither to be judged nor to be compared with
-export function sizedForOtherRuns(plan: Plan): ReadonlySet<number> {
-  const runsOn = (date: IsoDate): number => runDaysOn(plan, date).runsPerWeek;
-  return new Set(
+// Whether an earlier week holds the session while new days start at the Monday of its own week. It
+// is then as the days before planned it; the plan doesn't say which of the two came first
+export const leftBeforeNewDays = (plan: Plan, s: Session, home: Week): boolean =>
+  s.date < home.startDate &&
+  (plan.adjustments ?? []).some((r) => r.kind === 'days' && r.from === home.startDate);
+
+// The weeks, by index, whose size as planned counts a run of other days: neither to be judged nor to
+// be compared with
+export const weeksWithOldRuns = (plan: Plan): ReadonlySet<number> =>
+  new Set(
     crossings(plan)
-      .filter(
-        ({ session, home }) =>
-          session.kind === 'run' &&
-          session.date < home.startDate &&
-          runsOn(home.startDate) !== runsOn(addDays(home.startDate, -1)),
-      )
-      .map(({ home }) => home.index),
+      .filter((c) => c.session.kind === 'run' && leftBeforeNewDays(plan, c.session, c.home))
+      .map((c) => c.home.index),
   );
-}
+
+// The number of runs planned in the week of `monday` that earlier weeks hold
+export const runsMovedOut = (plan: Plan, monday: IsoDate): number =>
+  crossings(plan).filter(
+    ({ session, home }) =>
+      session.kind === 'run' && session.date < monday && home.startDate === monday,
+  ).length;
 
 // A strength session's slot follows the others of its week, so a new one is no adjustment
 const sameTraining = (before: Session, after: Session): boolean =>
