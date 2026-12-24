@@ -1,3 +1,4 @@
+import { homesOfReduced } from './acrossweeks.js';
 import { rebuiltWeek } from './adjust.js';
 import { checkPlan } from './checks.js';
 import { withConditions } from './conditions.js';
@@ -68,14 +69,18 @@ function joined(before: Plan, current: Plan, day: IsoDate, monday: IsoDate): Pla
   const stays = current.weeks.flatMap((w) => w.sessions).filter((s) => s.date <= day);
   // A run moved to a day that stays is not planned a second time on its old day
   const planned = new Set(stays.map(plannedId));
+  const reduced = homesOfReduced(before, current, day);
   const week = (w: Week): Week => {
     const now = current.weeks.find((c) => c.startDate === w.startDate);
-    if (now === undefined || w.startDate > day) return w;
+    if (now === undefined) return w;
     const sessions: Session[] = [
       ...now.sessions.filter((s) => s.date <= day),
       ...w.sessions.filter((s) => s.date > day && !planned.has(plannedId(s))),
     ];
-    return deepEqual(sessions, w.sessions) ? w : rebuiltWeek(w, sessions, now.adjustment);
+    // Less than planned stays of a session of this week, so the limits must not judge it
+    const marked = reduced.has(w.index) && w.adjustment === undefined;
+    if (deepEqual(sessions, w.sessions) && !marked) return w;
+    return rebuiltWeek(w, sessions, marked || w.startDate <= day ? now.adjustment : undefined);
   };
   const { adjustments, ...rest } = before;
   // An activity record goes with its session, so those up to `day` are those of `current`; the

@@ -117,6 +117,19 @@ export function markHomeWeeks(
   }, after);
 }
 
+// The home weeks, by index, of the sessions up to `day` that crossed a week and that `current`
+// holds adjusted, or no longer holds while `before` does
+export function homesOfReduced(before: Plan, current: Plan, day: IsoDate): ReadonlySet<number> {
+  const held = new Set(current.weeks.flatMap((w) => w.sessions).map(plannedId));
+  const upToDay = (plan: Plan) => crossings(plan).filter(({ session }) => session.date <= day);
+  return new Set(
+    [
+      ...upToDay(current).filter(({ session }) => isAdjusted(session)),
+      ...upToDay(before).filter(({ session }) => !held.has(plannedId(session))),
+    ].map(({ home }) => home.index),
+  );
+}
+
 const sameRole = (a: Movable, b: Movable): boolean =>
   a.kind === 'run' && b.kind === 'run'
     ? getTemplate(a.templateId).role === getTemplate(b.templateId).role

@@ -6,11 +6,12 @@ import { changeDays } from './days.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
+import { marksOf } from './fixtures/weeks.js';
 import { generatePlan } from './generate.js';
 import { linkRun, unlinkLog } from './linkrun.js';
 import { countsForPaceCheck, logSession, pacedReps } from './log.js';
 import { addActivity } from './plannedactivity.js';
-import { extendPlan, lastDay, moveSession, plannedId } from './operations.js';
+import { extendPlan, lastDay, moveSession, plannedId, recalibrate } from './operations.js';
 import { runDaysOn, styleOn, unitOn } from './records.js';
 import { changeStyle } from './restyle.js';
 import { changeUnit } from './reunit.js';
@@ -289,6 +290,82 @@ describe('undoing', () => {
     expect(content(after(undone, addDays(monday, 13)))).toEqual(
       content(after(bench, addDays(monday, 13))),
     );
+  });
+});
+
+describe('undoing around a run that crossed a week', () => {
+  const today = '2026-12-01';
+  const [monday, sunday] = ['2026-12-07', '2026-12-06'] as const;
+  const runOn = (p: Plan, date: IsoDate) => runsOf(p).find((s) => s.date === date) as RunSession;
+  const crossed = (p: Plan, from: IsoDate, to: IsoDate): Plan =>
+    moveSession(p, runOn(p, from).id, to).proposed;
+  const plannedIds = (p: Plan) => p.weeks.flatMap((w) => w.sessions).map(plannedId);
+  const weekOf = (p: Plan, index: number) => p.weeks.find((w) => w.index === index) as Week;
+  // Week 3's long run on the Sunday of week 2
+  const longOnSunday = crossed(bench, monday, sunday);
+
+  it('undo of the move gives the plan from before', () => {
+    expect(undoPlan(bench, longOnSunday)).toEqual(bench);
+  });
+
+  it('undo of the move takes the done run and its log back to its planned day', () => {
+    const undone = undoPlan(bench, run(longOnSunday, runOn(longOnSunday, sunday)));
+    expect(undone.weeks).toEqual(bench.weeks);
+    expect(undone.log).toMatchObject([{ sessionId: runOn(bench, monday).id, date: monday }]);
+  });
+
+  it('undo of a later pace change keeps a done run on the Sunday it was run', () => {
+    const result = { distanceM: 10000, timeS: 2990, date: today } as const;
+    const faster = crossed(recalibrate(bench, result).proposed, monday, sunday);
+    const current = run(faster, runOn(faster, sunday));
+    const undone = undoPlan(bench, current);
+    expect(content([runOn(undone, sunday)])).toEqual(content([runOn(faster, sunday)]));
+    expect(undone.log).toEqual(current.log);
+    expect(plannedIds(undone).sort()).toEqual(plannedIds(bench).sort());
+    expect(content(weekOf(undone, 3).sessions)).toEqual(content(weekOf(longOnSunday, 3).sessions));
+    expect(content(after(undone, '2026-12-13'))).toEqual(content(after(bench, '2026-12-13')));
+  });
+
+  const shortened = (p: Plan, date: IsoDate): Plan =>
+    shortenSession(p, runOn(p, date).id, { seconds: 2600 }, today).proposed;
+
+  it.each<[string, Plan, (p: Plan) => Plan]>([
+    ['before the shortening', longOnSunday, (p) => shortened(p, sunday)],
+    ['after it', bench, (p) => crossed(shortened(p, monday), monday, sunday)],
+  ])(
+    'the week a done, shortened run was planned in stays marked, moved %s',
+    (_, before, change) => {
+      const current = change(before);
+      const undone = undoPlan(before, run(current, runOn(current, sunday)));
+      expect(marksOf(undone)).toMatchObject({ 3: 'shortened' });
+      expect(content(after(undone, sunday))).toEqual(content(after(longOnSunday, sunday)));
+    },
+  );
+
+  it('the week before stays marked when its run was shortened and done a week later', () => {
+    const later = crossed(bench, '2026-11-30', '2026-12-09');
+    const current = shortened(later, '2026-12-09');
+    const undone = undoPlan(later, run(current, runOn(current, '2026-12-09')));
+    expect(marksOf(undone)).toEqual({ 2: 'shortened', 3: 'shortened' });
+    expect(content(after(undone, '2026-12-09'))).toEqual(content(after(later, '2026-12-09')));
+  });
+
+  it('the week of a run that a trip removed stays marked when an eased run is done', () => {
+    const saturday = '2026-12-05';
+    // The long run on Friday, before Saturday's easy run
+    const longOnFriday = crossed(bench, monday, '2026-12-04');
+    const trip = { start: '2026-11-25', end: '2026-12-04', running: 'none' } as const;
+    const current = goAway(longOnFriday, trip, trip.start).proposed;
+    const undone = undoPlan(longOnFriday, run(current, runOn(current, saturday)));
+    expect(marksOf(undone)).toMatchObject({ 3: 'away' });
+    expect(content(after(undone, saturday))).toEqual(content(after(longOnFriday, saturday)));
+  });
+
+  it('a week that lost nothing gets no mark', () => {
+    const { proposed } = easeOff(longOnSunday, { start: '2026-12-04', days: 6 }, today);
+    const saturday = '2026-12-05';
+    const undone = undoPlan(longOnSunday, run(proposed, runOn(proposed, saturday)));
+    expect(marksOf(undone)).toEqual({ 2: 'easing' });
   });
 });
 

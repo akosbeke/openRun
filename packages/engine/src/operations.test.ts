@@ -6,6 +6,7 @@ import { RUNNERS } from './fixtures/runners.js';
 import { applyRealign, easeOff, goAway, rebuiltWeek } from './adjust.js';
 import { generatePlan, sortSessions } from './generate.js';
 import { getTemplate } from './library.js';
+import { logSession } from './log.js';
 import { weekOfReason } from './reasons.js';
 import {
   diffPlans,
@@ -545,6 +546,73 @@ describe('repeatWeek', () => {
       );
       expect(scopedWarnings(repeated, (x) => x === w.index)).toEqual(moved);
     }
+  });
+
+  describe('a repeated week holds the sessions planned for it', () => {
+    const [start, next] = [week(plan, 2).startDate, week(plan, 3).startDate];
+    const on = (p: Plan, date: IsoDate) =>
+      p.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run' && s.date === date);
+    const moved = (p: Plan, from: IsoDate, to: IsoDate): Plan =>
+      moveSession(p, (on(p, from) as Session).id, to).proposed;
+    const later = (date: IsoDate) => addDays(date, 7);
+    const lastRun = week(plan, 2)
+      .sessions.filter((s) => s.kind === 'run')
+      .at(-1) as Session;
+    const sunday = addDays(start, 6);
+
+    const planned = (p: Plan) => p.weeks.flatMap((w) => w.sessions).map(plannedId);
+    const copyOf = (p: Plan) => week(repeatWeek(p, 2).proposed, 3);
+    // The copy of the week as it was planned
+    const usual = copyOf(plan);
+
+    it('one moved in from the week before', () => {
+      const from = (week(plan, 1).sessions.at(-1) as Session).date;
+      const before = moved(plan, from, addDays(start, 2));
+      expect(on(before, addDays(start, 2))).toMatchObject({ movedFrom: from });
+      const after = repeatWeek(before, 2).proposed;
+      expect(week(after, 3)).toEqual(usual);
+      expect(week(after, 2)).toEqual(week(before, 2));
+      expect(new Set(planned(after)).size).toBe(planned(after).length);
+    });
+
+    it('one moved out to the week before', () => {
+      const before = moved(plan, start, addDays(start, -1));
+      const after = repeatWeek(before, 2).proposed;
+      expect(week(after, 3)).toEqual(usual);
+      expect(on(after, addDays(start, -1))).toEqual(on(before, addDays(start, -1)));
+    });
+
+    it('one moved out to the week after, which moves on with that week', () => {
+      const before = moved(plan, lastRun.date, addDays(next, 2));
+      const after = repeatWeek(before, 2).proposed;
+      expect(week(after, 3)).toEqual(usual);
+      expect(on(after, later(addDays(next, 2)))).toMatchObject({ movedFrom: lastRun.date });
+      expect(new Set(planned(after)).size).toBe(planned(after).length);
+    });
+
+    it('one planned for the next week but run in the repeated one', () => {
+      const before = moved(plan, next, sunday);
+      const { id, date } = on(before, sunday) as Session;
+      const done = logSession(before, { sessionId: id, date, status: 'done', effort: 3 }, date);
+      const after = repeatWeek(done, 2).proposed;
+      expect(week(after, 3)).toEqual(usual);
+      expect(on(after, sunday)).toEqual({ ...on(done, sunday), movedFrom: later(next) });
+      expect(after.log).toEqual(done.log);
+      expect(on(after, later(next))).toBeUndefined();
+      expect(new Set(planned(after)).size).toBe(planned(after).length);
+    });
+
+    it('keeps a move within the week', () => {
+      const within = moved(moved(plan, next, sunday), lastRun.date, addDays(start, 4));
+      expect(copyOf(within).sessions).toContainEqual(
+        expect.objectContaining({ date: addDays(start, 11), movedFrom: later(lastRun.date) }),
+      );
+    });
+
+    it('all on their planned days when one that crossed left its day to another', () => {
+      const out = moved(plan, start, addDays(start, -1));
+      expect(copyOf(moved(out, lastRun.date, start))).toEqual(usual);
+    });
   });
 
   it('leaves a repeated plan out of regeneration with a typed error', () => {

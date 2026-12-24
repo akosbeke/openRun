@@ -553,19 +553,29 @@ export function plannedId(s: Session): string {
     : s.id;
 }
 
-// A copied week keeps each moved session's marker a week behind its date
-function movedWeek(w: Week): Week {
-  return {
-    ...w,
-    index: w.index + 1,
-    startDate: addDays(w.startDate, 7),
-    sessions: w.sessions.map((s) => {
-      const next = relocated(s, addDays(s.date, 7));
-      return (next.kind === 'run' || next.kind === 'strength') && next.movedFrom !== undefined
-        ? { ...next, movedFrom: addDays(next.movedFrom, 7) }
-        : next;
-    }),
-  };
+// The days after `weekEnd` move on a week, and with them the planned day of a session, wherever it is
+const plannedLater = <S extends Session>(s: S, weekEnd: IsoDate): S =>
+  isMovable(s) && s.movedFrom !== undefined && s.movedFrom > weekEnd
+    ? { ...s, movedFrom: addDays(s.movedFrom, 7) }
+    : s;
+
+const movedWeek = (w: Week, weekEnd: IsoDate): Week => ({
+  ...w,
+  index: w.index + 1,
+  startDate: addDays(w.startDate, 7),
+  sessions: w.sessions.map((s) => plannedLater(relocated(s, addDays(s.date, 7)), weekEnd)),
+});
+
+// The sessions planned for a week, for its copy: one that crossed a week is back on its planned day.
+// Where another session has that day now, all are on their planned days.
+function asPlannedWeek(w: Week): Week {
+  const isHere = (s: Session): boolean => mondayOf(s.date) === mondayOf(w.startDate);
+  if (w.sessions.every(isHere)) return w;
+  const onPlannedDay = (s: Session): Session =>
+    isMovable(s) && s.movedFrom !== undefined ? movedTo(s, s.movedFrom) : s;
+  const sessions = w.sessions.map((s) => (isHere(s) ? s : onPlannedDay(s)));
+  const clash = new Set(sessions.map((s) => `${s.date} ${s.kind}`)).size < sessions.length;
+  return withSessions(w, clash ? w.sessions.map(onPlannedDay) : sessions);
 }
 
 // A planned activity belongs to its date: no copy of a week repeats it
@@ -643,7 +653,9 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
       ? plan.weeks.findIndex((w) => w.index === weekIndex)
       : -1;
   if (at < 0) throw new InvalidRequestError('weekIndex', 'is not a week of the plan');
-  const weekEnd = addDays((plan.weeks[at] as Week).startDate, 6);
+  const { startDate } = plan.weeks[at] as Week;
+  const weekEnd = addDays(startDate, 6);
+  const copied = asPlannedWeek(withoutActivities(plannedWeeks(plan)[at] as Week));
   const proposed: Plan = withConditions({
     ...plan,
     phases: plan.phases.map((p) => ({
@@ -653,8 +665,12 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
     })),
     weeks: withActivitiesOnTheirDates(
       [
-        ...plan.weeks.slice(0, at + 1),
-        ...plan.weeks.slice(at).map((w) => movedWeek(withoutActivities(w))),
+        ...plan.weeks.slice(0, at + 1).map((w) => ({
+          ...w,
+          sessions: w.sessions.map((s) => plannedLater(s, weekEnd)),
+        })),
+        movedWeek(copied, addDays(startDate, -1)),
+        ...plan.weeks.slice(at + 1).map((w) => movedWeek(withoutActivities(w), weekEnd)),
       ],
       plan.weeks.slice(at + 1).flatMap((w) => w.sessions.filter((s) => s.kind === 'activity')),
     ),
