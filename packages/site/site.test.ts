@@ -30,6 +30,25 @@ it('allows nothing from another host, and no scripts', () => {
   expect(policy).not.toMatch(/script-src|unsafe-inline|https?:/);
 });
 
+describe('features.html', () => {
+  const html = bytes('features.html').toString();
+  const shared = (from: string) => from.match(/<(header|footer)[^]*?<\/\1>/g);
+
+  it('has a place for the list, and the header and footer of the start page', () => {
+    expect(html).toContain('<!-- docs/FEATURES.md -->');
+    expect(shared(html)).toEqual(shared(bytes('index.html').toString()));
+  });
+
+  it('has nothing that the policy blocks', () => {
+    expect(html).not.toMatch(/<script|<style|\sstyle=/);
+  });
+
+  it('gives its own address', () => {
+    expect(html).toContain('<link rel="canonical" href="https://plansays.run/features" />');
+    expect(html).toContain('<meta property="og:url" content="https://plansays.run/features" />');
+  });
+});
+
 describe('index.html', () => {
   const html = bytes('index.html').toString();
   const matches = (pattern: RegExp) => [...html.matchAll(pattern)];
