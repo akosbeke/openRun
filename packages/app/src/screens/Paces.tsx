@@ -1,10 +1,9 @@
 import type { FC } from 'react';
 import type { IsoDate, Plan, RaceSession } from '@plansays/engine';
 import { unbroken } from '@plansays/text';
-import { BackLink } from '../components/BackLink';
+import { BackToPlan } from '../components/BackToPlan';
 import { PlanDetails } from '../components/PlanEnd';
 import { Group } from '../components/ui/Group';
-import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Row } from '../components/ui/Row';
 import { raceSession } from '../lib/dates';
@@ -39,15 +38,7 @@ export const Paces: FC<Props> = ({ plan, date, today }) => {
   const race = raceSession(plan);
   return (
     <div className="plan">
-      <PageHeader
-        back={
-          <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>
-            <Icon name="back" />
-          </BackLink>
-        }
-        title={shared.place.paces}
-        ownWords
-      />
+      <PageHeader back={<BackToPlan date={date} />} title={shared.place.paces} ownWords />
       {race && <FitnessToday plan={plan} date={date} today={today} race={race} />}
       <PlanDetails plan={plan} />
     </div>

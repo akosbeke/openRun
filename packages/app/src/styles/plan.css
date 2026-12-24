@@ -5,15 +5,10 @@
   gap: 18px;
 }
 
-/* The overview: figures, the volume of the weeks, and the fitness row */
+/* The overview: figures and the volume of the weeks */
 
 .panel > .figures + .chart {
   margin-top: 18px;
-}
-
-.chart + .row {
-  margin-top: var(--space-3);
-  border-top: 1px solid var(--line);
 }
 
 /* Not feeling well, or going away */

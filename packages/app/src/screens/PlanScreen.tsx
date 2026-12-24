@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import type { ActivityRecord, DistanceUnit, IsoDate, Plan, RaceResult } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { ActivitySheet } from '../components/ActivitySheet';
-import { BackLink } from '../components/BackLink';
+import { BackToPlan } from '../components/BackToPlan';
 import { AdjustPanel } from '../components/AdjustPanel';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { PastPlanRows, PlanDetails, hasPastPlans, plansSummary } from '../components/PlanEnd';
@@ -129,11 +129,7 @@ const ReadOnlyPlan: FC<Common & ReadOnly> = ({ plan, date, today, activities, re
   return (
     <div className="plan columns">
       <PageHeader
-        back={
-          <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>
-            <Icon name="back" />
-          </BackLink>
-        }
+        back={<BackToPlan date={date} />}
         title={title}
         ownWords={plan.request.kind !== 'race'}
         sub={[
@@ -220,7 +216,7 @@ const CurrentPlan: FC<Common & Editable> = ({
   const changeProps = { plan, today, pendingIds, propose, onClose: close };
   return (
     <div className="plan columns">
-      <ScreenHeader title={text.shared.place.plan} sub={headerLine(plan, today, unit, text)} />
+      <ScreenHeader title={place.plan} sub={headerLine(plan, today, unit, text)} />
       <div className="column">
         <PlanOverview
           plan={plan}

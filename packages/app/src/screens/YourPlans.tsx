@@ -1,9 +1,8 @@
 import type { FC } from 'react';
-import { chainEnd, chainPart } from '@plansays/engine';
 import type { IsoDate, Plan } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { followerStart } from '@plansays/training';
-import { BackLink } from '../components/BackLink';
+import { BackToPlan } from '../components/BackToPlan';
 import { PastPlanRows, Status, hasPastPlans, nextText } from '../components/PlanEnd';
 import type { Chain } from '../components/PlanEnd';
 import { Button } from '../components/ui/Button';
@@ -12,7 +11,7 @@ import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Row } from '../components/ui/Row';
 import type { ArchiveList } from '../lib/archiveStore';
-import { weekOn } from '../lib/dates';
+import { planPart, weekOn } from '../lib/dates';
 import { toHash } from '../lib/route';
 import { planDates } from '../lib/session';
 import { useText } from '../lib/text';
@@ -39,16 +38,14 @@ function CurrentPlan({
 }) {
   const unit = useUnit();
   const text = useText();
-  const week = weekText(chainPart(plan, next) ?? plan, today, text);
+  const { shown, end } = planPart(plan, next);
+  const week = weekText(shown, today, text);
   return (
     <Group label={text.plan.group.now}>
       <Row
         title={text.shared.planName(plan.request, unit)}
         ownWords={plan.request.kind !== 'race'}
-        sub={[
-          planDates(plan, text, chainEnd(plan, next)),
-          ...(week === undefined ? [] : [week]),
-        ].join(' · ')}
+        sub={[planDates(plan, text, end), ...(week === undefined ? [] : [week])].join(' · ')}
         href={toHash({ name: 'plan' }, date)}
       />
     </Group>
@@ -115,15 +112,7 @@ export const YourPlans: FC<{
   const { plan: words, shared } = useText();
   return (
     <div className="plan">
-      <PageHeader
-        back={
-          <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>
-            <Icon name="back" />
-          </BackLink>
-        }
-        title={shared.place.yourPlans}
-        ownWords
-      />
+      <PageHeader back={<BackToPlan date={date} />} title={shared.place.yourPlans} ownWords />
       <CurrentPlan plan={plan} date={date} today={today} next={chain.next?.plan} />
       <NextPlan
         plan={plan}

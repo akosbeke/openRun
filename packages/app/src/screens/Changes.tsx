@@ -3,13 +3,11 @@ import type { FC } from 'react';
 import type { IsoDate } from '@plansays/engine';
 import { localToday } from '../lib/dates';
 import { focusOn, focusTitle } from '../lib/pageFocus';
-import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import type { HistoryEntry } from '@plansays/training';
-import { BackLink } from '../components/BackLink';
+import { BackToPlan } from '../components/BackToPlan';
 import { Button } from '../components/ui/Button';
-import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { Row } from '../components/ui/Row';
@@ -67,15 +65,7 @@ export const Changes: FC<{
   };
   return (
     <div className="plan">
-      <PageHeader
-        back={
-          <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>
-            <Icon name="back" />
-          </BackLink>
-        }
-        title={shared.place.changes}
-        ownWords
-      />
+      <PageHeader back={<BackToPlan date={date} />} title={shared.place.changes} ownWords />
       <Panel>
         {history.length === 0 ? (
           <p className="plan-text">{words.none}</p>

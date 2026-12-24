@@ -1,10 +1,9 @@
 import type { FC } from 'react';
 import type { ActivityRecord, IsoDate, Plan, RaceResult } from '@plansays/engine';
 import type { StartTimes } from '@plansays/training';
-import { BackLink } from '../components/BackLink';
+import { BackToPlan } from '../components/BackToPlan';
 import type { Chain } from '../components/PlanEnd';
 import { PlanWeeks } from '../components/PlanWeeks';
-import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { planPart } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
@@ -27,11 +26,7 @@ export const AllWeeks: FC<{
   return (
     <div className="plan">
       <PageHeader
-        back={
-          <BackLink className="icon-button" href={toHash({ name: 'plan' }, date)}>
-            <Icon name="back" />
-          </BackLink>
-        }
+        back={<BackToPlan date={date} />}
         title={text.shared.place.weeks}
         ownWords
         sub={text.plan.allWeeks.sub}
