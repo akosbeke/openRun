@@ -1,5 +1,12 @@
 import { InvalidRequestError } from './errors.js';
-import { countsForPaceCheck, logFor, logSession, runById, runByPlannedId } from './log.js';
+import {
+  countsForPaceCheck,
+  doneDays,
+  logFor,
+  logSession,
+  runById,
+  runByPlannedId,
+} from './log.js';
 import { deepEqual, moveSession, relocated } from './operations.js';
 import { matchRecording } from './recording.js';
 import type {
@@ -14,13 +21,15 @@ import type {
 } from './types.js';
 import { watchWorkout } from './watch.js';
 
-// Moves the session to the day it was run
+// Moves the session to the day it was run. waiting: ids of sessions done on a treadmill whose speeds
+// are still to be typed; they stay on their day, as a logged session does
 export function onRunDay(
   plan: Plan,
   session: RunSession,
   runDate: IsoDate,
+  waiting: readonly string[],
 ): { readonly plan: Plan; readonly session: RunSession; readonly movedFrom?: MovedFrom } {
-  if (runDate === session.date) return { plan, session };
+  if (runDate === session.date || doneDays(plan, waiting).has(runDate)) return { plan, session };
   let target: Plan;
   try {
     target = moveSession(plan, session.id, runDate).proposed;
@@ -37,8 +46,14 @@ export function onRunDay(
 // A run done before its planned day is logged on that day, even when it is after today
 export const logDay = (date: IsoDate, today: IsoDate): IsoDate => (date > today ? date : today);
 
-// Decides what to log for a finished run of the workout sent to the watch
-export function importRun(plan: Plan, sent: SentWorkout, run: FoundRun, today: IsoDate): RunImport {
+// Decides what to log for a finished run of the workout sent to the watch. waiting: as in onRunDay
+export function importRun(
+  plan: Plan,
+  sent: SentWorkout,
+  run: FoundRun,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): RunImport {
   const session = runByPlannedId(plan, sent.plannedId);
   if (!session) return { kind: 'skipped', reason: 'gone' };
   if (logFor(plan, session.id)) return { kind: 'skipped', reason: 'alreadyLogged' };
@@ -55,7 +70,7 @@ export function importRun(plan: Plan, sent: SentWorkout, run: FoundRun, today: I
       sent.workout,
     ),
   );
-  const placed = onRunDay(plan, session, run.date);
+  const placed = onRunDay(plan, session, run.date, waiting);
   const { id, date } = placed.session;
   const match =
     !changed && countsForPaceCheck(placed.session)

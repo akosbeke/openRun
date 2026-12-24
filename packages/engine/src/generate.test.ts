@@ -1,6 +1,7 @@
 import { addDays, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError, PlanTooLongError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
+import { RUNNERS } from './fixtures/runners.js';
 import {
   fitQuality,
   fitToBudget,
@@ -16,8 +17,9 @@ import type { WeekFrame } from './generate.js';
 import { getTemplate } from './library.js';
 import type { Template } from './library.js';
 import { buildProfile } from './profile.js';
-import { buildRunSession } from './steps.js';
+import { buildRunSession, mainSetS } from './steps.js';
 import {
+  MIN_SIZED_QUALITY_S,
   BASE_EASY_VARIANTS,
   LEVEL_LIMITS,
   LOADED_PHASES,
@@ -337,6 +339,34 @@ describe('generatePlan', () => {
     expect(fitToBudget(input, 60).estimatedDurationS).toBe(
       fitToBudget({ ...input, progress: 0 }, Infinity).estimatedDurationS,
     );
+  });
+
+  it('sizes a progression run to fit the week with its warm-up and cool-down', () => {
+    const { profile } = buildProfile(bench);
+    const input = {
+      template: getTemplate('progression'),
+      date: '2026-12-03',
+      slot: 1,
+      targetS: 3000,
+      progress: 0,
+      isCutback: false,
+      profile,
+      why: [],
+      unit: 'km' as const,
+    };
+    const fitted = fitToBudget(input, 3000);
+    expect(fitted.estimatedDurationS).toBeLessThanOrEqual(3000);
+    expect(fitted.estimatedDurationS).toBeGreaterThan(2700);
+    expect(fitted.blocks.flatMap((b) => b.steps.map((s) => s.target.effort))).toEqual([2, 3, 4]);
+    // Not so short that nothing is left of it
+    expect(mainSetS(fitToBudget(input, 60), profile)).toBeGreaterThan(MIN_SIZED_QUALITY_S - 300);
+  });
+
+  it('puts a progression run in a plan', () => {
+    const sessions = Object.values(RUNNERS)
+      .flatMap((r) => generatePlan(r).weeks)
+      .flatMap((w) => w.sessions);
+    expect(sessions.some((s) => s.kind === 'run' && s.templateId === 'progression')).toBe(true);
   });
 
   describe('after run/walk weeks', () => {

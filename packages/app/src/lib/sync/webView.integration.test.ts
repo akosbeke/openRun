@@ -155,7 +155,8 @@ async function onServer() {
 
 // A change made on the phone, which is up to date
 async function phoneChanges(op: Operation): Promise<void> {
-  const { doc, generation, version } = await onServer();
+  const { doc, generation, ...seen } = await onServer();
+  const { version } = seen;
   const expected = fingerprint(applyOperation(doc, op).doc);
   const answer = await phone.send(
     {
@@ -165,6 +166,7 @@ async function phoneChanges(op: Operation): Promise<void> {
       ...('entry' in op && { expect: expected }),
     },
     generation,
+    seen,
   );
   if (answer.status !== 'applied') throw new Error(`The phone's change was ${answer.status}`);
 }

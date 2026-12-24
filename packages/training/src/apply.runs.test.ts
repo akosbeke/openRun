@@ -413,6 +413,57 @@ describe('applyOperation: importRuns', () => {
   });
 });
 
+describe('a run done on the treadmill that waits for its speeds', () => {
+  const [waits, later] = plan.weeks
+    .map((w) => w.sessions.filter((s): s is RunSession => s.kind === 'run'))
+    .find((list) => list.length > 1 && list.every((s) => s.date <= TODAY)) as [
+    RunSession,
+    RunSession,
+  ];
+  const item = { planId: 'p1', plannedId: waits.id, date: waits.date, workoutId: 'w0' };
+
+  it('keeps its day when another run of the week was done on it', () => {
+    const { doc, outcome } = imported(
+      docOf(plan),
+      input([{ session: later, workoutId: 'w1', date: waits.date }], { treadmill: [item] }),
+    );
+    expect(outcome.moved).toEqual([]);
+    expect(outcome.state.treadmill).toEqual([item]);
+    expect(chainOf(doc).current.plan.weeks).toEqual(plan.weeks);
+    expect(logFor(chainOf(doc).current.plan, later.id)).toMatchObject({ runId: 'w1' });
+  });
+
+  it('keeps its day when another run is linked to its day', () => {
+    const records = [recordOf('r1', `${waits.date}T12:00:00.000Z`)];
+    const doc = applyOperation(docOf(plan), make({ op: 'recordRuns', args: { records } })).doc;
+    const link = make({
+      op: 'linkRun',
+      args: { runId: 'r1', sessionId: later.id, moveEntryId: 'm1' },
+    });
+    const after = applyOperation(doc, { ...link, waiting: [waits.id] }).doc;
+    expect(chainOf(after).current.plan.weeks).toEqual(plan.weeks);
+    expect(logFor(chainOf(after).current.plan, later.id)).toMatchObject({ runId: 'r1' });
+  });
+
+  it('takes its speeds before its planned day, as any run done early', () => {
+    const today = addDays(waits.date, -1);
+    const entry = {
+      sessionId: waits.id,
+      date: waits.date,
+      status: 'done' as const,
+      where: 'treadmill' as const,
+      effort: 5,
+      ...(countsForPaceCheck(waits) && {
+        repKph: pacedReps(waits, 'km').map((r) => r.plannedKph),
+      }),
+    };
+    const log = { ...make({ op: 'logSession', args: { entry } }), today };
+    const { doc } = applyOperation(docOf(plan), { ...log, waiting: [waits.id] });
+    expect(logFor(chainOf(doc).current.plan, waits.id)).toEqual(entry);
+    expect(() => applyOperation(docOf(plan), log)).toThrow(InvalidRequestError);
+  });
+});
+
 describe('applyOperation: linkRun and unlinkRun', () => {
   const run = (id: string, date: IsoDate, over: Partial<RunRecord> = {}): RunRecord => ({
     ...recordOf(id, `${date}T12:00:00.000Z`),

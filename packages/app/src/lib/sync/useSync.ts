@@ -39,7 +39,7 @@ const none = () => () => undefined;
 const nothing = () => undefined;
 
 function stored(
-  store: Pick<TrainingStore, 'doc' | 'replace'>,
+  store: Pick<TrainingStore, 'doc' | 'replace' | 'forgetTreadmill'>,
   waiting: () => readonly string[],
   language: () => string,
 ): Connected | undefined {
@@ -60,7 +60,7 @@ function stored(
 // One controller per app run: a replace from the server restarts the app, or is shown in place in the
 // web view of a server. store: its replace reports the save as an operation's save is
 export function useSync(
-  store: Pick<TrainingStore, 'doc' | 'replace'>,
+  store: Pick<TrainingStore, 'doc' | 'replace' | 'forgetTreadmill'>,
   // The language in use with the region, sent with every sync request
   language: () => string,
   // The ids of the treadmill runs waiting for their speeds, sent with it
