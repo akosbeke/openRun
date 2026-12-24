@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import { chainEnd, chainPart } from '@plansays/engine';
-import type { DistanceUnit, IsoDate, Plan } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { followerStart } from '@plansays/training';
 import { BackLink } from '../components/BackLink';
