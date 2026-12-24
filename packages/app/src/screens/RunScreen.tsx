@@ -145,16 +145,20 @@ function BestEfforts({
 }
 
 // pendingTreadmill: the treadmill runs that wait for their speeds; takenRunIds: the runs linked in
-// any plan or waiting for their speeds, with their copies
+// any plan or waiting for their speeds, with their copies; copies: the ids of this run's recordings, as
+// two apps can record one run
 type LinkProps = {
   pendingTreadmill: readonly PendingTreadmill[];
   takenRunIds: ReadonlySet<string>;
+  copies: ReadonlySet<string>;
   onLink: OnLink;
   onUnlink: (runId: string) => void;
 };
 
-const linkedLog = (run: RunSummary, plan: Plan | undefined) =>
-  plan?.log?.find((l) => l.status === 'done' && l.runId === run.id);
+type LinkedLog = SessionLog & { readonly runId: string };
+
+const linkedLogs = (plan: Plan | undefined): readonly LinkedLog[] =>
+  plan?.log?.filter((l): l is LinkedLog => l.status === 'done' && l.runId !== undefined) ?? [];
 
 function linkedNameId(plan: Plan, log: SessionLog): RunNameId {
   const session = findSession(plan, log.sessionId);
@@ -263,14 +267,14 @@ function PlannedLink({
   takenRunIds,
   onLink,
   onUnlink,
-}: LinkProps & { run: RunSummary; plan: Plan; linked: SessionLog | undefined }) {
+}: Omit<LinkProps, 'copies'> & { run: RunSummary; plan: Plan; linked: LinkedLog | undefined }) {
   if (linked) {
     return (
       <UnlinkRun
         key={linked.sessionId}
         planned={linkedNameId(plan, linked)}
         attached={linked.runAttached === true}
-        onUnlink={() => onUnlink(run.id)}
+        onUnlink={() => onUnlink(linked.runId)}
       />
     );
   }
@@ -324,6 +328,7 @@ export function RunScreen({
   records,
   deleting = false,
   onDelete,
+  copies,
   ...link
 }: LinkProps & {
   run: RunSummary;
@@ -344,7 +349,9 @@ export function RunScreen({
   const pace = averagePaceS(run, unit);
   const points = track.kind === 'ready' ? track.track : [];
   const hr = hrSummary(points);
-  const linked = linkedLog(run, plan);
+  const logs = linkedLogs(plan);
+  const own = logs.find((l) => l.runId === run.id);
+  const linked = own ?? logs.find((l) => copies.has(l.runId));
   // The linked log holds the effort the runner last gave; the record keeps the Watch rating
   const effort = linked?.effort ?? run.effort;
   const splits = run.location === 'outdoor' ? unitSplits(points, unit) : [];
@@ -430,7 +437,7 @@ export function RunScreen({
           <Row title={words.source} value={text.sourceName(run.source)} />
         </Panel>
         {plan && !deleting && <PlannedLink {...link} run={run} plan={plan} linked={linked} />}
-        <DeleteRun linked={linked !== undefined} onDelete={onDelete} />
+        <DeleteRun linked={own !== undefined} onDelete={onDelete} />
       </div>
     </div>
   );

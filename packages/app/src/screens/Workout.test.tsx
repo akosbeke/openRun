@@ -471,6 +471,23 @@ describe('Workout logging', () => {
     expect(pressed('Effort', '8')).toBe('true');
   });
 
+  it('takes the speeds of a treadmill run done before its planned day', () => {
+    render(
+      <Workout
+        plan={benchmark}
+        date="2026-11-25"
+        id={CRUISE}
+        {...props}
+        today="2026-11-25"
+        pendingTreadmill={[
+          { planId: 'p1', plannedId: CRUISE, sessionId: CRUISE, date: '2026-11-25', effort: 8 },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add your treadmill speeds' }));
+    expect(screen.getByRole('dialog', { name: 'Log run' })).toBeTruthy();
+  });
+
   it('saves the log through onLog', () => {
     const onLog = vi.fn<(entry: SessionLog) => void>();
     render(<Workout plan={benchmark} date="2026-12-01" id={CRUISE} {...props} onLog={onLog} />);

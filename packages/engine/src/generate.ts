@@ -38,6 +38,7 @@ import {
   PRE_RACE_EASY_DAYS_OUT,
   PRE_RACE_REST_DAYS,
   QUALITY_CAPACITY_S,
+  MIN_SIZED_QUALITY_S,
   QUALITY_FIT_STEP,
   RACE_PLAN_CONTINUOUS_MIN,
   RECOVERY_LAST_WEEK_STRIDES,
@@ -72,7 +73,7 @@ import { preRaceKm, volumeCurve } from './volumes.js';
 import type { WeekVolume } from './volumes.js';
 
 // Also raised when an operation gives another result, so an older server asks for its update
-export const ENGINE_VERSION = '0.4.0';
+export const ENGINE_VERSION = '0.6.0';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type RunWalkRequest = Extract<PlanRequest, { kind: 'runWalk' }>;
@@ -321,9 +322,19 @@ function runsThatFit(
 }
 
 // The largest progress, in QUALITY_FIT_STEP steps down to 0, whose session fits the time budget
-// (progress 0 if none fits)
+// (progress 0 if none fits). A session sized by time ignores progress: its size steps down instead, as
+// the warm-up and cool-down come on top of it
 export function fitToBudget(input: SessionInput, budgetS: number): RunSession {
   let session = buildRunSession(input);
+  if (input.template.params.kind === 'mixed') {
+    const stepS = easyStepS(input.profile, input.unit) / 2;
+    let { targetS } = input;
+    while (session.estimatedDurationS > budgetS && targetS - stepS >= MIN_SIZED_QUALITY_S) {
+      targetS -= stepS;
+      session = buildRunSession({ ...input, targetS });
+    }
+    return session;
+  }
   for (let progress = input.progress; session.estimatedDurationS > budgetS && progress > 0;) {
     progress = Math.max(0, progress - QUALITY_FIT_STEP);
     session = buildRunSession({ ...input, progress });

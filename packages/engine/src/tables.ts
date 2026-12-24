@@ -209,6 +209,9 @@ export const MAX_EASY_RUN_S: Record<Level, number> = {
 export const QUALITY_CAPACITY_S = 30 * 60;
 // ≈ Quality sessions that overrun the week's per-run time budget step their progress down by this.
 export const QUALITY_FIT_STEP = 0.1;
+// ≈ The shortest main set of a quality session sized by time, such as a progression run; as short as
+// the shortest continuous tempo.
+export const MIN_SIZED_QUALITY_S = 20 * 60;
 // Race week: no runs on these days before the race; an easy run this many days out.
 export const PRE_RACE_REST_DAYS = 2;
 export const PRE_RACE_EASY_DAYS_OUT = 3;

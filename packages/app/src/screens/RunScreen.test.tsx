@@ -46,6 +46,7 @@ const RECORDS = '#/records?date=2026-12-15';
 const linking = {
   pendingTreadmill: [],
   takenRunIds: new Set<string>(),
+  copies: new Set<string>(),
   onLink: vi.fn(),
   onUnlink: vi.fn(),
 };
@@ -67,6 +68,7 @@ const show = (
     track?: TrackState;
     pendingTreadmill?: PendingTreadmill[];
     takenRunIds?: ReadonlySet<string>;
+    copies?: ReadonlySet<string>;
     onLink?: OnLink;
     onUnlink?: (runId: string) => void;
   } = {},
@@ -651,6 +653,29 @@ describe('RunScreen linking', () => {
   it('offers nothing for a run that is linked already', () => {
     show(run, { plan: linkedTo() });
     expect(offer()).toBeNull();
+  });
+
+  it('unlinks the other recording of the run, the one that is linked', () => {
+    const onUnlink = vi.fn();
+    show(
+      { ...run, id: 'w2' },
+      {
+        plan: linkedTo(),
+        onUnlink,
+        takenRunIds: new Set(['w1', 'w2']),
+        copies: new Set(['w1', 'w2']),
+      },
+    );
+    expect(offer()).toBeNull();
+    const sheet = openUnlink();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Unlink' }));
+    expect(onUnlink).toHaveBeenCalledExactlyOnceWith('w1');
+  });
+
+  it('says a delete keeps the log only of the recording that is linked', () => {
+    show({ ...run, id: 'w2' }, { plan: linkedTo(), copies: new Set(['w1', 'w2']) });
+    fireEvent.click(screen.getByRole('button', { name: text.progress.run.delete.open }));
+    expect(screen.getByText(unbroken(text.progress.run.delete.body(false)))).toBeTruthy();
   });
 
   it('offers nothing, and nothing to unlink, for a run that is taken', () => {
