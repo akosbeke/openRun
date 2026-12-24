@@ -357,8 +357,9 @@ function scrollToWeek(index: number) {
 // show: opens the earlier weeks if the week is one of them, then scrolls to it
 export type WeeksHandle = { show: (index: number) => void };
 
-// until: the plan's last day, when its follower takes over within the week; propose: with it the
-// sessions can be dragged to another day
+// until: the plan's last day, when its follower takes over within the week; drag: with it the
+// sessions can be dragged to another day. Its plan is the whole one, as `plan` can be cut at `until`
+// and then lack the week a session was planned in
 export function PlanWeeks({
   plan,
   ctx,
@@ -366,7 +367,7 @@ export function PlanWeeks({
   activities,
   until,
   readOnly = false,
-  propose,
+  drag,
   ref,
 }: {
   plan: Plan;
@@ -375,7 +376,7 @@ export function PlanWeeks({
   activities: readonly ActivityRecord[];
   until?: IsoDate | undefined;
   readOnly?: boolean;
-  propose?: Propose;
+  drag?: { plan: Plan; propose: Propose };
   ref?: Ref<WeeksHandle>;
 }) {
   const text = useText();
@@ -392,20 +393,20 @@ export function PlanWeeks({
   const today = readOnly || ctx.today > (until ?? chainEnd(plan)) ? undefined : ctx.today;
   const dayCtx = { ...ctx, activities };
   // Kept while a session is dragged, as working them out for a long plan takes a while
-  const draggable = propose !== undefined;
+  const wholePlan = drag?.plan;
   const dragDays = useMemo<DragDays>(
     () =>
       new Map(
-        draggable
+        wholePlan
           ? plan.weeks
               .flatMap((w) => w.sessions)
               .filter((s) => s.kind === 'run' || s.kind === 'strength')
-              .map((s) => [s.id, moveDays(plan, s, ctx.today, until)])
+              .map((s) => [s.id, moveDays(wholePlan, s, ctx.today, until)])
           : [],
       ),
-    [draggable, plan, ctx.today, until],
+    [wholePlan, plan, ctx.today, until],
   );
-  const { weeks, dragging } = useSessionDrag(plan, dragDays, propose);
+  const { weeks, dragging } = useSessionDrag(plan, dragDays, drag?.propose);
   const isOver = (week: Week) => today !== undefined && lastDay(week) < today;
   const earlier = plan.weeks.filter(isOver);
   useImperativeHandle(ref, () => ({

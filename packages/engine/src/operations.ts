@@ -860,7 +860,8 @@ function dayRefusal(
 }
 
 // The days moveSession accepts, in order; past days are the caller's to drop. until: as there. Doesn't
-// check the plan, as a page asks this for every session it shows
+// check the plan, as a page asks this for every session it shows. Throws when no week holds the
+// session's planned day, so it takes the whole plan, not one cut by cutPlanAt
 export function moveDays(plan: Plan, sessionId: string, until?: IsoDate): IsoDate[] {
   if (until !== undefined) isoDate(until, 'until');
   const session = movableSession(plan, sessionId);

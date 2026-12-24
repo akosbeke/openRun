@@ -537,7 +537,7 @@ describe('dragging a session', () => {
         ctx={{ plan, today, pendingIds: [] }}
         activities={[]}
         href={(id) => `#/workout/${id}`}
-        propose={propose}
+        drag={{ plan, propose }}
         {...(options.until !== undefined && { until: options.until })}
       />,
     );
@@ -617,7 +617,7 @@ describe('dragging a session', () => {
         ctx={{ plan: benchmark, today: '2026-12-04', pendingIds: [] }}
         activities={[]}
         href={(id) => `#/workout/${id}`}
-        propose={propose}
+        drag={{ plan: benchmark, propose }}
       />,
     );
     dragOver('2026-12-07', '2026-12-06');
@@ -673,8 +673,11 @@ describe('dragging a session', () => {
         ctx={{ plan: benchmark, today: TODAY, pendingIds: [] }}
         activities={[]}
         href={(id) => `#/workout/${id}`}
-        propose={() => {
-          throw new InvalidRequestError('toDate', 'other week', { code: 'move-other-week' });
+        drag={{
+          plan: benchmark,
+          propose: () => {
+            throw new InvalidRequestError('toDate', 'other week', { code: 'move-other-week' });
+          },
         }}
       />,
     );
