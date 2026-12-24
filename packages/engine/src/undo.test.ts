@@ -1,7 +1,7 @@
 import { easeOff, goAway } from './adjust.js';
 import { checkPlan } from './checks.js';
 import { atAltitude } from './conditions.js';
-import { addDays, mondayOf } from './dates.js';
+import { addDays, mondayOf, WEEKDAYS } from './dates.js';
 import { changeDays } from './days.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
@@ -423,5 +423,74 @@ describe('undoing a planned activity', () => {
     expect(records(undone)).toHaveLength(1);
     expect(runsOf(undone).find((r) => r.id === shortened.id)).toEqual(shortened);
     expect(() => checkPlan(undone)).not.toThrow();
+  });
+});
+
+describe('undo after a run that crossed a week took the planned day of another', () => {
+  const sunday = '2026-12-13';
+  const from = '2026-12-14';
+  const moved = moveSession(bench, '2026-12-14-run-1', sunday).proposed;
+  const long = onDay(moved, sunday).find((s) => s.kind === 'run') as RunSession;
+  const days = runDaysOn(moved, from);
+  const change = { from, days: { ...days, longRunDay: 'thu' } } as const;
+  const logOf = (sessionId: string, date: IsoDate) =>
+    ({ sessionId, date, status: 'done', effort: 5 }) as const;
+  const isDone = (p: Plan) => logSession(p, logOf(long.id, sunday), sunday);
+
+  it.each<[string, (p: Plan) => Plan, readonly string[]]>([
+    ['is done', isDone, []],
+    ['waits for its treadmill speeds', (p) => p, [long.id]],
+  ])('gives the weeks back when the run %s', (_, ran, waiting) => {
+    const before = ran(moved);
+    const changed = changeDays(before, change, sunday, waiting).proposed;
+    const now = onDay(changed, sunday).find((s) => s.kind === 'run') as Session;
+    expect(plannedId(now)).not.toBe(plannedId(long));
+
+    const undone = undoPlan(before, changed, waiting);
+    expect(undone.weeks).toEqual(moved.weeks);
+    expect(undone.log).toEqual(before.log);
+
+    const further = undoPlan(bench, changed, waiting, [before]);
+    expect(further.weeks).toEqual(bench.weeks);
+    expect(further.log?.map((l) => l.sessionId)).toEqual(before.log && ['2026-12-14-run-1']);
+  });
+
+  it('follows the run through a move made after the change', () => {
+    const changed = changeDays(moved, change, '2026-12-12').proposed;
+    const again = moveSession(changed, long.id, '2026-12-12').proposed;
+    const saturday = onDay(again, '2026-12-12').find((s) => s.kind === 'run') as RunSession;
+    const ran = logSession(again, logOf(saturday.id, saturday.date), saturday.date);
+    expect(undoPlan(moved, ran, [], [changed]).weeks).toEqual(moved.weeks);
+    expect(undoPlan(bench, ran, [], [changed, moved]).weeks).toEqual(bench.weeks);
+  });
+
+  it('keeps both logs when the run now on its old day is done too', () => {
+    const changed = changeDays(isDone(moved), change, sunday).proposed;
+    const monday = onDay(changed, from).find((s) => s.kind === 'run') as RunSession;
+    const ran = logSession(changed, logOf(monday.id, from), from);
+    for (const undone of [undoPlan(moved, ran), undoPlan(bench, ran, [], [moved])]) {
+      expect(() => checkPlan(undone)).not.toThrow();
+      expect(undone.log).toHaveLength(2);
+      expect(runsOf(undone)).toHaveLength(runsOf(bench).length);
+    }
+  });
+
+  it('keeps both logs when two changes put the same workout on its old day', () => {
+    const start = '2026-11-30';
+    const out = moveSession(bench, '2026-12-01-run-1', '2026-11-29').proposed;
+    const before = logSession(out, logOf('2026-11-29-run-1', '2026-11-29'), start);
+    const usual = runDaysOn(before, start);
+    const tuesday = { from: start, days: { ...usual, longRunDay: 'tue' } } as const;
+    const once = changeDays(before, tuesday, start).proposed;
+    const everyDay = { ...usual, availableDays: WEEKDAYS, longRunDay: 'wed' } as const;
+    const twice = changeDays(once, { from: start, days: everyDay }, start).proposed;
+    const ran = logSession(twice, logOf('2026-12-01-run-1', '2026-12-01'), '2026-12-01');
+    for (const undone of [
+      undoPlan(before, ran, [], [once]),
+      undoPlan(bench, ran, [], [once, before]),
+    ]) {
+      expect(undone.log?.map((l) => l.sessionId)).toEqual(['2026-11-29-run-1', '2026-12-01-run-1']);
+      expect(() => checkPlan(undone)).not.toThrow();
+    }
   });
 });

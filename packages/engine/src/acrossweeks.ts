@@ -5,7 +5,7 @@ import { PlanInvariantError } from './errors.js';
 import { withSessions } from './generate.js';
 import { getTemplate } from './library.js';
 import { logFor } from './log.js';
-import { deepEqual, plannedId, relocated } from './operations.js';
+import { deepEqual, plannedId, relocated, sameWorkout } from './operations.js';
 import type {
   Adjustment,
   IsoDate,
@@ -278,6 +278,53 @@ export function carryAcross(
     }
   }
   return [...result.values()];
+}
+
+// carryAcross can give a session that crossed a week the planned day of the one it leaves out. Gives
+// the sessions of `current` back the planned days from before that. `earlier`: the plans from before
+// each change since then, newest first
+export function withPlannedDaysOf(earlier: readonly Plan[], current: Plan): Plan {
+  // The planned days to give back, by the planned id each session has in `current`
+  const days = new Map<string, IsoDate>();
+  let traced = crossings(current).map(({ session }) => ({ now: plannedId(session), session }));
+  let after = current;
+  for (const before of earlier) {
+    if (traced.length === 0) return current;
+    const changed = plannedDaysChanged(before, after);
+    traced = traced.map(({ now, session }) => {
+      const old = changed.get(plannedId(session));
+      if (!old) return { now, session };
+      days.set(now, plannedDate(old));
+      return { now, session: old };
+    });
+    after = before;
+  }
+  if (days.size === 0) return current;
+  const asPlanned = (s: Session): Session => {
+    const day = isMovable(s) ? days.get(plannedId(s)) : undefined;
+    return day === undefined ? s : { ...(s as Movable), movedFrom: day };
+  };
+  return {
+    ...current,
+    weeks: current.weeks.map((w) => ({ ...w, sessions: w.sessions.map(asPlanned) })),
+  };
+}
+
+// The sessions of `before` whose planned day a change moved within their home week, by the planned id
+// they have `after` it
+function plannedDaysChanged(before: Plan, after: Plan): ReadonlyMap<string, Movable> {
+  const old = new Map(crossings(before).map((c) => [c.session.id, c]));
+  return new Map(
+    crossings(after).flatMap(({ session, home }): [string, Movable][] => {
+      const was = old.get(session.id);
+      return was &&
+        was.home.startDate === home.startDate &&
+        plannedDate(was.session) !== plannedDate(session) &&
+        sameWorkout(was.session, session)
+        ? [[plannedId(session), was.session]]
+        : [];
+    }),
+  );
 }
 
 // A session moved into a rebuilt week came with its adjustments: replaying the records on it would

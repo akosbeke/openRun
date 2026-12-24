@@ -158,18 +158,24 @@ function expectSound(plan: Plan): void {
   expect(new Set(ids).size).toBe(ids.length);
 }
 
-// The change undone, before and after the moved run is done
-function expectUndoes({ moved, run }: Move, changed: Plan): void {
+const workoutOf = (s: RunSession) => ({ ...s, id: '', date: '', movedFrom: '', why: [] });
+
+// The change undone, also with the move, before and after the moved run is done
+function expectUndoes({ plan, moved, run }: Move, changed: Plan): void {
   expect(undoPlan(moved, changed).weeks).toEqual(moved.weeks);
   const now = changed.weeks.flatMap(runsOf).find((s) => s.id === run.id);
   if (!now) return;
-  const undone = undoPlan(moved, done(changed, now));
-  expectSound(undone);
-  expect(undone.log).toHaveLength(1);
-  expect(idsOf(undone)).toContain(plannedId(now));
+  const ran = done(changed, now);
+  // A run the change altered stays as it was run, with what else fits around it
+  const altered = !deepEqual(workoutOf(now), workoutOf(run));
+  for (const [before, since] of [[moved] as const, [plan, [moved]] as const]) {
+    const undone = undoPlan(before, ran, [], since);
+    expectSound(undone);
+    expect(undone.log).toHaveLength(1);
+    if (!altered) expect(undone.weeks).toEqual(before.weeks);
+    expect(undoPlan(before, changed, [now.id], since).weeks).toEqual(undone.weeks);
+  }
 }
-
-const workoutOf = (s: RunSession) => ({ ...s, id: '', date: '', movedFrom: '', why: [] });
 
 // The change undone once the run has moved after it and is done: a run the change altered stays on
 // the day it was run, any other goes back to its planned day with the move

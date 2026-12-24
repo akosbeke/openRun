@@ -1,4 +1,5 @@
 import {
+  changeDays,
   countsForPaceCheck,
   diffPlans,
   moveSession,
@@ -18,7 +19,7 @@ import {
   undoTo,
   updatePlan,
 } from './plan.js';
-import type { PlanState } from './plan.js';
+import type { HistoryEntry, PlanState } from './plan.js';
 import { fixturePlans } from './plans.test-helpers.js';
 
 const benchmark = fixturePlans.benchmark;
@@ -339,6 +340,29 @@ describe('undoTo', () => {
     // Done, but still waiting for its treadmill speeds
     expect(findSession(undoTo(changed, entry.id, [hard.id]).plan, hard.id)).toEqual(easedRun);
     expect(undoTo(changed, entry.id, []).plan).toEqual(benchmark);
+  });
+
+  it('undoes other days, or also the move, after a done run that crossed a week', () => {
+    const run = findSession(benchmark, '2026-12-14-run-1');
+    const sunday = '2026-12-13';
+    let state = newPlanState(benchmark);
+    const move = moveSession(benchmark, '2026-12-14-run-1', sunday);
+    state = applyProposal(state, move, change(1), AT);
+    const logged = logSession(state.plan, done(`${sunday}-run-1`, sunday, 5), sunday);
+    state = updatePlan(state, logged);
+    const { availableDays, runsPerWeek } = benchmark.request.runner;
+    const days = { availableDays, runsPerWeek, longRunDay: 'thu' } as const;
+    const otherDays = changeDays(logged, { from: '2026-12-14', days }, sunday);
+    state = applyProposal(state, otherDays, change(2), AT);
+    const [newest, oldest] = state.history as [HistoryEntry, HistoryEntry];
+
+    const daysUndone = undoTo(state, newest.id, []);
+    expect(daysUndone.plan.weeks).toEqual(move.proposed.weeks);
+    expect(daysUndone.plan.log).toEqual(logged.log);
+    const moveUndone = undoTo(state, oldest.id, []);
+    expect(moveUndone.plan.weeks).toEqual(benchmark.weeks);
+    expect(moveUndone.plan.log).toEqual([done('2026-12-14-run-1', '2026-12-14', 5)]);
+    expect(findSession(moveUndone.plan, '2026-12-14-run-1')).toEqual(run);
   });
 
   it('throws for an unknown entry', () => {

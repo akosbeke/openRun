@@ -1,24 +1,18 @@
-import { homesOfReduced } from './acrossweeks.js';
+import { homesOfReduced, withPlannedDaysOf } from './acrossweeks.js';
 import { rebuiltWeek } from './adjust.js';
 import { checkPlan } from './checks.js';
 import { withConditions } from './conditions.js';
 import { addDays, mondayOf } from './dates.js';
 import { EngineError, PlanInvariantError } from './errors.js';
 import { carryLogByPlan, runById, runByPlannedId } from './log.js';
-import { deepEqual, extendPlan, lastDay, plannedId } from './operations.js';
+import { deepEqual, extendPlan, lastDay, plannedId, sameWorkout } from './operations.js';
 import { runDaysOn, sameRunDays, styleOn, unitOn } from './records.js';
-import type { IsoDate, Plan, PlanRecord, RunSession, Session, Week } from './types.js';
+import type { IsoDate, Plan, PlanRecord, Session, Week } from './types.js';
 
 type LastingRecord = Extract<PlanRecord, { kind: 'days' | 'style' | 'unit' }>;
 
 const isLasting = (r: PlanRecord): r is LastingRecord =>
   r.kind === 'days' || r.kind === 'style' || r.kind === 'unit';
-
-// The same training, whatever day it is on and whatever the reasons say
-function sameWorkout(a: RunSession, b: RunSession): boolean {
-  const workout = (s: RunSession) => ({ ...s, id: '', date: '', movedFrom: '', why: [] });
-  return deepEqual(workout(a), workout(b));
-}
 
 // The last day with a done run whose workout `before` does not hold
 function lastAlteredRun(
@@ -128,12 +122,8 @@ const isValid = (plan: Plan): boolean => {
   }
 };
 
-// Gives `old` back for the days after the last done run that the undone change altered; the
-// days up to it stay as they are in `current`. Where the two do not fit together, more of `current`
-// stays: to the end of that week day by day, then week by week. The logs follow their runs.
-// `waiting`: ids of runs that are done but not logged yet
-export function undoPlan(old: Plan, current: Plan, waiting: readonly string[] = []): Plan {
-  const before = grownTo(lastDay(current), old);
+// Undefined when no way to join the two keeps every done run
+function undoneTo(before: Plan, current: Plan, waiting: readonly string[]): Plan | undefined {
   const altered = lastAlteredRun(before, current, waiting);
   if (altered === undefined) return withConditions(carryLogByPlan(before, current));
   const tries: { day: IsoDate; monday: IsoDate }[] = [];
@@ -151,6 +141,33 @@ export function undoPlan(old: Plan, current: Plan, waiting: readonly string[] = 
     const undone = withConditions(carryLogByPlan(plan, current));
     if (isValid(undone)) return undone;
   }
+  return undefined;
+}
+
+// Whether two done runs of the plan share a planned id, so both logs would land on one run
+function doneRunsClash(plan: Plan, waiting: readonly string[]): boolean {
+  const done = [...(plan.log ?? []).map((l) => l.sessionId), ...waiting];
+  const ids = [...new Set(done)].flatMap((id) => runById(plan, id) ?? []).map(plannedId);
+  return new Set(ids).size < ids.length;
+}
+
+// Gives `old` back for the days after the last done run that the undone change altered; the
+// days up to it stay as they are in `current`. Where the two do not fit together, more of `current`
+// stays: to the end of that week day by day, then week by week. The logs follow their runs.
+// `waiting`: ids of runs that are done but not logged yet. `since`: the plans from before each change
+// made after the one undone, newest first
+export function undoPlan(
+  old: Plan,
+  current: Plan,
+  waiting: readonly string[] = [],
+  since: readonly Plan[] = [],
+): Plan {
+  const before = grownTo(lastDay(current), old);
+  const asPlanned = withPlannedDaysOf([...since, old], current);
+  const undone =
+    (doneRunsClash(asPlanned, waiting) ? undefined : undoneTo(before, asPlanned, waiting)) ??
+    undoneTo(before, current, waiting);
+  if (undone) return undone;
   throw new EngineError('The change cannot be undone without losing a done run', {
     code: 'undo-loses-run',
   });

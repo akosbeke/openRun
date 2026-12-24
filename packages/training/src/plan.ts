@@ -84,8 +84,9 @@ export function undoTo(
   const i = state.history.findIndex((e) => e.id === entryId);
   const entry = state.history[i];
   if (entry === undefined) throw new Error(`No history entry ${entryId}`);
+  const since = state.history.slice(0, i).map((e) => e.before);
   return {
-    plan: undoPlan(entry.before, state.plan, pendingIds),
+    plan: undoPlan(entry.before, state.plan, pendingIds, since),
     history: state.history.slice(i + 1),
   };
 }

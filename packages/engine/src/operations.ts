@@ -74,6 +74,12 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   );
 }
 
+// The same training, whatever day it is on and whatever the reasons say
+export function sameWorkout(a: Session, b: Session): boolean {
+  const workout = (s: Session) => ({ ...s, id: '', date: '', movedFrom: '', why: [] });
+  return deepEqual(workout(a), workout(b));
+}
+
 function sessionsByDate(plan: Plan): Map<IsoDate, Session[]> {
   const byDate = new Map<IsoDate, Session[]>();
   for (const s of plan.weeks.flatMap((w) => w.sessions)) {
