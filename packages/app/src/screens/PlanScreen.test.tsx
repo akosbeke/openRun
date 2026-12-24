@@ -17,6 +17,8 @@ import { PlanEmpty, PlanScreen } from './PlanScreen';
 
 const { benchmark, runWalkFirstTimer, baseOpenEnded } = fixturePlans;
 
+const NO_ARCHIVE = { entries: [], dropped: 0, indexReadable: true };
+
 const show = (
   plan: Plan,
   date: IsoDate,
@@ -36,6 +38,7 @@ const show = (
       onNewPlan={onNewPlan}
       propose={propose}
       chain={{}}
+      archive={NO_ARCHIVE}
     />,
   );
 
@@ -54,6 +57,7 @@ const showChain = (plan: Plan, more: Partial<Editable>) =>
       onNewPlan={vi.fn()}
       propose={vi.fn()}
       chain={{}}
+      archive={NO_ARCHIVE}
       {...more}
     />,
   );
@@ -297,6 +301,7 @@ describe('PlanScreen', () => {
         onNewPlan={vi.fn()}
         propose={vi.fn()}
         chain={{}}
+        archive={NO_ARCHIVE}
       />
     );
 
@@ -728,6 +733,7 @@ describe('PlanScreen in miles', () => {
         onNewPlan={vi.fn()}
         propose={vi.fn()}
         chain={{}}
+        archive={NO_ARCHIVE}
       />,
     );
     expect(screen.getByText('10K race, 24 January')).toBeTruthy();

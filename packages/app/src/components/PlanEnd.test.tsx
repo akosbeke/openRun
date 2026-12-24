@@ -2,6 +2,7 @@ import { textFor } from '@plansays/text';
 import { render, screen, within } from '@testing-library/react';
 import { followOn, generatePlan } from '@plansays/engine';
 import type { Reason } from '@plansays/engine';
+import type { ArchiveList } from '../lib/archiveStore';
 import { expectNoKm, renderInMiles } from '../test/miles';
 import { fixturePlans, raceChain } from '../test/plans';
 import { PlanDetails, plansSummary } from './PlanEnd';
@@ -15,7 +16,8 @@ const { recovery } = raceChain();
 const region = (name: string) => screen.getByRole('region', { name });
 
 describe('plansSummary', () => {
-  const summary = (chain: Chain) => plansSummary(chain, 'km', text);
+  const summary = (chain: Chain, unread: Partial<ArchiveList> = {}) =>
+    plansSummary(chain, { entries: [], dropped: 0, indexReadable: true, ...unread }, 'km', text);
   const next = { plan: recovery, lined: false, id: 'n1' };
 
   it('names the next plan', () => {
@@ -34,6 +36,17 @@ describe('plansSummary', () => {
       "Your next plan couldn't be built. This race needs at least 4 weeks of training, and only 1 fits before it.",
     );
     expect(summary({ next, extendError: { code: 'general' } })).toBe(
+      "Your plan couldn't be extended.",
+    );
+  });
+
+  it('says that past plans could not be read, after what is wrong with the next one', () => {
+    expect(summary({ next }, { dropped: 1 })).toBe("Some past plans couldn't be read.");
+    expect(summary({}, { indexReadable: false })).toBe("Past plans couldn't be read.");
+    expect(summary({ nextError: { code: 'general' } }, { dropped: 1 })).toBe(
+      "Your next plan couldn't be built.",
+    );
+    expect(summary({ next, extendError: { code: 'general' } }, { indexReadable: false })).toBe(
       "Your plan couldn't be extended.",
     );
   });

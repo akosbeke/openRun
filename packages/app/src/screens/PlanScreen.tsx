@@ -62,6 +62,7 @@ type Editable = {
   startTimes?: StartTimes | undefined;
   propose: Propose;
   chain: Chain;
+  archive: ArchiveList;
   readOnly?: undefined;
 };
 
@@ -182,6 +183,7 @@ const CurrentPlan: FC<Common & Editable> = ({
   startTimes,
   propose,
   chain,
+  archive,
 }) => {
   const unit = useUnit();
   const text = useText();
@@ -251,7 +253,7 @@ const CurrentPlan: FC<Common & Editable> = ({
           <Row
             title={place.yourPlans}
             ownWords
-            sub={plansSummary(chain, unit, text)}
+            sub={plansSummary(chain, archive, unit, text)}
             href={toHash({ name: 'plans' }, date)}
           />
           <Row

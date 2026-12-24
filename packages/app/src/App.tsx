@@ -1064,6 +1064,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             startTimes={doc.startTimes}
             propose={propose}
             chain={loadedPlan}
+            archive={archive}
           />
         )}
         {route.name === 'weeks' && loadedPlan && (

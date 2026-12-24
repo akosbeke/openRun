@@ -25,14 +25,25 @@ export function nextText(
   return words.starts(request, request.startDate, unit);
 }
 
+const unreadNotice = (
+  { dropped, indexReadable }: ArchiveList,
+  { noneRead, someNotRead }: Text['plan']['past'],
+): string | undefined => {
+  if (!indexReadable) return noneRead;
+  return dropped > 0 ? someNotRead : undefined;
+};
+
 // What Your plans says under its name on Plan: first what went wrong, so it isn't missed there
 export function plansSummary(
   { next, nextError, extendError }: Chain,
+  archive: ArchiveList,
   unit: DistanceUnit,
-  { plan: { next: problems, rows } }: Text,
+  { plan: { next: problems, past, rows } }: Text,
 ): string {
   if (nextError !== undefined) return problems.notBuilt(nextError, unit);
   if (extendError !== undefined) return problems.notExtended(extendError, unit);
+  const unread = unreadNotice(archive, past);
+  if (unread !== undefined) return unread;
   if (next === undefined) return rows.plans;
   return nextText(next, unit, {
     recovery: rows.nextRecovery,
@@ -81,17 +92,12 @@ export const hasPastPlans = ({ entries, dropped, indexReadable }: ArchiveList) =
 export function PastPlanRows({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
   const unit = useUnit();
   const text = useText();
-  const { entries, dropped, indexReadable } = archive;
-  const notice = !indexReadable
-    ? text.plan.past.noneRead
-    : dropped > 0
-      ? text.plan.past.someNotRead
-      : undefined;
+  const notice = unreadNotice(archive, text.plan.past);
   return (
     <>
       {notice !== undefined && <Status text={notice} />}
       <ul className="rows">
-        {entries.map((entry) => (
+        {archive.entries.map((entry) => (
           <li key={entry.id}>
             <Row
               title={text.shared.planName(entry.plan.request, unit)}

@@ -1799,13 +1799,17 @@ describe('App', () => {
     expect(screen.getByText("This plan couldn't be read.")).toBeTruthy();
   });
 
-  it('says on Your plans when past plans could not be read', async () => {
+  it('says on Your plans, and on its row on Plan, when past plans could not be read', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     storeFixture('baseOpenEnded');
     localStorage.setItem(ARCHIVE_KEY, JSON.stringify(['old']));
-    window.location.hash = '#/plans';
+    window.location.hash = '#/plan';
     const { unmount } = render(<App />);
-    expect(await screen.findByText("Some past plans couldn't be read.")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('link', { name: "Your plans Some past plans couldn't be read." }),
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Your plans' })).toBeTruthy();
+    expect(screen.getByText("Some past plans couldn't be read.")).toBeTruthy();
     unmount();
     localStorage.setItem(ARCHIVE_KEY, 'not json');
     render(<App />);

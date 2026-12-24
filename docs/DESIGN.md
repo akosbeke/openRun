@@ -543,9 +543,9 @@ Plan shows one week. The other weeks, the plans, the paces and the changes have 
     another day on the workout does the same without dragging.
   - **All weeks,** a quiet button under Sunday, opens every week.
 - **Rows,** in one panel, each with what is behind it:
-  - **Your plans:** why the next plan couldn't be built or this one extended, else "Next: Recovery, 1
-    week", else "Past and next plans".
-  - **Paces and zones:** "Fitness today: 10K in 51:53" for a race, else "What your sessions are based
+  - **Your plans:** why the next plan couldn't be built or this one extended, else that past plans
+    couldn't be read, else "Next: Recovery, 1 week", else "Past and next plans".
+  - **Paces and zones:** "Fitness today: 10 km in 51:53" for a race, else "What your sessions are based
     on".
   - **Changes,** once there is one: "Last one 21 Dec, with Undo".
 - **New plan,** a quiet button with a plus icon. It is left out when stored data couldn't be read.
