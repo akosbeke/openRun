@@ -10,6 +10,7 @@ import type {
   SessionLog,
   TuneUpSession,
 } from '@plansays/engine';
+import { expectTypeOf } from 'vitest';
 import { applyOperation } from './apply.js';
 import type { ArchivedPlan } from './archive.js';
 import { calendarEntries } from './calendar.js';
@@ -104,6 +105,13 @@ const exact = (run: { start: string; end: string }) => ({
   kind: 'exact',
   start: run.start,
   end: run.end,
+});
+
+it('has real times exactly for a finished entry', () => {
+  type When<K> = Extract<CalendarEntry['when'], { kind: K }>;
+  type Finished = Extract<CalendarEntry, { done: object }>;
+  expectTypeOf<Finished['when']>().toEqualTypeOf<When<'exact'>>();
+  expectTypeOf<Exclude<CalendarEntry, Finished>['when']>().toEqualTypeOf<When<'day' | 'local'>>();
 });
 
 describe('a planned session in the calendar', () => {

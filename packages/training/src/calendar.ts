@@ -13,23 +13,26 @@ import type { TrainingDocument } from './document.js';
 import { startTimeOf } from './startTimes.js';
 import type { StartTime, StartTimes } from './startTimes.js';
 
-export type EntryTime =
+export type PlannedTime =
   | { readonly kind: 'day'; readonly date: IsoDate }
   | {
       readonly kind: 'local';
       readonly date: IsoDate;
       readonly time: StartTime;
       readonly durationS: number;
-    }
-  | { readonly kind: 'exact'; readonly start: string; readonly end: string }; // ISO instants
+    };
+
+// ISO instants
+export type ExactTime = { readonly kind: 'exact'; readonly start: string; readonly end: string };
 
 export type CalendarEntry = {
   readonly id: string; // `${plan id}/${planned id}`; the same when the next plan becomes current
   readonly session: Session;
   readonly plan: Plan;
-  readonly when: EntryTime;
-  readonly done?: { readonly distanceM?: number }; // present exactly with kind 'exact'
-};
+} & (
+  | { readonly when: PlannedTime; readonly done?: never }
+  | { readonly when: ExactTime; readonly done: { readonly distanceM?: number } }
+);
 
 // A recorded run is a race's when its distance is within this fraction of the race's
 const RACE_DISTANCE_TOLERANCE = 0.1;
@@ -50,7 +53,7 @@ function durationS(session: Session): number {
 
 const statusOf = (plan: Plan, session: Session) => logFor(plan, session.id)?.status;
 
-function plannedTime(startTimes: StartTimes | undefined, session: Session): EntryTime {
+function plannedTime(startTimes: StartTimes | undefined, session: Session): PlannedTime {
   const { date } = session;
   const time = startTimeOf({ startTimes }, session);
   return time === undefined
