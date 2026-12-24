@@ -33,6 +33,7 @@ import { PLAN_KEY, saveChain } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY, loadRuns } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
 import { LANGUAGE_KEY } from '../language';
+import { START_TIMES_KEY } from '../startTimeStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 import { INDOOR_KEY } from '../watch/indoor';
@@ -790,6 +791,73 @@ describe('mergeRestore: activities', () => {
 
   it('does not flag a readable activity list', () => {
     expect(restore(example, memoryStorage())).toMatchObject({ activitiesUnreadableHere: false });
+  });
+});
+
+// The plan of the file starts on 2026-11-23
+describe('mergeRestore: start times', () => {
+  const timesOf = (storage: Storage) =>
+    JSON.parse(storage.data.get(START_TIMES_KEY) ?? 'null') as unknown;
+  const withTimes = (startTimes: unknown) => {
+    const storage = memoryStorage();
+    storage.data.set(START_TIMES_KEY, JSON.stringify(startTimes));
+    return storage;
+  };
+  const HERE = {
+    '2026-11-17-run-1': '07:00',
+    '2026-11-20-run-1': '07:15',
+    '2026-11-24-run-1': '07:30',
+    '2026-12-16-race-1': '08:00',
+  };
+
+  it('replace those here from the first day of the plan, and keep both before it, where the copy here wins', () => {
+    const storage = withTimes(HERE);
+    const file = fileOf((f) => (f.startTimes['2026-11-18-run-1'] = '06:50'));
+    restore(file, storage);
+    expect(timesOf(storage)).toEqual({
+      '2026-11-17-run-1': '07:00',
+      '2026-11-18-run-1': '06:50',
+      '2026-11-20-run-1': '07:15',
+      '2026-12-13-run-1': '09:30',
+      '2026-12-16-race-1': '10:00',
+    });
+  });
+
+  it.each([
+    ['a file that has none', (f: Json) => delete f.startTimes],
+    ['a file whose times cannot be read', (f: Json) => (f.startTimes = 'x')],
+  ])('from the first day of the plan are gone after %s', (_, edit) => {
+    const storage = withTimes(HERE);
+    restore(fileOf(edit), storage);
+    expect(timesOf(storage)).toEqual({
+      '2026-11-17-run-1': '07:00',
+      '2026-11-20-run-1': '07:15',
+    });
+    const later = withTimes({ '2026-12-16-race-1': '08:00' });
+    restore(fileOf(edit), later);
+    expect(later.data.has(START_TIMES_KEY)).toBe(false);
+  });
+
+  it('are replaced from the first day of the plan of the file when that plan has ended since', () => {
+    const storage = withTimes(HERE);
+    restore(example, storage, new Date(2027, 0, 20, 12));
+    expect(timesOf(storage)).toEqual({ ...exampleJson.startTimes, ...earlierHere });
+  });
+  const earlierHere = { '2026-11-17-run-1': '07:00', '2026-11-20-run-1': '07:15' };
+
+  it('replace those here that cannot be read', () => {
+    const storage = withTimes('x');
+    restore(example, storage);
+    expect(timesOf(storage)).toEqual(exampleJson.startTimes);
+  });
+
+  it.each([
+    ['unreadable', unreadablePlan],
+    ['none', (f: Json) => (f.training = null)],
+  ])('stay as they are here when the plan is %s', (_, edit) => {
+    const storage = withTimes(HERE);
+    restore(fileOf(edit), storage);
+    expect(timesOf(storage)).toEqual(HERE);
   });
 });
 

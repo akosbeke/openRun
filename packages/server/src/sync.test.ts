@@ -93,7 +93,7 @@ async function call(
   path: string,
   key: string | undefined,
   body?: unknown,
-  headers: Record<string, string> = { 'OpenRun-Client-Version': '0.2.0' },
+  headers: Record<string, string> = { 'OpenRun-Client-Version': '0.4.0' },
 ): Promise<Answer> {
   const res = await fetch(server.url + path, {
     method,
@@ -187,7 +187,7 @@ describe('the document', () => {
     const status = await call('GET', '/api/status', ada);
     expect(status).toEqual({
       status: 200,
-      body: { server: '0.3.0', engine: ENGINE_VERSION, minimumClient: '0.2.0', account: 'Ada' },
+      body: { server: '0.4.0', engine: ENGINE_VERSION, minimumClient: '0.4.0', account: 'Ada' },
     });
 
     const upload = uploadDoc();
@@ -776,13 +776,15 @@ describe('every sync route', () => {
   it('asks an old or unnamed client to update', async () => {
     for (const headers of [
       { 'OpenRun-Client-Version': '0.1.0' },
+      // It would drop the start times of a download
+      { 'OpenRun-Client-Version': '0.3.0' },
       {},
       { 'OpenRun-Client-Version': 'new' },
     ]) {
       for (const [method, path, body] of routes) {
         expect(await call(method, path, ada, body, headers)).toEqual({
           status: 426,
-          body: { status: 'updateApp', minimum: '0.2.0' },
+          body: { status: 'updateApp', minimum: '0.4.0' },
         });
       }
     }
@@ -971,7 +973,7 @@ describe('CORS for the app', () => {
       const res = await fetch(`${server.url}/api/status`, {
         headers: {
           Origin: APP,
-          'OpenRun-Client-Version': '0.2.0',
+          'OpenRun-Client-Version': '0.4.0',
           ...(key && { Authorization: `Bearer ${key}` }),
         },
       });
@@ -1114,7 +1116,7 @@ describe('a key that stops working', () => {
       headers: {
         Authorization: `Bearer ${ada}`,
         'Content-Type': 'application/json',
-        'OpenRun-Client-Version': '0.2.0',
+        'OpenRun-Client-Version': '0.4.0',
       },
       body: stream,
       duplex: 'half',
@@ -1163,7 +1165,7 @@ describe('a key that stops working', () => {
 });
 
 describe("the runner's time zone and waiting runs", () => {
-  const V = { 'OpenRun-Client-Version': '0.2.0' };
+  const V = { 'OpenRun-Client-Version': '0.4.0' };
   const stored = (name: string) =>
     server.db.prepare('SELECT time_zone, waiting FROM accounts WHERE name = ?').get(name) as {
       time_zone: string | null;
@@ -1227,7 +1229,7 @@ describe("the runner's time zone and waiting runs", () => {
 });
 
 describe("the runner's language", () => {
-  const V = { 'OpenRun-Client-Version': '0.2.0' };
+  const V = { 'OpenRun-Client-Version': '0.4.0' };
   const stored = () =>
     server.db.prepare("SELECT locale FROM accounts WHERE name = 'Ada'").get()?.['locale'];
   const sync = (language?: string) =>

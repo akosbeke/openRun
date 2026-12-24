@@ -77,6 +77,17 @@ describe('replaceAll', () => {
     expect(restart).toHaveBeenCalledTimes(1);
   });
 
+  it('writes the start times the server has, and removes them when it has none', async () => {
+    const startTimes = { '2026-12-16-race-1': '09:15' };
+    const first = await launch();
+    await first.replaceAll({ ...doc, startTimes }, new Map(), () => syncState(4), first);
+    expect(JSON.parse(localStorage.getItem('openrun.startTimes') ?? '')).toEqual(startTimes);
+
+    const second = await launch();
+    await second.replaceAll(doc, new Map(), () => syncState(5), second);
+    expect(localStorage.getItem('openrun.startTimes')).toBeNull();
+  });
+
   it("replaceAll removes past plans the server doesn't have", async () => {
     const { replaceAll, restart } = await launch();
     const [kept, ...gone] = doc.pastPlans;

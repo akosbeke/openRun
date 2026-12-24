@@ -210,9 +210,10 @@ function checkDepth(v: unknown): void {
 
 const PLANNED_ID = /^(\d{4}-\d{2}-\d{2})-(?:run|race|tuneUp|strength|activity)-\d+$/;
 
-function checkedStartTimes(v: unknown): StartTimes {
+// undefined when there are none
+export function checkStartTimes(v: unknown): StartTimes | undefined {
   if (!isRecord(v)) fail('startTimes', 'is not an object of times');
-  return Object.fromEntries(
+  const times = Object.fromEntries(
     Object.entries(v).map(([id, time]) => {
       const date = PLANNED_ID.exec(id)?.[1];
       if (date === undefined) fail('startTimes', 'has a key that is not a planned id');
@@ -221,6 +222,7 @@ function checkedStartTimes(v: unknown): StartTimes {
       return [id, time];
     }),
   );
+  return Object.keys(times).length > 0 ? times : undefined;
 }
 
 const UNITS: readonly unknown[] = ['km', 'mi'] satisfies DistanceUnit[];
@@ -251,7 +253,7 @@ export function checkDocument(v: unknown): TrainingDocument {
   newestFirst(activities, 'activities', 'end');
   uniqueIds(activities, 'activities');
   const hr = engineChecked(() => checkHrShape(v.hr), 'hr', 'hr');
-  const startTimes = v.startTimes === undefined ? {} : checkedStartTimes(v.startTimes);
+  const startTimes = v.startTimes === undefined ? undefined : checkStartTimes(v.startTimes);
   return {
     ...(chain !== undefined && { chain }),
     pastPlans,
@@ -260,7 +262,7 @@ export function checkDocument(v: unknown): TrainingDocument {
     activities,
     ...(unit !== undefined && { unit: unit as DistanceUnit }),
     hr,
-    ...(Object.keys(startTimes).length > 0 && { startTimes }),
+    ...(startTimes !== undefined && { startTimes }),
   };
 }
 

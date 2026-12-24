@@ -96,6 +96,7 @@ describe('restore', () => {
         pastPlans: 1,
         activities: 1,
         runs: 1,
+        startTimes: 1,
         heartRate: 1,
         theme: 1,
         language: 1,
@@ -112,7 +113,7 @@ describe('restore', () => {
         activity: 1,
         run: 2,
       },
-      '2 runs, 1 activity, 3 tracks, 1 past plan, 2 changes, 1 log entry, the next plan, the lined-up plan, a race result, the fitness history, the unit, the theme, the language, the heart-rate settings, the runs, the activities, the past plans',
+      '2 runs, 1 activity, 3 tracks, 1 past plan, 2 changes, 1 log entry, the next plan, the lined-up plan, a race result, the fitness history, the start times, the unit, the theme, the language, the heart-rate settings, the runs, the activities, the past plans',
     ],
   ])('names what cannot be read: %j', (counts, said) => {
     expect(restore.lost(counts)).toBe(said);

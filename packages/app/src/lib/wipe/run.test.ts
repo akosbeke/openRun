@@ -90,6 +90,7 @@ describe('runWipe and the format', () => {
     const { runWipe } = await launch();
     localStorage.setItem('openrun.format', '5');
     localStorage.setItem('openrun.plan', '{}');
+    localStorage.setItem('openrun.startTimes', '{}');
     expect(await runWipe()).toBe('deleted');
     expect({ ...localStorage }).toEqual({ 'openrun.format': '5' });
   });

@@ -1,8 +1,8 @@
 {
   "format": "openrun-export",
-  "version": 5,
+  "version": 6,
   "exportedAt": "2026-12-16T09:30:00.000Z",
-  "appVersion": "0.2.0",
+  "appVersion": "0.4.0",
   "settings": { "unit": "mi", "theme": "system", "language": null, "heartRate": { "maxHr": 190 } },
   "training": {
     "id": "plan-race-2",
@@ -3480,6 +3480,11 @@
       "basis": { "distanceM": 5000, "timeS": 1580, "date": "2026-10-18" }
     }
   ],
+  "startTimes": {
+    "2026-11-17-run-1": "06:45",
+    "2026-12-13-run-1": "09:30",
+    "2026-12-16-race-1": "10:00"
+  },
   "runs": [
     {
       "id": "run-outdoor",

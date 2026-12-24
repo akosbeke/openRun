@@ -4311,7 +4311,7 @@ describe('App sync', () => {
       vi.fn(async (input: string, init: RequestInit) => {
         // The version check before the first request
         if (input === `${ADDRESS}/health`) {
-          return new Response(JSON.stringify({ app: 'openrun', server: '0.2.0' }));
+          return new Response(JSON.stringify({ app: 'openrun', server: '0.4.0' }));
         }
         const call: Call = {
           method: init.method ?? 'GET',
@@ -4404,7 +4404,7 @@ describe('App sync', () => {
     appSettings.setLanguage.mockResolvedValue(undefined);
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).endsWith('/health')
-        ? new Response(JSON.stringify({ app: 'openrun', server: '0.3.0' }))
+        ? new Response(JSON.stringify({ app: 'openrun', server: '0.4.0' }))
         : new Response(JSON.stringify({ operations: [], more: false })),
     );
     const languages = () =>

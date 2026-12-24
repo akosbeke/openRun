@@ -19,7 +19,7 @@ span several lines; in a real file each run is on one line.
 
 ## Versions
 
-The JSON has `"format": "openrun-export"` and a `"version"`, now `5`. Plan Says Run reads version 5 and newer
+The JSON has `"format": "openrun-export"` and a `"version"`, now `6`. Plan Says Run reads version 5 and newer
 versions up to its own; versions 1 to 4 were test versions.
 
 The rules for versions:
@@ -32,6 +32,11 @@ The rules for versions:
   file of a test version (see [Restoring](#restoring)).
 - A new kind of change, name of a run or reason code is a change to the format too, although no field is
   added: a reader that doesn't know it can't read the file.
+
+| Version | What it added                                                     |
+| ------- | ----------------------------------------------------------------- |
+| `5`     | The first version that later versions of Plan Says Run read.      |
+| `6`     | [`startTimes`](#starttimes), and the `missing` kind `startTimes`. |
 
 ## Conventions
 
@@ -65,6 +70,7 @@ The fields come in this order.
 | `training`   | The current plan, its history and what follows it. `null` when no plan is stored, when it could not be read (`missing` then says `plan`), or when stored files failed to load (`missing` then says `storedFiles`, so don't read it as "no plan"). |
 | `pastPlans`  | Finished and abandoned plans, newest first.                                                                                                                                                                                                       |
 | `fitness`    | The fitness (VDOT) history, oldest first.                                                                                                                                                                                                         |
+| `startTimes` | Optional. The start times the runner gave to sessions, see [`startTimes`](#starttimes). Left out when there are none.                                                                                                                             |
 | `runs`       | Every stored run, newest first, each with its `track`.                                                                                                                                                                                            |
 | `activities` | Every stored activity, newest first.                                                                                                                                                                                                              |
 | `missing`    | What could not be read and is not in the file. Empty for a complete export.                                                                                                                                                                       |
@@ -146,6 +152,17 @@ One entry each time the fitness value changed.
 | `cause`  | `{ "kind": "plan", "planKind": ... }` a plan started; `{ "kind": "change", "note": ..., "changeId": ... }` an applied change (`note` as in [Changes](#changes); `changeId` matches a `history` entry `id`); `{ "kind": "raceResult" }` a race result recalibrated the recovery. `planKind` is `race`, `runWalk`, `base` or `recovery`. |
 | `basis`  | Optional. The race result it was computed from, `{ distanceM, timeS, date, source? }`. Without it, the value was estimated from the runner's level.                                                                                                                                                                                    |
 | `seeded` | Optional, `true`. The entry was rebuilt from older plans when the log was first created, so its date is approximate.                                                                                                                                                                                                                   |
+
+### `startTimes`
+
+An object with the time of day the runner gave to a session, such as
+`{ "2026-12-16-race-1": "10:00" }`. A time is `HH:MM`, from `00:00` to `23:59`, in the local time of
+wherever the runner is. A session without an entry has no start time.
+
+The key is the id the session has on the day it was planned for, and it starts with that day as an
+ISO date. A session keeps its key when it moves: for one with `movedFrom`, put that date in place of
+the date its `id` starts with. The times are of the sessions of the current plan and of past plans. A
+time can also stay without a session, when a change took the session out of the plan.
 
 ## Runs
 
@@ -230,9 +247,9 @@ for the log in the current plan, then `training.next.plan`, then in each `pastPl
 
 ## Ids
 
-Compare ids, never parse them. A run `id` is unique across the file, and so is an activity `id`. An
-activity `id` is not used as a file name, so it has no character rules beyond being 1 to 100
-characters long.
+Compare ids, never parse them; the keys of [`startTimes`](#starttimes) are the exception. A run `id`
+is unique across the file, and so is an activity `id`. An activity `id` is not used as a file name,
+so it has no character rules beyond being 1 to 100 characters long.
 
 Restoring uses the ids of runs and plans as file names, so they may hold only the letters `A` to `Z`
 and `a` to `z`, digits and `-`, and 1 to 100 characters. This goes for the `id` of a run, of
@@ -260,6 +277,7 @@ past plan, and none when they concern the current or next plan.
 | `pastPlans`   |          |         | The list of past plans could not be read. `pastPlans` is empty.                                                                                  |
 | `pastPlan`    | yes      |         | This past plan could not be read and is left out.                                                                                                |
 | `fitness`     |          |         | The fitness history could not be read. `fitness` is empty.                                                                                       |
+| `startTimes`  |          |         | The start times could not be read. `startTimes` is left out.                                                                                     |
 | `unit`        |          |         | The unit setting could not be read. `settings.unit` is `null`.                                                                                   |
 | `theme`       |          |         | The theme setting could not be read. `settings.theme` is `"system"`.                                                                             |
 | `language`    |          |         | The language setting could not be read. `settings.language` is left out.                                                                         |
@@ -314,7 +332,7 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
 - `training` counts as "couldn't be read" when it fails its checks, when its `id` or the `id` of
   `next` breaks the rules, or when it is `null` and `missing` lists `plan` or `storedFiles`. A `null`
   without those means the file has no plan. In all these cases only the runs and past plans are
-  restored; the plan, fitness history and settings on the device stay.
+  restored; the plan, start times, fitness history and settings on the device stay.
 
 ### What happens to the data on the device
 
@@ -326,6 +344,9 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
   `heartRate` stays as it is on the device when the file's value couldn't be read. So does `language`
   when the file has none. A fitness history that couldn't be read is built again from the
   plans.
+- **Start times:** the file's come only with its plan. From the first day of that plan
+  (`plan.request.startDate`) they replace those on the device, also when the file has none or they
+  couldn't be read. Before that day both are kept, and the device's time wins for a session in both.
 - **Runs:** merged by `id`; none that can be read is deleted. For a run in both, the device's copy is
   kept. The file only fills in a missing `effort`, `steps`, `planned`, `ascentM`, `descentM` or track.
 - **Activities:** merged by `id`; none that can be read is deleted. For an activity in both, the

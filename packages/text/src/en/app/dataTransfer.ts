@@ -54,6 +54,7 @@ export function restoreText(
     raceResult: aRaceResult,
     racePlanId: aRaceResult,
     fitness: () => 'the fitness history',
+    startTimes: () => 'the start times',
     unit: () => 'the unit',
     theme: () => 'the theme',
     language: () => 'the language',

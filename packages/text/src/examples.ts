@@ -478,6 +478,7 @@ const LOST: Record<LostData, Some<number>> = {
   raceResult: [1],
   racePlanId: [1],
   fitness: [1],
+  startTimes: [1],
   unit: [1],
   theme: [1],
   language: [1],

@@ -11,7 +11,7 @@ import type {
 import { ACTIVITIES_KEY, sortNewest } from '../activityStore';
 import { ARCHIVE_KEY, ARCHIVE_REJECTED_KEY, archiveKey, loadWholeArchive } from '../archiveStore';
 import { advance, archived, linkedRunIds, rebuildNext } from '@plansays/training';
-import type { ArchivedPlan, ChainState } from '@plansays/training';
+import type { ArchivedPlan, ChainState, StartTimes } from '@plansays/training';
 import { localToday } from '../dates';
 import { chainOf, collectExport } from '../export/collect';
 import type { ExportSnapshot, Missing } from '../export/collect';
@@ -23,6 +23,7 @@ import { newId, saveChain } from '../planStore';
 import type { PlanStorage } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
+import { START_TIMES_KEY, saveStartTimes } from '../startTimeStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY, saveUnit } from '../unit';
 import { INDOOR_KEY } from '../watch/indoor';
@@ -367,6 +368,21 @@ function replaceTraining(file: RestoreFile, chain: ChainState, changes: Changes)
   changes.remove.push(IMPORT_KEY, INDOOR_KEY, DRAFT_KEY);
 }
 
+// They come only with the plan of the file. From its first day on they replace those here, as the
+// plan here can have the same ids; before it both are kept, and the copy here wins
+function mergeStartTimes(
+  { training, startTimes }: ExportSnapshot,
+  here: StartTimes | undefined,
+  changes: Changes,
+): void {
+  if (training === null) return;
+  const { startDate } = training.plan.request;
+  const earlier = Object.entries(here ?? {}).filter(([id]) => id.slice(0, 10) < startDate);
+  const merged = { ...startTimes, ...Object.fromEntries(earlier) };
+  if (Object.keys(merged).length > 0) saveStartTimes(changes, merged);
+  else changes.remove.push(START_TIMES_KEY);
+}
+
 // The lists here that are unreadable, or hold an unreadable run, copied aside before new ones
 // replace them. A later copy replaces an earlier one
 function keepUnreadableLists(storage: Read, missing: readonly Missing[], changes: Changes): void {
@@ -420,6 +436,7 @@ export function mergeRestore(
   const { tracks, ids, ...runs } = mergeRuns(file, device.runs, here.trackIds, linked, changes);
   const activities = mergeActivities(file, device, changes);
   if (restored) replaceTraining(file, chain, changes);
+  mergeStartTimes(file.snapshot, device.startTimes, changes);
 
   return {
     changes,

@@ -133,6 +133,7 @@ export type LostData =
   | 'raceResult'
   | 'racePlanId'
   | 'fitness'
+  | 'startTimes'
   | 'unit'
   | 'theme'
   | 'language'

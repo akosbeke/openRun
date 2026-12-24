@@ -128,7 +128,7 @@ const make = (body: OperationBody): Operation => makeOperation(body, { today: TO
 
 async function phoneSend(op: Operation, key = phone): Promise<number> {
   const status = await fetch(`${server.url}/api/document`, {
-    headers: { Authorization: `Bearer ${key}`, 'OpenRun-Client-Version': '0.2.0' },
+    headers: { Authorization: `Bearer ${key}`, 'OpenRun-Client-Version': '0.4.0' },
   });
   const stored =
     status.status === 200
@@ -143,7 +143,7 @@ async function phoneSend(op: Operation, key = phone): Promise<number> {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${key}`,
-      'OpenRun-Client-Version': '0.2.0',
+      'OpenRun-Client-Version': '0.4.0',
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
@@ -165,7 +165,7 @@ async function phoneSpeaks(language: string, key = phone): Promise<void> {
   const res = await fetch(`${server.url}/api/status`, {
     headers: {
       Authorization: `Bearer ${key}`,
-      'OpenRun-Client-Version': '0.2.0',
+      'OpenRun-Client-Version': '0.4.0',
       'OpenRun-Language': language,
     },
   });
@@ -468,7 +468,7 @@ describe('the coach tools on /mcp', () => {
     await fetch(`${server.url}/api/status`, {
       headers: {
         Authorization: `Bearer ${phone}`,
-        'OpenRun-Client-Version': '0.2.0',
+        'OpenRun-Client-Version': '0.4.0',
         'OpenRun-Time-Zone': 'Europe/Budapest',
       },
     });
@@ -491,7 +491,7 @@ describe('the coach tools on /mcp', () => {
     ).generation;
     const pull = await fetch(
       `${server.url}/api/operations?generation=${generation}&after=${before}`,
-      { headers: { Authorization: `Bearer ${phone}`, 'OpenRun-Client-Version': '0.2.0' } },
+      { headers: { Authorization: `Bearer ${phone}`, 'OpenRun-Client-Version': '0.4.0' } },
     );
     const { operations } = (await pull.json()) as {
       operations: { id: string; operation: Operation }[];

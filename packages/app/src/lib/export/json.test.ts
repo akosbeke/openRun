@@ -25,6 +25,7 @@ import { HR_KEY } from '../hrSetting';
 import { saveFitnessLog } from '../fitnessLog';
 import { saveChain } from '../planStore';
 import { RUN_SUMMARIES_KEY } from '../runStore';
+import { START_TIMES_KEY } from '../startTimeStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 import { readRestoreFile } from '../restore/read';
@@ -141,8 +142,19 @@ describe('jsonChunks', () => {
     expect(doc.runs[0]).toMatchObject({ ascentM: 120, descentM: 118 });
   });
 
-  it('is version 5', () => {
-    expect(EXPORT_VERSION).toBe(5);
+  it('is version 6', () => {
+    expect(EXPORT_VERSION).toBe(6);
+  });
+
+  it('writes the start times after the fitness history, and leaves them out when there are none', async () => {
+    const { context } = setup([], async () => stored);
+    const startTimes = { '2026-12-16-run-1': '18:00' };
+    const snapshot = { ...context.snapshot, startTimes };
+    const doc = JSON.parse((await write({ ...context, snapshot })).join('')) as object;
+    expect(doc).toMatchObject({ startTimes });
+    const keys = Object.keys(doc);
+    expect(keys[keys.indexOf('fitness') + 1]).toBe('startTimes');
+    expect(JSON.parse((await write(context)).join(''))).not.toHaveProperty('startTimes');
   });
 
   it('writes activities after the runs, one per line', async () => {
@@ -272,6 +284,7 @@ describe('jsonChunks', () => {
     if (unit !== null) storage.setItem(UNIT_KEY, unit);
     storage.setItem(THEME_KEY, theme);
     storage.setItem(HR_KEY, JSON.stringify(heartRate satisfies HrSetting));
+    storage.setItem(START_TIMES_KEY, JSON.stringify(example.startTimes));
     const tracks = new Map(example.runs.map((r) => [r.id, JSON.stringify(r.track)]));
 
     const { context } = setup([], async (id) => tracks.get(id));
