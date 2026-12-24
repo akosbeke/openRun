@@ -493,9 +493,8 @@ describe('PlanScreen chain', () => {
         expect.stringMatching(/^Monday 4 January, /),
         'Tuesday 5 January, rest',
       ]);
-      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Next week' }).disabled).toBe(
-        true,
-      );
+      const next = screen.getByRole('button', { name: 'Next week' });
+      expect(next.getAttribute('aria-disabled')).toBe('true');
     });
 
     it('ends the activity sheet’s dates at the takeover', () => {

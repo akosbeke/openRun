@@ -41,7 +41,8 @@ const planWeek = (
     />
   );
 };
-const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+const button = (name: string) => screen.getByRole('button', { name });
+const isOff = (control: HTMLElement) => control.getAttribute('aria-disabled') === 'true';
 const head = () => screen.getByRole('heading', { level: 2 }).parentElement;
 const rows = () => [...document.querySelectorAll<HTMLElement>('[data-day]')];
 
@@ -74,8 +75,8 @@ describe('PlanWeek', () => {
     ['lead-in', 0, generatePlan({ ...marathon315.request, startDate: '2026-12-09' }), true, false],
   ])('stops at the %s week', (_case, index, plan, first, last) => {
     render(planWeek(index, { plan }));
-    expect(button('Previous week').disabled).toBe(first);
-    expect(button('Next week').disabled).toBe(last);
+    expect(isOff(button('Previous week'))).toBe(first);
+    expect(isOff(button('Next week'))).toBe(last);
   });
 
   it('keeps the button pressed and the place that tells the week, as the week changes', () => {
@@ -91,26 +92,26 @@ describe('PlanWeek', () => {
   });
 
   // Goes to the week asked for, as Plan does
-  function Weeks({ from, plan = benchmark }: { from: number; plan?: Plan }) {
+  function Weeks({ from }: { from: number }) {
     const [index, setIndex] = useState(from);
-    return planWeek(index, { plan, onWeek: setIndex });
+    return planWeek(index, { onWeek: setIndex });
   }
-  const twoWeeks = { ...benchmark, weeks: benchmark.weeks.slice(0, 2) };
-
   it.each([
-    ['last', 'Next week', 'Previous week', 8, benchmark],
-    ['first', 'Previous week', 'Next week', 2, benchmark],
-    ['last of two', 'Next week', 'Previous week', 1, twoWeeks],
-  ])('moves the focus to the other button at the %s week', (_case, name, other, from, plan) => {
-    render(<Weeks from={from} plan={plan} />);
-    const focus = vi.spyOn(button(other), 'focus');
-    button(name).focus();
-    fireEvent.click(button(name));
-    expect(button(name).disabled).toBe(true);
-    expect(document.activeElement).toBe(button(other));
-    // Without a scroll, and with the ring only after a key
-    expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible: false }]]);
-  });
+    ['last', 'Next week', 8, 9],
+    ['first', 'Previous week', 2, 1],
+  ])(
+    'keeps the focus on the button at the %s week, which does nothing',
+    (_case, name, from, end) => {
+      render(<Weeks from={from} />);
+      button(name).focus();
+      fireEvent.click(button(name));
+      expect(isOff(button(name))).toBe(true);
+      expect(document.activeElement).toBe(button(name));
+      fireEvent.click(button(name));
+      expect(screen.getByRole('heading', { name: `Week ${end}` })).toBeTruthy();
+      expect(document.activeElement).toBe(button(name));
+    },
+  );
 
   it('keeps the focus on the button while there are more weeks', () => {
     render(<Weeks from={3} />);

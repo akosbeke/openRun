@@ -162,6 +162,7 @@
 }
 
 .icon-button:disabled,
+.icon-button[aria-disabled='true'],
 .button:disabled {
   opacity: 0.4;
   cursor: default;

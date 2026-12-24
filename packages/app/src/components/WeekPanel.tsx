@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { flushSync } from 'react-dom';
 import type {
   ActivityRecord,
   ActivitySession,
@@ -28,7 +27,6 @@ import { tapHaptic } from '../lib/haptics';
 import { toHash } from '../lib/route';
 import { changedForActivity, dayEffort, sessionBars } from '../lib/session';
 import { nameClass } from '../lib/ownWords';
-import { focusOn } from '../lib/pageFocus';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
@@ -302,31 +300,18 @@ const weekId = (index: number) => `week-${index}`;
 // To the week before and after; undefined at the ends of the plan
 type WeekSteps = { onPrevious: (() => void) | undefined; onNext: (() => void) | undefined };
 
-// At an end of the plan the pressed button turns off, so the focus goes to the other one
+// Off at the ends of the plan, but not disabled: a pressed button would lose the focus
 function StepButtons({ onPrevious, onNext }: WeekSteps) {
   const { today } = useText().plan;
-  const previous = useRef<HTMLButtonElement>(null);
-  const next = useRef<HTMLButtonElement>(null);
-  const press = (step: () => void, pressed: typeof next, other: typeof next) => () => {
-    flushSync(step);
-    if (pressed.current?.disabled && other.current) focusOn(other.current);
-  };
   return (
     <>
       <IconButton
-        ref={previous}
         icon="back"
         label={today.previousWeek}
-        onClick={onPrevious && press(onPrevious, previous, next)}
-        disabled={!onPrevious}
+        onClick={onPrevious}
+        aria-disabled={!onPrevious}
       />
-      <IconButton
-        ref={next}
-        icon="chevron"
-        label={today.nextWeek}
-        onClick={onNext && press(onNext, next, previous)}
-        disabled={!onNext}
-      />
+      <IconButton icon="chevron" label={today.nextWeek} onClick={onNext} aria-disabled={!onNext} />
     </>
   );
 }

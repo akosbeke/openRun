@@ -312,27 +312,22 @@ test.describe('navigation', () => {
     expect(await room()).toBeGreaterThanOrEqual(0);
   });
 
-  test('a week button at the end of the plan gives the focus to the other one', async ({
-    page,
-  }) => {
+  test('a week button at the end of the plan is off and keeps the focus', async ({ page }) => {
     await createRacePlan(page);
     await tab(page, 'Plan').click();
     await expectStill(page);
     const bars = page.getByRole('group', { name: 'Weeks' }).getByRole('button');
     await bars.nth((await bars.count()) - 2).click();
-    const [previous, next] = ['Previous week', 'Next week'].map((name) =>
-      page.getByRole('button', { name }),
-    ) as [Locator, Locator];
+    const next = page.getByRole('button', { name: 'Next week' });
+    const opacity = () => next.evaluate((el) => getComputedStyle(el).opacity);
+    expect(await opacity()).toBe('1');
     await next.focus();
     await page.keyboard.press('Enter');
     await expect(next).toBeDisabled();
-    await expect(previous).toBeFocused();
-    expect(await ringOf(previous)).toBe('solid');
-
-    await previous.click();
-    await next.click();
-    await expect(previous).toBeFocused();
-    expect(await ringOf(previous)).toBe('none');
+    expect(await opacity()).toBe('0.4');
+    await page.keyboard.press('Enter');
+    await expect(bars.last()).toHaveAttribute('aria-pressed', 'true');
+    await expect(next).toBeFocused();
   });
 
   test('a workout opened from Today goes back to the same date', async ({ page }) => {

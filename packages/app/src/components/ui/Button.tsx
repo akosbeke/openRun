@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode, Ref } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 
@@ -36,23 +36,23 @@ export function IconButton({
   href,
   onClick,
   disabled,
-  ref,
+  'aria-disabled': off,
 }: {
   icon: IconName;
   label: string;
   onClick?: OnClick | undefined;
 } & (
-  | { href?: undefined; disabled?: boolean; ref?: Ref<HTMLButtonElement> }
-  | { href: string; disabled?: never; ref?: never }
+  | { href?: undefined; disabled?: boolean; 'aria-disabled'?: boolean }
+  | { href: string; disabled?: never; 'aria-disabled'?: never }
 )) {
   return href === undefined ? (
     <button
-      ref={ref}
       type="button"
       className="icon-button"
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
+      aria-disabled={off}
     >
       <Icon name={icon} />
     </button>
