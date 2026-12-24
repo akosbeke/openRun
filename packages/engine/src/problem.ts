@@ -57,6 +57,7 @@ export interface ProblemParams {
   readonly 'move-logged': undefined;
   readonly 'move-same-day': undefined;
   readonly 'move-other-week': undefined;
+  readonly 'move-race-week': undefined;
   readonly 'move-past-race': undefined;
   readonly 'move-on-tune-up': undefined;
   readonly 'move-on-logged': undefined;
@@ -223,6 +224,7 @@ const CHECKS: {
   'move-logged': null,
   'move-same-day': null,
   'move-other-week': null,
+  'move-race-week': null,
   'move-past-race': null,
   'move-on-tune-up': null,
   'move-on-logged': null,

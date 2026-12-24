@@ -1,3 +1,4 @@
+import { weekOn } from './acrossweeks.js';
 import { InvalidRequestError } from './errors.js';
 import {
   countsForPaceCheck,
@@ -30,12 +31,14 @@ export function onRunDay(
   waiting: readonly string[],
 ): { readonly plan: Plan; readonly session: RunSession; readonly movedFrom?: MovedFrom } {
   if (runDate === session.date || doneDays(plan, waiting).has(runDate)) return { plan, session };
+  // A run done in another week is logged on its planned day
+  if (weekOn(plan, runDate) !== weekOn(plan, session.date)) return { plan, session };
   let target: Plan;
   try {
     target = moveSession(plan, session.id, runDate).proposed;
   } catch (e) {
     if (!(e instanceof InvalidRequestError)) throw e;
-    // The day cannot take the session (another week, a race): the run still counts, on its day
+    // The day cannot take the session (a race, a tune-up): the run still counts, on its day
     return { plan, session };
   }
   const moved = runById(target, relocated(session, runDate).id);

@@ -182,6 +182,9 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   ],
   'move-same-day': [[NONE, 'Diese Einheit ist schon an diesem Tag. Wähle einen anderen Tag.']],
   'move-other-week': [[NONE, 'Eine Einheit lässt sich nur innerhalb ihrer Woche verschieben.']],
+  'move-race-week': [
+    [NONE, 'Dein Wettkampf ist früh in dieser Woche, daher passt keine andere Einheit hinein.'],
+  ],
   'move-past-race': [[NONE, 'Wähle einen Tag vor deinem Wettkampf.']],
   'move-on-tune-up': [[NONE, 'An diesem Tag ist ein Testwettkampf. Wähle einen anderen Tag.']],
   'move-on-logged': [

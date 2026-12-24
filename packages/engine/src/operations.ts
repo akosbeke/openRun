@@ -1,13 +1,14 @@
-import { plannedWeeks } from './acrossweeks.js';
+import { homeWeek, plannedWeeks, weekOn } from './acrossweeks.js';
 import { applyEasing, applyRealign, applyTrip, realignReach, tripReach } from './adjust.js';
 import { checkPlan, isLoaded, planWarnings } from './checks.js';
 import { withConditions } from './conditions.js';
 import { addDays, mondayOf, weekdayOf, windowEnd } from './dates.js';
 import { EngineFaultError, InvalidRequestError, PlanInvariantError } from './errors.js';
-import { generateWithHorizon, sortSessions } from './generate.js';
+import { generateWithHorizon, sortSessions, withSessions } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
 import { carryLog, doneDays, logFor, pruneLog, runById } from './log.js';
+import { isEarlyWeekRace } from './phases.js';
 import { clearForActivity, placeActivity } from './plannedactivity.js';
 import type { ProblemDate } from './problem.js';
 import { buildProfile } from './profile.js';
@@ -35,6 +36,7 @@ import type {
   Style,
   TuneUpSession,
   Week,
+  WeekTotals,
 } from './types.js';
 import { style as checkStyle, date, distanceUnit, validateRequest } from './validate.js';
 
@@ -644,6 +646,136 @@ const plannedWith = (run: Movable, day: readonly Movable[]): Movable[] =>
 
 const isMovable = (s: Session): s is Movable => s.kind === 'run' || s.kind === 'strength';
 
+// Whether the date lies in the week the session was planned in, the one before or the one after
+export function inMoveRange(plan: Plan, session: Session, date: IsoDate): boolean {
+  const week = weekOn(plan, date);
+  return week !== undefined && Math.abs(week.index - homeWeek(plan, session).index) <= 1;
+}
+
+// What a move takes to the new day, and what it sends back in exchange
+function movers(
+  plan: Plan,
+  session: Movable,
+  toDate: IsoDate,
+): { readonly going: readonly Movable[]; readonly returning: readonly Movable[] } {
+  const on = (date: IsoDate): Movable[] =>
+    (weekOn(plan, date)?.sessions ?? []).filter(
+      (s): s is Movable => isMovable(s) && s.date === date,
+    );
+  const here = on(session.date);
+  const there = on(toDate);
+  // Two runs swap, but a run joins a day with only strength
+  const going = session.kind === 'run' ? plannedWith(session, here) : [session];
+  const otherRun = session.kind === 'run' ? there.find((s) => s.kind === 'run') : undefined;
+  const returning = otherRun ? plannedWith(otherRun, there) : [];
+  // A day holds one strength session, so where both days have one, they move together or not at all
+  const isStrength = (s: Movable): boolean => s.kind === 'strength';
+  const strengthsSwap =
+    here.some(isStrength) && there.some(isStrength) && [...going, ...returning].some(isStrength);
+  const moving = (day: readonly Movable[], chosen: readonly Movable[]): Movable[] =>
+    day.filter((s) => chosen.includes(s) || (strengthsSwap && isStrength(s)));
+  return { going: moving(here, going), returning: moving(there, returning) };
+}
+
+const sessionById = (plan: Plan, id: string): Session | undefined =>
+  plan.weeks.flatMap((w) => w.sessions).find((s) => s.id === id);
+
+// The session, or why it cannot move to any day
+function movableSession(plan: Plan, sessionId: string): Movable | InvalidRequestError {
+  const session = sessionById(plan, sessionId);
+  if (!session)
+    return new InvalidRequestError('sessionId', 'is not a session of the plan', {
+      code: 'session-not-in-plan',
+    });
+  if (session.kind === 'tuneUp') {
+    return new InvalidRequestError('sessionId', 'a tune-up race cannot move', {
+      code: 'move-tune-up',
+    });
+  }
+  if (session.kind === 'activity') {
+    return new InvalidRequestError(
+      'sessionId',
+      'a planned activity cannot move; remove it and add it again',
+      { code: 'move-activity' },
+    );
+  }
+  if (!isMovable(session))
+    return new InvalidRequestError('sessionId', 'a race cannot move', { code: 'move-race' });
+  if (logFor(plan, sessionId)) {
+    return new InvalidRequestError('sessionId', 'a logged session cannot move', {
+      code: 'move-logged',
+    });
+  }
+  return session;
+}
+
+// Why the session cannot move to the day, or undefined when it can
+function dayRefusal(
+  plan: Plan,
+  session: Movable,
+  toDate: IsoDate,
+): InvalidRequestError | undefined {
+  if (toDate === session.date) {
+    return new InvalidRequestError('toDate', 'is where the session already is', {
+      code: 'move-same-day',
+    });
+  }
+  const target = weekOn(plan, toDate);
+  if (!target || !inMoveRange(plan, session, toDate)) {
+    return new InvalidRequestError(
+      'toDate',
+      'must be in the week the session was planned in, the one before or the one after',
+      { code: 'move-other-week' },
+    );
+  }
+  const race = target.sessions.find((s) => s.kind === 'race');
+  if (race && isEarlyWeekRace(race.date) && target !== weekOn(plan, session.date)) {
+    return new InvalidRequestError('toDate', 'is in a week that holds only the race', {
+      code: 'move-race-week',
+    });
+  }
+  if (race && toDate >= race.date) {
+    return new InvalidRequestError('toDate', 'must be before the race', {
+      code: 'move-past-race',
+    });
+  }
+  if (target.sessions.some((s) => s.kind === 'tuneUp' && s.date === toDate)) {
+    return new InvalidRequestError('toDate', 'is a tune-up race day', { code: 'move-on-tune-up' });
+  }
+  const { going, returning } = movers(plan, session, toDate);
+  if (returning.some((s) => logFor(plan, s.id))) {
+    return new InvalidRequestError('toDate', 'holds a logged session', { code: 'move-on-logged' });
+  }
+  if (
+    !going.every((s) => inMoveRange(plan, s, toDate)) ||
+    !returning.every((s) => inMoveRange(plan, s, session.date))
+  ) {
+    return new InvalidRequestError(
+      'toDate',
+      'swaps with a session that would leave the weeks around its planned one',
+      { code: 'move-other-week' },
+    );
+  }
+  return undefined;
+}
+
+// The days moveSession accepts, in order; past days are the caller's to drop. until: as there
+export function moveDays(plan: Plan, sessionId: string, until?: IsoDate): IsoDate[] {
+  checkedInput(plan);
+  if (until !== undefined) isoDate(until, 'until');
+  const session = movableSession(plan, sessionId);
+  if (session instanceof InvalidRequestError) return [];
+  const monday = mondayOf(homeWeek(plan, session).startDate);
+  return Array.from({ length: 21 }, (_, i) => addDays(monday, i - 7)).filter(
+    (day) => (until === undefined || day <= until) && !dayRefusal(plan, session, day),
+  );
+}
+
+const totalsOf = ({ plannedDurationS, plannedDistanceM }: Week): WeekTotals => ({
+  plannedDurationS,
+  ...(plannedDistanceM !== undefined && { plannedDistanceM }),
+});
+
 // until: the last day the plan runs in its chain, such as an open-ended base whose follower takes
 // over mid-week
 export function moveSession(
@@ -660,77 +792,38 @@ export function moveSession(
       params: { until },
     });
   }
-  const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === sessionId));
-  const session = week?.sessions.find((s) => s.id === sessionId);
-  if (!week || !session)
-    throw new InvalidRequestError('sessionId', 'is not a session of the plan', {
-      code: 'session-not-in-plan',
-    });
-  if (session.kind === 'tuneUp') {
-    throw new InvalidRequestError('sessionId', 'a tune-up race cannot move', {
-      code: 'move-tune-up',
-    });
-  }
-  if (session.kind === 'activity') {
-    throw new InvalidRequestError(
-      'sessionId',
-      'a planned activity cannot move; remove it and add it again',
-      { code: 'move-activity' },
-    );
-  }
-  if (!isMovable(session))
-    throw new InvalidRequestError('sessionId', 'a race cannot move', { code: 'move-race' });
-  if (logFor(plan, sessionId)) {
-    throw new InvalidRequestError('sessionId', 'a logged session cannot move', {
-      code: 'move-logged',
-    });
-  }
-  if (toDate === session.date) {
-    throw new InvalidRequestError('toDate', 'is where the session already is', {
-      code: 'move-same-day',
-    });
-  }
-  if (toDate < week.startDate || toDate > addDays(mondayOf(week.startDate), 6)) {
-    throw new InvalidRequestError('toDate', 'must be in the same week as the session', {
-      code: 'move-other-week',
-    });
-  }
-  const race = week.sessions.find((s) => s.kind === 'race');
-  if (race && toDate >= race.date) {
-    throw new InvalidRequestError('toDate', 'must be before the race', { code: 'move-past-race' });
-  }
-  if (week.sessions.some((s) => s.kind === 'tuneUp' && s.date === toDate)) {
-    throw new InvalidRequestError('toDate', 'is a tune-up race day', { code: 'move-on-tune-up' });
-  }
-  const from = session.date;
-  const on = (date: IsoDate): Movable[] =>
-    week.sessions.filter((s): s is Movable => isMovable(s) && s.date === date);
-  const here = on(from);
-  const there = on(toDate);
-  // Two runs swap, but a run joins a day with only strength
-  const leaving = session.kind === 'run' ? plannedWith(session, here) : [session];
-  const otherRun = session.kind === 'run' ? there.find((s) => s.kind === 'run') : undefined;
-  const returning = otherRun ? plannedWith(otherRun, there) : [];
-  // A day holds one strength session, so where both days have one, they move together or not at all
-  const isStrength = (s: Movable): boolean => s.kind === 'strength';
-  const strengthsSwap =
-    here.some(isStrength) && there.some(isStrength) && [...leaving, ...returning].some(isStrength);
-  const moves = (s: Session, day: readonly Movable[], going: readonly Movable[]): s is Movable =>
-    isMovable(s) && day.includes(s) && (going.includes(s) || (strengthsSwap && isStrength(s)));
-  const travels = (s: Session): s is Movable => moves(s, here, leaving);
-  const swapsBack = (s: Session): s is Movable => moves(s, there, returning);
-  if (week.sessions.some((s) => swapsBack(s) && logFor(plan, s.id))) {
-    throw new InvalidRequestError('toDate', 'holds a logged session', { code: 'move-on-logged' });
-  }
-  const placed = (s: Session): Session => {
-    if (travels(s)) return movedTo(s, toDate);
-    if (swapsBack(s)) return movedTo(s, from);
-    return s;
+  const session = movableSession(plan, sessionId);
+  if (session instanceof InvalidRequestError) throw session;
+  const refusal = dayRefusal(plan, session, toDate);
+  if (refusal) throw refusal;
+  const { going, returning } = movers(plan, session, toDate);
+  const leaving: readonly Session[] = [...going, ...returning];
+  const arriving = [
+    ...going.map((s) => movedTo(s, toDate)),
+    ...returning.map((s) => movedTo(s, session.date)),
+  ];
+  const touched = [weekOn(plan, session.date), weekOn(plan, toDate)];
+  const crosses = touched[0] !== touched[1];
+  const placed = (w: Week): Week => {
+    if (!touched.includes(w)) return w;
+    const sessions = [
+      ...w.sessions.filter((s) => !leaving.includes(s)),
+      ...arriving.filter((s) => weekOn(plan, s.date) === w),
+    ];
+    return crosses ? withSessions(w, sessions) : { ...w, sessions: sortSessions(sessions) };
   };
-  const sessions = sortSessions(week.sessions.map(placed));
-  const proposed: Plan = {
-    ...plan,
-    weeks: plan.weeks.map((w) => (w === week ? { ...w, sessions } : w)),
-  };
-  return checkedProposal(plan, proposed);
+  const proposal = checkedProposal(plan, { ...plan, weeks: plan.weeks.map(placed) });
+  if (!crosses) return proposal;
+  const weekChanges = plan.weeks.flatMap((w, i) =>
+    touched.includes(w)
+      ? [
+          {
+            index: w.index,
+            before: totalsOf(w),
+            after: totalsOf(proposal.proposed.weeks[i] as Week),
+          },
+        ]
+      : [],
+  );
+  return { ...proposal, weekChanges };
 }

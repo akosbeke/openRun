@@ -130,6 +130,8 @@ export function problemText(f: Format): ProblemText {
         return 'Ez az edzés már azon a napon van. Válassz másik napot.';
       case 'move-other-week':
         return 'Az edzést csak a saját hetén belül lehet áthelyezni.';
+      case 'move-race-week':
+        return 'A versenyed a hét elején van, ezért arra a hétre nem fér be más edzés.';
       case 'move-past-race':
         return 'Válassz a versenyed előtti napot.';
       case 'move-on-tune-up':

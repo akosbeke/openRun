@@ -129,6 +129,8 @@ export function problemText(f: Format, plural: Plural) {
         return 'This session is already on that day. Pick another day.';
       case 'move-other-week':
         return 'A session can only move within its own week.';
+      case 'move-race-week':
+        return 'Your race is early that week, so no other session fits in.';
       case 'move-past-race':
         return 'Pick a day before your race.';
       case 'move-on-tune-up':

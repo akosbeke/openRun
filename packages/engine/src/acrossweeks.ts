@@ -7,12 +7,13 @@ import type { IsoDate, Plan, Session, Week } from './types.js';
 const plannedDate = (s: Session): IsoDate =>
   s.kind === 'run' || s.kind === 'strength' ? (s.movedFrom ?? s.date) : s.date;
 
+export const weekOn = (plan: Plan, date: IsoDate): Week | undefined =>
+  plan.weeks.find((w) => date >= w.startDate && date <= addDays(mondayOf(w.startDate), 6));
+
 // The week a session was planned in, wherever it is now
 export function homeWeek(plan: Plan, s: Session): Week {
   const date = plannedDate(s);
-  const home = plan.weeks.find(
-    (w) => date >= w.startDate && date <= addDays(mondayOf(w.startDate), 6),
-  );
+  const home = weekOn(plan, date);
   if (!home) {
     throw new PlanInvariantError(
       'dates',

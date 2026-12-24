@@ -143,6 +143,8 @@ export function problemText(f: Format): ProblemText {
         return 'Diese Einheit ist schon an diesem Tag. Wähle einen anderen Tag.';
       case 'move-other-week':
         return 'Eine Einheit lässt sich nur innerhalb ihrer Woche verschieben.';
+      case 'move-race-week':
+        return 'Dein Wettkampf ist früh in dieser Woche, daher passt keine andere Einheit hinein.';
       case 'move-past-race':
         return 'Wähle einen Tag vor deinem Wettkampf.';
       case 'move-on-tune-up':

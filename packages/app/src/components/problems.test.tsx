@@ -464,7 +464,7 @@ const ROWS: Row[] = [
     'move',
     'a day in another week',
     'A session can only move within its own week.',
-    move({ toDate: '2026-12-14' }),
+    move({ toDate: '2026-12-21' }),
   ],
   [
     'move',

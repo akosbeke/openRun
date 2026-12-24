@@ -141,6 +141,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'start-time-logged': [[NONE, "The start time of a logged session can't be changed."]],
   'move-same-day': [[NONE, 'This session is already on that day. Pick another day.']],
   'move-other-week': [[NONE, 'A session can only move within its own week.']],
+  'move-race-week': [[NONE, 'Your race is early that week, so no other session fits in.']],
   'move-past-race': [[NONE, 'Pick a day before your race.']],
   'move-on-tune-up': [[NONE, 'That day has a tune-up race. Pick another day.']],
   'move-on-logged': [[NONE, 'That day has a logged session. Pick another day.']],

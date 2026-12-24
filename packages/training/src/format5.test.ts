@@ -89,9 +89,10 @@ function* objectsIn(v: unknown): Generator<Record<string, unknown>> {
   }
 }
 
-// Added after format 5, so its files can't hold one. Those of format 6 do (see format6.test.ts)
+// Added after format 5, so its files can't hold one. Those of format 6 hold the start time ones (see
+// format6.test.ts)
 const LATER_OPERATIONS: readonly Operation['op'][] = ['setStartTime'];
-const LATER_PROBLEMS: readonly Problem['code'][] = ['start-time-logged'];
+const LATER_PROBLEMS: readonly Problem['code'][] = ['start-time-logged', 'move-race-week'];
 
 const NAMES = readdirSync(new URL('./fixtures/format5/', import.meta.url));
 
