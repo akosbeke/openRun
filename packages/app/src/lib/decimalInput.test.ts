@@ -1,4 +1,4 @@
-import { parseDecimal } from './decimalInput';
+import { parseDecimal, parseWhole } from './decimalInput';
 
 describe('parseDecimal', () => {
   it('takes a decimal comma or point', () => {
@@ -30,4 +30,23 @@ describe('parseDecimal', () => {
   ])('refuses "%s"', (bad) => {
     expect(parseDecimal(bad)).toBeUndefined();
   });
+});
+
+describe('parseWhole', () => {
+  it.each([
+    ['2500', 2500],
+    [' 900 ', 900],
+    ['2,500', 2500],
+    ['16.405', 16405],
+    ['1 234 567', 1234567],
+  ])('takes "%s"', (typed, value) => {
+    expect(parseWhole(typed)).toBe(value);
+  });
+
+  it.each(['', '2.5', '2,50', '25,00', '1,234.567', '2500,000', ',500', '-900', 'abc'])(
+    'refuses "%s"',
+    (bad) => {
+      expect(parseWhole(bad)).toBeUndefined();
+    },
+  );
 });

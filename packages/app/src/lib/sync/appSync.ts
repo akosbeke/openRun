@@ -14,7 +14,7 @@ import type { Connection, SyncState } from './types';
 // store: its replace reports the save as an operation's save is
 export function createAppSync(
   state: SyncState,
-  store: Pick<TrainingStore, 'doc' | 'replace'>,
+  store: Pick<TrainingStore, 'doc' | 'replace' | 'forgetTreadmill'>,
   waiting: () => readonly string[],
   language: () => string,
 ): Sync {

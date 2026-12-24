@@ -7,6 +7,7 @@ import {
   dismissSkipSuggestion,
   generatePlan,
   linkRun,
+  logDay,
   logFor,
   logSession,
   summarize,
@@ -253,9 +254,12 @@ function logged(
   op: Extract<Operation, { op: 'logSession' }>,
 ): { doc: TrainingDocument; outcome: Outcome } {
   const chain = chainOf(doc);
-  const plan = logSession(chain.current.plan, op.args.entry, op.today);
+  const { entry } = op.args;
+  // The speeds of a run done on the treadmill before its planned day
+  const day = op.waiting.includes(entry.sessionId) ? logDay(entry.date, op.today) : op.today;
+  const plan = logSession(chain.current.plan, entry, day);
   const after = withCurrent(chain, updatePlan(chain.current, plan), unitOf(doc));
-  const { runs, warnings } = withTypedSpeeds(doc.runs, logFor(plan, op.args.entry.sessionId));
+  const { runs, warnings } = withTypedSpeeds(doc.runs, logFor(plan, entry.sessionId));
   return { doc: { ...written(doc, after, op.today), runs }, outcome: { kind: 'log', warnings } };
 }
 
@@ -285,7 +289,7 @@ function linked(
       code: 'link-session-waiting',
     });
   }
-  const link = linkRun(plan, sessionId, run, op.today, treadmill);
+  const link = linkRun(plan, sessionId, run, op.today, treadmill, op.waiting);
   const { sessionId: linkedId, movedFrom } = link;
   const moved = movedFrom && { sessionId: linkedId, fromDate: movedFrom.date };
   const { after, cause } = withRunsLogged(doc, op, link.plan, moved);

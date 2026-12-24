@@ -100,7 +100,7 @@ export function serverText(
       },
       choose: {
         title: WHICH_TO_KEEP,
-        sub: 'Das Training auf deinem Server wurde von einem anderen Gerät aus ersetzt.',
+        sub: 'Das Training auf deinem Server wurde von einem anderen Gerät aus ersetzt oder aus einer Sicherung wiederhergestellt.',
       },
     },
     action: {

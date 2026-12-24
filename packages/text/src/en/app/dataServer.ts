@@ -111,7 +111,7 @@ export function serverText(
       },
       choose: {
         title: WHICH_TO_KEEP,
-        sub: "Your server's training was replaced on another device.",
+        sub: "Your server's training was replaced on another device, or a backup of it was put back.",
       },
     },
     // What the runner can do about the status

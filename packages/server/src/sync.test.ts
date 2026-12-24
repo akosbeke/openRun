@@ -117,6 +117,8 @@ interface Send {
   base: number;
   operation: unknown;
   expect?: string;
+  after?: number;
+  last?: string;
 }
 const send = (key: string, s: Send) =>
   call('POST', '/api/operations', key, { id: s.id ?? `op-${++sent}`, ...s });
@@ -282,12 +284,11 @@ describe('an operation', () => {
     expect(now.document).toEqual(applyOperation(emptyDocument, startPlan).doc);
   });
 
-  it('is invalid when it does not parse, or its base is after the current version', async () => {
+  it('is invalid when it does not parse', async () => {
     await sendNow(ada, setHr(190));
     const { generation } = await current(ada);
     for (const body of [
       { generation, base: 1, operation: { ...setHr(180), op: 'explode' } },
-      { generation, base: 2, operation: setHr(180) },
       { generation, base: -1, operation: setHr(180) },
       { generation, base: 1, operation: { ...setHr(180), today: '2026-12-11' } },
     ]) {
@@ -674,6 +675,77 @@ describe('tracks', () => {
   });
 });
 
+describe('a database put back from a backup', () => {
+  // The phone confirmed versions 1 to 3; the backup is from version 1
+  async function restored() {
+    await send(ada, { id: 'a1', base: 0, operation: setHr(181) });
+    const { generation, document } = await current(ada);
+    await send(ada, { id: 'a2', generation, base: 1, operation: setHr(182) });
+    await send(ada, { id: 'a3', generation, base: 2, operation: setHr(183) });
+    server.db.prepare('DELETE FROM operations WHERE version > 1').run();
+    server.db
+      .prepare('UPDATE documents SET version = 1, document = ?')
+      .run(JSON.stringify(document));
+    return generation;
+  }
+  const diverged = { status: 409, body: { status: 'diverged' } };
+
+  it('tells a phone that is ahead of it', async () => {
+    const generation = await restored();
+    expect(
+      await call('GET', `/api/operations?generation=${generation}&after=3&last=a3`, ada),
+    ).toEqual(diverged);
+    // Also one that does not say what it confirmed last
+    expect(await call('GET', `/api/operations?generation=${generation}&after=3`, ada)).toEqual(
+      diverged,
+    );
+    expect(await send(ada, { generation, base: 3, operation: setHr(184) })).toEqual(diverged);
+    expect((await current(ada)).version).toBe(1);
+  });
+
+  it('tells that phone once the server has passed it, and applies nothing it sends', async () => {
+    const generation = await restored();
+    for (const [i, id] of ['b2', 'b3', 'b4'].entries()) {
+      await send(ada, { id, generation, base: i + 1, operation: setHr(170 + i) });
+    }
+    expect(
+      await call('GET', `/api/operations?generation=${generation}&after=3&last=a3`, ada),
+    ).toEqual(diverged);
+    expect(
+      await send(ada, { generation, base: 3, after: 3, last: 'a3', operation: setHr(184) }),
+    ).toEqual(diverged);
+    expect((await current(ada)).version).toBe(4);
+  });
+
+  it('goes on with a phone that has only what the backup has', async () => {
+    const generation = await restored();
+    const page = await call('GET', `/api/operations?generation=${generation}&after=1&last=a1`, ada);
+    expect(page.body).toMatchObject({ version: 1, operations: [] });
+    expect(
+      await send(ada, { generation, base: 1, after: 1, last: 'a1', operation: setHr(184) }),
+    ).toMatchObject({ status: 200, body: { version: 2 } });
+  });
+
+  it('names the last change of a phone that does not know it', async () => {
+    await send(ada, { id: 'a1', base: 0, operation: setHr(181) });
+    const { generation } = await current(ada);
+    await send(ada, { id: 'a2', generation, base: 1, operation: setHr(182) });
+    const page = (query: string) =>
+      call('GET', `/api/operations?generation=${generation}&${query}`, ada);
+    expect((await page('after=1')).body).toMatchObject({ last: 'a1', operations: [{ id: 'a2' }] });
+    expect((await page('after=1&last=a1')).body).not.toHaveProperty('last');
+    expect((await page('after=0')).body).not.toHaveProperty('last');
+  });
+
+  it('names the last change of the document, and none on a new one', async () => {
+    await call('POST', '/api/document', ada, uploadDoc());
+    const { generation } = await current(ada);
+    expect(await current(ada)).not.toHaveProperty('last');
+    await send(ada, { id: 'a1', generation, base: 0, operation: setHr(181) });
+    expect(await current(ada)).toMatchObject({ version: 1, last: 'a1' });
+  });
+});
+
 describe('catching up', () => {
   it('pages at 500 operations', { timeout: 60_000 }, async () => {
     await send(ada, { id: 'first', base: 0, operation: setHr(100) });
@@ -696,7 +768,13 @@ describe('catching up', () => {
     expect(rest.body.operations.map((o: { version: number }) => o.version)).toEqual([501]);
 
     const none = await call('GET', `/api/operations?generation=${generation}&after=501`, ada);
-    expect(none.body).toEqual({ generation, version: 501, operations: [], more: false });
+    expect(none.body).toEqual({
+      generation,
+      version: 501,
+      operations: [],
+      more: false,
+      last: expect.any(String),
+    });
   });
 
   it('ends a page before 4 MB of large tracks', { timeout: 60_000 }, async () => {
@@ -746,7 +824,7 @@ describe('catching up', () => {
       status: 409,
       body: { status: 'download' },
     });
-    for (const after of ['2', '-1', 'x', '1.5', '']) {
+    for (const after of ['-1', 'x', '1.5', '', '1&last=']) {
       const res = await call('GET', `/api/operations?generation=${generation}&after=${after}`, ada);
       expect(res.status).toBe(400);
     }

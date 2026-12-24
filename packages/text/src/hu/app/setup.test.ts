@@ -265,7 +265,8 @@ describe('the pages of setup', () => {
         },
         separate: {
           label: 'Külön napon',
-          detail: 'Könnyű napon vagy pihenőnapon, legalább két nappal egy kemény futás előtt.',
+          detail:
+            'Könnyű napon vagy pihenőnapon. A közepes és a nehéz edzés legalább két nappal egy kemény futás előtt van.',
         },
       },
     });

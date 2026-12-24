@@ -17,5 +17,5 @@ export const runNameFor = <Id extends string, Word>(names: Record<Id, Word>, id:
 export const strengthWordFor = <Code extends string, Word>(
   words: Record<Code, Word>,
   code: Code,
-  what: 'type' | 'intensity',
+  what: 'type' | 'intensity' | 'placement',
 ): Word => wordFor(words, code, 'reason.params', `names an unknown strength ${what}`);

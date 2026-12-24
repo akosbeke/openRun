@@ -188,6 +188,17 @@ describe('shortenSession', () => {
     ]);
   });
 
+  it('turns a progression run too short for its main set into an easy run', () => {
+    const run = first(marathonPlan, 'progression');
+    const shortened = (minutes: number) =>
+      runOf(
+        shortenSession(marathonPlan, run.id, { seconds: minutes * 60 }, today).proposed,
+        run.id,
+      );
+    expect(shortened(50).templateId).toBe('progression');
+    expect(shortened(25)).toMatchObject({ templateId: 'easy', quality: false });
+  });
+
   it('still explains an easy run that was too short for its main set when shortened again', () => {
     const hard = first(distancePlan, 'tempo-continuous');
     const week = weekOf(distancePlan, hard.id).index;

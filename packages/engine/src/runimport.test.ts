@@ -309,6 +309,16 @@ describe('importRun', () => {
     expect(logFor(second.plan, first.sessionId)).toMatchObject({ date: a.date, status: 'done' });
   });
 
+  it('logs on its own day when the run of that day waits for its treadmill speeds', () => {
+    const [a, b] = plan.weeks[1]?.sessions.filter((s): s is RunSession => s.kind === 'run') ?? [];
+    if (!a || !b) throw new Error('week 2 has fewer than two runs');
+    const result = importRun(plan, sentOf(b), found(b, { date: a.date }), today, [a.id]);
+    if (result.kind !== 'logged') throw new Error('not logged');
+    expect(result.sessionId).toBe(b.id);
+    expect(result).not.toHaveProperty('movedFrom');
+    expect(runById(result.plan, a.id)).toEqual(a);
+  });
+
   it('skips a session that is already logged', () => {
     const logged = importRun(plan, sentOf(easy), found(easy), today);
     if (logged.kind !== 'logged') throw new Error('not logged');

@@ -143,8 +143,9 @@ Everything is in `./data`: `openrun.db`, and while the server runs its `openrun.
 only `openrun.db` from a running server can lose recent changes, so stop it first. The
 `openrun.db-shm` file is not needed in a backup.
 
-After an older copy is put back, every device has to connect again: a phone ahead of the database can
-otherwise miss changes. The guide has the [steps](../../docs/SELF_HOSTING.md#restore-a-backup).
+After an older copy is put back, disconnect every device, so each connects again. A phone that is ahead
+of the database notices it by itself and asks which training to keep, but one with an older app can
+miss changes. The guide has the [steps](../../docs/SELF_HOSTING.md#restore-a-backup).
 
 ## Configuration
 

@@ -11,6 +11,11 @@ import { useUnit } from '../lib/unit';
 import { SheetForm } from './SheetForm';
 import { Button } from './ui/Button';
 
+// The longest length to name: a step (a tenth or a minute) under the length as the app shows it, as the
+// run must get shorter
+const under = (current: number, step: number, least: number): number =>
+  Math.max(least, (Math.round(current / step) - 1) * step);
+
 export const ShortenSheet: FC<{
   plan: Plan;
   session: RunSession;
@@ -30,10 +35,10 @@ export const ShortenSheet: FC<{
   // A plan by distance gives its runs in the unit, when the run has a distance
   const metres =
     plan.profile.planBy === 'distance' && minM !== undefined && currentM !== undefined
-      ? { leastM: minM, mostM: currentM }
+      ? { currentM, leastM: minM, mostM: under(currentM, metresPer(unit) / 10, minM) }
       : undefined;
   const [text, setText] = useState(
-    metres ? format.distanceNumber(metres.mostM, unit) : String(Math.round(currentS / 60)),
+    metres ? format.distanceNumber(metres.currentM, unit) : String(Math.round(currentS / 60)),
   );
   const [error, setError] = useProblem();
   const hintId = useId();
@@ -96,7 +101,9 @@ export const ShortenSheet: FC<{
             />
           </label>
           <span id={hintId} className="setup-hint">
-            {unbroken(words.between(metres ?? { leastS: minS, mostS: currentS }, unit))}
+            {unbroken(
+              words.between(metres ?? { leastS: minS, mostS: under(currentS, 60, minS) }, unit),
+            )}
           </span>
         </div>
       </div>

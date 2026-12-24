@@ -83,7 +83,7 @@ describe('the sync status', () => {
       },
       choose: {
         title: 'Welches Training behalten?',
-        sub: 'Das Training auf deinem Server wurde von einem anderen Gerät aus ersetzt.',
+        sub: 'Das Training auf deinem Server wurde von einem anderen Gerät aus ersetzt oder aus einer Sicherung wiederhergestellt.',
       },
     });
   });
