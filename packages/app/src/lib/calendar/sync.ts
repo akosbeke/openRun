@@ -91,7 +91,7 @@ export function createCalendarSync({ plugin, storage, events }: Deps) {
   let on = isCalendarOn(storage);
   let removalPending = isRemovalPending(storage);
   let timesTurnedOn = 0;
-  // The latest time it was turned on that an update has answered
+  // The latest time it was turned on after which an update told whether the calendar is there
   let answered = 0;
 
   async function send(): Promise<CalendarResult> {
@@ -140,7 +140,7 @@ export function createCalendarSync({ plugin, storage, events }: Deps) {
       if ((await removeCalendar()) && isCurrent()) result = await send();
     }
     if (!isCurrent()) return undefined;
-    answered = turn;
+    if (result === 'on' || result === 'gone') answered = turn;
     return result;
   }
 

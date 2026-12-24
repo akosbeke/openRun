@@ -231,6 +231,20 @@ describe('createCalendarSync', () => {
       expect(await sync.update()).toBe('on');
     });
 
+    it.each(['failed', 'notAuthorized', 'noAccount'])(
+      'makes a new one also when the first update after that only says %s',
+      async (code) => {
+        const { sync } = open();
+        sync.turnOff();
+        plugin.remove.mockRejectedValueOnce(rejected('failed'));
+        expect(await sync.remove()).toBe(false);
+        sync.turnOn();
+        plugin.replaceAll.mockRejectedValueOnce(rejected(code));
+        expect(await sync.update()).not.toBe('gone');
+        expect(await sync.update()).toBe('on');
+      },
+    );
+
     it('makes none when turned off while the missing one is let go', async () => {
       const { sync } = open();
       sync.turnOff();
