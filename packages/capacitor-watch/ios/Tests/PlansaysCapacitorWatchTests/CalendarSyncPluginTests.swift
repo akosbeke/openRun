@@ -480,7 +480,8 @@ final class CalendarSyncPluginTests: XCTestCase {
             XCTAssertNil(replaceAll([run]))
             XCTAssertEqual(store.titles, ["Easy run"])
             XCTAssertNil(remove())
-            XCTAssertTrue(store.content.calendars.isEmpty)
+            // It held none of the entries recorded now, so it stays, empty
+            XCTAssertEqual(store.content.calendars.map(\.id), ["a-second"])
         }
     }
 
@@ -652,6 +653,72 @@ final class CalendarSyncPluginTests: XCTestCase {
         addPart([run])
         XCTAssertEqual(replaceAll([run]), .calendarGone)
         XCTAssertEqual(record.calendarId, "calendar-default")
+    }
+
+    // A partner's, of which only our copied session is downloaded yet
+    func testNeverDeletesACalendarForACopiedSession() {
+        for (name, isMissing, updates) in [
+            ("turned off", false, 0), ("missing", true, 0), ("updated before", false, 1), ("missing, updated before", true, 1),
+        ] {
+            store = FakeCalendarStore()
+            defaults.removePersistentDomain(forName: suite)
+            replaceAll(week)
+            if isMissing { store.content = .init() }
+            addPart([week[0]])
+            for _ in 0..<updates { XCTAssertEqual(replaceAll(week), isMissing ? .calendarGone : nil, name) }
+            XCTAssertEqual(record.emptied ?? [], [], name)
+            XCTAssertNil(remove(), name)
+            XCTAssertEqual(store.content.calendars.map(\.id), ["a-second"], name)
+            XCTAssertEqual(store.titles, [], name)
+            XCTAssertNil(storedRecord, name)
+        }
+    }
+
+    func testDeletesASecondCalendarWithHalfOfTheRecordedEntries() {
+        for isMissing in [false, true] {
+            store = FakeCalendarStore()
+            defaults.removePersistentDomain(forName: suite)
+            replaceAll(week)
+            if isMissing { store.content = .init() }
+            addPart(Array(week.prefix(3)))
+            addPart(Array(week.prefix(2)), in: "b-less")
+            addPart(week, in: "c-dentist")
+            store.addEvent("Dentist", "2026-12-28T17:00:00Z", in: "c-dentist")
+            XCTAssertNil(remove())
+            XCTAssertEqual(store.content.calendars.map(\.id), ["b-less", "c-dentist"])
+            XCTAssertEqual(store.titles, ["Dentist"])
+        }
+    }
+
+    // Emptied by an update on good evidence, also by an earlier version
+    func testDeletesAnEmptiedCalendarOnlyWhileItIsEmpty() {
+        for isMissing in [false, true] {
+            for gotACopy in [false, true] {
+                store = FakeCalendarStore()
+                defaults.removePersistentDomain(forName: suite)
+                replaceAll(week)
+                addPart(week)
+                replaceAll(week)
+                XCTAssertEqual(record.emptied, ["a-second"])
+                if isMissing { store.content.calendars.removeAll { $0.id == "calendar-default" } }
+                if gotACopy {
+                    store.addEvent("Copy", "2026-12-28T17:00:00Z", in: "a-second", url: markerURL("p/1"))
+                }
+                XCTAssertNil(remove())
+                XCTAssertEqual(store.content.calendars.map(\.id), gotACopy ? ["a-second"] : [])
+                XCTAssertEqual(store.events("Copy").count, 0)
+            }
+        }
+    }
+
+    func testDeletesOnlyTheRecordedCalendarWithoutRecordedEntries() {
+        replaceAll(week)
+        addPart(week)
+        replaceAll(week)
+        XCTAssertEqual(record.emptied, ["a-second"])
+        replaceAll([])
+        XCTAssertNil(remove())
+        XCTAssertEqual(store.content.calendars.map(\.id), ["a-second"])
     }
 
     func testRemovesEveryCalendarOfItsOwn() {
