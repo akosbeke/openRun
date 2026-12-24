@@ -529,11 +529,12 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertNil(record.calendarId)
     }
 
-    func testReadsARecordFromBeforeOtherCalendarsWereListed() throws {
+    func testReadsARecordOfAnEarlierVersion() throws {
         replaceAll([run])
         let data = try XCTUnwrap(defaults.data(forKey: "openrun.calendar.record"))
         var stored = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        for key in ["emptied", "plans", "items"] { stored[key] = nil }
+        for key in ["emptied", "plans"] { stored[key] = nil }
+        stored["items"] = ["item-1"] // no longer written
         defaults.set(try JSONSerialization.data(withJSONObject: stored), forKey: "openrun.calendar.record")
         XCTAssertEqual(record.calendarId, "calendar-default")
         XCTAssertEqual(Array(record.entries.keys), ["p/run"])
@@ -559,19 +560,20 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertEqual(store.content.calendars.map(\.id), ["a-shared"])
     }
 
-    func testRemovesOnlyMarkedOrRecordedEventsFromASecondCalendar() {
+    func testRemovesOnlyMarkedEventsFromASecondCalendar() {
         replaceAll([run, strength])
         addSecond()
-        // Equal to ours, but neither marked nor recorded
+        // Equal to ours, but not marked
         store.addEvent("Easy run", "2026-12-28T17:00:00Z", in: "a-second")
         store.addEvent("Theirs", "2026-12-28T17:00:00Z", in: "a-second", url: markerURL("theirs/run"))
+        // Recorded, but its marker is gone
         store.change("Strength") { $0.calendar = "a-second"; $0.event = $0.event.with(url: .some(nil)) }
         XCTAssertNil(replaceAll([run, strength]))
         XCTAssertEqual(store.content.calendars.count, 2)
         let left = store.content.items.values.filter { $0.calendar == "a-second" }.map(\.event)
-        XCTAssertEqual(left.map(\.title).sorted(), ["Easy run", "Theirs"])
+        XCTAssertEqual(left.map(\.title).sorted(), ["Easy run", "Strength", "Theirs"])
         XCTAssertNil(left.first { $0.title == "Easy run" }?.url)
-        XCTAssertEqual(store.events("Strength").count, 1)
+        XCTAssertEqual(store.events("Strength").count, 2)
     }
 
     func testTakesOverAnotherCalendarWhenTheRecordedOneIsGone() {

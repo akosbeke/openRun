@@ -43,9 +43,8 @@ struct CalendarRecord: Codable {
     var title: String? // as last seen: the runner can rename it
     // Other calendars that held only our events and are empty now, to be deleted with this one
     var emptied: [String]?
-    // Until every other calendar is clean: the plans and items of earlier entries, to know ours by
+    // Until every other calendar is clean: the plans of earlier entries, to know ours by
     var plans: [String]?
-    var items: [String]?
     var entries: [String: WrittenEvent] = [:]
 }
 
@@ -224,11 +223,9 @@ final class CalendarSync {
                     itemId: before.itemId, title: before.title, times: before.times, timeZone: zone.identifier)
             }
         }
-        let items = Set(record.entries.values.map(\.itemId) + (record.items ?? []))
-            .subtracting(entries.values.map(\.itemId)).sorted()
         let updated = CalendarRecord(
             calendarId: calendar.id, title: calendar.title, emptied: record.emptied?.filter { $0 != calendar.id },
-            plans: known.plans, items: items, entries: entries)
+            plans: known.plans, entries: entries)
         try records.write(updated)
         try cleanOthers(updated)
     }
@@ -257,7 +254,6 @@ final class CalendarSync {
         }
         if isDone {
             record.plans = nil
-            record.items = nil
             try records.write(record)
         }
     }
@@ -323,13 +319,12 @@ final class CalendarSync {
     // What is ours in another calendar; nil when it is not one of ours
     private func examine(_ calendar: StoredCalendar, _ record: CalendarRecord) throws -> Cleaning? {
         let plans = Set(record.entries.keys.compactMap(planId) + (record.plans ?? []))
-        let items = Set(record.entries.values.map(\.itemId) + (record.items ?? []))
         let existing = try search(calendar, searchRange([], record, reach: farReach))
         let withMarker = existing.filter { entryId($0.url) != nil }
         let marked = withMarker.filter { entryId($0.url).flatMap(planId).map(plans.contains) ?? false }
         guard !marked.isEmpty || record.emptied?.contains(calendar.id) == true else { return nil }
-        let own = Set(marked.map(\.itemId)).union(existing.map(\.itemId).filter(items.contains))
-        return Cleaning(calendar, existing, own: own, holdsOtherPlans: marked.count < withMarker.count)
+        return Cleaning(
+            calendar, existing, own: Set(marked.map(\.itemId)), holdsOtherPlans: marked.count < withMarker.count)
     }
 
     private func search(_ calendar: StoredCalendar, _ range: DateInterval) throws -> [ExistingEvent] {
