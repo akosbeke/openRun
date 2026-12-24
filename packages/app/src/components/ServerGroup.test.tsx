@@ -61,7 +61,9 @@ afterEach(() => {
 describe('ServerGroup, not connected', () => {
   it('offers to connect a server and says what one adds', () => {
     show(undefined);
-    expect(rowText('Connect a server')).toContain('Optional. Plan Says Run works without one.');
+    expect(rowText('Connect a server')).toContain(
+      'Optional. Without one, your training is kept on this phone.',
+    );
     group().getByText(
       'A server you run keeps your training, so your AI assistant and a browser can use it too.',
     );

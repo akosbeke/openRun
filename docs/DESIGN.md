@@ -798,7 +798,7 @@ light for the top level, T3 to T5 for the pages).
 **Your server page** (T3 connected, T4 not connected), on iPhone only: the round back button and the
 title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from
 here. Back goes to Settings.
-- Not connected: "Connect a server" ("Optional. Plan Says Run works without one."), which
+- Not connected: "Connect a server" ("Optional. Without one, your training is kept on this phone."), which
   opens a sheet for the server's address and then the server's own sign-in page. Connected: the host
   with "Signed in as …", a status row, and "Disconnect". The group's note is under the panel.
 - **Status row:** a title and a sub line, a dot and sometimes a quiet button. The dot is green
