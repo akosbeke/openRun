@@ -62,6 +62,20 @@ describe('focusPage', () => {
   });
 
   it.each([
+    ['the row that opened the page', '<a id="now" href="#/plan">Spring 10K</a>', 'now'],
+    ['the title when only the way back leads there', '', 'title'],
+  ])('Back leaves out the back button, for %s', (_case, row, id) => {
+    show(`
+      <main>
+        <a data-back href="#/plan">Back</a>
+        <h1 id="title">Your plans</h1>
+        ${row}
+      </main>`);
+    focusPage({ nav: 'pop', hash: '#/plans', left: '#/plan?date=2026-12-11' });
+    expect(focused()?.id).toBe(id);
+  });
+
+  it.each([
     ['a tap on the tab bar', { nav: 'tab', hash: '#/plan', left: TODAY, byTabBar: true }],
     ['another day', { nav: 'replace', hash: '#/today?date=2026-12-12', left: TODAY }],
     ['a first day from the hash the app opens on', { nav: 'replace', hash: TODAY, left: '' }],

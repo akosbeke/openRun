@@ -407,7 +407,7 @@ returns to Plan. The round back button says so to VoiceOver ("Back to Plan").
 | After | It goes to |
 | --- | --- |
 | Opening a page, or the next setup step | the title of the page |
-| Back | the row or panel that opened the page, or the title when there is none |
+| Back | the row or panel that opened the page, never the page's own back button, or the title when there is none |
 | A tab in the tab bar | nowhere: it stays on the tab |
 | The "Today" pill | today in the week strip |
 | A moved session | the title of its new page |

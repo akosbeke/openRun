@@ -5,7 +5,7 @@ import { useText } from '../lib/text';
 
 // Goes back to the page this one was opened from, or to href with nothing before it. label is for
 // the screen href names; another screen shows its own name. children: an icon to show in place of
-// the text
+// the text. data-back: so the focus of a later way back doesn't take it for a row
 export function BackLink({
   href,
   label,
@@ -28,11 +28,12 @@ export function BackLink({
     goBack(href);
   };
   return children === undefined ? (
-    <a className={className} href={target} onClick={onClick}>
+    <a data-back className={className} href={target} onClick={onClick}>
       {text}
     </a>
   ) : (
     <a
+      data-back
       className={className}
       href={target}
       onClick={onClick}
