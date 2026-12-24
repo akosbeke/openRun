@@ -156,6 +156,13 @@ describe('useCalendarSync', () => {
     expect(result.current.state).toBe('on');
   });
 
+  it('sends nothing when it goes to the background', async () => {
+    await openOn();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await comeBack();
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+  });
+
   it('sends nothing while there is no training that could be read', async () => {
     const { result, change } = await openOn({ doc: 'plan' });
     await comeBack();
@@ -426,6 +433,16 @@ describe('useCalendarSync', () => {
       await act(async () => read({ authorization: 'notDetermined' }));
       expect(plugin.requestAuthorization).toHaveBeenCalledTimes(1);
       expect(result.current).toMatchObject({ on: true, state: 'on' });
+    });
+
+    it('does not ask when turned off while the access is being read', async () => {
+      const read = holdNext<Access>(plugin.status);
+      const { result } = await openOn();
+      await waitFor(() => expect(plugin.status).toHaveBeenCalledTimes(1));
+      await act(async () => result.current.turnOff());
+      await act(async () => read({ authorization: 'notDetermined' }));
+      expect(plugin.requestAuthorization).not.toHaveBeenCalled();
+      expect(result.current).toMatchObject({ on: false, state: 'off' });
     });
 
     it('does not ask while a delete holds the storage, but once it is over', async () => {

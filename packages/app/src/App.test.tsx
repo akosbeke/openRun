@@ -42,7 +42,7 @@ import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
 import { IMPORT_FAILED_KEY } from './lib/import/importStatus';
 import { RUN_SUMMARIES_KEY } from './lib/runStore';
-import { readWriteStorage, writeStorage } from './lib/storage';
+import { readStorage, readWriteStorage, writeStorage } from './lib/storage';
 import { LanguageProvider } from './components/LanguageProvider';
 import { appConnectFlow } from './lib/sync/appSync';
 import type { ConnectFlow } from './lib/sync/appSync';
@@ -388,6 +388,47 @@ describe('App', () => {
         expect(calendarPlugin.remove).not.toHaveBeenCalled();
       },
     );
+
+    it('sends nothing when a stored file could not be read at launch, and says what helps', async () => {
+      vi.spyOn(readStorage, 'loaded').mockReturnValue(false);
+      storeFixture('benchmark');
+      window.location.hash = '#/settings?date=2026-12-11';
+      render(<App />);
+      expect(await screen.findByText(/^Some of your saved training couldn't be read/)).toBeTruthy();
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      expect(calendarPlugin.replaceAll).not.toHaveBeenCalled();
+    });
+
+    it('sends again once a new plan takes the place of one that cannot be read', async () => {
+      localStorage.setItem(PLAN_KEY, 'garbage');
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      storeDraft(completeDraft('first'));
+      window.location.hash = '#/setup/preview';
+      render(<App />);
+      const create = await screen.findByRole('button', { name: 'Create plan' });
+      expect(calendarPlugin.replaceAll).not.toHaveBeenCalled();
+      fireEvent.click(create);
+      await waitFor(() => expect(calendarPlugin.replaceAll).toHaveBeenCalled());
+      expect(lastSent().length).toBeGreaterThan(20);
+    });
+
+    it('sends again once a start time is set after some that cannot be read', async () => {
+      const id = '2026-12-26-run-1';
+      storeFixture('benchmark');
+      localStorage.setItem(START_TIMES_KEY, 'garbage');
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      window.location.hash = `#/workout/${id}?date=2026-12-11`;
+      render(<App />);
+      fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Start time/ }));
+      fireEvent.change(screen.getByLabelText('Time'), { target: { value: '18:00' } });
+      expect(calendarPlugin.replaceAll).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(calendarPlugin.replaceAll).toHaveBeenCalled());
+      expect(lastSent().find((e) => e.id.endsWith(`/${id}`))).toMatchObject({
+        when: { kind: 'local', time: '18:00' },
+      });
+    });
 
     it.each([ARCHIVE_KEY, RUN_SUMMARIES_KEY, ACTIVITIES_KEY])(
       'still sends when one record of %s cannot be read',

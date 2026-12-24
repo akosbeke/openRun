@@ -266,6 +266,19 @@ describe('createCalendarSync', () => {
     expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
   });
 
+  // A stop between the two would forget the calendar
+  it('marks the removal before it stores that the switch is off', () => {
+    localStorage.setItem(ON_KEY, '1');
+    const changes: string[] = [];
+    const storage = {
+      getItem: readWriteStorage.getItem,
+      setItem: (key: string) => changes.push(`set ${key}`) > 0,
+      removeItem: (key: string) => changes.push(`remove ${key}`) > 0,
+    };
+    createCalendarSync({ plugin, storage, events: () => [] }).turnOff();
+    expect(changes).toEqual([`set ${REMOVE_KEY}`, `remove ${ON_KEY}`]);
+  });
+
   it('keeps the mark when the calendar could not be removed, and logs the code only', async () => {
     localStorage.setItem(ON_KEY, '1');
     plugin.remove.mockRejectedValueOnce(rejected('notAuthorized'));
