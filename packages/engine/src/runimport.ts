@@ -1,4 +1,5 @@
 import { weekOn } from './acrossweeks.js';
+import { seaLevel } from './conditions.js';
 import { InvalidRequestError } from './errors.js';
 import {
   countsForPaceCheck,
@@ -8,7 +9,7 @@ import {
   runById,
   runByPlannedId,
 } from './log.js';
-import { deepEqual, moveSession, relocated } from './operations.js';
+import { deepEqual, moveSession, relocated, sameWorkout } from './operations.js';
 import { matchRecording } from './recording.js';
 import type {
   FoundRun,
@@ -47,6 +48,8 @@ export function onRunDay(
   }
   const moved = runById(target, relocated(session, runDate).id);
   if (!moved) throw new Error(`run ${session.id} is gone from its own move`);
+  // Its week can plan another workout for that day by now, which is not the one that was run
+  if (!sameWorkout(seaLevel(moved), seaLevel(session))) return { plan, session };
   return { plan: target, session: moved, movedFrom: { sessionId: session.id, date: session.date } };
 }
 

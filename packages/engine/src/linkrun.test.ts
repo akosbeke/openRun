@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { checkPlan } from './checks.js';
 import { hotDay } from './conditions.js';
 import { addDays, mondayOf } from './dates.js';
+import { changeDays } from './days.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
+import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import { linkableRuns, linkableSessions, linkRun, needsSpeeds, unlinkLog } from './linkrun.js';
 import {
@@ -16,10 +18,12 @@ import {
   stepPace,
 } from './log.js';
 import { moveSession, plannedId, relocated } from './operations.js';
+import { runDaysOn } from './records.js';
 import { addTuneUp } from './tuneup.js';
 import type {
   IsoDate,
   Plan,
+  PlanRequest,
   RecordedStep,
   RunSession,
   RunSummary,
@@ -257,6 +261,22 @@ describe('linkRun on the treadmill', () => {
     );
     const logged = logSession(plan, done(quality), today);
     refused('treadmill', () => linkRun(logged, quality.id, indoor, today, typed));
+  });
+
+  it('takes the speeds of a moved run whose week now plans another workout that day', () => {
+    const marathon = generatePlan(RUNNERS.marathon315 as PlanRequest);
+    const out = moveSession(marathon, '2027-03-09-run-1', '2027-03-06').proposed;
+    const from = '2027-03-08';
+    const usual = runDaysOn(out, from);
+    const days = { ...usual, runsPerWeek: usual.runsPerWeek - 1 };
+    const changed = changeDays(out, { from, days }, '2027-03-06').proposed;
+    const session = runById(changed, '2027-03-06-run-1') as RunSession;
+    const typed = speeds(session);
+    const run = { ...indoor, date: '2027-03-09' };
+    const result = linkRun(changed, session.id, run, run.date, typed);
+    expect(result).not.toHaveProperty('movedFrom');
+    expect(result.plan.weeks).toEqual(changed.weeks);
+    expect(logFor(result.plan, session.id)).toMatchObject({ date: session.date, ...typed });
   });
 
   it('stays on its own day when heat takes the paces away on the day of the run', () => {
