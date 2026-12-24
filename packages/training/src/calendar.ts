@@ -194,3 +194,27 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
     )
     .sort((a, b) => a.session.date.localeCompare(b.session.date));
 }
+
+// The iPhone refuses a longer entry, and with it the whole list
+const LONGEST_S = 48 * 60 * 60;
+const clamp = (n: number, min: number, max: number): number => Math.min(Math.max(n, min), max);
+
+// The time as a calendar takes it. The iPhone also refuses a fraction of a second, an end before the
+// start, and some forms of an instant that a run can have, such as T24:00:00Z
+export function boundedTime(when: CalendarEntry['when']): CalendarEntry['when'] {
+  switch (when.kind) {
+    case 'day':
+      return when;
+    case 'local':
+      return { ...when, durationS: clamp(Math.round(when.durationS), 1, LONGEST_S) };
+    case 'exact': {
+      const start = Date.parse(when.start);
+      const end = clamp(Date.parse(when.end), start, start + LONGEST_S * 1000);
+      return {
+        kind: 'exact',
+        start: new Date(start).toISOString(),
+        end: new Date(end).toISOString(),
+      };
+    }
+  }
+}

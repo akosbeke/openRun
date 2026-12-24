@@ -13,7 +13,7 @@ import type {
 import { expectTypeOf } from 'vitest';
 import { applyOperation } from './apply.js';
 import type { ArchivedPlan } from './archive.js';
-import { calendarEntries } from './calendar.js';
+import { boundedTime, calendarEntries } from './calendar.js';
 import type { CalendarEntry } from './calendar.js';
 import { rebuildNext } from './chain.js';
 import { checkDocument } from './check.js';
@@ -732,4 +732,32 @@ it('gives two activities of one type on one day the same record', () => {
     (e) => e.session.kind === 'activity',
   );
   expect(rides.map((e) => e.when)).toEqual([exact(ride), exact(ride)]);
+});
+
+// One entry the phone refuses would stop the whole calendar
+describe('boundedTime', () => {
+  const start = '2026-12-20T07:00:00.000Z';
+  it.each([
+    [3000, 3000],
+    [2999.6, 3000],
+    [0.2, 1],
+    [172_801, 172_800],
+    [1e18, 172_800],
+  ])('gives a planned entry of %s s as %s s', (durationS, given) => {
+    const when = { kind: 'local', date: '2026-12-20', time: '18:00' } as const;
+    expect(boundedTime({ ...when, durationS })).toEqual({ ...when, durationS: given });
+  });
+
+  it.each([
+    ['2026-12-20T08:00:00.000Z', '2026-12-20T08:00:00.000Z'],
+    ['2026-12-22T07:00:01.000Z', '2026-12-22T07:00:00.000Z'],
+    ['9999-12-31T00:00:00.000Z', '2026-12-22T07:00:00.000Z'],
+    ['2026-12-20T06:00:00.000Z', start],
+  ])('ends a finished run of up to %s at %s', (end, given) => {
+    expect(boundedTime({ kind: 'exact', start, end })).toEqual({
+      kind: 'exact',
+      start,
+      end: given,
+    });
+  });
 });
