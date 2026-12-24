@@ -128,10 +128,7 @@ type MoveProps = {
 
 type PageProps = MoveProps & ReadOnly & Notices;
 
-// A move changes the session id, which would orphan its log
 const canMove = (session: RunSession | StrengthSession, { plan, today, until }: MoveProps) =>
-  session.date >= today &&
-  logFor(plan, session.id) === undefined &&
   moveDays(plan, session, today, until).length > 0;
 
 const canChange = (session: RunSession | StrengthSession, move: MoveProps) =>

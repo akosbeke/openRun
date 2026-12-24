@@ -265,6 +265,70 @@ button.chart-week {
   font-weight: 650;
 }
 
+/* Dragging a session to another day */
+
+/* A long press picks the row up, so the browser neither selects its text nor previews its link */
+[data-drag-id] .plan-day {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.plan-week-days > li {
+  position: relative;
+}
+
+.plan-week-days > [data-drop='off'] {
+  opacity: 0.35;
+}
+
+.plan-week-days > [data-drop='over']::after {
+  position: absolute;
+  inset: 0 -10px;
+  content: '';
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+/* The sessions of one day share a frame */
+.plan-week-days > [data-drop='over']:has(+ [data-drop='over'])::after {
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.plan-week-days > [data-drop='over'] + [data-drop='over']::after {
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.plan-week-days:has(> [data-lifted]) .plan-day {
+  cursor: grabbing;
+}
+
+.plan-week-days > [data-lifted] {
+  z-index: 1;
+  border-top-color: transparent;
+}
+
+.plan-week-days > [data-lifted]::before {
+  position: absolute;
+  inset: 0 -10px;
+  z-index: -1;
+  content: '';
+  background: var(--inset);
+  border-radius: 16px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .plan-week-days > [data-drag-id]:not([data-lifted]) {
+    transition: translate 200ms ease-out;
+  }
+}
+
 /* With large text: without the shape, and the size under the name */
 :root[data-rows='stacked'] .plan-day {
   grid-template-columns: calc(34 * var(--u)) minmax(0, 1fr) 18px;

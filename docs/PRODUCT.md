@@ -84,8 +84,12 @@ both.
 - **A strength day has a type** (lower, upper, full, core/mobility) and an intensity (light,
   moderate, heavy), so the engine can reason about it. Each day's fatigue counts both run and
   strength.
-- **Moving a session respects these rules.** If you drag tempo to Friday, the app suggests
-  moving leg day with it, and warns you if the move breaks the 48 h rule.
+- **Moving a session respects these rules.** A session moves within its week, and the app warns you
+  if the move breaks the 48 h rule.
+  - A run joins a day that has only strength. Two runs swap days.
+  - A strength session planned with a run moves along with it, so leg day follows the tempo. One that
+    only shares the day since a move stays.
+  - A day holds one strength session: when both days have one and one of them moves, they swap.
 
 **The two ways to do a strength day**
 - **Checklist (built in):** a list of exercises with sets and reps or times, such as "Back squat

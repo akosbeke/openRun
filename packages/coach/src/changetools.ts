@@ -448,7 +448,7 @@ export const CHANGE_TOOLS: readonly Tool[] = [
   change(
     'move_session',
     'Move a session',
-    "Moves a run or strength session to another day of the same week, today or later. A session already on that day swaps into the moved session's day.",
+    'Moves a run or strength session to another day of the same week, today or later. Two runs swap days, and so do two strength sessions; a run joins a day that has only strength. A strength session planned with the run moves along with it.',
     schema({ sessionId: SESSION_ID, toDate: DATE('Day to move it to') }, ['sessionId', 'toDate']),
     ({ data }, args) => {
       const toDate = date(args.toDate, 'toDate');
