@@ -96,6 +96,7 @@ test('signing out elsewhere sends the page to the sign-in page', async ({ page }
   await page.getByRole('link', { name: /Account page/ }).click();
   await expect(page).toHaveURL(/\/account\?ui_locales=en/);
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/signin/);
   await page.goBack();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
   await page.goto('/');
