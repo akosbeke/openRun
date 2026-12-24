@@ -17,6 +17,7 @@ import {
   applyTrip,
   isAdjusted,
   realignReach,
+  slotOf,
   tripReach,
 } from './adjust.js';
 import { checkPlan, isLoaded, planWarnings } from './checks.js';
@@ -447,6 +448,23 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
     const week = weekOfReason(r);
     return week !== undefined && weeks.some((w) => w.index === week);
   });
+  // A plan lined up behind another can hold a later slot, as the plan before it took the first
+  const laterSlots = new Map(
+    plan.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.kind !== 'activity' && slotOf(s.id) > 1)
+      .map((s) => [`${plannedDate(s)}-${s.kind}`, slotOf(s.id)]),
+  );
+  const withStoredSlots = (week: Week): Week =>
+    laterSlots.size === 0
+      ? week
+      : {
+          ...week,
+          sessions: week.sessions.map((s) => {
+            const slot = laterSlots.get(`${s.date}-${s.kind}`);
+            return slot === undefined ? s : { ...s, id: sessionId(s.date, s.kind, slot) };
+          }),
+        };
   // Weeks in a row that share their days come from one plan generated on those days
   let fresh: Plan | undefined;
   for (const group of byDays(plan, plan.weeks.slice(weeks.length))) {
@@ -460,7 +478,7 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
       if (next?.startDate !== old.startDate) {
         throw new InvalidRequestError('plan', 'its weeks do not match the regenerated plan');
       }
-      weeks.push(next);
+      weeks.push(withStoredSlots(next));
     }
     for (const r of planWide(fresh)) {
       if (!wide.some((w) => deepEqual(w, r))) wide.push(r);

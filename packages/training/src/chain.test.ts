@@ -2,6 +2,7 @@ import {
   EngineError,
   InvalidRequestError,
   PlanInvariantError,
+  changeUnit,
   checkPlan,
   extendIfDue,
   extendPlan,
@@ -162,6 +163,14 @@ describe('rebuildNext', () => {
       const { state: after, archived } = advance(state, START, AT, 'km');
       expect(after.current.plan).toEqual(state.next?.plan);
       expect(archived[0]?.plan.log).toEqual(done.log);
+    });
+
+    it('keeps the id of its own when the weeks of the follower are made again', () => {
+      const away = moved(baseOpenEnded, '2027-01-10-run-1', '2026-12-29');
+      const next = linedAfter(away).next?.plan as Plan;
+      const inMiles = changeUnit(next, { from: START, unit: 'mi' }, START).proposed;
+      const ids = all(inMiles).filter((s) => s.date === '2027-01-10' && s.kind === 'run');
+      expect(ids.map((s) => s.id)).toEqual(['2027-01-10-run-2']);
     });
 
     it('gives the follower its usual ids once the run is moved back', () => {

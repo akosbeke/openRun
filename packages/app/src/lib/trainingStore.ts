@@ -221,12 +221,12 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
 
   // The phone's own notes name sessions by planned id, so they follow one that got another
   function followRenamed(after: TrainingDocument): void {
-    const renamed = renamedIn(doc, after);
-    if (renamed.size === 0 || after.chain === undefined) return;
+    const renames = renamedIn(doc, after);
+    if (renames.length === 0 || after.chain === undefined) return;
     const state = dirty.importState ?? loadImportState(storage);
-    const followed = withRenamed(state, after.chain.currentId, renamed);
+    const followed = withRenamed(state, after.chain.currentId, renames);
     if (followed !== state) dirty.importState = followed;
-    if (!deps.held()) renameSent(storage, renamed);
+    if (!deps.held()) renameSent(storage, renames);
   }
 
   // Marks what differs from the document shown, then shows `after`

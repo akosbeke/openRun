@@ -337,3 +337,46 @@ it('follows a moved session to the planned day new running days give it, and bac
   const undone = apply(after, { op: 'undo', args: { entryId: 'e1' } }, today);
   expect(undone.startTimes).toEqual(timed.startTimes);
 });
+
+describe('a start time of a run moved before a change of days', () => {
+  const today = '2026-12-01';
+  const longRun = '2026-12-07-run-1';
+  const entry = (id: string) => ({ id, note: { kind: 'easeBackIn' } }) as const;
+  const moved = apply(
+    doc,
+    { op: 'moveSession', args: { sessionId: longRun, toDate: '2026-12-06' }, entry: entry('e1') },
+    today,
+  );
+  const changedDays = (d: TrainingDocument) =>
+    apply(
+      d,
+      {
+        op: 'changeDays',
+        args: {
+          change: {
+            from: '2026-12-07',
+            days: {
+              availableDays: ['mon', 'tue', 'thu', 'sat'],
+              longRunDay: 'sat',
+              runsPerWeek: 4,
+            },
+          },
+        },
+        entry: entry('e2'),
+      },
+      today,
+    );
+
+  it('goes back with it when both changes are undone at once', () => {
+    const after = changedDays(setTime(moved, planned(moved, longRun), '09:00', today));
+    const undone = apply(after, { op: 'undo', args: { entryId: 'e1' } }, today);
+    expect(undone.startTimes).toEqual({ [longRun]: '09:00' });
+  });
+
+  it('takes the place of the time of the run whose planned day it gets', () => {
+    const target = planned(moved, '2026-12-12-run-1');
+    const own = setTime(moved, planned(moved, longRun), '09:00', today);
+    const after = changedDays(setTime(own, target, '18:00', today));
+    expect(after.startTimes).toEqual({ '2026-12-12-run-1': '09:00' });
+  });
+});

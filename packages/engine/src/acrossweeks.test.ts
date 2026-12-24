@@ -353,6 +353,8 @@ describe('rebuilt weeks', () => {
     expect(sessionsLeftOut(later, monday)).toEqual([runOn(later, '2026-12-11')]);
     expect(sessionsLeftOut(later, '2026-12-14')).toEqual([]);
     expect(sessionsLeftOut(longOnSunday, monday)).toEqual([]);
+    const within = moved(plan, monday, '2026-12-09');
+    expect(sessionsLeftOut(within, '2026-12-08')).toEqual([runOn(within, '2026-12-09')]);
   });
 
   it('keeps a run moved into a rebuilt week on its day', () => {

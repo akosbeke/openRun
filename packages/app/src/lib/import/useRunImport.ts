@@ -3,8 +3,14 @@ import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { RunImport } from '@plansays/capacitor-watch';
 import type { NativeActivity } from '@plansays/capacitor-watch';
-import { ImportInvariantError, makeOperation } from '@plansays/training';
-import type { ChainState, ImportState, OperationBody, TrainingDocument } from '@plansays/training';
+import { ImportInvariantError, makeOperation, renamedIn } from '@plansays/training';
+import type {
+  ChainState,
+  ImportInput,
+  ImportState,
+  OperationBody,
+  TrainingDocument,
+} from '@plansays/training';
 import { localToday } from '../dates';
 import { goToHash } from '../navigation';
 import { ACTIVITIES_KEY } from '../activityStore';
@@ -13,7 +19,7 @@ import { RUN_SUMMARIES_KEY } from '../runStore';
 import { flushStorage, readWriteStorage } from '../storage';
 import { useText } from '../text';
 import type { TrainingStore } from '../trainingStore';
-import { forgetSent } from '../watch/sync';
+import { forgetSent, withSentRenamed } from '../watch/sync';
 import { activityRecordsOf } from './activityImport';
 import {
   clearImportFailure,
@@ -22,7 +28,13 @@ import {
   loadImportFailure,
   saveImportFailure,
 } from './importStatus';
-import { IMPORT_KEY, loadImportState, pendingTreadmill, withoutTreadmillRun } from './importState';
+import {
+  IMPORT_KEY,
+  loadImportState,
+  pendingTreadmill,
+  withRenamed,
+  withoutTreadmillRun,
+} from './importState';
 import type { PendingTreadmill } from './importState';
 import { gatherImport, noticesOf } from './runImport';
 
@@ -46,6 +58,34 @@ type Options = {
 function operationOf<T extends OperationBody>(body: (now: Date) => T) {
   const now = new Date();
   return makeOperation(body(now), { today: localToday(now), at: now.toISOString() }, []);
+}
+
+const treadmillAfter = (
+  treadmill: ImportState['treadmill'],
+  before: ChainState | undefined,
+  after: ChainState | undefined,
+): ImportState['treadmill'] =>
+  after === undefined
+    ? treadmill
+    : withRenamed(
+        { fromWatch: [], treadmill },
+        after.currentId,
+        renamedIn({ chain: before }, { chain: after }),
+      ).treadmill;
+
+// What an import read before a change made while it waited for Health
+function followingChanges(
+  input: Omit<ImportInput, 'moveEntryId'>,
+  before: TrainingDocument,
+  after: TrainingDocument,
+): Omit<ImportInput, 'moveEntryId'> {
+  const renames = renamedIn(before, after);
+  if (after.chain === undefined || renames.length === 0) return input;
+  return {
+    ...input,
+    ...withRenamed(input, after.chain.currentId, renames),
+    sent: input.sent === 'unreadable' ? input.sent : withSentRenamed(input.sent, renames),
+  };
 }
 
 const listenerFailed = (e: unknown) => console.error('Run import listener failed', e);
@@ -84,6 +124,13 @@ export function useRunImport({
 } {
   const native = Capacitor.isNativePlatform();
   const [treadmill, setTreadmill] = useState(() => loadImportState(readWriteStorage).treadmill);
+  // The store renames the saved notes when a change gives a moved run another planned day; the list
+  // shown follows in the same render
+  const [listChain, setListChain] = useState(chain);
+  if (chain !== listChain) {
+    setListChain(chain);
+    setTreadmill((prev) => treadmillAfter(prev, listChain, chain));
+  }
   const [importFailedAt, setImportFailedAt] = useState(() => loadImportFailure(readWriteStorage));
   const [activitiesOnly, setActivitiesOnly] = useState(() =>
     loadActivitiesOnlyFailure(readWriteStorage),
@@ -189,11 +236,13 @@ export function useRunImport({
     // empty, and a run imported then would keep an empty track for good. Authorizing starts the
     // observers, whose first runsChanged runs the pass.
     if (!(await RunImport.status()).historyAsked) return undefined;
-    const { input, failed } = await gatherImport(
+    const read = docRef.current();
+    const { input: gathered, failed } = await gatherImport(
       { plugin: RunImport, storage: readWriteStorage, unsaved: unsavedImportRef.current() },
       localToday(new Date()),
       recordOnlyRef.current,
     );
+    const input = followingChanges(gathered, read, docRef.current());
     const op = operationOf((now) => ({
       op: 'importRuns' as const,
       args: {
@@ -214,7 +263,11 @@ export function useRunImport({
     // Unacknowledged runs come back on a later pass
     if (!saved) throw new Error('The imported runs were not saved');
     // Same content keeps the same list, so the watch sync does not run again for nothing
-    const waiting = withoutForgotten(outcome.state.treadmill);
+    const waiting = treadmillAfter(
+      withoutForgotten(outcome.state.treadmill),
+      after.chain,
+      docRef.current().chain,
+    );
     setTreadmill((prev) => (JSON.stringify(prev) === JSON.stringify(waiting) ? prev : waiting));
     await flushStorage([PLAN_KEY, IMPORT_KEY]);
     const activities = await saveActivityPass();
