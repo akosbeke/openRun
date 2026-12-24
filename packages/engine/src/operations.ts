@@ -883,7 +883,7 @@ export function moveSession(
   sessionId: string,
   toDate: IsoDate,
   until?: IsoDate,
-  recorded = false,
+  { recorded = false }: { readonly recorded?: boolean } = {},
 ): Proposal {
   checkedInput(plan);
   isoDate(toDate, 'toDate');

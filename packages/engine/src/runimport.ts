@@ -38,7 +38,7 @@ export function onRunDay(
   if (hasRun && week !== weekOn(plan, session.date)) return { plan, session };
   let target: Plan;
   try {
-    target = moveSession(plan, session.id, runDate, until, true).proposed;
+    target = moveSession(plan, session.id, runDate, until, { recorded: true }).proposed;
   } catch (e) {
     if (!(e instanceof InvalidRequestError)) throw e;
     // The day cannot take the session (a race, a tune-up, out of range): the run still counts, on

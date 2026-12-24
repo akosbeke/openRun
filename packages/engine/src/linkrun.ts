@@ -68,7 +68,7 @@ export function linkableRuns(
 export const needsSpeeds = (session: RunSession, run: Pick<RunSummary, 'location'>): boolean =>
   run.location === 'indoor' && countsForPaceCheck(session);
 
-// waiting: as in linkableSessions
+// waiting, until: as in linkableSessions
 export function linkRun(
   plan: Plan,
   sessionId: string,
@@ -76,6 +76,7 @@ export function linkRun(
   today: IsoDate,
   treadmill?: TreadmillEntry,
   waiting: readonly string[] = [],
+  until?: IsoDate,
 ): RunLink {
   isoDate(today, 'today');
   const session = runById(plan, sessionId);
@@ -106,7 +107,7 @@ export function linkRun(
   }
 
   const indoor = run.location === 'indoor';
-  const moved = onRunDay(plan, session, run.date, waiting);
+  const moved = onRunDay(plan, session, run.date, waiting, until);
   // Heat or altitude can add or take away the paces with the day; the speeds typed are for the
   // session as it was shown, so it then stays on its own day
   const placed =

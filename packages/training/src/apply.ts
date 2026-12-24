@@ -1,5 +1,6 @@
 import {
   InvalidRequestError,
+  chainEnd,
   checkRunSummary,
   dismissActivitySuggestion,
   dismissMissedSuggestion,
@@ -269,7 +270,8 @@ function linked(
   op: Extract<Operation, { op: 'linkRun' }>,
 ): TrainingDocument {
   const { runId, sessionId, treadmill } = op.args;
-  const { plan } = chainOf(doc).current;
+  const { current, next } = chainOf(doc);
+  const { plan } = current;
   const run = doc.runs.find((r) => r.id === runId);
   if (run === undefined)
     throw new InvalidRequestError('runId', 'is not a stored run', { code: 'link-no-run' });
@@ -289,7 +291,8 @@ function linked(
       code: 'link-session-waiting',
     });
   }
-  const link = linkRun(plan, sessionId, run, op.today, treadmill, op.waiting);
+  const until = next && chainEnd(plan, next.plan);
+  const link = linkRun(plan, sessionId, run, op.today, treadmill, op.waiting, until);
   const { sessionId: linkedId, movedFrom } = link;
   const moved = movedFrom && { sessionId: linkedId, fromDate: movedFrom.date };
   const { after, cause } = withRunsLogged(doc, op, link.plan, moved);

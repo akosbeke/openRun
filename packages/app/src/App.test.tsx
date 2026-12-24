@@ -3206,6 +3206,26 @@ describe('App run screen', () => {
     expect(storedRun()).not.toHaveProperty('planned');
   });
 
+  it('offers a run no session of easy running after a lined-up plan takes over', async () => {
+    vi.setSystemTime(new Date('2026-12-21T12:00:00'));
+    const base = { ...newChainState(fixturePlans.baseOpenEnded, 'p1'), fallback: true };
+    const lined = draftToRequest({ ...completeDraft('next'), startDate: '2026-12-24' });
+    saveChain(writeStorage, lineUp(rebuildNext(base, 'km'), lined, '2026-12-21', 'km'));
+    storeRun(outdoorOn('2026-12-21'));
+    window.location.hash = '#/run/w1?date=2026-12-21';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: LINK }));
+    const sheet = screen.getByRole('dialog', { name: LINK });
+    const ran = (from: string, to: string) =>
+      fixturePlans.baseOpenEnded.weeks
+        .flatMap((w) => w.sessions)
+        .filter((s) => s.kind === 'run' && s.date >= from && s.date <= to);
+    expect(ran('2026-12-24', '2027-01-03').length).toBeGreaterThan(0);
+    expect(within(sheet).getAllByRole('listitem')).toHaveLength(
+      ran('2026-12-14', '2026-12-23').length,
+    );
+  });
+
   it('moves the session to the day of the run, as a change that can be undone', async () => {
     await openRun(outdoorOn('2026-11-27'));
     pickCruise();

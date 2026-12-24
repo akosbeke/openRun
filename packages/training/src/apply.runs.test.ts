@@ -1,6 +1,7 @@
 import {
   InvalidRequestError,
   countsForPaceCheck,
+  generatePlan,
   logFor,
   logSession,
   pacedReps,
@@ -547,6 +548,20 @@ describe('applyOperation: linkRun and unlinkRun', () => {
     ]);
     expect(after.runs[0]?.planned?.nameId).toBe(midweek.nameId);
     expect(after.fitness.map((e) => e.cause)).toEqual([{ kind: 'change', note, changeId: 'm1' }]);
+  });
+
+  it('keeps a session on its day when the run was done after the next plan took over', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const takeover = '2026-12-28';
+    const next = generatePlan({ ...base.request, startDate: takeover });
+    const last = base.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.date === addDays(takeover, -1)) as RunSession;
+    const doc = holding(docOf(base, next), run('r1', addDays(takeover, 1)));
+    const after = applied(doc, link(last.id));
+    expect(planOf(after).weeks).toEqual(base.weeks);
+    expect(logFor(planOf(after), last.id)).toMatchObject({ date: last.date, runId: 'r1' });
+    expect(chainOf(after).current.history).toEqual([]);
   });
 
   it('leaves a moved session on its new day after unlinking, until the move is undone', () => {

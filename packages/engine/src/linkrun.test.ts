@@ -299,6 +299,20 @@ describe('linkRun on a log made by hand', () => {
   });
 });
 
+describe('linkRun in a chain', () => {
+  const saturdayRun = runs.find((s) => s.date === '2026-12-05') as RunSession;
+  const linkedOn = (date: IsoDate, until: IsoDate) =>
+    linkRun(plan, saturdayRun.id, summary(date), today, undefined, [], until);
+
+  it('moves the session up to the last day of the plan, and not after it', () => {
+    expect(linkedOn(sunday, sunday).movedFrom).toMatchObject({ date: saturdayRun.date });
+    const late = linkedOn('2026-12-09', sunday);
+    expect(late).not.toHaveProperty('movedFrom');
+    expect(late.plan.weeks).toEqual(plan.weeks);
+    expect(logFor(late.plan, saturdayRun.id)).toMatchObject({ date: saturdayRun.date });
+  });
+});
+
 describe('linkRun refuses', () => {
   it('a run two weeks away', () => {
     const monday = mondayOf(longRun.date);
