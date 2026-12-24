@@ -21,7 +21,7 @@ import {
 } from './runwalk.js';
 import { isHardRole, layoutWeek, qualityCount } from './skeleton.js';
 import type { Role } from './skeleton.js';
-import { SESSION_ORDER, buildRunSession, easyStepS, sessionId, sizedByTarget } from './steps.js';
+import { SESSION_ORDER, buildRunSession, easyStepS, sessionId } from './steps.js';
 import type { SessionInput } from './steps.js';
 import { placeStrength } from './strength.js';
 import {
@@ -73,7 +73,7 @@ import { preRaceKm, volumeCurve } from './volumes.js';
 import type { WeekVolume } from './volumes.js';
 
 // Also raised when an operation gives another result, so an older server asks for its update
-export const ENGINE_VERSION = '0.5.0';
+export const ENGINE_VERSION = '0.6.0';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type RunWalkRequest = Extract<PlanRequest, { kind: 'runWalk' }>;
@@ -326,7 +326,7 @@ function runsThatFit(
 // the warm-up and cool-down come on top of it
 export function fitToBudget(input: SessionInput, budgetS: number): RunSession {
   let session = buildRunSession(input);
-  if (sizedByTarget(input.template)) {
+  if (input.template.params.kind === 'mixed') {
     const stepS = easyStepS(input.profile, input.unit) / 2;
     let { targetS } = input;
     while (session.estimatedDurationS > budgetS && targetS - stepS >= MIN_SIZED_QUALITY_S) {

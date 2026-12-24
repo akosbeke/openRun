@@ -8,6 +8,7 @@ import {
   deepEqual,
   importRun,
   isInstant,
+  logDay,
   logFor,
   logSession,
   plannedId,
@@ -426,7 +427,7 @@ export function importRuns(
           plan = logSession(
             plan,
             { ...log, runId: run.workoutId, runAttached: true },
-            log.date > today ? log.date : today,
+            logDay(log.date, today),
           );
         } catch (e) {
           if (!(e instanceof InvalidRequestError)) throw e;
@@ -505,11 +506,7 @@ export function importRuns(
       if (rating === undefined || rating === log.effort) return [item];
       try {
         // Undo can leave the log of a run done early on its later planned day
-        plans[key] = logSession(
-          plan,
-          { ...log, effort: rating },
-          log.date > today ? log.date : today,
-        );
+        plans[key] = logSession(plan, { ...log, effort: rating }, logDay(log.date, today));
       } catch (e) {
         if (!(e instanceof InvalidRequestError)) throw e;
         warn(`Ignoring the watch effort of ${item.workoutId}: ${e.message}`);

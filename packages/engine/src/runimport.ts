@@ -1,5 +1,12 @@
 import { InvalidRequestError } from './errors.js';
-import { countsForPaceCheck, logFor, logSession, runById, runByPlannedId } from './log.js';
+import {
+  countsForPaceCheck,
+  doneDays,
+  logFor,
+  logSession,
+  runById,
+  runByPlannedId,
+} from './log.js';
 import { deepEqual, moveSession, relocated } from './operations.js';
 import { matchRecording } from './recording.js';
 import type {
@@ -22,10 +29,7 @@ export function onRunDay(
   runDate: IsoDate,
   waiting: readonly string[],
 ): { readonly plan: Plan; readonly session: RunSession; readonly movedFrom?: MovedFrom } {
-  const taken = plan.weeks.some((w) =>
-    w.sessions.some((s) => s.date === runDate && waiting.includes(s.id)),
-  );
-  if (runDate === session.date || taken) return { plan, session };
+  if (runDate === session.date || doneDays(plan, waiting).has(runDate)) return { plan, session };
   let target: Plan;
   try {
     target = moveSession(plan, session.id, runDate).proposed;

@@ -362,7 +362,7 @@ describe('generatePlan', () => {
     expect(mainSetS(fitToBudget(input, 60), profile)).toBeGreaterThan(MIN_SIZED_QUALITY_S - 300);
   });
 
-  it('puts a progression run in a plan, within the time its week has', () => {
+  it('puts a progression run in a plan', () => {
     const sessions = Object.values(RUNNERS)
       .flatMap((r) => generatePlan(r).weeks)
       .flatMap((w) => w.sessions);
