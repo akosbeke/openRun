@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { isCalendarOn, isRemovalPending } from '../calendar/sync';
+import { hasCalendar } from '../calendar/sync';
 import { flushStorage, holdStorage, readStorage } from '../storage';
 import type { StorageHold } from '../storage';
 import { FORMAT_KEY } from '../storedFormat';
@@ -49,8 +49,7 @@ async function deleteDeviceKey(): Promise<void> {
 }
 
 // Also when that can't be read
-const mayHaveCalendar = (): boolean =>
-  !readStorage.loaded() || isCalendarOn(readStorage) || isRemovalPending(readStorage);
+const mayHaveCalendar = (): boolean => !readStorage.loaded() || hasCalendar(readStorage);
 
 async function markDevice(): Promise<void> {
   const device = capacitorWipeDevice();

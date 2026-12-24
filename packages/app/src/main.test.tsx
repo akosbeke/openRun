@@ -287,6 +287,13 @@ describe('a launch on iOS', () => {
     expect(files).toEqual(before);
   });
 
+  it('names the calendar among what goes while its switch is on', async () => {
+    seedFiles({ ...OLD, 'openrun.calendar.on': '1' });
+    await launch();
+    fireEvent.click(screen.getByRole('button', { name: RESET }));
+    screen.getByText('The sessions Plan Says Run added to its calendar');
+  });
+
   it('deletes old files at the launch after the runner confirmed, then marks the phone', async () => {
     seedFiles(OLD);
     files.set('openrun-tracks/gone.json', '[]');

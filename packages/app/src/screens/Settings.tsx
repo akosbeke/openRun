@@ -93,7 +93,10 @@ function WatchSetting({
 
 function CalendarSetting({ calendar }: { calendar: CalendarSwitch }) {
   const { calendar: words } = useText();
-  const { on, state, removeFailed, notKept } = calendar;
+  const { on, state, removeFailed, notKept, unread } = calendar;
+  // Just readable again, the update is on its way
+  const standing =
+    state === 'unreadable' ? (unread ? words.unreadable[unread] : words.on) : words[state];
   const problems = [
     state === 'gone' && words.gone,
     removeFailed && words.removeFailed,
@@ -102,7 +105,7 @@ function CalendarSetting({ calendar }: { calendar: CalendarSwitch }) {
   return (
     <SwitchRow
       title={words.title}
-      sub={problems.length > 0 ? problems.join(' ') : words[state]}
+      sub={problems.length > 0 ? problems.join(' ') : standing}
       on={on}
       onChange={on ? calendar.turnOff : () => void calendar.turnOn()}
     />

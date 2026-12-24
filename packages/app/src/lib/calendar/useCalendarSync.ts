@@ -5,7 +5,7 @@ import type { DistanceUnit } from '@plansays/engine';
 import type { TrainingDocument } from '@plansays/training';
 import { readWriteStorage, storageHeld } from '../storage';
 import { useText } from '../text';
-import { calendarErrorLabel, calendarEvents, createCalendarSync } from './sync';
+import { calendarErrorLabel, calendarEvents, createCalendarSync, isCalendarOn } from './sync';
 import type { CalendarResult } from './sync';
 
 // The switch is on in all but off and gone. In denied, noAccount, failed and unreadable nothing is
@@ -13,23 +13,27 @@ import type { CalendarResult } from './sync';
 // next launch
 export type CalendarState = 'off' | CalendarResult;
 
+// What of the training can't be read. A new plan or new start times take the place of the first two;
+// records: past plans, runs or activities, or a stored file
+export type UnreadTraining = 'plan' | 'startTimes' | 'records';
+
 export type CalendarSwitch = {
   // Where the switch stands
   on: boolean;
   state: CalendarState;
   // The switch is off, but the calendar could not be removed yet
   removeFailed: boolean;
-  // The choice that could not be stored. The switch is off then; after turning off, only until the
-  // next launch
+  // The choice that could not be stored. The switch is off then; with off, only until the next
+  // launch, also when turning on again was refused too
   notKept: 'on' | 'off' | undefined;
+  unread: UnreadTraining | undefined;
   turnOn(): Promise<void>;
   turnOff(): void;
 };
 
-// Keeps the calendar on the iPhone in step with the training while the switch is on.
-// doc: undefined when the training can't be read
+// Keeps the calendar on the iPhone in step with the training while the switch is on
 export function useCalendarSync(
-  doc: TrainingDocument | undefined,
+  doc: TrainingDocument | UnreadTraining,
   unit: DistanceUnit,
 ): CalendarSwitch {
   const onIPhone = Capacitor.getPlatform() === 'ios';
@@ -42,7 +46,7 @@ export function useCalendarSync(
       storage: readWriteStorage,
       events: () => {
         const { doc, unit, text } = latest.current;
-        return doc && calendarEvents(doc, unit, text);
+        return typeof doc === 'string' ? undefined : calendarEvents(doc, unit, text);
       },
     }),
   );
@@ -124,10 +128,11 @@ export function useCalendarSync(
     state,
     removeFailed,
     notKept,
+    unread: typeof doc === 'string' ? doc : undefined,
     async turnOn() {
       if (!onIPhone) return;
       const kept = calendar.turnOn();
-      setNotKept(kept ? undefined : 'on');
+      setNotKept(kept ? undefined : isCalendarOn(readWriteStorage) ? 'off' : 'on');
       if (!kept) return setState('off');
       setRemoveFailed(false);
       setState('on');

@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import type { ReactNode } from 'react';
+import { hasCalendar } from '../lib/calendar/sync';
 import { useSheetExport } from '../lib/export/useSheetExport';
 import type { Exporter } from '../lib/export/useSheetExport';
 import { readStorage } from '../lib/storage';
@@ -23,6 +24,7 @@ function DeletePreview({
   return (
     <DeleteSheet
       native={Capacitor.isNativePlatform()}
+      calendar={hasCalendar(readStorage)}
       host={host}
       unreadable={!readStorage.loaded()}
       {...useSheetExport(exporter)}

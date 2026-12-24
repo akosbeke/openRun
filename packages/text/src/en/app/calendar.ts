@@ -14,12 +14,18 @@ export const CALENDAR = {
   noAccount:
     'No account on this iPhone accepts a new calendar. Check in iOS Settings that iCloud Calendar is turned on.',
   failed: "Couldn't update the calendar. Plan Says Run will try again the next time you open it.",
-  unreadable:
-    "Some of your saved training couldn't be read, so the calendar isn't being updated. Close Plan Says Run and open it again. If that doesn't help, restoring an exported file may.",
+  // By what can't be read. records: past plans, runs or activities, or a file
+  unreadable: {
+    plan: "Your saved plan couldn't be read, so the calendar isn't being updated. Start a new plan to update it again.",
+    startTimes:
+      "Your saved start times couldn't be read, so the calendar isn't being updated. Set them again to update it.",
+    records:
+      "Some of your saved training couldn't be read, so the calendar isn't being updated. Close Plan Says Run and open it again. If that doesn't help, restoring an exported file may.",
+  },
   // Off, as the calendar is no longer on the iPhone
-  gone: 'The calendar was deleted, so this was turned off. Turn it on if you want the calendar back.',
+  gone: 'The calendar is no longer on this iPhone, so this was turned off. Turn it on if you want to add it again.',
   // Off, but the calendar may still be there
-  removeFailed: `Couldn't remove the calendar. Plan Says Run will try again. Check that it has full access in ${CALENDAR_ACCESS}.`,
+  removeFailed: `Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in ${CALENDAR_ACCESS}.`,
   // By the choice that couldn't be saved. The app tries to save off again on each return
   notKept: {
     on: "Couldn't save your choice, so this stays off. Try turning it on again later.",

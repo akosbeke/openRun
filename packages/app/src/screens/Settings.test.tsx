@@ -49,6 +49,7 @@ const calendarSwitch = (overrides: Partial<CalendarSwitch> = {}): CalendarSwitch
   state: 'off',
   removeFailed: false,
   notKept: undefined,
+  unread: undefined,
   turnOn: vi.fn(async () => undefined),
   turnOff: vi.fn(),
   ...overrides,
@@ -272,7 +273,7 @@ describe('Settings', () => {
   });
 
   const NOT_REMOVED =
-    "Couldn't remove the calendar. Plan Says Run will try again. Check that it has full access in iOS Settings › Apps › Plan Says Run › Calendars.";
+    "Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in iOS Settings › Apps › Plan Says Run › Calendars.";
   const OFF_NOT_KEPT =
     "Couldn't save your choice. The calendar may come back when you open Plan Says Run again. If it does, turn this off again.";
   it.each<[Partial<CalendarSwitch>, string]>([
@@ -289,12 +290,20 @@ describe('Settings', () => {
       "Couldn't update the calendar. Plan Says Run will try again the next time you open it.",
     ],
     [
-      { on: true, state: 'unreadable' },
+      { on: true, state: 'unreadable', unread: 'plan' },
+      "Your saved plan couldn't be read, so the calendar isn't being updated. Start a new plan to update it again.",
+    ],
+    [
+      { on: true, state: 'unreadable', unread: 'startTimes' },
+      "Your saved start times couldn't be read, so the calendar isn't being updated. Set them again to update it.",
+    ],
+    [
+      { on: true, state: 'unreadable', unread: 'records' },
       "Some of your saved training couldn't be read, so the calendar isn't being updated. Close Plan Says Run and open it again. If that doesn't help, restoring an exported file may.",
     ],
     [
       { state: 'gone' },
-      'The calendar was deleted, so this was turned off. Turn it on if you want the calendar back.',
+      'The calendar is no longer on this iPhone, so this was turned off. Turn it on if you want to add it again.',
     ],
     [{ removeFailed: true }, NOT_REMOVED],
     [

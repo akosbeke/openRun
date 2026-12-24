@@ -9,6 +9,22 @@ final class CalendarTests: XCTestCase {
         XCUIApplication().resetAuthorizationStatus(for: .calendar)
     }
 
+    // A calendar that is left would change the next run. Asserts nothing, so the first failure stands
+    override func tearDown() {
+        let refuse = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Don’t Allow"]
+        if refuse.exists { refuse.tap() }
+        calendar.terminate()
+        let app = XCUIApplication()
+        guard app.state != .notRunning, app.state != .unknown else { return }
+        app.activate()
+        let row = app.webViews.switches["Calendar"]
+        guard row.waitForExistence(timeout: 10), isOn(row) else { return }
+        row.tap()
+        // The switch goes off before the calendar is removed
+        _ = sub(app, "Plan Says Run adds a calendar of its own").waitForExistence(timeout: 10)
+        Thread.sleep(forTimeInterval: 2)
+    }
+
     func testTheCalendarComesWithTheSwitchAndGoesWithIt() {
         let app = openSettings()
         let row = app.webViews.switches["Calendar"]
@@ -51,8 +67,11 @@ final class CalendarTests: XCTestCase {
 
     // The line under the switch says how the calendar stands
     private func expectSub(_ app: XCUIApplication, _ start: String) {
-        let sub = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
-        XCTAssertTrue(sub.waitForExistence(timeout: 20), "The Calendar row does not say \"\(start)…\"")
+        XCTAssertTrue(sub(app, start).waitForExistence(timeout: 20), "The Calendar row does not say \"\(start)…\"")
+    }
+
+    private func sub(_ app: XCUIApplication, _ start: String) -> XCUIElement {
+        app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
     }
 
     // Opens the Calendar app with its list of calendars
@@ -76,6 +95,9 @@ final class CalendarTests: XCTestCase {
     }
 
     private func entry(_ title: String) -> XCUIElement {
-        calendar.descendants(matching: .any).matching(NSPredicate(format: "elementType != %d AND label CONTAINS %@", XCUIElement.ElementType.searchField.rawValue, title)).firstMatch
+        // Not the search field, which holds the same words
+        calendar.descendants(matching: .any).matching(NSPredicate(
+            format: "(elementType == %d OR elementType == %d) AND label CONTAINS %@",
+            XCUIElement.ElementType.cell.rawValue, XCUIElement.ElementType.button.rawValue, title)).firstMatch
     }
 }

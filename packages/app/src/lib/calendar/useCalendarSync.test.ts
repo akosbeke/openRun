@@ -11,6 +11,7 @@ import { holdStorage } from '../storage';
 import { TextContext } from '../text';
 import { ON_KEY, REMOVE_KEY, calendarEvents } from './sync';
 import { useCalendarSync } from './useCalendarSync';
+import type { UnreadTraining } from './useCalendarSync';
 
 const plugin = vi.hoisted(() => ({
   status: vi.fn(),
@@ -45,7 +46,7 @@ const english = textFor('en');
 const rejected = (code: string) => Object.assign(new Error('private details'), { code });
 const comeBack = () => act(async () => void document.dispatchEvent(new Event('visibilitychange')));
 
-type Props = { doc: TrainingDocument | undefined; unit: DistanceUnit };
+type Props = { doc: TrainingDocument | UnreadTraining; unit: DistanceUnit };
 // With the language it is shown in
 function open(initial: Partial<Props> = {}) {
   let text = english;
@@ -155,12 +156,15 @@ describe('useCalendarSync', () => {
   });
 
   it('sends nothing while there is no training that could be read', async () => {
-    const { result, change } = await openOn({ doc: undefined });
+    const { result, change } = await openOn({ doc: 'plan' });
     await comeBack();
     expect(plugin.replaceAll).not.toHaveBeenCalled();
     expect(plugin.requestAuthorization).not.toHaveBeenCalled();
-    expect(result.current).toMatchObject({ on: true, state: 'unreadable' });
+    expect(result.current).toMatchObject({ on: true, state: 'unreadable', unread: 'plan' });
+    await change({ doc: 'records' });
+    expect(result.current).toMatchObject({ state: 'unreadable', unread: 'records' });
     await change({ doc });
+    expect(result.current.unread).toBeUndefined();
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
     expect(result.current.state).toBe('on');
   });
@@ -217,6 +221,22 @@ describe('useCalendarSync', () => {
     expect(result.current.notKept).toBe('on');
     await act(() => result.current.turnOn());
     expect(result.current).toMatchObject({ on: true, state: 'on', notKept: undefined });
+  });
+
+  it('says that the calendar may come back when a refused choice leaves the switch stored as on', async () => {
+    const { result } = await openOn();
+    const hold = holdStorage();
+    try {
+      await act(async () => result.current.turnOff());
+      await act(() => result.current.turnOn());
+      expect(localStorage.getItem(ON_KEY)).toBe('1');
+      expect(result.current).toMatchObject({ on: false, state: 'off', notKept: 'off' });
+    } finally {
+      hold.release();
+    }
+    await comeBack();
+    expect(result.current.notKept).toBeUndefined();
+    expect(localStorage.getItem(ON_KEY)).toBeNull();
   });
 
   it('sends nothing when turned off while iOS asks', async () => {
@@ -293,7 +313,7 @@ describe('useCalendarSync', () => {
   });
 
   it('can be turned off while the training cannot be read', async () => {
-    const { result } = await openOn({ doc: undefined });
+    const { result } = await openOn({ doc: 'plan' });
     await act(async () => result.current.turnOff());
     expect(result.current).toMatchObject({ on: false, state: 'off', removeFailed: false });
     expect(plugin.remove).toHaveBeenCalledTimes(1);
@@ -419,7 +439,7 @@ describe('useCalendarSync', () => {
     });
 
     it('waits with the question until the training can be read', async () => {
-      const { change } = await openOn({ doc: undefined });
+      const { change } = await openOn({ doc: 'plan' });
       expect(plugin.requestAuthorization).not.toHaveBeenCalled();
       await change({ doc });
       await waitFor(() => expect(plugin.requestAuthorization).toHaveBeenCalledTimes(1));

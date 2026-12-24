@@ -24,11 +24,16 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
       'In keinem Account auf diesem iPhone lässt sich ein neuer Kalender anlegen. Prüfe in den iOS-Einstellungen, ob der iCloud-Kalender eingeschaltet ist.',
     failed:
       'Der Kalender ließ sich nicht aktualisieren. Plan Says Run versucht es erneut, wenn du die App das nächste Mal öffnest.',
-    unreadable:
-      'Einige deiner gespeicherten Trainingsdaten ließen sich nicht lesen, deshalb wird der Kalender nicht aktualisiert. Schließe Plan Says Run und öffne es wieder. Wenn das nicht hilft, kann es helfen, eine exportierte Datei wiederherzustellen.',
-    gone: 'Der Kalender wurde gelöscht, deshalb ist das jetzt aus. Schalte es ein, wenn du den Kalender wieder haben möchtest.',
+    unreadable: {
+      plan: 'Dein gespeicherter Plan ließ sich nicht lesen, deshalb wird der Kalender nicht aktualisiert. Starte einen neuen Plan, dann geht es weiter.',
+      startTimes:
+        'Deine gespeicherten Startzeiten ließen sich nicht lesen, deshalb wird der Kalender nicht aktualisiert. Stell sie neu ein, dann geht es weiter.',
+      records:
+        'Einige deiner gespeicherten Trainingsdaten ließen sich nicht lesen, deshalb wird der Kalender nicht aktualisiert. Schließe Plan Says Run und öffne es wieder. Wenn das nicht hilft, kann es helfen, eine exportierte Datei wiederherzustellen.',
+    },
+    gone: 'Der Kalender ist nicht mehr auf diesem iPhone, deshalb ist das jetzt aus. Schalte es ein, wenn du ihn wieder anlegen möchtest.',
     removeFailed:
-      'Der Kalender ließ sich nicht entfernen. Plan Says Run versucht es erneut. Prüfe, ob die App vollen Zugriff hat: iOS-Einstellungen › Apps › Plan Says Run › Kalender.',
+      'Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe, ob die App vollen Zugriff hat: iOS-Einstellungen › Apps › Plan Says Run › Kalender.',
     notKept: {
       on: 'Deine Auswahl ließ sich nicht speichern, deshalb bleibt das aus. Versuche später noch einmal, es einzuschalten.',
       off: 'Deine Auswahl ließ sich nicht speichern. Vielleicht ist der Kalender wieder da, wenn du Plan Says Run das nächste Mal öffnest. Schalte ihn dann noch einmal aus.',

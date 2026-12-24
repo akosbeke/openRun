@@ -51,6 +51,10 @@ const answering = (page: Page, answers: Answers) =>
 const comeBack = (page: Page) =>
   page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
+// The app's own module, which the dev server gives again
+const holdStorage = (page: Page) =>
+  page.evaluate(async (path) => void (await import(path)).holdStorage(), '/src/lib/storage.ts');
+
 for (const language of ['en', 'hu', 'de'] as const)
   test(`the calendar row fits, whatever it says: ${language}`, async ({ page }) => {
     const { calendar } = textFor(language);
@@ -81,4 +85,12 @@ for (const language of ['en', 'hu', 'de'] as const)
     await answering(page, { replaceAll: 'calendarGone' });
     await row.click();
     await says(calendar.gone, false);
+
+    // The longest line: turned off while storage refuses writes, with a failed removal
+    await answering(page, { remove: 'failed' });
+    await row.click();
+    await expect(row).toBeChecked();
+    await holdStorage(page);
+    await row.click();
+    await says(`${calendar.removeFailed} ${calendar.notKept.off}`, false);
   });

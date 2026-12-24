@@ -1,6 +1,7 @@
 import type { FitnessEntry, IsoDate } from '@plansays/engine';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ON_KEY, REMOVE_KEY } from '../lib/calendar/sync';
 import { saveFitnessLog } from '../lib/fitnessLog';
 import { restartApp } from '../lib/restart';
 import { readWriteStorage } from '../lib/storage';
@@ -35,6 +36,18 @@ describe('DeleteRow', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(row());
     expect(runWipe).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [ON_KEY, 1],
+    [REMOVE_KEY, 1],
+    [undefined, 0],
+  ])('names the calendar while it is on or still to be removed: %s', (key, times) => {
+    if (key !== undefined) localStorage.setItem(key, '1');
+    open();
+    expect(screen.queryAllByText('The sessions Plan Says Run added to its calendar')).toHaveLength(
+      times,
+    );
   });
 
   it('does not take focus before the sheet was open', () => {

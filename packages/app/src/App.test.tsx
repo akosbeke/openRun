@@ -419,6 +419,27 @@ describe('App', () => {
       expect(localStorage.getItem(CALENDAR_ON_KEY)).toBeNull();
     });
 
+    it.each([
+      [[PLAN_KEY], /^Your saved plan couldn't be read.* Start a new plan/],
+      [[START_TIMES_KEY], /^Your saved start times couldn't be read, so .* Set them again/],
+      [[ARCHIVE_KEY], /^Some of your saved training couldn't be read/],
+      [[RUN_SUMMARIES_KEY], /^Some of your saved training couldn't be read/],
+      [[ACTIVITIES_KEY], /^Some of your saved training couldn't be read/],
+      [[PLAN_KEY, ACTIVITIES_KEY], /^Some of your saved training couldn't be read/],
+      [[START_TIMES_KEY, RUN_SUMMARIES_KEY], /^Some of your saved training couldn't be read/],
+    ])('says in Settings what helps while %j cannot be read', async (keys, said) => {
+      storeFixture('benchmark');
+      for (const key of keys) localStorage.setItem(key, 'garbage');
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      window.location.hash = '#/settings?date=2026-12-11';
+      render(<App />);
+      const row = await calendarRow();
+      await waitFor(() => {
+        const sub = document.getElementById(row.getAttribute('aria-describedby') ?? '');
+        expect(sub?.textContent).toMatch(said);
+      });
+    });
+
     it('has no row in Settings on Android', async () => {
       native.platform = 'android';
       storeFixture('benchmark');

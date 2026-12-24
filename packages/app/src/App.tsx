@@ -68,6 +68,7 @@ import type {
   TrainingDocument,
 } from '@plansays/training';
 import { useCalendarSync } from './lib/calendar/useCalendarSync';
+import type { UnreadTraining } from './lib/calendar/useCalendarSync';
 import { defaultDate, localToday } from './lib/dates';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { useBackfill } from './lib/import/useBackfill';
@@ -452,14 +453,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   );
   // With part of the training unread the calendar stays as it is: sending the rest would remove
   // entries or their times. A new plan and new start times take the place of unreadable ones
-  const wholeDoc =
-    !unreadable &&
-    !(loaded.invalid && loadedPlan === undefined) &&
-    loaded.archiveReadable &&
-    loaded.runsReadable &&
-    loaded.activitiesReadable &&
-    (loaded.startTimesReadable || doc.startTimes !== undefined);
-  const calendar = useCalendarSync(wholeDoc ? doc : undefined, unit);
+  const unread = ((): UnreadTraining | undefined => {
+    const { archiveReadable, runsReadable, activitiesReadable } = loaded;
+    if (unreadable || !archiveReadable || !runsReadable || !activitiesReadable) return 'records';
+    if (loaded.invalid && loadedPlan === undefined) return 'plan';
+    return loaded.startTimesReadable || doc.startTimes !== undefined ? undefined : 'startTimes';
+  })();
+  const calendar = useCalendarSync(unread ?? doc, unit);
   const backfill = useBackfill({
     active: historyAccess === 'asked' && !welcoming,
     storedIds: runIds,

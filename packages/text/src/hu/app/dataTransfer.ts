@@ -116,6 +116,7 @@ export const removeText: Text['data']['remove'] = {
   what: 'A terveid, a futásaid, az edzettségi előzményeid és a beállításaid',
   fromWatch: 'Törlődnek az órádról',
   watchWhat: 'A Plan Says Run által beütemezett edzések',
+  calendarWhat: 'A Plan Says Run által a naptárába írt edzések',
   kept: 'Nem törlődnek',
   keptWhat: {
     iPhone:

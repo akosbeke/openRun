@@ -6,6 +6,7 @@ import { useText } from '../lib/text';
 
 export const DeleteSheet: FC<{
   native: boolean;
+  calendar: boolean; // there may be a calendar on this iPhone
   host: string | undefined; // the server this phone is connected to
   unreadable: boolean; // some stored data could not be read at launch
   canExport: boolean;
@@ -18,6 +19,7 @@ export const DeleteSheet: FC<{
   onCancel: () => void;
 }> = ({
   native,
+  calendar,
   host,
   unreadable,
   canExport,
@@ -50,7 +52,10 @@ export const DeleteSheet: FC<{
     >
       {unreadable && <p className="sheet-message">{words.unreadable}</p>}
       <dl className="restore-list">
-        <Line label={words.from[device]} lines={[words.what]} />
+        <Line
+          label={words.from[device]}
+          lines={calendar ? [words.what, words.calendarWhat] : [words.what]}
+        />
         {native && <Line label={words.fromWatch} lines={[words.watchWhat]} />}
         <Line label={words.kept} lines={[words.keptWhat[device]]} />
       </dl>
