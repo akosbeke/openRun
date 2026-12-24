@@ -1,6 +1,7 @@
 import type { DistanceUnit, IsoDate } from '@plansays/engine';
 import type { ChangeText } from '../en/changes.js';
 import type { Format } from '../format.js';
+import { moveDayStyle } from '../moveDay.js';
 import { tuneUpDistance } from '../namedDistances.js';
 import { DISTANCE_TITLES } from './distances.js';
 import { STRENGTH, activityNounOf, capital, inForm, runNoun } from './grammar.js';
@@ -20,7 +21,7 @@ export function changeText(f: Format): ChangeText {
     switch (note.kind) {
       case 'move': {
         const noun = note.session === 'strength' ? STRENGTH : runNoun(note.session);
-        return `${object(noun)} auf ${f.date(note.toDate, 'dayName')} verschieben`;
+        return `${object(noun)} auf ${f.date(note.toDate, moveDayStyle(note))} verschieben`;
       }
       case 'movedToRunDay':
         return `${object(runNoun(note.session))} auf den Tag verschoben, an dem du gelaufen bist`;

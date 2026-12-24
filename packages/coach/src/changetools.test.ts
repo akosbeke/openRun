@@ -101,6 +101,7 @@ describe('change tools', () => {
     const ctx = context(data);
     const result = call(ctx, 'move_session', args);
     expect(result.isError, result.text).toBeUndefined();
+    expect(result.text).toMatch(/^Move Long run to Sun 13 Dec\n/);
     expect(result.text).toContain('\nWeek 3: 36.9 → 44.4 km\nWeek 4: 26.6 → 19.1 km\n');
     expect(call(ctx, 'apply_change', { preview_id: 'id-1' }).text).toBe('applied');
     expect(CHANGE_TOOLS.find((t) => t.name === 'move_session')?.description).toMatch(

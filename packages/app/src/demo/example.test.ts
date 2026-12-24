@@ -1,6 +1,7 @@
 import {
   WEEKDAYS,
   checkActivityRecord,
+  moveDays,
   pacedReps,
   paceCheck,
   plannedId,
@@ -119,6 +120,20 @@ describe.each<DistanceUnit>(['km', 'mi'])('the example in %s', (unit) => {
         [plannedId(run)]: weekend ? '09:00' : '06:30',
         [plannedId(strength)]: '18:00',
       });
+    });
+
+    it('has a session ahead that can move to another week', () => {
+      const plan = planOf(today, unit);
+      const { index } = must(weekOn(plan, today));
+      const moves = sessionsOf(plan)
+        .filter((s) => (s.kind === 'run' || s.kind === 'strength') && s.date >= today)
+        .flatMap((s) => {
+          const from = must(weekOn(plan, s.date));
+          return from.index > index + 1
+            ? []
+            : moveDays(plan, s.id).filter((day) => day >= today && weekOn(plan, day) !== from);
+        });
+      expect(moves.length).toBeGreaterThan(0);
     });
 
     it('fits in browser storage', () => {

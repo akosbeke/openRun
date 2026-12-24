@@ -62,5 +62,7 @@ export function mondayOf(d: IsoDate): IsoDate {
   return addDays(d, -WEEKDAYS.indexOf(weekdayOf(d)));
 }
 
+export const sameWeek = (a: IsoDate, b: IsoDate): boolean => mondayOf(a) === mondayOf(b);
+
 // The last day of a window of days
 export const windowEnd = (window: EaseWindow): IsoDate => addDays(window.start, window.days - 1);

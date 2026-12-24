@@ -395,6 +395,7 @@ const CHANGES: { readonly [K in ChangeNote['kind']]: Some<ChangeNote & { readonl
   move: [
     { kind: 'move', session: 'easy', fromDate: '2026-12-10', toDate: '2026-12-12' },
     { kind: 'move', session: 'strength', fromDate: '2026-12-10', toDate: '2026-12-09' },
+    { kind: 'move', session: 'long-easy', fromDate: '2026-12-07', toDate: '2026-12-06' },
   ],
   movedToRunDay: [
     { kind: 'movedToRunDay', session: 'easy', fromDate: '2026-12-10', toDate: '2026-12-12' },

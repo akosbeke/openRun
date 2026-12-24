@@ -177,6 +177,65 @@ describe('by mouse', () => {
   });
 });
 
+// Two weeks, a list each, with the title of the second between them
+describe('over several lists', () => {
+  const NEXT = ['2026-12-07', '2026-12-08'];
+  const GAP_PX = 90;
+  const nextTop = TOP + DAYS.length * ROW_PX + GAP_PX;
+  const end = nextTop + NEXT.length * ROW_PX;
+  let weeks: HTMLElement;
+
+  beforeEach(() => {
+    stop();
+    weeks = document.createElement('div');
+    const next = document.createElement('ul');
+    NEXT.forEach((day, i) => {
+      const li = document.createElement('li');
+      li.dataset['day'] = day;
+      li.dataset['dragId'] = `next-${i}`;
+      li.getBoundingClientRect = () => box(nextTop + i * ROW_PX, nextTop + (i + 1) * ROW_PX);
+      next.append(li);
+    });
+    document.body.append(weeks);
+    weeks.append(list, next);
+    weeks.getBoundingClientRect = () => box(TOP, end);
+    stop = watchDayDrag(weeks, on);
+  });
+  afterEach(() => weeks.remove());
+
+  const over = (y: number) => {
+    mouse('mousemove', window, y);
+    return on.over.mock.lastCall?.[0] as string | undefined;
+  };
+
+  it('finds days in several lists', () => {
+    mouse('mousedown', link(0), middle(0));
+    expect(over(nextTop + 5)).toBe(NEXT[0]);
+    expect(over(nextTop + ROW_PX + 5)).toBe(NEXT[1]);
+    expect(over(middle(2))).toBe(DAYS[2]);
+    mouse('mousemove', window, nextTop + 5);
+    mouse('mouseup', window, nextTop + 5);
+    expect(on.drop).toHaveBeenCalledExactlyOnceWith('run-0', NEXT[0]);
+  });
+
+  it('is over no day in the gap between two weeks', () => {
+    mouse('mousedown', link(0), middle(0));
+    expect(over(nextTop - 5)).toBeUndefined();
+    expect(over(nextTop - GAP_PX + 5)).toBeUndefined();
+    mouse('mouseup', window, nextTop - 5);
+    expect(on.drop).not.toHaveBeenCalled();
+    expect(on.end).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the margin above the first day and below the last', () => {
+    mouse('mousedown', link(0), middle(0));
+    expect(over(TOP - 35)).toBe(DAYS[0]);
+    expect(over(TOP - 45)).toBeUndefined();
+    expect(over(end + 35)).toBe(NEXT[1]);
+    expect(over(end + 45)).toBeUndefined();
+  });
+});
+
 describe('near an edge of the window', () => {
   let scrollBy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {

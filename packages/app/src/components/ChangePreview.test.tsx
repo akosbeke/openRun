@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan, moveSession, recalibrate } from '@plansays/engine';
+import { generatePlan, moveDays, moveSession, recalibrate } from '@plansays/engine';
 import { textFor } from '@plansays/text';
 import type { Proposal, Reason, Session } from '@plansays/engine';
 import { afterEach, vi } from 'vitest';
@@ -21,7 +21,7 @@ const rowText = (s: Session) => ({
   size: text.plan.session.size(s, 'km'),
 });
 
-const { benchmark } = fixturePlans;
+const { benchmark, runWalkFirstTimer } = fixturePlans;
 
 // Thursday 31 Dec (800 m intervals + leg day) swaps with Saturday 2 Jan (easy run)
 const swap = () => moveSession(benchmark, '2026-12-31-run-1', '2027-01-02');
@@ -119,6 +119,61 @@ describe('ChangePreview', () => {
     expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(5);
     expect(rows()).toHaveLength(proposal.diff.days.length);
     expect(screen.queryByRole('button', { name: /more weeks? changed/ })).toBeNull();
+  });
+
+  describe('totals', () => {
+    // Monday's long run to the Sunday before
+    const across = (plan = benchmark) => moveSession(plan, '2026-12-14-run-1', '2026-12-13');
+    const totals = () => document.querySelector<HTMLElement>('.preview-totals');
+    const lines = () =>
+      within(totals() as HTMLElement)
+        .getAllByRole('listitem')
+        .map((li) => [
+          li.querySelector('[aria-hidden]')?.textContent,
+          li.querySelector('.visually-hidden')?.textContent,
+        ]);
+
+    it('shows both weeks’ totals for a move across weeks', () => {
+      show(across());
+      expect(lines()).toEqual([
+        ['Week 336.9 → 44.4\u00a0km', 'Week 3: from 36.9 to 44.4\u00a0km'],
+        ['Week 426.6 → 19.1\u00a0km', 'Week 4: from 26.6 to 19.1\u00a0km'],
+      ]);
+    });
+
+    it('stand between the days and the warnings', () => {
+      const { warnings: hardDays } = moveSession(benchmark, '2026-12-30-strength-1', '2026-12-31');
+      show({ ...across(), warnings: hardDays });
+      const after = (a: Element, b: Element) =>
+        (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      const days = screen.getByRole('list', { name: 'Week 4 changes' });
+      expect(after(days, totals() as HTMLElement)).toBe(true);
+      const warnings = screen.getByRole('group', { name: 'Warnings' });
+      expect(after(totals() as HTMLElement, warnings)).toBe(true);
+    });
+
+    it('are in time for a plan by time', () => {
+      const run = runWalkFirstTimer.weeks[1]?.sessions.find((s) => s.kind === 'run');
+      const day = run && moveDays(runWalkFirstTimer, run.id)[0];
+      if (!run || day === undefined) throw new Error('expected a run that can move back');
+      show(moveSession(runWalkFirstTimer, run.id, day));
+      expect(lines()[0]?.[1]).toMatch(
+        /^Week 1: from 1\u00a0h 46\u00a0min to \d\u00a0h \d\d\u00a0min$/,
+      );
+    });
+
+    it('do not show for a move within a week', () => {
+      show(swap());
+      expect(totals()).toBeNull();
+    });
+
+    it('do not show when only strength moves, as no total changes', () => {
+      const strength = benchmark.weeks[3]?.sessions.find((s) => s.kind === 'strength');
+      if (!strength) throw new Error('expected strength in week 4');
+      show(moveSession(benchmark, strength.id, '2026-12-13'));
+      expect(screen.getByText('Weeks 3–4')).toBeTruthy();
+      expect(totals()).toBeNull();
+    });
   });
 
   it('warnings show as sentences in a block of their own', () => {

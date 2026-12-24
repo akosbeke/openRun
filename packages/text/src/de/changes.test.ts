@@ -19,7 +19,8 @@ const shorten = (target: Shorten['target'], session: Shorten['session'] = 'easy'
 const move = (
   session: Extract<ChangeNote, { kind: 'move' }>['session'],
   toDate = '2026-12-19',
-): ChangeNote => ({ kind: 'move', session, fromDate: '2026-12-13', toDate });
+  fromDate = '2026-12-17',
+): ChangeNote => ({ kind: 'move', session, fromDate, toDate });
 
 // Every kind: in km, and in miles where it differs
 const TITLES: [note: ChangeNote, km: string, mi?: string][] = [
@@ -30,6 +31,9 @@ const TITLES: [note: ChangeNote, km: string, mi?: string][] = [
   [move('reps-400'), '400er-Wiederholungen auf Samstag verschieben'],
   [move('sharpener'), 'Kurze Einheit in der Wettkampfwoche auf Samstag verschieben'],
   [move('strength', '2026-12-15'), 'Krafttraining auf Dienstag verschieben'],
+  [move('long-easy', '2026-12-06', '2026-12-07'), 'Langen Lauf auf So, 6. Dez. verschieben'],
+  [move('easy', '2027-01-04', '2027-01-03'), 'Lockeren Lauf auf Mo, 4. Jan. verschieben'],
+  [move('strength', '2026-12-14', '2026-12-13'), 'Krafttraining auf Mo, 14. Dez. verschieben'],
   [
     { kind: 'movedToRunDay', session: 'easy', fromDate: '2026-12-11', toDate: '2026-12-10' },
     'Lockeren Lauf auf den Tag verschoben, an dem du gelaufen bist',

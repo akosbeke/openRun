@@ -84,6 +84,9 @@ export function weekEnd(week: Week): IsoDate {
   return addDays(nextMonday(week.startDate), -1);
 }
 
+export const daysOf = (week: Week): IsoDate[] =>
+  Array.from({ length: 7 }, (_, i) => addDays(week.startDate, i)).filter((d) => d <= weekEnd(week));
+
 export function weekOn(plan: Plan, date: IsoDate): Week | undefined {
   return plan.weeks.find((w) => date >= w.startDate && date <= weekEnd(w));
 }

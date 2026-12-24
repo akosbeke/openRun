@@ -17,12 +17,15 @@ const plan = generatePlan(
   ),
 );
 
-const week = (page: Page) => page.getByRole('list', { name: 'Week 3 days' });
-const rows = (page: Page, day: string) => week(page).locator(`[data-day="${day}"]`);
+// With both days of the move ahead: Monday's long run goes to the Sunday before
+const [FRIDAY_BEFORE, SUNDAY] = ['2026-12-04', '2026-12-06'];
+
+const week = (page: Page, index = 3) => page.getByRole('list', { name: `Week ${index} days` });
+const rows = (page: Page, day: string) => page.locator(`[data-day="${day}"]`);
 const preview = (page: Page) => page.getByRole('dialog', { name: 'Proposed change' });
 
-async function openPlan(page: Page) {
-  await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`));
+async function openPlan(page: Page, today = TODAY) {
+  await page.clock.setFixedTime(new Date(`${today}T12:00:00`));
   await page.addInitScript((items) => {
     if (localStorage.getItem('openrun.plan') !== null) return;
     for (const [key, value] of Object.entries(items))
@@ -32,6 +35,12 @@ async function openPlan(page: Page) {
   await expect(week(page)).toBeVisible();
   await expectStill(page);
   await week(page).evaluate((el) => el.scrollIntoView({ block: 'center' }));
+}
+
+// Where the weeks of the move meet, in the middle of the window
+async function openBeforeMonday(page: Page) {
+  await openPlan(page, FRIDAY_BEFORE);
+  await rows(page, MONDAY).evaluate((el) => el.scrollIntoView({ block: 'center' }));
 }
 
 async function middle(row: Locator) {
@@ -48,10 +57,49 @@ async function expectJoined(page: Page) {
   await expect(rows(page, WEDNESDAY)).toHaveText([/Easy run/, /Strength/]);
 }
 
+async function expectAcrossWeeks(page: Page) {
+  await expect(preview(page)).toContainText('Move Long run to Sun 6 Dec');
+  await expect(preview(page).locator('.preview-totals')).toHaveText(
+    /Week 2: from [\d.]+ to [\d.]+\skm.*Week 3: from [\d.]+ to [\d.]+\skm/,
+  );
+  await preview(page).getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(week(page, 2).locator(`[data-day="${SUNDAY}"]`)).toHaveText(/Long run/);
+  await expect(rows(page, MONDAY)).toHaveText(/Rest/);
+  await page.getByRole('region', { name: 'History' }).getByRole('button', { name: 'Undo' }).click();
+  await expect(rows(page, SUNDAY)).toHaveText(/Rest/);
+  await expect(week(page).locator(`[data-day="${MONDAY}"]`)).toHaveText(/Long run/);
+}
+
+// Whether the lifted row is the topmost at a point of the window
+const isLiftedAt = (page: Page, point: { x: number; y: number }) =>
+  page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-lifted]') !== null,
+    point,
+  );
+
 for (const { name, width, height } of [
   { name: 'a phone', width: 390, height: 844 },
   { name: 'a wide screen', width: 1280, height: 800 },
 ]) {
+  test(`a mouse drags Monday's run to the Sunday before on ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openBeforeMonday(page);
+    const from = await middle(rows(page, MONDAY));
+    const to = await middle(rows(page, SUNDAY));
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await expect(rows(page, SUNDAY)).toHaveAttribute('data-drop', 'over');
+    await expect(rows(page, '2026-12-03').first()).toHaveAttribute('data-drop', 'off');
+    await expect(rows(page, '2026-12-21').first()).toHaveAttribute('data-drop', 'off');
+    // Above the panel of the other week
+    expect(await isLiftedAt(page, to)).toBe(true);
+    await page.mouse.up();
+    await expect(page).toHaveURL(/#\/plan/);
+    await expectAcrossWeeks(page);
+  });
+
   test(`a mouse drags a run onto a strength day on ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openPlan(page);
@@ -68,6 +116,48 @@ for (const { name, width, height } of [
     await expectJoined(page);
   });
 }
+
+test('a drop between two weeks opens nothing', async ({ page }) => {
+  await openBeforeMonday(page);
+  const from = await middle(rows(page, MONDAY));
+  const title = await middle(page.getByRole('heading', { name: 'Week 3', exact: true }));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, title.y, { steps: 6 });
+  await expect(page.locator('[data-lifted]')).toBeVisible();
+  await expect(page.locator('[data-drop="over"]')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(page.locator('[data-lifted]')).toHaveCount(0);
+  await frames(page);
+  await expect(preview(page)).toBeHidden();
+  await expect(page).toHaveURL(/#\/plan/);
+});
+
+test('the menu moves a run to the week before by keyboard, and the page follows', async ({
+  page,
+}) => {
+  await openPlan(page, FRIDAY_BEFORE);
+  await rows(page, MONDAY).getByRole('link').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Mon 7 Dec 2026')).toBeVisible();
+  await expectStill(page);
+  await page.getByRole('button', { name: 'More' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: /^Move to another day/ }).focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Move to another day' });
+  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(['Week 2', 'Week 3', 'Week 4']);
+  // The bar on top, then Friday, Saturday and Sunday of week 2
+  await expect(sheet).toBeFocused();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+  await expect(sheet.getByRole('button', { name: /^Sunday 6 Dec/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(preview(page)).toContainText('Move Long run to Sun 6 Dec');
+  await preview(page).getByRole('button', { name: 'Apply' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Sun 6 Dec 2026')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Long run/);
+});
 
 test('a drop on a past day changes nothing, and a click still opens the workout', async ({
   page,
@@ -89,23 +179,36 @@ test('a drop on a past day changes nothing, and a click still opens the workout'
 test.describe('by touch', () => {
   test.use({ hasTouch: true, isMobile: true });
 
-  test('a held run follows the finger, and the page stays', async ({ page }) => {
-    await openPlan(page);
+  // Holds the row of a day and moves it over another; gives what lets it go
+  async function holdOver(page: Page, fromDay: string, toDay: string) {
     const cdp = await page.context().newCDPSession(page);
-    const from = await middle(rows(page, TODAY));
-    const to = await middle(rows(page, WEDNESDAY));
+    const from = await middle(rows(page, fromDay));
+    const to = await middle(rows(page, toDay));
     const before = await scrollY(page);
     const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
       cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [at] : [] });
     await send('touchStart', from);
-    await expect(week(page).locator('[data-lifted]')).toBeVisible();
+    await expect(rows(page, fromDay)).toHaveAttribute('data-lifted');
     for (let i = 1; i <= 6; i++) {
       await send('touchMove', { x: from.x, y: from.y + ((to.y - from.y) * i) / 6 });
     }
-    await expect(rows(page, WEDNESDAY)).toHaveAttribute('data-drop', 'over');
+    await expect(rows(page, toDay)).toHaveAttribute('data-drop', 'over');
     expect(await scrollY(page)).toBe(before);
-    await send('touchEnd');
+    return () => send('touchEnd');
+  }
+
+  test('a held run follows the finger, and the page stays', async ({ page }) => {
+    await openPlan(page);
+    const letGo = await holdOver(page, TODAY, WEDNESDAY);
+    await letGo();
     await expectJoined(page);
+  });
+
+  test("a finger drags Monday's run to the Sunday before", async ({ page }) => {
+    await openBeforeMonday(page);
+    const letGo = await holdOver(page, MONDAY, SUNDAY);
+    await letGo();
+    await expectAcrossWeeks(page);
   });
 
   test('a finger that moves at once scrolls the page', async ({ page }) => {

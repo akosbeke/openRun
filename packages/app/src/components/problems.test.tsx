@@ -161,7 +161,7 @@ const SHEETS = {
       />,
       unit,
     );
-    press(/^Sunday/);
+    press(/^Sunday 13 Dec/);
   },
   ease: (cause: Cause, unit: DistanceUnit) => {
     shown(<EaseSheet today={TODAY} propose={cause} onClose={onClose} />, unit);

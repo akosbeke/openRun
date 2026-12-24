@@ -1,5 +1,5 @@
 import { withConditions } from './conditions.js';
-import { mondayOf } from './dates.js';
+import { sameWeek } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { countsForPaceCheck, logFor, logSession, pruneLog, runById, unlinkRun } from './log.js';
 import { inMoveRange, isoDate } from './operations.js';
@@ -11,8 +11,6 @@ import type { IsoDate, Plan, RunLink, RunSession, RunSummary, TreadmillEntry } f
 function fail(field: string, message: string, problem?: Problem): never {
   throw new InvalidRequestError(field, message, problem);
 }
-
-const sameWeek = (a: IsoDate, b: IsoDate): boolean => mondayOf(a) === mondayOf(b);
 
 // A plan can start mid-week: a run from earlier in that week can be linked too, though no session
 // can move to its day

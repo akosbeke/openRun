@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Ref } from 'react';
 import { flushSync } from 'react-dom';
 import { chainEnd } from '@plansays/engine';
@@ -14,7 +14,7 @@ import type {
 } from '@plansays/engine';
 import { unbroken } from '@plansays/text';
 import type { SessionState, Text } from '@plansays/text';
-import { addDays, weekEnd } from '../lib/dates';
+import { daysOf, findSession, weekEnd } from '../lib/dates';
 import { watchDayDrag } from '../lib/dayDrag';
 import {
   dayLabel,
@@ -203,28 +203,28 @@ function RestDay({
 
 type Drag = { id: string; from: IsoDate; days: readonly IsoDate[]; over: IsoDate | undefined };
 
-// Drags a session of the week to another day, which opens the preview of the move
-function useSessionDrag(
-  week: Week,
-  daysFor: (session: Session) => readonly IsoDate[],
-  propose: Propose | undefined,
-) {
-  const list = useRef<HTMLUListElement>(null);
+// The days each session of the plan can be dragged to; none without propose
+type DragDays = ReadonlyMap<string, readonly IsoDate[]>;
+
+// Drags a session to another day, in its own week or one beside it, which opens the preview of the
+// move
+function useSessionDrag(plan: Plan, dragDays: DragDays, propose: Propose | undefined) {
+  const weeks = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag>();
   const [error, setError] = useProblem();
+  // The session of the last drop, whose week shows the error
+  const [dropped, setDropped] = useState<string>();
 
-  const sessionOf = (id: string): Session => {
-    const session = week.sessions.find((s) => s.id === id);
-    if (!session) throw new Error(`No session ${id} in week ${week.index}`);
-    return session;
-  };
+  const daysFor = (id: string) => dragDays.get(id) ?? [];
   const lift = (id: string) => {
-    const session = sessionOf(id);
+    const session = findSession(plan, id);
+    if (!session) throw new Error(`No session ${id} in the plan`);
     tapHaptic();
-    setDrag({ id, from: session.date, days: daysFor(session), over: undefined });
+    setDrag({ id, from: session.date, days: daysFor(id), over: undefined });
   };
   const drop = (id: string, toDate: IsoDate) => {
-    if (!daysFor(sessionOf(id)).includes(toDate)) return;
+    if (!daysFor(id).includes(toDate)) return;
+    setDropped(id);
     setError(undefined);
     try {
       propose?.({ op: 'moveSession', args: { sessionId: id, toDate } });
@@ -238,8 +238,8 @@ function useSessionDrag(
   const on = propose !== undefined;
   useEffect(() => {
     if (!on) return;
-    if (!list.current) throw new Error('The days are not on the page');
-    return watchDayDrag(list.current, {
+    if (!weeks.current) throw new Error('The weeks are not on the page');
+    return watchDayDrag(weeks.current, {
       lift: (id) => latest.current.lift(id),
       over: (over) => setDrag((d) => d && (d.over === over ? d : { ...d, over })),
       drop: (id, day) => latest.current.drop(id, day),
@@ -256,15 +256,17 @@ function useSessionDrag(
       ...(takes ? over && { 'data-drop': 'over' } : { 'data-drop': 'off' }),
     };
   };
-  const sessionProps = (session: Session) => ({
-    ...(on && daysFor(session).length > 0 && { 'data-drag-id': session.id }),
-    ...(drag?.id === session.id && { 'data-lifted': true }),
+  const sessionProps = ({ id }: Session) => ({
+    ...(daysFor(id).length > 0 && { 'data-drag-id': id }),
+    ...(drag?.id === id && { 'data-lifted': true }),
   });
-  return { list, error, dayProps, sessionProps };
+  const errorIn = (week: Week) => (week.sessions.some((s) => s.id === dropped) ? error : undefined);
+  return { weeks, dragging: { dayProps, sessionProps, errorIn } };
 }
 
-// last: its last day in the plan; today left out: no day is filled; propose: with it the sessions
-// can be dragged
+type Dragging = ReturnType<typeof useSessionDrag>['dragging'];
+
+// last: its last day in the plan; today left out: no day is filled
 function WeekPanel({
   week,
   last,
@@ -273,8 +275,7 @@ function WeekPanel({
   href,
   readOnly,
   activities,
-  until,
-  propose,
+  dragging: { dayProps, sessionProps, errorIn },
 }: {
   week: Week;
   last: IsoDate;
@@ -283,14 +284,11 @@ function WeekPanel({
   href: (id: string) => string;
   readOnly: boolean;
   activities: readonly ActivityRecord[];
-  until: IsoDate | undefined;
-  propose: Propose | undefined;
+  dragging: Dragging;
 }) {
   const unit = useUnit();
   const text = useText();
-  const daysFor = (s: Session) =>
-    s.kind === 'run' || s.kind === 'strength' ? moveDays(ctx.plan, s, ctx.today, until) : [];
-  const { list, error, dayProps, sessionProps } = useSessionDrag(week, daysFor, propose);
+  const error = errorIn(week);
   const words = text.plan.week;
   const { index, startDate, phase, isCutback, adjustment } = week;
   const sub = [
@@ -299,7 +297,7 @@ function WeekPanel({
     isCutback && words.cutback,
     adjustment && words.adjustment[adjustment],
   ];
-  const days = Array.from({ length: 7 }, (_, i) => addDays(startDate, i)).filter((d) => d <= last);
+  const days = daysOf(week).filter((d) => d <= last);
   return (
     <Panel>
       <div className="plan-week-head">
@@ -314,7 +312,7 @@ function WeekPanel({
           {unbroken(error)}
         </p>
       )}
-      <ul ref={list} className="plan-week-days" aria-label={words.days(index)}>
+      <ul className="plan-week-days" aria-label={words.days(index)}>
         {days.map((day) => {
           const sessions = week.sessions.filter((s) => s.date === day);
           const main = mainSession(sessions);
@@ -393,6 +391,21 @@ export function PlanWeeks({
   // A plan that is over has no today
   const today = readOnly || ctx.today > (until ?? chainEnd(plan)) ? undefined : ctx.today;
   const dayCtx = { ...ctx, activities };
+  // Kept while a session is dragged, as working them out for a long plan takes a while
+  const draggable = propose !== undefined;
+  const dragDays = useMemo<DragDays>(
+    () =>
+      new Map(
+        draggable
+          ? plan.weeks
+              .flatMap((w) => w.sessions)
+              .filter((s) => s.kind === 'run' || s.kind === 'strength')
+              .map((s) => [s.id, moveDays(plan, s, ctx.today, until)])
+          : [],
+      ),
+    [draggable, plan, ctx.today, until],
+  );
+  const { weeks, dragging } = useSessionDrag(plan, dragDays, propose);
   const isOver = (week: Week) => today !== undefined && lastDay(week) < today;
   const earlier = plan.weeks.filter(isOver);
   useImperativeHandle(ref, () => ({
@@ -411,12 +424,11 @@ export function PlanWeeks({
       href={href}
       readOnly={readOnly}
       activities={activities}
-      until={until}
-      propose={propose}
+      dragging={dragging}
     />
   );
   return (
-    <div className="plan-weeks">
+    <div ref={weeks} className="plan-weeks">
       {earlier.length > 0 && (
         <button
           type="button"

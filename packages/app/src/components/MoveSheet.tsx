@@ -1,7 +1,7 @@
 import type { FC } from 'react';
-import { logFor } from '@plansays/engine';
+import { moveDays as acceptedDays, inMoveRange } from '@plansays/engine';
 import type { IsoDate, Plan, RunSession, StrengthSession } from '@plansays/engine';
-import { addDays, weekEnd } from '../lib/dates';
+import { daysOf } from '../lib/dates';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
@@ -11,36 +11,14 @@ import { Row } from './ui/Row';
 
 export type Movable = RunSession | StrengthSession;
 
-// By id, not weekOn: a lead-in week that starts mid-week ends on Sunday, not six days later
-function weekOf(plan: Plan, session: Movable): Plan['weeks'][number] {
-  const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === session.id));
-  if (!week) throw new Error(`No week holds session ${session.id}`);
-  return week;
-}
-
-// The days a session can move to: none once it is logged or its day is over. Same range as the engine (week start to Sunday, before the race,
-// up to until), not in the past, not a tune-up day, and for a run not a day whose logged run would
-// have to swap away
-export function moveDays(plan: Plan, session: Movable, today: IsoDate, until?: IsoDate): IsoDate[] {
-  // A move changes the session id, which would orphan its log
-  if (session.date < today || logFor(plan, session.id) !== undefined) return [];
-  const week = weekOf(plan, session);
-  const monday = addDays(weekEnd(week), -6);
-  const race = week.sessions.find((s) => s.kind === 'race');
-  return Array.from({ length: 7 }, (_, i) => addDays(monday, i)).filter(
-    (date) =>
-      date !== session.date &&
-      !week.sessions.some(
-        (s) =>
-          s.date === date &&
-          (s.kind === 'tuneUp' || (session.kind === 'run' && logFor(plan, s.id) !== undefined)),
-      ) &&
-      date >= today &&
-      date >= week.startDate &&
-      (until === undefined || date <= until) &&
-      (race === undefined || date < race.date),
-  );
-}
+// The days a session can move to: the engine's from today on, and none once its own day is over
+export const moveDays = (
+  plan: Plan,
+  session: Movable,
+  today: IsoDate,
+  until?: IsoDate,
+): IsoDate[] =>
+  session.date < today ? [] : acceptedDays(plan, session.id, until).filter((date) => date >= today);
 
 export const MoveSheet: FC<{
   plan: Plan;
@@ -55,9 +33,19 @@ export const MoveSheet: FC<{
   const unit = useUnit();
   const text = useText();
   const [error, setError] = useProblem();
-  const week = weekOf(plan, session);
-  const monday = addDays(weekEnd(week), -6);
   const days = moveDays(plan, session, today, until);
+  // The days in its range, also those that are off
+  const weeks = plan.weeks
+    .map((week) => ({
+      week,
+      shown: daysOf(week).filter(
+        (date) =>
+          date >= today &&
+          (until === undefined || date <= until) &&
+          inMoveRange(plan, session, date),
+      ),
+    }))
+    .filter(({ shown }) => shown.length > 0);
 
   const move = (toDate: IsoDate) => {
     try {
@@ -82,21 +70,28 @@ export const MoveSheet: FC<{
       error={error}
       actions={null}
     >
-      <ul className="rows">
-        {Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => {
-          const sessions = week.sessions.filter((s) => s.date === date);
-          return (
-            <li key={date}>
-              <Row
-                title={text.format.date(date, 'dayNameShort')}
-                sub={text.adjust.move.day(sessions, unit)}
-                disabled={!days.includes(date)}
-                onClick={() => move(date)}
-              />
-            </li>
-          );
-        })}
-      </ul>
+      <div>
+        {weeks.map(({ week, shown }) => (
+          <section key={week.index}>
+            <h3 className="sheet-week-heading">{text.plan.week.title(week.index)}</h3>
+            <ul className="rows" aria-label={text.plan.week.days(week.index)}>
+              {shown.map((date) => (
+                <li key={date}>
+                  <Row
+                    title={text.format.date(date, 'dayNameShort')}
+                    sub={text.adjust.move.day(
+                      week.sessions.filter((s) => s.date === date),
+                      unit,
+                    )}
+                    disabled={!days.includes(date)}
+                    onClick={() => move(date)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </SheetForm>
   );
 };

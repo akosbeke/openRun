@@ -1462,7 +1462,7 @@ describe('App', () => {
       'another workout',
       '#/workout/2026-12-26-run-1?date=2026-12-11',
       '#/workout/2026-12-12-run-1?date=2026-12-11',
-      ['More', /^Move to another day/, /^Friday/],
+      ['More', /^Move to another day/, /^Friday 25 Dec/],
     ],
   ])('a notification that opens %s closes the change preview', async (_, from, to, presses) => {
     storeFixture('benchmark');
@@ -2621,7 +2621,7 @@ describe('App', () => {
     window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
     render(<App />);
     await openMove();
-    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Friday 25 Dec/ }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     expect(within(preview).getByText('Move Split tempo to Friday')).toBeTruthy();
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
@@ -2646,7 +2646,7 @@ describe('App', () => {
     more.blur();
     fireEvent.click(more);
     fireEvent.click(screen.getByRole('button', { name: /^Move to another day/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Friday 25 Dec/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(more);
@@ -2663,7 +2663,7 @@ describe('App', () => {
     fireEvent.click(row);
     await openMove();
     const { length } = window.history;
-    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Friday 25 Dec/ }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
     expect(screen.getByText('Fri 25 Dec 2026')).toBeTruthy();
@@ -2694,7 +2694,7 @@ describe('App', () => {
     expect(offered[0]?.textContent).toMatch(/^Tuesday 22 Dec/);
     expect(offered[1]?.textContent).toMatch(/^Wednesday 23 Dec/);
 
-    fireEvent.click(within(sheet).getByRole('button', { name: /^Wednesday/ }));
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Wednesday 23 Dec/ }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
     const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as StoredChain & {
@@ -2721,14 +2721,14 @@ describe('App', () => {
       const preview = screen.getByRole('dialog', { name: 'Proposed change' });
       fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
     };
-    await moveTo(/^Friday/);
+    await moveTo(/^Friday 25 Dec/);
     expect(window.location.hash).toBe('#/workout/2026-12-25-run-1?date=2026-12-11');
     expect(screen.getByRole('status').textContent).toBe(
       "Couldn't save on this device. This change will be lost when you close the app.",
     );
 
     setItem.mockRestore();
-    await moveTo(/^Sunday/);
+    await moveTo(/^Sunday 27 Dec/);
     expect(window.location.hash).toBe('#/workout/2026-12-27-run-1?date=2026-12-11');
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -2741,7 +2741,7 @@ describe('App', () => {
     act(() => writeErrorListeners.forEach((listener) => listener()));
     expect(screen.getByRole('status').textContent).toContain("Couldn't save on this device");
 
-    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Friday 25 Dec/ }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
     fireEvent.click(within(preview).getByRole('button', { name: 'Apply' }));
     expect(window.location.hash).toBe('#/workout/2026-12-25-run-1?date=2026-12-11');
@@ -2752,21 +2752,21 @@ describe('App', () => {
     [
       'a run onto a day with a run and strength',
       '2026-12-26-run-1',
-      /^Thursday/,
+      /^Thursday 24 Dec/,
       '2026-12-24-run-1',
       'Thu 24 Dec 2026',
     ],
     [
       'a run onto a day with a run',
       '2026-12-22-run-1',
-      /^Monday/,
+      /^Monday 21 Dec/,
       '2026-12-21-run-1',
       'Mon 21 Dec 2026',
     ],
     [
       'strength onto a day with strength',
       '2026-12-23-strength-1',
-      /^Thursday/,
+      /^Thursday 24 Dec/,
       '2026-12-24-strength-1',
       'Thu 24 Dec 2026',
     ],
@@ -4576,7 +4576,7 @@ describe('App start times', () => {
     expect(storedChain().history).toEqual([]);
 
     await openMove();
-    fireEvent.click(screen.getByRole('button', { name: /^Friday/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Friday 25 Dec/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(await dateLabel('Fri 25 Dec 2026 · 18:00')).toBeTruthy();
 

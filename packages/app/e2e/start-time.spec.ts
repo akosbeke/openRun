@@ -49,7 +49,7 @@ test('a start time is kept over a reload and a move, until it is removed', async
   await openOption(page, /^Move to another day/);
   await page
     .getByRole('dialog', { name: 'Move to another day' })
-    .getByRole('button', { name: /^Wednesday/ })
+    .getByRole('button', { name: /^Wednesday 9 Dec/ })
     .click();
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByText('Wed 9 Dec 2026 · 18:00')).toBeVisible();
