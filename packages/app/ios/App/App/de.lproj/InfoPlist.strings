@@ -1,2 +1,4 @@
+/* calendar.purpose of packages/text */
+NSCalendarsFullAccessUsageDescription = "Plan Says Run trägt deine Einheiten in einen eigenen Kalender ein und hält sie aktuell. Dafür ist voller Zugriff nötig, weil iOS eine App sonst ihre eigenen Einträge nicht ändern lässt.";
 /* health.purpose of packages/text */
 NSHealthShareUsageDescription = "Plan Says Run liest deine Läufe und anderen Trainings mit Herzfrequenz und Anstrengung, um sie einzutragen und deine Paces zu prüfen, und dein Geburtsdatum, um deine maximale Herzfrequenz zu schätzen.";

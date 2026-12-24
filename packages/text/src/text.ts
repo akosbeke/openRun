@@ -1,6 +1,7 @@
 import { adjustText as germanAdjust } from './de/app/adjust.js';
 import { dataText as germanData } from './de/app/data.js';
 import { demoText as germanDemo } from './de/app/demo.js';
+import { CALENDAR as GERMAN_CALENDAR } from './de/app/calendar.js';
 import { healthText as germanHealth } from './de/app/health.js';
 import { planText as germanPlan } from './de/app/plan.js';
 import { progressText as germanProgress } from './de/app/progress.js';
@@ -23,6 +24,7 @@ import { watchStep as germanWatchStep } from './de/watch.js';
 import { adjustText } from './en/app/adjust.js';
 import { dataText } from './en/app/data.js';
 import { demoText } from './en/app/demo.js';
+import { CALENDAR } from './en/app/calendar.js';
 import { healthText } from './en/app/health.js';
 import { planText } from './en/app/plan.js';
 import { progressText } from './en/app/progress.js';
@@ -53,6 +55,7 @@ import { watchStep } from './en/watch.js';
 import { adjustText as hungarianAdjust } from './hu/app/adjust.js';
 import { dataText as hungarianData } from './hu/app/data.js';
 import { demoText as hungarianDemo } from './hu/app/demo.js';
+import { CALENDAR as HUNGARIAN_CALENDAR } from './hu/app/calendar.js';
 import { healthText as hungarianHealth } from './hu/app/health.js';
 import { planText as hungarianPlan } from './hu/app/plan.js';
 import { progressText as hungarianProgress } from './hu/app/progress.js';
@@ -92,6 +95,7 @@ function englishWith(format: Format) {
     activityName,
     activityNoun,
     adjust: adjustText(format, plural, plan),
+    calendar: CALENDAR,
     change,
     coach: coachText(format, plan),
     data: dataText(format, plural, shared, change, problem),
@@ -139,6 +143,7 @@ export function hungarian(region?: string): Text {
     activityName: hungarianNames.activityName,
     activityNoun: hungarianNames.activityNoun,
     adjust: hungarianAdjust(format, plan),
+    calendar: HUNGARIAN_CALENDAR,
     change,
     coach: hungarianCoach(format, plan),
     data: hungarianData(format, shared, change, problem),
@@ -181,6 +186,7 @@ export function german(region?: string): Text {
     activityName: germanNames.activityName,
     activityNoun: germanNames.activityNoun,
     adjust: germanAdjust(format, plan),
+    calendar: GERMAN_CALENDAR,
     change,
     coach: germanCoach(format, plan),
     data: germanData(format, shared, change, problem),

@@ -10,16 +10,20 @@ const read = (path: string) => readFileSync(ios + path, 'utf8');
 const infoPlist = read('App/Info.plist');
 const project = read('App.xcodeproj/project.pbxproj');
 
-it.each(OFFERED)('asks for Health in the words of the text package: %s', (language) => {
+it.each(OFFERED)('asks for access in the words of the text package: %s', (language) => {
   const path = `App/${language}.lproj/InfoPlist.strings`;
   expect(existsSync(ios + path)).toBe(true);
   const texts = [...read(path).matchAll(/^(\w+) = "(.*)";$/gm)].map(([, key, text]) => [key, text]);
-  expect(texts).toEqual([['NSHealthShareUsageDescription', textFor(language).health.purpose]]);
+  expect(texts).toEqual([
+    ['NSCalendarsFullAccessUsageDescription', textFor(language).calendar.purpose],
+    ['NSHealthShareUsageDescription', textFor(language).health.purpose],
+  ]);
 });
 
 it('has no other permission text, and falls back to English', () => {
   const texts = infoPlist.matchAll(/<key>(\w+UsageDescription)<\/key>\s*<string>(.*)<\/string>/g);
   expect([...texts].map(([, key, text]) => [key, text])).toEqual([
+    ['NSCalendarsFullAccessUsageDescription', textFor('en').calendar.purpose],
     ['NSHealthShareUsageDescription', textFor('en').health.purpose],
   ]);
   expect(infoPlist).toMatch(/<key>CFBundleDevelopmentRegion<\/key>\s*<string>en<\/string>/);

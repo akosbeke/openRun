@@ -164,3 +164,35 @@ export interface AppSettingsPlugin {
 }
 
 export const AppSettings = registerPlugin<AppSettingsPlugin>('AppSettings');
+
+export type CalendarAuthorization = 'notDetermined' | 'denied' | 'restricted' | 'authorized';
+// date: YYYY-MM-DD; time: HH:MM on the phone's clock; start and end: ISO instants
+export type NativeCalendarTime =
+  | { readonly kind: 'day'; readonly date: string }
+  | {
+      readonly kind: 'local';
+      readonly date: string;
+      readonly time: string;
+      readonly durationS: number;
+    }
+  | { readonly kind: 'exact'; readonly start: string; readonly end: string };
+export interface NativeCalendarEvent {
+  readonly id: string;
+  readonly title: string;
+  readonly notes?: string;
+  readonly when: NativeCalendarTime;
+}
+export interface CalendarSyncPlugin {
+  // Write-only access counts as denied
+  status(): Promise<{ authorization: CalendarAuthorization }>;
+  // Rejects with code 'failed' when iOS could not ask
+  requestAuthorization(): Promise<{ authorization: CalendarAuthorization }>;
+  // Makes the calendar when there is none yet. Rejects with code 'notAuthorized', 'calendarGone',
+  // 'noAccount', 'invalidEvent' or 'failed'
+  replaceAll(options: { events: readonly NativeCalendarEvent[] }): Promise<void>;
+  // Removes the app's events, and its calendar when nothing else is in it. Fine without one.
+  // Rejects with code 'notAuthorized' or 'failed'
+  remove(): Promise<void>;
+}
+
+export const CalendarSync = registerPlugin<CalendarSyncPlugin>('CalendarSync');

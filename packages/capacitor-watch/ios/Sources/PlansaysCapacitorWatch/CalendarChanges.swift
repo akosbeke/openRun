@@ -3,7 +3,7 @@ import Foundation
 // What the app's calendar should hold and how it differs from what it holds. The entries come from
 // packages/training/src/calendar.ts; EventKit is not used here.
 
-// Mirrors EntryTime in packages/training/src/calendar.ts
+// Mirrors `when` of CalendarEntry in packages/training/src/calendar.ts
 enum WantedTime: Equatable {
     case day(date: String)
     case local(date: String, time: String, durationS: Int)
@@ -56,10 +56,13 @@ struct ExistingEvent {
 
 // What was last written for an entry
 struct WrittenEvent: Codable {
-    let itemId: String
+    var itemId: String
     let title: String
     let times: EventTimes
     let timeZone: String // the identifier of the zone it was written in
+    // Hashes of what was wanted, and of what an account can make of it, which is left as it is
+    var wanted: String?
+    var accepted: [String] = []
 }
 
 struct CalendarChanges {
@@ -155,7 +158,7 @@ private func days(_ times: EventTimes, in timeZone: TimeZone) -> [DateComponents
     return [times.start, last].map { calendar.dateComponents([.year, .month, .day], from: $0) }
 }
 
-private func sameTimes(
+func sameTimes(
     _ a: EventTimes, in zoneOfA: TimeZone, _ b: EventTimes, in zoneOfB: TimeZone
 ) -> Bool {
     guard a.allDay && b.allDay else { return a == b }

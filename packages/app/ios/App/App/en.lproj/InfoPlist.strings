@@ -1,2 +1,4 @@
+/* calendar.purpose of packages/text */
+NSCalendarsFullAccessUsageDescription = "Plan Says Run adds your sessions to a calendar of its own and keeps them up to date. It needs full access because, without it, iOS doesn't let an app change its own entries.";
 /* health.purpose of packages/text */
 NSHealthShareUsageDescription = "Plan Says Run reads your runs and other workouts, with heart rate and effort, to log them and check your paces, and your date of birth to estimate your maximum heart rate.";
