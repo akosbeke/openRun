@@ -76,6 +76,7 @@ async function openOn(initial?: Partial<Props>) {
 beforeEach(() => {
   platform.name = 'ios';
   localStorage.clear();
+  plugin.status.mockResolvedValue({ authorization: 'denied' });
   plugin.requestAuthorization.mockResolvedValue({ authorization: 'authorized' });
   plugin.replaceAll.mockResolvedValue(undefined);
   plugin.remove.mockResolvedValue(undefined);
@@ -94,7 +95,9 @@ describe('useCalendarSync', () => {
   it('is off by default and calls nothing', async () => {
     const { result } = open();
     await comeBack();
-    expect(result.current).toMatchObject({ state: 'off', removeFailed: false });
+    expect(result.current).toEqual(
+      expect.objectContaining({ on: false, state: 'off', removeFailed: false, notKept: false }),
+    );
     untouched();
   });
 
@@ -155,9 +158,11 @@ describe('useCalendarSync', () => {
     const { result, change } = await openOn({ doc: undefined });
     await comeBack();
     expect(plugin.replaceAll).not.toHaveBeenCalled();
-    expect(result.current.state).toBe('on');
+    expect(plugin.requestAuthorization).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ on: true, state: 'unreadable' });
     await change({ doc });
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+    expect(result.current.state).toBe('on');
   });
 
   it('shows refused access with the switch still wanted, and recovers on a return', async () => {
@@ -194,12 +199,12 @@ describe('useCalendarSync', () => {
     ]);
   });
 
-  it('shows a failure when the choice could not be kept', async () => {
+  it('stays off and says so when turning on could not be kept', async () => {
     const hold = holdStorage();
     try {
       const { result } = open();
       await act(() => result.current.turnOn());
-      expect(result.current.state).toBe('failed');
+      expect(result.current).toMatchObject({ on: false, state: 'off', notKept: true });
       untouched();
     } finally {
       hold.release();
@@ -223,7 +228,7 @@ describe('useCalendarSync', () => {
     const { result } = await openOn();
     plugin.replaceAll.mockRejectedValueOnce(rejected('calendarGone'));
     await comeBack();
-    expect(result.current.state).toBe('gone');
+    expect(result.current).toMatchObject({ on: false, state: 'gone' });
     await comeBack();
     expect(result.current.state).toBe('gone');
     expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
@@ -277,5 +282,91 @@ describe('useCalendarSync', () => {
     await act(() => result.current.turnOn());
     expect(result.current).toMatchObject({ state: 'on', removeFailed: false });
     expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
+  });
+
+  it('can be turned off while the training cannot be read', async () => {
+    const { result } = await openOn({ doc: undefined });
+    await act(async () => result.current.turnOff());
+    expect(result.current).toMatchObject({ on: false, state: 'off', removeFailed: false });
+    expect(plugin.remove).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(ON_KEY)).toBeNull();
+  });
+
+  it('sends nothing more after turning off while storage refuses writes', async () => {
+    const { result, change } = await openOn();
+    const hold = holdStorage();
+    try {
+      await act(async () => result.current.turnOff());
+      expect(result.current).toMatchObject({ on: false, state: 'off', notKept: true });
+      expect(plugin.remove).toHaveBeenCalledTimes(1);
+      await change({ unit: 'mi' });
+      await comeBack();
+      expect(result.current).toMatchObject({ on: false, notKept: true });
+      expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+    } finally {
+      hold.release();
+    }
+    await comeBack();
+    expect(result.current.notKept).toBe(false);
+    expect(localStorage.getItem(ON_KEY)).toBeNull();
+  });
+
+  it('does not run a waiting removal once turned on again, also while iOS still asks', async () => {
+    let finish: () => void = () => undefined;
+    plugin.replaceAll.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    const { result } = await openOn();
+    let allow: (answer: { authorization: string }) => void = () => undefined;
+    plugin.requestAuthorization.mockReturnValue(new Promise((resolve) => (allow = resolve)));
+    act(() => result.current.turnOff());
+    let turned: Promise<void> | undefined;
+    act(() => void (turned = result.current.turnOn()));
+    await act(async () => finish());
+    expect(plugin.remove).not.toHaveBeenCalled();
+    allow({ authorization: 'authorized' });
+    await act(() => turned);
+    expect(plugin.remove).not.toHaveBeenCalled();
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
+    expect(result.current).toMatchObject({ on: true, state: 'on', removeFailed: false });
+  });
+
+  describe('switched on, with access never asked on this phone', () => {
+    beforeEach(() => {
+      plugin.status.mockResolvedValue({ authorization: 'notDetermined' });
+      plugin.replaceAll.mockRejectedValue(rejected('notAuthorized'));
+    });
+
+    it('asks at launch and sends once it is given', async () => {
+      plugin.requestAuthorization.mockImplementation(async () => {
+        plugin.replaceAll.mockResolvedValue(undefined);
+        return { authorization: 'authorized' };
+      });
+      const { result } = await openOn();
+      await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(2));
+      expect(result.current.state).toBe('on');
+    });
+
+    it('shows a refusal and does not ask again before the next launch', async () => {
+      plugin.requestAuthorization.mockResolvedValue({ authorization: 'denied' });
+      const { result } = await openOn();
+      await waitFor(() => expect(result.current).toMatchObject({ on: true, state: 'denied' }));
+      await comeBack();
+      await comeBack();
+      expect(plugin.requestAuthorization).toHaveBeenCalledTimes(1);
+      expect(result.current.state).toBe('denied');
+    });
+
+    it('waits with the question until the training can be read', async () => {
+      const { change } = await openOn({ doc: undefined });
+      expect(plugin.requestAuthorization).not.toHaveBeenCalled();
+      await change({ doc });
+      await waitFor(() => expect(plugin.requestAuthorization).toHaveBeenCalledTimes(1));
+    });
+  });
+
+  it('does not ask again for access that was refused', async () => {
+    plugin.replaceAll.mockRejectedValue(rejected('notAuthorized'));
+    const { result } = await openOn();
+    await waitFor(() => expect(result.current.state).toBe('denied'));
+    expect(plugin.requestAuthorization).not.toHaveBeenCalled();
   });
 });

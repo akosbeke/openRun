@@ -5,7 +5,7 @@ import { calendarEntries, newChainState } from '@plansays/training';
 import type { TrainingDocument } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../../test/plans';
-import { readWriteStorage } from '../storage';
+import { holdStorage, readWriteStorage } from '../storage';
 import { ON_KEY, REMOVE_KEY, calendarEvents, createCalendarSync } from './sync';
 
 const text = textFor('en');
@@ -107,10 +107,10 @@ describe('createCalendarSync', () => {
     expect(plugin.replaceAll).not.toHaveBeenCalled();
   });
 
-  it('sends nothing without a training that can be read', async () => {
+  it('sends nothing without a training that can be read, and says so', async () => {
     localStorage.setItem(ON_KEY, '1');
     const sync = createCalendarSync({ plugin, storage: readWriteStorage, events: () => undefined });
-    expect(await sync.update()).toBeUndefined();
+    expect(await sync.update()).toBe('unreadable');
     expect(plugin.replaceAll).not.toHaveBeenCalled();
   });
 
@@ -159,7 +159,8 @@ describe('createCalendarSync', () => {
     const held = holdUpdate();
     const running = sync.update();
     const waiting = sync.update();
-    const removed = sync.turnOff();
+    expect(sync.turnOff()).toBe(true);
+    const removed = sync.remove();
     expect(localStorage.getItem(ON_KEY)).toBeNull();
     expect(localStorage.getItem(REMOVE_KEY)).toBe('1');
     expect(plugin.remove).not.toHaveBeenCalled();
@@ -174,7 +175,8 @@ describe('createCalendarSync', () => {
     localStorage.setItem(ON_KEY, '1');
     plugin.remove.mockRejectedValueOnce(rejected('notAuthorized'));
     const { sync } = open();
-    expect(await sync.turnOff()).toBe(false);
+    sync.turnOff();
+    expect(await sync.remove()).toBe(false);
     expect(localStorage.getItem(REMOVE_KEY)).toBe('1');
     expect(error.mock.calls).toEqual([['Could not remove the calendar: notAuthorized']]);
     expect(await sync.remove()).toBe(true);
@@ -186,7 +188,8 @@ describe('createCalendarSync', () => {
     const { sync } = open();
     const held = holdUpdate();
     void sync.update();
-    const removed = sync.turnOff();
+    expect(sync.turnOff()).toBe(true);
+    const removed = sync.remove();
     sync.turnOn();
     const updated = sync.update();
     held.finish();
@@ -196,24 +199,47 @@ describe('createCalendarSync', () => {
     expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
   });
 
-  it('has nothing to remove when access was refused from the start', async () => {
+  it('leaves the switch on when the calendar was gone before it was turned on again', async () => {
+    localStorage.setItem(ON_KEY, '1');
     const { sync } = open();
-    sync.turnOn();
-    plugin.replaceAll.mockRejectedValue(rejected('notAuthorized'));
-    expect(await sync.update()).toBe('denied');
-    expect(await sync.turnOff()).toBeUndefined();
-    expect(plugin.remove).not.toHaveBeenCalled();
-    expect(localStorage.getItem(ON_KEY)).toBeNull();
-    expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
+    const held = holdUpdate();
+    const early = sync.update();
+    sync.turnOff();
+    const removed = sync.remove();
+    expect(sync.turnOn()).toBe(true);
+    held.fail(rejected('calendarGone'));
+    expect(await Promise.all([early, removed])).toEqual([undefined, undefined]);
+    expect(sync.isOn()).toBe(true);
+    expect(localStorage.getItem(ON_KEY)).toBe('1');
+    expect(await sync.update()).toBe('on');
   });
 
-  it('still has the earlier calendar to remove when access is refused on turning on again', async () => {
-    localStorage.setItem(REMOVE_KEY, '1');
+  it('keeps the choice to turn off when storage refuses it, and stores it later', async () => {
+    localStorage.setItem(ON_KEY, '1');
     const { sync } = open();
-    sync.turnOn();
-    expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
-    plugin.replaceAll.mockRejectedValue(rejected('notAuthorized'));
-    await sync.update();
-    expect(await sync.turnOff()).toBe(true);
+    const hold = holdStorage();
+    try {
+      expect(sync.turnOff()).toBe(false);
+      expect(await sync.remove()).toBe(true);
+      expect(await sync.update()).toBeUndefined();
+      expect(plugin.replaceAll).not.toHaveBeenCalled();
+      expect(localStorage.getItem(ON_KEY)).toBe('1');
+      expect(sync.keepOff()).toBe(false);
+    } finally {
+      hold.release();
+    }
+    expect(sync.keepOff()).toBe(true);
+    expect(localStorage.getItem(ON_KEY)).toBeNull();
+  });
+
+  it('stays off when storage refuses to keep it on', async () => {
+    const { sync } = open();
+    const hold = holdStorage();
+    try {
+      expect(sync.turnOn()).toBe(false);
+      expect(sync.isOn()).toBe(false);
+    } finally {
+      hold.release();
+    }
   });
 });

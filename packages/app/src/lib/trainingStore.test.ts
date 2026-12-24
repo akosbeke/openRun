@@ -800,6 +800,8 @@ describe('loadTrainingDocument', () => {
       fitnessRebuilt: false,
       runsDropped: 0,
       runsReadable: true,
+      archiveReadable: true,
+      activitiesReadable: true,
     });
   });
 
@@ -837,6 +839,15 @@ describe('loadTrainingDocument', () => {
     const loaded = loadTrainingDocument(storage, today);
     expect(loaded).toMatchObject({ invalid: true, runsReadable: false });
     expect(loaded.doc.chain).toBeUndefined();
+  });
+
+  it.each([
+    [ARCHIVE_KEY, 'archiveReadable'],
+    [ACTIVITIES_KEY, 'activitiesReadable'],
+  ] as const)('reports that %s could not be read, but not one bad record', (key, readable) => {
+    const load = (stored: string) => loadTrainingDocument(memoryStorage({ [key]: stored }), today);
+    expect(load('garbage')[readable]).toBe(false);
+    expect(load('["gone"]')[readable]).toBe(true);
   });
 
   it('reads the whole archive, newest first', () => {

@@ -500,6 +500,9 @@ export type LoadedTraining = {
   // False when the stored run list is unreadable and no run can be saved
   readonly runsReadable: boolean;
   readonly startTimesReadable: boolean;
+  // False when the whole list can't be read; one bad record is only left out
+  readonly archiveReadable: boolean;
+  readonly activitiesReadable: boolean;
 };
 
 const sameLog = (a: readonly FitnessEntry[], b: readonly FitnessEntry[]) =>
@@ -560,13 +563,15 @@ export function loadTrainingDocument(storage: PlanStorage, today: IsoDate): Load
   const { chain, unit, ...plan } = loadChain(storage);
   const fitness = loadFitness(storage, chain, today);
   const runs = loadRuns(storage);
+  const archive = loadWholeArchive(storage);
+  const activities = loadActivities(storage);
   const startTimes = loadStartTimes(storage);
   const doc: TrainingDocument = {
     ...(chain !== undefined && { chain }),
-    pastPlans: loadWholeArchive(storage).entries,
+    pastPlans: archive.entries,
     fitness: fitness.log,
     runs: runs.runs,
-    activities: loadActivities(storage).activities,
+    activities: activities.activities,
     ...(unit !== undefined && { unit }),
     hr: loadHrSetting(storage, today),
     ...(startTimes !== undefined && startTimes !== 'unreadable' && { startTimes }),
@@ -580,5 +585,7 @@ export function loadTrainingDocument(storage: PlanStorage, today: IsoDate): Load
     runsDropped: runs.dropped,
     runsReadable: runs.indexReadable,
     startTimesReadable: startTimes !== 'unreadable',
+    archiveReadable: archive.indexReadable,
+    activitiesReadable: activities.readable,
   };
 }

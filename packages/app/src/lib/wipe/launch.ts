@@ -29,30 +29,28 @@ export const errorName = (e: unknown) => (e instanceof Error ? e.name : typeof e
 // undefined: no delete was asked for. A missing marker reads as false, so one that cannot be read is
 // there and the delete has failed
 export async function finishWipe(device: WipeDevice): Promise<Wiped | undefined> {
-  let step: keyof WipeDevice = 'marked';
+  const run = async <T>(step: keyof WipeDevice, task: () => Promise<T>): Promise<T> => {
+    try {
+      return await task();
+    } catch (e) {
+      console.error(`Could not finish deleting the data (${step}): ${errorName(e)}`);
+      throw e;
+    }
+  };
   try {
-    if (!(await device.marked())) return undefined;
-    step = 'resetNative';
-    await device.resetNative();
-    step = 'removeFolders';
-    await device.removeFolders();
-    step = 'clearWatch';
-    const watchCleared = await device.clearWatch();
-    if (!watchCleared) {
-      step = 'clearWatchLater';
-      await device.clearWatchLater();
-    }
-    step = 'removeCalendar';
-    const calendarRemoved = await device.removeCalendar();
-    if (!calendarRemoved) {
-      step = 'removeCalendarLater';
-      await device.removeCalendarLater();
-    }
-    step = 'unmark';
-    await device.unmark();
+    if (!(await run('marked', () => device.marked()))) return undefined;
+    await run('resetNative', () => device.resetNative());
+    await run('removeFolders', () => device.removeFolders());
+    // Side by side, as the launch waits for both
+    const [watchCleared, calendarRemoved] = await Promise.all([
+      run('clearWatch', () => device.clearWatch()),
+      run('removeCalendar', () => device.removeCalendar()),
+    ]);
+    if (!watchCleared) await run('clearWatchLater', () => device.clearWatchLater());
+    if (!calendarRemoved) await run('removeCalendarLater', () => device.removeCalendarLater());
+    await run('unmark', () => device.unmark());
     return wipedExcept(watchCleared, calendarRemoved);
-  } catch (e) {
-    console.error(`Could not finish deleting the data (${step}): ${errorName(e)}`);
+  } catch {
     return 'failed';
   }
 }

@@ -5,17 +5,12 @@ import type { DistanceUnit } from '@plansays/engine';
 import type { TrainingDocument } from '@plansays/training';
 import { readWriteStorage } from '../storage';
 import { useText } from '../text';
-import {
-  calendarErrorLabel,
-  calendarEvents,
-  createCalendarSync,
-  isCalendarOn,
-  isRemovalPending,
-} from './sync';
+import { calendarErrorLabel, calendarEvents, createCalendarSync } from './sync';
 import type { CalendarResult } from './sync';
 
-// denied, noAccount and failed: the switch is on, and every change or return tries again.
-// gone: the switch is off, as the runner deleted the calendar; until the next launch
+// The switch is on in all but off and gone. In denied, noAccount, failed and unreadable nothing is
+// updated, and every change or return tries again. gone: the runner deleted the calendar; until the
+// next launch
 export type CalendarState = 'off' | CalendarResult;
 
 // Keeps the calendar on the iPhone in step with the training while the switch is on.
@@ -24,17 +19,18 @@ export function useCalendarSync(
   doc: TrainingDocument | undefined,
   unit: DistanceUnit,
 ): {
+  // Where the switch stands
+  on: boolean;
   state: CalendarState;
   // The switch is off, but the calendar could not be removed yet
   removeFailed: boolean;
+  // The last choice could not be stored. The switch is off then; after turning off, only until the
+  // next launch
+  notKept: boolean;
   turnOn(): Promise<void>;
   turnOff(): void;
 } {
   const onIPhone = Capacitor.getPlatform() === 'ios';
-  const [state, setState] = useState<CalendarState>(() =>
-    onIPhone && isCalendarOn(readWriteStorage) ? 'on' : 'off',
-  );
-  const [removeFailed, setRemoveFailed] = useState(false);
   const text = useText();
   const latest = useRef({ doc, unit, text });
   latest.current = { doc, unit, text };
@@ -48,21 +44,64 @@ export function useCalendarSync(
       },
     }),
   );
+  const [state, setState] = useState<CalendarState>(() =>
+    onIPhone && calendar.isOn() ? 'on' : 'off',
+  );
+  const [removeFailed, setRemoveFailed] = useState(false);
+  const [notKept, setNotKept] = useState(false);
+  // iOS was asked for access since the launch, or need not be
+  const asked = useRef(false);
 
-  const update = useCallback(async () => {
+  const send = useCallback(async () => {
     const result = await calendar.update();
     if (result !== undefined) setState(result);
   }, [calendar]);
 
-  const showRemoved = useCallback((removed: boolean | undefined) => {
-    if (removed !== undefined) setRemoveFailed(!removed && !isCalendarOn(readWriteStorage));
-  }, []);
+  const askAndSend = useCallback(async () => {
+    asked.current = true;
+    // Turning off while iOS asks wins
+    const show = (next: CalendarState) => {
+      if (calendar.isOn()) setState(next);
+    };
+    try {
+      const { authorization } = await CalendarSync.requestAuthorization();
+      if (authorization !== 'authorized') return show('denied');
+    } catch (e) {
+      console.error(`Could not ask for the calendars: ${calendarErrorLabel(e)}`);
+      return show('failed');
+    }
+    await send();
+  }, [calendar, send]);
+
+  // On a new iPhone the switch can be on without iOS ever having asked for access
+  const update = useCallback(async () => {
+    const result = await calendar.update();
+    if (result === 'denied' && !asked.current) {
+      asked.current = true;
+      const neverAsked = await CalendarSync.status().then(
+        ({ authorization }) => authorization === 'notDetermined',
+        (e: unknown) => {
+          console.error(`Could not read the calendar access: ${calendarErrorLabel(e)}`);
+          return false;
+        },
+      );
+      if (!calendar.isOn()) return;
+      if (neverAsked) return askAndSend();
+    }
+    if (result !== undefined) setState(result);
+  }, [calendar, askAndSend]);
+
+  const remove = useCallback(async () => {
+    const removed = await calendar.remove();
+    if (removed !== undefined) setRemoveFailed(!removed && !calendar.isOn());
+  }, [calendar]);
 
   const check = useCallback(() => {
     if (!onIPhone) return;
-    if (isCalendarOn(readWriteStorage)) void update();
-    else if (isRemovalPending(readWriteStorage)) void calendar.remove().then(showRemoved);
-  }, [onIPhone, calendar, update, showRemoved]);
+    if (calendar.isOn()) return void update();
+    setNotKept(!calendar.keepOff());
+    if (calendar.isRemovalPending()) void remove();
+  }, [onIPhone, calendar, update, remove]);
 
   // Also when nothing changed: the runner can have changed an entry in the calendar
   useEffect(() => check(), [check, doc, unit, text]);
@@ -76,30 +115,24 @@ export function useCalendarSync(
   }, [check]);
 
   return {
+    on: state !== 'off' && state !== 'gone',
     state,
     removeFailed,
+    notKept,
     async turnOn() {
       if (!onIPhone) return;
-      if (!calendar.turnOn()) return setState('failed');
+      const kept = calendar.turnOn();
+      setNotKept(!kept);
+      if (!kept) return setState('off');
       setRemoveFailed(false);
       setState('on');
-      // Turning off while iOS asks wins
-      const show = (next: CalendarState) => {
-        if (isCalendarOn(readWriteStorage)) setState(next);
-      };
-      try {
-        const { authorization } = await CalendarSync.requestAuthorization();
-        if (authorization !== 'authorized') return show('denied');
-      } catch (e) {
-        console.error(`Could not ask for the calendars: ${calendarErrorLabel(e)}`);
-        return show('failed');
-      }
-      await update();
+      await askAndSend();
     },
     turnOff() {
       if (!onIPhone) return;
+      setNotKept(!calendar.turnOff());
       setState('off');
-      void calendar.turnOff().then(showRemoved);
+      void remove();
     },
   };
 }

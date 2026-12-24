@@ -67,13 +67,27 @@ describe('finishing a delete at launch', () => {
   it('leaves a note to empty the watch later before it removes the marker', async () => {
     const { device, calls } = fakeDevice({ watchCleared: false });
     expect(await finishWipe(device)).toBe('doneExceptWatch');
-    expect(calls.slice(-4)).toEqual(['clearWatch', 'clearWatchLater', 'removeCalendar', 'unmark']);
+    expect(calls.slice(-4)).toEqual(['clearWatch', 'removeCalendar', 'clearWatchLater', 'unmark']);
   });
 
   it('leaves a note to remove the calendar later before it removes the marker', async () => {
     const { device, calls } = fakeDevice({ calendarRemoved: false });
     expect(await finishWipe(device)).toBe('doneExceptCalendar');
     expect(calls.slice(-3)).toEqual(['removeCalendar', 'removeCalendarLater', 'unmark']);
+  });
+
+  it('clears the watch and the calendar side by side, and notes both before the marker goes', async () => {
+    const { device, calls } = fakeDevice();
+    const answers: ((worked: boolean) => void)[] = [];
+    const slow = () => new Promise<boolean>((resolve) => answers.push(resolve));
+    const wiped = finishWipe({ ...device, clearWatch: slow, removeCalendar: slow });
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    answers[1]?.(false);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(calls).not.toContain('unmark');
+    answers[0]?.(false);
+    expect(await wiped).toBe('doneExceptWatchAndCalendar');
+    expect(calls.slice(-3)).toEqual(['clearWatchLater', 'removeCalendarLater', 'unmark']);
   });
 
   it('says when both the watch and the calendar are left', async () => {
@@ -84,6 +98,7 @@ describe('finishing a delete at launch', () => {
   it.each<Step>([
     'resetNative',
     'removeFolders',
+    'removeCalendar',
     'clearWatchLater',
     'removeCalendarLater',
     'unmark',

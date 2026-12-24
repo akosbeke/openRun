@@ -20,8 +20,9 @@ type Read = Pick<PlanStorage, 'getItem'>;
 export const isCalendarOn = (storage: Read): boolean => storage.getItem(ON_KEY) === '1';
 export const isRemovalPending = (storage: Read): boolean => storage.getItem(REMOVE_KEY) !== null;
 
-// How an update ended. gone: the runner deleted the calendar, which turned the switch off
-export type CalendarResult = 'on' | 'denied' | 'noAccount' | 'failed' | 'gone';
+// How an update ended. unreadable: nothing was sent, as a stored list of the training can't be read.
+// gone: the runner deleted the calendar, which turned the switch off
+export type CalendarResult = 'on' | 'denied' | 'noAccount' | 'failed' | 'unreadable' | 'gone';
 
 const codeOf = (e: unknown): string | undefined =>
   typeof e === 'object' && e !== null && 'code' in e && typeof e.code === 'string'
@@ -57,84 +58,103 @@ export function calendarEvents(
 
 type Deps = {
   plugin: CalendarSyncPlugin;
-  storage: Pick<PlanStorage, 'getItem' | 'setItem' | 'removeItem'>;
+  storage: Pick<PlanStorage, 'getItem' | 'setItem'> & { removeItem(key: string): boolean };
   // Read when an update starts, so it sends the newest; undefined: the training can't be read, and
-  // an empty list would empty the calendar
+  // a list without it would empty the calendar
   events: () => readonly NativeCalendarEvent[] | undefined;
 };
 
 export function createCalendarSync({ plugin, storage, events }: Deps) {
   const enqueue = createNewestQueue();
-  // False when nothing was written since the switch was off, as with access refused from the start
-  let mayExist = isCalendarOn(storage) || isRemovalPending(storage);
+  // Kept here too, so turning off holds for this session when storage refuses it
+  let on = isCalendarOn(storage);
+  let removalPending = isRemovalPending(storage);
+  let turnedOn = 0; // how often
 
-  // In the queue, so what it stores is seen by the request that waits: a deleted calendar is not
-  // made again by it
-  async function run(): Promise<CalendarResult | undefined> {
-    if (!isCalendarOn(storage)) return undefined;
-    const existed = mayExist;
-    let result: CalendarResult = 'on';
+  async function send(): Promise<CalendarResult> {
     try {
       const wanted = events();
-      if (wanted === undefined) return undefined;
-      mayExist = true;
+      if (wanted === undefined) return 'unreadable';
       await plugin.replaceAll({ events: wanted });
+      return 'on';
     } catch (e) {
       switch (codeOf(e)) {
         case 'notAuthorized':
-          mayExist = existed;
-          result = 'denied';
-          break;
+          return 'denied';
         case 'noAccount':
-          result = 'noAccount';
-          break;
+          return 'noAccount';
         case 'calendarGone':
-          result = 'gone';
-          break;
+          return 'gone';
         default:
           console.error(`Could not update the calendar: ${calendarErrorLabel(e)}`);
-          result = 'failed';
+          return 'failed';
       }
     }
-    // Turned off meanwhile
-    if (!isCalendarOn(storage)) return undefined;
+  }
+
+  // In the queue, so a waiting update sees that the switch went off and doesn't make a deleted
+  // calendar again
+  async function runUpdate(): Promise<CalendarResult | undefined> {
+    if (!on) return undefined;
+    const started = turnedOn;
+    const result = await send();
+    // Turned off meanwhile, and maybe on again: then it says nothing about the newest choice
+    if (!on || turnedOn !== started) return undefined;
     if (result === 'gone') {
-      mayExist = false;
+      on = false;
       storage.removeItem(ON_KEY);
     }
     return result;
   }
 
-  async function runRemove(): Promise<boolean> {
+  async function runRemove(): Promise<boolean | undefined> {
+    if (on) return undefined;
     try {
       await plugin.remove();
     } catch (e) {
       console.error(`Could not remove the calendar: ${calendarErrorLabel(e)}`);
       return false;
     }
-    mayExist = false;
+    removalPending = false;
     storage.removeItem(REMOVE_KEY);
     return true;
   }
 
-  // Resolves whether it worked, or undefined when a newer request took its place
-  const remove = () => enqueue(runRemove);
+  // The mark first: a stop between the two must not forget the calendar
+  function storeOff(): boolean {
+    if (removalPending) storage.setItem(REMOVE_KEY, '1');
+    return storage.removeItem(ON_KEY);
+  }
 
   return {
-    // Resolves to undefined when nothing was sent, or when it no longer matters
-    update: () => enqueue(run),
-    remove,
-    // Returns whether the choice was kept
+    isOn: () => on,
+    isRemovalPending: () => removalPending,
+    // Resolves to undefined when the switch is off, or when a newer request or choice took its place
+    update: () => enqueue(runUpdate),
+    // Resolves whether it worked, or undefined as update does
+    remove: () => enqueue(runRemove),
+    // Returns whether the choice was kept; when not, the switch stays off, as a calendar made now
+    // would be forgotten at the next launch
     turnOn(): boolean {
-      if (!storage.setItem(ON_KEY, '1')) return false;
+      if (!storage.setItem(ON_KEY, '1')) {
+        // Or a refused value is stored later
+        storage.removeItem(ON_KEY);
+        return false;
+      }
       storage.removeItem(REMOVE_KEY);
+      on = true;
+      removalPending = false;
+      turnedOn++;
       return true;
     },
-    // Resolves as remove does; undefined also when there is nothing to remove
-    async turnOff(): Promise<boolean | undefined> {
-      if (mayExist) storage.setItem(REMOVE_KEY, '1');
-      storage.removeItem(ON_KEY);
-      return mayExist ? remove() : undefined;
+    // The calendar is still to be removed. Returns whether the choice was kept: when not, it is off
+    // until the next launch, or until keepOff stores it
+    turnOff(): boolean {
+      on = false;
+      removalPending = true;
+      return storeOff();
     },
+    // Tries again to store a choice to turn off; returns whether it is stored
+    keepOff: (): boolean => !isCalendarOn(storage) || storeOff(),
   };
 }

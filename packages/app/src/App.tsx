@@ -442,9 +442,16 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     historyAccess === undefined ? undefined : historyAccess === 'asked',
     unit,
   );
-  // Without a plan because the stored one can't be read, the calendar stays as it is
-  const docUnread = unreadable || (loaded.invalid && loadedPlan === undefined);
-  useCalendarSync(docUnread ? undefined : doc, unit);
+  // With part of the training unread the calendar stays as it is: sending the rest would remove
+  // entries or their times. A new plan and new start times take the place of unreadable ones
+  const wholeDoc =
+    !unreadable &&
+    !(loaded.invalid && loadedPlan === undefined) &&
+    loaded.archiveReadable &&
+    loaded.runsReadable &&
+    loaded.activitiesReadable &&
+    (loaded.startTimesReadable || doc.startTimes !== undefined);
+  useCalendarSync(wholeDoc ? doc : undefined, unit);
   const backfill = useBackfill({
     active: historyAccess === 'asked' && !welcoming,
     storedIds: runIds,

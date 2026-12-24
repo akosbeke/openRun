@@ -112,6 +112,7 @@ const runImport = vi.hoisted(() => ({
   efforts: vi.fn(),
 }));
 const calendarPlugin = vi.hoisted(() => ({
+  status: vi.fn(),
   requestAuthorization: vi.fn(),
   replaceAll: vi.fn(),
   remove: vi.fn(),
@@ -373,6 +374,32 @@ describe('App', () => {
       expect(calendarPlugin.replaceAll).not.toHaveBeenCalled();
       expect(calendarPlugin.remove).not.toHaveBeenCalled();
     });
+
+    it.each([ARCHIVE_KEY, RUN_SUMMARIES_KEY, ACTIVITIES_KEY, START_TIMES_KEY])(
+      'sends nothing while the whole of %s cannot be read',
+      async (key) => {
+        storeFixture('benchmark');
+        localStorage.setItem(key, 'garbage');
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        render(<App />);
+        await dateLabel('Friday 11 December');
+        await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+        expect(calendarPlugin.replaceAll).not.toHaveBeenCalled();
+        expect(calendarPlugin.remove).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([ARCHIVE_KEY, RUN_SUMMARIES_KEY, ACTIVITIES_KEY])(
+      'still sends when one record of %s cannot be read',
+      async (key) => {
+        storeFixture('benchmark');
+        localStorage.setItem(key, '["gone"]');
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        render(<App />);
+        await waitFor(() => expect(calendarPlugin.replaceAll).toHaveBeenCalled());
+        expect(lastSent().length).toBeGreaterThan(20);
+      },
+    );
 
     it('removes a calendar that a delete had to leave', async () => {
       localStorage.clear();
