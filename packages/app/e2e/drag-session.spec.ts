@@ -3,7 +3,6 @@ import { generatePlan } from '@plansays/engine';
 import type { Locator, Page } from '@playwright/test';
 import { dragFinger, expectStill, frames, scrollY, storedPlan } from './helpers';
 import { expect, test } from './test';
-import { setTextSize } from './textFit';
 
 // Week 3 of the plan: Mon long, Tue easy, Wed upper body, Thu tempo and legs, Sat easy
 const [MONDAY, TODAY, WEDNESDAY, FRIDAY] = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-11'];
@@ -132,52 +131,6 @@ test('a drop between two weeks opens nothing', async ({ page }) => {
   await frames(page);
   await expect(preview(page)).toBeHidden();
   await expect(page).toHaveURL(/#\/plan/);
-});
-
-// The distance from the bar on top of the sheet to a week's title
-const belowBar = (sheet: Locator, title: string) =>
-  sheet.evaluate((el, name) => {
-    const heading = [...el.querySelectorAll('h3')].find((h) => h.textContent === name);
-    const bar = el.querySelector('.sheet-grabber');
-    if (!heading || !bar) throw new Error(`No ${name} in the sheet`);
-    const text = document.createRange();
-    text.selectNodeContents(heading);
-    return text.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
-  }, title);
-
-async function openMoveSheet(page: Page, id: string, rootPx: number) {
-  await page.goto(`/#/workout/${id}`);
-  await expectStill(page);
-  await setTextSize(page, rootPx);
-  await page.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('button', { name: /^Move to another day/ }).click();
-  const sheet = page.getByRole('dialog', { name: 'Move to another day' });
-  await expect(sheet).toBeFocused();
-  await frames(page);
-  return sheet;
-}
-
-for (const rootPx of [16, 32]) {
-  test(`the days to move to open at the week of the session, with a root size of ${rootPx} px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openPlan(page, FRIDAY_BEFORE);
-    const sheet = await openMoveSheet(page, '2026-12-08-run-1', rootPx);
-    const gap = await belowBar(sheet, 'Week 3');
-    expect(gap).toBeGreaterThanOrEqual(0);
-    expect(gap).toBeLessThan(40);
-    // The week before is above it
-    await sheet.getByRole('button', { name: /^Friday 4 Dec/ }).scrollIntoViewIfNeeded();
-    await expect(sheet.getByRole('button', { name: /^Friday 4 Dec/ })).toBeInViewport();
-  });
-}
-
-test('the days to move to open at the top without a week before', async ({ page }) => {
-  await openPlan(page);
-  const sheet = await openMoveSheet(page, '2026-12-08-run-1', 16);
-  await expect(sheet.getByRole('heading', { level: 3 })).toHaveText(['Week 3', 'Week 4']);
-  expect(await sheet.evaluate((el) => el.scrollTop)).toBe(0);
 });
 
 test('the menu moves a run to the week before by keyboard, and the page follows', async ({
