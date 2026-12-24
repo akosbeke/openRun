@@ -4491,6 +4491,82 @@ describe('App sync', () => {
     expect(storedSync().queue).toEqual([]);
   });
 
+  const openStartTime = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Start time/ }));
+  };
+  const saveTime = (value: string) => {
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  };
+
+  it('connected, a start time that is already set is not sent', async () => {
+    connect();
+    let server = confirmedDoc();
+    let version = 3;
+    answer = (call) => {
+      if (call.method === 'GET') return { status: 200, body: { operations: [], more: false } };
+      server = applyOperation(server, (call.body as { operation: Operation }).operation).doc;
+      version++;
+      return {
+        status: 200,
+        body: {
+          status: 'applied',
+          generation: 'gen-1',
+          version,
+          fingerprint: fingerprint(server),
+          outcome: { kind: 'none' },
+        },
+      };
+    };
+    window.location.hash = '#/workout/2026-12-26-run-1?date=2026-12-11';
+    render(<App />);
+    await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
+    for (const time of ['18:00', '18:00', '19:00']) {
+      await openStartTime();
+      saveTime(time);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+    // The last one arrives after anything the second would have sent
+    await waitFor(() => expect(server.startTimes).toEqual({ '2026-12-26-run-1': '19:00' }));
+    expect(sent().map((c) => (c.body as { operation: Operation }).operation.args)).toEqual([
+      { sessionId: '2026-12-26-run-1', time: '18:00' },
+      { sessionId: '2026-12-26-run-1', time: '19:00' },
+    ]);
+  });
+
+  it('refuses a start time for a session another device logged while the sheet was open', async () => {
+    vi.setSystemTime(new Date('2026-12-12T12:00:00'));
+    connect();
+    const sessionId = '2026-12-12-run-1';
+    window.location.hash = `#/workout/${sessionId}?date=2026-12-12`;
+    render(<App />);
+    await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
+    await openStartTime();
+    const fromOtherDevice = makeOperation(
+      {
+        op: 'logSession',
+        args: { entry: { sessionId, date: '2026-12-12', status: 'skipped', skipReason: 'ill' } },
+      },
+      { today: '2026-12-12', at: '2026-12-12T11:00:00.000Z' },
+      [],
+    );
+    answer = () => ({
+      status: 200,
+      body: {
+        operations: [{ version: 4, id: 'other-1', operation: fromOtherDevice }],
+        more: false,
+      },
+    });
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(storedChain().plan.log).toHaveLength(1));
+    saveTime('18:00');
+    const dialog = within(screen.getByRole('dialog', { name: 'Start time' }));
+    expect(dialog.getByText("The start time of a logged session can't be changed.")).toBeTruthy();
+    expect(localStorage.getItem(START_TIMES_KEY)).toBeNull();
+    expect(sent()).toEqual([]);
+  });
+
   it('connected, tells a server that knows it the language in use and the region', async () => {
     connect();
     appSettings.setLanguage.mockResolvedValue(undefined);

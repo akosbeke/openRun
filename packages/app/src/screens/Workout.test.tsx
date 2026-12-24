@@ -1550,4 +1550,54 @@ describe('Workout with a start time', () => {
     expect(screen.queryByText(/18:00/)).toBeNull();
     expect(moveButton()).toBeNull();
   });
+
+  it('keeps the time of a run that waits for its treadmill speeds off the page', () => {
+    open({
+      today: '2026-12-12',
+      startTimes: { [RUN]: '18:00' },
+      pendingTreadmill: [
+        { planId: 'p1', plannedId: RUN, sessionId: RUN, date: '2026-12-12', effort: 8 },
+      ],
+    });
+    expect(kicker()).toBe('Recorded');
+    expect(within(hero()).getByText('Sat 12 Dec 2026')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'More' })).toBeTruthy();
+  });
+
+  it('keeps the time of an activity that is done off the page, and lets it be set', () => {
+    const day = '2026-12-19';
+    const plan = withActivity(benchmark, { date: day, type: 'yoga', minutes: 30 }, TODAY);
+    const yoga = sessionsOn(plan, day).find((s) => s.kind === 'activity');
+    const done = {
+      id: 'a1',
+      source: { bundleId: 'com.apple.health.test' },
+      start: '2026-12-19T07:00:00.000Z',
+      end: '2026-12-19T08:00:00.000Z',
+      date: '2026-12-19',
+      type: 'yoga' as const,
+      durationS: 3600,
+    };
+    open({
+      plan,
+      id: yoga?.id ?? '',
+      today: day,
+      activities: [done],
+      startTimes: { [yoga?.id ?? '']: '20:00' },
+    });
+    expect(kicker()).toBe('Planned activity · done');
+    expect(within(hero()).getByText('Sat 19 Dec 2026')).toBeTruthy();
+    expect(openSheet().getByRole('button', { name: 'Remove the time' })).toBeTruthy();
+  });
+
+  it('keeps the time of a race with a result off the page', () => {
+    const date = '2027-01-24';
+    const raceResult = { distanceM: 10_000, timeS: 3000, date };
+    open({ id: RACE, today: date, raceResult, startTimes: { [RACE]: '09:30' } });
+    expect(screen.queryByText(/09:30/)).toBeNull();
+  });
+
+  it('keeps the time of a missed run on the page', () => {
+    open({ today: '2026-12-13', startTimes: { [RUN]: '18:00' } });
+    expect(within(hero()).getByText('Sat 12 Dec 2026 · 18:00')).toBeTruthy();
+  });
 });

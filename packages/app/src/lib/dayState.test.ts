@@ -332,6 +332,36 @@ describe('startTimeText', () => {
     }
   });
 
+  it('is nothing once a recording or a result says when it happened', () => {
+    const done = {
+      id: 'a1',
+      source: { bundleId: 'com.apple.health.test' },
+      start: `${HIKE_DAY}T07:00:00.000Z`,
+      end: `${HIKE_DAY}T10:00:00.000Z`,
+      date: HIKE_DAY,
+      type: 'hike',
+      durationS: 10800,
+    } as const;
+    const times = { ...startTimes, [hike.id]: '20:00', [race.id]: '09:30' };
+    const cases: [string, Session, DayContext][] = [
+      ['waiting', run, ctx(run.date, { pendingIds: [run.id], startTimes: times })],
+      ['activity', hike, ctx(HIKE_DAY, { plan: hiked, activities: [done], startTimes: times })],
+      ['race', race, ctx(race.date, { goalResult: result, startTimes: times })],
+    ];
+    for (const [name, session, c] of cases) {
+      expect(startTimeText(session, c, text), name).toBeUndefined();
+      expect(dayLabel(session.date, [session], c, 'km', text), name).not.toMatch(/\d\d:\d\d/);
+    }
+  });
+
+  it('stays on a missed session and one of a past day', () => {
+    const times = { ...startTimes, [strength.id]: '19:30' };
+    const missed = ctx(addDays(run.date, 1), { startTimes: times });
+    expect(startTimeText(run, missed, text)).toBe('07:05');
+    const past = ctx(addDays(strength.date, 1), { startTimes: times });
+    expect(startTimeText(strength, past, text)).toBe('19:30');
+  });
+
   it('is in the label of its day', () => {
     const c = ctx(run.date, { startTimes });
     expect(dayLabel(run.date, [run], c, 'km', text)).toMatch(/, 07:05, planned$/);

@@ -46,6 +46,8 @@ export function withStartTime(
     });
   }
   const id = plannedId(session);
+  // The same document tells the caller there is nothing to send
+  if (doc.startTimes?.[id] === time) return doc;
   const others = Object.entries(doc.startTimes ?? {}).filter(([key]) => key !== id);
   return withStartTimes(doc, time === undefined ? others : [...others, [id, time]]);
 }

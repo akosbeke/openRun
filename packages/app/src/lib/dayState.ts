@@ -46,14 +46,19 @@ export function sessionState(s: Session, ctx: DayContext): SessionState {
   return s.date === ctx.today ? 'today' : 'upcoming';
 }
 
-// The start time to show with a session; none once it is logged, as the log says what happened
-export function startTimeText(
-  session: Session,
-  ctx: Pick<DayContext, 'plan' | 'startTimes'>,
-  text: Text,
-): string | undefined {
+// The start time to show with a session; none once it is done, recorded or skipped, where a
+// planned time would read as the time it happened
+export function startTimeText(session: Session, ctx: DayContext, text: Text): string | undefined {
   const time = startTimeOf(ctx, session);
-  return time === undefined || logFor(ctx.plan, session.id) ? undefined : startTime(time, text);
+  if (time === undefined) return undefined;
+  switch (sessionState(session, ctx)) {
+    case 'done':
+    case 'skipped':
+    case 'waiting':
+      return undefined;
+    default:
+      return startTime(time, text);
+  }
 }
 
 export function shownRange({ plan, end }: DayContext): { start: IsoDate; end: IsoDate } {

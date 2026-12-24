@@ -551,4 +551,35 @@ describe('DayPanel with a start time', () => {
     expect(screen.getByText('Planned · 20:00')).toBeTruthy();
     expect(kicker()).not.toContain('20:00');
   });
+
+  it('shows none for a run that waits for its treadmill speeds', () => {
+    render(<DayPanel ctx={ctx(RUN_DAY, { startTimes, pendingIds: [cruise.id] })} date={RUN_DAY} />);
+    expect(kicker()).toBe('Recorded');
+  });
+
+  it('shows none for a planned activity that is done', () => {
+    const plan = withActivity(
+      benchmark,
+      { date: '2026-12-19', type: 'yoga', minutes: 30 },
+      '2026-12-11',
+    );
+    const yoga = sessionsOn(plan, '2026-12-19').find((s) => s.kind === 'activity');
+    const done: ActivityRecord = {
+      id: 'a1',
+      source: { bundleId: 'com.apple.health.test' },
+      start: '2026-12-19T07:00:00.000Z',
+      end: '2026-12-19T08:00:00.000Z',
+      date: '2026-12-19',
+      type: 'yoga',
+      durationS: 3600,
+    };
+    const at = ctx('2026-12-19', {
+      plan,
+      activities: [done],
+      startTimes: { [yoga?.id ?? '']: '20:00' },
+    });
+    render(<DayPanel ctx={at} date="2026-12-19" />);
+    expect(screen.getByText('Done')).toBeTruthy();
+    expect(screen.queryByText(/20:00/)).toBeNull();
+  });
 });

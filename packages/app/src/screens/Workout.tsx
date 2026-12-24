@@ -51,6 +51,7 @@ import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { findSession } from '../lib/dates';
 import { startTimeText } from '../lib/dayState';
+import type { DayContext } from '../lib/dayState';
 import { factLine } from '../lib/format';
 import type { PendingTreadmill } from '../lib/import/importState';
 import type { Propose } from '../lib/planStore';
@@ -137,6 +138,7 @@ type PageProps = ChangeProps & ReadOnly & Notices;
 // A workout of a past plan or of the follower is read-only: nothing on it can be changed
 function Page({
   session,
+  ctx,
   hero: { effort, bars, figures, mark, ...head },
   readOnly,
   notices,
@@ -149,7 +151,12 @@ function Page({
   startTimes,
   onStartTime,
   go,
-}: PageProps & { session: Session; hero: SessionHero; children: ReactNode }) {
+}: PageProps & {
+  session: Session;
+  ctx: DayContext;
+  hero: SessionHero;
+  children: ReactNode;
+}) {
   const text = useText();
   const [sheet, setSheet] = useState<'session' | 'move' | 'shorten' | 'heat' | 'startTime'>();
   const close = () => setSheet(undefined);
@@ -169,7 +176,7 @@ function Page({
           }
           sub={factLine(
             text.format.date(session.date, 'long'),
-            startTimeText(session, { plan, startTimes }, text),
+            startTimeText(session, { ...ctx, startTimes }, text),
           )}
           action={
             // Whatever else can change, a start time can be set
@@ -280,13 +287,14 @@ function RunPage({
   const pending = pendingTreadmill.find((t) => t.sessionId === run.id);
   const log = logFor(plan, run.id);
   const record = runs.find((r) => r.id === log?.runId);
-  const hero = useSessionHero(run, { plan, today, pendingIds }, record, mode);
+  const ctx = { plan, today, pendingIds };
+  const hero = useSessionHero(run, ctx, record, mode);
   // An open session can be linked before its day, to a run made earlier in the week
   const started = today >= run.date;
   const linkable = readOnly || pending ? [] : linkableRuns(plan, run, counted, takenRunIds);
   const trialTimeS = timeTrialTime(record);
   return (
-    <Page {...page} session={run} hero={hero}>
+    <Page {...page} session={run} ctx={ctx} hero={hero}>
       {/* Kept on the device that sends the workout to a watch, so not in the web view */}
       {!readOnly && !__SERVED__ && (
         <Segmented
@@ -444,7 +452,7 @@ function RacePage({
       : takesResult(race.distanceM, race.date, today));
   const close = () => setOpen(false);
   return (
-    <Page {...page} session={race} hero={hero}>
+    <Page {...page} session={race} ctx={ctx} hero={hero}>
       {goalRace && (
         <TextPanel
           title={words.figure.fitnessToday}
@@ -494,9 +502,10 @@ function RacePage({
 
 function StrengthPage({ session, ...page }: PageProps & { session: StrengthSession }) {
   const { plan, today } = page;
-  const hero = useSessionHero(session, { plan, today, pendingIds: [] }, undefined);
+  const ctx = { plan, today, pendingIds: [] };
+  const hero = useSessionHero(session, ctx, undefined);
   return (
-    <Page {...page} session={session} hero={hero}>
+    <Page {...page} session={session} ctx={ctx} hero={hero}>
       <StrengthBlock items={strengthChecklist(plan, session.id)} />
       <Why session={session} hero={hero} />
     </Page>
@@ -511,11 +520,12 @@ function ActivityPage({
   ...page
 }: PageProps & Activities & { session: ActivitySession }) {
   const { plan, today, readOnly, propose, go } = page;
-  const hero = useSessionHero(session, { plan, today, pendingIds: [], activities }, undefined);
+  const ctx = { plan, today, pendingIds: [], activities };
+  const hero = useSessionHero(session, ctx, undefined);
   const { change, plan: words } = useText();
   const unit = useUnit();
   return (
-    <Page {...page} session={session} hero={hero}>
+    <Page {...page} session={session} ctx={ctx} hero={hero}>
       <Why session={session} hero={hero} />
       {!readOnly && session.date >= today && (
         <Panel>

@@ -101,6 +101,13 @@ describe('setting a start time', () => {
     expect(setTime(doc, run)).not.toHaveProperty('startTimes');
   });
 
+  it('gives the same document back when nothing changes', () => {
+    const timed = setTime(doc, run, '18:00');
+    expect(setTime(timed, run, '18:00')).toBe(timed);
+    expect(setTime(timed, other)).toBe(timed);
+    expect(setTime(doc, run)).toBe(doc);
+  });
+
   it('takes every kind of session, from today on', () => {
     for (const kind of ['run', 'race', 'strength'] as const) {
       const session = sessions(plan).find((s) => s.kind === kind && s.date >= TODAY) as Session;
@@ -139,7 +146,7 @@ describe('setting a start time', () => {
 
   it('is refused for a logged session', () => {
     const logged = apply(
-      doc,
+      setTime(doc, run, '18:00'),
       {
         op: 'logSession',
         args: {
