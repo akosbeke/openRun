@@ -590,6 +590,70 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertEqual(store.events("Easy run").count, 1)
     }
 
+    // Which events of the week are in a calendar that turns up while ours is missing
+    private func addPart(_ events: [WantedEvent], in id: String = "a-second") {
+        store.addCalendar(id, "Plan Says Run")
+        for event in events {
+            store.addEvent(event.title, "2026-12-28T17:00:00Z", in: id, url: markerURL(event.id))
+        }
+    }
+
+    private let week = (1...5).map { wanted("p/\($0)", "Run \($0)", "2026-12-2\($0 + 3)") }
+
+    // A partner's calendar can hold one we were copied into, before its own sessions are downloaded
+    func testDoesNotTakeOverACalendarWithLessThanHalfOfTheRecordedEntries() {
+        replaceAll(week)
+        store.content = .init()
+        addPart([week[0], week[1], week[1], week[1]])
+        let (before, saves) = (store.titles, store.saves)
+        XCTAssertEqual(replaceAll(week), .calendarGone)
+        store.addEvent("Their run", "2026-12-28T17:00:00Z", in: "a-second", url: markerURL("theirs/run"))
+        XCTAssertEqual(replaceAll(week), .calendarGone)
+        XCTAssertEqual(store.titles, (before + ["Their run"]).sorted())
+        XCTAssertEqual(store.saves, saves)
+        XCTAssertEqual(record.calendarId, "calendar-default")
+    }
+
+    func testTakesOverACalendarWithHalfOfTheRecordedEntriesOrMore() {
+        for (recorded, held) in [(4, 2), (5, 3), (4, 4)] {
+            store = FakeCalendarStore()
+            defaults.removePersistentDomain(forName: suite)
+            let events = Array(week.prefix(recorded))
+            replaceAll(events)
+            store.content = .init()
+            addPart(Array(events.prefix(held)))
+            XCTAssertNil(replaceAll(events), "\(held) of \(recorded)")
+            XCTAssertEqual(record.calendarId, "a-second")
+            XCTAssertEqual(store.titles, events.map(\.title))
+        }
+    }
+
+    // A full sync gave new ids, and the events come after the calendar
+    func testWaitsForACalendarThatIsPartlyDownloaded() {
+        replaceAll(week)
+        store.fullSync(dropURLs: false, calendars: ["calendar-default": "new"])
+        let all = store.content.items
+        for (downloaded, error) in [(0, CalendarSyncError.calendarGone), (2, .calendarGone), (3, nil), (5, nil)] {
+            let own = Set(week.prefix(downloaded).map(\.title))
+            // What was written meanwhile stays
+            store.content.items = store.content.items.filter { all[$0.key] == nil }
+                .merging(all.filter { own.contains($0.value.event.title) }) { _, item in item }
+            XCTAssertEqual(replaceAll(week), error, "\(downloaded) downloaded")
+        }
+        XCTAssertEqual(record.calendarId, "new")
+        XCTAssertEqual(store.content.calendars.count, 1)
+        XCTAssertEqual(store.titles, week.map(\.title))
+    }
+
+    func testTakesNoCalendarOverWithoutRecordedEntries() {
+        replaceAll([run])
+        replaceAll([])
+        store.content = .init()
+        addPart([run])
+        XCTAssertEqual(replaceAll([run]), .calendarGone)
+        XCTAssertEqual(record.calendarId, "calendar-default")
+    }
+
     func testRemovesEveryCalendarOfItsOwn() {
         replaceAll([run])
         addSecond()

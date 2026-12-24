@@ -79,12 +79,17 @@ private let farReach = 50 * year
 private struct Cleaning {
     let calendar: StoredCalendar
     let own: Set<String> // item ids
+    let entries: Set<String> // the ids in their markers
     let holdsOthers: Bool
     let holdsOtherPlans: Bool
 
-    init(_ calendar: StoredCalendar, _ existing: [ExistingEvent], own: Set<String>, holdsOtherPlans: Bool = false) {
+    init(
+        _ calendar: StoredCalendar, _ existing: [ExistingEvent], own: Set<String>, entries: Set<String> = [],
+        holdsOtherPlans: Bool = false
+    ) {
         self.calendar = calendar
         self.own = own
+        self.entries = entries
         self.holdsOtherPlans = holdsOtherPlans
         holdsOthers = !Set(existing.map(\.itemId)).isSubset(of: own)
     }
@@ -229,11 +234,17 @@ final class CalendarSync {
 
     // The recorded calendar, else another one of ours, else a new one. One that was recorded and can't
     // be found is never made again: its account can be signed out or still downloading, so the record
-    // stays for when it is back
+    // stays for when it is back. Another one takes its place only with half of the recorded entries: a
+    // copied session can be all that is downloaded yet of a partner's
     private func calendarToUpdate(_ record: CalendarRecord) throws -> StoredCalendar {
         if let recorded = recordedCalendar(record) { return recorded }
         let others = try otherCalendars(record).compactMap { try examine($0, record) }.filter { !$0.own.isEmpty }
-        if let ours = others.first(where: { !$0.holdsOtherPlans }) { return ours.calendar }
+        let recorded = Set(record.entries.keys)
+        let ours = others.first {
+            let held = $0.entries.intersection(recorded).count
+            return !$0.holdsOtherPlans && (record.calendarId == nil || held > 0 && held * 2 >= recorded.count)
+        }
+        if let ours { return ours.calendar }
         guard record.calendarId == nil else { throw CalendarSyncError.calendarGone }
         return try makeCalendar()
     }
@@ -333,7 +344,8 @@ final class CalendarSync {
         let marked = withMarker.filter { entryId($0.url).flatMap(planId).map(plans.contains) ?? false }
         guard !marked.isEmpty || record.emptied?.contains(calendar.id) == true else { return nil }
         return Cleaning(
-            calendar, existing, own: Set(marked.map(\.itemId)), holdsOtherPlans: marked.count < withMarker.count)
+            calendar, existing, own: Set(marked.map(\.itemId)), entries: Set(marked.compactMap { entryId($0.url) }),
+            holdsOtherPlans: marked.count < withMarker.count)
     }
 
     private func search(_ calendar: StoredCalendar, _ range: DateInterval) throws -> [ExistingEvent] {
