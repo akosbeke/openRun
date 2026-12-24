@@ -21,7 +21,7 @@ final class CalendarTests: XCTestCase {
         app.activate()
         let row = app.webViews.switches["Calendar"]
         guard row.waitForExistence(timeout: 10), isOn(row) else { return }
-        row.tap()
+        tapSwitch(row)
         // The switch goes off before the calendar is removed
         _ = sub(app, "Plan Says Run adds a calendar of its own").waitForExistence(timeout: 10)
         Thread.sleep(forTimeInterval: 2)
@@ -32,7 +32,7 @@ final class CalendarTests: XCTestCase {
         let row = app.webViews.switches["Calendar"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Settings has no Calendar switch")
         XCTAssertFalse(isOn(row), "The calendar is on before it was turned on")
-        row.tap()
+        tapSwitch(row)
 
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow Full Access"]
         XCTAssertTrue(allow.waitForExistence(timeout: 10), "iOS did not ask for the calendars")
@@ -56,7 +56,7 @@ final class CalendarTests: XCTestCase {
 
         app.activate()
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Settings did not come back")
-        row.tap()
+        tapSwitch(row)
         expectSub(app, "Plan Says Run adds a calendar of its own")
         XCTAssertFalse(isOn(row), "The switch stayed on")
 
@@ -66,6 +66,12 @@ final class CalendarTests: XCTestCase {
 
     private func isOn(_ row: XCUIElement) -> Bool {
         (row.value as? String) == "1"
+    }
+
+    // iOS gives the title and the switch one frame, and tap() can land between them. The switch is in
+    // its bottom right corner, 52 by 32
+    private func tapSwitch(_ row: XCUIElement) {
+        row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -26, dy: -16)).tap()
     }
 
     // The line under the switch says how the calendar stands
@@ -83,14 +89,14 @@ final class CalendarTests: XCTestCase {
         // Its page of news, on the first launch on a simulator
         let news = calendar.buttons["Continue"]
         if news.waitForExistence(timeout: 5) { news.tap() }
-        let calendars = calendar.buttons["Calendars"].firstMatch
+        let calendars = calendar.buttons["calendars-button"]
         XCTAssertTrue(calendars.waitForExistence(timeout: 10), "The Calendar app has no Calendars button")
         calendars.tap()
         XCTAssertTrue(calendar.navigationBars["Calendars"].waitForExistence(timeout: 10), "The list of calendars did not open")
     }
 
     private func closeList() {
-        calendar.navigationBars["Calendars"].buttons["Done"].tap()
+        calendar.buttons["done-button"].tap()
     }
 
     private func listed(_ name: String) -> XCUIElement {
@@ -100,7 +106,7 @@ final class CalendarTests: XCTestCase {
     // From the list of calendars. How many entries the session has
     private func searchSession() -> Int {
         closeList()
-        calendar.buttons["Search"].firstMatch.tap()
+        calendar.buttons["searchbar-button"].tap()
         let search = calendar.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), "The Calendar app has no search field")
         search.tap()
