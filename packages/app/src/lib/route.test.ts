@@ -64,6 +64,7 @@ describe('parseHash', () => {
   });
   it.each([
     ['settingsServer', '/settings/server'],
+    ['settingsCalendar', '/settings/calendar'],
     ['settingsData', '/settings/data'],
   ] as const)('parses and builds the %s route', (name, path) => {
     expect(parseHash(`#${path}?date=2026-12-15`)).toEqual({

@@ -10,7 +10,7 @@ it('explains to iOS what the calendar access is for', () => {
 
 it('names the switch and says what it does', () => {
   expect(calendar).toMatchObject({
-    title: 'Calendar',
+    switch: 'Sessions in a calendar',
     off: 'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It goes to a calendar account, such as iCloud, and includes the time and distance of your finished runs.',
     on: 'Plan Says Run keeps your sessions up to date in a calendar of its own. Turning this off removes them, and the calendar too unless it has events of your own.',
   });
@@ -40,8 +40,18 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
   });
 });
 
-it('says on Today that the calendar is not updated and where to read why', () => {
-  expect(calendar.notUpdated).toBe("The calendar isn't being updated. Settings says why.");
+it('says on Today that the calendar is not updated and how to read why', () => {
+  expect(calendar.notUpdated).toBe("The calendar isn't being updated. Tap to see why.");
+});
+
+it('says in short in Settings how it stands and what is wrong', () => {
+  expect(calendar.row).toEqual({
+    on: 'On',
+    off: 'Off',
+    notUpdated: "Isn't being updated",
+    notRemoved: "Sessions couldn't be removed",
+    notSaved: "Your choice couldn't be saved",
+  });
 });
 
 it('says not to use it beside the server’s calendar link', () => {

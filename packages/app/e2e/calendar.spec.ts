@@ -56,12 +56,12 @@ const holdStorage = (page: Page) =>
   page.evaluate(async (path) => void (await import(path)).holdStorage(), '/src/lib/storage.ts');
 
 for (const language of ['en', 'hu', 'de'] as const)
-  test(`the calendar row fits, whatever it says: ${language}`, async ({ page }) => {
-    const { calendar } = textFor(language);
+  test(`the calendar’s page and row fit, whatever it says: ${language}`, async ({ page }) => {
+    const { calendar, shared } = textFor(language);
     await page.setViewportSize({ width: 375, height: 812 });
     await asIPhone(page, language);
-    await open(page, '/settings');
-    const row = page.getByRole('switch', { name: calendar.title });
+    await open(page, '/settings/calendar');
+    const row = page.getByRole('switch', { name: calendar.switch });
     const says = async (text: string, on: boolean) => {
       await expect(row).toHaveAccessibleDescription(text);
       await expect(row).toBeChecked({ checked: on });
@@ -86,6 +86,15 @@ for (const language of ['en', 'hu', 'de'] as const)
     await row.click();
     await says(calendar.gone, true);
 
+    // Settings says it in short
+    const inSettings = async (value: string, problem: string) => {
+      await page.evaluate(() => void (location.hash = '#/settings'));
+      const name = `${shared.place.calendar} ${problem} ${value}`;
+      await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
+      await expectFits(page);
+    };
+    await inSettings(calendar.row.on, calendar.row.notUpdated);
+
     // Today says it too, and leads back
     await page.evaluate(() => void (location.hash = '#/'));
     const notice = page.getByRole('link', { name: calendar.notUpdated });
@@ -99,4 +108,5 @@ for (const language of ['en', 'hu', 'de'] as const)
     await holdStorage(page);
     await row.click();
     await says(`${calendar.removeFailed} ${calendar.notKept.off}`, false);
+    await inSettings(calendar.row.off, calendar.row.notRemoved);
   });

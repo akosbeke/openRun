@@ -180,8 +180,8 @@ Google Calendar. Google Calendar also needs a server that can be reached from th
 work with an address that is only in your Tailscale network.
 
 Anyone with the link can see your sessions, and when and how far you ran. If it got into the wrong hands,
-replace or remove it on the same page: the old one stops working at once. In the iPhone app, use this or
-the Calendar switch in Settings, not both, or you see each session twice.
+replace or remove it on the same page: the old one stops working at once. Use the link or
+Calendar in the iPhone app's Settings, not both, or you see each session twice.
 
 The calendar is in the language and time zone your app last synced with. If you delete your training on
 the server, the link stays, and the calendar is empty until new training is uploaded.

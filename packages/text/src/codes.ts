@@ -15,6 +15,7 @@ export type Place =
   | 'records'
   | 'fitness'
   | 'settings'
+  | 'calendar'
   | 'server'
   | 'data'
   | 'run'

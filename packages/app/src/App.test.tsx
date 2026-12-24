@@ -392,7 +392,7 @@ describe('App', () => {
     it('sends nothing when a stored file could not be read at launch, and says what helps', async () => {
       vi.spyOn(readStorage, 'loaded').mockReturnValue(false);
       storeFixture('benchmark');
-      window.location.hash = '#/settings?date=2026-12-11';
+      window.location.hash = '#/settings/calendar?date=2026-12-11';
       render(<App />);
       expect(await screen.findByText(/^Some of your saved training couldn't be read/)).toBeTruthy();
       await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
@@ -442,14 +442,15 @@ describe('App', () => {
       },
     );
 
-    const calendarRow = () => screen.findByRole<HTMLInputElement>('switch', { name: 'Calendar' });
+    const calendarRow = () =>
+      screen.findByRole<HTMLInputElement>('switch', { name: 'Sessions in a calendar' });
 
-    it('says in Settings how it stands, and turns it off there', async () => {
+    it('says on its page how it stands, and turns it off there', async () => {
       calendarPlugin.replaceAll.mockRejectedValue(
         Object.assign(new Error('private details'), { code: 'noAccount' }),
       );
       storeFixture('benchmark');
-      window.location.hash = '#/settings?date=2026-12-11';
+      window.location.hash = '#/settings/calendar?date=2026-12-11';
       render(<App />);
       const row = await calendarRow();
       expect(row.checked).toBe(true);
@@ -471,11 +472,11 @@ describe('App', () => {
       [[ACTIVITIES_KEY], /^Some of your saved training couldn't be read/],
       [[PLAN_KEY, ACTIVITIES_KEY], /^Some of your saved training couldn't be read/],
       [[START_TIMES_KEY, RUN_SUMMARIES_KEY], /^Some of your saved training couldn't be read/],
-    ])('says in Settings what helps while %j cannot be read', async (keys, said) => {
+    ])('says on its page what helps while %j cannot be read', async (keys, said) => {
       storeFixture('benchmark');
       for (const key of keys) localStorage.setItem(key, 'garbage');
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-      window.location.hash = '#/settings?date=2026-12-11';
+      window.location.hash = '#/settings/calendar?date=2026-12-11';
       render(<App />);
       const row = await calendarRow();
       await waitFor(() => {
@@ -484,7 +485,7 @@ describe('App', () => {
       });
     });
 
-    const STOPPED = "The calendar isn't being updated. Settings says why.";
+    const STOPPED = "The calendar isn't being updated. Tap to see why.";
     it.each(['notAuthorized', 'noAccount', 'failed', 'calendarGone'])(
       'says on Today that it is not updated after %s, until it is',
       async (code) => {
@@ -509,14 +510,19 @@ describe('App', () => {
       expect(await screen.findByText(STOPPED)).toBeTruthy();
     });
 
-    it('has no row in Settings on Android', async () => {
-      native.platform = 'android';
-      storeFixture('benchmark');
-      window.location.hash = '#/settings?date=2026-12-11';
-      render(<App />);
-      expect(await screen.findByText('Watch and Health')).toBeTruthy();
-      expect(screen.queryByRole('switch', { name: 'Calendar' })).toBeNull();
-    });
+    it.each(['#/settings', '#/settings/calendar'])(
+      'has neither a row nor a page on Android: %s',
+      async (hash) => {
+        native.platform = 'android';
+        storeFixture('benchmark');
+        window.location.hash = `${hash}?date=2026-12-11`;
+        render(<App />);
+        expect(await screen.findByText('Watch and Health')).toBeTruthy();
+        expect(screen.queryByText('Calendar')).toBeNull();
+        expect(screen.queryByRole('switch', { name: 'Sessions in a calendar' })).toBeNull();
+        await waitFor(() => expect(window.location.hash).toBe('#/settings?date=2026-12-11'));
+      },
+    );
 
     it('removes a calendar that a delete had to leave', async () => {
       localStorage.clear();

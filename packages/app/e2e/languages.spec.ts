@@ -170,7 +170,8 @@ const SCREENS: Record<string, readonly Screen[]> = {
     '/insights',
     '/zones',
     '/settings',
-    // In a browser it shows Settings; SettingsServer.test.tsx has the page itself
+    // In a browser these show Settings; calendar.spec.ts and SettingsServer.test.tsx have the pages
+    '/settings/calendar',
     '/settings/server',
     '/settings/data',
     ...[hard, done, strength, race].map(workout),

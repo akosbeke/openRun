@@ -36,6 +36,7 @@ it('names each place, and the way back to it', () => {
     ['records', 'Rekorde', 'Zurück zu den Rekorden'],
     ['fitness', 'Form', 'Zurück zur Form'],
     ['settings', 'Einstellungen', 'Zurück zu den Einstellungen'],
+    ['calendar', 'Kalender', 'Zurück zum Kalender'],
     ['server', 'Dein Server', 'Zurück zu deinem Server'],
     ['data', 'Deine Daten', 'Zurück zu deinen Daten'],
     ['run', 'Lauf', 'Zurück zum Lauf'],

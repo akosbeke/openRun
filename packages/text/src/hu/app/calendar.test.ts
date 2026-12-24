@@ -10,7 +10,14 @@ it('explains to iOS what the calendar access is for', () => {
 
 it('names the switch and says what it does', () => {
   expect(calendar).toMatchObject({
-    title: 'Naptár',
+    switch: 'Edzések a naptárban',
+    row: {
+      on: 'Be',
+      off: 'Ki',
+      notUpdated: 'Most nem frissül',
+      notRemoved: 'Nem sikerült törölni az edzéseket',
+      notSaved: 'Nem sikerült menteni a választásodat',
+    },
     off: 'A Plan Says Run saját naptárat hoz létre az edzéseidnek, a többi naptáradhoz nem nyúl. A naptár egy naptárfiókba kerül, például az iCloudba, és a befejezett futásaid is benne lesznek, idővel és távval.',
     on: 'A Plan Says Run a saját naptárában tartja naprakészen az edzéseidet. Ha kikapcsolod, törli őket, és a naptárat is, ha nincs benne saját eseményed.',
   });
@@ -41,8 +48,8 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
   });
 });
 
-it('says on Today that the calendar is not updated and where to read why', () => {
-  expect(calendar.notUpdated).toBe('A naptár most nem frissül. Az okát a Beállításokban találod.');
+it('says on Today that the calendar is not updated and how to read why', () => {
+  expect(calendar.notUpdated).toBe('A naptár most nem frissül. Koppints ide, és megtudod, miért.');
 });
 
 it('says not to use it beside the server’s calendar link', () => {

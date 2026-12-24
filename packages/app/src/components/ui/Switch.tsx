@@ -6,11 +6,13 @@ import { OWN_WORDS } from '../../lib/ownWords';
 export function SwitchRow({
   title,
   sub,
+  describedBy,
   on,
   onChange,
 }: {
   title: string;
   sub?: string | undefined;
+  describedBy?: string; // the id of a text elsewhere, for a row without a sub line
   on: boolean;
   onChange: () => void;
 }) {
@@ -33,7 +35,7 @@ export function SwitchRow({
         className="switch"
         type="checkbox"
         role="switch"
-        aria-describedby={sub === undefined ? undefined : subId}
+        aria-describedby={sub === undefined ? describedBy : subId}
         checked={on}
         onChange={() => onChange()}
       />

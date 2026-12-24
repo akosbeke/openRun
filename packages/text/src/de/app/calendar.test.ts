@@ -10,7 +10,14 @@ it('explains to iOS what the calendar access is for', () => {
 
 it('names the switch and says what it does', () => {
   expect(calendar).toMatchObject({
-    title: 'Kalender',
+    switch: 'Einheiten im Kalender',
+    row: {
+      on: 'Ein',
+      off: 'Aus',
+      notUpdated: 'Wird nicht aktualisiert',
+      notRemoved: 'Einheiten ließen sich nicht entfernen',
+      notSaved: 'Auswahl ließ sich nicht speichern',
+    },
     off: 'Plan Says Run legt für deine Einheiten einen eigenen Kalender an und lässt deine anderen Kalender unverändert. Der Kalender kommt in einen Kalender-Account, zum Beispiel iCloud, und enthält auch deine beendeten Läufe mit Zeit und Distanz.',
     on: 'Plan Says Run hält deine Einheiten in einem eigenen Kalender aktuell. Beim Ausschalten werden sie entfernt und auch der Kalender, wenn du darin keine eigenen Termine hast.',
   });
@@ -41,7 +48,7 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
   });
 });
 
-it('says on Today that the calendar is not updated and where to read why', () => {
+it('says on Today that the calendar is not updated and how to read why', () => {
   expect(calendar.notUpdated).toBe(
     'Der Kalender wird nicht aktualisiert. Tippe hier für den Grund.',
   );

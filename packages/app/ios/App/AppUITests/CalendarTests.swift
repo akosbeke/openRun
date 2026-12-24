@@ -19,7 +19,7 @@ final class CalendarTests: XCTestCase {
         let app = XCUIApplication()
         guard app.state != .notRunning, app.state != .unknown else { return }
         app.activate()
-        let row = app.webViews.switches["Calendar"]
+        let row = app.webViews.switches["Sessions in a calendar"]
         guard row.waitForExistence(timeout: 10), isOn(row) else { return }
         tapSwitch(row)
         // The switch goes off before the calendar is removed
@@ -28,9 +28,9 @@ final class CalendarTests: XCTestCase {
     }
 
     func testTheCalendarComesWithTheSwitchAndGoesWithIt() {
-        let app = openSettings()
-        let row = app.webViews.switches["Calendar"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "Settings has no Calendar switch")
+        let app = openSettingsPage("Calendar")
+        let row = app.webViews.switches["Sessions in a calendar"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The Calendar page has no switch")
         XCTAssertFalse(isOn(row), "The calendar is on before it was turned on")
         tapSwitch(row)
 
@@ -55,7 +55,7 @@ final class CalendarTests: XCTestCase {
         calendar.terminate()
 
         app.activate()
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "Settings did not come back")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The Calendar page did not come back")
         tapSwitch(row)
         expectSub(app, "Plan Says Run adds a calendar of its own")
         XCTAssertFalse(isOn(row), "The switch stayed on")
@@ -74,9 +74,9 @@ final class CalendarTests: XCTestCase {
         row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -26, dy: -16)).tap()
     }
 
-    // The line under the switch says how the calendar stands
+    // The note under the switch says how the calendar stands
     private func expectSub(_ app: XCUIApplication, _ start: String) {
-        XCTAssertTrue(sub(app, start).waitForExistence(timeout: 20), "The Calendar row does not say \"\(start)…\"")
+        XCTAssertTrue(sub(app, start).waitForExistence(timeout: 20), "The Calendar page does not say \"\(start)…\"")
     }
 
     private func sub(_ app: XCUIApplication, _ start: String) -> XCUIElement {
