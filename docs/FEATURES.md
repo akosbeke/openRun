@@ -1,6 +1,6 @@
 # What Plan Says Run does
 
-Everything the app does today. For the short version, see the [README](../README.md).
+Everything the app does today.
 
 Most of it works in any browser as well as on the iPhone. Where something needs more, the line says
 so:

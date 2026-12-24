@@ -572,6 +572,26 @@ figcaption {
   letter-spacing: -0.04em;
 }
 
+/* The way to the page of all features */
+
+.more {
+  padding-bottom: var(--day-gap);
+}
+
+.more p {
+  font-size: clamp(1.125rem, 1.6vw, 1.3125rem);
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.more a {
+  display: inline-block;
+  margin-top: 12px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 /* Start here, and the footer */
 
 .ways {
@@ -623,7 +643,85 @@ footer {
 
 .links {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+/* The page of all features: made from docs/FEATURES.md by features.ts */
+
+.list-intro {
+  display: grid;
+  gap: 20px;
+  padding: clamp(40px, 5vw, 72px) 0 clamp(28px, 3vw, 40px);
+  font-size: 1.125rem;
+}
+
+.list-intro h1 {
+  max-width: 12em;
+  margin-bottom: 8px;
+  font-size: clamp(min(2.75rem, 13vw), 7vw, 6rem);
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+
+.list-intro ul,
+.group ul {
+  display: grid;
+  gap: 12px;
+}
+
+.list-intro li,
+.group li {
+  max-width: 38em;
+  text-wrap: pretty;
+}
+
+.contents {
+  padding-bottom: clamp(48px, 5vw, 72px);
+}
+
+.contents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+
+.contents a {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 24px clamp(32px, 5vw, 72px);
+  padding: 32px 0 clamp(48px, 5vw, 72px);
+  border-top: 1px solid var(--line);
+}
+
+.group h2 {
+  font-size: clamp(min(1.875rem, 10vw), 3.4vw, 2.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+
+.group > div {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  font-size: 1.125rem;
+  color: var(--ink-2);
+}
+
+.group ul {
+  gap: 20px;
+}
+
+.group strong,
+.group a {
+  font-weight: 600;
+  color: var(--ink);
 }
 
 /* The page for a missing address */
@@ -645,6 +743,7 @@ footer {
 
 @media (max-width: 47.5em) {
   .two,
+  .group,
   .ways li {
     grid-template-columns: minmax(0, 1fr);
   }

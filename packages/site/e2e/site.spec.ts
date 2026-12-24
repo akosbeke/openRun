@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { SITE_RULES } from '../hosting';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const PATHS = ['/', '/features', '/404.html'];
 const QUIET = 'rgb(220, 220, 216)';
 const REST = 'rgb(98, 98, 106)';
 const EASY = 'rgb(109, 187, 154)';
@@ -60,7 +61,7 @@ async function expectNoSidewaysScroll(page: Page) {
 for (const width of [320, 360, 390, 760, 1280]) {
   test(`fits a screen of ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    for (const path of ['/', '/404.html']) {
+    for (const path of PATHS) {
       await page.goto(path);
       await expectNoSidewaysScroll(page);
     }
@@ -72,6 +73,8 @@ for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const client = await page.context().newCDPSession(page);
     await client.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await page.goto('/features');
+    await expectNoSidewaysScroll(page);
     await page.goto('/');
     const intro = page.getByText('A free and open-source running coach.');
     const size = await intro.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
@@ -120,7 +123,7 @@ test('the days have their full names for a screen reader on a phone', async ({ p
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`shows where the keyboard is on every link, in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    for (const path of ['/', '/404.html']) {
+    for (const path of PATHS) {
       await page.goto(path);
       const count = await page.getByRole('link').count();
       for (let i = 0; i < count; i++) {
@@ -141,6 +144,23 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('leads to every feature without leaving the site', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'See every feature' }).click();
+  await expect(page).toHaveURL('/features');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('What Plan Says Run does');
+  const contents = page.getByRole('navigation', { name: 'Contents' }).getByRole('link');
+  const groups = page.getByRole('heading', { level: 2 });
+  await expect(groups).toHaveText(await contents.allTextContents());
+  for (const link of await contents.all()) {
+    await link.click();
+    const name = (await link.textContent()) ?? '';
+    await expect(page.getByRole('heading', { level: 2, name })).toBeInViewport();
+  }
+  await page.getByRole('banner').getByRole('link', { name: 'Plan Says Run' }).click();
+  await expect(week(page)).toBeVisible();
+});
 
 test("a divider marks its own day in the day's colour", async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' });
@@ -186,7 +206,7 @@ for (const [colorScheme, background] of [
 ] as const) {
   test(`follows a ${colorScheme} device`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
-    for (const path of ['/', '/404.html']) {
+    for (const path of PATHS) {
       await page.goto(path);
       await expect(page.locator('body')).toHaveCSS('background-color', background);
     }
