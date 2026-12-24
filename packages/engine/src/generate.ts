@@ -1,3 +1,4 @@
+import { plannedWeeks } from './acrossweeks.js';
 import { checkPlan, PLAN_WIDE } from './checks.js';
 import { addDays, daysBetween, mondayOf, WEEKDAYS, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
@@ -1035,7 +1036,11 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
       // The recovery and the base after it are sized from the volume the plan built up to
       fitness: {
         ...req.fitness,
-        weeklyVolumeKm: preRaceKm(weeks, req.runner.level, profile.conversionPace),
+        weeklyVolumeKm: preRaceKm(
+          plannedWeeks({ weeks }),
+          req.runner.level,
+          profile.conversionPace,
+        ),
       },
       style: req.style,
       strength: req.strength,

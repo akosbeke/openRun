@@ -1,3 +1,4 @@
+import { plannedWeeks } from './acrossweeks.js';
 import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
@@ -342,13 +343,14 @@ const roundingSlackS = (plan: Plan, w: Week, unit: DistanceUnit): number =>
 
 const checkGrowth: Check = (plan, unitAt) => {
   const { maxGrowth } = LEVEL_LIMITS[plan.request.runner.level];
+  const weeks = plannedWeeks(plan);
   let previous: Week | undefined;
-  for (const w of plan.weeks.filter(isLoaded)) {
+  for (const w of weeks.filter(isLoaded)) {
     const slackS = roundingSlackS(plan, w, unitAt(w));
     if (previous) {
       // Adjusted weeks between two loaded ones let growth compound over the weeks elapsed
       const from = previous.index;
-      const gap = plan.weeks.some(
+      const gap = weeks.some(
         (a) => a.adjustment !== undefined && a.index > from && a.index < w.index,
       )
         ? w.index - from
@@ -378,7 +380,7 @@ const checkCutback: Check = (plan) => {
 
 const checkLongRunShare: Check = (plan, unitAt) => {
   const { longRunShareCap } = LEVEL_LIMITS[plan.request.runner.level];
-  for (const w of plan.weeks) {
+  for (const w of plannedWeeks(plan)) {
     if (SHARE_EXEMPT_PHASES.includes(w.phase) || w.adjustment !== undefined) continue;
     const total = runsOf(w).reduce((sum, s) => sum + s.estimatedDurationS, 0);
     const perRunS = roundingPerRunS(plan, unitAt(w));
@@ -571,7 +573,7 @@ const checkStrengthGap = strictCheck('strengthGap', findStrengthGap);
 const checkAvailableDays = strictCheck('availableDays', findUnavailableRuns);
 
 const checkRunsPerWeek: Check = (plan) => {
-  for (const w of plan.weeks) {
+  for (const w of plannedWeeks(plan)) {
     const { runsPerWeek } = runDaysOn(plan, w.startDate);
     if (runsOf(w).length > runsPerWeek) {
       fail('runsPerWeek', w.index, `${runsOf(w).length} runs, limit ${runsPerWeek}`);
@@ -594,11 +596,12 @@ const checkTaper: Check = (plan, unitAt) => {
       'the week of a Monday-to-Wednesday race holds runs besides the race',
     );
   }
-  const taper = plan.weeks.filter((w) => w.phase === 'taper' && w !== exempt);
+  const weeks = plannedWeeks(plan);
+  const taper = weeks.filter((w) => w.phase === 'taper' && w.index !== exempt?.index);
   const [first] = taper;
   if (!first) return;
   const factors = TAPER_FACTORS[taper.length];
-  const before = plan.weeks.slice(0, first.index);
+  const before = weeks.slice(0, first.index);
   const reference = before.filter(isLoaded).pop();
   // Time off after the last loaded week leaves the taper nothing fair to compare against
   const unreferenced = before.some(

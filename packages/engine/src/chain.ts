@@ -1,3 +1,4 @@
+import { plannedWeeks } from './acrossweeks.js';
 import { addDays, mondayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { weekTotals } from './generate.js';
@@ -96,7 +97,7 @@ function openEndedBase(plan: Plan, startDate: IsoDate): PlanRequest {
   const ceilingKm =
     plan.request.kind === 'recovery'
       ? (fitness.weeklyVolumeKm ?? LEVEL_LIMITS[runner.level].defaultStartKm)
-      : preRaceKm(plan.weeks, runner.level, plan.profile.conversionPace);
+      : preRaceKm(plannedWeeks(plan), runner.level, plan.profile.conversionPace);
   return { kind: 'base', startDate, runner, fitness, style, strength, base: { ceilingKm } };
 }
 

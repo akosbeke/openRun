@@ -1,3 +1,4 @@
+import { plannedWeeks } from './acrossweeks.js';
 import { applyEasing, applyRealign, applyTrip, realignReach, tripReach } from './adjust.js';
 import { checkPlan, isLoaded, planWarnings } from './checks.js';
 import { withConditions } from './conditions.js';
@@ -224,7 +225,9 @@ function continued(
   const last = before.at(-1);
   const groupStart = last ? addDays(mondayOf(last.startDate), 7) : request.startDate;
   const changed = (plan.adjustments ?? []).some((a) => a.kind === 'days' && a.from <= groupStart);
-  const reference = changed ? before.filter(isLoaded).at(-1) : undefined;
+  // The stored weeks after `before` can hold a run planned in it
+  const planned = plannedWeeks({ weeks: [...before, ...plan.weeks.slice(before.length)] });
+  const reference = changed ? planned.slice(0, before.length).filter(isLoaded).at(-1) : undefined;
   const onDays = { ...request, runner: { ...request.runner, ...days } };
   // Weeks past the stored plan keep the style and unit of its last week
   const startOf = (index: number): IsoDate =>
