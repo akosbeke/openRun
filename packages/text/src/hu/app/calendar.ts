@@ -13,7 +13,7 @@ export const CALENDAR: Text['calendar'] = {
     notRemoved: 'Nem sikerült törölni az edzéseket',
     notSaved: 'Nem sikerült menteni a választásodat',
   },
-  switch: 'Edzések naptárban',
+  switch: 'Edzések a naptárban',
   off: 'A Plan Says Run saját naptárat hoz létre az edzéseidnek, a többi naptáradhoz nem nyúl. A naptár egy naptárfiókba kerül, például az iCloudba, és a befejezett futásaid is benne lesznek, idővel és távval.',
   orServerLink:
     'Ezt vagy a szervered naptárlinkjét használd, ne mindkettőt, különben minden edzést kétszer látsz.',
@@ -31,7 +31,7 @@ export const CALENDAR: Text['calendar'] = {
       'Néhány mentett edzésadatodat nem sikerült beolvasni, ezért a naptár most nem frissül. Zárd be a Plan Says Runt, és nyisd meg újra. Ha ez nem segít, egy exportált fájl visszaállítása még segíthet.',
   },
   gone: 'A Plan Says Run nem találja a naptárát, ezért az edzéseid most nem frissülnek benne. Ha törölted, és újra szeretnéd, kapcsold ki ezt, majd újra be.',
-  notUpdated: 'A naptár most nem frissül. Koppints ide az okáért.',
+  notUpdated: 'A naptár most nem frissül. Koppints ide, és megtudod, miért.',
   removeFailed: `Nem sikerült törölni az edzéseidet a naptárból. A Plan Says Run újra megpróbálja. Ellenőrizd, hogy van-e teljes hozzáférése: ${CALENDAR_ACCESS}.`,
   notKept: {
     on: 'Nem sikerült menteni a választásodat, ezért ez kikapcsolva marad. Próbáld meg később újra bekapcsolni.',

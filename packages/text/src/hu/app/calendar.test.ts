@@ -10,7 +10,7 @@ it('explains to iOS what the calendar access is for', () => {
 
 it('names the switch and says what it does', () => {
   expect(calendar).toMatchObject({
-    switch: 'Edzések naptárban',
+    switch: 'Edzések a naptárban',
     row: {
       on: 'Be',
       off: 'Ki',
@@ -49,7 +49,7 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
 });
 
 it('says on Today that the calendar is not updated and how to read why', () => {
-  expect(calendar.notUpdated).toBe('A naptár most nem frissül. Koppints ide az okáért.');
+  expect(calendar.notUpdated).toBe('A naptár most nem frissül. Koppints ide, és megtudod, miért.');
 });
 
 it('says not to use it beside the server’s calendar link', () => {
