@@ -305,6 +305,70 @@
       "h": 5527,
       "title": "Website: dark",
       "expand": "fill"
+    },
+    "P1-Plan-One-Week.dc.html": {
+      "x": 0,
+      "y": 18969,
+      "w": 402,
+      "h": 1529,
+      "title": "Plan: one week at a time",
+      "radius": 44
+    },
+    "P3-Plan-Weeks.dc.html": {
+      "x": 482,
+      "y": 18969,
+      "w": 402,
+      "h": 1179,
+      "title": "All weeks",
+      "radius": 44
+    },
+    "P4-Adjust-Groups.dc.html": {
+      "x": 1928,
+      "y": 18969,
+      "w": 402,
+      "h": 890,
+      "title": "Adjust sheet, in groups",
+      "radius": 44
+    },
+    "P5-Your-Plans.dc.html": {
+      "x": 2410,
+      "y": 18969,
+      "w": 402,
+      "h": 874,
+      "title": "Your plans",
+      "radius": 44
+    },
+    "P6-Paces-Zones.dc.html": {
+      "x": 2892,
+      "y": 18969,
+      "w": 402,
+      "h": 1026,
+      "title": "Paces and zones",
+      "radius": 44
+    },
+    "P7-Developer.dc.html": {
+      "x": 3374,
+      "y": 18969,
+      "w": 402,
+      "h": 947,
+      "title": "Developer (from Settings, under About)",
+      "radius": 44
+    },
+    "P8-Drag-Across-Weeks.dc.html": {
+      "x": 964,
+      "y": 18969,
+      "w": 402,
+      "h": 1179,
+      "title": "All weeks: Monday to Sunday of the week before",
+      "radius": 44
+    },
+    "P9-Move-Preview.dc.html": {
+      "x": 1446,
+      "y": 18969,
+      "w": 402,
+      "h": 874,
+      "title": "The move, before it is applied",
+      "radius": 44
     }
   },
   "order": [
@@ -344,7 +408,15 @@
     "T5-Settings-Data.dc.html",
     "W1-Website-Desktop.dc.html",
     "W2-Website-Phone.dc.html",
-    "W3-Website-Dark.dc.html"
+    "W3-Website-Dark.dc.html",
+    "P1-Plan-One-Week.dc.html",
+    "P3-Plan-Weeks.dc.html",
+    "P4-Adjust-Groups.dc.html",
+    "P5-Your-Plans.dc.html",
+    "P6-Paces-Zones.dc.html",
+    "P7-Developer.dc.html",
+    "P8-Drag-Across-Weeks.dc.html",
+    "P9-Move-Preview.dc.html"
   ],
   "notes": {
     "tB": {
@@ -402,6 +474,13 @@
       "text": "Website",
       "kind": "title1",
       "maxW": 3110
+    },
+    "tPlan": {
+      "x": 0,
+      "y": 18729,
+      "text": "Plan screen redesign (#182)",
+      "kind": "title1",
+      "maxW": 4258
     }
   },
   "designSystems": []
