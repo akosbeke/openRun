@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { textFor } from '@plansays/text';
 import { useState } from 'react';
-import type { DistanceUnit, IsoDate } from '@plansays/engine';
+import type { DistanceUnit, IsoDate, Plan } from '@plansays/engine';
 import { vi } from 'vitest';
 import type { Loaded } from '../lib/planSource';
 import { emptyDraft } from '../lib/setup/draft';
@@ -20,11 +20,13 @@ export function renderStep(
   {
     confirmReplace = false,
     fixedStart,
+    follows,
     unit = 'km',
     region,
   }: {
     confirmReplace?: boolean;
     fixedStart?: IsoDate;
+    follows?: Plan;
     unit?: DistanceUnit;
     region?: string;
   } = {},
@@ -44,6 +46,7 @@ export function renderStep(
         step={step}
         confirmReplace={confirmReplace}
         fixedStart={fixedStart}
+        follows={follows}
         onCreate={onCreate}
       />
     );

@@ -7,7 +7,7 @@ import {
   rebuildNext,
   newChainState,
 } from '@plansays/training';
-import type { ImportInput, OperationBody, TrainingDocument } from '@plansays/training';
+import type { ImportInput, OperationBody, SentEntry, TrainingDocument } from '@plansays/training';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixturePlans } from '../test/plans';
 import { ACTIVITIES_KEY } from './activityStore';
@@ -23,6 +23,7 @@ import type { TrackStore } from './trackStore';
 import { createTrainingStore, loadTrainingDocument } from './trainingStore';
 import type { RunsOperation } from './trainingStore';
 import { UNIT_KEY } from './unit';
+import { SENT_KEY } from './watch/sync';
 
 // Records every write, in order; a key in `failing` is refused as a full disk refuses it
 const memoryStorage = (entries: Record<string, string> = {}) => {
@@ -510,6 +511,83 @@ describe('createTrainingStore', () => {
       expect(stored(storage)).toEqual([waiting('w2')]);
       expect(store.unsavedImport()).toBeUndefined();
       expect(JSON.parse(storage.data.get(PLAN_KEY) ?? '').plan).not.toHaveProperty('log');
+    });
+  });
+
+  describe('a moved run that a change of days gives another planned day', () => {
+    const today = '2026-12-01';
+    const [was, now] = ['2026-12-07-run-1', '2026-12-12-run-1'];
+    const entry = (id: string) => ({ id, note: { kind: 'easeBackIn' } }) as const;
+    const move = op(
+      {
+        op: 'moveSession',
+        args: { sessionId: was, toDate: '2026-12-06' },
+        entry: entry('e1'),
+      },
+      today,
+    );
+    const days = {
+      availableDays: ['mon', 'tue', 'thu', 'sat'],
+      longRunDay: 'sat',
+      runsPerWeek: 4,
+    } as const;
+    const change = op(
+      {
+        op: 'changeDays',
+        args: { change: { from: '2026-12-07', days } },
+        entry: entry('e2'),
+      },
+      today,
+    );
+    const { workout } = (importOfFirstRun().sent as Record<string, SentEntry>)[
+      'plan-w1'
+    ] as SentEntry;
+    const item = (plannedId: string) => ({ plannedId, workoutId: 'w1', date: '2026-12-06' });
+    const entryOf = { sessionId: '2026-12-06-run-1', date: '2026-12-06', status: 'done' };
+    const notes = (id: string) => ({
+      fromWatch: [{ ...item(id), entry: entryOf }],
+      treadmill: [
+        { ...item(id), planId: 'c1' },
+        { ...item(was), planId: 'other' },
+      ],
+    });
+    const sent = (id: string) => ({
+      a: { plannedId: id, workout, language: 'en' },
+      b: { plannedId: '2026-12-08-run-1', workout, language: 'en' },
+    });
+    const read = (storage: Memory, key: string) => JSON.parse(storage.data.get(key) ?? 'null');
+
+    it('takes its import notes and sent workouts with it, and back on undo', () => {
+      const { storage, store } = started();
+      store.dispatch(move);
+      storage.data.set(IMPORT_KEY, JSON.stringify(notes(was)));
+      storage.data.set(SENT_KEY, JSON.stringify(sent(was)));
+      store.dispatch(change);
+      expect(read(storage, IMPORT_KEY)).toEqual(notes(now));
+      expect(read(storage, SENT_KEY)).toEqual(sent(now));
+      store.dispatch(op({ op: 'undo', args: { entryId: 'e2' } }, today));
+      expect(read(storage, IMPORT_KEY)).toEqual(notes(was));
+      expect(read(storage, SENT_KEY)).toEqual(sent(was));
+    });
+
+    it('takes them with it when the change comes from another device', async () => {
+      const { storage, store } = started();
+      store.dispatch(move);
+      storage.data.set(IMPORT_KEY, JSON.stringify(notes(was)));
+      storage.data.set(SENT_KEY, JSON.stringify(sent(was)));
+      await store.replace(applyOperation(store.doc(), change).doc, new Map());
+      expect(read(storage, IMPORT_KEY)).toEqual(notes(now));
+      expect(read(storage, SENT_KEY)).toEqual(sent(now));
+    });
+
+    it('writes neither after a move', () => {
+      const { storage, store } = started();
+      storage.data.set(IMPORT_KEY, JSON.stringify(notes(was)));
+      storage.data.set(SENT_KEY, JSON.stringify(sent(was)));
+      storage.writes.length = 0;
+      store.dispatch(move);
+      expect(storage.writes).not.toContain(IMPORT_KEY);
+      expect(storage.writes).not.toContain(SENT_KEY);
     });
   });
 

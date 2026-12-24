@@ -776,7 +776,11 @@ export const EXAMPLES: Examples<Shown> = {
         [4, 2],
       ],
     },
-    preview: { dates: [['2026-11-23', '2027-01-24']], planLength: [[1], [12]] },
+    preview: {
+      dates: [['2026-11-23', '2027-01-24']],
+      planLength: [[1], [12]],
+      leftOut: [['5 km', '2027-01-04']],
+    },
     builtFrom: {
       race: [
         [RACE, 'km'],

@@ -1,4 +1,4 @@
-import { InvalidRequestError, logFor, plannedId } from '@plansays/engine';
+import { InvalidRequestError, logFor, plannedId, renamedSessions } from '@plansays/engine';
 import type { IsoDate, Plan, Session } from '@plansays/engine';
 import type { advance } from './chain.js';
 import type { TrainingDocument } from './document.js';
@@ -85,3 +85,29 @@ export function followersStart(
 // A new plan can give its own sessions the same ids
 export const withTimesBefore = (doc: TrainingDocument, date: IsoDate): TrainingDocument =>
   withStartTimes(doc, startTimesBefore(doc.startTimes, date));
+
+// The new planned ids of the current plan's moved sessions, by the old ones. Empty when another plan
+// became current
+export function renamedIn(
+  before: TrainingDocument,
+  after: TrainingDocument,
+): ReadonlyMap<string, string> {
+  const [was, now] = [before.chain, after.chain];
+  if (was === undefined || now === undefined || was.currentId !== now.currentId) return new Map();
+  return renamedSessions(was.current.plan, now.current.plan);
+}
+
+// `after` with each time still on its session, when a change gave that a new planned id
+export function withTimesFollowing(
+  before: TrainingDocument,
+  after: TrainingDocument,
+): TrainingDocument {
+  const times = Object.entries(after.startTimes ?? {});
+  if (times.length === 0) return after;
+  const renamed = renamedIn(before, after);
+  if (!times.some(([id]) => renamed.has(id))) return after;
+  return withStartTimes(
+    after,
+    Object.fromEntries(times.map(([id, time]) => [renamed.get(id) ?? id, time])),
+  );
+}

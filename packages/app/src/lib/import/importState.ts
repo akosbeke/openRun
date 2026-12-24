@@ -78,6 +78,28 @@ export function saveImportState(
   return storage.setItem(IMPORT_KEY, JSON.stringify(state));
 }
 
+// The same state when it names none of the renamed sessions. planId: the archive id of their plan
+export function withRenamed(
+  state: ImportState,
+  planId: string,
+  renamed: ReadonlyMap<string, string>,
+): ImportState {
+  const { fromWatch, treadmill } = state;
+  const waits = (t: ImportState['treadmill'][number]) => t.planId === planId;
+  const named =
+    fromWatch.some((f) => renamed.has(f.plannedId)) ||
+    treadmill.some((t) => waits(t) && renamed.has(t.plannedId));
+  if (!named) return state;
+  const follow = <T extends Keyed>(item: T): T => ({
+    ...item,
+    plannedId: renamed.get(item.plannedId) ?? item.plannedId,
+  });
+  return {
+    fromWatch: fromWatch.map(follow),
+    treadmill: treadmill.map((t) => (waits(t) ? follow(t) : t)),
+  };
+}
+
 // The same list when the run does not wait for its speeds
 export function withoutTreadmillRun(
   treadmill: ImportState['treadmill'],

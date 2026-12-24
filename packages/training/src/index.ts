@@ -24,6 +24,7 @@ export {
   canSetStartTime,
   followersStart,
   isStartTime,
+  renamedIn,
   startTimeOf,
   startTimesBefore,
 } from './startTimes.js';

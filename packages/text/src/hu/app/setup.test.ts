@@ -279,7 +279,10 @@ describe('the pages of setup', () => {
   });
 
   it('labels the preview', () => {
-    const { dates, ...preview } = setup.preview;
+    const { dates, leftOut, ...preview } = setup.preview;
+    expect(leftOut('Hosszú futás', '2027-01-11')).toBe(
+      'Hosszú futás, jan. 11., hétfő: ez az edzés kimarad, mert akkor már a következő terved tart. Ha meg szeretnéd tartani, előbb tedd át egy korábbi napra.',
+    );
     expect(preview).toEqual({
       planLength: expect.any(Function),
       create: 'Terv létrehozása',

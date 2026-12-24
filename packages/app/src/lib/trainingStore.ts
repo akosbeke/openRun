@@ -6,7 +6,13 @@ import type {
   RunRecord,
   RunSummary,
 } from '@plansays/engine';
-import { applyOperation, fitnessAfter, rebuildNext, seedFitnessLog } from '@plansays/training';
+import {
+  applyOperation,
+  fitnessAfter,
+  rebuildNext,
+  renamedIn,
+  seedFitnessLog,
+} from '@plansays/training';
 import type {
   ChainState,
   ImportState,
@@ -28,6 +34,7 @@ import {
   IMPORT_KEY,
   loadImportState,
   saveImportState,
+  withRenamed,
   withoutTreadmillRun,
 } from './import/importState';
 import { PLAN_KEY, loadPlan, saveChain } from './planStore';
@@ -38,6 +45,7 @@ import { loadDraft, saveDraft } from './setup/storage';
 import { loadStartTimes, replaceStartTimes } from './startTimeStore';
 import type { TrackStore } from './trackStore';
 import { UNIT_KEY, loadUnit, saveUnit } from './unit';
+import { renameSent } from './watch/sync';
 
 // saved: every key but the fitness log is on disk
 // archiveFailed: a past plan could not be written, so neither could the chain nor the log
@@ -211,8 +219,19 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     if (treadmill !== state.treadmill) dirty.importState = { ...state, treadmill };
   }
 
+  // The phone's own notes name sessions by planned id, so they follow one that got another
+  function followRenamed(after: TrainingDocument): void {
+    const renamed = renamedIn(doc, after);
+    if (renamed.size === 0 || after.chain === undefined) return;
+    const state = dirty.importState ?? loadImportState(storage);
+    const followed = withRenamed(state, after.chain.currentId, renamed);
+    if (followed !== state) dirty.importState = followed;
+    if (!deps.held()) renameSent(storage, renamed);
+  }
+
   // Marks what differs from the document shown, then shows `after`
   function show(after: TrainingDocument, tracks: ReadonlyMap<string, string>): void {
+    followRenamed(after);
     const before = doc;
     for (const [id, track] of tracks) {
       dirty.tracks.set(id, track);

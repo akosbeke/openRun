@@ -311,6 +311,8 @@ export function setupText(f: Format, { nearDayTitle }: Shared): Text['setup'] {
       planLength: weeksText,
       openEnded: 'ohne Enddatum',
       warnings: 'Hinweise',
+      leftOut: (session, date) =>
+        `${session}, ${f.date(date, 'weekdayShort')}: Diese Einheit fällt weg, weil dein nächster Plan dann schon läuft. Wenn du sie behalten willst, verschiebe sie zuerst auf einen früheren Tag.`,
       builtFrom: 'Deine Angaben',
       change: CHANGE,
     },

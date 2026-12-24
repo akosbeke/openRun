@@ -1,4 +1,4 @@
-import { InvalidRequestError, plannedId } from '@plansays/engine';
+import { InvalidRequestError, moveSession, plannedId } from '@plansays/engine';
 import type { IsoDate, Plan, RunSession, Session } from '@plansays/engine';
 import { applyOperation } from './apply.js';
 import { rebuildNext } from './chain.js';
@@ -309,4 +309,31 @@ describe('a start time after a new plan', () => {
     expect(advanced.pastPlans).toHaveLength(1);
     expect(advanced.startTimes).toEqual(timed.startTimes);
   });
+});
+
+it('follows a moved session to the planned day new running days give it, and back on undo', () => {
+  const today = '2026-12-01';
+  const longRun = '2026-12-07-run-1';
+  const { proposed } = moveSession(plan, longRun, '2026-12-06');
+  const moved = { ...doc, chain: rebuildNext(newChainState(proposed, 'c1'), 'km') };
+  const timed = setTime(moved, planned(moved, longRun), '09:00', today);
+  const days = {
+    availableDays: ['mon', 'tue', 'thu', 'sat'],
+    longRunDay: 'sat',
+    runsPerWeek: 4,
+  } as const;
+  const after = apply(
+    timed,
+    {
+      op: 'changeDays',
+      args: { change: { from: '2026-12-07', days } },
+      entry: { id: 'e1', note: { kind: 'easeBackIn' } },
+    },
+    today,
+  );
+  expect(after.startTimes).toEqual({ '2026-12-12-run-1': '09:00' });
+  expect(planned(after, '2026-12-12-run-1').date).toBe('2026-12-06');
+  expect(planned(after, longRun).date).toBe('2026-12-07');
+  const undone = apply(after, { op: 'undo', args: { entryId: 'e1' } }, today);
+  expect(undone.startTimes).toEqual(timed.startTimes);
 });

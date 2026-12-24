@@ -60,6 +60,12 @@ describe('the pages of setup', () => {
     });
   });
 
+  it('says that a moved session drops out of a next plan', () => {
+    expect(setup.preview.leftOut('Long run', '2027-01-11')).toBe(
+      'Long run, Mon 11 Jan: this session drops out, as your next plan has started by then. To keep it, move it to an earlier day first.',
+    );
+  });
+
   it('gives the dates of the previewed plan, as the region writes them', () => {
     expect(setup.preview.dates('2026-11-23', '2027-01-24')).toBe('23 Nov – 24 Jan');
     expect(textFor('en', 'US').setup.preview.dates('2026-11-23', '2027-01-24')).toBe(

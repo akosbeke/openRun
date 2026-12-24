@@ -102,6 +102,17 @@ export function forgetSent(storage: Storage, planIds: readonly string[]): void {
   storage.setItem(SENT_KEY, JSON.stringify(Object.fromEntries(sent)));
 }
 
+// A workout sent before a change gave its session another planned id is still that session's
+export function renameSent(storage: Storage, renamed: ReadonlyMap<string, string>): void {
+  const { sent, readable } = readSent(storage);
+  if (!readable || !Object.values(sent).some((e) => renamed.has(e.plannedId))) return;
+  const followed = Object.entries(sent).map(([planId, e]): [string, SentEntry] => [
+    planId,
+    { ...e, plannedId: renamed.get(e.plannedId) ?? e.plannedId },
+  ]);
+  storage.setItem(SENT_KEY, JSON.stringify(Object.fromEntries(followed)));
+}
+
 // The session a workout was scheduled from; a plan's sessions after its chain end give way to the
 // plan that follows it, as in watchSchedule
 function scheduledSession(plans: readonly Plan[], sessionId: string) {
