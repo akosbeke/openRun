@@ -1,18 +1,15 @@
-import { createHash } from 'node:crypto';
 import { calendarWords } from '@plansays/text';
 import { boundedTime, calendarEntries } from '@plansays/training';
 import type { AppDeps } from './app.js';
 import type { Database } from './db.js';
-import { loadDocument, readUpdatedAt } from './documents.js';
+import { loadDocument, readPosition, readUpdatedAt } from './documents.js';
 import { json, type Reply, type Request, type Router } from './http.js';
 import { calendarText, type IcalEvent } from './ical.js';
 import { accountText } from './language.js';
-import { hashSecret, newSecret } from './secrets.js';
+import { hashSecret, newSecret, sha256 } from './secrets.js';
 
 const NAME = 'Plan Says Run';
 const FILE = /^([A-Za-z0-9_-]{43})\.ics$/;
-
-const sha256 = (text: string): string => createHash('sha256').update(text).digest('hex');
 
 /** The secret address of the account's calendar, given once; an earlier one stops working. */
 export function makeCalendarLink(
@@ -46,6 +43,7 @@ interface LinkRow {
   account_id: number;
   created_at: string;
   time_zone: string | null;
+  locale: string | null;
 }
 
 /** The link of a requested file name, if it is live: its account exists and is not disabled. */
@@ -54,7 +52,7 @@ function findLink(db: Database, file: string): LinkRow | undefined {
   if (secret === undefined) return undefined;
   return db
     .prepare(
-      `SELECT l.account_id, l.created_at, a.time_zone
+      `SELECT l.account_id, l.created_at, a.time_zone, a.locale
        FROM calendar_links l JOIN accounts a ON a.id = l.account_id
        WHERE l.secret_hash = ? AND a.disabled = 0`,
     )
@@ -83,11 +81,24 @@ const hasVersion = (req: Request, etag: string): boolean =>
 
 export function registerCalendarLink(router: Router, deps: AppDeps): void {
   const { db } = deps;
+  // New at every start: another version of the server may write the same training another way
+  const run = newSecret();
+
+  // From all the calendar is made of, so an unchanged one is answered without making it
+  function etagOf({ account_id: accountId, created_at: madeAt, time_zone, locale }: LinkRow) {
+    const { generation, version } = readPosition(db, accountId) ?? {};
+    return `"${sha256(JSON.stringify([run, generation, version, madeAt, time_zone, locale]))}"`;
+  }
+
   router.get('/calendar/:file', (req): Reply => {
     const link = findLink(db, req.params['file'] ?? '');
     if (!link) return json(404, { status: 'notFound' });
     const accountId = link.account_id;
     req.account = accountId;
+    const etag = etagOf(link);
+    const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' };
+    const contentType = 'text/calendar; charset=utf-8';
+    if (hasVersion(req, etag)) return { status: 304, contentType, body: '', headers };
     const body = calendarText({
       name: NAME,
       events: accountEvents(db, accountId),
@@ -95,11 +106,6 @@ export function registerCalendarLink(router: Router, deps: AppDeps): void {
       stamp: new Date(readUpdatedAt(db, accountId) ?? link.created_at),
       timeZone: link.time_zone ?? undefined,
     });
-    const etag = `"${sha256(body)}"`;
-    const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' };
-    const contentType = 'text/calendar; charset=utf-8';
-    return hasVersion(req, etag)
-      ? { status: 304, contentType, body: '', headers }
-      : { status: 200, contentType, body, headers };
+    return { status: 200, contentType, body, headers };
   });
 }

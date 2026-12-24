@@ -5,9 +5,11 @@ export function newSecret(): string {
   return randomBytes(32).toString('base64url');
 }
 
-export function hashSecret(secret: string): string {
-  return createHash('sha256').update(secret, 'utf8').digest('hex');
+export function sha256(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
 }
+
+export const hashSecret = (secret: string): string => sha256(secret);
 
 /** Constant-time comparison; hashing first makes the lengths equal. */
 export function sameSecret(a: string, b: string): boolean {

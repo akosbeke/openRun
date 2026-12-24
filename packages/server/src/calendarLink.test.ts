@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { plannedId } from '@plansays/engine';
 import type { IsoDate, PlanRequest, Session } from '@plansays/engine';
-import { textFor } from '@plansays/text';
+import { calendarWords, textFor } from '@plansays/text';
 import {
   applyOperation,
   calendarEntries,
@@ -11,6 +11,8 @@ import {
   type OperationBody,
   type TrainingDocument,
 } from '@plansays/training';
+import type { AddressInfo } from 'node:net';
+import { createApp } from './app.js';
 import { calendarLinkMadeAt, makeCalendarLink, removeCalendarLink } from './calendarLink.js';
 import { clearTraining, createDocument, updateDocument } from './documents.js';
 import { PasswordHasher } from './passwords.js';
@@ -110,6 +112,12 @@ describe('the calendar address', () => {
     expect(lines).toContain('X-WR-CALNAME:Plan Says Run');
     expect(lines).toContain(`SUMMARY:${title.replaceAll(',', String.raw`\,`)}`);
     expect(lines).toContain(`DTSTART;TZID=Europe/Budapest:${run.date.replaceAll('-', '')}T180000`);
+    const entry = calendarEntries(timed).find((e) => e.session.id === run.id);
+    const { description = '' } = entry ? calendarWords(entry, 'mi', textFor('hu', 'HU')) : {};
+    expect(description).not.toBe('');
+    expect(lines).toContain(
+      `DESCRIPTION:${description.replace(/[;,]/g, String.raw`\$&`).replaceAll('\n', String.raw`\n`)}`,
+    );
     expect(lines).toContain('DTSTAMP:20261209T110000Z');
     expect(lines.filter((l) => l === 'BEGIN:VEVENT')).toHaveLength(calendarEntries(timed).length);
   });
@@ -179,6 +187,46 @@ describe('a calendar that did not change', () => {
       expect(await res.text()).toBe('');
     }
     expect((await ask(address, '"other"')).status).toBe(200);
+  });
+
+  it('is not even read', async () => {
+    const address = link(ada);
+    const etag = (await fetch(address)).headers.get('etag') ?? '';
+    server.db.prepare(`UPDATE documents SET document = '{' WHERE account_id = ?`).run(ada);
+    expect((await ask(address, etag)).status).toBe(304);
+    expect((await fetch(address)).status).toBe(500);
+  });
+
+  it.each([
+    ['language', 'locale', 'hu-HU'],
+    ['time zone', 'time_zone', 'Asia/Tokyo'],
+  ])('is sent again when only the %s changed', async (_what, column, value) => {
+    updateDocument(server.db, ada, timed, 1, LATER);
+    const address = link(ada);
+    const first = await fetch(address);
+    server.db.prepare(`UPDATE accounts SET ${column} = ? WHERE id = ?`).run(value, ada);
+    const res = await ask(address, first.headers.get('etag') ?? '');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('etag')).not.toBe(first.headers.get('etag'));
+    expect(await res.text()).not.toBe(await first.text());
+  });
+
+  // A newer version of the server may write the same training another way
+  it('is sent again by a server that was started anew', async () => {
+    const address = link(ada);
+    const etag = (await fetch(address)).headers.get('etag') ?? '';
+    const next = createApp({
+      config: { publicUrl: new URL(server.url), dataDir: '', port: 0, trustProxy: false },
+      db: server.db,
+      clock: () => NOW,
+      log: () => undefined,
+    });
+    await new Promise<void>((resolve) => next.listen(0, '127.0.0.1', resolve));
+    const { port } = next.address() as AddressInfo;
+    const res = await ask(`http://127.0.0.1:${port}${new URL(address).pathname}`, etag);
+    next.closeAllConnections();
+    await new Promise((resolve) => next.close(resolve));
+    expect(res.status).toBe(200);
   });
 
   it('is sent again after a change of the training', async () => {
