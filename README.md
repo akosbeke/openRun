@@ -20,7 +20,8 @@ install, no account.
 
 A good training plan shouldn't need a subscription. There are no ads, no tracking and no
 points to collect. Your training stays on your phone, or on your own server if you want one.
-If you turn on the calendar, your sessions also go to your calendar account, such as iCloud.
+If you turn on the calendar, or make a calendar link on your server, your sessions also go to your
+calendar account, such as iCloud.
 
 ## What it does
 

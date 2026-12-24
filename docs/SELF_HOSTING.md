@@ -179,9 +179,12 @@ only once, and subscribe to it in your calendar app. Changes can take hours to s
 Google Calendar. Google Calendar also needs a server that can be reached from the internet, so it doesn't
 work with an address that is only in your Tailscale network.
 
-Anyone with the link can see your sessions and when you ran. If it got into the wrong hands, replace or
-remove it on the same page: the old one stops working at once. In the iPhone app, use this or the
-Calendar switch in Settings, not both, or you see each session twice.
+Anyone with the link can see your sessions, and when and how far you ran. If it got into the wrong hands,
+replace or remove it on the same page: the old one stops working at once. In the iPhone app, use this or
+the Calendar switch in Settings, not both, or you see each session twice.
+
+The calendar is in the language and time zone your app last synced with. If you delete your training on
+the server, the link stays, and the calendar is empty until new training is uploaded.
 
 ## 7. Invite others
 
@@ -284,7 +287,8 @@ again. Runners who joined after the backup have no account any more. Send them a
 connect, their phone uploads its training.
 
 Calendar links are also those of that day: one that was replaced or removed since works again, and a newer
-one doesn't. Whoever changed theirs should replace it on `/account`.
+one doesn't. Whoever replaced theirs should replace it again on `/account`, and whoever removed theirs
+should remove it again.
 
 ## Move to another machine
 
@@ -395,8 +399,8 @@ may hold the full address of a calendar link: keep it private.
 - **You, who run the server,** can read all of it by opening the file. It isn't encrypted. The admin
   pages don't show training, but that is no protection against the person who owns the machine.
 - **A runner** sees only their own training.
-- **Anyone with a runner's calendar link** sees that runner's sessions and when they ran, but no heart rate or
-  notes.
+- **Anyone with a runner's calendar link** sees that runner's sessions, and when and how far they ran, but
+  no heart rate or notes.
 - **An assistant** sees only what its runner allowed. What it reads goes to the company behind the
   assistant.
 - **Anyone who gets a backup** can read all of it.

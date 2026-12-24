@@ -60,8 +60,8 @@ key. `scripts/smoke.sh` drives the same flow with curl. The runner can disconnec
 account page (`/account`).
 
 Changing the password on `/account` keeps every connected device. After changing a password that
-leaked, also disconnect the devices on `/account`. A password reset by the admin disconnects all of
-them, and removes the calendar link.
+leaked, also disconnect the devices on `/account`, and replace or remove the calendar link. A password
+reset by the admin disconnects all devices and removes the calendar link.
 
 ## Calendar link
 
@@ -69,12 +69,15 @@ On `/account`, a runner can make a link to their sessions, `<PUBLIC_URL>/calenda
 subscribe to it in any calendar app. It follows the plan, but the calendar app decides how often it
 looks: a change can take hours to show, and longer in Google Calendar.
 
-- Anyone with the link can see the sessions and when the runner ran. It gives no heart rate, effort
-  rating or notes, and nothing can be changed through it.
+- Anyone with the link can see the sessions, and when and how far the runner ran. It gives no heart
+  rate, effort rating or notes, and nothing can be changed through it.
+- It is in the language and time zone the runner's app last synced with.
 - The page shows the address only once, and the database has only its hash. Each account has one link:
   replacing or removing it on `/account` ends the old address at once.
 - A password change keeps the link. A password reset by the admin removes it, and a disabled account's
-  link doesn't answer.
+  link answers "not found".
+- Deleting the training on the server keeps the link. The calendar is empty until new training is
+  uploaded.
 - Google Calendar loads the address from Google's own servers, so it only works if the server can be
   reached from the internet.
 - The server's log shows `/calendar/…` in place of the address. The access log of a reverse proxy may
