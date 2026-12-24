@@ -132,7 +132,7 @@ export function serverText(
 
     connect: {
       title: 'Csatlakozás szerverhez',
-      optional: 'Nem kötelező. Szerver nélkül minden ezen a telefonon marad.',
+      optional: 'Nem kötelező. A Plan Says Run szerver nélkül is működik.',
       note: 'Ha saját szervert üzemeltetsz, az is tárolja az edzésadataidat, így az AI-asszisztensed és egy böngésző is használhatja őket.',
       sub: 'A saját Plan Says Run-szervered címe.',
       address: 'A szerver címe',

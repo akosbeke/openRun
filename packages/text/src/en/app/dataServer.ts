@@ -174,7 +174,7 @@ export function serverText(
 
     connect: {
       title: 'Connect a server',
-      optional: 'Optional. Without one, everything stays on this phone.',
+      optional: 'Optional. Plan Says Run works without one.',
       note: 'A server you run keeps your training, so your AI assistant and a browser can use it too.',
       sub: 'The address of your own Plan Says Run server.',
       address: 'Server address',

@@ -27,7 +27,7 @@ export const WELCOME: Text['welcome'] = {
     healthWithoutWatch:
       'Läufe, die du mit anderen Apps aufzeichnest, kommen über Health dazu. Du kannst sie dann mit deinem Plan verknüpfen.',
     privacy:
-      'Deine Läufe bleiben auf diesem Telefon oder auf deinem eigenen Server. Sonst gehen sie nirgendwohin.',
+      'Deine Läufe bleiben auf diesem Telefon oder auf deinem eigenen Server. Woanders landen sie nur, wenn du das einschaltest.',
     asksNext: (watch) =>
       watch
         ? 'Als Nächstes fragt iOS nach dem Zugriff: zuerst für die Watch, dann für Health.'
@@ -60,7 +60,7 @@ export const WELCOME: Text['welcome'] = {
     option: {
       phone: {
         label: 'Nur auf diesem Telefon',
-        detail: 'Du fängst neu an. Alles bleibt auf diesem iPhone.',
+        detail: 'Du fängst neu an. Dein Training wird auf diesem iPhone gespeichert.',
       },
       server: {
         label: 'Auf meinem Plan-Says-Run-Server',

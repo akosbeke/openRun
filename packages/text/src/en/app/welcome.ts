@@ -4,7 +4,7 @@ import type { Rich } from '../../rich.js';
 const PLACES: Record<TrainingPlace, { label: string; detail: string }> = {
   phone: {
     label: 'This phone only',
-    detail: 'Start fresh. Everything stays on this iPhone.',
+    detail: 'Start fresh. Your training is kept on this iPhone.',
   },
   server: {
     label: 'My Plan Says Run server',
@@ -52,7 +52,8 @@ export const WELCOME = {
     // Without a Watch no run comes back as the session it was planned as, so the runner links it
     healthWithoutWatch:
       'Runs you record with other apps come in through Health, ready to link to your plan.',
-    privacy: 'Your runs stay on this phone, or on your own server. Nothing goes anywhere else.',
+    privacy:
+      'Your runs stay on this phone, or on your own server. They only go anywhere else if you turn that on.',
     asksNext: (watch: boolean): string =>
       watch ? 'iOS asks next: first for the Watch, then for Health.' : 'iOS asks next for Health.',
   },

@@ -29,7 +29,7 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
     history: {
       ask: {
         title: 'Nézd meg a korábbi futásaidat',
-        body: 'A Plan Says Run az Egészség app összes futását beolvassa, bármelyik app rögzítette őket, és bármilyen régiek is, hogy megmutassa az összesítéseidet és a rekordjaidat. Csak az edzéseket, a távot és a pulzust olvassa be, és ezek ezen a telefonon vagy a saját szervereden maradnak.',
+        body: 'A Plan Says Run az Egészség app összes futását beolvassa, bármelyik app rögzítette őket, és bármilyen régiek is, hogy megmutassa az összesítéseidet és a rekordjaidat. Csak az edzéseket, a távot és a pulzust olvassa be, és ezek ezen a telefonon vagy a saját szervereden maradnak. Csak akkor kerül át a futásaid ideje és távja a naptáradba is, ha bekapcsolod a naptárat.',
         action: 'Futásaim beolvasása',
       },
       reading: {

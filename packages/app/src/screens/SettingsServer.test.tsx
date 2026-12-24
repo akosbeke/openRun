@@ -43,7 +43,7 @@ describe('SettingsServer', () => {
   it('offers to connect a server when none is connected', () => {
     render(<SettingsServer date="2026-12-15" server={serverSync(undefined)} />);
     screen.getByText('Connect a server');
-    screen.getByText('Optional. Without one, everything stays on this phone.');
+    screen.getByText('Optional. Plan Says Run works without one.');
     screen.getByText(/A server you run keeps your training/);
   });
 
@@ -67,7 +67,7 @@ describe('SettingsServer', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Saját szerver');
     screen.getByRole('link', { name: 'Vissza a beállításokhoz' });
     screen.getByText('Csatlakozás szerverhez');
-    screen.getByText('Nem kötelező. Szerver nélkül minden ezen a telefonon marad.');
+    screen.getByText('Nem kötelező. A Plan Says Run szerver nélkül is működik.');
     screen.getByText(/^Ha saját szervert üzemeltetsz/);
     cleanup();
 

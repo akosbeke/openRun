@@ -711,8 +711,8 @@ the progress line but no close button.
 
 - **Page 1, "How Plan Says Run works":** three rows with a coloured icon each: your plan, on your Apple
   Watch, back from Apple Health. Under them the privacy line, behind a lock icon: "Your runs stay on
-  this phone, or on your own server. Nothing goes anywhere else." The footer says what iOS asks next, above Continue
-  and a quiet "Not now".
+  this phone, or on your own server. They only go anywhere else if you turn that on." The footer says
+  what iOS asks next, above Continue and a quiet "Not now".
   - **Continue** asks iOS for the Watch, then for Health, then opens page 2.
   - **Not now** opens a sheet, "Continue without access?", with what is missed without each, and
     **Allow access** (as Continue) or **Not now**, which asks nothing, turns the watch off and opens
@@ -798,7 +798,7 @@ light for the top level, T3 to T5 for the pages).
 **Your server page** (T3 connected, T4 not connected), on iPhone only: the round back button and the
 title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from
 here. Back goes to Settings.
-- Not connected: "Connect a server" ("Optional. Without one, everything stays on this phone."), which
+- Not connected: "Connect a server" ("Optional. Plan Says Run works without one."), which
   opens a sheet for the server's address and then the server's own sign-in page. Connected: the host
   with "Signed in as …", a status row, and "Disconnect". The group's note is under the panel.
 - **Status row:** a title and a sub line, a dot and sometimes a quiet button. The dot is green
