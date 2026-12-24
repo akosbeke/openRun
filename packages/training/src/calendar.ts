@@ -11,7 +11,7 @@ import type { ArchivedPlan } from './archive.js';
 import { linkedRunIds } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { startTimeOf } from './startTimes.js';
-import type { StartTime } from './startTimes.js';
+import type { StartTime, StartTimes } from './startTimes.js';
 
 export type EntryTime =
   | { readonly kind: 'day'; readonly date: IsoDate }
@@ -50,9 +50,9 @@ function durationS(session: Session): number {
 
 const statusOf = (plan: Plan, session: Session) => logFor(plan, session.id)?.status;
 
-function plannedTime(doc: TrainingDocument, session: Session): EntryTime {
+function plannedTime(startTimes: StartTimes | undefined, session: Session): EntryTime {
   const { date } = session;
-  const time = startTimeOf(doc, session);
+  const time = startTimeOf({ startTimes }, session);
   return time === undefined
     ? { kind: 'day', date }
     : { kind: 'local', date, time, durationS: durationS(session) };
@@ -114,7 +114,8 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
   const linked = withCopies(runs, linkedRunIds(doc));
   const freeRuns = runs.filter((r) => !linked.has(r.id));
 
-  const foundIn = (id: string, plan: Plan | undefined): Found[] => {
+  // times: those of its sessions
+  const foundIn = (id: string, plan: Plan | undefined, times = doc.startTimes): Found[] => {
     if (plan === undefined) return [];
     return plan.weeks.flatMap((w) =>
       w.sessions.flatMap((session): Found[] => {
@@ -122,7 +123,7 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
         const entry = { id: `${id}/${plannedId(session)}`, session, plan };
         const record = recordOf(doc, freeRuns, plan, session);
         if (record === undefined) {
-          return [{ entry: { ...entry, when: plannedTime(doc, session) } }];
+          return [{ entry: { ...entry, when: plannedTime(times, session) } }];
         }
         const { start, end, distanceM } = record;
         const done = distanceM === undefined ? {} : { distanceM };
@@ -167,7 +168,8 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
 
   if (chain) {
     const { current, currentId, next } = chain;
-    if (next) add(next.plan, foundIn(next.id, next.plan), () => true);
+    // Its sessions can have the ids of current ones, and get no times before it is current
+    if (next) add(next.plan, foundIn(next.id, next.plan, {}), () => true);
     add(current.plan, foundIn(currentId, chainPart(current.plan, next?.plan)), () => true);
   }
   // A plan can be archived already while the stored chain still holds it

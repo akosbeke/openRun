@@ -1,8 +1,10 @@
 import { InvalidRequestError, logFor, plannedId } from '@plansays/engine';
 import type { IsoDate, Plan, Session } from '@plansays/engine';
+import type { advance } from './chain.js';
 import type { TrainingDocument } from './document.js';
 import { chainOf } from './operation.js';
 import type { Operation } from './operation.js';
+import type { ChainState } from './plan.js';
 
 export type StartTime = string; // "HH:MM", 00:00 to 23:59
 // By planned id, so a time stays with its session however the session moves
@@ -66,6 +68,19 @@ export function withStartTime(
 // A planned id starts with its date
 export const startTimesBefore = (times: StartTimes | undefined, date: IsoDate): StartTimes =>
   Object.fromEntries(Object.entries(times ?? {}).filter(([id]) => id.slice(0, 10) < date));
+
+// The first day of the plans an advance moved on to, where the times of the plan before them end.
+// undefined: the plan is still the same
+export function followersStart(
+  before: ChainState,
+  after: ReturnType<typeof advance>,
+): IsoDate | undefined {
+  if (after.state.currentId === before.currentId) return undefined;
+  const ended = after.archived.filter(({ id }) => id !== before.currentId);
+  return [after.state.current, ...ended]
+    .map(({ plan }) => plan.request.startDate)
+    .reduce((first, date) => (date < first ? date : first));
+}
 
 // A new plan can give its own sessions the same ids
 export const withTimesBefore = (doc: TrainingDocument, date: IsoDate): TrainingDocument =>

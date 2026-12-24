@@ -292,7 +292,19 @@ describe('a start time after a new plan', () => {
     expect(startOn(TODAY, setTime(doc, run, '18:00'))).not.toHaveProperty('startTimes');
   });
 
-  it('is kept when the plan moves on to the next one', () => {
+  it('is kept when an open-ended base is only extended', () => {
+    const base: TrainingDocument = {
+      ...doc,
+      chain: rebuildNext(newChainState(fixturePlans.baseOpenEnded, 'c1'), 'km'),
+    };
+    const last = sessions(planOf(base)).at(-1) as Session;
+    const withLast = setTime(base, last, '18:00');
+    const extended = apply(withLast, { op: 'advance', args: {} }, last.date);
+    expect(planOf(extended).weeks.length).toBeGreaterThan(planOf(base).weeks.length);
+    expect(extended.startTimes).toEqual({ [last.id]: '18:00' });
+  });
+
+  it('of a past session is kept when the plan moves on to the next one', () => {
     const advanced = apply(timed, { op: 'advance', args: {} }, '2027-01-25');
     expect(advanced.pastPlans).toHaveLength(1);
     expect(advanced.startTimes).toEqual(timed.startTimes);

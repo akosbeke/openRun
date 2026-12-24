@@ -46,7 +46,7 @@ import { applyProposal, newChainState, recordChange, undoTo, updatePlan } from '
 import type { ChainState } from './plan.js';
 import { applyDeletions, importRuns, runAt, snapshot } from './runImport.js';
 import type { ImportOutcome } from './runImport.js';
-import { withStartTime, withTimesBefore } from './startTimes.js';
+import { followersStart, withStartTime, withTimesBefore } from './startTimes.js';
 
 export type Outcome =
   | { readonly kind: 'none' }
@@ -382,16 +382,19 @@ function changed(doc: TrainingDocument, op: ChainOperation): TrainingDocument {
       return { ...written(doc, after, op.today, { kind: 'raceResult' }), pastPlans };
     }
     case 'advance': {
-      const { state, archived } = advance(chain, op.today, op.at, unit);
+      const advanced = advance(chain, op.today, op.at, unit);
+      const { state, archived } = advanced;
       if (state === chain) return doc;
       // A plan archived before, whose chain was not saved after it, is archived again
       const ids = new Set(archived.map((e) => e.id));
-      return {
+      const after = {
         ...written(doc, state, op.today),
         pastPlans: newestArchivedFirst(
           [...archived].reverse().concat(doc.pastPlans.filter((e) => !ids.has(e.id))),
         ),
       };
+      const start = followersStart(chain, advanced);
+      return start === undefined ? after : withTimesBefore(after, start);
     }
     default: {
       checkNewEntry(doc, chain, op.entry.id, 'entry.id');

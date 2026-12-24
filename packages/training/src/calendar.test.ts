@@ -372,6 +372,46 @@ describe('the plans in the calendar', () => {
     }
   });
 
+  describe('with a start time on a session the next plan takes over', () => {
+    const taken = (d: TrainingDocument) => sessions(d.chain?.next?.plan).map((s) => s.id);
+    const both = currentOf(base).find((s) => taken(lined).includes(s.id)) as Session;
+    const early = currentOf(base)[0] as Session;
+    const timed = setTime(setTime(base, early, '06:30'), both, '18:00');
+    const lineUp = (d: TrainingDocument) =>
+      apply(d, { op: 'lineUp', args: { request } }, '2026-12-15');
+    const at = (d: TrainingDocument, session: Session) =>
+      calendarEntries(d).filter((e) => plannedId(e.session) === session.id);
+    const local = (session: Session, time: string) =>
+      expect.objectContaining({ kind: 'local', date: session.date, time });
+
+    it('give the next plan no time, and keep those of the days before it', () => {
+      const d = lineUp(timed);
+      expect(at(d, both).map((e) => [e.id, e.when])).toEqual([
+        [`${d.chain?.next?.id}/${both.id}`, { kind: 'day', date: both.date }],
+      ]);
+      expect(at(d, early).map((e) => e.when)).toEqual([local(early, '06:30')]);
+    });
+
+    it('have the time again when the next plan is removed', () => {
+      const d = apply(lineUp(timed), { op: 'removeLined', args: {} }, '2026-12-16');
+      expect(at(d, both).map((e) => e.when)).toEqual([local(both, '18:00')]);
+    });
+
+    it('keep only the times of the past days once the next plan is current', () => {
+      const d = apply(lineUp(timed), { op: 'advance', args: {} }, START);
+      expect(d.startTimes).toEqual({ [early.id]: '06:30' });
+      expect(at(d, both).map((e) => e.when)).toEqual([{ kind: 'day', date: both.date }]);
+      expect(at(d, early).map((e) => e.when)).toEqual([local(early, '06:30')]);
+    });
+
+    it('have no such time either when several plans ended at once', () => {
+      const d = apply(lineUp(timed), { op: 'advance', args: {} }, '2028-03-01');
+      expect(d.pastPlans.length).toBeGreaterThan(1);
+      expect(d.startTimes).toEqual({ [early.id]: '06:30' });
+      expect(at(d, both).map((e) => e.when)).toEqual([{ kind: 'day', date: both.date }]);
+    });
+  });
+
   it('keep the id of a session that moves', () => {
     const toDate = '2026-12-13';
     const moved = change(doc, { op: 'moveSession', args: { sessionId: upcoming.id, toDate } });
