@@ -166,9 +166,18 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
   const live = [chain?.currentId, chain?.next?.id];
   for (const past of pastPlans) if (!live.includes(past.id)) addPast(past);
 
-  return byPlan
-    .reverse()
-    .flat()
+  const entries = byPlan.reverse().flat();
+  // A recorded run wins over a log by hand of the same session, also a newer plan's
+  const recorded = new Set(
+    entries.filter((e) => e.done !== undefined).map((e) => plannedId(e.session)),
+  );
+  return entries
+    .filter(
+      ({ plan, session, done }) =>
+        done !== undefined ||
+        logFor(plan, session.id)?.status !== 'done' ||
+        !recorded.has(plannedId(session)),
+    )
     .sort((a, b) =>
       a.session.date < b.session.date ? -1 : a.session.date > b.session.date ? 1 : 0,
     );

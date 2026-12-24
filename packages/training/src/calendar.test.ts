@@ -573,6 +573,24 @@ describe('two versions of one plan in the calendar', () => {
     }
   });
 
+  it('show the recorded run when the newer one has it logged by hand', () => {
+    const newer = withRuns(logged(doc, first, { status: 'done' }), r1);
+    const d = checkDocument({ ...newer, pastPlans: [copyOf(ran, 'abandoned', AT)] });
+    const shown = calendarEntries(d).filter((e) => plannedId(e.session) === first.id);
+    expect(shown.map((e) => [e.id, e.when])).toEqual([[`copy/${first.id}`, exact(r1)]]);
+  });
+
+  it('show both runs when each has another one recorded', () => {
+    const r2 = record('r2', first.date, {
+      start: `${first.date}T06:00:00.000Z`,
+      end: `${first.date}T07:00:00.000Z`,
+    });
+    const newer = withRuns(logged(doc, first, { status: 'done', runId: 'r2' }), r1, r2);
+    const d = checkDocument({ ...newer, pastPlans: [copyOf(ran, 'abandoned', AT)] });
+    expect(entryOf(d, `c1/${first.id}`)?.when).toEqual(exact(r2));
+    expect(entryOf(d, `copy/${first.id}`)?.when).toEqual(exact(r1));
+  });
+
   it('show a recorded activity once', () => {
     const DATE = '2026-12-12';
     const hiking = change(doc, {
