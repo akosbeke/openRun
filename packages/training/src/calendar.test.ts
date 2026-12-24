@@ -7,6 +7,7 @@ import type {
   RunSession,
   RunSummary,
   Session,
+  SessionLog,
   TuneUpSession,
 } from '@plansays/engine';
 import { applyOperation } from './apply.js';
@@ -14,6 +15,7 @@ import type { ArchivedPlan } from './archive.js';
 import { calendarEntries } from './calendar.js';
 import type { CalendarEntry } from './calendar.js';
 import { rebuildNext } from './chain.js';
+import { checkDocument } from './check.js';
 import { emptyDocument } from './document.js';
 import type { TrainingDocument } from './document.js';
 import { makeOperation } from './operation.js';
@@ -86,7 +88,7 @@ const withRuns = (d: TrainingDocument, ...list: RunSummary[]): TrainingDocument 
 function logged(
   d: TrainingDocument,
   session: Session,
-  log: { status: 'done' | 'skipped'; runId?: string },
+  log: Pick<SessionLog, 'status' | 'runId' | 'skipReason'>,
 ): TrainingDocument {
   if (d.chain === undefined) throw new Error('expected a plan');
   const { current } = d.chain;
@@ -447,6 +449,43 @@ describe('an abandoned plan in the calendar', () => {
     expect(entryOf(left, `c1/${race.id}`)).toBeUndefined();
   });
 
+  it('keeps a race run before it was archived on a local day ahead of UTC', () => {
+    // Sydney: the race day starts at 13:00 UTC the day before
+    const run = record('r1', race.date, {
+      start: '2027-01-23T21:00:00.000Z',
+      end: '2027-01-23T21:50:00.000Z',
+    });
+    const id = `c1/${race.id}`;
+    const ran = withRuns(doc, run);
+    expect(entryOf(ran, id)?.when).toEqual(exact(run));
+    const after = startPlan(ran, 'p2', race.date, race.date);
+    const archivedAt = (at: string) => ({
+      ...after,
+      pastPlans: after.pastPlans.map((p) => ({ ...p, archivedAt: at })),
+    });
+    expect(entryOf(archivedAt('2027-01-23T23:30:00.000Z'), id)?.when).toEqual(exact(run));
+    expect(entryOf(archivedAt('2027-01-23T20:30:00.000Z'), id)).toBeUndefined();
+  });
+
+  it('keeps an activity done later on the day it was archived, before the next plan starts', () => {
+    const hiking = change(doc, {
+      op: 'addActivity',
+      args: { activity: { date: today, type: 'hike', minutes: 90 } },
+    });
+    const id = `c1/${currentOf(hiking).find((s) => s.kind === 'activity')?.id}`;
+    const hike: ActivityRecord = {
+      id: 'a1',
+      source: { bundleId: 'com.apple.health' },
+      start: `${today}T15:00:00.000Z`,
+      end: `${today}T16:00:00.000Z`,
+      date: today,
+      type: 'hike',
+      durationS: 3600,
+    };
+    const after = startPlan({ ...hiking, activities: [hike] }, 'p2', '2026-12-14', today);
+    expect(entryOf(after, id)?.when).toEqual(exact(hike));
+  });
+
   it('keeps entries when there is no plan after it', () => {
     const { pastPlans } = startPlan(doc, 'p2', '2026-12-14', today);
     expect(ids({ ...emptyDocument, pastPlans })).toEqual(upTo(today));
@@ -468,7 +507,115 @@ describe('a completed plan in the calendar', () => {
   });
 
   it('gives no second entry when it is archived while still in the chain', () => {
-    const pastPlans = apply(doc, { op: 'advance', args: {} }, '2027-01-25').pastPlans;
+    const ran = logged(doc, past[0], { status: 'done' });
+    const { pastPlans } = apply(ran, { op: 'advance', args: {} }, '2027-01-25');
     expect(calendarEntries({ ...doc, pastPlans })).toEqual(calendarEntries(doc));
   });
+});
+
+// Restoring a backup archives the device's version of a plan under a new id when the two differ
+describe('two versions of one plan in the calendar', () => {
+  const [first, second] = past;
+  const r1 = record('r1', first.date);
+  const raced = record('race', race.date, {
+    start: `${race.date}T07:00:00.000Z`,
+    end: `${race.date}T08:00:00.000Z`,
+  });
+  const ran = logged(doc, first, { status: 'done', runId: 'r1' });
+  const copyOf = (
+    d: TrainingDocument,
+    outcome: ArchivedPlan['outcome'],
+    archivedAt: string,
+  ): ArchivedPlan => ({
+    id: 'copy',
+    plan: d.chain?.current.plan as Plan,
+    history: [],
+    outcome,
+    archivedAt,
+  });
+  const sessionIds = (d: TrainingDocument, planId?: string) =>
+    (planId === undefined ? calendarEntries(d) : entriesOf(d, planId)).map((e) =>
+      e.id.slice(e.id.indexOf('/') + 1),
+    );
+  const AT = `${TODAY}T12:00:00.000Z`;
+
+  it('show a finished run once when the older one was abandoned', () => {
+    const older = copyOf(logged(ran, second, { status: 'done' }), 'abandoned', AT);
+    const d = checkDocument({ ...withRuns(ran, r1), pastPlans: [older] });
+    expect(entryOf(d, `c1/${first.id}`)?.when).toEqual(exact(r1));
+    // Only the run logged by hand in the older one alone is added
+    expect(sessionIds(d, 'copy')).toEqual([second.id]);
+  });
+
+  it('show each session once when both were completed', () => {
+    const { pastPlans, ...after } = apply(
+      withRuns(ran, raced, r1),
+      { op: 'advance', args: {} },
+      '2027-01-25',
+    );
+    const older = copyOf(
+      logged(ran, second, { status: 'skipped', skipReason: 'noTime' }),
+      'completed',
+      '2027-01-25T09:00:00.000Z',
+    );
+    const d = checkDocument({ ...after, pastPlans: [...pastPlans, older] });
+    expect(sessionIds(d, 'c1')).toEqual(sessions(plan).map((s) => s.id));
+    expect(entryOf(d, `c1/${race.id}`)?.when).toEqual(exact(raced));
+    expect(entriesOf(d, 'copy')).toEqual([]);
+  });
+
+  it('show a run logged by hand once when the newer one has it as done too', () => {
+    const older = copyOf(logged(doc, first, { status: 'done' }), 'abandoned', AT);
+    for (const newer of [logged(doc, first, { status: 'done' }), withRuns(ran, r1)]) {
+      const d = checkDocument({ ...newer, pastPlans: [older] });
+      expect(sessionIds(d).filter((id) => id === first.id)).toHaveLength(1);
+      expect(entriesOf(d, 'copy')).toEqual([]);
+    }
+  });
+
+  it('show a recorded activity once', () => {
+    const DATE = '2026-12-12';
+    const hiking = change(doc, {
+      op: 'addActivity',
+      args: { activity: { date: DATE, type: 'hike', minutes: 90 } },
+    });
+    const activities: ActivityRecord[] = [
+      {
+        id: 'a1',
+        source: { bundleId: 'com.apple.health' },
+        start: `${DATE}T08:00:00.000Z`,
+        end: `${DATE}T09:00:00.000Z`,
+        date: DATE,
+        type: 'hike',
+        durationS: 3600,
+      },
+    ];
+    const older = copyOf(hiking, 'abandoned', '2026-12-13T12:00:00.000Z');
+    const d = checkDocument({ ...hiking, activities, pastPlans: [older] });
+    expect(calendarEntries(d).filter((e) => e.done !== undefined)).toHaveLength(1);
+    expect(entriesOf(d, 'copy')).toEqual([]);
+  });
+});
+
+it('gives two activities of one type on one day the same record', () => {
+  const DATE = '2026-12-12';
+  const cycle = {
+    op: 'addActivity',
+    args: { activity: { date: DATE, type: 'cycle', minutes: 30 } },
+  } as const;
+  const entry = { id: 'e2', note: { kind: 'easeBackIn' } } as const;
+  const twice = apply(change(doc, cycle), { ...cycle, entry });
+  const ride: ActivityRecord = {
+    id: 'a1',
+    source: { bundleId: 'com.apple.health' },
+    start: `${DATE}T08:00:00.000Z`,
+    end: `${DATE}T08:30:00.000Z`,
+    date: DATE,
+    type: 'cycle',
+    durationS: 1800,
+  };
+  const rides = calendarEntries({ ...twice, activities: [ride] }).filter(
+    (e) => e.session.kind === 'activity',
+  );
+  expect(rides.map((e) => e.when)).toEqual([exact(ride), exact(ride)]);
 });

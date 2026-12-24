@@ -63,13 +63,15 @@ const lowest = <T>(items: readonly T[], value: (item: T) => number): T | undefin
     undefined,
   );
 
+type RecordedItem = RunSummary | ActivityRecord;
+
 // What was recorded for a session. freeRuns: the runs no session is linked to
 function recordOf(
   doc: TrainingDocument,
   freeRuns: readonly RunSummary[],
   plan: Plan,
   session: Session,
-): RunSummary | ActivityRecord | undefined {
+): RecordedItem | undefined {
   switch (session.kind) {
     case 'run': {
       const runId = logFor(plan, session.id)?.runId;
@@ -98,55 +100,76 @@ function recordOf(
 const leftEarly = ({ outcome, plan, end }: ArchivedPlan): boolean =>
   outcome === 'abandoned' || (end === undefined && isOpenEndedBase(plan));
 
+type Found = { readonly entry: CalendarEntry; readonly record?: RecordedItem };
+
 export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[] {
   const { chain, pastPlans, runs } = doc;
   const linked = withCopies(runs, linkedRunIds(doc));
   const freeRuns = runs.filter((r) => !linked.has(r.id));
 
-  const entriesOf = (id: string, plan: Plan | undefined): CalendarEntry[] =>
+  const foundIn = (id: string, plan: Plan | undefined): Found[] =>
     (plan?.weeks ?? []).flatMap((w) =>
-      w.sessions.flatMap((session): CalendarEntry[] => {
+      w.sessions.flatMap((session): Found[] => {
         if (plan === undefined || logFor(plan, session.id)?.status === 'skipped') return [];
         const entry = { id: `${id}/${plannedId(session)}`, session, plan };
         const record = recordOf(doc, freeRuns, plan, session);
-        if (record === undefined) return [{ ...entry, when: plannedTime(doc, session) }];
+        if (record === undefined) {
+          return [{ entry: { ...entry, when: plannedTime(doc, session) } }];
+        }
         const { start, end, distanceM } = record;
         const done = distanceM === undefined ? {} : { distanceM };
-        return [{ ...entry, when: { kind: 'exact', start, end }, done }];
+        return [{ entry: { ...entry, when: { kind: 'exact', start, end }, done }, record }];
       }),
     );
 
-  const pastEntries = (past: ArchivedPlan, laterStarts: readonly IsoDate[]): CalendarEntry[] => {
+  // Filled plan by plan, newest first: a restored backup can leave two versions of one plan, and
+  // the newer one shows what both hold
+  const claimed = new Set<RecordedItem>();
+  const doneIds = new Set<string>();
+  const starts: IsoDate[] = [];
+  const byPlan: CalendarEntry[][] = [];
+  const isDone = ({ entry, record }: Found): boolean =>
+    record !== undefined || logFor(entry.plan, entry.session.id)?.status === 'done';
+
+  const add = (plan: Plan, found: readonly Found[], keep: (f: Found) => boolean): void => {
+    const kept = found.filter((f) => (f.record === undefined || !claimed.has(f.record)) && keep(f));
+    byPlan.push(kept.map((f) => f.entry));
+    for (const { record } of kept) if (record !== undefined) claimed.add(record);
+    for (const f of found.filter(isDone)) doneIds.add(plannedId(f.entry.session));
+    starts.push(plan.request.startDate);
+  };
+
+  const addPast = (past: ArchivedPlan): void => {
     const { id, plan, end, archivedAt } = past;
-    const entries = entriesOf(id, end === undefined ? plan : cutPlanAt(plan, end));
-    if (!leftEarly(past)) return entries;
+    const early = leftEarly(past);
     // In UTC, as the document holds no time zone: it can be a day off the runner's own
     const archiveDay = archivedAt.slice(0, 10);
-    return entries.filter(({ session, done }) => {
-      if (logFor(plan, session.id)?.status === 'done') return true;
-      if (session.date > archiveDay) return false;
-      return done !== undefined || laterStarts.every((start) => session.date < start);
+    add(plan, foundIn(id, end === undefined ? plan : cutPlanAt(plan, end)), (f) => {
+      const { session } = f.entry;
+      const { record } = f;
+      if (logFor(plan, session.id)?.status === 'done') {
+        return record !== undefined || !doneIds.has(plannedId(session));
+      }
+      // A race or an activity from before the runner left the plan
+      if (record && (!early || Date.parse(record.start) <= Date.parse(archivedAt))) return true;
+      if (early && session.date > archiveDay) return false;
+      return starts.every((start) => session.date < start);
     });
   };
 
-  const live = chain
-    ? [{ id: chain.currentId, plan: chain.current.plan }, ...(chain.next ? [chain.next] : [])]
-    : [];
+  if (chain) {
+    const { current, currentId, next } = chain;
+    if (next) add(next.plan, foundIn(next.id, next.plan), () => true);
+    add(current.plan, foundIn(currentId, chainPart(current.plan, next?.plan)), () => true);
+  }
   // A plan can be archived already while the stored chain still holds it
-  const past = pastPlans.filter((p) => !live.some(({ id }) => id === p.id));
-  // Newest first, so the plans after one stand before it
-  const older = past.map((p, i) =>
-    pastEntries(
-      p,
-      [...past.slice(0, i), ...live].map(({ plan }) => plan.request.startDate),
-    ),
-  );
+  const live = [chain?.currentId, chain?.next?.id];
+  for (const past of pastPlans) if (!live.includes(past.id)) addPast(past);
 
-  return [
-    ...older.reverse().flat(),
-    ...(chain ? entriesOf(chain.currentId, chainPart(chain.current.plan, chain.next?.plan)) : []),
-    ...(chain?.next ? entriesOf(chain.next.id, chain.next.plan) : []),
-  ].sort((a, b) =>
-    a.session.date < b.session.date ? -1 : a.session.date > b.session.date ? 1 : 0,
-  );
+  return byPlan
+    .reverse()
+    .flat()
+    .sort((a, b) =>
+      a.session.date < b.session.date ? -1 : a.session.date > b.session.date ? 1 : 0,
+    );
 }
