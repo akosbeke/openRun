@@ -69,6 +69,13 @@ describe('restore', () => {
     expect(restore.activities(added, unreadable)).toBe(said);
   });
 
+  it('counts the start times that go or change', () => {
+    expect([1, 2].map(restore.startTimes)).toEqual([
+      '1 start time here is removed or changed',
+      '2 start times here are removed or changed',
+    ]);
+  });
+
   it.each([
     [1, "1 run stays in Activity, but isn't logged in the plan"],
     [2, "2 runs stay in Activity, but aren't logged in the plan"],

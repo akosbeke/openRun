@@ -1,4 +1,4 @@
-import { checkRunRecord, logSession, summarize } from '@plansays/engine';
+import { chainEnd, checkRunRecord, logSession, moveSession, summarize } from '@plansays/engine';
 import type {
   ActivityRecord,
   IsoDate,
@@ -20,6 +20,7 @@ import {
   loadArchive,
   loadWholeArchive,
 } from '../archiveStore';
+import { rebuildNext } from '@plansays/training';
 import type { ArchivedPlan, ChainState } from '@plansays/training';
 import { localToday } from '../dates';
 import { chainOf, collectExport } from '../export/collect';
@@ -188,6 +189,7 @@ describe('mergeRestore: the plan', () => {
       runsHere: 0,
       activitiesAdded: 2,
       activitiesUnreadableHere: false,
+      startTimesChanged: 0,
       unlogged: 0,
       unreadable: [],
       incomplete: false,
@@ -872,6 +874,124 @@ describe('mergeRestore: start times', () => {
     const storage = withTimes(HERE);
     restore(fileOf(edit), storage);
     expect(timesOf(storage)).toEqual(HERE);
+  });
+});
+
+describe('mergeRestore: start times the file cannot supply', () => {
+  const HERE = {
+    '2026-11-20-run-1': '07:15',
+    '2026-12-13-run-1': '08:15',
+    '2026-12-16-race-1': '08:00',
+  };
+  const here = (id: string, text = JSON.stringify(HERE)) => {
+    const storage = memoryStorage();
+    saveChain(storage, { ...fileChain, currentId: id });
+    storage.data.set(START_TIMES_KEY, text);
+    return storage;
+  };
+  const files = [
+    ['unreadable', (f: Json) => (f.startTimes = 'x')],
+    [
+      'listed as missing',
+      (f: Json) => {
+        delete f.startTimes;
+        f.missing = [{ kind: 'startTimes' }];
+      },
+    ],
+    [
+      'left out of a file made while stored files could not be read',
+      (f: Json) => {
+        delete f.startTimes;
+        f.missing = [{ kind: 'storedFiles' }];
+      },
+    ],
+  ] as const;
+
+  it.each(files)('%s, leaves those here alone when the plan is the same', (_, edit) => {
+    for (const text of [JSON.stringify(HERE), 'not json']) {
+      const storage = here(training.id, text);
+      const { changes, summary } = merge(fileOf(edit), storage);
+      const touched = [...changes.set.keys(), ...changes.remove];
+      expect(touched).not.toContain(START_TIMES_KEY);
+      expect(touched).not.toContain(START_TIMES_REJECTED_KEY);
+      expect(summary.startTimesChanged).toBe(0);
+    }
+  });
+
+  it.each(files)('%s, keeps those before the plan of the file over another plan', (_, edit) => {
+    const storage = here('plan-here');
+    const summary = restore(fileOf(edit), storage);
+    expect(JSON.parse(storage.data.get(START_TIMES_KEY) ?? '')).toEqual({
+      '2026-11-20-run-1': '07:15',
+    });
+    expect(summary.startTimesChanged).toBe(1);
+  });
+
+  it('are taken from a file with other gaps that does have them', () => {
+    const storage = here(training.id);
+    restore(
+      fileOf((f) => (f.missing = [{ kind: 'storedFiles' }])),
+      storage,
+    );
+    expect(JSON.parse(storage.data.get(START_TIMES_KEY) ?? '')).toEqual({
+      ...exampleJson.startTimes,
+      '2026-11-20-run-1': '07:15',
+    });
+  });
+});
+
+describe('mergeRestore: start times the preview counts', () => {
+  const changedFrom = (times: Json, file = example, plan = fileChain) => {
+    const storage = memoryStorage();
+    saveChain(storage, plan);
+    storage.data.set(START_TIMES_KEY, JSON.stringify(times));
+    return restore(file, storage).startTimesChanged;
+  };
+
+  it('are those from today on that are gone or different', () => {
+    expect(changedFrom({ '2026-12-16-race-1': '08:00' })).toBe(1);
+    expect(changedFrom({ '2026-12-16-race-1': '08:00', '2026-12-18-run-1': '07:00' })).toBe(2);
+    expect(changedFrom({ '2026-12-16-race-1': '10:00' })).toBe(0);
+    expect(changedFrom({})).toBe(0);
+  });
+
+  it('are not those of past days, nor any when the plan here stays', () => {
+    expect(changedFrom({ '2026-12-13-run-1': '08:00', '2026-12-15-run-1': '07:00' })).toBe(0);
+    expect(changedFrom({ '2026-12-16-race-1': '08:00' }, fileOf(unreadablePlan))).toBe(0);
+  });
+
+  it('go by the day a session moved to', () => {
+    const week = benchmark.weeks.find((w) => w.startDate === '2026-12-14');
+    const runs = week?.sessions.filter((s) => s.kind === 'run') ?? [];
+    const changedAfterMove = (from: (date: IsoDate) => boolean, toDate: IsoDate) => {
+      const run = runs.find((s) => from(s.date));
+      if (run === undefined) throw new Error('expected a run');
+      const { proposed } = moveSession(benchmark, run.id, toDate, chainEnd(benchmark));
+      return changedFrom({ [run.id]: '08:00' }, example, chain(proposed));
+    };
+    expect(changedAfterMove((date) => date < today, '2026-12-20')).toBe(1);
+    expect(changedAfterMove((date) => date > today, '2026-12-14')).toBe(0);
+  });
+});
+
+it('gives no start time of the plan in the file to the plan that followed it since', () => {
+  // The base runs from 14 Dec 2026, and the half marathon plan takes over on 28 Dec
+  const base = chain(fixturePlans.baseOpenEnded, {
+    currentId: 'base',
+    lined: { ...fixturePlans.half205Hilly.request, startDate: '2026-12-28' },
+  });
+  const source = memoryStorage();
+  saveChain(source, rebuildNext(base, 'km'));
+  const saved = collectExport(source, today).training;
+  const file = fileOf((f) => {
+    f.training = saved;
+    f.startTimes = { '2026-12-14-run-1': '06:30', '2027-01-03-run-1': '18:00' };
+  });
+  const storage = memoryStorage();
+  restore(file, storage, new Date(2026, 11, 29, 12));
+  expect(collectExport(storage, '2026-12-29').training?.plan.request.kind).toBe('race');
+  expect(JSON.parse(storage.data.get(START_TIMES_KEY) ?? '')).toEqual({
+    '2026-12-14-run-1': '06:30',
   });
 });
 

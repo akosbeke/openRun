@@ -45,6 +45,7 @@ describe('restore', () => {
         pastPlans: 'Korábbi tervek',
         runs: 'Futások',
         activities: 'Tevékenységek',
+        startTimes: 'Kezdési idők',
         unlogged: 'A fájl mentése után',
         lost: 'Nem olvasható be',
       },
@@ -97,6 +98,13 @@ describe('restore', () => {
     [0, true, 'Az itteni listát nem lehet beolvasni'],
   ])('counts activities: %s added, list here unreadable: %s', (added, unreadable, said) => {
     expect(restore.activities(added, unreadable)).toBe(said);
+  });
+
+  it('counts the start times that go or change', () => {
+    expect([1, 2].map(restore.startTimes)).toEqual([
+      '1 itteni kezdési idő törlődik vagy megváltozik',
+      '2 itteni kezdési idő törlődik vagy megváltozik',
+    ]);
   });
 
   it('counts runs without a log', () => {

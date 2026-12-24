@@ -162,7 +162,8 @@ wherever the runner is. A session without an entry has no start time.
 The key is the id the session has on the day it was planned for, and it starts with that day as an
 ISO date. A session keeps its key when it moves: for one with `movedFrom`, put that date in place of
 the date its `id` starts with. The times are of the sessions of the current plan and of past plans. A
-time can also stay without a session, when a change took the session out of the plan.
+time can also stay without a session, when a change took the session out of the plan. When the next
+plan becomes the current one, the times from its first day on are removed.
 
 ## Runs
 
@@ -346,8 +347,13 @@ anything. A restore is all or nothing: when it fails, the data on the device sta
   when the file has none. A fitness history that couldn't be read is built again from the
   plans.
 - **Start times:** the file's come only with its plan. From the first day of that plan
-  (`plan.request.startDate`) they replace those on the device, also when the file has none or they
-  couldn't be read. Before that day both are kept, and the device's time wins for a session in both.
+  (`plan.request.startDate`) they replace those on the device, also when the file has none. Before
+  that day both are kept, and the device's time wins for a session in both. When the file's times
+  couldn't be read, or `missing` lists `startTimes`, or lists `storedFiles` and there are none, those
+  on the device stay as they are if its plan has the same `id`; over another plan only those before
+  the first day stay. If the file's plan has ended since, its times from the first day of the plan
+  that follows are left out. The preview counts the times on the device, from today on, that are
+  removed or changed.
 - **Runs:** merged by `id`; none that can be read is deleted. For a run in both, the device's copy is
   kept. The file only fills in a missing `effort`, `steps`, `planned`, `ascentM`, `descentM` or track.
 - **Activities:** merged by `id`; none that can be read is deleted. For an activity in both, the

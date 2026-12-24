@@ -83,6 +83,12 @@ export const RestoreSheet: FC<{
             lines={[words.activities(activitiesAdded, activitiesUnreadableHere)]}
           />
         )}
+        {summary.startTimesChanged > 0 && (
+          <Line
+            label={words.label.startTimes}
+            lines={[words.startTimes(summary.startTimesChanged)]}
+          />
+        )}
         {summary.unlogged > 0 && (
           <Line label={words.label.unlogged} lines={[words.unlogged(summary.unlogged)]} />
         )}

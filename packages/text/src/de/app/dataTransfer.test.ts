@@ -48,6 +48,7 @@ describe('restore', () => {
         pastPlans: 'Frühere Pläne',
         runs: 'Läufe',
         activities: 'Aktivitäten',
+        startTimes: 'Startzeiten',
         unlogged: 'Seit dem Speichern dieser Datei',
         lost: 'Nicht lesbar',
       },
@@ -96,6 +97,13 @@ describe('restore', () => {
     [0, true, 'Die Liste hier lässt sich nicht lesen'],
   ])('counts activities: %s added, list here unreadable: %s', (added, unreadable, said) => {
     expect(restore.activities(added, unreadable)).toBe(said);
+  });
+
+  it('counts the start times that go or change', () => {
+    expect([1, 2].map(restore.startTimes)).toEqual([
+      '1 Startzeit hier wird gelöscht oder geändert',
+      '2 Startzeiten hier werden gelöscht oder geändert',
+    ]);
   });
 
   it('counts runs without a log', () => {

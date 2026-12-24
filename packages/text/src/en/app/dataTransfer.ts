@@ -80,6 +80,7 @@ export function restoreText(
       pastPlans: 'Past plans',
       runs: 'Runs',
       activities: 'Activities',
+      startTimes: 'Start times',
       unlogged: 'After this file was saved',
       lost: "Can't be read",
     },
@@ -101,6 +102,12 @@ export function restoreText(
         ? `The list here can't be read and is replaced · ${added} added`
         : "The list here can't be read";
     },
+    // n: those here that the restore takes away or gives another time
+    startTimes: (n: number) =>
+      plural(n, {
+        one: `${n} start time here is removed or changed`,
+        other: `${n} start times here are removed or changed`,
+      }),
     // n: the runs
     unlogged: (n: number) =>
       plural(n, {

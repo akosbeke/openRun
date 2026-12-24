@@ -1291,6 +1291,7 @@ export const EXAMPLES: Examples<Shown> = {
         [3, true],
         [0, true],
       ],
+      startTimes: [[1], [3]],
       unlogged: [[1], [3]],
       lost: byCode(keysOf(LOST), (kind) => {
         const [first, ...others] = LOST[kind];

@@ -22,6 +22,7 @@ const summary = (over: Partial<RestoreSummary> = {}): RestoreSummary => ({
   activitiesAdded: 0,
   activitiesUnreadableHere: false,
   runsHere: 0,
+  startTimesChanged: 0,
   unlogged: 0,
   unreadable: [],
   incomplete: false,
@@ -151,6 +152,17 @@ describe('RestoreSheet', () => {
   it('names activities that cannot be read', () => {
     show(summary({ unreadable: [{ kind: 'activity', count: 2 }, { kind: 'activities' }] }));
     expect(line("Can't be read")).toBe('2 activities, the activities');
+  });
+
+  it('counts the start times here that go or change, and leaves the line out for none', () => {
+    show(summary({ startTimesChanged: 2 }));
+    expect(line('Start times')).toBe('2 start times here are removed or changed');
+    cleanup();
+    show(summary({ startTimesChanged: 1 }));
+    expect(line('Start times')).toBe('1 start time here is removed or changed');
+    cleanup();
+    show(summary());
+    expect(screen.queryByText('Start times')).toBeNull();
   });
 
   it('counts the runs that stay in Activity without a log', () => {
