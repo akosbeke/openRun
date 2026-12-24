@@ -3117,12 +3117,18 @@ describe('App run screen', () => {
       localStorage.setItem(IMPORT_KEY, JSON.stringify({ fromWatch: [], treadmill: [item] }));
     };
 
-    it.each([
-      ['the run page', '#/run/w2?date=2026-12-11'],
-      ['another session', `#/workout/${FARTLEK}?date=2026-11-28`],
-    ])('offers nothing on %s for a copy of a linked run', async (_, hash) => {
-      await openCopies(hash, linkedPlan());
+    it('offers nothing on another session for a copy of a linked run', async () => {
+      await openCopies(`#/workout/${FARTLEK}?date=2026-11-28`, linkedPlan());
       expect(screen.queryByRole('button', { name: /^(Link|Unlink)/ })).toBeNull();
+    });
+
+    it('unlinks the linked copy from the page of the other one', async () => {
+      await openCopies('#/run/w2?date=2026-12-11', linkedPlan());
+      expect(screen.queryByRole('button', { name: LINK })).toBeNull();
+      unlinkCruise();
+      expect(screen.getByRole('button', { name: LINK })).toBeTruthy();
+      const stored = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null') as { plan: Plan };
+      expect(logFor(stored.plan, CRUISE)).toBeUndefined();
     });
 
     it.each([

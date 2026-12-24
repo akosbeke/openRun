@@ -342,6 +342,7 @@ const SHEETS = {
         onDelete={vi.fn()}
         plan={plan}
         takenRunIds={new Set()}
+        copies={new Set()}
         pendingTreadmill={[]}
         onLink={vi.fn()}
         onUnlink={cause as (id: string) => void}

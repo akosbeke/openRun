@@ -1088,6 +1088,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onDelete={() => deleteRun(route.id)}
             pendingTreadmill={pendingTreadmill}
             takenRunIds={takenRunIds}
+            copies={withCopies(runs, new Set([route.id]))}
             onLink={linkRun}
             onUnlink={unlinkRun}
           />

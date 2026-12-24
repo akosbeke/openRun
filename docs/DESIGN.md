@@ -572,9 +572,9 @@ From top to bottom: header, overview, weeks, your plans, history, details.
   ran outdoors. On, it has a stepper per rep that starts at the planned pace, with the change from it.
   The left button is the faster one, as a faster pace is a lower number. The paces count for the pace
   check.
-- **Log:** "Log run" or "Add your treadmill speeds", then the log with Edit and "View run". A time
-  trial also has "Add your result", which opens with the best 5K of its linked run when that was
-  outdoors.
+- **Log:** "Log run" from the day of the run on, or "Add your treadmill speeds" as soon as it is
+  recorded, then the log with Edit and "View run". A time trial also has "Add your result", which opens
+  with the best 5K of its linked run when that was outdoors.
   - **Link a run,** with a plus icon, under "Log run" or a done log without a run. It shows when the
     calendar week of the session has a run that isn't linked yet, also before the session's day, but
     not while the session waits for its treadmill speeds.
@@ -659,7 +659,8 @@ The page of one run. It opens from a run in the list, a record, or "View run" on
   week has a run of the current plan that is open, or logged as done by hand without a run. Its sheet
   has a row per session, those of the same day first: the name, the weekday and date, and the size. A tap
   links as on the workout page, and the page takes the session's name.
-- **Unlink from {session}** takes its place on a run linked in the current plan. Its sheet, "Unlink this
+- **Unlink from {session}** takes its place on a run linked in the current plan, also when the link is to
+  another app's recording of the same run. Its sheet, "Unlink this
   run?", says that the session will be open again, or stays done when you logged it by hand, and that
   the run stays in Activity. The buttons are Unlink and Cancel. The session keeps the day it moved to.
 - **Delete run:** a quiet button, then a sheet. It says the track and heart rate are removed, and that

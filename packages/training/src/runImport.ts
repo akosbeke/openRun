@@ -381,6 +381,12 @@ export function importRuns(
       continue;
     }
     let plan = planOf(key);
+    const planId = ids[key];
+    if (planId === undefined) throw new ImportInvariantError(`No id of the ${key} plan`);
+    const waitingSpeeds = plan.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.kind === 'run' && waitingTreadmill.has(treadmillKey(planId, plannedId(s))))
+      .map((s) => s.id);
     let result: RunImport;
     try {
       result = importRun(
@@ -393,6 +399,7 @@ export function importRuns(
           ...(run.effort !== undefined && { effort: run.effort }),
         },
         today,
+        waitingSpeeds,
       );
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
@@ -452,8 +459,6 @@ export function importRuns(
       // The speeds come later, when the runner enters them
       record(run, date, { ...snapshot(plan, session, undefined), where: 'treadmill' });
       const planned = plannedId(session);
-      const planId = ids[key];
-      if (planId === undefined) throw new ImportInvariantError(`No id of the ${key} plan`);
       if (!waitingTreadmill.has(treadmillKey(planId, planned))) {
         waitingTreadmill.add(treadmillKey(planId, planned));
         treadmill.push({
