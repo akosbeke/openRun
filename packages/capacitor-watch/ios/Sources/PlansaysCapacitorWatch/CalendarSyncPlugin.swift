@@ -80,6 +80,9 @@ private struct Cleaning {
     let calendar: StoredCalendar
     let own: Set<String> // item ids
     let holdsOtherPlans: Bool
+    // A calendar is ours when it is the recorded one, or holds half of the entries we last wrote or, with
+    // no record, half of those we want now. Less is no proof: a copied session can be all that is
+    // downloaded yet of a partner's. Only one of ours is taken over or deleted
     let isOurs: Bool
     let canGo: Bool // the calendar itself, with our events
 }
@@ -156,7 +159,7 @@ final class CalendarSync {
         var known = record
         known.plans = record.knownPlans.union(wanted.map(\.id).compactMap(planId)).sorted()
 
-        let calendar = try calendarToUpdate(known)
+        let calendar = try calendarToUpdate(known, wanted: Set(wanted.map(\.id)))
         let found = try search(calendar, range)
         let existing = found + (try recordedEvents(record, in: calendar, missingFrom: found))
         let changes = try calendarChanges(
@@ -224,11 +227,10 @@ final class CalendarSync {
     // The recorded calendar, else another one of ours, else a new one. One that was recorded and can't
     // be found is never made again: its account can be signed out or still downloading, so the record
     // stays for when it is back
-    private func calendarToUpdate(_ record: CalendarRecord) throws -> StoredCalendar {
+    private func calendarToUpdate(_ record: CalendarRecord, wanted: Set<String>) throws -> StoredCalendar {
         if let recorded = recordedCalendar(record) { return recorded }
-        let others = try otherCalendars(record).compactMap { try examine($0, record) }.filter { !$0.own.isEmpty }
-        let ours = others.first { record.calendarId == nil ? !$0.holdsOtherPlans : $0.isOurs }
-        if let ours { return ours.calendar }
+        let others = try otherCalendars(record).compactMap { try examine($0, record, wanted: wanted) }
+        if let ours = others.first(where: \.isOurs) { return ours.calendar }
         guard record.calendarId == nil else { throw CalendarSyncError.calendarGone }
         return try makeCalendar()
     }
@@ -322,18 +324,20 @@ final class CalendarSync {
             .sorted { $0.id < $1.id }
     }
 
-    // What is ours in another calendar; nil when nothing is. The calendar itself is ours only with half
-    // of the recorded entries: a copied session can be all that is downloaded yet of a partner's
-    private func examine(_ calendar: StoredCalendar, _ record: CalendarRecord) throws -> Cleaning? {
+    // What is ours in another calendar; nil when nothing is. wanted: only matters without a record
+    private func examine(
+        _ calendar: StoredCalendar, _ record: CalendarRecord, wanted: Set<String> = []
+    ) throws -> Cleaning? {
         let plans = record.knownPlans
         let existing = try search(calendar, searchRange([], record, reach: farReach))
         let withMarker = existing.filter { entryId($0.url) != nil }
         let marked = withMarker.filter { entryId($0.url).flatMap(planId).map(plans.contains) ?? false }
         let wasEmptied = record.emptied?.contains(calendar.id) == true
         guard !marked.isEmpty || wasEmptied else { return nil }
-        let held = Set(marked.compactMap { entryId($0.url) }).intersection(record.entries.keys).count
+        let known = record.calendarId == nil ? wanted : Set(record.entries.keys)
+        let held = known.intersection(marked.compactMap { entryId($0.url) }).count
         let holdsOtherPlans = marked.count < withMarker.count
-        let isOurs = !holdsOtherPlans && held > 0 && held * 2 >= record.entries.count
+        let isOurs = !holdsOtherPlans && held > 0 && held * 2 >= known.count
         let own = Set(marked.map(\.itemId))
         let holdsOthers = !Set(existing.map(\.itemId)).isSubset(of: own)
         return Cleaning(

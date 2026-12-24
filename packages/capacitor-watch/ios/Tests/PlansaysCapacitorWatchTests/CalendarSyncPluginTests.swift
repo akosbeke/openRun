@@ -674,6 +674,62 @@ final class CalendarSyncPluginTests: XCTestCase {
         }
     }
 
+    // After a reinstall, or with a record that can't be read
+    private let noRecords = [nil, Data("no JSON".utf8)]
+
+    func testNeverAdoptsACalendarForACopiedSession() {
+        for noRecord in noRecords {
+            store = FakeCalendarStore()
+            storedRecord = noRecord
+            addPart([week[0]])
+            XCTAssertNil(replaceAll(week))
+            XCTAssertEqual(record.calendarId, "calendar-default")
+            XCTAssertEqual(store.titles, week.map(\.title))
+            XCTAssertEqual(Set(store.content.items.values.map(\.calendar)), ["calendar-default"])
+            XCTAssertNil(remove())
+            XCTAssertEqual(store.content.calendars.map(\.id), ["a-second"])
+        }
+    }
+
+    func testAdoptsItsEarlierCalendarWithHalfOfTheWantedEntriesOrMore() {
+        for noRecord in noRecords {
+            for (wanted, held) in [(4, 2), (5, 4)] {
+                store = FakeCalendarStore()
+                storedRecord = noRecord
+                let events = Array(week.prefix(wanted))
+                addPart(Array(events.prefix(held)) + [run])
+                for _ in 0..<2 { XCTAssertNil(replaceAll(events)) }
+                XCTAssertEqual(record.calendarId, "a-second")
+                XCTAssertEqual(store.content.calendars.count, 1)
+                XCTAssertEqual(store.titles, events.map(\.title))
+            }
+        }
+    }
+
+    // As after a changed plan
+    func testMovesToANewCalendarWhenItsEarlierOneHoldsLessThanHalfOfTheWantedEntries() {
+        for noRecord in noRecords {
+            store = FakeCalendarStore()
+            storedRecord = noRecord
+            addPart([week[0], week[1], run, strength])
+            for _ in 0..<2 { XCTAssertNil(replaceAll(week)) }
+            XCTAssertEqual(record.calendarId, "calendar-default")
+            XCTAssertEqual(store.content.calendars.map(\.id), ["a-second", "calendar-default"])
+            XCTAssertEqual(store.titles, week.map(\.title))
+        }
+    }
+
+    func testAdoptsNothingWhenNothingIsWanted() {
+        for noRecord in noRecords {
+            store = FakeCalendarStore()
+            storedRecord = noRecord
+            addPart(week)
+            XCTAssertNil(replaceAll([]))
+            XCTAssertEqual(storedRecord, noRecord)
+            XCTAssertEqual(store.titles, week.map(\.title))
+        }
+    }
+
     func testDeletesASecondCalendarWithHalfOfTheRecordedEntries() {
         for isMissing in [false, true] {
             store = FakeCalendarStore()
