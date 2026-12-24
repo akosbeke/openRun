@@ -74,7 +74,7 @@ async function expectAcrossWeeks(page: Page) {
 // Whether the lifted row is the topmost at a point of the window
 const isLiftedAt = (page: Page, point: { x: number; y: number }) =>
   page.evaluate(
-    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-lifted]') !== null,
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-lifted]') != null,
     point,
   );
 

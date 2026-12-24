@@ -367,6 +367,16 @@ describe('undoing around a run that crossed a week', () => {
     const undone = undoPlan(longOnSunday, run(proposed, runOn(proposed, saturday)));
     expect(marksOf(undone)).toEqual({ 2: 'easing' });
   });
+
+  it('an undone easing leaves no mark on the week of a run done before it', () => {
+    const eased = easeOff(bench, { start: '2026-12-08', days: 4 }, today).proposed;
+    const result = { distanceM: 10000, timeS: 2990, date: today } as const;
+    const current = crossed(recalibrate(eased, result).proposed, monday, sunday);
+    expect(marksOf(current)).toEqual({ 3: 'easing' });
+    const undone = undoPlan(bench, run(current, runOn(current, sunday)));
+    expect(runOn(undone, sunday)).toBeDefined();
+    expect(marksOf(undone)).toEqual({});
+  });
 });
 
 describe('undoing a planned activity', () => {

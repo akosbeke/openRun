@@ -1,4 +1,5 @@
-import { homeWeek } from './acrossweeks.js';
+import { homeWeek, isMovable } from './acrossweeks.js';
+import type { Movable } from './acrossweeks.js';
 import { easeOff, goAway, isLongRun } from './adjust.js';
 import { checkPlan, isLoaded } from './checks.js';
 import { addDays, mondayOf, WEEKDAYS } from './dates.js';
@@ -8,7 +9,7 @@ import { RUNNERS } from './fixtures/runners.js';
 import { runsOf } from './fixtures/weeks.js';
 import { generatePlan } from './generate.js';
 import { countsForPaceCheck, logSession } from './log.js';
-import { deepEqual, moveDays, moveSession, plannedId, recalibrate } from './operations.js';
+import { moveDays, moveSession, plannedId, recalibrate, sameWorkout } from './operations.js';
 import { runDaysOn, styleOn, unitOn } from './records.js';
 import { changeStyle } from './restyle.js';
 import { changeUnit } from './reunit.js';
@@ -16,16 +17,16 @@ import { shortenLimits, shortenSession } from './shorten.js';
 import type { IsoDate, Plan, Proposal, RunDays, RunSession, Session, Week } from './types.js';
 import { undoPlan } from './undo.js';
 
-// Every SAMPLE-th move of a plan, so the file stays fast while every operation sees every plan
+// So the file stays fast while every operation sees every plan
 const SAMPLE = 3;
 
 interface Move {
   readonly name: string;
   readonly plan: Plan;
   readonly moved: Plan;
-  // The run before the move, and on its new day
-  readonly planned: RunSession;
-  readonly run: RunSession;
+  // The session before the move, and on its new day
+  readonly planned: Movable;
+  readonly session: Movable;
   // The earlier and the later of the two weeks
   readonly weeks: readonly [Week, Week];
 }
@@ -46,22 +47,24 @@ function attempt(fn: () => Proposal): Plan | undefined {
   }
 }
 
+const isStrength = (s: Session): boolean => s.kind === 'strength';
+
 function movesOf(name: string, plan: Plan): Move[] {
   return plan.weeks.slice(1).flatMap((later, i): Move[] => {
     const earlier = plan.weeks[i] as Week;
     const sunday = addDays(later.startDate, -1);
-    const to = (run: RunSession | undefined, date: IsoDate): Move[] => {
-      if (!run || !moveDays(plan, run.id).includes(date)) return [];
-      const moved = moveSession(plan, run.id, date).proposed;
-      const there = moved.weeks.flatMap(runsOf).find((s) => plannedId(s) === run.id);
-      if (!there) throw new Error(`${run.id} is lost by its move`);
+    const to = (planned: Session | undefined, date: IsoDate): Move[] => {
+      if (!planned || !isMovable(planned) || !moveDays(plan, planned.id).includes(date)) return [];
+      const moved = moveSession(plan, planned.id, date).proposed;
+      const session = sessionsOf(moved).find((s) => plannedId(s) === planned.id);
+      if (!session || !isMovable(session)) throw new Error(`${planned.id} is lost by its move`);
       return [
         {
-          name: `${name}: ${run.id} to ${date}`,
+          name: `${name}: ${planned.id} to ${date}`,
           plan,
           moved,
-          planned: run,
-          run: there,
+          planned,
+          session,
           weeks: [earlier, later],
         },
       ];
@@ -69,14 +72,30 @@ function movesOf(name: string, plan: Plan): Move[] {
     return [
       ...to(runsOf(later).find(isLongRun), sunday),
       ...to(runsOf(earlier).at(-1), later.startDate),
+      ...to(later.sessions.find(isStrength), sunday),
+      ...to(earlier.sessions.filter(isStrength).at(-1), addDays(later.startDate, 1)),
     ];
   });
 }
 
-const sampledMoves = Object.entries(RUNNERS).map(([name, request]): [string, Move[]] => [
-  name,
-  movesOf(name, generatePlan(request)).filter((_, i) => i % SAMPLE === 0),
-]);
+const weekKinds: [string, (w: Week) => boolean][] = [
+  ['loaded', isLoaded],
+  ['cutback', (w) => w.isCutback],
+  ['peak', (w) => w.phase === 'peak'],
+  ['taper', (w) => w.phase === 'taper'],
+];
+
+const isLongRunMove = ({ planned }: Move): boolean => planned.kind === 'run' && isLongRun(planned);
+
+// Every SAMPLE-th move, and a long run of each kind of week the plan has
+const sampledMoves = Object.entries(RUNNERS).map(([name, request]): [string, Move[]] => {
+  const moves = movesOf(name, generatePlan(request));
+  const ofEachKind = weekKinds.flatMap(
+    ([, isKind]) =>
+      moves.find((m) => isLongRunMove(m) && isKind(homeWeek(m.moved, m.session))) ?? [],
+  );
+  return [name, moves.filter((m, i) => i % SAMPLE === 0 || ofEachKind.includes(m))];
+});
 
 const daysWith = (p: Plan, from: IsoDate, change: (days: RunDays) => Partial<RunDays>): RunDays => {
   const days = runDaysOn(p, from);
@@ -126,7 +145,7 @@ const lasting: [string, Change][] = [
 
 // Changes of the days from `day` on, or of the run itself
 const window = 3;
-type Adjusting = (p: Plan, day: IsoDate, run: RunSession) => Proposal;
+type Adjusting = (p: Plan, day: IsoDate, session: Movable) => Proposal;
 const adjusting: [string, Adjusting][] = [
   [
     'goAway without running',
@@ -139,10 +158,10 @@ const adjusting: [string, Adjusting][] = [
   ['easeOff', (p, day) => easeOff(p, { start: day, days: window }, day)],
   [
     'shortenSession',
-    (p, _day, run) => {
-      const limits = shortenLimits(p, run.id, run.date);
+    (p, _day, { id, date }) => {
+      const limits = shortenLimits(p, id, date);
       const seconds = limits ? Math.round((limits.minS + limits.currentS) / 2) : 1;
-      return shortenSession(p, run.id, { seconds }, run.date);
+      return shortenSession(p, id, { seconds }, date);
     },
   ],
 ];
@@ -158,16 +177,18 @@ function expectSound(plan: Plan): void {
   expect(new Set(ids).size).toBe(ids.length);
 }
 
-const workoutOf = (s: RunSession) => ({ ...s, id: '', date: '', movedFrom: '', why: [] });
+const runOf = (p: Plan, id: string): RunSession | undefined =>
+  p.weeks.flatMap(runsOf).find((s) => s.id === id);
 
 // The change undone, also with the move, before and after the moved run is done
-function expectUndoes({ plan, moved, run }: Move, changed: Plan): void {
+function expectUndoes({ plan, moved, session }: Move, changed: Plan): void {
   expect(undoPlan(moved, changed).weeks).toEqual(moved.weeks);
-  const now = changed.weeks.flatMap(runsOf).find((s) => s.id === run.id);
-  if (!now) return;
+  expect(undoPlan(plan, changed, [], [moved]).weeks).toEqual(plan.weeks);
+  const now = runOf(changed, session.id);
+  if (session.kind !== 'run' || !now) return;
   const ran = done(changed, now);
   // A run the change altered stays as it was run, with what else fits around it
-  const altered = !deepEqual(workoutOf(now), workoutOf(run));
+  const altered = !sameWorkout(now, session);
   for (const [before, since] of [[moved] as const, [plan, [moved]] as const]) {
     const undone = undoPlan(before, ran, [], since);
     expectSound(undone);
@@ -178,33 +199,51 @@ function expectUndoes({ plan, moved, run }: Move, changed: Plan): void {
 }
 
 // The change undone once the run has moved after it and is done: a run the change altered stays on
-// the day it was run, any other goes back to its planned day with the move
-function expectUndoesBeforeMove({ plan, planned: before, run }: Move, changed: Plan): void {
-  const planned = changed.weeks.flatMap(runsOf).find((s) => s.id === plannedId(run));
-  if (!planned || !moveDays(changed, planned.id).includes(run.date)) return;
-  const moved = moveSession(changed, planned.id, run.date).proposed;
-  const there = moved.weeks.flatMap(runsOf).find((s) => s.id === run.id) as RunSession;
+// the day it was run, any other goes back to its planned day with the move. False when the changed
+// plan has no such move.
+function undoesBeforeMove({ plan, planned: before, session }: Move, changed: Plan): boolean {
+  const planned = runOf(changed, before.id);
+  if (!planned || !moveDays(changed, planned.id).includes(session.date)) return false;
+  const moved = moveSession(changed, planned.id, session.date).proposed;
+  const there = runOf(moved, session.id) as RunSession;
   const undone = undoPlan(plan, done(moved, there));
   expectSound(undone);
-  const altered = !deepEqual(workoutOf(there), workoutOf(before));
-  expect(undone.log?.map((l) => l.date)).toEqual([altered ? run.date : before.date]);
+  const day = sameWorkout(there, before) ? before.date : session.date;
+  expect(undone.log?.map((l) => l.date)).toEqual([day]);
+  return true;
 }
 
-describe.each(sampledMoves)('after a move across weeks in %s', (_, moves) => {
+// Refused by design in every week of the plan, with or without a move: a run/walk plan has no paces to
+// recalibrate, and the other changes have no effect on these plans
+const refused: readonly string[] = [
+  'runWalkFirstTimer: recalibrate',
+  'runWalkFirstTimer: changeStyle',
+  'runWalkFirstTimer: changeUnit',
+  'beginner5k: changeUnit',
+  'firstMarathonInjury: changeUnit',
+  'half205Hilly: changeStyle',
+  'recoveryAfterMarathon: changeStyle',
+];
+
+describe.each(sampledMoves)('after a move across weeks in %s', (runner, moves) => {
   it('undo gives back the plan', () => {
     expect(moves.length).toBeGreaterThan(0);
-    for (const { name, plan, moved, run } of moves) {
+    for (const { name, plan, moved, session } of moves) {
       expect(undoPlan(plan, moved), name).toEqual(plan);
-      expect(undoPlan(plan, done(moved, run)).weeks, name).toEqual(plan.weeks);
+      if (session.kind !== 'run') continue;
+      expect(undoPlan(plan, done(moved, session)).weeks, name).toEqual(plan.weeks);
     }
   });
 
-  it.each(lasting)('%s works as without the move', (__, change) => {
+  it.each(lasting)('%s works as without the move', (name, change) => {
+    let tried = 0;
+    let undoneBeforeMove = 0;
     for (const move of moves) {
       for (const { startDate } of move.weeks) {
         const from = mondayOf(startDate);
         const usual = attempt(() => change(move.plan, from));
         if (!usual) continue;
+        tried++;
         const changed = attempt(() => change(move.moved, from));
         if (!changed) throw new Error(`${move.name}: refused only after the move`);
         expectSound(changed);
@@ -212,18 +251,25 @@ describe.each(sampledMoves)('after a move across weeks in %s', (_, moves) => {
         // The swap of two long runs can make room for strength that the usual days have none for
         expect(strengthCount(changed), move.name).toBeGreaterThanOrEqual(strengthCount(usual));
         expectUndoes(move, changed);
-        expectUndoesBeforeMove(move, usual);
+        if (move.planned.kind === 'run' && undoesBeforeMove(move, usual)) undoneBeforeMove++;
       }
+    }
+    if (refused.includes(`${runner}: ${name}`)) {
+      expect(tried).toBe(0);
+    } else {
+      expect(tried).toBeGreaterThan(0);
+      expect(undoneBeforeMove).toBeGreaterThan(0);
     }
   });
 
   it.each(adjusting)('%s works as without the move', (name, change) => {
     let tried = 0;
     for (const move of moves) {
-      const { plan, moved, planned, run } = move;
-      const changed = attempt(() => change(moved, run.date, run));
+      const { plan, moved, planned, session } = move;
+      if (name === 'shortenSession' && session.kind !== 'run') continue;
+      const changed = attempt(() => change(moved, session.date, session));
       if (!changed) {
-        const usual = attempt(() => change(plan, run.date, planned));
+        const usual = attempt(() => change(plan, session.date, planned));
         if (usual) throw new Error(`${move.name}: refused only after the move`);
         continue;
       }
@@ -231,9 +277,9 @@ describe.each(sampledMoves)('after a move across weeks in %s', (_, moves) => {
       expectSound(changed);
       const left = new Set(idsOf(changed));
       const lost = sessionsOf(moved).filter((s) => !left.has(plannedId(s)));
-      const away = name.startsWith('goAway') ? addDays(run.date, window - 1) : '';
+      const away = name.startsWith('goAway') ? addDays(session.date, window - 1) : '';
       expect(
-        lost.filter((s) => s.date < run.date || s.date > away),
+        lost.filter((s) => s.date < session.date || s.date > away),
         move.name,
       ).toEqual([]);
       expectUndoes(move, changed);
@@ -242,19 +288,16 @@ describe.each(sampledMoves)('after a move across weeks in %s', (_, moves) => {
   });
 });
 
-it.each<[string, (w: Week) => boolean]>([
-  ['loaded', isLoaded],
-  ['cutback', (w) => w.isCutback],
-  ['peak', (w) => w.phase === 'peak'],
-  ['taper', (w) => w.phase === 'taper'],
-])('the moves above reach a %s week that every change works in', (_, isKind) => {
-  const move = sampledMoves
+it.each(weekKinds)('the moves above reach a %s week that every change works in', (_, isKind) => {
+  const takesEveryChange = ({ moved, session }: Move): boolean => {
+    const home = mondayOf(homeWeek(moved, session).startDate);
+    return (
+      lasting.every(([, change]) => attempt(() => change(moved, home))) &&
+      adjusting.every(([, change]) => attempt(() => change(moved, session.date, session)))
+    );
+  };
+  const longRuns = sampledMoves
     .flatMap(([, moves]) => moves)
-    .find(({ moved, run }) => isKind(homeWeek(moved, run)) && moved.profile.paces);
-  if (!move) throw new Error('no such move');
-  const { moved, run } = move;
-  const home = mondayOf(homeWeek(moved, run).startDate);
-  for (const [, change] of lasting) expect(attempt(() => change(moved, home))).toBeDefined();
-  for (const [, change] of adjusting)
-    expect(attempt(() => change(moved, run.date, run))).toBeDefined();
+    .filter((m) => isLongRunMove(m) && isKind(homeWeek(m.moved, m.session)));
+  expect(longRuns.some(takesEveryChange)).toBe(true);
 });
