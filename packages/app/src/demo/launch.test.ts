@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { plannedId } from '@plansays/engine';
 import type { DistanceUnit, IsoDate } from '@plansays/engine';
 import { rebuildNext } from '@plansays/training';
 import { addDays, sessionsOn } from '../lib/dates';
@@ -51,6 +52,19 @@ function runToday(tab: Tab): string {
   const run = sessionsOn(chainOf(tab, TODAY).current.plan, TODAY).find((s) => s.kind === 'run');
   if (!run) throw new Error('No run today');
   return run.id;
+}
+
+const setTime = (sessionId: string, time?: string) =>
+  ({ op: 'setStartTime', args: { sessionId, ...(time !== undefined && { time }) } }) as const;
+
+// A session that the example gives a start time
+function timedSession(tab: Tab): string {
+  const { startTimes = {} } = tab.load(TODAY).doc;
+  const timed = chainOf(tab, TODAY)
+    .current.plan.weeks.flatMap((w) => w.sessions)
+    .find((s) => plannedId(s) in startTimes);
+  if (!timed) throw new Error('No session with a start time');
+  return timed.id;
 }
 
 const logDone = (sessionId: string, date: IsoDate) =>
@@ -245,6 +259,9 @@ describe('an example the visitor changed', () => {
       (tab) => tab.change(TODAY, { op: 'setHr', args: { setting: { maxHr: 180 } } }),
     ],
     ['a run set to the treadmill', (tab) => setTreadmill(tab, [runToday(tab)])],
+    ['a start time', (tab) => tab.change(TODAY, setTime(runToday(tab), '18:00'))],
+    ['another start time', (tab) => tab.change(TODAY, setTime(timedSession(tab), '12:15'))],
+    ['a start time removed', (tab) => tab.change(TODAY, setTime(timedSession(tab)))],
     [
       'a lined-up plan',
       (tab) =>

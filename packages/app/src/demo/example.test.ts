@@ -1,4 +1,11 @@
-import { WEEKDAYS, checkActivityRecord, pacedReps, paceCheck, weekdayOf } from '@plansays/engine';
+import {
+  WEEKDAYS,
+  checkActivityRecord,
+  pacedReps,
+  paceCheck,
+  plannedId,
+  weekdayOf,
+} from '@plansays/engine';
 import type { DistanceUnit, IsoDate, Plan, RunSession, Session } from '@plansays/engine';
 import { addDays, localToday, sessionsOn, weekOn } from '../lib/dates';
 import { BASE_PLAN_ID, RACE_PLAN_ID, buildExample } from './example';
@@ -99,6 +106,19 @@ describe.each<DistanceUnit>(['km', 'mi'])('the example in %s', (unit) => {
       const logs = [must(doc.pastPlans[0]).plan, plan].flatMap((p) => p.log ?? []);
       expect(logs.every((l) => l.date < today)).toBe(true);
       expect(doc.hr).toEqual({ maxHr: 186, restHr: 52 });
+    });
+
+    it('has a start time on the next two sessions after today only', () => {
+      const { doc } = example(today, unit);
+      const [first, second] = sessionsOf(planOf(today, unit)).filter((s) => s.date > today);
+      const run = must(first);
+      const strength = must(second);
+      expect([run.kind, strength.kind]).toEqual(['run', 'strength']);
+      const weekend = ['sat', 'sun'].includes(weekdayOf(run.date));
+      expect(doc.startTimes).toEqual({
+        [plannedId(run)]: weekend ? '09:00' : '06:30',
+        [plannedId(strength)]: '18:00',
+      });
     });
 
     it('fits in browser storage', () => {
