@@ -232,3 +232,103 @@ describe('the account page', () => {
     expect(count(server.db, 'accounts')).toBe(2);
   });
 });
+
+describe('the calendar link on the account page', () => {
+  const MAKE = 'action="/account/calendar#calendar"';
+  const REMOVE = 'action="/account/calendar/remove"';
+
+  const addressIn = (page: string) =>
+    /<input[^>]* value="([^"]*\/calendar\/[^"]*)"[^>]*>/.exec(page)?.[1];
+
+  async function makeLink(browser = runner): Promise<string> {
+    await browser.get('/account');
+    const res = await browser.post('/account/calendar');
+    expect(res.status).toBe(200);
+    return addressIn(await res.text()) ?? '';
+  }
+
+  const feed = async (address: string) => (await fetch(address)).status;
+
+  it('offers only to make one while there is none', async () => {
+    const page = await (await runner.get('/account')).text();
+    expect(page).toContain('<h2 id="calendar">Calendar link</h2>');
+    expect(page).toContain('Anyone with the link can see your sessions and when you ran.');
+    expect(page).toContain(MAKE);
+    expect(page).toContain('Make a link');
+    expect(page).not.toContain(REMOVE);
+    expect(page).not.toMatch(/Replace the link|You made a link|Copy|<script/);
+  });
+
+  it('shows a new address once, in a field that can be selected without the script', async () => {
+    const address = await makeLink();
+    const page = runner.lastPage;
+    expect(address).toMatch(/^http:\/\/localhost:\d+\/calendar\/[\w-]{43}\.ics$/);
+    expect(await feed(address)).toBe(200);
+    expect(/<input[^>]*\/calendar\/[^>]*>/.exec(page)?.[0]).toMatch(/type="text"[^>]* readonly/);
+    expect(page).toContain('Copy the link now: it is shown only once.');
+    expect(page).toMatch(/<button[^>]* hidden>\s*Copy\s*<\/button>/);
+    expect(page).toContain('<script src="/copy.js" defer></script>');
+
+    server.clock.set(new Date('2026-12-21T09:30:00Z'));
+    const later = await (await runner.get('/account')).text();
+    expect(addressIn(later)).toBeUndefined();
+    expect(later).not.toContain(/calendar\/([\w-]{43})/.exec(address)?.[1]);
+    expect(later).toContain('You made a link on 2026-12-20 08:00 UTC.');
+    expect(later).toContain('The old link stops working at once.');
+    expect(later).toContain('Replace the link');
+    expect(later).toContain('Remove the link');
+    expect(later).not.toMatch(/Make a link|<script/);
+  });
+
+  it('replaces the address, and the old one stops working at once', async () => {
+    const old = await makeLink();
+    const next = await makeLink();
+    expect(next).not.toBe(old);
+    expect(await feed(old)).toBe(404);
+    expect(await feed(next)).toBe(200);
+  });
+
+  it('removes it and says so', async () => {
+    const address = await makeLink();
+    const adminAddress = await makeLink(admin);
+    const res = await runner.post('/account/calendar/remove');
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe('/account?done=calendar');
+    expect(await feed(address)).toBe(404);
+    expect(await feed(adminAddress)).toBe(200);
+    const page = await (await runner.get('/account?done=calendar')).text();
+    expect(page).toContain('<p role="status">The calendar link no longer works.</p>');
+    expect(page).toContain('Make a link');
+  });
+
+  it.each([
+    ['without the form token', { noToken: true }],
+    ['from another site', { origin: 'https://evil.example' }],
+    ['without an origin', { origin: null }],
+  ])('changes nothing for a post %s', async (_, opts) => {
+    await runner.get('/account');
+    expect((await runner.post('/account/calendar', {}, opts)).status).toBe(403);
+    expect(count(server.db, 'calendar_links')).toBe(0);
+    const address = await makeLink();
+    for (const path of ['/account/calendar', '/account/calendar/remove']) {
+      await runner.get('/account');
+      expect((await runner.post(path, {}, opts)).status).toBe(403);
+    }
+    expect(await feed(address)).toBe(200);
+  });
+
+  it('sends a signed-out visitor to sign-in', async () => {
+    for (const path of ['/account/calendar', '/account/calendar/remove']) {
+      const res = await new Browser(server).post(path);
+      expect(res.headers.get('location')).toBe('/signin');
+    }
+    expect(count(server.db, 'calendar_links')).toBe(0);
+  });
+
+  it('keeps the link when the runner changes the password', async () => {
+    const address = await makeLink();
+    const change = { current: RUNNER.password, password: 'a new runner password' };
+    expect((await runner.post('/account/password', change)).status).toBe(303);
+    expect(await feed(address)).toBe(200);
+  });
+});

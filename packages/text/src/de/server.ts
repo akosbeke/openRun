@@ -106,7 +106,7 @@ export function serverPages(f: Format): Text['server'] {
       sub: (account) => `Wähle ein neues Passwort für das Konto „${account}“.`,
       madeByAdmin: 'Diesen Link hat der Admin dieses Plan-Says-Run-Servers erstellt.',
       disconnects: (account) =>
-        `Ein neues Passwort trennt alle Geräte und Assistenten, die mit dem Konto „${account}“ verbunden sind.`,
+        `Ein neues Passwort trennt alle Geräte und Assistenten, die mit dem Konto „${account}“ verbunden sind. Auch der Kalenderlink des Kontos wird entfernt.`,
       action: 'Passwort festlegen',
     },
 
@@ -152,6 +152,7 @@ export function serverPages(f: Format): Text['server'] {
         password: 'Dein Passwort ist geändert. Andere Browser sind abgemeldet.',
         revoked: 'Das Gerät ist getrennt.',
         assistant: 'Der Assistent ist getrennt.',
+        calendar: 'Der Kalenderlink funktioniert nicht mehr.',
       },
       devices: 'Geräte',
       device: (name, usedAt) => `${name}, ${lastUse(usedAt)}`,
@@ -161,6 +162,19 @@ export function serverPages(f: Format): Text['server'] {
         `${name}. ${access(grants)}. Verbunden: ${time(connectedAt)}, ${lastUse(usedAt)}`,
       access,
       noAssistants: 'Es sind keine Assistenten verbunden.',
+      calendar: {
+        title: 'Kalenderlink',
+        what: 'Abonniere diese Adresse in deiner Kalender-App, um deine Einheiten dort zu sehen. Änderungen erscheinen manchmal erst nach Stunden, in Google Kalender noch später.',
+        who: 'Wer den Link hat, kann deine Einheiten sehen und wann du gelaufen bist. Google Kalender funktioniert nur, wenn dieser Server aus dem Internet erreichbar ist.',
+        make: 'Link erstellen',
+        once: 'Kopiere den Link jetzt: Er wird nur einmal angezeigt.',
+        copy: 'Kopieren',
+        copied: 'Kopiert',
+        made: (at) => `Du hast am ${time(at)} einen Link erstellt.`,
+        replace: 'Link ersetzen',
+        oldStops: 'Der alte Link funktioniert dann sofort nicht mehr.',
+        remove: 'Link entfernen',
+      },
       changePassword: { title: 'Passwort ändern', action: 'Passwort ändern' },
       delete: {
         title: 'Konto löschen',

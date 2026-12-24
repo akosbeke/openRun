@@ -61,7 +61,24 @@ account page (`/account`).
 
 Changing the password on `/account` keeps every connected device. After changing a password that
 leaked, also disconnect the devices on `/account`. A password reset by the admin disconnects all of
-them.
+them, and removes the calendar link.
+
+## Calendar link
+
+On `/account`, a runner can make a link to their sessions, `<PUBLIC_URL>/calendar/<secret>.ics`, and
+subscribe to it in any calendar app. It follows the plan, but the calendar app decides how often it
+looks: a change can take hours to show, and longer in Google Calendar.
+
+- Anyone with the link can see the sessions and when the runner ran. It gives no heart rate, effort
+  rating or notes, and nothing can be changed through it.
+- The page shows the address only once, and the database has only its hash. Each account has one link:
+  replacing or removing it on `/account` ends the old address at once.
+- A password change keeps the link. A password reset by the admin removes it, and a disabled account's
+  link doesn't answer.
+- Google Calendar loads the address from Google's own servers, so it only works if the server can be
+  reached from the internet.
+- The server's log shows `/calendar/…` in place of the address. The access log of a reverse proxy may
+  hold it in full, so keep that log private or leave these paths out of it.
 
 ## The web view
 
@@ -207,7 +224,7 @@ server allows (CORS). A browser page on another origin gets no CORS headers.
 - The admin pages list accounts (username, created, last active, disabled) and invites. They never show
   training: no plans, runs or other data from the app.
 - The admin can create a password-reset link for any runner. Using it sets a new password, ends all of
-  that runner's sessions and disconnects every one of their devices. So taking an account over through a
-  reset is visible to the runner: their devices stop syncing.
+  that runner's sessions, disconnects every one of their devices and removes their calendar link. So
+  taking an account over through a reset is visible to the runner: their devices stop syncing.
 - Whoever runs the server can read the database file directly, training included. Only use a server
   run by someone you trust with that data.

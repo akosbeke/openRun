@@ -98,7 +98,7 @@ export function serverPages(f: Format): Text['server'] {
       sub: (account) => `Válassz új jelszót ehhez a fiókhoz: ${account}.`,
       madeByAdmin: 'Ezt a linket ennek a Plan Says Run-szervernek az adminja készítette.',
       disconnects: (account) =>
-        `Az új jelszó beállításakor minden eszközt és asszisztenst leválasztunk erről a fiókról: ${account}.`,
+        `Az új jelszó beállításakor minden eszközt és asszisztenst leválasztunk erről a fiókról: ${account}. A fiók naptárlinkjét is töröljük.`,
       action: 'Jelszó beállítása',
     },
 
@@ -144,6 +144,7 @@ export function serverPages(f: Format): Text['server'] {
         password: 'Megváltozott a jelszavad. A többi böngészőből kijelentkeztettünk.',
         revoked: 'Az eszközt leválasztottuk.',
         assistant: 'Az asszisztenst leválasztottuk.',
+        calendar: 'A naptárlink már nem működik.',
       },
       devices: 'Eszközök',
       device: (name, usedAt) => `${name}, ${lastUse(usedAt)}`,
@@ -153,6 +154,19 @@ export function serverPages(f: Format): Text['server'] {
         `${name}. ${access(grants)}. Csatlakoztatva: ${time(connectedAt)}, ${lastUse(usedAt)}`,
       access,
       noAssistants: 'Nincs csatlakoztatott asszisztens.',
+      calendar: {
+        title: 'Naptárlink',
+        what: 'Iratkozz fel erre a címre a naptárappodban, és ott is látni fogod az edzéseidet. A változások néha csak órák múlva jelennek meg, a Google Naptárban még később.',
+        who: 'Aki ismeri a linket, láthatja az edzéseidet, és azt is, hogy mikor futottál. A Google Naptár csak akkor működik, ha ez a szerver elérhető az internetről.',
+        make: 'Link létrehozása',
+        once: 'Másold ki most a linket, mert csak egyszer jelenik meg.',
+        copy: 'Másolás',
+        copied: 'Másolva',
+        made: (at) => `Már van linked. Létrehozva: ${time(at)}.`,
+        replace: 'Link cseréje',
+        oldStops: 'A régi link a cserével azonnal érvényét veszti.',
+        remove: 'Link törlése',
+      },
       changePassword: { title: 'Jelszó módosítása', action: 'Jelszó módosítása' },
       delete: {
         title: 'Fiók törlése',

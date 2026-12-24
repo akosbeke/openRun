@@ -87,7 +87,7 @@ it('sets a new password from a link', () => {
     'This link was made by the admin of this Plan Says Run server.',
   );
   expect(newPassword.disconnects('Anna')).toBe(
-    'Setting a new password disconnects every device and assistant connected to Anna.',
+    'Setting a new password disconnects every device and assistant connected to Anna. It also removes the account’s calendar link.',
   );
   expect(newPassword.action).toBe('Set the password');
 });
@@ -155,6 +155,7 @@ it('shows the account', () => {
     password: 'Your password is changed. Other browsers are signed out.',
     revoked: 'The device is disconnected.',
     assistant: 'The assistant is disconnected.',
+    calendar: 'The calendar link no longer works.',
   });
   expect(account.devices).toBe('Devices');
   expect(account.noDevices).toBe('No devices are connected.');
@@ -179,6 +180,24 @@ it('shows an assistant with what it may use', () => {
   expect(assistant('Claude', NOTHING, USED, null)).toBe(
     'Claude. Nothing. Connected 2026-12-09 09:05 UTC, last used never',
   );
+});
+
+it('offers a calendar link', () => {
+  const { calendar } = server.account;
+  expect(calendar).toEqual({
+    title: 'Calendar link',
+    what: 'Subscribe to this address in your calendar app to see your sessions there. Changes can take hours to show, and longer in Google Calendar.',
+    who: 'Anyone with the link can see your sessions and when you ran. Google Calendar only works if this server can be reached from the internet.',
+    make: 'Make a link',
+    replace: 'Replace the link',
+    remove: 'Remove the link',
+    copy: 'Copy',
+    copied: 'Copied',
+    once: 'Copy the link now: it is shown only once.',
+    oldStops: 'The old link stops working at once.',
+    made: expect.any(Function) as unknown,
+  });
+  expect(calendar.made(USED)).toBe('You made a link on 2026-12-09 09:05 UTC.');
 });
 
 it('deletes the account', () => {

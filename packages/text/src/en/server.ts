@@ -104,7 +104,7 @@ export function serverPages(plural: Plural) {
       sub: (account: string) => `Choose a new password for ${account}.`,
       madeByAdmin: 'This link was made by the admin of this Plan Says Run server.',
       disconnects: (account: string) =>
-        `Setting a new password disconnects every device and assistant connected to ${account}.`,
+        `Setting a new password disconnects every device and assistant connected to ${account}. It also removes the account’s calendar link.`,
       action: 'Set the password',
     },
 
@@ -155,6 +155,7 @@ export function serverPages(plural: Plural) {
         password: 'Your password is changed. Other browsers are signed out.',
         revoked: 'The device is disconnected.',
         assistant: 'The assistant is disconnected.',
+        calendar: 'The calendar link no longer works.',
       },
       devices: 'Devices',
       // usedAt: null when it never was
@@ -165,6 +166,22 @@ export function serverPages(plural: Plural) {
         `${name}. ${access(grants)}. Connected ${timeText(connectedAt)}, last used ${timeText(usedAt)}`,
       access,
       noAssistants: 'No assistants connected.',
+      calendar: {
+        title: 'Calendar link',
+        what: 'Subscribe to this address in your calendar app to see your sessions there. Changes can take hours to show, and longer in Google Calendar.',
+        who: 'Anyone with the link can see your sessions and when you ran. Google Calendar only works if this server can be reached from the internet.',
+        make: 'Make a link',
+        // With the new address, in a field
+        once: 'Copy the link now: it is shown only once.',
+        copy: 'Copy',
+        copied: 'Copied',
+        // at: when the link was made
+        made: (at: string) => `You made a link on ${timeText(at)}.`,
+        replace: 'Replace the link',
+        // Below replace
+        oldStops: 'The old link stops working at once.',
+        remove: 'Remove the link',
+      },
       changePassword: { title: 'Change password', action: 'Change password' },
       delete: {
         title: 'Delete account',

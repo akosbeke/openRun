@@ -3,7 +3,7 @@ import { registerCalendarLink } from './calendarLink.js';
 import type { Config } from './config.js';
 import type { Database } from './db.js';
 import { registerClients, type FetchDocument } from './clients.js';
-import { STYLESHEET } from './html.js';
+import { COPY_SCRIPT, STYLESHEET } from './html.js';
 import { Router, json, type LogLine } from './http.js';
 import { registerMcp } from './mcp.js';
 import { registerToken } from './oauth.js';
@@ -41,6 +41,11 @@ export function createApp(deps: AppDeps): Server {
     status: 200,
     contentType: 'text/css; charset=utf-8',
     body: STYLESHEET,
+  }));
+  router.get('/copy.js', () => ({
+    status: 200,
+    contentType: 'text/javascript; charset=utf-8',
+    body: COPY_SCRIPT,
   }));
   const pageDeps = { ...deps, limits: newLimits(), hasher: deps.hasher ?? new PasswordHasher() };
   registerSetup(router, pageDeps);
