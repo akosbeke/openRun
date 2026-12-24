@@ -14,6 +14,7 @@ import {
 let server: Server;
 let base: string;
 let logs: LogLine[];
+let failLog = false;
 
 beforeEach(async () => {
   logs = [];
@@ -36,7 +37,12 @@ beforeEach(async () => {
   router.get('/boom', () => {
     throw new TypeError('secret detail');
   });
-  server = createServer(router.listener((line) => logs.push(line)));
+  server = createServer(
+    router.listener((line) => {
+      if (failLog) throw new RangeError('the log is full');
+      logs.push(line);
+    }),
+  );
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -256,5 +262,31 @@ describe('logging', () => {
     await fetch(`${base}/boom`);
     expect(logs[0]).toMatchObject({ status: 500, error: 'TypeError' });
     expect(JSON.stringify(logs)).not.toContain('secret detail');
+  });
+
+  it.each([
+    ['/calendar/s3cret.ics', '/calendar/…'],
+    ['/calendar/s3cret', '/calendar/…'],
+    ['/calendar/s3cret.ics/', '/calendar/…'],
+    ['/calendar//s3cret.ics', '/calendar/…'],
+    ['/calendar/s3cret.ics?a=1', '/calendar/…'],
+    ['/Calendar/s3cret.ics', '/calendar/…'],
+    ['/calendar%2Fs3cret.ics', '/calendar/…'],
+    ['/run/calendar/s3cret.ics', '/run/calendar/…'],
+    ['/assets/calendar-1.js', '/assets/calendar-1.js'],
+  ])('leaves out the secret of a calendar address: %s', async (target, path) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const method of ['GET', 'POST']) {
+      logs = [];
+      await fetch(base + target, { method });
+      expect(logs.map((line) => line.path)).toEqual([path]);
+      failLog = true;
+      await fetch(base + target, { method }).catch(() => undefined);
+      failLog = false;
+      expect(error).toHaveBeenLastCalledWith(
+        `Could not answer or log ${method} ${path}: RangeError`,
+      );
+    }
+    error.mockRestore();
   });
 });

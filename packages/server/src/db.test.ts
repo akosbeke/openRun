@@ -45,6 +45,7 @@ describe('openDatabase', () => {
       'assistant_tokens',
       'assistants',
       'auth_codes',
+      'calendar_links',
       'devices',
       'documents',
       'invites',
@@ -151,7 +152,28 @@ describe('migrations', () => {
       { name: 'ada', time_zone: 'Europe/Budapest', locale: null },
     ]);
     expect(db.prepare('SELECT version FROM documents').all()).toEqual([{ version: 7 }]);
-    expect(version(db)).toEqual({ user_version: 4 });
+    expect(version(db)).toEqual({ user_version: MIGRATIONS.length });
+  });
+
+  it('gives the accounts of version 4 no calendar link, and keeps them with their training', () => {
+    db.close();
+    const file = join(dir, 'before.db');
+    openDatabase(file, MIGRATIONS.slice(0, 4)).close();
+    const old = new DatabaseSync(file);
+    old.exec(
+      `INSERT INTO accounts (name, password_hash, is_admin, created_at, locale)
+         VALUES ('ada', 'x', 1, 'now', 'hu-HU');
+       INSERT INTO documents (account_id, generation, document, version, updated_at)
+         VALUES (1, 'g', '{}', 7, 'now')`,
+    );
+    old.close();
+    db = openDatabase(file);
+    expect(db.prepare('SELECT name, locale FROM accounts').all()).toEqual([
+      { name: 'ada', locale: 'hu-HU' },
+    ]);
+    expect(db.prepare('SELECT version FROM documents').all()).toEqual([{ version: 7 }]);
+    expect(db.prepare('SELECT * FROM calendar_links').all()).toEqual([]);
+    expect(version(db)).toEqual({ user_version: 5 });
   });
 
   it('runs only the migrations above the stored version', () => {

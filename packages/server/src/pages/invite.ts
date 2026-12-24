@@ -7,6 +7,7 @@ import {
   passwordProblem,
   setPasswordHash,
 } from '../accounts.js';
+import { removeCalendarLink } from '../calendarLink.js';
 import { html, page } from '../html.js';
 import { htmlReply, redirect, type Reply, type Router } from '../http.js';
 import { revokeAccountDevices } from '../devices.js';
@@ -115,6 +116,7 @@ export function registerInvite(router: Router, deps: PageDeps): void {
           setPasswordHash(deps.db, accountId, passwordHash);
           endAccountSessions(deps.db, accountId);
           revokeAccountDevices(deps.db, accountId, now);
+          removeCalendarLink(deps.db, accountId);
           deleteAccountCodes(deps.db, accountId);
         }
         markUsed(deps.db, link.id, accountId, now);

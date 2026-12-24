@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http';
+import { registerCalendarLink } from './calendarLink.js';
 import type { Config } from './config.js';
 import type { Database } from './db.js';
 import { registerClients, type FetchDocument } from './clients.js';
@@ -53,6 +54,7 @@ export function createApp(deps: AppDeps): Server {
   registerWellKnown(router, deps);
   registerSync(router, deps);
   registerMcp(router, deps);
+  registerCalendarLink(router, deps);
   if (deps.webApp) registerWebApp(router, deps, deps.webApp);
   const server = createServer(router.listener(deps.log));
   server.requestTimeout = 60_000;

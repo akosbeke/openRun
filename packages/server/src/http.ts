@@ -103,6 +103,9 @@ interface Route {
   handler: Handler;
 }
 
+/** The path as the log may have it: what comes after /calendar/ is a secret. */
+const loggedPath = (path: string): string => path.replace(/\/calendar(?:\/|%2f).*/i, '/calendar/…');
+
 export class Router {
   readonly #routes: Route[] = [];
 
@@ -152,7 +155,7 @@ export class Router {
           }
           const line: LogLine = {
             method,
-            path,
+            path: loggedPath(path),
             status,
             ms: Math.round(performance.now() - started),
           };
@@ -163,7 +166,7 @@ export class Router {
           log(line);
         })
         .catch((e: unknown) => {
-          console.error(`Could not answer or log ${method} ${path}: ${errorName(e)}`);
+          console.error(`Could not answer or log ${method} ${loggedPath(path)}: ${errorName(e)}`);
           res.destroy();
         });
     };
@@ -336,7 +339,8 @@ function tooLarge(raw: IncomingMessage): HttpError {
 function send(res: ServerResponse, reply: Reply): void {
   res.writeHead(reply.status, {
     'Content-Type': reply.contentType,
-    'Content-Length': Buffer.byteLength(reply.body),
+    // The length of a 304 would be that of the answer it stands for
+    ...(reply.status !== 304 && { 'Content-Length': Buffer.byteLength(reply.body) }),
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'no-store',
     'Referrer-Policy': 'no-referrer',
