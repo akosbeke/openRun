@@ -59,12 +59,14 @@ struct WrittenEvent: Codable {
     let itemId: String
     let title: String
     let times: EventTimes
+    let timeZone: String // the identifier of the zone it was written in
 }
 
 struct CalendarChanges {
     let add: [WantedEvent]
     let update: [(itemId: String, event: WantedEvent)]
     let remove: [String]
+    let matched: [String: String] // entry id to its current item id, updated or not
 }
 
 enum CalendarChangesError: Error, Equatable {
@@ -144,11 +146,19 @@ private func clockDate(_ date: String, time: String = "00:00", in timeZone: Time
     return result
 }
 
-// EventKit can end an all-day event late on its last day
-private func sameTimes(_ a: EventTimes, _ b: EventTimes, in timeZone: TimeZone) -> Bool {
-    guard a.allDay && b.allDay else { return a == b }
+// The first and last day of an all-day event. It can end late on its last day or at the midnight after it.
+private func days(_ times: EventTimes, in timeZone: TimeZone) -> [DateComponents] {
     let calendar = gregorian(in: timeZone)
-    return calendar.isDate(a.start, inSameDayAs: b.start) && calendar.isDate(a.end, inSameDayAs: b.end)
+    let endsAtMidnight = times.end > times.start && calendar.startOfDay(for: times.end) == times.end
+    let last = endsAtMidnight ? times.end.addingTimeInterval(-1) : times.end
+    return [times.start, last].map { calendar.dateComponents([.year, .month, .day], from: $0) }
+}
+
+private func sameTimes(
+    _ a: EventTimes, in zoneOfA: TimeZone, _ b: EventTimes, in zoneOfB: TimeZone
+) -> Bool {
+    guard a.allDay && b.allDay else { return a == b }
+    return days(a, in: zoneOfA) == days(b, in: zoneOfB)
 }
 
 private let markerPrefix = "openrun://calendar/"
@@ -181,8 +191,10 @@ private func ownEvents(
         }
     }
     for (id, written) in record.sorted(by: { $0.key < $1.key }) where own[id] == nil {
+        // An all-day event stays on its day when the phone travels, so its record is read where it was written
+        let writtenIn = TimeZone(identifier: written.timeZone) ?? timeZone
         let match = unknown.firstIndex {
-            $0.title == written.title && sameTimes($0.times, written.times, in: timeZone)
+            $0.title == written.title && sameTimes($0.times, in: timeZone, written.times, in: writtenIn)
         }
         if let match { own[id] = [unknown.remove(at: match)] }
     }
@@ -200,7 +212,7 @@ func calendarChanges(
 
     var add: [WantedEvent] = []
     var update: [(itemId: String, event: WantedEvent)] = []
-    var kept = Set<String>()
+    var matched: [String: String] = [:]
     for event in wanted {
         let candidates = own[event.id] ?? []
         guard let current = candidates.first(where: { $0.itemId == record[event.id]?.itemId })
@@ -208,16 +220,17 @@ func calendarChanges(
             add.append(event)
             continue
         }
-        kept.insert(current.itemId)
+        matched[event.id] = current.itemId
         let times = try eventTimes(event.when, in: timeZone)
         let isUpToDate = current.title == event.title
             && (current.notes ?? "") == (event.notes ?? "")
-            && sameTimes(current.times, times, in: timeZone)
+            && sameTimes(current.times, in: timeZone, times, in: timeZone)
             && (current.isFree ?? times.allDay) == times.allDay
             && occurrences[current.itemId]?.count == 1
         if !isUpToDate { update.append((current.itemId, event)) }
     }
     let ownIds = Set(own.values.joined().map(\.itemId))
+    let kept = Set(matched.values)
     let remove = events.map(\.itemId).filter { ownIds.contains($0) && !kept.contains($0) }
-    return CalendarChanges(add: add, update: update, remove: remove)
+    return CalendarChanges(add: add, update: update, remove: remove, matched: matched)
 }

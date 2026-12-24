@@ -3,6 +3,7 @@ import XCTest
 
 private let budapest = TimeZone(identifier: "Europe/Budapest")!
 private let newYork = TimeZone(identifier: "America/New_York")!
+private let auckland = TimeZone(identifier: "Pacific/Auckland")!
 
 private func instant(_ iso: String) -> Date {
     ISO8601DateFormatter().date(from: iso)!
@@ -31,7 +32,8 @@ private struct Written {
                 times: times, isFree: times.allDay)
         }
         record = Dictionary(uniqueKeysWithValues: zip(events, existing).map { event, item in
-            (event.id, WrittenEvent(itemId: item.itemId, title: item.title, times: item.times))
+            (event.id, WrittenEvent(
+                itemId: item.itemId, title: item.title, times: item.times, timeZone: zone.identifier))
         })
     }
 
@@ -217,7 +219,68 @@ final class CalendarChangesTests: XCTestCase {
         assertChanges(try calendar.changes(to: []), remove: ["item-p/a"])
     }
 
+    func testReturnsTheItemOfEveryMatchedEntry() throws {
+        let c = wanted("p/c", "Race", local("2027-01-10"))
+        var calendar = try Written([a, b, c])
+        calendar.existing[0] = calendar.existing[0].with(itemId: "new-a")
+        calendar.existing[1] = calendar.existing[1].with(itemId: "new-b", url: .some(nil))
+        let moved = wanted("p/a", "Easy run", notes: "8 km", local("2026-12-30"))
+        let changes = try calendar.changes(to: [moved, b, wanted("p/d")])
+        assertChanges(changes, add: ["p/d"], update: ["new-a": "p/a"], remove: ["item-p/c"])
+        XCTAssertEqual(changes.matched, ["p/a": "new-a", "p/b": "new-b"])
+    }
+
+    // An all-day event has no zone: it stays on its day when the phone travels
+    func testMatchesAnAllDayEventByTitleAndDayAfterATrip() throws {
+        let days = ["2026-12-28", "2026-12-29", "2026-12-30"].map { wanted("p/\($0)", "Strength", .day(date: $0)) }
+        for zone in [newYork, auckland] {
+            var calendar = try Written(days, in: budapest)
+            calendar.existing = try Written(days, in: zone).existing.reversed().map {
+                $0.with(itemId: "new-\($0.itemId)", url: .some(nil))
+            }
+            let changes = try calendar.changes(to: days, in: zone)
+            assertChanges(changes)
+            XCTAssertEqual(
+                changes.matched, Dictionary(uniqueKeysWithValues: days.map { ($0.id, "new-item-\($0.id)") }),
+                zone.identifier)
+        }
+    }
+
+    func testMatchesATimedEventByTitleAndTimesAfterATrip() throws {
+        for zone in [newYork, auckland] {
+            var calendar = try Written([a], in: budapest)
+            calendar.existing[0] = calendar.existing[0].with(itemId: "new", url: .some(nil))
+            assertChanges(try calendar.changes(to: [a], in: zone), update: ["new": "p/a"])
+        }
+    }
+
     // MARK: Times
+
+    func testAnAllDayEventCanEndOnItsDayOrAtTheMidnightAfterIt() throws {
+        // A plain day, then the days daylight saving starts and ends; in Santiago it starts at midnight
+        let days: [(String, TimeZone)] = [
+            ("2026-12-29", budapest), ("2027-03-28", budapest), ("2027-10-31", budapest),
+            ("2027-03-14", newYork), ("2027-11-07", newYork),
+            ("2026-09-05", TimeZone(identifier: "America/Santiago")!),
+            ("2026-09-06", TimeZone(identifier: "America/Santiago")!),
+        ]
+        for (date, zone) in days {
+            var gregorian = Calendar(identifier: .gregorian)
+            gregorian.timeZone = zone
+            let event = wanted("p/b", "Strength", .day(date: date))
+            var calendar = try Written([event], in: zone)
+            let start = calendar.existing[0].times.start
+            let midnight = gregorian.startOfDay(for: start.addingTimeInterval(30 * 3600))
+            for end in [start, midnight.addingTimeInterval(-1), midnight] {
+                calendar.existing[0] = calendar.existing[0].with(
+                    times: EventTimes(start: start, end: end, allDay: true))
+                assertChanges(try calendar.changes(to: [event], in: zone))
+            }
+            let nextDay = EventTimes(start: start, end: midnight.addingTimeInterval(3600), allDay: true)
+            calendar.existing[0] = calendar.existing[0].with(times: nextDay)
+            assertChanges(try calendar.changes(to: [event], in: zone), update: ["item-p/b": "p/b"])
+        }
+    }
 
     func testComparesAllDayEventsByDay() throws {
         var calendar = try Written([b])
