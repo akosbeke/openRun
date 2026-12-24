@@ -102,6 +102,7 @@ function checkState(v: unknown, today: IsoDate): SyncState {
     connection: checkConnection(o.connection),
     confirmed: {
       version: version(confirmed.version, 'confirmed version'),
+      ...(confirmed.last !== undefined && { last: text(confirmed.last, 'confirmed last') }),
       doc: checkDocument(confirmed.doc),
     },
     queue,

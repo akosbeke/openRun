@@ -18,7 +18,7 @@ import { unitOn } from './records.js';
 import { runWalkDurationS } from './runwalk.js';
 import { buildRunSession, easyPaceS, easyStepS, mainSetS, sizedByTarget } from './steps.js';
 import type { SessionInput } from './steps.js';
-import { GOAL_ROUNDING, MIN_EASY_RUN_S } from './tables.js';
+import { GOAL_ROUNDING, MIN_EASY_RUN_S, MIN_SIZED_QUALITY_S } from './tables.js';
 import type {
   IsoDate,
   Plan,
@@ -205,7 +205,9 @@ function fitted(
 ): RunSession | undefined {
   const unit = unitOn(plan, week.startDate);
   const halfStepS = easyStepS(plan.profile, unit) / 2;
-  const sizes = sizedByTarget(template) ? Math.ceil(goal.sizeS / halfStepS) : 1;
+  // A quality session keeps its shortest main set; below it the run becomes an easy one
+  const leastS = template.quality ? MIN_SIZED_QUALITY_S - halfStepS : 0;
+  const sizes = sizedByTarget(template) ? Math.ceil((goal.sizeS - leastS) / halfStepS) : 1;
   for (let step = Math.round(1 / PROGRESS_STEP); step >= 0; step--) {
     for (let size = 0; size < sizes; size++) {
       const input: SessionInput = {

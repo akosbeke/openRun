@@ -8,6 +8,7 @@ import {
   deepEqual,
   importRun,
   isInstant,
+  logDay,
   logFor,
   logSession,
   plannedId,
@@ -381,6 +382,12 @@ export function importRuns(
       continue;
     }
     let plan = planOf(key);
+    const planId = ids[key];
+    if (planId === undefined) throw new ImportInvariantError(`No id of the ${key} plan`);
+    const waitingSpeeds = plan.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.kind === 'run' && waitingTreadmill.has(treadmillKey(planId, plannedId(s))))
+      .map((s) => s.id);
     let result: RunImport;
     try {
       result = importRun(
@@ -393,6 +400,7 @@ export function importRuns(
           ...(run.effort !== undefined && { effort: run.effort }),
         },
         today,
+        waitingSpeeds,
       );
     } catch (e) {
       if (!(e instanceof InvalidRequestError)) throw e;
@@ -419,7 +427,7 @@ export function importRuns(
           plan = logSession(
             plan,
             { ...log, runId: run.workoutId, runAttached: true },
-            log.date > today ? log.date : today,
+            logDay(log.date, today),
           );
         } catch (e) {
           if (!(e instanceof InvalidRequestError)) throw e;
@@ -452,8 +460,6 @@ export function importRuns(
       // The speeds come later, when the runner enters them
       record(run, date, { ...snapshot(plan, session, undefined), where: 'treadmill' });
       const planned = plannedId(session);
-      const planId = ids[key];
-      if (planId === undefined) throw new ImportInvariantError(`No id of the ${key} plan`);
       if (!waitingTreadmill.has(treadmillKey(planId, planned))) {
         waitingTreadmill.add(treadmillKey(planId, planned));
         treadmill.push({
@@ -500,11 +506,7 @@ export function importRuns(
       if (rating === undefined || rating === log.effort) return [item];
       try {
         // Undo can leave the log of a run done early on its later planned day
-        plans[key] = logSession(
-          plan,
-          { ...log, effort: rating },
-          log.date > today ? log.date : today,
-        );
+        plans[key] = logSession(plan, { ...log, effort: rating }, logDay(log.date, today));
       } catch (e) {
         if (!(e instanceof InvalidRequestError)) throw e;
         warn(`Ignoring the watch effort of ${item.workoutId}: ${e.message}`);

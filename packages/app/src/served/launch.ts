@@ -47,9 +47,10 @@ export async function loadTraining(): Promise<boolean> {
   keepInstead(memoryValues(), serverTracks(client));
   for (const [key, value] of documentKeys(got.doc)) writeStorage.setItem(key, value);
   writeStorage.setItem(FORMAT_KEY, String(STORED_FORMAT));
+  const { generation, ...confirmed } = got;
   saveSyncState(writeStorage, {
-    connection: { address, account: status.account, generation: got.generation },
-    confirmed: { version: got.version, doc: got.doc },
+    connection: { address, account: status.account, generation },
+    confirmed,
     queue: [],
   });
   return true;

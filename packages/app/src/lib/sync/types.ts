@@ -24,9 +24,17 @@ export type Hold =
   | { readonly kind: 'updateServer' | 'updateApp' | 'tooLarge' }
   | { readonly kind: 'broken'; readonly reason: 'idReused' | 'invalid' };
 
+// last: the id of the operation that gave the version, by which the server sees that its history is
+// still this one; left out after an upload, or when an older server did not say it
+export type Confirmed = {
+  readonly version: number;
+  readonly last?: string;
+  readonly doc: TrainingDocument;
+};
+
 export type SyncState = {
   readonly connection: Connection;
-  readonly confirmed: { readonly version: number; readonly doc: TrainingDocument };
+  readonly confirmed: Confirmed;
   readonly queue: readonly QueueEntry[];
   readonly hold?: Hold;
   readonly syncedAt?: string; // ISO instant of the last answer that left nothing to send

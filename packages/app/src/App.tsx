@@ -319,10 +319,15 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   };
   // What the server changed is saved and reported as a change made here
   const waitingRef = useRef<readonly string[]>([]);
+  const forgetTreadmillRef = useRef<(runId: string) => void>(() => undefined);
   const server = useSync(
     {
       doc: store.doc,
       replace: (next, tracks) => reported(store.replace(next, tracks)),
+      forgetTreadmill: (runId) => {
+        store.forgetTreadmill(runId);
+        forgetTreadmillRef.current(runId);
+      },
     },
     localeNow,
     useCallback(() => waitingRef.current, []),
@@ -385,6 +390,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // A treadmill run waiting for its speeds is done, so it is not sent to the watch again
   const pendingIds = useMemo(() => pendingTreadmill.map((t) => t.sessionId), [pendingTreadmill]);
   waitingRef.current = pendingIds;
+  forgetTreadmillRef.current = forgetTreadmill;
   // The runs that can't be linked: those linked or waiting for their treadmill speeds, and every copy
   const takenRunIds = useMemo(() => {
     const linked = linkedRunIds({
@@ -1088,6 +1094,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onDelete={() => deleteRun(route.id)}
             pendingTreadmill={pendingTreadmill}
             takenRunIds={takenRunIds}
+            copies={withCopies(runs, new Set([route.id]))}
             onLink={linkRun}
             onUnlink={unlinkRun}
           />

@@ -105,7 +105,7 @@ export {
 } from './log.js';
 export { undoPlan } from './undo.js';
 export { isStepLabel, watchSchedule, watchWorkout } from './watch.js';
-export { importRun } from './runimport.js';
+export { importRun, logDay } from './runimport.js';
 export { linkableRuns, linkableSessions, linkRun, needsSpeeds, unlinkLog } from './linkrun.js';
 export {
   averagePaceS,

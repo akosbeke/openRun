@@ -14,6 +14,7 @@ import './styles/plan.css';
 import './styles/activity.css';
 import './styles/wide.css';
 import './styles/motion.css';
+import { Capacitor } from '@capacitor/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
@@ -22,6 +23,7 @@ import { LanguageProvider } from './components/LanguageProvider';
 import { SplashEnd } from './components/SplashEnd';
 import { localToday } from './lib/dates';
 import { clearExports } from './lib/export/saveFile';
+import { watchOtherTabs } from './lib/otherTabs';
 import { readRegion } from './lib/region';
 import { sweepTracks } from './lib/runStore';
 import { watchStatusBar } from './lib/statusBar';
@@ -64,6 +66,8 @@ async function start() {
     // The sign-in page takes the place of this one
     if (!(await loadTraining())) return;
   }
+  // Before anything is read, so no save is missed. The app and the web view keep no training here
+  if (!Capacitor.isNativePlatform() && !__SERVED__) watchOtherTabs(() => window.location.reload());
   const format = checkStoredFormat(readWriteStorage);
   if (format === 'ok') await secureStoredFormat();
   if (__DEMO__ && format === 'ok') {

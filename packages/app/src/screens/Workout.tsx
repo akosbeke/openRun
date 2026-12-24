@@ -280,6 +280,8 @@ function RunPage({
   const hero = useSessionHero(run, { plan, today, pendingIds }, record, mode);
   // An open session can be linked before its day, to a run made earlier in the week
   const started = today >= run.date;
+  // A treadmill run done before its planned day takes its speeds at once
+  const loggable = !readOnly && (started || pending !== undefined);
   const linkable = readOnly || pending ? [] : linkableRuns(plan, run, counted, takenRunIds);
   const trialTimeS = timeTrialTime(record);
   return (
@@ -302,7 +304,7 @@ function RunPage({
         </Panel>
       )}
       <Why session={run} hero={hero} />
-      {(log || (started && !readOnly) || linkable.length > 0) && (
+      {(log || loggable || linkable.length > 0) && (
         <Panel>
           {log && (
             <Row
@@ -320,7 +322,7 @@ function RunPage({
               }
             />
           )}
-          {!log && !readOnly && started && (
+          {!log && loggable && (
             <Row
               icon={pending ? 'sliders' : 'activity'}
               title={pending ? words.addSpeeds : words.logRun}

@@ -463,6 +463,16 @@ describe('createTrainingStore', () => {
       before(storage.writes, IMPORT_KEY, PLAN_KEY);
     });
 
+    it('drops it when another device unlinked it', async () => {
+      const { storage, store } = started();
+      storage.data.set(IMPORT_KEY, both);
+      store.forgetTreadmill('w1');
+      expect(stored(storage)).toEqual([waiting('w2')]);
+      storage.writes.length = 0;
+      store.forgetTreadmill('w1');
+      expect(storage.writes).toEqual([]);
+    });
+
     it('writes no import state for a run that did not wait', async () => {
       const { storage, store } = started();
       await store.dispatchRuns(runsOp({ op: 'importRuns', args: importOfFirstRun() }));
