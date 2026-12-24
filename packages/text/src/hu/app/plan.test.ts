@@ -95,7 +95,11 @@ describe('weeks', () => {
       race: 'Verseny',
       yourGoal: 'Célidő',
     });
-    expect(plan.adjust).toBe('Terv módosítása');
+    expect(plan.adjustPanel).toEqual({
+      title: 'Nem vagy jól, vagy elutazol?',
+      sub: 'Add meg itt, és a terved igazodik hozzá.',
+      more: 'További módosítások',
+    });
   });
 
   it('names a week of the chart with what is planned', () => {

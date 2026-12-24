@@ -77,11 +77,13 @@ describe('PlanScreen', () => {
     return generatePlan({ ...request, race: { ...request.race, name } });
   };
 
-  it('names the race and its day under the title, with an Adjust plan button', () => {
+  it('names the race and its day under the title, without a button', () => {
     show(namedRace('Spring 10K'), '2027-01-10');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Plan');
     expect(subLine()).toBe('Spring 10K, 24 January');
-    expect(screen.getByRole('button', { name: 'Adjust plan' })).toBeTruthy();
+    const header = screen.getByRole('heading', { level: 1 }).closest('header');
+    if (!header) throw new Error('expected a header');
+    expect(within(header).queryByRole('button')).toBeNull();
   });
 
   it('adds the year of a race that is not this year, whatever the date in the route', () => {
@@ -272,9 +274,9 @@ describe('PlanScreen', () => {
   it('opens one sheet at a time from Adjust to the race time preview', () => {
     const propose = vi.fn();
     show(benchmark, '2026-12-11', vi.fn(), [], propose);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to adjust' }));
     expect(screen.getByRole('dialog', { name: 'Adjust your plan' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Race time/ }));
     expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('aria-label'))).toEqual([
       'Update race time',
     ]);
@@ -286,19 +288,59 @@ describe('PlanScreen', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it("opens nothing on the second click of a double one, which was for setup's Close", () => {
-    show(benchmark, '2026-12-11');
-    const adjust = screen.getByRole('button', { name: 'Adjust plan' });
-    fireEvent.click(adjust, { detail: 2 });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(adjust, { detail: 1 });
-    expect(screen.getByRole('dialog', { name: 'Adjust your plan' })).toBeTruthy();
+  describe('adjusting', () => {
+    const panel = () =>
+      within(screen.getByRole('region', { name: 'Not feeling well, or going away?' }));
+    const dialogs = () => screen.queryAllByRole('dialog').map((d) => d.getAttribute('aria-label'));
+
+    it('has its panel between the overview and the weeks', () => {
+      show(benchmark, '2026-12-11');
+      const title = panel().getByRole('heading', { level: 2 });
+      const chart = screen.getByRole('group', { name: 'Weeks' });
+      const [week] = weekHeadings();
+      if (!week) throw new Error('expected weeks');
+      expect(chart.compareDocumentPosition(title)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(title.compareDocumentPosition(week)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
+    it.each(['Not feeling 100%', 'Going away'])(
+      'opens %s from its button, and gives the focus back',
+      (name) => {
+        show(benchmark, '2026-12-11');
+        const button = panel().getByRole('button', { name });
+        button.focus();
+        fireEvent.click(button);
+        expect(dialogs()).toEqual([name]);
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(dialogs()).toEqual([]);
+        expect(document.activeElement).toBe(button);
+      },
+    );
+
+    it.each(['Not feeling 100%', 'Going away', 'At altitude'])(
+      'opens %s from the Adjust sheet, and gives the focus back to what opened that',
+      (name) => {
+        show(benchmark, '2026-12-11');
+        const more = panel().getByRole('button', { name: 'More ways to adjust' });
+        more.focus();
+        fireEvent.click(more);
+        expect(dialogs()).toEqual(['Adjust your plan']);
+        const row = within(screen.getByRole('dialog')).getByRole('button', {
+          name: new RegExp(`^${name}`),
+        });
+        row.focus();
+        fireEvent.click(row);
+        expect(dialogs()).toEqual([name]);
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(document.activeElement).toBe(more);
+      },
+    );
   });
 
   it('opens the Change running days sheet from Adjust', () => {
     show(benchmark, '2026-12-11');
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Change running days/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Running days/ }));
     expect(screen.getAllByRole('dialog').map((d) => d.getAttribute('aria-label'))).toEqual([
       'Change running days',
     ]);
@@ -334,8 +376,8 @@ describe('PlanScreen chain', () => {
 
     it('ends the activity sheet’s dates at the takeover', () => {
       showOn('2026-12-15');
-      fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
-      fireEvent.click(screen.getByRole('button', { name: /^Add an activity/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'More ways to adjust' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Activity/ }));
       const sheet = screen.getByRole('dialog', { name: 'Add an activity' });
       expect((within(sheet).getByLabelText('Date') as HTMLInputElement).max).toBe('2027-01-05');
     });
@@ -508,7 +550,8 @@ describe('PlanScreen chain', () => {
     );
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Spring 10K');
     expect(screen.getByText('23 Nov–24 Jan · Completed')).toBeTruthy();
-    for (const name of ['Adjust plan', 'New plan', 'Set up next plan']) {
+    expect(screen.queryByRole('region', { name: 'Not feeling well, or going away?' })).toBeNull();
+    for (const name of ['New plan', 'Set up next plan']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(

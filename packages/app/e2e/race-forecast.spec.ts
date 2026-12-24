@@ -4,6 +4,7 @@ import {
   expectLastChange,
   openFromPlan,
   undoOnlyChange,
+  openAdjust,
 } from './helpers';
 import { expect, test } from './test';
 
@@ -20,8 +21,7 @@ test.describe('race forecast', () => {
     await backToPlan(page);
     await expect(page.getByText('Your goal', { exact: true })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Adjust plan' }).click();
-    await page.getByRole('button', { name: /^Goal time/ }).click();
+    await openAdjust(page, 'Goal time');
     const sheet = page.getByRole('dialog', { name: 'Goal time' });
     await sheet.getByLabel('Time').fill('50:00');
     await sheet.getByRole('button', { name: 'Preview change' }).click();

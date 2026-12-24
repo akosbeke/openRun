@@ -1,4 +1,4 @@
-import { createRacePlan } from './helpers';
+import { createRacePlan, openAdjust } from './helpers';
 import { expect, test } from './test';
 
 test.describe('fitness', () => {
@@ -6,8 +6,7 @@ test.describe('fitness', () => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    await page.getByRole('button', { name: 'Adjust plan' }).click();
-    await page.getByRole('button', { name: /^Update race time/ }).click();
+    await openAdjust(page, 'Race time');
     const sheet = page.getByRole('dialog', { name: 'Update race time' });
     await sheet
       .getByRole('group', { name: 'Result distance' })

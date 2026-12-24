@@ -16,6 +16,29 @@
   border-top: 1px solid var(--line);
 }
 
+/* Not feeling well, or going away */
+
+.adjust-sub {
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
+  color: var(--ink-2);
+}
+
+/* Side by side when their texts fit, else one under the other */
+.adjust-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 14px 0 var(--space-1);
+}
+
+.adjust-buttons > .button {
+  flex: 1 1 auto;
+  width: auto;
+  padding-inline: var(--space-2);
+  font-size: calc(15 * var(--u));
+}
+
 /* A column per week. A bar leaves 2 free on each side, so the first and last reach the edges */
 .chart {
   display: grid;

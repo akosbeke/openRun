@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { createRacePlan, expectLastChange, undoOnlyChange, weekDays } from './helpers';
+import { createRacePlan, expectLastChange, undoOnlyChange, weekDays, openAdjust } from './helpers';
 import { expect, test } from './test';
 
 const MAX_ROWS = 14;
@@ -82,8 +82,7 @@ test.describe('adjusting a plan', () => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    await page.getByRole('button', { name: 'Adjust plan' }).click();
-    await page.getByRole('button', { name: /^Update race time/ }).click();
+    await openAdjust(page, 'Race time');
     const sheet = page.getByRole('dialog', { name: 'Update race time' });
     await sheet
       .getByRole('group', { name: 'Result distance' })

@@ -29,29 +29,43 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
     proposal: proposalText(f, plan),
     suggestion: suggestionText(f),
 
-    title: plan.adjust,
+    title: 'Plan anpassen',
     note: 'Du siehst jede Änderung, bevor sie übernommen wird.',
+    group: {
+      life: 'Wenn etwas dazwischenkommt',
+      add: 'Etwas hinzufügen',
+      change: 'Den Plan ändern',
+    },
     option: {
       away: { title: 'Unterwegs', sub: 'Pause oder lockere Läufe, danach sanfter Wiedereinstieg' },
       altitude: { title: 'Höhenaufenthalt', sub: 'Langsamere Paces in der Höhe' },
       ease: { title: 'Nicht ganz fit', sub: 'Leichtere Einheiten für 3–14 Tage' },
       tuneUp: {
         title: 'Testwettkampf hinzufügen',
+        row: 'Testwettkampf',
         sub: 'Davor Tapering, danach Erholung',
         noRace: 'Nur für Pläne mit Hauptwettkampf.',
       },
       activity: {
         title: plan.today.addActivity,
+        row: 'Aktivität',
         sub: 'Eine Wanderung, eine Radfahrt, ein Skitag',
       },
-      raceTime: { title: 'Wettkampfzeit aktualisieren', sub: 'Deine Paces richten sich danach' },
+      raceTime: {
+        title: 'Wettkampfzeit aktualisieren',
+        row: 'Wettkampfzeit',
+        sub: 'Deine Paces richten sich danach',
+      },
       goalTime: {
         title: 'Zielzeit',
         sub: 'Für den Wettkampftag. Deine Paces bleiben gleich',
       },
-      days: { title: 'Lauftage ändern', sub: 'Tage, langer Lauf, Läufe pro Woche' },
+      days: {
+        title: 'Lauftage ändern',
+        row: 'Lauftage',
+        sub: 'Tage, langer Lauf, Läufe pro Woche',
+      },
       style: { title: 'Umfang und Schwierigkeit', sub: 'Von gleichmäßig bis fordernd' },
-      strength: { title: 'Krafttraining einrichten', sub: 'Kommt später' },
     },
 
     sessionTitle: 'Diese Einheit ändern',

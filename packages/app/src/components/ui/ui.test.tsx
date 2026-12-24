@@ -37,9 +37,9 @@ describe('Row', () => {
   it('cannot be pressed while disabled, and then shows no chevron but keeps its sub line', () => {
     const onClick = vi.fn();
     const { container } = render(
-      <Row title="Strength setup" sub="Coming later" onClick={onClick} disabled />,
+      <Row title="Tune-up race" sub="Only for a race" onClick={onClick} disabled />,
     );
-    const button = screen.getByRole('button', { name: 'Strength setup Coming later' });
+    const button = screen.getByRole('button', { name: 'Tune-up race Only for a race' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();

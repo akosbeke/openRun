@@ -1,4 +1,10 @@
-import { createRacePlan, expectLastChange, isoDaysFromToday, pacedQualityRuns } from './helpers';
+import {
+  createRacePlan,
+  expectLastChange,
+  isoDaysFromToday,
+  pacedQualityRuns,
+  openAdjust,
+} from './helpers';
 import { expect, test } from './test';
 
 const slowestPace = (page: import('@playwright/test').Page, id: string) =>
@@ -67,11 +73,7 @@ test.describe('at altitude', () => {
     const before = await slowestPace(page, run.id);
 
     await page.goto('/#/plan');
-    await page.getByRole('button', { name: 'Adjust plan' }).click();
-    await page
-      .getByRole('dialog', { name: 'Adjust your plan' })
-      .getByRole('button', { name: /^At altitude/ })
-      .click();
+    await openAdjust(page, 'At altitude');
     const sheet = page.getByRole('dialog', { name: 'At altitude' });
     // The stay starts on the run's day, which can be weeks out
     const last = new Date(`${run.date}T00:00:00Z`);

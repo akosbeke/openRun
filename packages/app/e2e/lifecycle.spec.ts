@@ -39,7 +39,7 @@ test.describe('plan lifecycle', () => {
     await openAfterRace(page);
     await page.goto('/#/plan');
 
-    await expect(page.getByRole('button', { name: 'Adjust plan' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'More ways to adjust' })).toBeVisible();
     await openFromPlan(page, 'Your plans');
     const past = page.getByRole('region', { name: 'Past' });
     await expect(past).toBeVisible();
@@ -47,7 +47,7 @@ test.describe('plan lifecycle', () => {
 
     await expect(page).toHaveURL(/#\/past\//);
     await expect(page.getByRole('heading', { level: 1, name: 'Spring 10K' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Adjust plan' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'More ways to adjust' })).toHaveCount(0);
   });
 
   test('a moved session that keeps the next plan from being built can be moved back', async ({

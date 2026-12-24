@@ -93,7 +93,11 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       weeks: (request, n, unit) => `${planName(request, unit)}, ${weeksText(n)}`,
       openEnded: (request, unit) => `${planName(request, unit)}, ohne Enddatum`,
     },
-    adjust: 'Plan anpassen',
+    adjustPanel: {
+      title: 'Nicht ganz fit oder unterwegs?',
+      sub: 'Trag es ein, und dein Plan richtet sich danach.',
+      more: 'Weitere Anpassungen',
+    },
 
     overview: {
       weeks: 'Wochen',

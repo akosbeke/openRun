@@ -80,6 +80,15 @@ export async function openFromPlan(page: Page, name: 'Your plans' | 'Paces and z
   await expectStill(page);
 }
 
+// From Plan, to the sheet behind a row of Adjust
+export async function openAdjust(page: Page, row: string) {
+  await page.getByRole('button', { name: 'More ways to adjust' }).click();
+  await page
+    .getByRole('dialog', { name: 'Adjust your plan' })
+    .getByRole('button', { name: new RegExp(`^${row} `) })
+    .click();
+}
+
 export async function backToPlan(page: Page) {
   await page.getByRole('link', { name: 'Back to Plan', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Plan', exact: true })).toBeVisible();

@@ -5,6 +5,7 @@ import type { ActivityRecord, DistanceUnit, IsoDate, Plan, RaceResult } from '@p
 import type { Text } from '@plansays/text';
 import { ActivitySheet } from '../components/ActivitySheet';
 import { BackLink } from '../components/BackLink';
+import { AdjustPanel } from '../components/AdjustPanel';
 import { AdjustSheet } from '../components/AdjustSheet';
 import { PastPlanRows, PlanDetails, hasPastPlans, plansSummary } from '../components/PlanEnd';
 import type { Chain } from '../components/PlanEnd';
@@ -19,7 +20,7 @@ import { GoalTimeSheet } from '../components/GoalTimeSheet';
 import { RaceTimeSheet } from '../components/RaceTimeSheet';
 import { StyleSheet } from '../components/StyleSheet';
 import { TuneUpSheet } from '../components/TuneUpSheet';
-import { Button, IconButton } from '../components/ui/Button';
+import { Button } from '../components/ui/Button';
 import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -28,7 +29,6 @@ import { ScreenHeader } from '../components/ui/ScreenHeader';
 import type { ArchivedPlan, HistoryEntry, StartTimes } from '@plansays/training';
 import type { ArchiveList } from '../lib/archiveStore';
 import { localToday, raceSession, weekOn } from '../lib/dates';
-import { onFirstClick } from '../lib/navigation';
 import type { Propose } from '../lib/planStore';
 import { toHash } from '../lib/route';
 import { planDates } from '../lib/session';
@@ -195,17 +195,7 @@ export const PlanScreen: FC<
   const changeProps = { plan, today, pendingIds, propose, onClose: close };
   return (
     <div className="plan columns">
-      <ScreenHeader
-        title={text.shared.place.plan}
-        sub={headerLine(plan, today, unit, text)}
-        action={
-          <IconButton
-            icon="sliders"
-            label={text.plan.adjust}
-            onClick={onFirstClick(() => setSheet('adjust'))}
-          />
-        }
-      />
+      <ScreenHeader title={text.shared.place.plan} sub={headerLine(plan, today, unit, text)} />
       <div className="column">
         <PlanOverview
           plan={plan}
@@ -213,6 +203,11 @@ export const PlanScreen: FC<
           current={today > end ? undefined : weekOn(shown, today)?.index}
           today={today}
           onWeek={showWeek}
+        />
+        <AdjustPanel
+          onEase={() => setSheet('ease')}
+          onAway={() => setSheet('away')}
+          onMore={() => setSheet('adjust')}
         />
         <PlanWeeks
           ref={weeks}

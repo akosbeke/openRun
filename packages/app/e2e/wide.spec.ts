@@ -30,7 +30,7 @@ test.describe('a wide window', () => {
 
   test('opens a sheet in the middle', async ({ page }) => {
     await tab(page, 'Plan').click();
-    await page.getByRole('button', { name: 'Adjust plan' }).click();
+    await page.getByRole('button', { name: 'More ways to adjust' }).click();
     const sheet = page.getByRole('dialog');
     await expect
       .poll(async () => {

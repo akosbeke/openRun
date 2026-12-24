@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expectStep } from './helpers';
+import { expectStep, openAdjust } from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 import { expect, test } from './test';
 import {
@@ -57,13 +57,12 @@ for (const unit of ['km', 'mi'] as const)
       await seed(page, DATA, unit);
       const sheet = page.getByRole('dialog');
       await open(page, '/plan');
-      await page.getByRole('button', { name: 'Adjust plan' }).click();
+      await page.getByRole('button', { name: 'More ways to adjust' }).click();
       await expect(sheet).toBeVisible();
       await expectFits(page);
-      for (const name of ['Change running days', 'Volume and difficulty']) {
+      for (const row of ['Running days', 'Volume and difficulty']) {
         await open(page, '/plan');
-        await page.getByRole('button', { name: 'Adjust plan' }).click();
-        await sheet.getByRole('button', { name }).click();
+        await openAdjust(page, row);
         await expect(page.getByRole('dialog', { name: 'Adjust your plan' })).toHaveCount(0);
         await expectFits(page);
       }

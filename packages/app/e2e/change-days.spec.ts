@@ -1,4 +1,4 @@
-import { createRacePlan, expectLastChange, undoOnlyChange, weekDays } from './helpers';
+import { createRacePlan, expectLastChange, undoOnlyChange, weekDays, openAdjust } from './helpers';
 import { expect, test } from './test';
 
 test.describe('change running days', () => {
@@ -6,8 +6,7 @@ test.describe('change running days', () => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    await page.getByRole('button', { name: 'Adjust plan' }).click();
-    await page.getByRole('button', { name: /^Change running days/ }).click();
+    await openAdjust(page, 'Running days');
     const sheet = page.getByRole('dialog', { name: 'Change running days' });
     const available = sheet.getByRole('group', { name: 'Days you can run', exact: true });
     // The setup answers are Tue, Thu, Sat and Sun with the long run on Sunday

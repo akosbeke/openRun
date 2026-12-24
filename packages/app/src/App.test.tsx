@@ -1445,8 +1445,8 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Race time/ }));
     fireEvent.click(screen.getByRole('button', { name: '10K' }));
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '48:30' } });
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-06' } });
@@ -1485,7 +1485,7 @@ describe('App', () => {
       'another screen',
       '#/plan?date=2026-12-11',
       '#/today?date=2026-12-11',
-      ['Adjust plan', /^Not feeling 100%/, 'Preview change'],
+      ['Not feeling 100%', 'Preview change'],
     ],
     [
       'another workout',
@@ -1562,8 +1562,8 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Race time/ }));
     fireEvent.click(screen.getByRole('button', { name: '10K' }));
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '48:30' } });
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-06' } });
@@ -1652,7 +1652,7 @@ describe('App', () => {
     fireEvent.click(row);
     await waitFor(() => expect(window.location.hash).toMatch(/^#\/past\//));
     expect(await screen.findByRole('heading', { level: 1, name: '10\u00a0km race' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Adjust plan' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More ways to adjust' })).toBeNull();
     const pastHash = window.location.hash;
     const first = fixturePlans.benchmark.weeks[0]?.sessions[0];
     if (!first) throw new Error('expected a session');
@@ -1717,7 +1717,7 @@ describe('App', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Recovery, 1 week' }));
     await waitFor(() => expect(window.location.hash).toBe('#/next?date=2026-12-11'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Recovery plan' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Adjust plan' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More ways to adjust' })).toBeNull();
   });
 
   it('says when a past plan or the next plan is not there', () => {
@@ -2459,7 +2459,6 @@ describe('App', () => {
       window.location.hash = `#/plan?date=${day}`;
       render(<App />);
       await waitFor(() => expect(runImport.finished).toHaveBeenCalledOnce());
-      fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
       fireEvent.click(screen.getByRole('button', { name: /^Not feeling 100%/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
       expect(button('Apply')).toBeTruthy();
@@ -2475,7 +2474,6 @@ describe('App', () => {
       expect(logFor(storedChain().plan, run.id)).toMatchObject({ status: 'done', runId: 'w1' });
       expect(preview().getByRole('alert').textContent).toMatch(/make the change again/);
       fireEvent.click(preview().getByRole('button', { name: 'Close' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
       fireEvent.click(screen.getByRole('button', { name: /^Not feeling 100%/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
       fireEvent.click(preview().getByRole('button', { name: 'Apply' }));
@@ -2504,8 +2502,8 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Change running days/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Running days/ }));
     const available = within(screen.getByRole('group', { name: 'Days you can run' }));
     fireEvent.click(available.getByRole('button', { name: 'Wednesday' }));
     fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
@@ -2533,8 +2531,8 @@ describe('App', () => {
     render(<App />);
     const fitness = () => screen.getByText(/^Fitness today: /).textContent;
     const fitnessBefore = fitness();
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Race time/ }));
     fireEvent.click(screen.getByRole('button', { name: '10K' }));
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '48:30' } });
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-06' } });
@@ -2563,8 +2561,7 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${option}`) }));
+    fireEvent.click(screen.getByRole('button', { name: option }));
     if (option === 'Going away') {
       fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-23' } });
       fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-29' } });
@@ -2586,8 +2583,8 @@ describe('App', () => {
     storeFixture('benchmark');
     window.location.hash = '#/plan?date=2026-12-11';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Add a tune-up race/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Tune-up race/ }));
     fireEvent.change(screen.getByLabelText('Date'), { target: { value: '2026-12-19' } });
     fireEvent.click(screen.getByRole('radio', { name: '5K' }));
     fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
@@ -2637,7 +2634,6 @@ describe('App', () => {
     const stored = localStorage.getItem(PLAN_KEY);
     window.location.hash = '#/plan?date=2026-12-12';
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
     fireEvent.click(screen.getByRole('button', { name: /^Not feeling 100%/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
     const preview = screen.getByRole('dialog', { name: 'Proposed change' });
@@ -3725,8 +3721,8 @@ describe('fitness log', () => {
   const tenK = () => screen.getByText('10K').parentElement?.textContent;
 
   const updateRaceTime = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Update race time/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to adjust' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Race time/ }));
     fireEvent.click(screen.getByRole('button', { name: '10K' }));
     fireEvent.change(screen.getByLabelText('Time'), { target: { value: '52:01' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preview change' }));
@@ -3874,7 +3870,6 @@ describe('fitness log', () => {
     expect(screen.queryByText(UNSAVED)).toBeNull();
     expect(storedLog()).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Adjust plan' }));
     fireEvent.click(screen.getByRole('button', { name: /^Going away/ }));
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-23' } });
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-29' } });

@@ -6,21 +6,38 @@ const { adjust } = textFor('hu');
 it('lists what can be changed about the plan', () => {
   expect(adjust.title).toBe('Terv módosítása');
   expect(adjust.note).toBe('Minden változást látsz, mielőtt életbe lép.');
+  expect(adjust.group).toEqual({
+    life: 'Ha közbejön valami',
+    add: 'Hozzáadás',
+    change: 'A terv beállításai',
+  });
   expect(adjust.option).toEqual({
     away: { title: 'Távollét', sub: 'Pihenő vagy könnyű futás, utána fokozatos visszatérés' },
     altitude: { title: 'Magaslati tartózkodás', sub: 'Lassabb tempók a magasban' },
     ease: { title: 'Nem vagyok 100%-os', sub: 'Könnyebb edzések 3–14 napig' },
     tuneUp: {
       title: 'Felkészülési verseny hozzáadása',
+      row: 'Felkészülési verseny',
       sub: 'Előtte taper, utána regenerálódás',
       noRace: 'Csak olyan tervhez, amelynek van célversenye.',
     },
-    activity: { title: 'Tevékenység hozzáadása', sub: 'Túra, kerékpározás, egy nap síelés' },
-    raceTime: { title: 'Versenyidő frissítése', sub: 'A tempóid is ehhez igazodnak' },
+    activity: {
+      title: 'Tevékenység hozzáadása',
+      row: 'Tevékenység',
+      sub: 'Túra, kerékpározás, egy nap síelés',
+    },
+    raceTime: {
+      title: 'Versenyidő frissítése',
+      row: 'Versenyidő',
+      sub: 'A tempóid is ehhez igazodnak',
+    },
     goalTime: { title: 'Célidő', sub: 'A verseny napjára. A tempóid nem változnak' },
-    days: { title: 'Futónapok módosítása', sub: 'Napok, hosszú futás, heti futások száma' },
+    days: {
+      title: 'Futónapok módosítása',
+      row: 'Futónapok',
+      sub: 'Napok, hosszú futás, heti futások száma',
+    },
     style: { title: 'Heti táv és nehézség', sub: 'Az egyenletestől a keményig' },
-    strength: { title: 'Erősítés beállítása', sub: 'Később lesz elérhető' },
   });
 });
 

@@ -149,28 +149,28 @@ test.describe('navigation', () => {
     await createRacePlan(page);
     await tab(page, 'Plan').click();
     await expectStill(page);
-    const adjust = page.getByRole('button', { name: 'Adjust plan' });
+    const more = page.getByRole('button', { name: 'More ways to adjust' });
     const sheet = page.getByRole('dialog');
-    await adjust.click();
+    await more.click();
     await sheet.getByRole('button', { name: 'Dismiss' }).click();
-    await expect(adjust).toBeFocused();
-    expect(await ringOf(adjust)).toBe('none');
+    await expect(more).toBeFocused();
+    expect(await ringOf(more)).toBe('none');
 
     await page.keyboard.press('Tab');
-    await tabTo(page, adjust, 'Shift+Tab');
+    await tabTo(page, more, 'Shift+Tab');
     await page.keyboard.press('Enter');
     await expect(sheet).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(adjust).toBeFocused();
-    expect(await ringOf(adjust)).toBe('solid');
+    await expect(more).toBeFocused();
+    expect(await ringOf(more)).toBe('solid');
 
     // A key typed in a sheet, then a click that closes it
     await page.keyboard.press('Enter');
     await expect(sheet).toBeFocused();
     await page.keyboard.press('Tab');
     await sheet.getByRole('button', { name: 'Dismiss' }).click();
-    await expect(adjust).toBeFocused();
-    expect(await ringOf(adjust)).toBe('none');
+    await expect(more).toBeFocused();
+    expect(await ringOf(more)).toBe('none');
   });
 
   test('browser Back also returns to the same place in Plan', async ({ page }) => {

@@ -101,7 +101,12 @@ export function planText(f: Format, plural: Plural, shared: Shared, problemText:
       openEnded: (request: PlanRequest, unit: DistanceUnit) =>
         `${planName(request, unit)}, open-ended`,
     },
-    adjust: 'Adjust plan',
+    // On Plan: its two buttons are named by their options in adjust
+    adjustPanel: {
+      title: 'Not feeling well, or going away?',
+      sub: 'Tell the plan, and it makes room for it.',
+      more: 'More ways to adjust',
+    },
 
     overview: {
       weeks: 'Weeks',

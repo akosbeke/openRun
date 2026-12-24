@@ -88,7 +88,11 @@ describe('weeks', () => {
       race: 'Wettkampf',
       yourGoal: 'Dein Ziel',
     });
-    expect(plan.adjust).toBe('Plan anpassen');
+    expect(plan.adjustPanel).toEqual({
+      title: 'Nicht ganz fit oder unterwegs?',
+      sub: 'Trag es ein, und dein Plan richtet sich danach.',
+      more: 'Weitere Anpassungen',
+    });
   });
 
   it('names a week of the chart with what is planned', () => {

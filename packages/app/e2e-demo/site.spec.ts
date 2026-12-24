@@ -44,9 +44,8 @@ async function demoFigures(page: Page): Promise<Record<string, string>> {
     );
 
   await backToPlan(page);
-  await page.getByRole('button', { name: 'Adjust plan' }).click();
+  await page.getByRole('button', { name: 'Not feeling 100%' }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('button', { name: /^Not feeling 100%/ }).click();
   await sheet.getByRole('button', { name: 'Preview change' }).click();
   await expect(sheet).toContainText('Not feeling 100% · 5 days');
   const change = (await sheet.innerText()).replace(/\s+/g, ' ');

@@ -1,4 +1,10 @@
-import { createRacePlan, expectLastChange, isoDaysFromToday, undoOnlyChange } from './helpers';
+import {
+  createRacePlan,
+  expectLastChange,
+  isoDaysFromToday,
+  undoOnlyChange,
+  openAdjust,
+} from './helpers';
 import { expect, test } from './test';
 
 test.describe('time off', () => {
@@ -6,8 +12,7 @@ test.describe('time off', () => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    await page.getByRole('button', { name: 'Adjust plan' }).click();
-    await page.getByRole('button', { name: /^Going away/ }).click();
+    await page.getByRole('button', { name: 'Going away' }).click();
     const sheet = page.getByRole('dialog', { name: 'Going away' });
     await sheet.getByLabel('From').fill(isoDaysFromToday(7));
     await sheet.getByLabel('To').fill(isoDaysFromToday(13));
@@ -32,8 +37,7 @@ test.describe('time off', () => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    await page.getByRole('button', { name: 'Adjust plan' }).click();
-    await page.getByRole('button', { name: /^Not feeling 100%/ }).click();
+    await openAdjust(page, 'Not feeling 100%');
     const sheet = page.getByRole('dialog', { name: 'Not feeling 100%' });
     await sheet.getByRole('button', { name: 'Preview change' }).click();
 

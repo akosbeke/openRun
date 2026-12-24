@@ -37,7 +37,7 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
     'terms of runners': ['taper', 'fartlek'],
     months: ['jan', 'nov', 'dec', 'december'],
     activities: ['HIIT', 'Pilates', 'snowboard', 'sport'],
-    'spelled the same': ['app', 'Auto', 'be', 'is', 'max', 'most'],
+    'spelled the same': ['add', 'app', 'Auto', 'be', 'is', 'max', 'most'],
   },
   de: {
     units: ['km', 'min', 'bpm'],
@@ -107,8 +107,10 @@ const tap = (page: Page, name: string) =>
 const adjust =
   (option?: keyof Text['adjust']['option']) =>
   async (page: Page, { adjust, plan }: Text) => {
-    await tap(page, plan.adjust);
-    if (option !== undefined) await tap(page, adjust.option[option].title);
+    await tap(page, plan.adjustPanel.more);
+    if (option === undefined) return;
+    const words: { title: string; row?: string } = adjust.option[option];
+    await tap(page, words.row ?? words.title);
   };
 
 const session =

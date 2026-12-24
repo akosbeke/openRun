@@ -90,7 +90,11 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       weeks: (request, n, unit) => `${planName(request, unit)}, ${n} hét`,
       openEnded: (request, unit) => `${planName(request, unit)}, határozatlan ideig`,
     },
-    adjust: 'Terv módosítása',
+    adjustPanel: {
+      title: 'Nem vagy jól, vagy elutazol?',
+      sub: 'Add meg itt, és a terved igazodik hozzá.',
+      more: 'További módosítások',
+    },
 
     overview: {
       weeks: 'Hetek',
