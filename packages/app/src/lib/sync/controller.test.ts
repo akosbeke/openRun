@@ -13,7 +13,7 @@ import { createSync } from './controller';
 import type { SyncDeps } from './controller';
 import { enqueue, rebuild } from './queue';
 import { SYNC_KEY } from './state';
-import type { QueueEntry, SyncState } from './types';
+import type { SyncState } from './types';
 
 // A bug in the queue's pure steps, as opposed to a change the phone's engine refuses
 const fault = vi.hoisted(() => ({ onAnswer: false, applyLog: false }));
@@ -171,7 +171,9 @@ function setup(initial: SyncState, client: Partial<Client> = {}, inPlace = false
   return { sync, store, replaced, storage, keychain, replaceAll, onError, change };
 }
 
-const sentIds = (send: { mock: { calls: [QueueEntry, string | undefined][] } }) =>
+const confirmedAt = (version: number) => expect.objectContaining({ version });
+
+const sentIds = (send: { mock: { calls: Parameters<Client['send']>[] } }) =>
   send.mock.calls.map(([e]) => e.id);
 
 function deferred<T>() {
@@ -226,9 +228,22 @@ describe('sync controller', () => {
     await sync.syncNow();
 
     expect(calls).toEqual(['operations', 'send id-0']);
-    expect(operations).toHaveBeenCalledWith('gen-1', 3);
+    expect(operations).toHaveBeenCalledWith('gen-1', confirmedAt(3));
     expect(fingerprint(replaced[0]?.doc ?? doc)).toBe(fingerprint(after(doc, other, mine)));
     expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
+  });
+
+  it('keeps the last change the server names, for state from before the app kept it', async () => {
+    const operations = vi.fn<Client['operations']>().mockResolvedValue({
+      operations: [],
+      more: false,
+      last: 'op-3',
+    });
+    const { sync, storage } = setup(empty, { operations });
+    await sync.syncNow();
+    expect(stored(storage)?.confirmed).toMatchObject({ version: 3, last: 'op-3' });
+    await sync.syncNow();
+    expect(operations.mock.lastCall?.[1]).toMatchObject({ version: 3, last: 'op-3' });
   });
 
   it("another device's run arrives and is saved through replace", async () => {
@@ -241,8 +256,8 @@ describe('sync controller', () => {
     await sync.syncNow();
 
     expect(operations.mock.calls).toEqual([
-      ['gen-1', 3],
-      ['gen-1', 4],
+      ['gen-1', confirmedAt(3)],
+      ['gen-1', confirmedAt(4)],
     ]);
     expect(replaced).toHaveLength(1);
     expect(replaced[0]?.doc.runs.map((r) => r.id).sort()).toEqual(['r1', 'r2']);
@@ -347,8 +362,8 @@ describe('sync controller', () => {
       const { sync, operations } = await held();
 
       expect(operations.mock.calls).toEqual([
-        ['gen-1', 3],
-        ['gen-1', 3],
+        ['gen-1', confirmedAt(3)],
+        ['gen-1', confirmedAt(3)],
       ]);
       const found = sync.recheck();
       expect(found?.entry).toMatchObject({ id: 'id-0', operation: g1 });
@@ -866,8 +881,8 @@ describe('sync controller', () => {
 
     await sync.syncNow();
     expect(operations.mock.calls.slice(2)).toEqual([
-      ['gen-1', 3],
-      ['gen-1', 4],
+      ['gen-1', confirmedAt(3)],
+      ['gen-1', confirmedAt(4)],
     ]);
     expect(replaced).toHaveLength(1);
     expect([...(replaced[0]?.tracks.keys() ?? [])].sort()).toEqual(['r1', 'r2']);

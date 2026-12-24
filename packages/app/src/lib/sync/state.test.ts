@@ -25,7 +25,7 @@ const operation: Operation = makeOperation(
 
 const state: SyncState = {
   connection: { address: 'https://run.example.com', account: 'account-1', generation: 'gen-1' },
-  confirmed: { version: 3, doc },
+  confirmed: { version: 3, last: 'op-3', doc },
   queue: [{ id: '6f1c2f7e-0000-4000-8000-000000000001', base: 3, operation, expect: 'abc123' }],
   hold: { kind: 'recheck', id: '6f1c2f7e-0000-4000-8000-000000000001', version: 4, document: doc },
   syncedAt: '2026-12-16T09:00:00.000Z',
@@ -54,6 +54,11 @@ describe('sync state', () => {
     const storage = memoryStorage();
     expect(saveSyncState(storage, state)).toBe(true);
     expect(loadSyncState(storage, today)).toEqual(state);
+  });
+
+  it('a state saved before the phone kept the id of the last change still loads', () => {
+    const storage = storedWith((raw) => delete (raw.confirmed as { last?: string }).last);
+    expect(loadSyncState(storage, today)).toEqual({ ...state, confirmed: { version: 3, doc } });
   });
 
   it('nothing stored loads undefined', () => {

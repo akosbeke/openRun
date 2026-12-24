@@ -4568,7 +4568,9 @@ describe('App sync', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await waitFor(() => expect(calls.length).toBe(before + 1));
-    expect(calls[before]).toMatchObject({ path: '/api/operations?generation=gen-1&after=4' });
+    expect(calls[before]).toMatchObject({
+      path: '/api/operations?generation=gen-1&after=4&last=other-1',
+    });
   });
 
   it('a refused change shows one notice', async () => {
