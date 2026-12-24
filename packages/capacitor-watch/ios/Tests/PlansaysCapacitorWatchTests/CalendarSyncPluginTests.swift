@@ -91,6 +91,10 @@ private final class FakeCalendarStore: CalendarStore {
         current.items = current.items.filter { $0.value.calendar != id }
     }
 
+    // iOS can be set to download no older events. They are still in the account
+    var downloadsFrom = Date.distantPast
+    private func isDownloaded(_ item: Item) -> Bool { item.event.times.start >= downloadsFrom }
+
     func events(in calendar: String, _ range: DateInterval) throws -> [ExistingEvent] {
         ranges.append(range)
         if let searchError { throw searchError }
@@ -99,7 +103,7 @@ private final class FakeCalendarStore: CalendarStore {
             event.times.start < range.end && event.times.end >= range.start
         }
         return content.items.values.filter {
-            $0.calendar == calendar && !missedBySearch.contains($0.event.itemId)
+            $0.calendar == calendar && !missedBySearch.contains($0.event.itemId) && isDownloaded($0)
         }.flatMap { item in
             guard let step = item.repeatsEvery else { return overlaps(item.event) ? [item.event] : [] }
             let later = (1...600).map { item.event.moved(by: Double($0) * step) }
@@ -108,7 +112,7 @@ private final class FakeCalendarStore: CalendarStore {
     }
 
     func event(_ itemId: String) throws -> (calendar: String, event: ExistingEvent)? {
-        content.items[itemId].map { ($0.calendar, $0.event) }
+        content.items[itemId].flatMap { isDownloaded($0) ? ($0.calendar, $0.event) : nil }
     }
 
     func save(
@@ -192,6 +196,7 @@ final class CalendarSyncPluginTests: XCTestCase {
     private var store: FakeCalendarStore!
     private var zone = budapest
     private var logged: [String] = []
+    private var now = instant("2026-12-24T10:00:00Z")
 
     private let run = wanted("p/run", notes: "8 km")
     private let strength = wanted("p/strength", "Strength", "2026-12-29", time: nil)
@@ -205,6 +210,7 @@ final class CalendarSyncPluginTests: XCTestCase {
         store = FakeCalendarStore()
         zone = budapest
         logged = []
+        now = instant("2026-12-24T10:00:00Z")
     }
 
     override func tearDown() {
@@ -214,7 +220,7 @@ final class CalendarSyncPluginTests: XCTestCase {
     // A new one for each call, as after a launch: what it needs is in the record
     private var sync: CalendarSync {
         CalendarSync(
-            store: store, defaults: defaults, now: { instant("2026-12-24T10:00:00Z") }, timeZone: { [zone] in zone },
+            store: store, defaults: defaults, now: { [now] in now }, timeZone: { [zone] in zone },
             logLine: { self.logged.append($0) })
     }
 
@@ -724,28 +730,123 @@ final class CalendarSyncPluginTests: XCTestCase {
         }
     }
 
-    // iOS can be set to download only the last month
+    // From 95 days ago to 15 days ahead
+    private var longPlan: [WantedEvent] { (-95..<16).map { entry($0) } }
+
+    private func entry(_ offset: Int, id: String? = nil, title: String? = nil) -> WantedEvent {
+        let date = instant("2026-12-24T12:00:00Z").addingTimeInterval(Double(offset) * day)
+        return wanted(
+            id ?? "p/\(offset)", title ?? "Run \(offset)", String(date.ISO8601Format().prefix(10)))
+    }
+
+    private func downloadOnlyTheLastMonth() {
+        store.downloadsFrom = now.addingTimeInterval(-30 * day)
+    }
+
+    // On a new iPhone, from a backup or not
     func testFindsItsCalendarLateInAPlanWithOnlyTheLastMonthThere() {
-        let today = instant("2026-12-24T12:00:00Z")
-        let plan = (-95..<16).map { offset in
-            wanted("p/\(offset)", "Run \(offset)", String(today.addingTimeInterval(Double(offset) * day).ISO8601Format().prefix(10)))
-        }
         for hasRecord in [true, false] {
             store = FakeCalendarStore()
             defaults.removePersistentDomain(forName: suite)
-            replaceAll(plan)
+            replaceAll(longPlan)
             store.fullSync(dropURLs: false, calendars: ["calendar-default": "new"])
-            store.content.items = store.content.items.filter {
-                $0.value.event.times.start > today.addingTimeInterval(-30 * day)
+            downloadOnlyTheLastMonth()
+            let before = hasRecord ? storedRecord : nil
+            for _ in 0..<2 {
+                // The second time as after a stop before the record was written
+                storedRecord = before
+                for _ in 0..<2 { XCTAssertNil(replaceAll(longPlan)) }
+                XCTAssertEqual(record.calendarId, "new")
+                XCTAssertEqual(Set(record.entries.keys), Set(longPlan.map(\.id)))
             }
-            XCTAssertLessThan(store.titles.count * 2, plan.count)
-            if !hasRecord { storedRecord = nil }
-            for _ in 0..<2 { XCTAssertNil(replaceAll(plan)) }
-            XCTAssertEqual(record.calendarId, "new")
+            // It downloads all again
+            store.downloadsFrom = .distantPast
+            for _ in 0..<2 { XCTAssertNil(replaceAll(longPlan)) }
+            XCTAssertEqual(store.saves, longPlan.count)
+            XCTAssertEqual(store.titles, longPlan.map(\.title).sorted())
             XCTAssertEqual(store.content.calendars.count, 1)
-            XCTAssertEqual(store.titles, plan.map(\.title).sorted())
+            // Known again, so it takes a change
+            let changed = longPlan.map { $0.id == "p/-90" ? entry(-90, title: "Renamed") : $0 }
+            XCTAssertNil(replaceAll(changed))
+            XCTAssertEqual(store.titles, changed.map(\.title).sorted())
         }
     }
+
+    func testWritesNothingAgainThatPassesOutOfTheLastMonth() {
+        replaceAll(longPlan)
+        let changed = longPlan.map { $0.id == "p/-28" ? entry(-28, title: "Renamed") : $0 }
+        for (days, plan) in [(0, longPlan), (5, longPlan), (5, changed), (10, changed)] {
+            now += Double(days) * day
+            downloadOnlyTheLastMonth()
+            XCTAssertNil(replaceAll(plan))
+            XCTAssertEqual(store.saves, longPlan.count)
+            XCTAssertEqual(store.titles, longPlan.map(\.title).sorted())
+            XCTAssertEqual(record.entries.count, longPlan.count)
+        }
+        store.downloadsFrom = .distantPast
+        for _ in 0..<2 { XCTAssertNil(replaceAll(changed)) }
+        XCTAssertEqual(store.titles, changed.map(\.title).sorted())
+        XCTAssertEqual(store.saves, longPlan.count + 1)
+    }
+
+    func testANewCalendarGetsOldEntriesTooAlsoAfterAFailedFirstWrite() {
+        for fails in [false, true] {
+            store = FakeCalendarStore()
+            defaults.removePersistentDomain(forName: suite)
+            downloadOnlyTheLastMonth()
+            if fails {
+                store.saveError = EKError(.calendarReadOnly)
+                XCTAssertNotNil(replaceAll(longPlan))
+                store.saveError = nil
+            }
+            for _ in 0..<2 { XCTAssertNil(replaceAll(longPlan)) }
+            XCTAssertEqual(store.titles, longPlan.map(\.title).sorted())
+        }
+    }
+
+    func testWritesAnOldRunThatIsNewOnce() {
+        replaceAll(longPlan)
+        downloadOnlyTheLastMonth()
+        let imported = longPlan + [entry(-80, id: "run/1", title: "Imported")]
+        for _ in 0..<3 { XCTAssertNil(replaceAll(imported)) }
+        XCTAssertEqual(store.events("Imported").count, 1)
+        XCTAssertEqual(store.titles.count, imported.count)
+    }
+
+    func testForgetsAnOldEntryThatIsNoLongerWanted() {
+        replaceAll(longPlan)
+        downloadOnlyTheLastMonth()
+        let left = longPlan.filter { $0.id != "p/-90" }
+        XCTAssertNil(replaceAll(left))
+        XCTAssertNil(record.entries["p/-90"])
+        store.downloadsFrom = .distantPast
+        XCTAssertNil(replaceAll(left))
+        XCTAssertEqual(store.titles, left.map(\.title).sorted())
+    }
+
+    // Each ends at 19:00 in Budapest
+    func testPutsBackOnlyEntriesThatEndedInTheLastFourteenDays() {
+        replaceAll(longPlan)
+        now = instant("2026-12-24T18:00:00Z")
+        store.content.items = store.content.items.filter { !["Run -15", "Run -14", "Run 3"].contains($0.value.event.title) }
+        XCTAssertNil(replaceAll(longPlan))
+        XCTAssertEqual([-15, -14, 3].map { store.events("Run \($0)").count }, [0, 1, 1])
+        now += 1
+        store.content.items = store.content.items.filter { $0.value.event.title != "Run -14" }
+        XCTAssertNil(replaceAll(longPlan))
+        XCTAssertEqual(store.events("Run -14").count, 0)
+    }
+
+    // What is taken to be there was never seen, so nothing without a marker is known by it
+    func testAnUnseenEntryClaimsNoEqualEventOfTheRunner() {
+        let old = wanted("p/old", "Old run", "2026-11-01")
+        addPart(week)
+        store.addEvent("Old run", "2026-11-01T17:00:00Z", in: "a-second")
+        for _ in 0..<2 { XCTAssertNil(replaceAll(week + [old])) }
+        XCTAssertNil(replaceAll(week))
+        XCTAssertEqual(store.events("Old run").map(\.url), [nil])
+    }
+
 
     // One copy would be half of two
     func testACopyProvesNothingForAPlanOfFewEntries() {

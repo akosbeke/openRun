@@ -74,6 +74,9 @@ private let year: TimeInterval = 366 * 24 * 60 * 60
 // Far beyond any plan, as a calendar goes only when it holds nothing of the runner's. No search goes
 // further from today
 private let farReach = 50 * year
+// iOS can be set to download only events of the last two weeks or more. An older one that isn't seen can
+// still be in the account
+private let alwaysThere: TimeInterval = 14 * 24 * 60 * 60
 
 // A calendar the app's events are removed from
 private struct Cleaning {
@@ -82,9 +85,9 @@ private struct Cleaning {
     let holdsOtherPlans: Bool
     // A calendar is ours when it is the recorded one, or when it holds at least half of the entries we
     // last wrote or of those we want now, and no markers of another plan. Only entries from 14 days ago
-    // onwards count, as iOS can be set to download no older ones, or all when there are none. Fewer than
-    // four prove nothing: a copied session can be all that is downloaded yet of a partner's calendar.
-    // Only one of ours is taken over or deleted. One we emptied earlier goes only while it is still empty
+    // onwards count (alwaysThere), or all when there are none. Fewer than four prove nothing: a copied
+    // session can be all that is downloaded yet of a partner's calendar. Only one of ours is taken over
+    // or deleted. One we emptied earlier goes only while it is still empty
     let isOurs: Bool
     let canGo: Bool // the calendar itself, with our events
 }
@@ -161,7 +164,7 @@ final class CalendarSync {
         var known = record
         known.plans = record.knownPlans.union(wanted.map(\.id).compactMap(planId)).sorted()
 
-        let calendar = try calendarToUpdate(known, wanted: times)
+        let (calendar, isAdopted) = try calendarToUpdate(known, wanted: times)
         let found = try search(calendar, range)
         let existing = found + (try recordedEvents(record, in: calendar, missingFrom: found))
         let changes = try calendarChanges(
@@ -172,11 +175,20 @@ final class CalendarSync {
             return written.wanted != digest(event, times[event.id]!) || !written.accepted.contains(digest(found))
         }
 
+        // Old entries that can still be in the account, where writing them again would show them twice:
+        // those recorded, and all in a calendar just adopted, as nothing tells which were written there
+        let hasEnded = { [since = now().addingTimeInterval(-alwaysThere)] (times: EventTimes) in times.end < since }
+        let unseen = Set(changes.add.map(\.id).filter { id in
+            let written = record.entries[id]
+            return (written != nil || isAdopted) && (hasEnded(times[id]!) || written.map { hasEnded($0.times) } ?? false)
+        })
+        let add = changes.add.filter { !unseen.contains($0.id) }
+
         var readBack: [String: () -> ExistingEvent] = [:]
-        if !changes.remove.isEmpty || !update.isEmpty || !changes.add.isEmpty {
+        if !changes.remove.isEmpty || !update.isEmpty || !add.isEmpty {
             try commit {
                 try removeEvents(changes.remove)
-                for (itemId, event) in update.map({ (Optional($0.itemId), $0.event) }) + changes.add.map({ (nil, $0) }) {
+                for (itemId, event) in update.map({ (Optional($0.itemId), $0.event) }) + add.map({ (nil, $0) }) {
                     readBack[event.id] = try step("saving an event") {
                         try store.save(event, at: times[event.id]!, in: zone, calendar: calendar.id, itemId: itemId)
                     }
@@ -207,6 +219,9 @@ final class CalendarSync {
             } else if let before {
                 entries[event.id] = WrittenEvent(
                     itemId: before.itemId, title: before.title, times: before.times, timeZone: zone.identifier)
+            } else if unseen.contains(event.id) {
+                entries[event.id] = record.entries[event.id] ?? WrittenEvent(
+                    itemId: nil, title: event.title, times: times[event.id]!, timeZone: zone.identifier)
             }
         }
         let updated = CalendarRecord(
@@ -229,12 +244,14 @@ final class CalendarSync {
     // The recorded calendar, else another one of ours, else a new one. One that was recorded and can't
     // be found is never made again: its account can be signed out or still downloading, so the record
     // stays for when it is back
-    private func calendarToUpdate(_ record: CalendarRecord, wanted: [String: EventTimes]) throws -> StoredCalendar {
-        if let recorded = recordedCalendar(record) { return recorded }
+    private func calendarToUpdate(
+        _ record: CalendarRecord, wanted: [String: EventTimes]
+    ) throws -> (calendar: StoredCalendar, isAdopted: Bool) {
+        if let recorded = recordedCalendar(record) { return (recorded, false) }
         let others = try otherCalendars(record).compactMap { try examine($0, record, wanted: wanted) }
-        if let ours = others.first(where: \.isOurs) { return ours.calendar }
+        if let ours = others.first(where: \.isOurs) { return (ours.calendar, true) }
         guard record.calendarId == nil else { throw CalendarSyncError.calendarGone }
-        return try makeCalendar()
+        return (try makeCalendar(), false)
     }
 
     // A failure waits for the next update. The calendars stay, also empty: their account may still be
@@ -350,7 +367,7 @@ final class CalendarSync {
 
     // See isOurs
     private func isEnough(_ held: Set<String>, of entries: [String: EventTimes]) -> Bool {
-        let since = now().addingTimeInterval(-14 * 24 * 60 * 60)
+        let since = now().addingTimeInterval(-alwaysThere)
         let recent = entries.filter { $0.value.start >= since }
         let counted = Set((recent.isEmpty ? entries : recent).keys)
         return counted.count >= 4 && counted.intersection(held).count * 2 >= counted.count
@@ -365,7 +382,7 @@ final class CalendarSync {
         _ record: CalendarRecord, in calendar: StoredCalendar, missingFrom found: [ExistingEvent]
     ) throws -> [ExistingEvent] {
         try step("searching the calendar") {
-            try Set(record.entries.values.map(\.itemId)).subtracting(found.map(\.itemId)).compactMap {
+            try Set(record.entries.values.compactMap(\.itemId)).subtracting(found.map(\.itemId)).compactMap {
                 guard let item = try store.event($0), item.calendar == calendar.id else { return nil }
                 return item.event
             }

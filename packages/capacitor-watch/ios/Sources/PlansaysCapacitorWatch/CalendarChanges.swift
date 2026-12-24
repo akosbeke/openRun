@@ -60,7 +60,7 @@ struct ExistingEvent {
 // after the save, and one that differed at the next sync by no more than an account changes
 // (isRewrite). Any other difference is an edit of the runner's, and the entry is written again.
 struct WrittenEvent: Codable {
-    var itemId: String
+    var itemId: String? // nil: never seen, only taken to be in the calendar
     let title: String
     let times: EventTimes
     let timeZone: String // the identifier of the zone it was written in
@@ -226,7 +226,8 @@ func entryId(_ url: URL?) -> String? {
 private func ownEvents(
     _ events: [ExistingEvent], repeating: Set<String>, record: [String: WrittenEvent], timeZone: TimeZone
 ) -> [String: [ExistingEvent]] {
-    let entryByItem = Dictionary(record.map { ($1.itemId, $0) }, uniquingKeysWith: min)
+    let entryByItem = Dictionary(
+        record.compactMap { id, written in written.itemId.map { ($0, id) } }, uniquingKeysWith: min)
     var own: [String: [ExistingEvent]] = [:]
     var unknown: [ExistingEvent] = []
     for event in events {
@@ -236,7 +237,7 @@ private func ownEvents(
             unknown.append(event)
         }
     }
-    for (id, written) in record.sorted(by: { $0.key < $1.key }) where own[id] == nil {
+    for (id, written) in record.sorted(by: { $0.key < $1.key }) where own[id] == nil && written.itemId != nil {
         let equal = unknown.indices.filter { isAsWritten(unknown[$0], written, in: timeZone) }
         if let match = equal.first(where: { !repeating.contains(unknown[$0].itemId) }) ?? equal.first {
             own[id] = [unknown.remove(at: match)]
