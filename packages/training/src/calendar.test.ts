@@ -761,3 +761,40 @@ describe('boundedTime', () => {
     });
   });
 });
+
+// The server makes the calendar for anyone with its address
+it('reads each record a few times at most, however many sessions there are', () => {
+  let reads = 0;
+  const counted = <T extends { date: IsoDate }>(item: T): T =>
+    Object.defineProperty({ ...item }, 'date', {
+      enumerable: true,
+      get: () => {
+        reads++;
+        return item.date;
+      },
+    });
+  const start = `${TODAY}T08:00:00.000Z`;
+  const record = { source: { bundleId: 'com.apple.health' }, start, end: start, date: TODAY };
+  const walk: ActivityRecord = { ...record, id: 'a', type: 'walk', durationS: 60 };
+  const far = { ...record, id: 'r', distanceM: 1 } as RunSummary;
+  const many = <T extends { id: string; date: IsoDate }>(item: T): T[] =>
+    Array.from({ length: 500 }, (_, i) => counted({ ...item, id: `${item.id}${i}` }));
+
+  const activity = sessions(
+    change(doc, {
+      op: 'addActivity',
+      args: { activity: { date: TODAY, type: 'walk', minutes: 30 } },
+    }).chain?.current.plan,
+  ).find((s) => s.kind === 'activity');
+  const race = sessions(plan).find((s) => s.kind === 'race');
+  if (!activity || !race) throw new Error('no activity or race');
+  const [week] = plan.weeks;
+  if (!week) throw new Error('no week');
+  const busy = {
+    ...plan,
+    weeks: [{ ...week, sessions: Array.from({ length: 100 }, () => [activity, race]).flat() }],
+  };
+  const entries = calendarEntries({ ...docOf(busy), runs: many(far), activities: many(walk) });
+  expect(entries).toHaveLength(200);
+  expect(reads).toBeLessThanOrEqual(3 * 1000);
+});
