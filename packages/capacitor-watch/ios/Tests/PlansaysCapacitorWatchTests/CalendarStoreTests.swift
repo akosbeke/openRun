@@ -37,6 +37,11 @@ final class CalendarStoreTests: XCTestCase {
         XCTAssertEqual(event.alarms?.map(\.relativeOffset), [-1800])
     }
 
+    // Another process can delete an event between the search and the read. A new one has no dates either
+    func testAnEventWithoutDatesIsAnError() {
+        XCTAssertThrowsError(try existingEvent(EKEvent(eventStore: store)))
+    }
+
     func testATimedEventBecomesAnAllDayOne() throws {
         let event = EKEvent(eventStore: store)
         fill(event, with: run, at: try eventTimes(run.when, in: budapest), in: budapest, hasAvailability: false)
@@ -52,7 +57,7 @@ final class CalendarStoreTests: XCTestCase {
             let event = EKEvent(eventStore: store)
             fill(event, with: wanted, at: try eventTimes(wanted.when, in: zone), in: zone, hasAvailability: false)
             let changes = try calendarChanges(
-                wanted: [wanted], existing: [existingEvent(event)], record: [:], timeZone: zone)
+                wanted: [wanted], existing: [try existingEvent(event)], record: [:], timeZone: zone)
             XCTAssertTrue(changes.add.isEmpty && changes.update.isEmpty && changes.remove.isEmpty, wanted.title)
         }
     }
@@ -127,7 +132,7 @@ final class EventKitStoreTests: XCTestCase {
         result { sync.replaceAll(events, done: $0) }
         let first = CalendarRecordStore(defaults: defaults).read()
         let calendar = try XCTUnwrap(first.calendarId)
-        let existing = EventKitStore().events(
+        let existing = try EventKitStore().events(
             in: calendar, DateInterval(start: Date(timeIntervalSince1970: 1_790_000_000), duration: 366 * 86400))
         XCTAssertEqual(Set(existing.map(\.title)), ["Strength", "Easy run", "Long run"])
         // Not even with an empty record, which has nothing accepted

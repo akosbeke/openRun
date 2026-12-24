@@ -20,7 +20,9 @@ protocol CalendarStore: AnyObject {
     func removeCalendar(_ id: String) throws
     // A repeating event is there once per occurrence, and with its first one also when that is
     // outside the range
-    func events(in calendar: String, _ range: DateInterval) -> [ExistingEvent]
+    func events(in calendar: String, _ range: DateInterval) throws -> [ExistingEvent]
+    // An event wherever it is, a repeating one by its first occurrence; nil when there is none
+    func event(_ itemId: String) throws -> (calendar: String, event: ExistingEvent)?
     // A new event when there is no itemId. The result reads it back, once committed
     func save(
         _ event: WantedEvent, at times: EventTimes, in timeZone: TimeZone, calendar: String, itemId: String?
@@ -31,7 +33,7 @@ protocol CalendarStore: AnyObject {
 }
 
 enum CalendarStoreError: Int, Error {
-    case noSuchCalendar, noSuchEvent, noSuchAccount
+    case noSuchCalendar, noSuchEvent, noSuchAccount, noDates, missedEvents
 }
 
 final class EventKitStore: CalendarStore {
@@ -74,31 +76,36 @@ final class EventKitStore: CalendarStore {
         try store.removeCalendar(calendar(id), commit: false)
     }
 
-    func events(in calendar: String, _ range: DateInterval) -> [ExistingEvent] {
+    func events(in calendar: String, _ range: DateInterval) throws -> [ExistingEvent] {
         guard let calendar = store.calendar(withIdentifier: calendar) else { return [] }
         let events = searchParts(range).flatMap {
             store.events(matching: store.predicateForEvents(withStart: $0.start, end: $0.end, calendars: [calendar]))
         }
         let series = Set(events.filter(\.hasRecurrenceRules).map(\.calendarItemIdentifier))
         let first = series.compactMap { store.calendarItem(withIdentifier: $0) as? EKEvent }
-        return (events + first).map(existingEvent)
+        return try (events + first).map(existingEvent)
+    }
+
+    func event(_ itemId: String) throws -> (calendar: String, event: ExistingEvent)? {
+        guard let event = store.calendarItem(withIdentifier: itemId) as? EKEvent else { return nil }
+        return (event.calendar.calendarIdentifier, try existingEvent(event))
     }
 
     func save(
         _ wanted: WantedEvent, at times: EventTimes, in timeZone: TimeZone, calendar id: String, itemId: String?
     ) throws -> () -> ExistingEvent {
         let calendar = try calendar(id)
-        let event = try itemId.map(event) ?? EKEvent(eventStore: store)
+        let event = try itemId.map(storedEvent) ?? EKEvent(eventStore: store)
         if itemId == nil { event.calendar = calendar }
         let span = span(event)
         fill(event, with: wanted, at: times, in: timeZone, hasAvailability: hasAvailability(calendar))
         try allowingNoChange { try store.save(event, span: span, commit: false) }
-        let asSaved = existingEvent(event)
-        return { event.refresh() ? existingEvent(event) : asSaved }
+        let asSaved = try existingEvent(event)
+        return { event.refresh() ? (try? existingEvent(event)) ?? asSaved : asSaved }
     }
 
     func removeEvent(_ itemId: String) throws {
-        let event = try event(itemId)
+        let event = try storedEvent(itemId)
         try allowingNoChange { try store.remove(event, span: span(event), commit: false) }
     }
 
@@ -112,7 +119,7 @@ final class EventKitStore: CalendarStore {
     }
 
     // The first occurrence of a repeating one
-    private func event(_ itemId: String) throws -> EKEvent {
+    private func storedEvent(_ itemId: String) throws -> EKEvent {
         guard let event = store.calendarItem(withIdentifier: itemId) as? EKEvent else {
             throw CalendarStoreError.noSuchEvent
         }
@@ -150,10 +157,12 @@ private func hasAvailability(_ calendar: EKCalendar?) -> Bool {
     calendar?.supportedEventAvailabilities.isSuperset(of: [.free, .busy]) ?? false
 }
 
-func existingEvent(_ event: EKEvent) -> ExistingEvent {
-    ExistingEvent(
+// An event another process has just deleted can have no dates
+func existingEvent(_ event: EKEvent) throws -> ExistingEvent {
+    guard let start = event.startDate, let end = event.endDate else { throw CalendarStoreError.noDates }
+    return ExistingEvent(
         itemId: event.calendarItemIdentifier, url: event.url, title: event.title ?? "", notes: event.notes,
-        times: EventTimes(start: event.startDate, end: event.endDate, allDay: event.isAllDay),
+        times: EventTimes(start: start, end: end, allDay: event.isAllDay),
         isFree: hasAvailability(event.calendar) ? event.availability == .free : nil)
 }
 

@@ -41,6 +41,14 @@ private final class FakeCalendarStore: CalendarStore {
     var accessError: Error?
     // What an account makes of an event when it is stored
     var rewrite: (ExistingEvent) -> ExistingEvent = { $0 }
+    var hasAvailability = true
+    // Events there are but a search doesn't return
+    var missedBySearch: Set<String> = []
+    var searchError: Error?
+    var makeError: Error?
+    // An account that lets no calendar go: says so when it is removed, or only at the commit
+    var removalError: Error?
+    var removalErrorAtCommit: Error?
     var saves = 0
     var commits = 0
     var resets = 0
@@ -73,35 +81,46 @@ private final class FakeCalendarStore: CalendarStore {
 
     func makeCalendar(titled title: String, in account: String) throws -> String {
         triedAccounts.append(account)
+        if let makeError { throw makeError }
         if refusing.contains(account) { throw EKError(.sourceDoesNotAllowCalendarAddDelete) }
         return addCalendar("calendar-\(account)", title)
     }
 
     func removeCalendar(_ id: String) throws {
+        if let removalError { throw removalError }
         current.calendars.removeAll { $0.id == id }
         current.items = current.items.filter { $0.value.calendar != id }
     }
 
-    func events(in calendar: String, _ range: DateInterval) -> [ExistingEvent] {
+    func events(in calendar: String, _ range: DateInterval) throws -> [ExistingEvent] {
         ranges.append(range)
-        return content.items.values.filter { $0.calendar == calendar }.flatMap { item in
-            guard let step = item.repeatsEvery else {
-                return range.contains(item.event.times.start) ? [item.event] : []
-            }
-            let later = (1...600).map { item.event.moved(by: Double($0) * step) }
-            return [item.event] + later.filter { range.contains($0.times.start) }
+        if let searchError { throw searchError }
+        let overlaps = { (event: ExistingEvent) in
+            event.times.start < range.end && event.times.end >= range.start
         }
+        return content.items.values.filter {
+            $0.calendar == calendar && !missedBySearch.contains($0.event.itemId)
+        }.flatMap { item in
+            guard let step = item.repeatsEvery else { return overlaps(item.event) ? [item.event] : [] }
+            let later = (1...600).map { item.event.moved(by: Double($0) * step) }
+            return [item.event] + later.filter(overlaps)
+        }
+    }
+
+    func event(_ itemId: String) throws -> (calendar: String, event: ExistingEvent)? {
+        content.items[itemId].map { ($0.calendar, $0.event) }
     }
 
     func save(
         _ event: WantedEvent, at times: EventTimes, in timeZone: TimeZone, calendar: String, itemId: String?
     ) throws -> () -> ExistingEvent {
         if let saveError { throw saveError }
+        if let itemId, current.items[itemId] == nil { throw CalendarStoreError.noSuchEvent }
         saves += 1
         let id = itemId ?? newId()
         current.items[id] = Item(calendar: calendar, event: rewrite(ExistingEvent(
             itemId: id, url: markerURL(event.id), title: event.title, notes: event.notes, times: times,
-            isFree: times.allDay)))
+            isFree: hasAvailability ? times.allDay : nil)))
         return { self.content.items[id]!.event }
     }
 
@@ -111,6 +130,7 @@ private final class FakeCalendarStore: CalendarStore {
 
     func commit() throws {
         if let commitError { throw commitError }
+        if let removalErrorAtCommit, current.calendars.count < content.calendars.count { throw removalErrorAtCommit }
         commits += 1
         if let pending { content = pending }
         pending = nil
@@ -136,10 +156,14 @@ private final class FakeCalendarStore: CalendarStore {
     }
 
     // A full sync gives new ids, and can drop the URLs
-    func fullSync(dropURLs: Bool) {
+    func fullSync(dropURLs: Bool, calendars: [String: String] = [:]) {
+        content.calendars = content.calendars.map {
+            StoredCalendar(id: calendars[$0.id] ?? $0.id, title: $0.title, isWritable: $0.isWritable)
+        }
         content.items = Dictionary(uniqueKeysWithValues: content.items.values.map { item in
             var item = item
             item.event = item.event.with(itemId: newId(), url: dropURLs ? .some(nil) : nil)
+            item.calendar = calendars[item.calendar] ?? item.calendar
             return (item.event.itemId, item)
         })
     }
@@ -161,11 +185,12 @@ private final class FakeCalendarStore: CalendarStore {
 
 private extension ExistingEvent {
     func with(
-        itemId: String? = nil, url: URL?? = nil, title: String? = nil, notes: String?? = nil, times: EventTimes? = nil
+        itemId: String? = nil, url: URL?? = nil, title: String? = nil, notes: String?? = nil, times: EventTimes? = nil,
+        isFree: Bool?? = nil
     ) -> ExistingEvent {
         ExistingEvent(
             itemId: itemId ?? self.itemId, url: url ?? self.url, title: title ?? self.title,
-            notes: notes ?? self.notes, times: times ?? self.times, isFree: isFree)
+            notes: notes ?? self.notes, times: times ?? self.times, isFree: isFree ?? self.isFree)
     }
 
     func moved(by seconds: TimeInterval) -> ExistingEvent {
@@ -241,6 +266,20 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertEqual(store.content.items.values.map(\.calendar), ["calendar-phone"])
     }
 
+    func testAnotherErrorThanARefusalTriesNoOtherAccount() {
+        store.makeError = EKError(.internalFailure)
+        XCTAssertEqual(replaceAll([run]), .failed(step: "making the calendar", domain: EKErrorDomain, code: 5))
+        XCTAssertEqual(store.triedAccounts, ["default"])
+        XCTAssertNil(record.calendarId)
+        for refusal in [
+            EKError.Code.sourceDoesNotAllowCalendarAddDelete, .sourceDoesNotAllowEvents, .calendarIsImmutable,
+            .calendarReadOnly,
+        ] {
+            store.makeError = EKError(refusal)
+            XCTAssertEqual(replaceAll([run]), .noAccount)
+        }
+    }
+
     func testSaysWhenNoAccountTakesTheCalendar() {
         store.refusing = ["default", "icloud", "phone"]
         XCTAssertEqual(replaceAll([run]), .noAccount)
@@ -270,12 +309,111 @@ final class CalendarSyncPluginTests: XCTestCase {
 
     func testFindsItsCalendarByItsEventsWhenAFullSyncGaveNewIds() {
         replaceAll([run, strength])
-        store.fullSync(dropURLs: true)
-        store.content.calendars = [StoredCalendar(id: "new", title: "Plan Says Run", isWritable: true)]
-        store.content.items = store.content.items.mapValues { .init(calendar: "new", event: $0.event) }
+        store.fullSync(dropURLs: false, calendars: ["calendar-default": "new"])
         XCTAssertNil(replaceAll([run, strength]))
         XCTAssertEqual(record.calendarId, "new")
-        XCTAssertEqual(store.content.items.count, 2)
+        XCTAssertEqual(store.content.calendars.count, 1)
+        XCTAssertEqual(store.saves, 2)
+    }
+
+    func testFindsItsRenamedCalendarWhenAFullSyncGaveNewIds() {
+        replaceAll([run, strength])
+        store.content.calendars = [StoredCalendar(id: "calendar-default", title: "Runs", isWritable: true)]
+        replaceAll([run, strength])
+        store.fullSync(dropURLs: false, calendars: ["calendar-default": "new"])
+        XCTAssertNil(replaceAll([run, strength]))
+        XCTAssertEqual(record.calendarId, "new")
+        XCTAssertEqual(store.saves, 2)
+        store.fullSync(dropURLs: false, calendars: ["new": "newer"])
+        XCTAssertNil(remove())
+        XCTAssertTrue(store.content.calendars.isEmpty)
+    }
+
+    func testACalendarWithNeitherItsIdNorAMarkerIsGone() {
+        replaceAll([run])
+        store.fullSync(dropURLs: true, calendars: ["calendar-default": "new"])
+        XCTAssertEqual(replaceAll([run]), .calendarGone)
+        XCTAssertEqual(store.titles, ["Easy run"])
+    }
+
+    // A partner's, with their plan
+    func testLeavesASharedCalendarOfAnotherPlanAlone() {
+        store.addCalendar("shared", "Plan Says Run")
+        store.addEvent("Easy run", "2026-12-28T17:00:00Z", in: "shared", url: markerURL("theirs/run"))
+        XCTAssertNil(replaceAll([run]))
+        XCTAssertEqual(record.calendarId, "calendar-default")
+        XCTAssertNil(replaceAll([strength]))
+        XCTAssertNil(remove())
+        XCTAssertEqual(store.content.calendars.map(\.id), ["shared"])
+        XCTAssertEqual(store.titles, ["Easy run"])
+        // Nor when ours is gone
+        replaceAll([run])
+        store.content.calendars.removeAll { $0.id == "calendar-default" }
+        XCTAssertEqual(replaceAll([run]), .calendarGone)
+    }
+
+    // MARK: Two calendars
+
+    // As another device, or an account that came back, leaves it
+    private func addSecond(id: String = "a-second") {
+        store.addCalendar(id, "Plan Says Run")
+        store.addEvent("Easy run", "2026-12-28T17:00:00Z", in: id, url: markerURL("p/run"))
+        store.addEvent("Old run", "2020-05-01T17:00:00Z", in: id, url: markerURL("p/old"))
+    }
+
+    func testRemovesASecondCalendarAndKeepsTheRecordedOne() {
+        replaceAll([run])
+        addSecond()
+        XCTAssertNil(replaceAll([run]))
+        XCTAssertEqual(store.content.calendars.map(\.id), ["calendar-default"])
+        XCTAssertEqual(store.titles, ["Easy run"])
+        XCTAssertEqual(store.commits, 2)
+    }
+
+    func testRemovesOnlyMarkedOrRecordedEventsFromASecondCalendar() {
+        replaceAll([run, strength])
+        addSecond()
+        // Equal to ours, but neither marked nor recorded
+        store.addEvent("Easy run", "2026-12-28T17:00:00Z", in: "a-second")
+        store.addEvent("Theirs", "2026-12-28T17:00:00Z", in: "a-second", url: markerURL("theirs/run"))
+        store.change("Strength") { $0.calendar = "a-second"; $0.event = $0.event.with(url: .some(nil)) }
+        XCTAssertNil(replaceAll([run, strength]))
+        XCTAssertEqual(store.content.calendars.count, 2)
+        let left = store.content.items.values.filter { $0.calendar == "a-second" }.map(\.event)
+        XCTAssertEqual(left.map(\.title).sorted(), ["Easy run", "Theirs"])
+        XCTAssertNil(left.first { $0.title == "Easy run" }?.url)
+        XCTAssertEqual(store.events("Strength").count, 1)
+    }
+
+    func testTakesOverAnotherCalendarWhenTheRecordedOneIsGone() {
+        replaceAll([run])
+        store.content = .init()
+        addSecond(id: "c")
+        addSecond(id: "b")
+        XCTAssertNil(replaceAll([run]))
+        XCTAssertEqual(record.calendarId, "b")
+        XCTAssertEqual(store.content.calendars.map(\.id), ["b"])
+        XCTAssertEqual(store.events("Easy run").count, 1)
+    }
+
+    func testRemovesEveryCalendarOfItsOwnInOneCommit() {
+        replaceAll([run])
+        addSecond()
+        store.addCalendar("b-third", "Plan Says Run")
+        store.addEvent("Easy run", "2026-12-28T17:00:00Z", in: "b-third", url: markerURL("p/run"))
+        store.addEvent("Dentist", "2026-12-28T17:00:00Z", in: "b-third")
+        XCTAssertNil(remove())
+        XCTAssertEqual(store.commits, 2)
+        XCTAssertEqual(store.content.calendars.map(\.id), ["b-third"])
+        XCTAssertEqual(store.titles, ["Dentist"])
+    }
+
+    func testRemovesASecondCalendarWhenTheRecordedOneIsGone() {
+        replaceAll([run])
+        store.content = .init()
+        addSecond()
+        XCTAssertNil(remove())
+        XCTAssertTrue(store.content.calendars.isEmpty)
     }
 
     func testDoesNotAdoptACalendarOfTheRunnerWithItsTitle() {
@@ -345,6 +483,32 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertNil(replaceAll([run]))
         XCTAssertEqual(store.content.calendars.count, 1)
         XCTAssertEqual(store.titles, ["Easy run"])
+    }
+
+    func testPutsBackAnEntryTheRunnerMovedYearsAway() {
+        replaceAll([run])
+        store.change("Easy run") { $0.event = $0.event.with(url: .some(nil)).moved(by: 4000 * day) }
+        XCTAssertNil(replaceAll([run]))
+        XCTAssertEqual(store.events("Easy run").map(\.times.start), [instant("2026-12-28T17:00:00Z")])
+    }
+
+    func testLeavesAnEntryTheRunnerMovedToAnotherCalendar() {
+        replaceAll([run])
+        store.addCalendar("own", "Home")
+        store.change("Easy run") { $0.calendar = "own" }
+        XCTAssertNil(replaceAll([run]))
+        XCTAssertEqual(store.events("Easy run").count, 2)
+        XCTAssertNil(remove())
+        XCTAssertEqual(store.content.items.values.map(\.calendar), ["own"])
+    }
+
+    func testAFailedSearchChangesNothing() {
+        replaceAll([run])
+        store.searchError = CalendarStoreError.noSuchEvent
+        XCTAssertEqual(replaceAll([strength])?.message.hasPrefix("searching the calendar failed"), true)
+        XCTAssertEqual(remove()?.code, "failed")
+        XCTAssertEqual(store.titles, ["Easy run"])
+        XCTAssertEqual(record.calendarId, "calendar-default")
     }
 
     func testAnEntryTheRunnerMadeRepeatIsOneEventAgain() {
@@ -436,6 +600,25 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertEqual(store.saves, 3)
     }
 
+    func testWritesNothingAgainForAnAccountWithoutURLsOrAvailability() {
+        store.hasAvailability = false
+        store.rewrite = { $0.with(url: .some(nil)) }
+        replaceAll([run, strength])
+        XCTAssertNil(replaceAll([run, strength]))
+        XCTAssertEqual(store.saves, 2)
+        XCTAssertNil(remove())
+        XCTAssertTrue(store.content.calendars.isEmpty)
+    }
+
+    func testPutsBackTheSameEditOfAvailabilityEveryTime() {
+        replaceAll([run])
+        for saves in 2...4 {
+            store.change("Easy run") { $0.event = $0.event.with(isFree: true) }
+            replaceAll([run])
+            XCTAssertEqual(store.saves, saves)
+        }
+    }
+
     func testWritesOnlyOnceMoreWhatTheAccountChangedAfterTheSync() {
         let server = { self.store.change("Easy run") { $0.event = $0.event.with(notes: "8  km") } }
         for _ in 0..<4 {
@@ -480,13 +663,43 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertNil(record.calendarId)
     }
 
-    func testRemovesAfterAReinstallAlsoOldEvents() {
+    // Without a record it can't tell its calendar from a partner's
+    func testRemovesNothingAfterAReinstallUntilItWroteAgain() {
         replaceAll([run, wanted("p/old", "Old run", "2022-05-01")])
-        store.addEvent("Dentist", "2026-12-28T17:00:00Z", in: "calendar-default")
         defaults.removePersistentDomain(forName: suite)
-        XCTAssertEqual(store.titles, ["Dentist", "Easy run", "Old run"])
         XCTAssertNil(remove())
-        XCTAssertEqual(store.titles, ["Dentist"])
+        XCTAssertEqual(store.titles, ["Easy run", "Old run"])
+        XCTAssertNil(replaceAll([run]))
+        XCTAssertNil(remove())
+        XCTAssertTrue(store.content.calendars.isEmpty)
+    }
+
+    func testKeepsTheCalendarWhenTheSearchMissedItsEvents() {
+        replaceAll([run])
+        store.missedBySearch = Set(store.content.items.keys)
+        XCTAssertEqual(remove()?.message.hasPrefix("searching the calendar failed"), true)
+        XCTAssertEqual(store.titles, ["Easy run"])
+        XCTAssertEqual(record.calendarId, "calendar-default")
+        // The runner deleted them
+        store.missedBySearch = []
+        store.content.items = [:]
+        XCTAssertNil(remove())
+        XCTAssertTrue(store.content.calendars.isEmpty)
+    }
+
+    func testRemovesTheEventsWhenTheCalendarCannotGo() {
+        for error in [EKError.Code.calendarIsImmutable, .sourceDoesNotAllowCalendarAddDelete] {
+            for atCommit in [false, true] {
+                store = FakeCalendarStore()
+                defaults.removePersistentDomain(forName: suite)
+                replaceAll([run, strength])
+                if atCommit { store.removalErrorAtCommit = EKError(error) } else { store.removalError = EKError(error) }
+                XCTAssertNil(remove())
+                XCTAssertEqual(store.content.calendars.count, 1)
+                XCTAssertTrue(store.content.items.isEmpty)
+                XCTAssertNil(record.calendarId)
+            }
+        }
     }
 
     func testRemovingIsFineWithoutACalendar() {
