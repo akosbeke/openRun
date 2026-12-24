@@ -20,6 +20,7 @@ import {
   relocated,
   repeatWeek,
 } from './operations.js';
+import { runDaysOn } from './records.js';
 import { changeStyle } from './restyle.js';
 import { changeUnit } from './reunit.js';
 import { addActivity } from './plannedactivity.js';
@@ -782,5 +783,54 @@ describe('rebuilt weeks', () => {
       expect(() => checkPlan(undone)).not.toThrow();
       expect(undone.log).toHaveLength(1);
     });
+  });
+});
+
+describe('moving a run back after the plan changed', () => {
+  const today = '2026-12-01';
+  const all = (p: Plan): Session[] => p.weeks.flatMap((w) => w.sessions);
+  const runOn = (p: Plan, date: IsoDate): RunSession => {
+    const run = p.weeks.flatMap(runsOf).find((s) => s.date === date);
+    if (!run) throw new Error(`no run on ${date}`);
+    return run;
+  };
+  const roleOn = (p: Plan, date: IsoDate) => getTemplate(runOn(p, date).templateId).role;
+  const move = (p: Plan, from: IsoDate, to: IsoDate): Plan =>
+    moveSession(p, runOn(p, from).id, to).proposed;
+
+  // The long run of week 5 is on Sunday 17 January
+  const marathon = generatePlan(RUNNERS.marathon315);
+  const longRunOn = (longRunDay: RunDays['longRunDay'], p: Plan): Plan => {
+    const days = { ...runDaysOn(p, '2027-01-18'), longRunDay };
+    return changeDays(p, { from: '2027-01-18', days }, '2027-01-04').proposed;
+  };
+
+  it.each<RunDays['longRunDay']>(['mon', 'thu'])(
+    'gives the plan of an unmoved run when the long run day became %s',
+    (day) => {
+      const changed = longRunOn(day, move(marathon, '2027-01-17', '2027-01-13'));
+      expect(roleOn(changed, '2027-01-17')).toBe('easy');
+      const back = move(changed, '2027-01-13', '2027-01-17');
+      expect(back.weeks).toEqual(longRunOn(day, marathon).weeks);
+    },
+  );
+
+  it('keeps Monday easy while the long run of the Sunday before is on another day', () => {
+    const changed = longRunOn('mon', move(marathon, '2027-01-17', '2027-01-16'));
+    expect(roleOn(changed, '2027-01-18')).toBe('easy');
+  });
+
+  it('eases a hard run that comes back to the day before a tune-up race', () => {
+    const race = { date: '2026-12-13', distanceM: 5000 };
+    const swapped = move(plan, '2026-12-12', '2026-11-30');
+    const raced = addTuneUp(swapped, race, today).proposed;
+    expect(runOn(raced, '2026-11-30').quality).toBe(true);
+
+    const back = move(raced, '2026-11-30', '2026-12-12');
+    const expected = addTuneUp(plan, race, today).proposed;
+    expect(runOn(back, '2026-12-12')).toEqual(runOn(expected, '2026-12-12'));
+    expect(all(back).filter((s) => s.kind === 'tuneUp')).toEqual(
+      all(expected).filter((s) => s.kind === 'tuneUp'),
+    );
   });
 });

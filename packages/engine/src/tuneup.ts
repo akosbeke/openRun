@@ -292,3 +292,15 @@ export function placeTuneUp(
 
   return markHomeWeeks(plan, { ...plan, weeks: plan.weeks.map(adjusted) }, 'tuneUp');
 }
+
+// Eases the sessions on `dates` for the tune-ups of the plan, as if they were there when each was added
+export function easeForTuneUps(plan: Plan, dates: readonly IsoDate[]): Plan {
+  if (dates.length === 0) return plan;
+  const tuneUps = plan.weeks
+    .flatMap((w) => w.sessions)
+    .filter((s): s is TuneUpSession => s.kind === 'tuneUp');
+  return tuneUps.reduce(
+    (p, { date, distanceM }) => placeTuneUp(p, { date, distanceM }, (day) => dates.includes(day)),
+    plan,
+  );
+}
