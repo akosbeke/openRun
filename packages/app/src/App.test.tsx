@@ -4568,6 +4568,59 @@ describe('App sync', () => {
     expect(sent()).toEqual([]);
   });
 
+  describe('when another device swaps two runs while the start time sheet is open', () => {
+    const RUN = '2026-12-26-run-1';
+    const other = fixturePlans.benchmark.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.kind === 'run' && s.date > '2026-12-20' && s.id !== RUN) as RunSession;
+
+    const openThenSwap = async (startTimes: Record<string, string>) => {
+      localStorage.setItem(START_TIMES_KEY, JSON.stringify(startTimes));
+      connect();
+      window.location.hash = `#/workout/${RUN}?date=2026-12-11`;
+      render(<App />);
+      await waitFor(() => expect(storedSync().syncedAt).toBeDefined());
+      await openStartTime();
+      const swap = makeOperation(
+        {
+          op: 'moveSession',
+          args: { sessionId: RUN, toDate: other.date },
+          entry: { id: 'e1', note: { kind: 'easeBackIn' } },
+        },
+        { today: '2026-12-11', at: '2026-12-11T11:00:00.000Z' },
+        [],
+      );
+      answer = () => ({
+        status: 200,
+        body: { operations: [{ version: 4, id: 'other-1', operation: swap }], more: false },
+      });
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      // The other run is now at the address of the page
+      await waitFor(() => {
+        const here = storedChain().plan.weeks.flatMap((w) => w.sessions);
+        expect(here.find((s) => s.id === RUN)).toMatchObject({ movedFrom: other.date });
+      });
+    };
+    const stored = () => JSON.parse(localStorage.getItem(START_TIMES_KEY) ?? 'null') as unknown;
+
+    it('saves the time on the run the sheet was opened for', async () => {
+      await openThenSwap({});
+      saveTime('18:00');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(stored()).toEqual({ [RUN]: '18:00' });
+    });
+
+    it.each([
+      ['both runs have one', { [RUN]: '18:00', [other.id]: '07:00' }, { [other.id]: '07:00' }],
+      ['the other run has none', { [RUN]: '18:00' }, null],
+    ])('removes the time of that run when %s', async (_, startTimes, left) => {
+      await openThenSwap(startTimes);
+      fireEvent.click(screen.getByRole('button', { name: 'Remove the time' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(stored()).toEqual(left);
+    });
+  });
+
   it('connected, tells a server that knows it the language in use and the region', async () => {
     connect();
     appSettings.setLanguage.mockResolvedValue(undefined);

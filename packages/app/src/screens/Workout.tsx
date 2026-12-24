@@ -159,10 +159,14 @@ function Page({
   children: ReactNode;
 }) {
   const text = useText();
-  const [sheet, setSheet] = useState<'session' | 'move' | 'shorten' | 'heat' | 'startTime'>();
+  // A sync can put another session on this page while the start time sheet is open
+  const [sheet, setSheet] = useState<
+    'session' | 'move' | 'shorten' | 'heat' | { startTimeOf: Session }
+  >();
   const close = () => setSheet(undefined);
   const movable = session.kind === 'run' || session.kind === 'strength' ? session : undefined;
-  const time = startTimeOf({ startTimes }, session);
+  const timed = typeof sheet === 'object' ? sheet.startTimeOf : session;
+  const time = startTimeOf({ startTimes }, timed);
   return (
     <div className="workout-page columns">
       <div {...fillProps('effort-hero', effort)} data-session={session.id}>
@@ -208,7 +212,7 @@ function Page({
           onShorten={() => setSheet('shorten')}
           onHeat={() => setSheet('heat')}
           {...(time !== undefined && { time })}
-          onStartTime={() => setSheet('startTime')}
+          onStartTime={() => setSheet({ startTimeOf: session })}
           onClose={close}
         />
       )}
@@ -235,10 +239,10 @@ function Page({
       {sheet === 'heat' && session.kind === 'run' && (
         <HeatSheet plan={plan} session={session} today={today} propose={propose} onClose={close} />
       )}
-      {sheet === 'startTime' && (
+      {typeof sheet === 'object' && (
         <StartTimeSheet
           {...(time !== undefined && { time })}
-          onSave={(next) => onStartTime(plannedId(session), next)}
+          onSave={(next) => onStartTime(plannedId(timed), next)}
           onClose={close}
         />
       )}
