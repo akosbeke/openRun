@@ -9,6 +9,7 @@ import { doneDays, logFor } from './log.js';
 import {
   checkedInput,
   checkedProposal,
+  deepEqual,
   isoDate,
   lastDay,
   moveSession,
@@ -305,13 +306,16 @@ function cleared(
   }
 }
 
+// A run brought into weeks that are made again already has the reason
 function withReason(plan: Plan, key: string, reason: Reason): Plan {
   const week = plan.weeks.find((w) =>
     w.sessions.some((s) => s.kind === 'run' && plannedId(s) === key),
   );
   if (!week) throw new Error(`run ${key} is in no week`);
   const sessions = week.sessions.map((s) =>
-    s.kind === 'run' && plannedId(s) === key ? { ...s, why: [...s.why, reason] } : s,
+    s.kind === 'run' && plannedId(s) === key && !s.why.some((r) => deepEqual(r, reason))
+      ? { ...s, why: [...s.why, reason] }
+      : s,
   );
   return {
     ...plan,

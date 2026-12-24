@@ -66,6 +66,9 @@ const ADJUSTMENT_CODES: ReadonlySet<Reason['code']> = new Set([
 const sameReason = (a: Reason, b: Reason): boolean =>
   a.code === b.code && weekOfReason(a) === weekOfReason(b);
 
+// Whether a trip, easing, return, tune-up race or shortening changed the session
+export const isAdjusted = (s: Session): boolean => s.why.some((r) => ADJUSTMENT_CODES.has(r.code));
+
 // Earlier adjustment reasons plus this one, never the same twice
 export const adjustmentReasons = (why: readonly Reason[], reason: Reason): Reason[] => {
   const earlier = why.filter((r) => ADJUSTMENT_CODES.has(r.code));

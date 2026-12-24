@@ -3,6 +3,7 @@ import { checkPlan } from './checks.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
+import { marksOf } from './fixtures/weeks.js';
 import { generatePlan } from './generate.js';
 import { logSession } from './log.js';
 import { moveSession } from './operations.js';
@@ -673,19 +674,17 @@ describe('a run that crossed a week', () => {
     const plan = moveSession(distancePlan, run.id, to).proposed;
     return { plan, run: runsOf(plan).find((s) => s.movedFrom === from) as RunSession };
   };
-  const marks = (p: Plan) =>
-    Object.fromEntries(p.weeks.flatMap((w) => (w.adjustment ? [[w.index, w.adjustment]] : [])));
   const both = { 2: 'shortened', 3: 'shortened' };
 
   it('marks both weeks when it is shortened', () => {
     const { plan, run } = crossed('2026-12-07', '2026-12-06');
     const target = { seconds: Math.round(run.estimatedDurationS * 0.6) };
     const { proposed } = shortenSession(plan, run.id, target, today);
-    expect(marks(proposed)).toEqual(both);
+    expect(marksOf(proposed)).toEqual(both);
   });
 
   it('marks both weeks when it is eased', () => {
     const { plan, run } = crossed('2026-12-03', '2026-12-11');
-    expect(marks(easeSession(plan, run.id, today).proposed)).toEqual(both);
+    expect(marksOf(easeSession(plan, run.id, today).proposed)).toEqual(both);
   });
 });

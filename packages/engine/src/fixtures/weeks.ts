@@ -1,4 +1,4 @@
-import type { RunSession, Step, Week } from '../types.js';
+import type { Adjustment, Plan, RunSession, Step, Week } from '../types.js';
 import { MILE_M } from '../units.js';
 
 export const runsOf = (w: Week): RunSession[] =>
@@ -15,3 +15,7 @@ export const isWhole = (metres: number, stepM: number): boolean =>
   Math.abs(metres / stepM - Math.round(metres / stepM)) < 1e-6;
 export const inHalfMiles = (w: Week): boolean =>
   sizedMetres(w).every((m) => isWhole(m, MILE_M / 2));
+
+// The weeks a plan marks as adjusted, by index
+export const marksOf = (p: Pick<Plan, 'weeks'>): Record<number, Adjustment> =>
+  Object.fromEntries(p.weeks.flatMap((w) => (w.adjustment ? [[w.index, w.adjustment]] : [])));

@@ -1,13 +1,26 @@
-import { rebuiltWeek } from './adjust.js';
+import { isAdjusted, rebuiltWeek, unchanged } from './adjust.js';
 import { PLAN_WIDE } from './checks.js';
-import { addDays, mondayOf } from './dates.js';
+import { addDays, daysBetween, mondayOf } from './dates.js';
 import { PlanInvariantError } from './errors.js';
 import { withSessions } from './generate.js';
-import { deepEqual, plannedId } from './operations.js';
-import type { Adjustment, IsoDate, Plan, Session, Week } from './types.js';
+import { getTemplate } from './library.js';
+import { logFor } from './log.js';
+import { deepEqual, plannedId, relocated } from './operations.js';
+import type {
+  Adjustment,
+  IsoDate,
+  Plan,
+  RunSession,
+  Session,
+  StrengthSession,
+  Week,
+} from './types.js';
 
-const plannedDate = (s: Session): IsoDate =>
-  s.kind === 'run' || s.kind === 'strength' ? (s.movedFrom ?? s.date) : s.date;
+export type Movable = RunSession | StrengthSession;
+
+export const isMovable = (s: Session): s is Movable => s.kind === 'run' || s.kind === 'strength';
+
+const plannedDate = (s: Session): IsoDate => (isMovable(s) ? (s.movedFrom ?? s.date) : s.date);
 
 export const weekOn = (plan: Plan, date: IsoDate): Week | undefined =>
   plan.weeks.find((w) => date >= w.startDate && date <= addDays(mondayOf(w.startDate), 6));
@@ -27,10 +40,10 @@ export function homeWeek(plan: Plan, s: Session): Week {
 }
 
 // The sessions held by another week than the one they were planned in
-function crossings(plan: Plan): { readonly session: Session; readonly home: Week }[] {
+function crossings(plan: Plan): { readonly session: Movable; readonly home: Week }[] {
   return plan.weeks.flatMap((w) =>
     w.sessions.flatMap((session) => {
-      if (plannedDate(session) === session.date) return [];
+      if (!isMovable(session) || plannedDate(session) === session.date) return [];
       const home = homeWeek(plan, session);
       return home === w ? [] : [{ session, home }];
     }),
@@ -42,7 +55,7 @@ function crossings(plan: Plan): { readonly session: Session; readonly home: Week
 export function plannedWeeks(plan: Plan): readonly Week[] {
   const crossed = crossings(plan);
   if (crossed.length === 0) return plan.weeks;
-  const left = new Set(crossed.map((c) => c.session));
+  const left = new Set<Session>(crossed.map((c) => c.session));
   return plan.weeks.map((w) => {
     const arrived = crossed.filter((c) => c.home === w).map((c) => c.session);
     if (arrived.length === 0 && !w.sessions.some((s) => left.has(s))) return w;
@@ -80,4 +93,136 @@ export function markHomeWeeks(
       ),
     };
   }, after);
+}
+
+const sameRole = (a: Movable, b: Movable): boolean =>
+  a.kind === 'run' && b.kind === 'run'
+    ? getTemplate(a.templateId).role === getTemplate(b.templateId).role
+    : a.kind === 'strength' && b.kind === 'strength' && a.type === b.type;
+
+const isLong = (s: Movable): boolean =>
+  s.kind === 'run' && getTemplate(s.templateId).role === 'long';
+
+// The session that stands for `s` in another version of its week: of the same role, on the same
+// planned day if there is one, else whatever that day holds
+function counterpart(s: Movable, sessions: readonly Session[]): Movable | undefined {
+  const alike = sessions.filter(isMovable).filter((x) => x.kind === s.kind);
+  const role = alike.filter((x) => sameRole(x, s));
+  const onDay = (x: Movable): boolean => x.date === plannedDate(s);
+  // An eased session lost its role: a hard run on its planned day may be what it was
+  const eased = isAdjusted(s) && !isLong(s) ? alike.find((x) => onDay(x) && !isLong(x)) : undefined;
+  return role.find(onDay) ?? eased ?? role[0] ?? alike.find(onDay);
+}
+
+// The sessions of `expected`, a week as its plan makes it, that `held` lacks: what is left of
+// `held` once each session has found its own
+export function missingFrom(held: Week, expected: Week): Movable[] {
+  let left = expected.sessions.filter(isMovable);
+  for (const s of held.sessions.filter(isMovable)) {
+    const own = counterpart(s, left) ?? left.find((x) => x.kind === s.kind);
+    left = left.filter((x) => x !== own);
+  }
+  return left;
+}
+
+// The session's own day, or the nearest one of the week without a session of its kind
+function freeDay(
+  s: Movable,
+  week: Week,
+  monday: IsoDate,
+  tuneUps: ReadonlySet<IsoDate>,
+): IsoDate | undefined {
+  const taken = new Set(week.sessions.filter((x) => x.kind === s.kind).map((x) => x.date));
+  const race = week.sessions.find((x) => x.kind === 'race');
+  return Array.from({ length: 7 }, (_, i) => addDays(mondayOf(week.startDate), i))
+    .filter((d) => d >= monday && !taken.has(d) && !tuneUps.has(d) && (!race || d < race.date))
+    .sort((a, b) => Math.abs(daysBetween(s.date, a)) - Math.abs(daysBetween(s.date, b)))[0];
+}
+
+// The sessions planned before `monday` that `stored` holds after it
+const movedIn = (stored: Plan, monday: IsoDate) =>
+  crossings(stored).filter(
+    ({ session, home }) =>
+      session.date >= monday && home.startDate < monday && !logFor(stored, session.id),
+  );
+
+// Keeps the sessions that crossed `monday` right when the weeks from it on are made again. `weeks`
+// are the kept weeks followed by the fresh ones. One moved out of a fresh week takes the place of a
+// session there; one moved into a fresh week stays in it. `removed` are sessions of the week of
+// `monday` that were removed after they had moved out of it.
+export function carryAcross(
+  stored: Plan,
+  weeks: readonly Week[],
+  monday: IsoDate,
+  removed: readonly Movable[] = [],
+): Week[] {
+  const result = new Map(weeks.map((w) => [w.index, w]));
+  const weekAt = (index: number): Week => result.get(index) as Week;
+  const leaveOut = (home: Week, pick: Movable, mark: Adjustment | undefined): void => {
+    const week = weekAt(home.index);
+    const rest = week.sessions.filter((s) => s !== pick);
+    result.set(home.index, rebuiltWeek(week, rest, mark));
+  };
+  const movedOut = crossings(stored).filter(
+    ({ session, home }) => session.date < monday && home.startDate >= monday,
+  );
+  for (const { session, home } of movedOut) {
+    const pick = counterpart(session, weekAt(home.index).sessions);
+    if (!pick) continue;
+    // Less than planned was left of an adjusted session, so its week stays marked
+    leaveOut(home, pick, isAdjusted(session) ? home.adjustment : undefined);
+    if (pick.date === plannedDate(session)) continue;
+    const held = weekAt((weekOn(stored, session.date) as Week).index);
+    const onPickedDay = { ...session, movedFrom: pick.date };
+    result.set(
+      held.index,
+      withSessions(
+        held,
+        held.sessions.map((s) => (s === session ? onPickedDay : s)),
+      ),
+    );
+  }
+  for (const session of removed) {
+    const home = weekOn(stored, monday) as Week;
+    const pick = counterpart(session, weekAt(home.index).sessions);
+    if (pick) leaveOut(home, pick, home.adjustment);
+  }
+  const tuneUps = new Set(
+    stored.weeks.flatMap((w) => w.sessions.filter((s) => s.kind === 'tuneUp').map((s) => s.date)),
+  );
+  for (const { session, home } of movedIn(stored, monday)) {
+    const week = weekAt((weekOn(stored, session.date) as Week).index);
+    const day = freeDay(session, week, monday, tuneUps);
+    if (day === undefined) {
+      // The session is dropped, so its own week holds less than planned
+      const kept = weekAt(home.index);
+      result.set(home.index, rebuiltWeek(kept, [...kept.sessions], 'shortened'));
+    } else {
+      const sessions = [...week.sessions, relocated(session, day)];
+      result.set(week.index, rebuiltWeek(week, sessions, undefined));
+    }
+  }
+  return [...result.values()];
+}
+
+// A session moved into a rebuilt week came with its adjustments: replaying the records on it would
+// ease it a second time. Gives it back as `stored` has it, on the day it is now.
+export function withoutDoubleAdjustments(stored: Plan, replayed: Plan, monday: IsoDate): Plan {
+  const own = new Map(
+    movedIn(stored, monday)
+      .filter(({ session }) => isAdjusted(session))
+      .map(({ session }) => [plannedId(session), session]),
+  );
+  if (own.size === 0) return replayed;
+  const original = (s: Session): Session => {
+    const before = s.date >= monday ? own.get(plannedId(s)) : undefined;
+    return before ? relocated(before, s.date) : s;
+  };
+  return {
+    ...replayed,
+    weeks: replayed.weeks.map((w) => {
+      const sessions = w.sessions.map(original);
+      return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, undefined);
+    }),
+  };
 }

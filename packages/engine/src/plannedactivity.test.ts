@@ -4,6 +4,7 @@ import { addDays, daysBetween } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
+import { marksOf } from './fixtures/weeks.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
 import { logSession } from './log.js';
@@ -102,11 +103,7 @@ describe('addActivity', () => {
     const { proposed } = addActivity(crossed, hike('2026-12-26'), '2026-12-25');
     const run = runs(proposed).find((s) => s.movedFrom === '2027-01-03');
     expect(codes(run?.why ?? [])).toContain('SHORTENED_FOR_ACTIVITY');
-    const marks = proposed.weeks.flatMap((w) => (w.adjustment ? [[w.index, w.adjustment]] : []));
-    expect(marks).toEqual([
-      [2, 'shortened'],
-      [3, 'shortened'],
-    ]);
+    expect(marksOf(proposed)).toEqual({ 2: 'shortened', 3: 'shortened' });
   });
 
   it("keeps the run and warns when it can't be shortened either", () => {
