@@ -26,7 +26,7 @@ export const frames = (page: Page, count = 2) =>
 
 // A plan just started, as the app stores it, and the format it is stored in
 export const storedPlan = (plan: Plan, history: readonly unknown[] = []) => ({
-  'openrun.format': 5,
+  'openrun.format': 6,
   'openrun.plan': {
     version: 3,
     plan,

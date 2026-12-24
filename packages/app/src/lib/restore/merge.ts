@@ -23,7 +23,7 @@ import { newId, saveChain } from '../planStore';
 import type { PlanStorage } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
-import { START_TIMES_KEY, saveStartTimes } from '../startTimeStore';
+import { START_TIMES_KEY, START_TIMES_REJECTED_KEY, saveStartTimes } from '../startTimeStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY, saveUnit } from '../unit';
 import { INDOOR_KEY } from '../watch/indoor';
@@ -385,7 +385,12 @@ function mergeStartTimes(
 
 // The lists here that are unreadable, or hold an unreadable run, copied aside before new ones
 // replace them. A later copy replaces an earlier one
-function keepUnreadableLists(storage: Read, missing: readonly Missing[], changes: Changes): void {
+function keepUnreadableLists(
+  storage: Read,
+  missing: readonly Missing[],
+  restored: boolean,
+  changes: Changes,
+): void {
   const lost = new Set(missing.map((m) => m.kind));
   const keep = (key: string, rejectedKey: string) => {
     const text = storage.getItem(key);
@@ -393,6 +398,8 @@ function keepUnreadableLists(storage: Read, missing: readonly Missing[], changes
   };
   if (lost.has('runs') || lost.has('run')) keep(RUN_SUMMARIES_KEY, RUNS_REJECTED_KEY);
   if (lost.has('pastPlans')) keep(ARCHIVE_KEY, ARCHIVE_REJECTED_KEY);
+  // Replaced only with the plan
+  if (restored && lost.has('startTimes')) keep(START_TIMES_KEY, START_TIMES_REJECTED_KEY);
 }
 
 function countUnlogged(
@@ -427,7 +434,7 @@ export function mergeRestore(
   if (restored && chainHere) takenIds.add(chainHere.currentId);
 
   const changes = new Changes();
-  keepUnreadableLists(storage, device.missing, changes);
+  keepUnreadableLists(storage, device.missing, restored, changes);
   const plans = plansHere(storage, chainHere, restored, [...takenIds], now);
   const archive = mergePastPlans(storage, filePlans, live, plans, now, changes);
   const linked = restored

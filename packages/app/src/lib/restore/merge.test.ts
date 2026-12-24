@@ -33,7 +33,7 @@ import { PLAN_KEY, saveChain } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY, loadRuns } from '../runStore';
 import { DRAFT_KEY } from '../setup/storage';
 import { LANGUAGE_KEY } from '../language';
-import { START_TIMES_KEY } from '../startTimeStore';
+import { START_TIMES_KEY, START_TIMES_REJECTED_KEY } from '../startTimeStore';
 import { THEME_KEY } from '../theme';
 import { UNIT_KEY } from '../unit';
 import { INDOOR_KEY } from '../watch/indoor';
@@ -845,10 +845,24 @@ describe('mergeRestore: start times', () => {
   });
   const earlierHere = { '2026-11-17-run-1': '07:00', '2026-11-20-run-1': '07:15' };
 
-  it('replace those here that cannot be read', () => {
+  it.each([
+    ['replace', example, exampleJson.startTimes],
+    ['remove', fileOf((f) => delete f.startTimes), null],
+  ])('%s those here that cannot be read, and keep their text', (_, file, times) => {
     const storage = withTimes('x');
-    restore(example, storage);
-    expect(timesOf(storage)).toEqual(exampleJson.startTimes);
+    restore(file, storage);
+    expect(timesOf(storage)).toEqual(times);
+    expect(storage.data.get(START_TIMES_REJECTED_KEY)).toBe('"x"');
+  });
+
+  it('are not copied aside when they can be read, or stay as they are', () => {
+    const readable = withTimes(HERE);
+    restore(example, readable);
+    expect(readable.data.has(START_TIMES_REJECTED_KEY)).toBe(false);
+    const kept = withTimes('x');
+    restore(fileOf(unreadablePlan), kept);
+    expect(timesOf(kept)).toBe('x');
+    expect(kept.data.has(START_TIMES_REJECTED_KEY)).toBe(false);
   });
 
   it.each([

@@ -6,11 +6,11 @@ import type { ExportSnapshot } from './export/collect';
 import { mergeRestore } from './restore/merge';
 import { readRestoreFile } from './restore/read';
 import { START_TIMES_KEY } from './startTimeStore';
+import { SYNC_KEY, loadSyncState } from './sync/state';
 import { checkStoredFormat } from './storedFormat';
 import { loadTrainingDocument } from './trainingStore';
 
-// Files with what app 0.4.0 added to format 5 (see packages/training/src/format6.test.ts). The
-// format on the phone is still 5, as an older app only leaves the new key alone
+// Files with what app 0.4.0 added to format 5 (see packages/training/src/format6.test.ts)
 const today = '2026-12-14' as IsoDate;
 
 const storageOf = (values: Record<string, string>) => ({
@@ -35,6 +35,20 @@ it('the start times on a phone are read as they are', () => {
   const storage = storageOf(phone);
   expect(checkStoredFormat(storage)).toBe('ok');
   expect(loadTrainingDocument(storage, today).doc.startTimes).toEqual(
+    JSON.parse(phone[START_TIMES_KEY]),
+  );
+});
+
+it('a phone keeps the start times of its server and one that waits to be sent', () => {
+  const state = loadSyncState(storageOf(phone), today);
+  expect(state).toEqual(JSON.parse(phone[SYNC_KEY]));
+  if (typeof state !== 'object') throw new Error('expected the state of the sync');
+  const waiting = state.queue.map(({ operation }) => {
+    if (operation.op !== 'setStartTime') throw new Error(`unexpected ${operation.op}`);
+    return [operation.args.sessionId, operation.args.time];
+  });
+  expect(waiting).toHaveLength(1);
+  expect({ ...state.confirmed.doc.startTimes, ...Object.fromEntries(waiting) }).toEqual(
     JSON.parse(phone[START_TIMES_KEY]),
   );
 });

@@ -32,6 +32,7 @@ const LEFT_OUT = [
   'openrun.archive-rejected',
   'openrun.fitness.rejected',
   'openrun.runSummaries.rejected',
+  'openrun.startTimes.rejected',
   'openrun.setupDraft',
   'openrun.watch.off',
   'openrun.watch.clearPending',

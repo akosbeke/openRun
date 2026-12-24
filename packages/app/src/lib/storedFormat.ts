@@ -16,9 +16,10 @@ import { isAtLeast } from './version';
 import { SENT_KEY } from './watch/sync';
 import { errorName } from './wipe/launch';
 
-// The format of everything stored on this device
+// The format of everything stored on this device. 6: start times, which an app of format 5 would drop
+// from the document of the server that openrun.sync holds
 export const FORMAT_KEY = 'openrun.format';
-export const STORED_FORMAT = 5;
+export const STORED_FORMAT = 6;
 // Data from this format on is read by every later version, and only earlier data is old
 const FIRST_STORED_FORMAT = 5;
 const FIRST_ENGINE = '0.3.0'; // the first engine whose plans have this format

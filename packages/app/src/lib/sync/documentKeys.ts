@@ -5,7 +5,7 @@ import { FITNESS_KEY, FITNESS_REJECTED_KEY, saveFitnessLog } from '../fitnessLog
 import { HR_KEY, saveHrSetting } from '../hrSetting';
 import { PLAN_KEY, REJECTED_KEY, saveChain } from '../planStore';
 import { RUNS_REJECTED_KEY, RUN_SUMMARIES_KEY } from '../runStore';
-import { START_TIMES_KEY, saveStartTimes } from '../startTimeStore';
+import { START_TIMES_KEY, START_TIMES_REJECTED_KEY, saveStartTimes } from '../startTimeStore';
 import { UNIT_KEY, saveUnit } from '../unit';
 
 const TRAINING_KEYS = new Set([
@@ -21,6 +21,7 @@ const TRAINING_KEYS = new Set([
   UNIT_KEY,
   HR_KEY,
   START_TIMES_KEY,
+  START_TIMES_REJECTED_KEY,
 ]);
 const PAST_PLAN = archiveKey('');
 

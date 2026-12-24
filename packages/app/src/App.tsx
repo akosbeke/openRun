@@ -891,6 +891,10 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     ...(saves && logUnsaved && !(unsaved || writeFailed || archiveFailed)
       ? [notice('logUnsaved', words.logUnsaved)]
       : []),
+    // Gone once the runner has set one, or a server has brought them back
+    ...(saves && !loaded.startTimesReadable && doc.startTimes === undefined
+      ? [notice('startTimesUnreadable', words.startTimesUnreadable)]
+      : []),
     ...(saves && resultNotice ? [notice('resultUnarchived', words.resultUnarchived)] : []),
     ...(linedDropped === undefined
       ? []

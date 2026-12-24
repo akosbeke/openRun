@@ -35,7 +35,7 @@ import type { PlanStorage } from './planStore';
 import { RUN_SUMMARIES_KEY, loadRuns } from './runStore';
 import { requestToDraft } from './setup/draft';
 import { loadDraft, saveDraft } from './setup/storage';
-import { START_TIMES_KEY, loadStartTimes, saveStartTimes } from './startTimeStore';
+import { loadStartTimes, replaceStartTimes } from './startTimeStore';
 import type { TrackStore } from './trackStore';
 import { UNIT_KEY, loadUnit, saveUnit } from './unit';
 
@@ -346,11 +346,6 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     }
   }
 
-  const saveTimes = () =>
-    doc.startTimes === undefined
-      ? remove(START_TIMES_KEY)
-      : saveStartTimes(storage, doc.startTimes);
-
   // The start times go with the plan whose sessions they name, as another plan can have the same
   // ids. The log never names a change the stored plan lacks
   function saveChainAndLog(): void {
@@ -359,7 +354,9 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
       if (!(doc.chain === undefined ? remove(PLAN_KEY) : saveChain(storage, doc.chain))) return;
       dirty.chain = false;
     }
-    if (dirty.startTimes && saveTimes()) dirty.startTimes = false;
+    if (dirty.startTimes && !deps.held() && replaceStartTimes(storage, doc.startTimes)) {
+      dirty.startTimes = false;
+    }
     removePastPlans();
     if (dirty.fitness && saveFitnessLog(storage, doc.fitness)) dirty.fitness = false;
   }
@@ -502,6 +499,7 @@ export type LoadedTraining = {
   readonly runsDropped: number;
   // False when the stored run list is unreadable and no run can be saved
   readonly runsReadable: boolean;
+  readonly startTimesReadable: boolean;
 };
 
 const sameLog = (a: readonly FitnessEntry[], b: readonly FitnessEntry[]) =>
@@ -581,5 +579,6 @@ export function loadTrainingDocument(storage: PlanStorage, today: IsoDate): Load
     fitnessRebuilt: fitness.rebuilt,
     runsDropped: runs.dropped,
     runsReadable: runs.indexReadable,
+    startTimesReadable: startTimes !== 'unreadable',
   };
 }

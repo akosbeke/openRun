@@ -18,7 +18,7 @@ import { IMPORT_KEY } from './import/importState';
 import { PLAN_KEY, saveChain } from './planStore';
 import { RUN_SUMMARIES_KEY } from './runStore';
 import { flushStorage, holdStorage, readWriteStorage, storageHeld, trackStore } from './storage';
-import { START_TIMES_KEY } from './startTimeStore';
+import { START_TIMES_KEY, START_TIMES_REJECTED_KEY } from './startTimeStore';
 import type { TrackStore } from './trackStore';
 import { createTrainingStore, loadTrainingDocument } from './trainingStore';
 import type { RunsOperation } from './trainingStore';
@@ -599,6 +599,28 @@ describe('createTrainingStore', () => {
     expect(storage.data.has(START_TIMES_KEY)).toBe(false);
   });
 
+  it('copies start times it cannot read aside before the first new one replaces them', () => {
+    const { storage, store } = started();
+    storage.data.set(START_TIMES_KEY, 'not json');
+    store.dispatch(setHr);
+    expect(storage.data.get(START_TIMES_KEY)).toBe('not json');
+    expect(store.dispatch(timeOp('18:00')).saved).toBe(true);
+    expect(storage.data.get(START_TIMES_REJECTED_KEY)).toBe('not json');
+    expect(JSON.parse(storage.data.get(START_TIMES_KEY) ?? '')).toEqual({ [session.id]: '18:00' });
+  });
+
+  it('never overwrites start times it could not copy aside, and reports the new one unsaved', () => {
+    const { storage, store } = started();
+    storage.data.set(START_TIMES_KEY, 'not json');
+    storage.failing.add(START_TIMES_REJECTED_KEY);
+    expect(store.dispatch(timeOp('18:00')).saved).toBe(false);
+    expect(store.dispatch(timeOp()).saved).toBe(false);
+    expect(storage.data.get(START_TIMES_KEY)).toBe('not json');
+    storage.failing.clear();
+    expect(store.dispatch(timeOp('18:00')).saved).toBe(true);
+    expect(storage.data.get(START_TIMES_REJECTED_KEY)).toBe('not json');
+  });
+
   it('replace saves the start times of the new document', async () => {
     const { storage, store } = started();
     const next = applyOperation(store.doc(), timeOp('18:00')).doc;
@@ -796,6 +818,15 @@ describe('loadTrainingDocument', () => {
     const loaded = loadTrainingDocument(storage, today);
     expect(loaded).toMatchObject({ fitnessWritable: true, fitnessRebuilt: true });
     expect(storage.data.get(FITNESS_REJECTED_KEY)).toBe('not json');
+  });
+
+  it('reports start times it cannot read and leaves them where they are', () => {
+    const storage = memoryStorage({ [START_TIMES_KEY]: 'not json' });
+    const loaded = loadTrainingDocument(storage, today);
+    expect(loaded.startTimesReadable).toBe(false);
+    expect(loaded.doc).not.toHaveProperty('startTimes');
+    expect(storage.data.get(START_TIMES_KEY)).toBe('not json');
+    expect(loadTrainingDocument(memoryStorage(), today).startTimesReadable).toBe(true);
   });
 
   it('reports an invalid plan and the unreadable run list', () => {

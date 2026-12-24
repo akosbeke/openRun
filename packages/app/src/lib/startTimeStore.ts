@@ -3,6 +3,8 @@ import type { StartTimes } from '@plansays/training';
 import type { PlanStorage } from './planStore';
 
 export const START_TIMES_KEY = 'openrun.startTimes';
+// A copy of unreadable start times, written before others replace them
+export const START_TIMES_REJECTED_KEY = 'openrun.startTimes.rejected';
 
 // undefined: there are none
 export function loadStartTimes(
@@ -19,6 +21,22 @@ export function loadStartTimes(
     }
     throw e;
   }
+}
+
+// False when they are not stored. Stored ones that are unreadable stay when they can't be copied aside
+export function replaceStartTimes(storage: PlanStorage, times: StartTimes | undefined): boolean {
+  const stored = storage.getItem(START_TIMES_KEY);
+  if (
+    stored !== null &&
+    loadStartTimes(storage) === 'unreadable' &&
+    !storage.setItem(START_TIMES_REJECTED_KEY, stored)
+  ) {
+    console.warn('The unreadable start times could not be kept');
+    return false;
+  }
+  if (times !== undefined) return saveStartTimes(storage, times);
+  storage.removeItem(START_TIMES_KEY);
+  return true;
 }
 
 export function saveStartTimes(storage: Pick<PlanStorage, 'setItem'>, times: StartTimes): boolean {

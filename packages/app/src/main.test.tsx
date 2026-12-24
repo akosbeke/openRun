@@ -133,7 +133,7 @@ describe('a launch in a browser', () => {
   it('marks an empty browser and opens the app', async () => {
     await launch();
     screen.getByText('the app');
-    expect(web()).toEqual({ [FORMAT]: '5' });
+    expect(web()).toEqual({ [FORMAT]: '6' });
   });
 
   it.each([
@@ -177,7 +177,7 @@ describe('a launch in a browser', () => {
   });
 
   it('sweeps orphan tracks of marked data', async () => {
-    seedWeb({ ...OLD, [FORMAT]: '5' });
+    seedWeb({ ...OLD, [FORMAT]: '6' });
     await launch();
     screen.getByText('the app');
     expect(web()).not.toHaveProperty('openrun.track.gone');
@@ -209,7 +209,7 @@ describe('a launch in a browser', () => {
 
     await launch();
     screen.getByText('the app');
-    expect(web()).toEqual({ [FORMAT]: '5', 'other.app': 'x' });
+    expect(web()).toEqual({ [FORMAT]: '6', 'other.app': 'x' });
   });
 
   it('reloads instead of deleting when another tab replaced the old data meanwhile', async () => {
@@ -219,7 +219,7 @@ describe('a launch in a browser', () => {
     // The other tab deleted it, set up again and trained
     localStorage.clear();
     const trained = {
-      [FORMAT]: '5',
+      [FORMAT]: '6',
       'openrun.plan': '{"version":3,"plan":{},"history":[]}',
       'openrun.runSummaries': '[{"id":"new"}]',
       'openrun.track.new': '[]',
@@ -233,7 +233,7 @@ describe('a launch in a browser', () => {
   });
 
   it('only asks for an update when the data is newer', async () => {
-    const newer = { ...OLD, [FORMAT]: '6' };
+    const newer = { ...OLD, [FORMAT]: '7' };
     seedWeb(newer);
     await launch();
     screen.getByRole('heading', { level: 1, name: NEWER_TITLE });
@@ -272,7 +272,7 @@ describe('a launch on iOS', () => {
     let onDisk: string | undefined;
     app.rendered.mockImplementationOnce(() => (onDisk = files.get(path(FORMAT))));
     await launch();
-    expect(onDisk).toBe('5');
+    expect(onDisk).toBe('6');
   });
 
   it('leaves old files alone, tracks and shared exports too', async () => {
@@ -297,13 +297,13 @@ describe('a launch on iOS', () => {
 
     await launch();
     screen.getByText('the app');
-    expect([...files]).toEqual([[path(FORMAT), '5']]);
+    expect([...files]).toEqual([[path(FORMAT), '6']]);
   });
 
   it.each(['openrun.plan', FORMAT])(
     'opens the app and writes no format when %s cannot be read',
     async (failing) => {
-      seedFiles(failing === FORMAT ? { ...OLD, [FORMAT]: '5' } : OLD);
+      seedFiles(failing === FORMAT ? { ...OLD, [FORMAT]: '6' } : OLD);
       const before = new Map(files);
       const read = fs.readFile.getMockImplementation();
       if (!read) throw new Error('no read');
@@ -335,7 +335,7 @@ describe('a launch on iOS', () => {
     app.rendered.mockClear();
     await launch();
     expect(app.rendered).toHaveBeenCalled();
-    expect(files.get(path(FORMAT))).toBe('5');
+    expect(files.get(path(FORMAT))).toBe('6');
     expect(files.has(path('openrun.plan'))).toBe(true);
   });
 
@@ -360,7 +360,7 @@ describe('a launch on iOS', () => {
     const file = readRestoreFile(JSON.stringify(exampleJson), '2026-12-16') as RestoreFile;
     expect(await runRestore(file, new Date('2026-12-16T12:00:00'))).toBe('restored');
     await launch();
-    expect(files.get(path(FORMAT))).toBe('5');
+    expect(files.get(path(FORMAT))).toBe('6');
     expect(files.has(path('openrun.plan'))).toBe(true);
   });
 
@@ -377,6 +377,6 @@ describe('a launch on iOS', () => {
     expect(await runWipe()).toBe('deleted');
     fs.writeFile.mockImplementation(write);
     await launch();
-    expect([...files]).toEqual([[path(FORMAT), '5']]);
+    expect([...files]).toEqual([[path(FORMAT), '6']]);
   });
 });

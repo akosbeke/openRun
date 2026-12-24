@@ -304,7 +304,8 @@ Also left out:
   again.
 - The raw text of data Plan Says Run couldn't read. It stays on the device. A run list or a list of past
   plans that can't be read, or a run list with a run that can't be read, is copied aside before a
-  restore replaces it. Only the latest copy of each list is kept.
+  restore replaces it. Only the latest copy of each list is kept. Start times that can't be read are
+  copied aside before new ones replace them, in a restore too.
   The list of activities is not copied aside: a restore that has activities replaces an unreadable
   one, and a list with an activity that can't be read loses that activity when it is next saved.
 - A dismissed suggestion whose `log` entry is gone. It no longer has an effect.

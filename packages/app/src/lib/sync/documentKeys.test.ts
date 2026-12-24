@@ -89,6 +89,7 @@ describe('trainingKeys', () => {
         'openrun.unit',
         'openrun.hr',
         'openrun.startTimes',
+        'openrun.startTimes.rejected',
       ].sort(),
     );
   });

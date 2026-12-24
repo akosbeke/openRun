@@ -36,6 +36,7 @@ import { draftToRequest, requestToDraft } from './lib/setup/draft';
 import type { SetupDraft } from './lib/setup/draft';
 import { DRAFT_KEY } from './lib/setup/storage';
 import { FITNESS_KEY, FITNESS_REJECTED_KEY } from './lib/fitnessLog';
+import { START_TIMES_KEY, START_TIMES_REJECTED_KEY } from './lib/startTimeStore';
 import { HR_KEY } from './lib/hrSetting';
 import { BACKFILL_KEY } from './lib/import/backfill';
 import { IMPORT_KEY } from './lib/import/importState';
@@ -4286,6 +4287,29 @@ describe('App tab bar and warnings', () => {
   });
 });
 
+const START_TIMES_UNREADABLE = "Your saved start times couldn't be read. Set them again.";
+
+describe('App with start times it cannot read', () => {
+  it('says so and leaves them stored', async () => {
+    storeFixture('benchmark');
+    localStorage.setItem(START_TIMES_KEY, 'not json');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    window.location.hash = '#/today?date=2026-12-11';
+    render(<App />);
+    expect(await screen.findByText(START_TIMES_UNREADABLE)).toBeTruthy();
+    expect(localStorage.getItem(START_TIMES_KEY)).toBe('not json');
+  });
+
+  it('says nothing when it can read them', async () => {
+    storeFixture('benchmark');
+    localStorage.setItem(START_TIMES_KEY, '{"2026-12-14-run-1":"18:00"}');
+    window.location.hash = '#/today?date=2026-12-11';
+    render(<App />);
+    await screen.findByRole('navigation');
+    expect(screen.queryByText(START_TIMES_UNREADABLE)).toBeNull();
+  });
+});
+
 describe('App sync', () => {
   const ADDRESS = 'https://run.example.com';
   type Call = { method: string; path: string; body: unknown; unit: string | null };
@@ -4354,6 +4378,20 @@ describe('App sync', () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(serverConnect.getKey).not.toHaveBeenCalled();
     expect(localStorage.getItem(SYNC_KEY)).toBeNull();
+  });
+
+  it('connected, start times it cannot read come back from the server, and the notice goes', async () => {
+    const id = storedChain().plan.weeks[0]?.sessions[0]?.id ?? '';
+    localStorage.setItem(START_TIMES_KEY, JSON.stringify({ [id]: '18:00' }));
+    connect();
+    localStorage.setItem(START_TIMES_KEY, 'not json');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    openSettings();
+    await waitFor(() =>
+      expect(localStorage.getItem(START_TIMES_KEY)).toBe(JSON.stringify({ [id]: '18:00' })),
+    );
+    expect(localStorage.getItem(START_TIMES_REJECTED_KEY)).toBe('not json');
+    await waitFor(() => expect(screen.queryByText(START_TIMES_UNREADABLE)).toBeNull());
   });
 
   it('with no server, a new language is sent nowhere', async () => {

@@ -83,7 +83,7 @@ const sent = () => requests.filter((r) => r === 'POST /api/operations');
 
 async function easeBackIn() {
   fireEvent.click(await screen.findByRole('button', { name: 'Ease back in' }));
-  const preview = within(screen.getByRole('dialog', { name: 'Proposed change' }));
+  const preview = within(await screen.findByRole('dialog', { name: 'Proposed change' }));
   await act(async () => void fireEvent.click(preview.getByRole('button', { name: 'Apply' })));
 }
 

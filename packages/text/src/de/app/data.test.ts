@@ -83,6 +83,8 @@ it('says what could not be read, saved or deleted', () => {
     unsaved:
       'Das Speichern auf diesem Gerät hat nicht geklappt. Diese Änderung geht verloren, wenn du die App schließt.',
     logUnsaved: 'Dein Formverlauf ließ sich nicht speichern. Er wird aus deinem Plan neu erstellt.',
+    startTimesUnreadable:
+      'Deine gespeicherten Startzeiten ließen sich nicht lesen. Stell sie neu ein.',
     archiveFailed:
       'Dein beendeter Plan ließ sich nicht unter „Frühere Pläne“ speichern. Gib auf diesem Gerät Speicherplatz frei oder öffne die App neu, um es erneut zu versuchen.',
     resultUnarchived:
