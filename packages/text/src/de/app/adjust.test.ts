@@ -29,8 +29,8 @@ it('lists what can be changed about a session', () => {
   expect(adjust.sessionOption).toEqual({
     move: {
       title: 'Auf einen anderen Tag verschieben',
-      sub: 'Innerhalb dieser Woche',
-      noFreeDay: 'Kein freier Tag in dieser Woche',
+      sub: 'Bis zu eine Woche früher oder später',
+      noFreeDay: 'Kein freier Tag zum Verschieben',
     },
     shorten: {
       title: 'Kürzen',

@@ -142,7 +142,7 @@ export function problemText(f: Format): ProblemText {
       case 'move-same-day':
         return 'Diese Einheit ist schon an diesem Tag. Wähle einen anderen Tag.';
       case 'move-other-week':
-        return 'Eine Einheit lässt sich nur innerhalb ihrer Woche verschieben.';
+        return 'Eine Einheit lässt sich nur in ihre eigene Woche, die Woche davor oder die Woche danach verschieben.';
       case 'move-race-week':
         return 'Dein Wettkampf ist früh in dieser Woche, daher passt keine andere Einheit hinein.';
       case 'move-past-race':
@@ -287,7 +287,7 @@ export function problemText(f: Format): ProblemText {
       case 'link-session-waiting':
         return 'Bei dieser Einheit fehlen noch die Geschwindigkeiten vom Laufband.';
       case 'link-other-week':
-        return 'Ein Lauf lässt sich nur mit einer Einheit derselben Woche verknüpfen.';
+        return 'Ein Lauf lässt sich nur mit einer Einheit derselben Woche, der Woche davor oder der Woche danach verknüpfen.';
       case 'link-speeds-missing':
         return 'Trage die Geschwindigkeiten vom Laufband ein, um diesen Lauf zu verknüpfen.';
       case 'link-speeds-not-asked':

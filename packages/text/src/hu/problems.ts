@@ -129,7 +129,7 @@ export function problemText(f: Format): ProblemText {
       case 'move-same-day':
         return 'Ez az edzés már azon a napon van. Válassz másik napot.';
       case 'move-other-week':
-        return 'Az edzést csak a saját hetén belül lehet áthelyezni.';
+        return 'Az edzést csak a saját hetére, az azt megelőző vagy az azt követő hétre lehet áthelyezni.';
       case 'move-race-week':
         return 'A versenyed a hét elején van, ezért arra a hétre nem fér be más edzés.';
       case 'move-past-race':
@@ -271,7 +271,7 @@ export function problemText(f: Format): ProblemText {
       case 'link-session-waiting':
         return 'Ennek az edzésnek még hiányoznak a futópados sebességei.';
       case 'link-other-week':
-        return 'Futást csak ugyanannak a hétnek az edzésével lehet összekapcsolni.';
+        return 'Futást csak ugyanannak a hétnek, az előzőnek vagy a következőnek az edzésével lehet összekapcsolni.';
       case 'link-speeds-missing':
         return 'Az összekapcsoláshoz add meg a futópados sebességeket.';
       case 'link-speeds-not-asked':

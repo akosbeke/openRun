@@ -1,6 +1,7 @@
-import type { DistanceUnit, Session } from '@plansays/engine';
+import type { DistanceUnit, Session, WeekTotals } from '@plansays/engine';
 import type { Format } from '../../format.js';
 import type { Plural } from '../../plural.js';
+import { weekSizes } from '../../weekSizes.js';
 import { distanceNames } from '../names.js';
 import type { PlanText } from './plan.js';
 
@@ -22,6 +23,27 @@ export function proposalText(f: Format, plural: Plural, { rest, session, week }:
       sessions.map((s) => session.size(s, unit)).join(' · '),
     // For screen readers, between the day before the change and after it
     becomes: 'becomes',
+
+    // What a week adds up to before a session moved into or out of it, and after
+    weekChange: (
+      index: number,
+      before: WeekTotals,
+      after: WeekTotals,
+      unit: DistanceUnit,
+    ): string => {
+      const sizes = weekSizes(f, before, after, unit);
+      return `${week.title(index)}: ${sizes.number} → ${sizes.after}`;
+    },
+    // The same for screen readers
+    weekChangeSpoken: (
+      index: number,
+      before: WeekTotals,
+      after: WeekTotals,
+      unit: DistanceUnit,
+    ): string => {
+      const sizes = weekSizes(f, before, after, unit);
+      return `${week.title(index)}: from ${sizes.number} to ${sizes.after}`;
+    },
 
     nothing: 'Nothing changes.',
     changeGoalTime: 'Change goal time',

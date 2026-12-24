@@ -626,7 +626,7 @@ describe('dragging a session', () => {
     dragOver('2026-12-08', '2026-12-09');
     drop('2026-12-09');
     expect(screen.getByRole('alert').textContent).toBe(
-      'A session can only move within its own week.',
+      'A session can only move to its own week, the week before or the week after.',
     );
   });
 

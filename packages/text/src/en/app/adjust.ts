@@ -58,8 +58,8 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
     sessionOption: {
       move: {
         title: 'Move to another day',
-        sub: 'Within this week',
-        noFreeDay: 'No free day this week',
+        sub: 'Up to a week earlier or later',
+        noFreeDay: 'No free day to move to',
       },
       shorten: {
         title: 'Shorten',

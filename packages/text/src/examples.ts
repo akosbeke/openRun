@@ -16,6 +16,7 @@ import type {
   StrengthPrefs,
   StrengthSession,
   TuneUpSession,
+  WeekTotals,
 } from '@plansays/engine';
 import type { Grants } from './accessList.js';
 import type { LostData, SyncedOperation } from './codes.js';
@@ -161,6 +162,14 @@ const HIKE: ActivitySession = {
   effort: 3,
   why: [],
 };
+const weekOf = (hours: number, plannedDistanceM?: number): WeekTotals => ({
+  plannedDurationS: hours * 3600,
+  ...(plannedDistanceM !== undefined && { plannedDistanceM }),
+});
+const WEEK_CHANGES: Some<[number, WeekTotals, WeekTotals, 'km']> = [
+  [6, weekOf(4, 39_000), weekOf(5.5, 55_000), 'km'],
+  [1, weekOf(4), weekOf(2.5), 'km'],
+];
 const LOGGED = { type: 'swim', amount: { seconds: 2400 } } as const;
 const LOGGED_RIDE = { type: 'cycle', amount: { metres: 24_300 } } as const;
 
@@ -964,6 +973,8 @@ export const EXAMPLES: Examples<Shown> = {
         [[HIKE, RACE_DAY], 'km'],
       ],
       sizes: [[[HIKE, RACE_DAY], 'km']],
+      weekChange: WEEK_CHANGES,
+      weekChangeSpoken: WEEK_CHANGES,
       recheck: { behind: [[1], [2]] },
     },
     suggestion: {

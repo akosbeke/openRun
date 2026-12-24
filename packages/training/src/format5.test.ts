@@ -89,8 +89,8 @@ function* objectsIn(v: unknown): Generator<Record<string, unknown>> {
   }
 }
 
-// Added after format 5, so its files can't hold one. Those of format 6 hold the start time ones (see
-// format6.test.ts)
+// Added after format 5, so its files can't hold one. Those of format 6 hold the start time ones, and
+// those of format 7 the ones for moves to another week (see format6.test.ts and format7.test.ts)
 const LATER_OPERATIONS: readonly Operation['op'][] = ['setStartTime'];
 const LATER_PROBLEMS: readonly Problem['code'][] = [
   'start-time-logged',

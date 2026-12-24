@@ -462,8 +462,8 @@ const ROWS: Row[] = [
   ],
   [
     'move',
-    'a day in another week',
-    'A session can only move within its own week.',
+    'a day two weeks later',
+    'A session can only move to its own week, the week before or the week after.',
     move({ toDate: '2026-12-21' }),
   ],
   [
@@ -942,7 +942,7 @@ const ROWS: Row[] = [
   [
     'link',
     'a session two weeks away',
-    'A run can only be linked to a session of the same week.',
+    'A run can only be linked to a session of the same week, the week before or the week after.',
     link({ sessionId: '2026-12-07-run-1' }),
   ],
   [

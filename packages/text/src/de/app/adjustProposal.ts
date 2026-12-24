@@ -2,6 +2,7 @@ import type { PlanText } from '../../en/app/plan.js';
 import type { Format } from '../../format.js';
 import { pluralIn } from '../../plural.js';
 import type { Text } from '../../text.js';
+import { weekSizes } from '../../weekSizes.js';
 import { distanceNames } from '../names.js';
 
 const plural = pluralIn('de');
@@ -23,6 +24,15 @@ export function proposalText(
       sessions.length === 0 ? rest.title : sessions.map((s) => sessionName(s, unit)).join(' + '),
     sizes: (sessions, unit) => sessions.map((s) => session.size(s, unit)).join(' · '),
     becomes: 'wird zu',
+
+    weekChange: (index, before, after, unit) => {
+      const sizes = weekSizes(f, before, after, unit);
+      return `${week.title(index)}: ${sizes.number} → ${sizes.after}`;
+    },
+    weekChangeSpoken: (index, before, after, unit) => {
+      const sizes = weekSizes(f, before, after, unit);
+      return `${week.title(index)}: von ${sizes.number} auf ${sizes.after}`;
+    },
 
     nothing: 'Es ändert sich nichts.',
     changeGoalTime: 'Zielzeit ändern',

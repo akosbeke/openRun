@@ -96,6 +96,18 @@ describe('change tools', () => {
     });
   });
 
+  it('move a session across weeks, with the totals of both weeks in the preview', () => {
+    const args = { sessionId: '2026-12-14-run-1', toDate: '2026-12-13' };
+    const ctx = context(data);
+    const result = call(ctx, 'move_session', args);
+    expect(result.isError, result.text).toBeUndefined();
+    expect(result.text).toContain('\nWeek 3: 36.9 → 44.4 km\nWeek 4: 26.6 → 19.1 km\n');
+    expect(call(ctx, 'apply_change', { preview_id: 'id-1' }).text).toBe('applied');
+    expect(CHANGE_TOOLS.find((t) => t.name === 'move_session')?.description).toMatch(
+      /^Moves a run or strength session to another day, today or later, in the week it was planned for, the week before or the week after\. /,
+    );
+  });
+
   it('refuse a move that brings in a strength session when strength is only shared to see', () => {
     const ctx = context(data, { ...DEFAULT_GRANTS, strength: 'see' });
     const result = call(ctx, 'move_session', { sessionId: STRENGTH, toDate: '2026-12-11' });

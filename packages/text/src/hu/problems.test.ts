@@ -154,7 +154,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'move-logged': [[NONE, 'A naplózott edzést nem lehet áthelyezni.']],
   'start-time-logged': [[NONE, 'A naplózott edzés kezdési idejét nem lehet módosítani.']],
   'move-same-day': [[NONE, 'Ez az edzés már azon a napon van. Válassz másik napot.']],
-  'move-other-week': [[NONE, 'Az edzést csak a saját hetén belül lehet áthelyezni.']],
+  'move-other-week': [
+    [
+      NONE,
+      'Az edzést csak a saját hetére, az azt megelőző vagy az azt követő hétre lehet áthelyezni.',
+    ],
+  ],
   'move-race-week': [
     [NONE, 'A versenyed a hét elején van, ezért arra a hétre nem fér be más edzés.'],
   ],
@@ -313,7 +318,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [NONE, 'Ezt az edzést kihagytad, vagy már tartozik hozzá rögzített futás.'],
   ],
   'link-session-waiting': [[NONE, 'Ennek az edzésnek még hiányoznak a futópados sebességei.']],
-  'link-other-week': [[NONE, 'Futást csak ugyanannak a hétnek az edzésével lehet összekapcsolni.']],
+  'link-other-week': [
+    [
+      NONE,
+      'Futást csak ugyanannak a hétnek, az előzőnek vagy a következőnek az edzésével lehet összekapcsolni.',
+    ],
+  ],
   'link-speeds-missing': [[NONE, 'Az összekapcsoláshoz add meg a futópados sebességeket.']],
   'link-speeds-not-asked': [[NONE, 'Ehhez az edzéshez nem kellenek futópados sebességek.']],
   'run-not-linked': [[NONE, 'Ez a futás nincs összekapcsolva a terved egyik edzésével sem.']],

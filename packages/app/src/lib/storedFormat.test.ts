@@ -30,7 +30,7 @@ describe('checkStoredFormat', () => {
   it('marks an empty phone', () => {
     const { format, storage } = check({});
     expect(format).toBe('ok');
-    expect([...storage.data]).toEqual([[MARKER, '6']]);
+    expect([...storage.data]).toEqual([[MARKER, '7']]);
   });
 
   it('marks a phone that holds only preferences', () => {
@@ -45,7 +45,7 @@ describe('checkStoredFormat', () => {
       'openrun.calendar.removePending': '1',
     });
     expect(format).toBe('ok');
-    expect(storage.data.get(MARKER)).toBe('6');
+    expect(storage.data.get(MARKER)).toBe('7');
   });
 
   it.each([
@@ -69,17 +69,20 @@ describe('checkStoredFormat', () => {
 
   it('takes a marked phone as it is, also with a plan it cannot read', () => {
     for (const plan of [NEW_PLAN, OLD_PLAN, 'garbage']) {
-      const { format, storage } = check({ [MARKER]: '6', 'openrun.plan': plan });
+      const { format, storage } = check({ [MARKER]: '7', 'openrun.plan': plan });
       expect(format).toBe('ok');
       expect(storage.setItem).not.toHaveBeenCalled();
     }
   });
 
-  it('opens a phone marked 5, changes nothing in it, and marks it 6', () => {
-    const { format, storage } = check({ [MARKER]: '5', 'openrun.plan': NEW_PLAN });
-    expect(format).toBe('ok');
-    expect(Object.fromEntries(storage.data)).toEqual({ [MARKER]: '6', 'openrun.plan': NEW_PLAN });
-  });
+  it.each(['5', '6'])(
+    'opens a phone marked %s, changes nothing in it, and marks it 7',
+    (marker) => {
+      const { format, storage } = check({ [MARKER]: marker, 'openrun.plan': NEW_PLAN });
+      expect(format).toBe('ok');
+      expect(Object.fromEntries(storage.data)).toEqual({ [MARKER]: '7', 'openrun.plan': NEW_PLAN });
+    },
+  );
 
   it.each(['4', '0', '', 'x', '5.5', '-5', 'null'])('calls training marked %j old', (marker) => {
     const { format, storage } = check({ [MARKER]: marker, 'openrun.plan': OLD_PLAN });
@@ -87,18 +90,21 @@ describe('checkStoredFormat', () => {
     expect(storage.setItem).not.toHaveBeenCalled();
   });
 
-  it.each(['5', '6', '9'])('opens data marked %s in a later app, and marks it again', (marker) => {
-    const storage = storageOf({ [MARKER]: marker, 'openrun.plan': NEW_PLAN });
-    expect(checkStoredFormat(storage, 9)).toBe('ok');
-    expect(storage.data.get(MARKER)).toBe('9');
-    const old = storageOf({ [MARKER]: '4', 'openrun.plan': NEW_PLAN });
-    expect(checkStoredFormat(old, 9)).toBe('old');
-  });
+  it.each(['5', '6', '7', '9'])(
+    'opens data marked %s in a later app, and marks it again',
+    (marker) => {
+      const storage = storageOf({ [MARKER]: marker, 'openrun.plan': NEW_PLAN });
+      expect(checkStoredFormat(storage, 9)).toBe('ok');
+      expect(storage.data.get(MARKER)).toBe('9');
+      const old = storageOf({ [MARKER]: '4', 'openrun.plan': NEW_PLAN });
+      expect(checkStoredFormat(old, 9)).toBe('old');
+    },
+  );
 
   it('writes a damaged marker again when there is no training', () => {
     const { format, storage } = check({ [MARKER]: '' });
     expect(format).toBe('ok');
-    expect(storage.data.get(MARKER)).toBe('6');
+    expect(storage.data.get(MARKER)).toBe('7');
   });
 
   it.each([undefined, '', 'x'])(
@@ -110,7 +116,7 @@ describe('checkStoredFormat', () => {
         'openrun.runSummaries': '[]',
       });
       expect(format).toBe('ok');
-      expect(storage.data.get(MARKER)).toBe('6');
+      expect(storage.data.get(MARKER)).toBe('7');
     },
   );
 
@@ -136,7 +142,7 @@ describe('checkStoredFormat', () => {
     for (const marker of [{}, { [MARKER]: 'x' }]) {
       const { format, storage } = check({ ...marker, ...entries });
       expect(format).toBe('ok');
-      expect(storage.data.get(MARKER)).toBe('6');
+      expect(storage.data.get(MARKER)).toBe('7');
     }
     expect(check({ [MARKER]: '4', ...entries }).format).toBe('old');
   });
@@ -153,12 +159,12 @@ describe('checkStoredFormat', () => {
   });
 
   it.each([true, false])('leaves a higher marker alone (all files read: %s)', (loaded) => {
-    const { format, storage } = check({ [MARKER]: '7', 'openrun.plan': NEW_PLAN }, loaded);
+    const { format, storage } = check({ [MARKER]: '8', 'openrun.plan': NEW_PLAN }, loaded);
     expect(format).toBe('newer');
     expect(storage.setItem).not.toHaveBeenCalled();
   });
 
-  it.each([{}, { 'openrun.plan': OLD_PLAN }, { [MARKER]: '5' }, { [MARKER]: '6' }])(
+  it.each([{}, { 'openrun.plan': OLD_PLAN }, { [MARKER]: '5' }, { [MARKER]: '7' }])(
     'decides nothing when a stored file could not be read: %j',
     (entries) => {
       const { format, storage } = check(entries, false);
@@ -220,7 +226,7 @@ describe('secureStoredFormat', () => {
     app.full.mockRestore();
     expect(await app.retryStoredFormat()).toBe('saved');
     expect(app.savingBlocked()).toBe(false);
-    expect(localStorage.getItem(MARKER)).toBe('6');
+    expect(localStorage.getItem(MARKER)).toBe('7');
     expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(true);
   });
 
@@ -231,15 +237,15 @@ describe('secureStoredFormat', () => {
     app.full.mockRestore();
     expect(await app.retryStoredFormat()).toBe('saved');
     expect({ ...localStorage }).toEqual({
-      [MARKER]: '6',
+      [MARKER]: '7',
       'openrun.plan': NEW_PLAN,
       'openrun.unit': 'mi',
     });
   });
 
   it.each([
-    ['this', { [MARKER]: '6', 'openrun.plan': NEW_PLAN }],
-    ['later', { [MARKER]: '7', 'openrun.plan': NEW_PLAN }],
+    ['this', { [MARKER]: '7', 'openrun.plan': NEW_PLAN }],
+    ['later', { [MARKER]: '8', 'openrun.plan': NEW_PLAN }],
     ['earlier', { 'openrun.plan': OLD_PLAN }],
   ])('writes nothing over what another tab saved (%s format)', async (_, saved) => {
     const app = await unmarked();
@@ -282,7 +288,7 @@ describe('secureStoredFormat', () => {
     app.full.mockRestore();
     const hold = app.holdStorage();
     await hold.commit({ set: new Map([['openrun.plan', NEW_PLAN]]), remove: ['openrun.hr'] });
-    expect({ ...localStorage }).toEqual({ [MARKER]: '6', 'openrun.plan': NEW_PLAN });
+    expect({ ...localStorage }).toEqual({ [MARKER]: '7', 'openrun.plan': NEW_PLAN });
   });
 
   it('leaves nothing without a marker when a restore fails', async () => {

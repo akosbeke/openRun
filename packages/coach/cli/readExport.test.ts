@@ -77,9 +77,9 @@ describe('readExport', () => {
     }
   });
 
-  it('refuses a version newer than 6', () => {
-    expect(() => readExport({ ...example(), version: 7 }, TODAY)).toThrow(
-      'Export version 7 is newer than this connector reads (6).',
+  it('refuses a version newer than 7', () => {
+    expect(() => readExport({ ...example(), version: 8 }, TODAY)).toThrow(
+      'Export version 8 is newer than this connector reads (7).',
     );
   });
 
@@ -109,6 +109,17 @@ describe('readExport', () => {
     const { data, skipped } = readExport(file, '2026-12-14');
     expect(skipped).toEqual([]);
     expect(data.doc.startTimes).toEqual(file.startTimes);
+  });
+
+  it('reads the plan of the export of format 7, with sessions in another week, with nothing skipped', () => {
+    const url = new URL('../../training/src/fixtures/format7/export.json', import.meta.url);
+    const file = JSON.parse(readFileSync(url, 'utf8'));
+    const { data, skipped } = readExport(file, '2026-12-08');
+    expect(skipped).toEqual([]);
+    expect(data.doc.chain?.current).toEqual({
+      plan: file.training.plan,
+      history: file.training.history,
+    });
   });
 
   it('skips a run with a bad distance and names it without its values', () => {

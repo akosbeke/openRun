@@ -1,8 +1,8 @@
 {
   "format": "openrun-export",
-  "version": 6,
+  "version": 7,
   "exportedAt": "2026-12-16T09:30:00.000Z",
-  "appVersion": "0.4.0",
+  "appVersion": "0.5.0",
   "settings": { "unit": "mi", "theme": "system", "language": null, "heartRate": { "maxHr": 190 } },
   "training": {
     "id": "plan-race-2",

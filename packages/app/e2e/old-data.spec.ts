@@ -43,7 +43,7 @@ test('data of a test version stays until the runner deletes it, and setup opens 
   await page.getByRole('button', { name: 'Start a plan' }).click();
   await expectStep(page, 'kind');
   const kept = await stored(page);
-  expect(kept).toMatchObject({ 'openrun.format': '6', 'other.app': 'kept' });
+  expect(kept).toMatchObject({ 'openrun.format': '7', 'other.app': 'kept' });
   for (const key of ['openrun.plan', 'openrun.runSummaries', 'openrun.track.run-1', 'openrun.unit'])
     expect(kept).not.toHaveProperty([key]);
 });

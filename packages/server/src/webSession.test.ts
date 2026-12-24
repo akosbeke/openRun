@@ -58,7 +58,7 @@ async function call(
   headers: Record<string, string | undefined> = {},
 ): Promise<Answer> {
   const all: Record<string, string | undefined> = {
-    'OpenRun-Client-Version': '0.4.0',
+    'OpenRun-Client-Version': '0.5.0',
     Cookie: session && `openrun_session=${session}`,
     Origin: method === 'GET' ? undefined : server.url,
     'Content-Type': body === undefined ? undefined : 'application/json',
@@ -243,7 +243,7 @@ describe('a signed-in browser on the sync API', () => {
       headers: {
         Cookie: `openrun_session=${ada}`,
         Origin: 'https://evil.example',
-        'OpenRun-Client-Version': '0.4.0',
+        'OpenRun-Client-Version': '0.5.0',
       },
     });
     expect(res.headers.get('access-control-allow-origin')).toBeNull();

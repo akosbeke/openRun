@@ -128,7 +128,7 @@ export function problemText(f: Format, plural: Plural) {
       case 'move-same-day':
         return 'This session is already on that day. Pick another day.';
       case 'move-other-week':
-        return 'A session can only move within its own week.';
+        return 'A session can only move to its own week, the week before or the week after.';
       case 'move-race-week':
         return 'Your race is early that week, so no other session fits in.';
       case 'move-past-race':
@@ -271,7 +271,7 @@ export function problemText(f: Format, plural: Plural) {
       case 'link-session-waiting':
         return 'This session is waiting for its treadmill speeds.';
       case 'link-other-week':
-        return 'A run can only be linked to a session of the same week.';
+        return 'A run can only be linked to a session of the same week, the week before or the week after.';
       case 'link-speeds-missing':
         return 'Add your treadmill speeds to link this run.';
       case 'link-speeds-not-asked':

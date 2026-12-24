@@ -44,12 +44,12 @@ function apply(id: string, operation: Operation): Response {
 }
 
 function answer(method: string, url: URL, body: unknown): Response {
-  if (url.pathname === '/health') return json(200, { app: 'openrun', server: '0.4.0' });
+  if (url.pathname === '/health') return json(200, { app: 'openrun', server: '0.5.0' });
   requests.push(`${method} ${url.pathname}`);
   if (instead) return instead();
   switch (`${method} ${url.pathname}`) {
     case 'GET /api/status':
-      return json(200, { account: 'Ana', minimumClient: '0.4.0' });
+      return json(200, { account: 'Ana', minimumClient: '0.5.0' });
     case 'GET /api/document':
       return json(200, { generation: GENERATION, version: log.length, document: doc });
     case `GET /api/tracks/${run.id}`:

@@ -140,7 +140,9 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'move-logged': [[NONE, "A logged session can't be moved."]],
   'start-time-logged': [[NONE, "The start time of a logged session can't be changed."]],
   'move-same-day': [[NONE, 'This session is already on that day. Pick another day.']],
-  'move-other-week': [[NONE, 'A session can only move within its own week.']],
+  'move-other-week': [
+    [NONE, 'A session can only move to its own week, the week before or the week after.'],
+  ],
   'move-race-week': [[NONE, 'Your race is early that week, so no other session fits in.']],
   'move-past-race': [[NONE, 'Pick a day before your race.']],
   'move-on-tune-up': [[NONE, 'That day has a tune-up race. Pick another day.']],
@@ -255,7 +257,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'link-not-a-run': [[NONE, 'This session is no longer a run in your plan.']],
   'link-session-taken': [[NONE, 'This session is skipped or already has a recorded run.']],
   'link-session-waiting': [[NONE, 'This session is waiting for its treadmill speeds.']],
-  'link-other-week': [[NONE, 'A run can only be linked to a session of the same week.']],
+  'link-other-week': [
+    [
+      NONE,
+      'A run can only be linked to a session of the same week, the week before or the week after.',
+    ],
+  ],
   'link-speeds-missing': [[NONE, 'Add your treadmill speeds to link this run.']],
   'link-speeds-not-asked': [[NONE, "This session doesn't need treadmill speeds."]],
   'run-not-linked': [[NONE, "This run isn't linked to a session of your plan."]],

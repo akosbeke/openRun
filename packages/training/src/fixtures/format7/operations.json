@@ -1,0 +1,5 @@
+[
+{"op":"moveSession","args":{"sessionId":"2026-12-07-run-1","toDate":"2026-12-06"},"entry":{"id":"e1","note":{"kind":"move","session":"long-easy","fromDate":"2026-12-07","toDate":"2026-12-06"}},"today":"2026-12-05","at":"2026-12-05T10:00:00.000Z","waiting":[],"engineVersion":"0.8.0"},
+{"op":"moveSession","args":{"sessionId":"2026-12-09-strength-1","toDate":"2026-12-15"},"entry":{"id":"e2","note":{"kind":"move","session":"strength","fromDate":"2026-12-09","toDate":"2026-12-15"}},"today":"2026-12-08","at":"2026-12-08T10:00:00.000Z","waiting":[],"engineVersion":"0.8.0"},
+{"op":"moveSession","args":{"sessionId":"2026-12-12-run-1","toDate":"2026-12-15"},"entry":{"id":"e3","note":{"kind":"move","session":"easy","fromDate":"2026-12-12","toDate":"2026-12-15"}},"today":"2026-12-08","at":"2026-12-08T10:00:00.000Z","waiting":[],"engineVersion":"0.8.0"}
+]

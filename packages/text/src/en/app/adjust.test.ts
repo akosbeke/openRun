@@ -24,6 +24,14 @@ describe('the Monday a change starts from', () => {
   });
 });
 
+it('says how far a session can move', () => {
+  expect(adjust.sessionOption.move).toEqual({
+    title: 'Move to another day',
+    sub: 'Up to a week earlier or later',
+    noFreeDay: 'No free day to move to',
+  });
+});
+
 describe('altitude', () => {
   it('asks for the height in the unit', () => {
     expect(adjust.altitude.elevation.m).toBe('Elevation in m');

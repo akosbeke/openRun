@@ -4,6 +4,7 @@ import type {
   RunSession,
   Session,
   StrengthSession,
+  WeekTotals,
 } from '@plansays/engine';
 import { textFor } from '../../text.js';
 
@@ -81,6 +82,54 @@ describe('the weeks that change', () => {
     [2, '2 more weeks changed'],
   ])('%s are hidden', (n, text) => {
     expect(proposal.moreWeeks(n)).toBe(text);
+  });
+});
+
+describe('the total of a week that a session moved into or out of', () => {
+  const byDistance = (metres: number): WeekTotals => ({
+    plannedDurationS: 9000,
+    plannedDistanceM: metres,
+  });
+  const byTime = (minutes: number): WeekTotals => ({ plannedDurationS: minutes * 60 });
+
+  it.each([
+    [
+      'en',
+      'Week 6: 39 → 55 km',
+      'Week 6: from 39 to 55 km',
+      'Week 6: 2 h 05 min → 50 min',
+      'Week 6: from 2 h 05 min to 50 min',
+    ],
+    [
+      'de',
+      'Woche 6: 39 → 55 km',
+      'Woche 6: von 39 auf 55 km',
+      'Woche 6: 2 h 5 min → 50 min',
+      'Woche 6: von 2 h 5 min auf 50 min',
+    ],
+    [
+      'hu',
+      '6. hét: 39 → 55 km',
+      '6. hét: 39 km helyett 55 km',
+      '6. hét: 2 óra 5 perc → 50 perc',
+      '6. hét: 2 óra 5 perc helyett 50 perc',
+    ],
+  ] as const)('%s', (language, distance, distanceSpoken, time, timeSpoken) => {
+    const { weekChange, weekChangeSpoken } = textFor(language).adjust.proposal;
+    const [km39, km55] = [byDistance(39_000), byDistance(55_000)];
+    expect(weekChange(6, km39, km55, 'km')).toBe(distance);
+    expect(weekChangeSpoken(6, km39, km55, 'km')).toBe(distanceSpoken);
+    expect(weekChange(6, byTime(125), byTime(50), 'km')).toBe(time);
+    expect(weekChangeSpoken(6, byTime(125), byTime(50), 'km')).toBe(timeSpoken);
+  });
+
+  it('is in the unit, and by time when a side has no distance', () => {
+    expect(proposal.weekChange(6, byDistance(39_000), byDistance(55_000), 'mi')).toBe(
+      'Week 6: 24.2 → 34.2 mi',
+    );
+    expect(proposal.weekChange(6, byDistance(39_000), byTime(50), 'km')).toBe(
+      'Week 6: 2 h 30 min → 50 min',
+    );
   });
 });
 

@@ -181,7 +181,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [NONE, 'Die Startzeit einer eingetragenen Einheit lässt sich nicht ändern.'],
   ],
   'move-same-day': [[NONE, 'Diese Einheit ist schon an diesem Tag. Wähle einen anderen Tag.']],
-  'move-other-week': [[NONE, 'Eine Einheit lässt sich nur innerhalb ihrer Woche verschieben.']],
+  'move-other-week': [
+    [
+      NONE,
+      'Eine Einheit lässt sich nur in ihre eigene Woche, die Woche davor oder die Woche danach verschieben.',
+    ],
+  ],
   'move-race-week': [
     [NONE, 'Dein Wettkampf ist früh in dieser Woche, daher passt keine andere Einheit hinein.'],
   ],
@@ -362,7 +367,10 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [NONE, 'Bei dieser Einheit fehlen noch die Geschwindigkeiten vom Laufband.'],
   ],
   'link-other-week': [
-    [NONE, 'Ein Lauf lässt sich nur mit einer Einheit derselben Woche verknüpfen.'],
+    [
+      NONE,
+      'Ein Lauf lässt sich nur mit einer Einheit derselben Woche, der Woche davor oder der Woche danach verknüpfen.',
+    ],
   ],
   'link-speeds-missing': [
     [NONE, 'Trage die Geschwindigkeiten vom Laufband ein, um diesen Lauf zu verknüpfen.'],

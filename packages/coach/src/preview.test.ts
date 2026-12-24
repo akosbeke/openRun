@@ -51,6 +51,27 @@ describe('previewSummary', () => {
     );
   });
 
+  it('shows the totals of both weeks of a move across weeks after its days, before the warnings', () => {
+    const args = { sessionId: '2026-12-14-run-1', toDate: '2026-12-13' } as const;
+    const across = moveSession(plan, args.sessionId, args.toDate, chainEnd(plan));
+    const after = appliedOf({ op: 'moveSession', args });
+    const lines = previewSummary(text, across, data, 'Move', after).split('\n');
+    expect(across.diff.days).toHaveLength(2);
+    expect(lines.slice(3)).toEqual([
+      'Week 3: 36.9 → 44.4 km',
+      'Week 4: 26.6 → 19.1 km',
+      ...across.warnings.map((reason) => explain(reason, unitOf(data))),
+    ]);
+  });
+
+  it('shows no totals when only a strength session crosses weeks', () => {
+    const args = { sessionId: '2026-12-10-strength-1', toDate: '2026-12-18' } as const;
+    const across = moveSession(plan, args.sessionId, args.toDate, chainEnd(plan));
+    const after = appliedOf({ op: 'moveSession', args });
+    const lines = previewSummary(text, across, data, 'Move', after).split('\n');
+    expect(lines).toHaveLength(3);
+  });
+
   it('adds the engine warnings after the day lines', () => {
     const lines = previewSummary(text, move, data, 'Move', moved).split('\n');
     expect(lines.slice(move.diff.days.length + 1)).toEqual(

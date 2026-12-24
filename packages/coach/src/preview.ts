@@ -72,8 +72,9 @@ const targetLines = (
     return line === undefined ? [] : [`  ${line}`];
   });
 
-// The label names the change; each changed day follows, then what else it changes in the
-// document after it. All of it is for the runner, in their language
+// The label names the change; each changed day follows, then the totals of weeks a session moved
+// between, then what else it changes in the document after it. All of it is for the runner, in
+// their language
 export function previewSummary(
   text: Text,
   proposal: Proposal,
@@ -90,6 +91,9 @@ export function previewSummary(
       text.coach.day(date, before.map(quotedSession), after.map(quotedSession), unit),
       ...targetLines(text, before, after, unit),
     );
+  }
+  for (const { index, before, after } of proposal.weekChanges ?? []) {
+    lines.push(text.adjust.proposal.weekChange(index, before, after, unit));
   }
   lines.push(...proposal.warnings.map((reason) => text.reason(reason, unit)));
   const { doc } = data;

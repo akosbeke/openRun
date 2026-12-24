@@ -123,7 +123,7 @@ export async function seed(page: Page, data: Record<string, unknown>, unit: 'km'
     ([items, u]) => {
       if (localStorage.getItem('openrun.unit') !== null) return;
       localStorage.setItem('openrun.unit', u);
-      localStorage.setItem('openrun.format', '6');
+      localStorage.setItem('openrun.format', '7');
       for (const [key, value] of Object.entries(items))
         localStorage.setItem(key, JSON.stringify(value));
     },
