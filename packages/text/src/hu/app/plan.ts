@@ -93,7 +93,7 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
     adjustPanel: {
       title: 'Nem vagy jól, vagy elutazol?',
       sub: 'Add meg itt, és a terved igazodik hozzá.',
-      more: 'További módosítások',
+      more: 'További lehetőségek',
     },
 
     overview: {

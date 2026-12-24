@@ -98,7 +98,7 @@ describe('weeks', () => {
     expect(plan.adjustPanel).toEqual({
       title: 'Nem vagy jól, vagy elutazol?',
       sub: 'Add meg itt, és a terved igazodik hozzá.',
-      more: 'További módosítások',
+      more: 'További lehetőségek',
     });
   });
 
