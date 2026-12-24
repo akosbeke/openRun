@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { FC } from 'react';
 import { moveDays as acceptedDays, inMoveRange } from '@plansays/engine';
 import type { IsoDate, Plan, RunSession, StrengthSession } from '@plansays/engine';
@@ -47,6 +48,19 @@ export const MoveSheet: FC<{
     }))
     .filter(({ shown }) => shown.length > 0);
 
+  // Opens at the session's own week, with the week before above it
+  const ownWeek = useRef<HTMLElement>(null);
+  const isOwn = (i: number) => i > 0 && weeks[i]?.week.sessions.some((s) => s.id === session.id);
+  useLayoutEffect(() => {
+    const sheet = ownWeek.current?.closest('[role="dialog"]');
+    if (!ownWeek.current || !sheet) return;
+    // Not scrollIntoView, which can scroll the page too while the sheet still moves in
+    sheet.scrollTop +=
+      ownWeek.current.getBoundingClientRect().top -
+      sheet.getBoundingClientRect().top -
+      parseFloat(getComputedStyle(sheet).scrollPaddingTop);
+  }, []);
+
   const move = (toDate: IsoDate) => {
     try {
       const afterApply = (next: Plan) => {
@@ -71,8 +85,8 @@ export const MoveSheet: FC<{
       actions={null}
     >
       <div>
-        {weeks.map(({ week, shown }) => (
-          <section key={week.index}>
+        {weeks.map(({ week, shown }, i) => (
+          <section key={week.index} ref={isOwn(i) ? ownWeek : undefined}>
             <h3 className="sheet-week-heading">{text.plan.week.title(week.index)}</h3>
             <ul className="rows" aria-label={text.plan.week.days(week.index)}>
               {shown.map((date) => (
