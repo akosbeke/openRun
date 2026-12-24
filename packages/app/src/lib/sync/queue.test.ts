@@ -134,7 +134,11 @@ describe('queue rules', () => {
     const entry = entryAt(state.queue, 0);
     const step = onAnswer(state, entry, applied(state, 4, op), later);
     expect(step.effect).toBe('none');
-    expect(step.state.confirmed).toEqual({ version: 4, doc: applyOperation(doc, op).doc });
+    expect(step.state.confirmed).toEqual({
+      version: 4,
+      last: 'id-0',
+      doc: applyOperation(doc, op).doc,
+    });
     expect(step.state.queue.map((e) => e.id)).toEqual(['id-1']);
     expect(step.state.syncedAt).toBeUndefined();
     const last = onAnswer(

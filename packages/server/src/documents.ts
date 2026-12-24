@@ -19,6 +19,14 @@ export function readPosition(db: Database, accountId: number): Position | undefi
     .get(accountId) as Position | undefined;
 }
 
+/** The id of the operation that gave a version; none for the version of an upload. */
+export function operationAt(db: Database, accountId: number, version: number): string | undefined {
+  const row = db
+    .prepare('SELECT op_id FROM operations WHERE account_id = ? AND version = ?')
+    .get(accountId, version) as { op_id: string } | undefined;
+  return row?.op_id;
+}
+
 /** When the account's training last changed, as an ISO instant. */
 export function readUpdatedAt(db: Database, accountId: number): string | undefined {
   const row = db.prepare('SELECT updated_at FROM documents WHERE account_id = ?').get(accountId) as
