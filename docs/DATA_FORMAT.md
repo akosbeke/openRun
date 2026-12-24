@@ -293,9 +293,9 @@ past plan, and none when they concern the current or next plan.
 
 These belong to one device or are working state, so they are left out: the unfinished plan setup
 (draft), the schedule of workouts on the Apple Watch and the record of what was sent, whether the Watch
-connection is on, whether the calendar on the iPhone is on or still has to be removed, the progress of
-importing and backfilling runs from Health, and which planned runs are set to the treadmill. Whether the
-welcome pages were seen is also left out, and so is the version of the format the data on the device is
+connection is on, whether the calendar on the iPhone is on or still has to be removed, the list of the
+entries in that calendar, the progress of importing and backfilling runs from Health, and which planned
+runs are set to the treadmill. Whether the welcome pages were seen is also left out, and so is the version of the format the data on the device is
 stored in (`openrun.format`). The state of syncing with a Plan Says Run server (its connection, the last
 confirmed copy and the changes waiting to be sent) is also left out: the server holds the data.
 

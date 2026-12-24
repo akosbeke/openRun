@@ -482,10 +482,13 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - The day's other session, such as strength after the run.
   - Apple Watch, until the run is logged or recorded: "On your Apple Watch" with a check, when it will
     be sent, what went wrong, or "Turn on". Races are not sent. No row when no Apple Watch is paired.
+  - Calendar, on iPhone only and on every day, while its switch is on but access, an account or the
+    calendar is missing or an update failed: "The calendar isn't being updated. Settings says why." It
+    opens Settings.
 - **Outside the plan:** a notice with the plan's dates and "Go to plan start".
 - **Without a plan:** the header, a notice when the last import failed, then a panel, "No plan
   yet", "What's next?", one line on what a plan gives and **Start a plan**, which opens setup. Under
-  it, "Done today" lists the day's runs and activities.
+  it, the calendar's row when there is one, and "Done today" lists the day's runs and activities.
 - **Not built yet:**
   - A readiness note, only when relevant: "HRV is below your usual. Want an easier version?" It opens
     a change preview.
@@ -771,8 +774,10 @@ light for the top level, T3 to T5 for the pages).
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
   - **Calendar:** a switch, off by default. The line under it says what it does, or what is wrong and what
-    to do. Unlike the Watch row it keeps its switch when iOS refuses access, as it stays wanted and
-    works again once access is back.
+    to do. Before it is on, the line also says that the calendar goes to an account such as iCloud, with
+    finished runs. Unlike the Watch row it keeps its switch when iOS refuses access or the calendar
+    can't be found, as it stays wanted and works again once either is back. A calendar the runner
+    deleted comes back only when they turn the switch off and on.
 - **Your server,** on iPhone only, after "Watch and Health": one row in a panel of its own, with no
   group label. Its value is the sync status in short: a green dot with "Up to date", an amber dot with
   the waiting or blocked wording, "Disconnected" (the key was removed on the server) or "Not
