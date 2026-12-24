@@ -36,8 +36,9 @@ so:
   and marathon-pace runs.
 - **Lighter weeks.** After three harder weeks comes an easier one, and before a race the distance goes
   down so you start fresh.
-- **Move a session.** Drag it to another day of the same week, or pick the day from a list. It warns
-  you when that puts two hard days next to each other.
+- **Move a session.** Drag it to another day of its week, or of the week before or after, or pick the
+  day from a list. It shows what that does to both weeks, and warns you when it puts two hard days
+  next to each other.
 - **Shorten a run.** The same session in less time.
 - **Start times.** Give a session a time of day. It shows in the app and in your calendar.
 - **Race day.** A countdown, the time your fitness is worth today and the finish it expects by then.

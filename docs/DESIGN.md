@@ -309,6 +309,9 @@ or an AI proposal (in-app or through MCP, not built yet). It opens in a sheet.
   and the size, or "Rest". The name before is struck through.
   - The rows are grouped by week. The first two weeks show, and "3 more weeks changed" opens the rest.
   - Days that don't change are left out.
+- **Week totals,** when a move takes running into another week: one `inset` block with a line per week,
+  "Week 6   39 → 55 km", the new total in bold. The title then has the date, "Move Long run to Sun 27
+  Dec".
 - **Warnings** stand in one `inset` block, in plain text. When a change leaves too little time for the
   goal, the block has a "Change goal time" button.
 - **Buttons:** Apply and Cancel. A line under them says where to undo the change.
@@ -522,11 +525,12 @@ From top to bottom: header, overview, weeks, your plans, history, details.
   - **Today's row** is filled with the day's effort colour; on a day with strength, rest or a skipped
     run with `inset`.
   - A session opens its workout, a rest day opens Today on that date.
-  - **Drag a session to another day** of its week: hold it for a moment by touch, or drag it with the
-    mouse. The row lifts on `inset` with a shadow and follows. Days that can't take it fade, and the
-    day under it has a frame in `ink`. The drop opens the change preview; anywhere else, and Escape,
-    puts the row back. A run or strength session that is done or past, and a race, stay in place. Move
-    to another day on the workout does the same without dragging.
+  - **Drag a session to another day** of the week it was planned for, the week before or the week
+    after: hold it for a moment by touch, or drag it with the mouse. The row lifts on `inset` with a
+    shadow and follows. Days that can't take it fade, in every open week, and the day under it has a
+    frame in `ink`. The drop opens the change preview; anywhere else, such as between two weeks, and
+    Escape, puts the row back. A run or strength session that is done or past, and a race, stay in
+    place. Move to another day on the workout does the same without dragging.
   - **Earlier weeks** are folded behind a button, "2 earlier weeks". They are still open when you come
     Back from a workout, and folded again after another tab. A plan that is over folds none.
 - **Your plans:** the next plan with "Set up next plan", or Change and Remove; past plans with their
@@ -572,6 +576,9 @@ From top to bottom: header, overview, weeks, your plans, history, details.
   - **More** opens a sheet, "Change this session": Move to another day for a run and strength, Shorten
     and Hot day for a run, and Start time for every session, with the time that is set or "Not set".
     A past or logged session has no button.
+  - **Move to another day** lists the days from today on, under the titles of their weeks: the week it
+    was planned for, the one before and the one after. Its own day and days that can't take it are
+    disabled.
   - **Start time** opens a sheet with the system's time field, Save, and "Remove the time" when one is
     set. It saves at once, without a preview and without a line in History, as the plan stays the
     same. A moved session keeps its time.
@@ -590,10 +597,10 @@ From top to bottom: header, overview, weeks, your plans, history, details.
 - **Log:** "Log run" from the day of the run on, or "Add your treadmill speeds" as soon as it is
   recorded, then the log with Edit and "View run". A time trial also has "Add your result", which opens
   with the best 5K of its linked run when that was outdoors.
-  - **Link a run,** with a plus icon, under "Log run" or a done log without a run. It shows when the
-    calendar week of the session has a run that isn't linked yet, also before the session's day, but
-    not while the session waits for its treadmill speeds.
-  - Its sheet has a row per run, those of the same day first: the weekday and date, the time and the
+  - **Link a run,** with a plus icon, under "Log run" or a done log without a run. It shows when
+    the week of the session, the week before or the week after has a run that isn't linked yet, also
+    before the session's day, but not while the session waits for its treadmill speeds.
+  - Its sheet has a row per run, those of the same day first, then of the same week: the weekday and date, the time and the
     app it came from (left out for Apple's own), and the distance. A tap links and closes the sheet,
     or first opens the speeds step (section 3.4).
   - An open session moves to the day of the run when that day can take it, and the page follows it. A
