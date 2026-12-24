@@ -71,6 +71,8 @@ export type TrainingStore = {
   // Shows a document rebuilt by sync and saves the difference, removals included; tracks: run id →
   // track JSON for the runs it adds
   replace(doc: TrainingDocument, tracks: ReadonlyMap<string, string>): Promise<Saved>;
+  // For a run unlinked on another device
+  forgetTreadmill(runId: string): void;
   // Writes the keys left unwritten, such as a log seeded at launch
   saveDirty(): Saved;
   saveAll(): Promise<Saved>; // also the runs whose save failed
@@ -462,6 +464,11 @@ export function createTrainingStore(initial: TrainingDocument, deps: StoreDeps):
     replace(next, tracks) {
       show(next, tracks);
       return saveQueued();
+    },
+    forgetTreadmill(runId) {
+      const before = dirty.importState;
+      forgetTreadmill(runId);
+      if (dirty.importState !== before) saveDirty();
     },
     saveDirty,
     saveAll: saveQueued,

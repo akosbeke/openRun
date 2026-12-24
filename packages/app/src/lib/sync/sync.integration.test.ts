@@ -227,7 +227,11 @@ const replaceAllOf =
 const syncDeps = (phone: Phone): SyncDeps => ({
   client: clientOf(phone, () => phone.key),
   storage: phone.storage,
-  store: { doc: () => phone.store.doc(), replace: (doc, t) => phone.store.replace(doc, t) },
+  store: {
+    doc: () => phone.store.doc(),
+    replace: (doc, t) => phone.store.replace(doc, t),
+    forgetTreadmill: (runId) => phone.store.forgetTreadmill(runId),
+  },
   keychain: {
     deleteKey() {
       phone.key = undefined;

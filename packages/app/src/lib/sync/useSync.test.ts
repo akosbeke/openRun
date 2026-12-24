@@ -33,7 +33,11 @@ const op = (unit: 'km' | 'mi') =>
     [],
   );
 const saved: Saved = { saved: true, archiveFailed: false, logUnsaved: false };
-const store = { doc: () => emptyDocument, replace: () => Promise.resolve(saved) };
+const store = {
+  doc: () => emptyDocument,
+  replace: () => Promise.resolve(saved),
+  forgetTreadmill: () => undefined,
+};
 
 const language = () => 'en-IE';
 
@@ -140,7 +144,7 @@ describe('useSync', () => {
     );
     localStorage.setItem(SYNC_KEY, JSON.stringify(state));
     let shown = emptyDocument;
-    const live = { doc: () => shown, replace: () => Promise.resolve(saved) };
+    const live = { ...store, doc: () => shown };
     const change = (op: ReturnType<typeof makeOperation>) => {
       shown = applyOperation(shown, op).doc;
       result.current.sync?.changed(op);
@@ -168,7 +172,7 @@ describe('useSync', () => {
 
   it('a change made while a first connect runs reaches the new sync, after the upload', async () => {
     let shown = emptyDocument;
-    const live = { doc: () => shown, replace: () => Promise.resolve(saved) };
+    const live = { ...store, doc: () => shown };
     const { result } = renderHook(() => useSync(live, language));
     const change = (op: ReturnType<typeof makeOperation>) => {
       shown = applyOperation(shown, op).doc;

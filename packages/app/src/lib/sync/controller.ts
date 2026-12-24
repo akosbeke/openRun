@@ -18,7 +18,7 @@ import {
 } from './queue';
 import type { RefusedChange, Step } from './queue';
 import { clearSyncState, saveSyncState } from './state';
-import type { Connection, QueueEntry, SyncState, Summary } from './types';
+import type { Connection, Hold, QueueEntry, SyncState, Summary } from './types';
 
 export type SyncStatus =
   | { kind: 'upToDate'; at?: string }
@@ -36,7 +36,7 @@ export type SyncStatus =
 export type SyncDeps = {
   client: Client;
   storage: PlanStorage;
-  store: Pick<TrainingStore, 'doc' | 'replace'>;
+  store: Pick<TrainingStore, 'doc' | 'replace' | 'forgetTreadmill'>;
   keychain: { deleteKey(): Promise<void> };
   now: () => string;
   newId: () => string;
@@ -150,23 +150,30 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     notify();
   }
 
+  // A change waiting for a recheck stays: its answer runs the catch-up that found this again
+  function holdAll(hold: Exclude<Hold, { kind: 'recheck' }>): void {
+    if (state === undefined) return;
+    if (state.hold?.kind === 'recheck') catchUpWanted = true;
+    else commit({ ...state, hold });
+  }
+
   // why: an error name or the server's answer, never a body
   function holdUpdateApp(why: string): void {
     if (state === undefined) return;
     console.warn('This Plan Says Run cannot apply a change from the server', why);
-    commit({ ...state, hold: { kind: 'updateApp' } });
+    holdAll({ kind: 'updateApp' });
   }
 
   function holdUpdateServer(): void {
     setOffline(false);
-    if (state !== undefined) commit({ ...state, hold: { kind: 'updateServer' } });
+    holdAll({ kind: 'updateServer' });
   }
 
   // Nothing newer would read it, so only another try can end this
   function holdBroken(): void {
     if (state === undefined) return;
     console.warn('An answer of the server cannot be read');
-    commit({ ...state, hold: { kind: 'broken', reason: 'invalid' } });
+    holdAll({ kind: 'broken', reason: 'invalid' });
   }
 
   function report(entries: readonly QueueEntry[]): void {
@@ -212,6 +219,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     let print: string | undefined;
     const logged = new Set<string>();
     const tracks = new Map<string, string>();
+    const unlinked = new Set<string>();
     // Changes queued while the pages came in stay queued
     const keep = async (done: boolean): Promise<void> => {
       if (state === undefined) return;
@@ -225,6 +233,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
           ...(synced && { syncedAt: deps.now() }),
         });
       }
+      for (const id of unlinked) store.forgetTreadmill(id);
       await show(tracks);
     };
     const holdAfter = async (why: string): Promise<false> => {
@@ -278,6 +287,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
           return holdAfter(e.name);
         }
         logged.add(entry.id);
+        if (entry.operation.op === 'unlinkRun') unlinked.add(entry.operation.args.runId);
         if (entry.version === at) print = fingerprint(next.confirmed.doc);
         for (const [id, json] of trackJson(recordsOf(before, entry.operation))) {
           tracks.set(id, json);
@@ -440,9 +450,18 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     }
   }
 
+  // Opening the app or Try again retries what a newer server or app would accept, or a server whose
+  // data was repaired
+  function release(): void {
+    if (state === undefined) return;
+    const { hold, ...rest } = state;
+    if (['updateServer', 'updateApp', 'broken'].includes(hold?.kind ?? '')) commit(rest);
+  }
+
   async function pass(): Promise<void> {
     if (catchUpWanted) {
       catchUpWanted = false;
+      release();
       if (state === undefined || choosing !== undefined || !(await catchUp())) return;
     }
     for (;;) {
@@ -530,14 +549,6 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     },
     syncNow() {
       stopped = false;
-      // Opening the app or Try again retries what a newer server or app would accept, or a server
-      // whose data was repaired
-      const kind = state?.hold?.kind;
-      if (state !== undefined && ['updateServer', 'updateApp', 'broken'].includes(kind ?? '')) {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { hold, ...rest } = state;
-        commit(rest);
-      }
       return run(true);
     },
     recheck() {
