@@ -103,6 +103,33 @@ interface Route {
   handler: Handler;
 }
 
+// An address can be encoded more than once; one that still is after this many times is left out
+const MAX_DECODINGS = 5;
+
+/** Without what comes after /calendar/, and without anything as long as a secret (secrets.ts). */
+const withoutSecrets = (path: string): string =>
+  path.replace(/\/calendar(?:\/|%2f)[^]*/i, '/calendar/…').replace(/[\w-]{43,}/g, '…');
+
+/** Whether decoding brings out a secret. Not decodeURIComponent: it gives up at one bad part. */
+function hidesSecret(path: string): boolean {
+  let decoded = path;
+  for (let i = 0; i < MAX_DECODINGS; i++) {
+    const before = decoded;
+    decoded = before.replace(/%([\da-f]{2})/gi, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16)),
+    );
+    if (withoutSecrets(decoded) !== decoded) return true;
+    if (decoded === before) return false;
+  }
+  return true;
+}
+
+/** The path as the log may have it: the address of a calendar is a secret. */
+function loggedPath(path: string): string {
+  const shown = withoutSecrets(path);
+  return hidesSecret(shown) ? '/…' : shown;
+}
+
 export class Router {
   readonly #routes: Route[] = [];
 
@@ -152,7 +179,7 @@ export class Router {
           }
           const line: LogLine = {
             method,
-            path,
+            path: loggedPath(path),
             status,
             ms: Math.round(performance.now() - started),
           };
@@ -163,7 +190,7 @@ export class Router {
           log(line);
         })
         .catch((e: unknown) => {
-          console.error(`Could not answer or log ${method} ${path}: ${errorName(e)}`);
+          console.error(`Could not answer or log ${method} ${loggedPath(path)}: ${errorName(e)}`);
           res.destroy();
         });
     };
@@ -336,7 +363,8 @@ function tooLarge(raw: IncomingMessage): HttpError {
 function send(res: ServerResponse, reply: Reply): void {
   res.writeHead(reply.status, {
     'Content-Type': reply.contentType,
-    'Content-Length': Buffer.byteLength(reply.body),
+    // The length of a 304 would be that of the answer it stands for
+    ...(reply.status !== 304 && { 'Content-Length': Buffer.byteLength(reply.body) }),
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'no-store',
     'Referrer-Policy': 'no-referrer',

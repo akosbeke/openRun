@@ -1348,6 +1348,7 @@ export const EXAMPLES: Examples<Shown> = {
         ['Claude', GRANTS, USED_AT, null],
       ],
       access: [[GRANTS], [{ ...GRANTS, plan: 'none', runs: 'none' }]],
+      calendar: { made: [[USED_AT]] },
     },
   },
 

@@ -282,16 +282,13 @@ describe('connecting from an app in Hungarian, in an English browser', () => {
     const actions = (page: string) =>
       [...page.matchAll(/<form method="post" action="([^"]*)"/g)].map((m) => String(m[1]));
     const account = await shown(await runner.get('/account?ui_locales=hu-HU', ENGLISH));
-    const [device, assistant, password, remove, signOut, ...more] = actions(account.page) as [
-      string,
-      string,
-      string,
-      string,
-      string,
-    ];
+    const [device, assistant, calendar, password, remove, signOut, ...more] = actions(
+      account.page,
+    ) as [string, string, string, string, string, string];
     expect(more).toEqual([]);
     expect(device).toMatch(/^\/account\/devices\/\d+\/revoke\?ui_locales=hu-HU$/);
     expect(assistant).toMatch(/^\/account\/assistants\/\d+\/revoke\?ui_locales=hu-HU$/);
+    expect(calendar).toBe('/account/calendar?ui_locales=hu-HU#calendar');
     expect(password).toBe('/account/password?ui_locales=hu-HU');
     expect(remove).toBe('/account/delete?ui_locales=hu-HU');
     expect(signOut).toBe('/signout?ui_locales=hu-HU');
@@ -300,6 +297,10 @@ describe('connecting from an app in Hungarian, in an English browser', () => {
     const wrong = await shown(await runner.post(password, { ...change, current: 'x' }, english));
     expect(wrong).toMatchObject({ status: 400, lang: 'hu' });
     expect(actions(wrong.page)).toEqual(actions(account.page));
+    const made = await shown(await runner.post('/account/calendar?ui_locales=hu-HU', {}, english));
+    expect(made).toMatchObject({ status: 200, lang: 'hu' });
+    const removeLink = '/account/calendar/remove?ui_locales=hu-HU';
+    expect(actions(made.page)).toContain(removeLink);
     const refused = await shown(await runner.post(remove, { password: 'x' }, english));
     expect(refused).toMatchObject({ status: 400, lang: 'hu' });
 
@@ -307,6 +308,7 @@ describe('connecting from an app in Hungarian, in an English browser', () => {
       (await runner.post(path, fields, english)).headers.get('location');
     expect(await leadsTo(assistant)).toBe('/account?done=assistant&ui_locales=hu-HU');
     expect(await leadsTo(device)).toBe('/account?done=revoked&ui_locales=hu-HU');
+    expect(await leadsTo(removeLink)).toBe('/account?done=calendar&ui_locales=hu-HU');
     expect(await leadsTo(password, change)).toBe('/account?done=password&ui_locales=hu-HU');
     expect(await leadsTo(signOut)).toBe('/signin?ui_locales=hu-HU');
 
@@ -344,6 +346,27 @@ describe('German', () => {
     const assistant = assistantPath(await registerAssistant('Claude'), { ui_locales });
     pages.push(await runner.get(assistant, ENGLISH));
     for (const page of pages) expect((await shown(page)).lang).toBe('de');
+  });
+});
+
+describe('the calendar link', () => {
+  it.each([
+    [HUNGARIAN, 'Naptárlink', 'Link létrehozása', 'Másolás', 'Már van linked. Létrehozva: '],
+    [
+      GERMAN,
+      'Kalenderlink',
+      'Link erstellen',
+      'Kopieren',
+      'Du hast schon einen Link. Erstellt: 20. Dez. 2026',
+    ],
+  ])('is offered in the browser’s language: %j', async (headers, title, make, copy, made) => {
+    const runner = await signUpRunner(server, admin, RUNNER);
+    const { page } = await shown(await runner.get('/account', headers));
+    expect(page).toContain(`>${title}</h2>`);
+    expect(page).toContain(make);
+    const answer = await shown(await runner.post('/account/calendar', {}, { headers }));
+    expect(answer.page).toMatch(new RegExp(`<button[^>]* hidden>\\s*${copy}\\s*</button>`));
+    expect((await shown(await runner.get('/account', headers))).page).toContain(made);
   });
 });
 

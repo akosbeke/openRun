@@ -46,3 +46,9 @@ it('says on Today that the calendar is not updated and where to read why', () =>
     'Der Kalender wird nicht aktualisiert. Tippe hier für den Grund.',
   );
 });
+
+it('says not to use it beside the server’s calendar link', () => {
+  expect(calendar.orServerLink).toBe(
+    'Nutze entweder diesen Kalender oder den Kalenderlink deines Servers, nicht beides, sonst siehst du jede Einheit doppelt.',
+  );
+});

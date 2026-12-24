@@ -128,6 +128,13 @@ CREATE INDEX assistant_tokens_expiry ON assistant_tokens (expires_at);
   // The schema stays; from this version on the training is in the format of export version 5
   '',
   'ALTER TABLE accounts ADD COLUMN locale TEXT',
+  `
+CREATE TABLE calendar_links (
+  account_id INTEGER PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+  secret_hash TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+) STRICT;
+`,
 ];
 const FIRST_READABLE_VERSION = 3;
 

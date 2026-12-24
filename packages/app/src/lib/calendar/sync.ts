@@ -1,14 +1,10 @@
 import { Capacitor } from '@capacitor/core';
-import type {
-  CalendarSyncPlugin,
-  NativeCalendarEvent,
-  NativeCalendarTime,
-} from '@plansays/capacitor-watch';
+import type { CalendarSyncPlugin, NativeCalendarEvent } from '@plansays/capacitor-watch';
 import type { DistanceUnit } from '@plansays/engine';
 import { calendarWords } from '@plansays/text';
 import type { Text } from '@plansays/text';
-import { calendarEntries } from '@plansays/training';
-import type { CalendarEntry, TrainingDocument } from '@plansays/training';
+import { boundedTime, calendarEntries } from '@plansays/training';
+import type { TrainingDocument } from '@plansays/training';
 import { createNewestQueue } from '../newestQueue';
 import type { PlanStorage } from '../planStore';
 import { errorName } from '../wipe/launch';
@@ -37,30 +33,6 @@ const codeOf = (e: unknown): string | undefined =>
 // For logs: a message may hold the words of an event
 export const calendarErrorLabel = (e: unknown): string => codeOf(e) ?? errorName(e);
 
-// The phone refuses a longer entry, and with it the whole list
-const LONGEST_S = 48 * 60 * 60;
-const clamp = (n: number, min: number, max: number): number => Math.min(Math.max(n, min), max);
-
-// The phone also refuses a fraction of a second, an end before the start, and some forms of an instant
-// that a run can have, such as T24:00:00Z
-export function nativeTime(when: CalendarEntry['when']): NativeCalendarTime {
-  switch (when.kind) {
-    case 'day':
-      return when;
-    case 'local':
-      return { ...when, durationS: clamp(Math.round(when.durationS), 1, LONGEST_S) };
-    case 'exact': {
-      const start = Date.parse(when.start);
-      const end = clamp(Date.parse(when.end), start, start + LONGEST_S * 1000);
-      return {
-        kind: 'exact',
-        start: new Date(start).toISOString(),
-        end: new Date(end).toISOString(),
-      };
-    }
-  }
-}
-
 export function calendarEvents(
   doc: TrainingDocument,
   unit: DistanceUnit,
@@ -72,7 +44,7 @@ export function calendarEvents(
       id: entry.id,
       title,
       ...(description !== undefined && { notes: description }),
-      when: nativeTime(entry.when),
+      when: boundedTime(entry.when),
     };
   });
 }

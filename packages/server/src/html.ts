@@ -120,6 +120,9 @@ form.inline button {
   margin: 4px 4px 0 0;
   padding: 6px 12px;
 }
+.actions {
+  margin-top: 16px;
+}
 main:has(table) {
   max-width: 720px;
 }
@@ -144,5 +147,22 @@ td {
 }
 a {
   color: inherit;
+}
+`;
+
+/**
+ * Shows and runs each copy button: data-copy names the field, and data-copied is said in the
+ * element after the button. Not navigator.clipboard, which a plain http address doesn't have.
+ */
+export const COPY_SCRIPT = `for (const button of document.querySelectorAll('button[data-copy]')) {
+  const field = document.getElementById(button.dataset.copy);
+  button.hidden = false;
+  button.addEventListener('click', () => {
+    field.focus();
+    field.setSelectionRange(0, field.value.length);
+    if (document.execCommand('copy')) {
+      button.nextElementSibling.textContent = button.dataset.copied;
+    }
+  });
 }
 `;

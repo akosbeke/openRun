@@ -9,7 +9,7 @@ describe('HealthHistoryCard', () => {
     expect(screen.getByRole('heading', { name: 'See your past runs' })).toBeTruthy();
     expect(
       screen.getByText(
-        'Plan Says Run reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server. Only if you turn on the calendar do their times and distances go there too.',
+        'Plan Says Run reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server. Only if you turn on the calendar, or make a calendar link on your server, do their times and distances go to a calendar too.',
       ),
     ).toBeTruthy();
     const button = screen.getByRole('button', { name: 'Read my runs' });

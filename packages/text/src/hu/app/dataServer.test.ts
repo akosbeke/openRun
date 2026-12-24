@@ -267,7 +267,7 @@ describe('the web view of a server', () => {
     );
     expect(web.account).toEqual({
       title: 'Fiókoldal',
-      sub: 'Jelszó, eszközök, asszisztensek és kijelentkezés',
+      sub: 'Jelszó, eszközök, asszisztensek, naptárlink és kijelentkezés',
     });
     expect(web.status.tooLarge).toEqual({
       title: 'Túl nagy módosítás',

@@ -89,7 +89,7 @@ it('sets a new password from a link', () => {
     'Diesen Link hat der Admin dieses Plan-Says-Run-Servers erstellt.',
   );
   expect(newPassword.disconnects('Anna')).toBe(
-    'Ein neues Passwort trennt alle Geräte und Assistenten, die mit dem Konto „Anna“ verbunden sind.',
+    'Ein neues Passwort trennt alle Geräte und Assistenten, die mit dem Konto „Anna“ verbunden sind. Auch der Kalenderlink des Kontos wird entfernt.',
   );
   expect(newPassword.action).toBe('Passwort festlegen');
 });
@@ -159,6 +159,7 @@ it('shows the account', () => {
     password: 'Dein Passwort ist geändert. Andere Browser sind abgemeldet.',
     revoked: 'Das Gerät ist getrennt.',
     assistant: 'Der Assistent ist getrennt.',
+    calendar: 'Der Kalenderlink funktioniert nicht mehr.',
   });
   expect(account.devices).toBe('Geräte');
   expect(account.noDevices).toBe('Es sind keine Geräte verbunden.');
@@ -190,10 +191,32 @@ it('shows an assistant with what it may use', () => {
   );
 });
 
+it('offers a calendar link', () => {
+  const { calendar } = server.account;
+  expect(calendar).toEqual({
+    title: 'Kalenderlink',
+    what: 'Mit einem Link kann deine Kalender-App deine Einheiten anzeigen. Änderungen erscheinen dort manchmal erst nach Stunden, in Google Kalender noch später.',
+    who: 'Wer den Link hat, kann deine Einheiten sehen, und auch, wann und wie weit du gelaufen bist. Google Kalender funktioniert nur, wenn dieser Server aus dem Internet erreichbar ist.',
+    notBoth:
+      'Wenn der Kalender in der iPhone-App eingeschaltet ist, schalte ihn dort aus, bevor du einen Link nutzt, sonst siehst du jede Einheit doppelt.',
+    make: 'Link erstellen',
+    replace: 'Link ersetzen',
+    remove: 'Link entfernen',
+    copy: 'Kopieren',
+    copied: 'Kopiert',
+    once: 'Abonniere diese Adresse in deiner Kalender-App. Kopiere sie jetzt: Sie wird nur einmal angezeigt.',
+    oldStops: 'Wenn du den Link ersetzt oder entfernst, funktioniert der alte sofort nicht mehr.',
+    made: expect.any(Function) as unknown,
+  });
+  expect(calendar.made(USED)).toBe(
+    'Du hast schon einen Link. Erstellt: 9. Dez. 2026, 09:05 Uhr (UTC).',
+  );
+});
+
 it('deletes the account', () => {
   expect(server.account.delete).toEqual({
     title: 'Konto löschen',
-    sub: 'Das löscht dein Training samt Verlauf, deine Geräte und deine Assistenten von diesem Server.',
+    sub: 'Das löscht dein Training samt Verlauf, deine Geräte, deine Assistenten und deinen Kalenderlink von diesem Server.',
     action: 'Mein Konto löschen',
     notAdmin: 'Das Admin-Konto lässt sich nicht löschen.',
     done: {

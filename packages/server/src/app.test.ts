@@ -34,6 +34,12 @@ describe('the app', () => {
     expect(res.headers.get('content-type')).toBe('text/css; charset=utf-8');
   });
 
+  it('serves the script of the copy button', async () => {
+    const res = await fetch(`${server.url}/copy.js`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+  });
+
   it('runs on a fresh database at a localhost address', async () => {
     expect(server.url).toMatch(/^http:\/\/localhost:\d+$/);
     expect(server.db.prepare('SELECT COUNT(*) AS n FROM accounts').get()).toEqual({ n: 0 });

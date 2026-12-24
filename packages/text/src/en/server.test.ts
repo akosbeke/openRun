@@ -87,7 +87,7 @@ it('sets a new password from a link', () => {
     'This link was made by the admin of this Plan Says Run server.',
   );
   expect(newPassword.disconnects('Anna')).toBe(
-    'Setting a new password disconnects every device and assistant connected to Anna.',
+    'Setting a new password disconnects every device and assistant connected to Anna. It also removes the account’s calendar link.',
   );
   expect(newPassword.action).toBe('Set the password');
 });
@@ -155,6 +155,7 @@ it('shows the account', () => {
     password: 'Your password is changed. Other browsers are signed out.',
     revoked: 'The device is disconnected.',
     assistant: 'The assistant is disconnected.',
+    calendar: 'The calendar link no longer works.',
   });
   expect(account.devices).toBe('Devices');
   expect(account.noDevices).toBe('No devices are connected.');
@@ -181,10 +182,30 @@ it('shows an assistant with what it may use', () => {
   );
 });
 
+it('offers a calendar link', () => {
+  const { calendar } = server.account;
+  expect(calendar).toEqual({
+    title: 'Calendar link',
+    what: 'With a link, your calendar app can show your sessions. Changes can take hours to show there, and longer in Google Calendar.',
+    who: 'Anyone with the link can see your sessions, and when and how far you ran. Google Calendar only works if this server can be reached from the internet.',
+    notBoth:
+      'If the calendar is turned on in the iPhone app, turn it off there before you use a link, or you see each session twice.',
+    make: 'Make a link',
+    replace: 'Replace the link',
+    remove: 'Remove the link',
+    copy: 'Copy',
+    copied: 'Copied',
+    once: 'Subscribe to this address in your calendar app. Copy it now: it is shown only once.',
+    oldStops: 'If you replace or remove the link, the old one stops working at once.',
+    made: expect.any(Function) as unknown,
+  });
+  expect(calendar.made(USED)).toBe('You made a link on 2026-12-09 09:05 UTC.');
+});
+
 it('deletes the account', () => {
   expect(server.account.delete).toEqual({
     title: 'Delete account',
-    sub: 'This deletes your training, its history, your devices and your assistants from this server.',
+    sub: 'This deletes your training, its history, your devices, your assistants and your calendar link from this server.',
     action: 'Delete my account',
     notAdmin: 'The admin account can’t be deleted.',
     done: { title: 'Account deleted', text: 'Your account and its training are deleted.' },

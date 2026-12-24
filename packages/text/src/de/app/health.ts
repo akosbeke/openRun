@@ -37,7 +37,7 @@ export function healthText(f: Format, { session }: PlanText): Text['health'] {
     history: {
       ask: {
         title: 'Sieh dir deine früheren Läufe an',
-        body: 'Plan Says Run liest jeden Lauf in Apple Health, aus jeder App und so weit zurück, wie es geht, und zeigt dir deine Summen und Rekorde. Gelesen werden nur Trainings, Distanz und Herzfrequenz. Sie bleiben auf diesem Telefon oder auf deinem eigenen Server. Nur wenn du den Kalender einschaltest, stehen Zeit und Distanz deiner Läufe auch dort.',
+        body: 'Plan Says Run liest jeden Lauf in Apple Health, aus jeder App und so weit zurück, wie es geht, und zeigt dir deine Summen und Rekorde. Gelesen werden nur Trainings, Distanz und Herzfrequenz. Sie bleiben auf diesem Telefon oder auf deinem eigenen Server. Nur wenn du den Kalender einschaltest oder auf deinem Server einen Kalenderlink erstellst, stehen Zeit und Distanz deiner Läufe auch in einem Kalender.',
         action: 'Meine Läufe lesen',
       },
       reading: {

@@ -230,7 +230,7 @@ describe('password-reset links', () => {
     const text = await (await browser.get(`/invite?code=${code}`)).text();
     expect(text).toContain('This link was made by the admin of this Plan Says Run server.');
     expect(text).toContain(
-      'Setting a new password disconnects every device and assistant connected to Runner.',
+      'Setting a new password disconnects every device and assistant connected to Runner. It also removes the account’s calendar link.',
     );
     expect(
       (await browser.post('/invite', { code, password: 'a new runner password' })).status,

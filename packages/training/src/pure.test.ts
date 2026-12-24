@@ -24,7 +24,7 @@ describe('the training package is pure', () => {
 
   it('reads no clock and makes no ids', () => {
     for (const { f, text } of sources) {
-      expect(text, f).not.toMatch(/\bnew Date\b|Date\.now|Math\.random|crypto\./);
+      expect(text, f).not.toMatch(/\bnew Date\b(?!\([^)])|Date\.now|Math\.random|crypto\./);
     }
   });
 

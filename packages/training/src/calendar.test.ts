@@ -13,7 +13,7 @@ import type {
 import { expectTypeOf } from 'vitest';
 import { applyOperation } from './apply.js';
 import type { ArchivedPlan } from './archive.js';
-import { calendarEntries } from './calendar.js';
+import { boundedTime, calendarEntries } from './calendar.js';
 import type { CalendarEntry } from './calendar.js';
 import { rebuildNext } from './chain.js';
 import { checkDocument } from './check.js';
@@ -732,4 +732,69 @@ it('gives two activities of one type on one day the same record', () => {
     (e) => e.session.kind === 'activity',
   );
   expect(rides.map((e) => e.when)).toEqual([exact(ride), exact(ride)]);
+});
+
+// One entry the phone refuses would stop the whole calendar
+describe('boundedTime', () => {
+  const start = '2026-12-20T07:00:00.000Z';
+  it.each([
+    [3000, 3000],
+    [2999.6, 3000],
+    [0.2, 1],
+    [172_801, 172_800],
+    [1e18, 172_800],
+  ])('gives a planned entry of %s s as %s s', (durationS, given) => {
+    const when = { kind: 'local', date: '2026-12-20', time: '18:00' } as const;
+    expect(boundedTime({ ...when, durationS })).toEqual({ ...when, durationS: given });
+  });
+
+  it.each([
+    ['2026-12-20T08:00:00.000Z', '2026-12-20T08:00:00.000Z'],
+    ['2026-12-22T07:00:01.000Z', '2026-12-22T07:00:00.000Z'],
+    ['9999-12-31T00:00:00.000Z', '2026-12-22T07:00:00.000Z'],
+    ['2026-12-20T06:00:00.000Z', start],
+  ])('ends a finished run of up to %s at %s', (end, given) => {
+    expect(boundedTime({ kind: 'exact', start, end })).toEqual({
+      kind: 'exact',
+      start,
+      end: given,
+    });
+  });
+});
+
+// The server makes the calendar for anyone with its address
+it('reads each record a few times at most, however many sessions there are', () => {
+  let reads = 0;
+  const counted = <T extends { date: IsoDate }>(item: T): T =>
+    Object.defineProperty({ ...item }, 'date', {
+      enumerable: true,
+      get: () => {
+        reads++;
+        return item.date;
+      },
+    });
+  const start = `${TODAY}T08:00:00.000Z`;
+  const record = { source: { bundleId: 'com.apple.health' }, start, end: start, date: TODAY };
+  const walk: ActivityRecord = { ...record, id: 'a', type: 'walk', durationS: 60 };
+  const far = { ...record, id: 'r', distanceM: 1 } as RunSummary;
+  const many = <T extends { id: string; date: IsoDate }>(item: T): T[] =>
+    Array.from({ length: 500 }, (_, i) => counted({ ...item, id: `${item.id}${i}` }));
+
+  const activity = sessions(
+    change(doc, {
+      op: 'addActivity',
+      args: { activity: { date: TODAY, type: 'walk', minutes: 30 } },
+    }).chain?.current.plan,
+  ).find((s) => s.kind === 'activity');
+  const race = sessions(plan).find((s) => s.kind === 'race');
+  if (!activity || !race) throw new Error('no activity or race');
+  const [week] = plan.weeks;
+  if (!week) throw new Error('no week');
+  const busy = {
+    ...plan,
+    weeks: [{ ...week, sessions: Array.from({ length: 100 }, () => [activity, race]).flat() }],
+  };
+  const entries = calendarEntries({ ...docOf(busy), runs: many(far), activities: many(walk) });
+  expect(entries).toHaveLength(200);
+  expect(reads).toBeLessThanOrEqual(3 * 1000);
 });

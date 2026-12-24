@@ -172,7 +172,21 @@ you close the tab, but on a computer you share, also sign out: Settings, Account
 Without an iPhone, this is all you need: skip step 4 and set up a plan here. Runs can't be recorded or
 imported in a browser yet.
 
-## 6. Invite others
+## 6. See your sessions in a calendar
+
+On `<your address>/account`, under Calendar link, select Make a link. Copy the address, which is shown
+only once, and subscribe to it in your calendar app. Changes can take hours to show there, and longer in
+Google Calendar. Google Calendar also needs a server that can be reached from the internet, so it doesn't
+work with an address that is only in your Tailscale network.
+
+Anyone with the link can see your sessions, and when and how far you ran. If it got into the wrong hands,
+replace or remove it on the same page: the old one stops working at once. In the iPhone app, use this or
+the Calendar switch in Settings, not both, or you see each session twice.
+
+The calendar is in the language and time zone your app last synced with. If you delete your training on
+the server, the link stays, and the calendar is empty until new training is uploaded.
+
+## 7. Invite others
 
 On `<your address>/admin`, create an invite link and send it to one person. It works once, for 48 hours.
 Before you do, read [What the server stores](#what-the-server-stores-and-who-can-see-it): you
@@ -272,6 +286,10 @@ on `/admin`, and revoke open links you don't recognise: invite links used since 
 again. Runners who joined after the backup have no account any more. Send them a new invite; when they
 connect, their phone uploads its training.
 
+Calendar links are also those of that day: one that was replaced or removed since works again, and a newer
+one doesn't. Whoever replaced theirs should replace it again on `/account`, and whoever removed theirs
+should remove it again.
+
 ## Move to another machine
 
 1. Open the app on every device and wait for "Up to date". Then run `docker compose down` on the old
@@ -292,7 +310,8 @@ connect, their phone uploads its training.
 **With a new address,** change `PUBLIC_URL` in `.env` before step 5. On each phone, open Settings, Your
 server, select Disconnect, then connect to the new address. Start with the phone that has the newest
 training and keep **This phone's**; on the same runner's other devices, keep **The server's**. Connect
-the assistants again with the new address.
+the assistants again with the new address. Calendars don't follow either: replace the calendar link on
+`/account` and subscribe to the new one.
 
 ## Troubleshooting
 
@@ -356,7 +375,7 @@ already have a web server: use it as the proxy in place of Caddy.
 - **The setup link doesn't work.** Run `docker compose restart server`, then use the last link in
   `docker compose logs server`.
 - **A runner forgot their password.** On `/admin`, make a password-reset link for them. Using it
-  disconnects all their devices.
+  disconnects all their devices and removes their calendar link.
 - **You forgot the admin password.** There is no way to reset it yet. Your phone keeps syncing and has your
   training, but you can't invite or manage runners. Keep this password in a password manager.
 
@@ -369,16 +388,19 @@ already have a web server: use it as the proxy in place of Caddy.
 - The history of changes to it. A run deleted in the app stays in this history until the account is
   deleted or its training on the server is replaced.
 - Usernames, passwords as a hash (not readable), connected devices and assistants with when they were
-  last used, open invite links as a hash, and each runner's time zone and language.
+  last used, open invite links and calendar links as a hash, and each runner's time zone and language.
 
 The log holds the time each request took, its path and the number of the account. It holds no training and no
-passwords. Your proxy may keep its own log.
+passwords, and leaves out the secret part of a calendar link. Your proxy may keep its own log, and that one
+may hold the full address of a calendar link: keep it private.
 
 **Who can see what:**
 
 - **You, who run the server,** can read all of it by opening the file. It isn't encrypted. The admin
   pages don't show training, but that is no protection against the person who owns the machine.
 - **A runner** sees only their own training.
+- **Anyone with a runner's calendar link** sees that runner's sessions, and when and how far they ran, but
+  no heart rate or notes.
 - **An assistant** sees only what its runner allowed. What it reads goes to the company behind the
   assistant.
 - **Anyone who gets a backup** can read all of it.

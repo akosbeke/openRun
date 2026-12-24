@@ -457,6 +457,31 @@ describe('Settings server row', () => {
     expect(row().querySelector('.status-dot')).toBeNull();
   });
 
+  it('says beside the calendar switch, while off and connected, not to use both calendars', () => {
+    const both =
+      "Use this or your server's calendar link, not both, or you see each session twice.";
+    const server = connected({ kind: 'upToDate', at: '2026-12-15T08:00:00Z' });
+    const described = () => {
+      const id = screen.getByRole('switch', { name: 'Calendar' }).getAttribute('aria-describedby');
+      return document.getElementById(id ?? '')?.textContent ?? '';
+    };
+    show({ server, calendar: calendarSwitch() });
+    expect(described()).toMatch(/^Plan Says Run adds a calendar of its own/);
+    expect(described().endsWith(` ${both}`)).toBe(true);
+    for (const props of [
+      { calendar: calendarSwitch() },
+      { server, calendar: calendarSwitch({ on: true, state: 'on' }) },
+      { server, calendar: calendarSwitch({ on: true, state: 'denied' }) },
+      { server, calendar: calendarSwitch({ removeFailed: true }) },
+      { server, calendar: calendarSwitch({ notKept: 'on' }) },
+    ]) {
+      cleanup();
+      show(props);
+      expect(described()).not.toBe('');
+      expect(described()).not.toContain(both);
+    }
+  });
+
   it('says Up to date with a green dot hidden from screen readers', () => {
     show({ server: connected({ kind: 'upToDate', at: '2026-12-15T08:00:00Z' }) });
     screen.getByRole('link', { name: 'Your server Up to date' });

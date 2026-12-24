@@ -1,12 +1,12 @@
-import {
-  chainPart,
-  cutPlanAt,
-  isOpenEndedBase,
-  logFor,
-  plannedId,
-  withCopies,
+import { chainPart, cutPlanAt, isOpenEndedBase, plannedId, withCopies } from '@plansays/engine';
+import type {
+  ActivityRecord,
+  IsoDate,
+  Plan,
+  RunSummary,
+  Session,
+  SessionLog,
 } from '@plansays/engine';
-import type { ActivityRecord, IsoDate, Plan, RunSummary, Session } from '@plansays/engine';
 import type { ArchivedPlan } from './archive.js';
 import { linkedRunIds } from './document.js';
 import type { TrainingDocument } from './document.js';
@@ -51,8 +51,6 @@ function durationS(session: Session): number {
   }
 }
 
-const statusOf = (plan: Plan, session: Session) => logFor(plan, session.id)?.status;
-
 function plannedTime(startTimes: StartTimes | undefined, session: Session): PlannedTime {
   const { date } = session;
   const time = startTimeOf({ startTimes }, session);
@@ -70,31 +68,61 @@ const lowest = <T>(items: readonly T[], value: (item: T) => number): T | undefin
 
 type RecordedItem = RunSummary | ActivityRecord;
 
-// What was recorded for a session. freeRuns: the runs no session is linked to
+// The first item of each key
+function firstBy<K, T>(items: readonly T[], keyOf: (item: T) => K): ReadonlyMap<K, T> {
+  const found = new Map<K, T>();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!found.has(key)) found.set(key, item);
+  }
+  return found;
+}
+
+const activityKey = ({ date, type }: Pick<ActivityRecord, 'date' | 'type'>) => `${date} ${type}`;
+
+// Looked up for every session of every plan, so not searched each time
+type Records = {
+  readonly runs: ReadonlyMap<string, RunSummary>; // by id
+  readonly freeRuns: ReadonlyMap<IsoDate, readonly RunSummary[]>; // those no session is linked to
+  readonly activities: ReadonlyMap<string, ActivityRecord>; // the longest, by activityKey
+};
+
+function recordsOf(doc: TrainingDocument): Records {
+  const linked = withCopies(doc.runs, linkedRunIds(doc));
+  const freeRuns = new Map<IsoDate, RunSummary[]>();
+  for (const run of doc.runs) {
+    if (linked.has(run.id)) continue;
+    const sameDay = freeRuns.get(run.date);
+    if (sameDay) sameDay.push(run);
+    else freeRuns.set(run.date, [run]);
+  }
+  const longestFirst = [...doc.activities].sort((a, b) => b.durationS - a.durationS);
+  return {
+    runs: firstBy(doc.runs, (r) => r.id),
+    freeRuns,
+    activities: firstBy(longestFirst, activityKey),
+  };
+}
+
+// What was recorded for a session
 function recordOf(
-  doc: TrainingDocument,
-  freeRuns: readonly RunSummary[],
-  plan: Plan,
+  { runs, freeRuns, activities }: Records,
   session: Session,
+  log: SessionLog | undefined,
 ): RecordedItem | undefined {
   switch (session.kind) {
-    case 'run': {
-      const runId = logFor(plan, session.id)?.runId;
-      return runId === undefined ? undefined : doc.runs.find((r) => r.id === runId);
-    }
+    case 'run':
+      return log?.runId === undefined ? undefined : runs.get(log.runId);
     case 'race':
     case 'tuneUp': {
       const off = (r: RunSummary) => Math.abs(r.distanceM - session.distanceM);
-      const near = freeRuns.filter(
-        (r) => r.date === session.date && off(r) <= session.distanceM * RACE_DISTANCE_TOLERANCE,
+      const near = (freeRuns.get(session.date) ?? []).filter(
+        (r) => off(r) <= session.distanceM * RACE_DISTANCE_TOLERANCE,
       );
       return lowest(near, off);
     }
     case 'activity':
-      return lowest(
-        doc.activities.filter((a) => a.date === session.date && a.type === session.type),
-        (a) => -a.durationS,
-      );
+      return activities.get(activityKey(session));
     case 'strength':
       return undefined;
   }
@@ -113,9 +141,19 @@ const newestFirst = (a: ArchivedPlan, b: ArchivedPlan): number =>
   Date.parse(b.plan.request.startDate) - Date.parse(a.plan.request.startDate);
 
 export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[] {
-  const { chain, pastPlans, runs } = doc;
-  const linked = withCopies(runs, linkedRunIds(doc));
-  const freeRuns = runs.filter((r) => !linked.has(r.id));
+  const { chain, pastPlans } = doc;
+  const records = recordsOf(doc);
+  const logs = new Map<Plan, ReadonlyMap<string, SessionLog>>();
+  // As the engine's logFor, which searches the log each time
+  const logOf = (plan: Plan, session: Session): SessionLog | undefined => {
+    let bySession = logs.get(plan);
+    if (bySession === undefined) {
+      bySession = firstBy(plan.log ?? [], (l) => l.sessionId);
+      logs.set(plan, bySession);
+    }
+    return bySession.get(session.id);
+  };
+  const statusOf = (plan: Plan, session: Session) => logOf(plan, session)?.status;
 
   // times: those of its sessions
   const foundIn = (id: string, plan: Plan | undefined, times = doc.startTimes): Found[] => {
@@ -124,7 +162,7 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
       w.sessions.flatMap((session): Found[] => {
         if (statusOf(plan, session) === 'skipped') return [];
         const entry = { id: `${id}/${plannedId(session)}`, session, plan };
-        const record = recordOf(doc, freeRuns, plan, session);
+        const record = recordOf(records, session, logOf(plan, session));
         if (record === undefined) {
           return [{ entry: { ...entry, when: plannedTime(times, session) } }];
         }
@@ -139,7 +177,7 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
   // the newer one shows what both hold
   const claimed = new Set<RecordedItem>();
   const doneIds = new Set<string>();
-  const starts: IsoDate[] = [];
+  let firstStart: IsoDate | undefined; // of the plans filled so far
   const byPlan: CalendarEntry[][] = [];
   const isDone = ({ entry, record }: Found): boolean =>
     record !== undefined || statusOf(entry.plan, entry.session) === 'done';
@@ -149,7 +187,8 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
     byPlan.push(kept.map((f) => f.entry));
     for (const { record } of kept) if (record !== undefined) claimed.add(record);
     for (const f of found.filter(isDone)) doneIds.add(plannedId(f.entry.session));
-    starts.push(plan.request.startDate);
+    const { startDate } = plan.request;
+    if (firstStart === undefined || startDate < firstStart) firstStart = startDate;
   };
 
   const addPast = (past: ArchivedPlan): void => {
@@ -165,7 +204,7 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
       // A race or an activity from before the runner left the plan
       if (record && (!early || Date.parse(record.start) <= Date.parse(archivedAt))) return true;
       if (early && session.date > archiveDay) return false;
-      return starts.every((start) => session.date < start);
+      return firstStart === undefined || session.date < firstStart;
     });
   };
 
@@ -193,4 +232,28 @@ export function calendarEntries(doc: TrainingDocument): readonly CalendarEntry[]
         !recorded.has(plannedId(session)),
     )
     .sort((a, b) => a.session.date.localeCompare(b.session.date));
+}
+
+// The iPhone refuses a longer entry, and with it the whole list
+const LONGEST_S = 48 * 60 * 60;
+const clamp = (n: number, min: number, max: number): number => Math.min(Math.max(n, min), max);
+
+// The time as a calendar takes it. The iPhone also refuses a fraction of a second, an end before the
+// start, and some forms of an instant that a run can have, such as T24:00:00Z
+export function boundedTime(when: CalendarEntry['when']): CalendarEntry['when'] {
+  switch (when.kind) {
+    case 'day':
+      return when;
+    case 'local':
+      return { ...when, durationS: clamp(Math.round(when.durationS), 1, LONGEST_S) };
+    case 'exact': {
+      const start = Date.parse(when.start);
+      const end = clamp(Date.parse(when.end), start, start + LONGEST_S * 1000);
+      return {
+        kind: 'exact',
+        start: new Date(start).toISOString(),
+        end: new Date(end).toISOString(),
+      };
+    }
+  }
 }

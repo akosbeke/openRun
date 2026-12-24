@@ -1,8 +1,9 @@
 import { createServer, type Server } from 'node:http';
+import { registerCalendarLink } from './calendarLink.js';
 import type { Config } from './config.js';
 import type { Database } from './db.js';
 import { registerClients, type FetchDocument } from './clients.js';
-import { STYLESHEET } from './html.js';
+import { COPY_SCRIPT, STYLESHEET } from './html.js';
 import { Router, json, type LogLine } from './http.js';
 import { registerMcp } from './mcp.js';
 import { registerToken } from './oauth.js';
@@ -41,6 +42,11 @@ export function createApp(deps: AppDeps): Server {
     contentType: 'text/css; charset=utf-8',
     body: STYLESHEET,
   }));
+  router.get('/copy.js', () => ({
+    status: 200,
+    contentType: 'text/javascript; charset=utf-8',
+    body: COPY_SCRIPT,
+  }));
   const pageDeps = { ...deps, limits: newLimits(), hasher: deps.hasher ?? new PasswordHasher() };
   registerSetup(router, pageDeps);
   registerSignIn(router, pageDeps);
@@ -53,6 +59,7 @@ export function createApp(deps: AppDeps): Server {
   registerWellKnown(router, deps);
   registerSync(router, deps);
   registerMcp(router, deps);
+  registerCalendarLink(router, deps);
   if (deps.webApp) registerWebApp(router, deps, deps.webApp);
   const server = createServer(router.listener(deps.log));
   server.requestTimeout = 60_000;

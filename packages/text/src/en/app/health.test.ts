@@ -17,7 +17,7 @@ it('explains the access to Health', () => {
 it('asks for past runs, and says when there are none or they failed', () => {
   expect(health.history.ask).toEqual({
     title: 'See your past runs',
-    body: 'Plan Says Run reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server. Only if you turn on the calendar do their times and distances go there too.',
+    body: 'Plan Says Run reads every run in Apple Health, from any app and as far back as it goes, to show your totals and records. Only workouts, distance and heart rate are read, and they stay on this phone or your own server. Only if you turn on the calendar, or make a calendar link on your server, do their times and distances go to a calendar too.',
     action: 'Read my runs',
   });
   expect(health.history.noneFound).toBe(

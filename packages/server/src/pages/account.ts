@@ -7,12 +7,18 @@ import {
   setPasswordHash,
 } from '../accounts.js';
 import { listAssistants, revokeAssistant } from '../assistants.js';
+import { calendarLinkMadeAt, makeCalendarLink, removeCalendarLink } from '../calendarLink.js';
 import { UNNAMED } from '../clients.js';
-import { html, page } from '../html.js';
+import { html, page, type Html } from '../html.js';
 import { htmlReply, redirect, type Reply, type Request, type Router } from '../http.js';
 import { keepLanguage } from '../language.js';
 import { MIN_PASSWORD_LENGTH } from '../passwords.js';
-import { clearSessionCookie, endAccountSessions, type Session } from '../sessions.js';
+import {
+  clearSessionCookie,
+  endAccountSessions,
+  sessionIsLive,
+  type Session,
+} from '../sessions.js';
 import {
   attempt,
   button,
@@ -38,12 +44,58 @@ interface DeviceRow {
 }
 
 export function registerAccount(router: Router, deps: PageDeps): void {
+  // address: of a link made just now, which no later page can show
+  function calendarSection(req: Request, text: Text, session: Session, address?: string): Html {
+    const words = text.server.account.calendar;
+    const madeAt = calendarLinkMadeAt(deps.db, session.account.id);
+    // The answer opens at this section, where the new address is
+    const make = `${keepLanguage(req, '/account/calendar')}#calendar`;
+    return html`<h2 id="calendar">${words.title}</h2>
+      <p>${words.what}</p>
+      <p>${words.who}</p>
+      <p>${words.notBoth}</p>
+      ${
+        address !== undefined &&
+        html`<p>${words.once}</p>
+          <input
+            id="calendar-link"
+            type="text"
+            value="${address}"
+            readonly
+            aria-label="${words.title}"
+          />
+          <button type="button" data-copy="calendar-link" data-copied="${words.copied}" hidden>
+            ${words.copy}
+          </button>
+          <span role="status"></span>
+          <script src="/copy.js" defer></script>`
+      }
+      ${
+        madeAt === undefined
+          ? button(session, make, words.make)
+          : html`${address === undefined && html`<p>${words.made(madeAt)}</p>`}
+              <div class="actions">
+                ${button(session, make, words.replace)}
+                ${button(session, keepLanguage(req, '/account/calendar/remove'), words.remove)}
+              </div>
+              <p class="hint">${words.oldStops}</p>`
+      }`;
+  }
+
   function accountPage(
     req: Request,
     text: Text,
     status: number,
     session: Session,
-    { notice, error }: { notice?: string | undefined; error?: string | undefined } = {},
+    {
+      notice,
+      error,
+      calendarAddress,
+    }: {
+      notice?: string | undefined;
+      error?: string | undefined;
+      calendarAddress?: string;
+    } = {},
   ): Reply {
     const { account: words, connect, field } = text.server;
     const disconnect = text.data.server.disconnect.action;
@@ -99,6 +151,7 @@ export function registerAccount(router: Router, deps: PageDeps): void {
                 </ul>`
               : html`<p>${words.noAssistants}</p>`
           }
+          ${calendarSection(req, text, session, calendarAddress)}
           <h2>${words.changePassword.title}</h2>
           <form method="post" action="${to('/account/password')}">
             ${tokenField(session)}
@@ -125,6 +178,16 @@ export function registerAccount(router: Router, deps: PageDeps): void {
 
   const problemPage = (req: Request, text: Text, session: Session, problem: AccountProblem) =>
     accountPage(req, text, 400, session, { error: text.server.problem(problem) });
+
+  /** Changes the calendar link, unless the session ended while the post was on its way. */
+  function changeCalendarLink<T>(req: Request, session: Session, change: () => T): T {
+    return deps.db.transaction(() => {
+      if (!sessionIsLive(deps.db, session.secret, deps.clock())) {
+        stop(redirect(keepLanguage(req, '/signin')));
+      }
+      return change();
+    });
+  }
 
   /** Checks the session's own password, under the sign-in rate limit. */
   async function confirmPassword(req: Request, text: Text, session: Session, password: string) {
@@ -198,6 +261,29 @@ export function registerAccount(router: Router, deps: PageDeps): void {
       if (!own) return notFound(text);
       deps.db.transaction(() => revokeAssistant(deps.db, id, deps.clock()));
       return redirect(keepLanguage(req, '/account?done=assistant'));
+    }),
+  );
+
+  // The answer that shows a new link stays in the address bar, where it can be opened again
+  router.get('/account/calendar', (req) => redirect(keepLanguage(req, '/account')));
+
+  router.post(
+    '/account/calendar',
+    pageHandler(async (req, text) => {
+      const { session } = await sessionForm(deps, req, text);
+      const calendarAddress = changeCalendarLink(req, session, () =>
+        makeCalendarLink(deps.db, deps.config.publicUrl, session.account.id, deps.clock()),
+      );
+      return accountPage(req, text, 200, session, { calendarAddress });
+    }),
+  );
+
+  router.post(
+    '/account/calendar/remove',
+    pageHandler(async (req, text) => {
+      const { session } = await sessionForm(deps, req, text);
+      changeCalendarLink(req, session, () => removeCalendarLink(deps.db, session.account.id));
+      return redirect(keepLanguage(req, '/account?done=calendar'));
     }),
   );
 

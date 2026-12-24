@@ -9,6 +9,8 @@ export const CALENDAR = {
   // The switch in Settings
   title: 'Calendar',
   off: 'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It goes to a calendar account, such as iCloud, and includes the time and distance of your finished runs.',
+  // After off, while connected to a server
+  orServerLink: "Use this or your server's calendar link, not both, or you see each session twice.",
   on: 'Plan Says Run keeps your sessions up to date in a calendar of its own. Turning this off removes them, and the calendar too unless it has events of your own.',
   denied: `Plan Says Run can't update the calendar without full access. Allow it in ${CALENDAR_ACCESS}.`,
   noAccount:
