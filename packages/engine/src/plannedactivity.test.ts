@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { checkPlan } from './checks.js';
+import { goAway } from './adjust.js';
 import { addDays, daysBetween } from './dates.js';
+import { changeDays } from './days.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
@@ -11,6 +13,9 @@ import { logSession } from './log.js';
 import { activityDone, addActivity, removeActivity } from './plannedactivity.js';
 import type { PlannedActivity } from './plannedactivity.js';
 import { moveSession } from './operations.js';
+import { runDaysOn } from './records.js';
+import { changeStyle } from './restyle.js';
+import { changeUnit } from './reunit.js';
 import { shortenLimits, shortenSession } from './shorten.js';
 import { addTuneUp } from './tuneup.js';
 import type {
@@ -261,6 +266,54 @@ describe('addActivity', () => {
     expect(bad({ minutes: 5 })).toBe('activity.minutes');
     expect(bad({ minutes: 30.5 })).toBe('activity.minutes');
     expect(bad({ effort: 6 })).toBe('activity.effort');
+  });
+});
+
+describe('changing the weeks of a plan with several activities', () => {
+  const today = '2026-11-23';
+  const monday = '2026-11-30';
+  const days = { ...runDaysOn(bench, monday), longRunDay: 'sat' } as const;
+  const newStyle = { volume: 'steady', difficulty: 'comfortable' } as const;
+  const activitiesOf = (p: Plan) => sessions(p).filter((s) => s.kind === 'activity');
+  const withAll = (p: Plan, activities: readonly PlannedActivity[]): Plan =>
+    activities.reduce((plan, a) => addActivity(plan, a, today).proposed, p);
+  const changes: [string, (p: Plan) => Plan][] = [
+    ['days', (p) => changeDays(p, { from: monday, days }, today).proposed],
+    ['style', (p) => changeStyle(p, { from: monday, style: newStyle }, today).proposed],
+    ['unit', (p) => changeUnit(p, { from: monday, unit: 'mi' }, today).proposed],
+  ];
+  const trip = { start: today, end: '2026-12-02', running: 'easy' } as const;
+
+  describe.each([
+    ['without a trip', bench],
+    ['with a trip', goAway(bench, trip, today).proposed],
+  ])('%s', (_, plan) => {
+    it.each(changes)('keeps them all when the %s change', (_name, change) => {
+      const busy = withAll(plan, [
+        { date: '2026-12-05', type: 'downhillSki', minutes: 60 },
+        { date: '2026-12-01', type: 'downhillSki', minutes: 120 },
+        hike('2026-12-12'),
+        // In the week that stays, and added last
+        { date: '2026-11-29', type: 'yoga', minutes: 30 },
+      ]);
+      const changed = change(busy);
+      expect(() => checkPlan(changed)).not.toThrow();
+      expect(activitiesOf(changed)).toEqual(activitiesOf(busy));
+      expect(changed.adjustments?.filter((r) => r.kind === 'activity')).toEqual(
+        busy.adjustments?.filter((r) => r.kind === 'activity'),
+      );
+    });
+  });
+
+  it('still moves a run away from the first activity when a second one follows', () => {
+    const yoga = { date: '2026-12-23', type: 'yoga', minutes: 30 } as const;
+    const moved = (p: Plan) =>
+      runs(changeUnit(p, { from: monday, unit: 'mi' }, today).proposed).filter((s) =>
+        codes(s.why).includes('MOVED_FOR_ACTIVITY'),
+      );
+    const one = moved(withAll(bench, [hike('2026-12-20')]));
+    expect(one).not.toEqual([]);
+    expect(moved(withAll(bench, [hike('2026-12-20'), yoga]))).toEqual(one);
   });
 });
 

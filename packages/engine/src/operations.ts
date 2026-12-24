@@ -318,13 +318,17 @@ function withRecords(plan: Plan, weeksAgain: Plan, monday: IsoDate): Plan {
       weeksAgain,
     );
   // In the order the runner made the changes: each one sees the runs the earlier ones left
-  return (plan.adjustments ?? []).reduce((p, record) => {
+  return (plan.adjustments ?? []).reduce((p, record, i, records) => {
+    // Placing an activity checks the plan, which must not list those that are yet to be placed
+    const listed = (r: PlanRecord, at: number): boolean =>
+      at <= i || r.kind !== 'activity' || !fromMonday(r.date);
+    const soFar: Plan = { ...p, adjustments: records.filter(listed) };
     if (record.kind === 'activity' && fromMonday(record.date)) {
-      return placeActivity(p, record, fromMonday);
+      return { ...placeActivity(soFar, record, fromMonday), adjustments: records };
     }
     // An activity the Sunday before sits in a kept week, next to the new Monday
     if (record.kind === 'activity' && record.date === addDays(monday, -1)) {
-      return clearForActivity(p, record, fromMonday);
+      return { ...clearForActivity(soFar, record, fromMonday), adjustments: records };
     }
     if (record.kind === 'away' && tripReach(plan, record.trip) >= monday) {
       return applyTrip(p, record.trip, fromMonday);
