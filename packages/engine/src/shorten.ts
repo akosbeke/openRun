@@ -1,3 +1,4 @@
+import { markHomeWeeks } from './acrossweeks.js';
 import {
   adjustmentReasons,
   easyTemplateFor,
@@ -243,7 +244,7 @@ function withRun(plan: Plan, week: Week, sessionId: string, run: RunSession): Pr
     ...plan,
     weeks: plan.weeks.map((w) => (w === week ? rebuiltWeek(w, sessions, 'shortened') : w)),
   };
-  return checkedProposal(plan, proposed);
+  return checkedProposal(plan, markHomeWeeks(plan, proposed, 'shortened'));
 }
 
 export function shortenSession(

@@ -9,7 +9,7 @@ import { moveSession } from './operations.js';
 import { unitOn } from './records.js';
 import { runWalkDurationS } from './runwalk.js';
 import { addTuneUp } from './tuneup.js';
-import { shortenLimits, shortenSession } from './shorten.js';
+import { easeSession, shortenLimits, shortenSession } from './shorten.js';
 import { easyPaceS, easyStepS } from './steps.js';
 import { GOAL_ROUNDING, MIN_EASY_RUN_S } from './tables.js';
 import type { IsoDate, Plan, PlanRequest, RunSession, ShortenTarget, Step, Week } from './types.js';
@@ -662,5 +662,30 @@ describe('shortenLimits', () => {
       minS: MIN_EASY_RUN_S[2],
       currentS: easy.estimatedDurationS,
     });
+  });
+});
+
+describe('a run that crossed a week', () => {
+  // Week 3's long run on the Sunday of week 2, and week 2's reps on the Friday of week 3
+  const crossed = (from: IsoDate, to: IsoDate): { plan: Plan; run: RunSession } => {
+    const run = runsOf(distancePlan).find((s) => s.date === from);
+    if (!run) throw new Error(`no run on ${from}`);
+    const plan = moveSession(distancePlan, run.id, to).proposed;
+    return { plan, run: runsOf(plan).find((s) => s.movedFrom === from) as RunSession };
+  };
+  const marks = (p: Plan) =>
+    Object.fromEntries(p.weeks.flatMap((w) => (w.adjustment ? [[w.index, w.adjustment]] : [])));
+  const both = { 2: 'shortened', 3: 'shortened' };
+
+  it('marks both weeks when it is shortened', () => {
+    const { plan, run } = crossed('2026-12-07', '2026-12-06');
+    const target = { seconds: Math.round(run.estimatedDurationS * 0.6) };
+    const { proposed } = shortenSession(plan, run.id, target, today);
+    expect(marks(proposed)).toEqual(both);
+  });
+
+  it('marks both weeks when it is eased', () => {
+    const { plan, run } = crossed('2026-12-03', '2026-12-11');
+    expect(marks(easeSession(plan, run.id, today).proposed)).toEqual(both);
   });
 });

@@ -9,6 +9,7 @@ import { getTemplate } from './library.js';
 import { logSession } from './log.js';
 import { activityDone, addActivity, removeActivity } from './plannedactivity.js';
 import type { PlannedActivity } from './plannedactivity.js';
+import { moveSession } from './operations.js';
 import { shortenLimits, shortenSession } from './shorten.js';
 import { addTuneUp } from './tuneup.js';
 import type {
@@ -93,6 +94,19 @@ describe('addActivity', () => {
       params: { type: 'hike', date: '2026-12-26' },
     });
     expect(p.warnings).toEqual([]);
+  });
+
+  it('marks both weeks when it shortens a run that crossed a week', () => {
+    const { id } = runOn(marathon, '2027-01-03', 'long');
+    const crossed = moveSession(marathon, id, '2026-12-27').proposed;
+    const { proposed } = addActivity(crossed, hike('2026-12-26'), '2026-12-25');
+    const run = runs(proposed).find((s) => s.movedFrom === '2027-01-03');
+    expect(codes(run?.why ?? [])).toContain('SHORTENED_FOR_ACTIVITY');
+    const marks = proposed.weeks.flatMap((w) => (w.adjustment ? [[w.index, w.adjustment]] : []));
+    expect(marks).toEqual([
+      [2, 'shortened'],
+      [3, 'shortened'],
+    ]);
   });
 
   it("keeps the run and warns when it can't be shortened either", () => {

@@ -1,3 +1,4 @@
+import { markHomeWeeks } from './acrossweeks.js';
 import { easedStrength, isHard, isLongRun, rebuiltWeek, toEasy, unchanged } from './adjust.js';
 import { addDays, daysBetween, mondayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
@@ -289,5 +290,5 @@ export function placeTuneUp(
     return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, 'tuneUp');
   };
 
-  return { ...plan, weeks: plan.weeks.map(adjusted) };
+  return markHomeWeeks(plan, { ...plan, weeks: plan.weeks.map(adjusted) }, 'tuneUp');
 }
