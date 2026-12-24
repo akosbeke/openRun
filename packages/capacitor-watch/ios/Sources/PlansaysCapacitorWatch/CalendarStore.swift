@@ -87,8 +87,9 @@ final class EventKitStore: CalendarStore {
     }
 
     func event(_ itemId: String) throws -> (calendar: String, event: ExistingEvent)? {
-        guard let event = store.calendarItem(withIdentifier: itemId) as? EKEvent else { return nil }
-        return (event.calendar.calendarIdentifier, try existingEvent(event))
+        guard let event = store.calendarItem(withIdentifier: itemId) as? EKEvent,
+              let calendar = event.calendar else { return nil }
+        return (calendar.calendarIdentifier, try existingEvent(event))
     }
 
     func save(

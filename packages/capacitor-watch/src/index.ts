@@ -190,8 +190,8 @@ export interface CalendarSyncPlugin {
   // Makes the calendar when there is none yet. Rejects with code 'notAuthorized', 'calendarGone',
   // 'noAccount', 'invalidEvent' or 'failed'
   replaceAll(options: { events: readonly NativeCalendarEvent[] }): Promise<void>;
-  // Removes the app's events, and its calendar when nothing else is in it. Fine without one.
-  // Rejects with code 'notAuthorized' or 'failed'
+  // Removes the app's events, and its calendar when nothing else is in it. Resolves, also without
+  // access, when the plugin has no calendar on record. Rejects with code 'notAuthorized' or 'failed'
   remove(): Promise<void>;
 }
 

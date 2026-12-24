@@ -361,13 +361,79 @@ final class CalendarSyncPluginTests: XCTestCase {
         store.addEvent("Old run", "2020-05-01T17:00:00Z", in: id, url: markerURL("p/old"))
     }
 
-    func testRemovesASecondCalendarAndKeepsTheRecordedOne() {
+    // Its account may still be downloading events of the runner
+    func testEmptiesASecondCalendarAndDeletesItOnlyWithItsOwn() {
         replaceAll([run])
         addSecond()
         XCTAssertNil(replaceAll([run]))
-        XCTAssertEqual(store.content.calendars.map(\.id), ["calendar-default"])
-        XCTAssertEqual(store.titles, ["Easy run"])
+        XCTAssertEqual(store.content.calendars.map(\.id), ["calendar-default", "a-second"])
+        XCTAssertEqual(store.content.items.values.map(\.calendar), ["calendar-default"])
         XCTAssertEqual(store.commits, 2)
+        XCTAssertNil(replaceAll([run]))
+        XCTAssertEqual(store.commits, 2)
+        XCTAssertNil(remove())
+        XCTAssertTrue(store.content.calendars.isEmpty)
+    }
+
+    func testKeepsAnEmptiedCalendarThatGotAnEventOfTheRunner() {
+        replaceAll([run])
+        addSecond()
+        replaceAll([run])
+        store.addEvent("Dentist", "2026-12-28T17:00:00Z", in: "a-second")
+        XCTAssertNil(remove())
+        XCTAssertEqual(store.content.calendars.map(\.id), ["a-second"])
+        XCTAssertEqual(store.titles, ["Dentist"])
+    }
+
+    // The runner copied one of our sessions into it
+    private func addShared() {
+        store.addCalendar("a-shared", "Plan Says Run")
+        store.addEvent("Their run", "2026-12-28T17:00:00Z", in: "a-shared", url: markerURL("theirs/run"))
+        store.addEvent("Easy run", "2026-12-28T17:00:00Z", in: "a-shared", url: markerURL("p/run"))
+    }
+
+    func testNeverTakesOverACalendarWithMarkersOfAnotherPlan() {
+        replaceAll([run])
+        store.content = .init()
+        addShared()
+        XCTAssertEqual(replaceAll([run]), .calendarGone)
+        XCTAssertNil(record.calendarId)
+        XCTAssertEqual(store.titles, ["Their run"])
+        // The first call after that makes our own beside it
+        store.addEvent("Easy run", "2026-12-29T17:00:00Z", in: "a-shared", url: markerURL("p/run"))
+        XCTAssertNil(replaceAll([run]))
+        XCTAssertEqual(record.calendarId, "calendar-default")
+        XCTAssertEqual(store.titles, ["Easy run", "Their run"])
+    }
+
+    func testAFailedCleaningOfASharedCalendarKeepsTheRecord() {
+        replaceAll([run])
+        store.content = .init()
+        addShared()
+        store.commitError = EKError(.internalFailure)
+        XCTAssertEqual(replaceAll([run])?.code, "failed")
+        XCTAssertEqual(record.calendarId, "calendar-default")
+        XCTAssertEqual(store.titles, ["Easy run", "Their run"])
+    }
+
+    func testPrefersACalendarWithoutMarkersOfAnotherPlan() {
+        replaceAll([run])
+        store.content = .init()
+        addShared()
+        addSecond(id: "b")
+        XCTAssertNil(replaceAll([run]))
+        XCTAssertEqual(record.calendarId, "b")
+        XCTAssertEqual(store.content.items.values.filter { $0.calendar == "a-shared" }.map(\.event.title), ["Their run"])
+    }
+
+    // The partner removed their events: it is still theirs
+    func testNeverDeletesACalendarThatHeldMarkersOfAnotherPlan() {
+        replaceAll([run])
+        addShared()
+        replaceAll([run])
+        store.change("Their run") { $0.calendar = "elsewhere" }
+        XCTAssertNil(remove())
+        XCTAssertEqual(store.content.calendars.map(\.id), ["a-shared"])
     }
 
     func testRemovesOnlyMarkedOrRecordedEventsFromASecondCalendar() {
@@ -392,7 +458,8 @@ final class CalendarSyncPluginTests: XCTestCase {
         addSecond(id: "b")
         XCTAssertNil(replaceAll([run]))
         XCTAssertEqual(record.calendarId, "b")
-        XCTAssertEqual(store.content.calendars.map(\.id), ["b"])
+        XCTAssertEqual(store.content.calendars.map(\.id), ["c", "b"])
+        XCTAssertEqual(store.content.items.values.filter { $0.calendar == "c" }.count, 0)
         XCTAssertEqual(store.events("Easy run").count, 1)
     }
 
@@ -742,12 +809,15 @@ final class CalendarSyncPluginTests: XCTestCase {
         for status in [EKAuthorizationStatus.notDetermined, .denied, .restricted, .writeOnly] {
             store.status = status
             XCTAssertEqual(replaceAll([run]), .notAuthorized)
-            XCTAssertEqual(remove(), .notAuthorized)
+            XCTAssertNil(remove()) // It never made a calendar
         }
         XCTAssertTrue(store.triedAccounts.isEmpty)
         store.status = .fullAccess
         XCTAssertNil(replaceAll([run]))
         XCTAssertEqual(store.resets, 1) // Shows the calendars to a store made before access was given
+        store.status = .denied
+        XCTAssertEqual(remove(), .notAuthorized)
+        XCTAssertEqual(record.calendarId, "calendar-default")
     }
 
     func testNamesTheAccess() {

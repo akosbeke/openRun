@@ -41,6 +41,8 @@ enum CalendarSyncError: Error, Equatable {
 struct CalendarRecord: Codable {
     var calendarId: String?
     var title: String? // as last seen: the runner can rename it
+    // Other calendars of ours that hold no marker any more, to be deleted with this one
+    var emptied: [String] = []
     var entries: [String: WrittenEvent] = [:]
 }
 
@@ -73,10 +75,12 @@ private struct Cleaning {
     let calendar: StoredCalendar
     let own: Set<String> // item ids
     let holdsOthers: Bool
+    let holdsOtherPlans: Bool
 
-    init(_ calendar: StoredCalendar, _ existing: [ExistingEvent], own: Set<String>) {
+    init(_ calendar: StoredCalendar, _ existing: [ExistingEvent], own: Set<String>, holdsOtherPlans: Bool = false) {
         self.calendar = calendar
         self.own = own
+        self.holdsOtherPlans = holdsOtherPlans
         holdsOthers = !Set(existing.map(\.itemId)).isSubset(of: own)
     }
 }
@@ -128,9 +132,6 @@ final class CalendarSync {
     private func run(_ work: @escaping () throws -> Void, done: @escaping (Result<Void, CalendarSyncError>) -> Void) {
         queue.async {
             done(Result {
-                guard self.store.authorization() == .fullAccess else { throw CalendarSyncError.notAuthorized }
-                // Also shows a store made before access was given its calendars
-                self.store.reset()
                 try work()
             }.mapError { error in
                 if error is CalendarChangesError { return .invalidEvent }
@@ -139,20 +140,31 @@ final class CalendarSync {
         }
     }
 
+    private func begin() throws {
+        guard store.authorization() == .fullAccess else { throw CalendarSyncError.notAuthorized }
+        // Also shows a store made before access was given its calendars
+        store.reset()
+    }
+
     private func replace(with wanted: [WantedEvent]) throws {
+        try begin()
         let zone = timeZone()
         let record = records.read()
         let times = Dictionary(
             uniqueKeysWithValues: try wanted.map { ($0.id, try eventTimes($0.when, in: zone)) })
         let range = searchRange(Array(times.values), record, reach: year)
 
-        var others = try otherCalendars(record, wanted: wanted, times: Array(times.values))
+        var others = try otherCalendars(record, wanted: wanted, times: Array(times.values)).filter { !$0.own.isEmpty }
         let calendar: StoredCalendar
         if let recorded = recordedCalendar(record) {
             calendar = recorded
-        } else if !others.isEmpty {
-            calendar = others.removeFirst().calendar
+        } else if let ours = others.firstIndex(where: { !$0.holdsOtherPlans }) {
+            calendar = others.remove(at: ours).calendar
         } else if record.calendarId != nil {
+            try commit {
+                for other in others { try removeEvents(other.own) }
+                return !others.isEmpty
+            }
             records.clear()
             throw CalendarSyncError.calendarGone
         } else {
@@ -170,12 +182,10 @@ final class CalendarSync {
         }
 
         var readBack: [String: () -> ExistingEvent] = [:]
-        try committing { mayRemoveCalendars in
-            readBack = [:]
-            for other in others { try clean(other, mayRemoveCalendar: mayRemoveCalendars) }
-            for itemId in changes.remove {
-                try step("removing an event") { try store.removeEvent(itemId) }
-            }
+        try commit {
+            // The calendars stay, also empty: their account may still be downloading events of the runner
+            for other in others { try removeEvents(other.own) }
+            try removeEvents(changes.remove)
             for (itemId, event) in update.map({ (Optional($0.itemId), $0.event) }) + changes.add.map({ (nil, $0) }) {
                 readBack[event.id] = try step("saving an event") {
                     try store.save(event, at: times[event.id]!, in: zone, calendar: calendar.id, itemId: itemId)
@@ -208,11 +218,16 @@ final class CalendarSync {
                     itemId: before.itemId, title: before.title, times: before.times, timeZone: zone.identifier)
             }
         }
-        try records.write(CalendarRecord(calendarId: calendar.id, title: calendar.title, entries: entries))
+        let emptied = Set(record.emptied + others.filter { !$0.holdsOtherPlans }.map(\.calendar.id))
+            .subtracting([calendar.id]).sorted()
+        try records.write(CalendarRecord(
+            calendarId: calendar.id, title: calendar.title, emptied: emptied, entries: entries))
     }
 
     private func removeOwn() throws {
         let record = records.read()
+        guard record.calendarId != nil else { return } // It never made one here
+        try begin()
         var cleanings = try otherCalendars(record)
         if let calendar = recordedCalendar(record) {
             let found = try search(calendar, searchRange([], record, reach: farReach))
@@ -226,9 +241,23 @@ final class CalendarSync {
                 wanted: [], existing: existing, record: record.entries, timeZone: timeZone()).remove
             cleanings.append(Cleaning(calendar, existing, own: Set(own)))
         }
-        try committing { mayRemoveCalendars in
-            for cleaning in cleanings { try clean(cleaning, mayRemoveCalendar: mayRemoveCalendars) }
-            return !cleanings.isEmpty
+        do {
+            try commit {
+                for cleaning in cleanings {
+                    if cleaning.holdsOthers {
+                        try removeEvents(cleaning.own)
+                    } else {
+                        try step("removing the calendar") { try store.removeCalendar(cleaning.calendar.id) }
+                    }
+                }
+                return !cleanings.isEmpty
+            }
+        } catch let error as CalendarSyncError where error.isRefusal {
+            // A calendar that can't be removed stays, without our events
+            try commit {
+                for cleaning in cleanings { try removeEvents(cleaning.own) }
+                return true
+            }
         }
         records.clear()
     }
@@ -250,10 +279,11 @@ final class CalendarSync {
             .sorted { $0.id < $1.id }
             .compactMap { calendar in
                 let existing = try search(calendar, range)
-                let marked = existing.filter { entryId($0.url).flatMap(planId).map(plans.contains) ?? false }
-                guard !marked.isEmpty else { return nil }
+                let withMarker = existing.filter { entryId($0.url) != nil }
+                let marked = withMarker.filter { entryId($0.url).flatMap(planId).map(plans.contains) ?? false }
+                guard !marked.isEmpty || record.emptied.contains(calendar.id) else { return nil }
                 let own = Set(marked.map(\.itemId)).union(existing.map(\.itemId).filter(recorded.contains))
-                return Cleaning(calendar, existing, own: own)
+                return Cleaning(calendar, existing, own: own, holdsOtherPlans: marked.count < withMarker.count)
             }
     }
 
@@ -273,11 +303,8 @@ final class CalendarSync {
         }
     }
 
-    private func clean(_ cleaning: Cleaning, mayRemoveCalendar: Bool) throws {
-        if mayRemoveCalendar && !cleaning.holdsOthers {
-            return try step("removing the calendar") { try store.removeCalendar(cleaning.calendar.id) }
-        }
-        for itemId in cleaning.own {
+    private func removeEvents(_ itemIds: some Sequence<String>) throws {
+        for itemId in itemIds {
             try step("removing an event") { try store.removeEvent(itemId) }
         }
     }
@@ -305,15 +332,7 @@ final class CalendarSync {
         return DateInterval(start: start.addingTimeInterval(-reach), end: end.addingTimeInterval(reach))
     }
 
-    // All of the changes or none. A calendar that can't be removed stays, without our events
-    private func committing(_ changes: (_ mayRemoveCalendars: Bool) throws -> Bool) throws {
-        do {
-            try commit { try changes(true) }
-        } catch let error as CalendarSyncError where error.isRefusal {
-            try commit { try changes(false) }
-        }
-    }
-
+    // All of the changes or none; they return whether there were any
     private func commit(_ changes: () throws -> Bool) throws {
         do {
             if try changes() { try step("saving the calendar") { try store.commit() } }
