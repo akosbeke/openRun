@@ -51,7 +51,7 @@ describe('TodayNoPlan', () => {
     cleanup();
     show({ calendarStopped: true });
     const row = screen.getByRole('link', { name: /^The calendar isn't being updated\./ });
-    expect(row.getAttribute('href')).toBe('#/settings?date=2026-12-21');
+    expect(row.getAttribute('href')).toBe('#/settings/calendar?date=2026-12-21');
   });
 
   it('cannot be dismissed', () => {

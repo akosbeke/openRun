@@ -6,8 +6,16 @@ export const CALENDAR = {
   // Shown by iOS when it asks for the access. The InfoPlist.strings of the iOS app have a copy
   purpose:
     "Plan Says Run adds your sessions to a calendar of its own and keeps them up to date. It needs full access because, without it, iOS doesn't let an app change its own entries.",
-  // The switch in Settings
-  title: 'Calendar',
+  // The row in Settings: how it stands, and in short what is wrong. The page behind it says the rest
+  row: {
+    on: 'On',
+    off: 'Off',
+    notUpdated: "Isn't being updated",
+    notRemoved: "Sessions couldn't be removed",
+    notSaved: "Your choice couldn't be saved",
+  },
+  // The switch on that page
+  switch: 'Sessions in a calendar',
   off: 'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It goes to a calendar account, such as iCloud, and includes the time and distance of your finished runs.',
   // After off, while connected to a server
   orServerLink: "Use this or your server's calendar link, not both, or you see each session twice.",
@@ -27,7 +35,7 @@ export const CALENDAR = {
   // On, but the calendar can't be found: deleted, or its account is signed out
   gone: "Plan Says Run can't find its calendar, so your sessions aren't being updated there. If you deleted it and want it back, turn this off and on again.",
   // On Today, while the switch is on and the calendar isn't updated
-  notUpdated: "The calendar isn't being updated. Settings says why.",
+  notUpdated: "The calendar isn't being updated. Tap to see why.",
   // Off, but the calendar may still be there
   removeFailed: `Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in ${CALENDAR_ACCESS}.`,
   // By the choice that couldn't be saved. The app tries to save off again on each return

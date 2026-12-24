@@ -69,6 +69,7 @@ it('names the places Back can lead to', () => {
   expect(placeOf({ name: 'past', id: 'x' })).toBe('pastPlan');
   expect(placeOf({ name: 'pastWorkout', plan: 'x', id: 'y' })).toBe('workout');
   expect(placeOf({ name: 'settingsServer' })).toBe('server');
+  expect(placeOf({ name: 'settingsCalendar' })).toBe('calendar');
   expect(placeOf({ name: 'settingsData' })).toBe('data');
   expect(placeOf({ name: 'setup', step: 'kind' })).toBeUndefined();
 });

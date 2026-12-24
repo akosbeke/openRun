@@ -88,15 +88,15 @@ const isAfter = (a: Node, b: Node) =>
   Boolean(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('Today with a calendar that is not updated', () => {
-  const NOT_UPDATED = /^The calendar isn't being updated\. Settings says why\./;
+  const NOT_UPDATED = /^The calendar isn't being updated\. Tap to see why\./;
 
   it.each([
     ['a run day', RUN_DAY],
     ['a day without a run', '2026-11-27'],
-  ])('says so on %s and leads to Settings', (_, date) => {
+  ])('says so on %s and leads to the calendar’s page', (_, date) => {
     show(date, { calendarStopped: true });
     expect(screen.getByRole('link', { name: NOT_UPDATED }).getAttribute('href')).toBe(
-      toHash({ name: 'settings' }, date),
+      toHash({ name: 'settingsCalendar' }, date),
     );
   });
 

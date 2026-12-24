@@ -119,6 +119,7 @@ import { PlanEmpty, PlanScreen } from './screens/PlanScreen';
 import { RunRoute } from './screens/RunScreen';
 import { Settings } from './screens/Settings';
 import { SettingsData } from './screens/SettingsData';
+import { SettingsCalendar } from './screens/SettingsCalendar';
 import { SettingsServer } from './screens/SettingsServer';
 import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
@@ -574,10 +575,14 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (noPage) replaceHash(toHash({ name: 'today' }, date));
   }, [noPage, date]);
 
-  // Your server is an iPhone page; the browser has Settings
+  // Pages this device doesn't have; it shows Settings
+  const onIPhone = Capacitor.getPlatform() === 'ios';
+  const noSettingsPage =
+    (route.name === 'settingsServer' && !native) ||
+    (route.name === 'settingsCalendar' && !onIPhone);
   useEffect(() => {
-    if (route.name === 'settingsServer' && !native) replaceHash(toHash({ name: 'settings' }, date));
-  }, [route.name, native, date]);
+    if (noSettingsPage) replaceHash(toHash({ name: 'settings' }, date));
+  }, [noSettingsPage, date]);
 
   useEffect(() => {
     if (store.doc().unit === undefined) void deviceUnit().then(setRegionUnit);
@@ -1149,7 +1154,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             date={date}
           />
         )}
-        {(route.name === 'settings' || (route.name === 'settingsServer' && !native)) && (
+        {(route.name === 'settings' || noSettingsPage) && (
           <Settings
             date={date}
             native={native}
@@ -1167,7 +1172,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
               turnOn();
             }}
             onWatchOff={turnOff}
-            calendar={Capacitor.getPlatform() === 'ios' ? calendar : undefined}
+            calendar={onIPhone ? calendar : undefined}
             health={{
               access: historyAccess,
               readBackAsked,
@@ -1198,6 +1203,13 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
                 <ServedGroup sync={sync} status={syncStatus} unsent={unsent} />
               ) : undefined
             }
+          />
+        )}
+        {route.name === 'settingsCalendar' && onIPhone && (
+          <SettingsCalendar
+            date={date}
+            calendar={calendar}
+            connected={server.sync?.connection() !== undefined}
           />
         )}
         {route.name === 'settingsServer' && native && (

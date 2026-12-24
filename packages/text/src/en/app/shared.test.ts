@@ -50,6 +50,7 @@ describe('places', () => {
       ['records', 'Records', 'Back to Records'],
       ['fitness', 'Fitness', 'Back to Fitness'],
       ['settings', 'Settings', 'Back to Settings'],
+      ['calendar', 'Calendar', 'Back to Calendar'],
       ['server', 'Your server', 'Back to Your server'],
       ['data', 'Your data', 'Back to Your data'],
       ['run', 'Run', 'Back to Run'],

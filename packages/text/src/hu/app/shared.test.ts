@@ -37,6 +37,7 @@ it('names each place, and the way back to it', () => {
     ['records', 'Rekordok', 'Vissza a rekordokhoz'],
     ['fitness', 'Edzettség', 'Vissza az edzettséghez'],
     ['settings', 'Beállítások', 'Vissza a beállításokhoz'],
+    ['calendar', 'Naptár', 'Vissza a naptárhoz'],
     ['server', 'Saját szerver', 'Vissza a saját szerverhez'],
     ['data', 'Saját adatok', 'Vissza a saját adatokhoz'],
     ['run', 'Futás', 'Vissza a futáshoz'],

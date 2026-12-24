@@ -97,6 +97,7 @@ export const PAGES = {
       page.getByText(settings.zonesRow.notSet),
     ],
   },
+  settingsCalendar: { exempt: 'Only on the iPhone; a browser shows Settings instead' },
   settingsServer: { exempt: 'Only on the iPhone; a browser shows Settings instead' },
   settingsData: {
     hash: () => '/settings/data',

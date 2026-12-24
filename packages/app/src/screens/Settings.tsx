@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { DistanceUnit, IsoDate, Plan, ResolvedZones } from '@plansays/engine';
 import type { Theme } from '@plansays/capacitor-watch';
 import { LANGUAGE_NAMES } from '@plansays/text';
-import type { WatchRefusal } from '@plansays/text';
+import type { Text, WatchRefusal } from '@plansays/text';
 import { BackLink } from '../components/BackLink';
 import { LanguageSheet } from '../components/LanguageSheet';
 import { statusRow } from '../components/ServerGroup';
@@ -18,6 +18,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { Row } from '../components/ui/Row';
 import { Segmented } from '../components/ui/Segmented';
 import { SwitchRow } from '../components/ui/Switch';
+import { isStopped } from '../lib/calendar/useCalendarSync';
 import type { CalendarSwitch } from '../lib/calendar/useCalendarSync';
 import type { HistoryAccess } from '../lib/import/useHealthHistory';
 import type { LanguageChoice } from '../lib/language';
@@ -91,28 +92,26 @@ function WatchSetting({
   );
 }
 
-function CalendarSetting({
-  calendar,
-  connected,
-}: {
-  calendar: CalendarSwitch;
-  connected: boolean; // to a server
-}) {
-  const { calendar: words } = useText();
-  const { on, state, removeFailed, notKept, unread } = calendar;
+function calendarProblem(
+  { state, unread, removeFailed, notKept }: CalendarSwitch,
+  words: Text['calendar']['row'],
+): string | undefined {
+  if (removeFailed) return words.notRemoved;
+  if (notKept) return words.notSaved;
   // Just readable again, the update is on its way
-  const standing =
-    state === 'unreadable' ? (unread ? words.unreadable[unread] : words.on) : words[state];
-  const problems = [removeFailed && words.removeFailed, notKept && words.notKept[notKept]].filter(
-    (problem) => typeof problem === 'string',
-  );
-  const sub = !on && connected ? `${standing} ${words.orServerLink}` : standing;
+  if (state === 'unreadable' ? unread : isStopped(state)) return words.notUpdated;
+  return undefined;
+}
+
+function CalendarRow({ calendar, date }: { calendar: CalendarSwitch; date: IsoDate }) {
+  const { calendar: words, shared } = useText();
   return (
-    <SwitchRow
-      title={words.title}
-      sub={problems.length > 0 ? problems.join(' ') : sub}
-      on={on}
-      onChange={on ? calendar.turnOff : () => void calendar.turnOn()}
+    <Row
+      title={shared.place.calendar}
+      ownWords
+      sub={calendarProblem(calendar, words.row)}
+      value={calendar.on ? words.row.on : words.row.off}
+      href={toHash({ name: 'settingsCalendar' }, date)}
     />
   );
 }
@@ -270,12 +269,7 @@ export function Settings({
               onClick={readBackAsked ? () => setHealthOpen(true) : health.onAllow}
             />
           )}
-          {calendar && (
-            <CalendarSetting
-              calendar={calendar}
-              connected={server.sync?.connection() !== undefined}
-            />
-          )}
+          {calendar && <CalendarRow calendar={calendar} date={date} />}
         </Group>
       )}
       {native && (

@@ -6,10 +6,12 @@ import { Panel } from './Panel';
 export function Group({
   label,
   note,
+  noteId,
   children,
 }: {
   label?: string | undefined;
   note?: string | undefined;
+  noteId?: string; // for a control the note describes
   children: ReactNode;
 }) {
   const id = useId();
@@ -21,7 +23,11 @@ export function Group({
         </h2>
       )}
       <Panel>{children}</Panel>
-      {note !== undefined && <p className="group-note">{unbroken(note)}</p>}
+      {note !== undefined && (
+        <p className="group-note" id={noteId}>
+          {unbroken(note)}
+        </p>
+      )}
     </section>
   );
 }

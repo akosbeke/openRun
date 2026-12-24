@@ -97,6 +97,7 @@ const PLACES: Partial<Record<Route['name'], NamedPlace>> = {
   records: 'records',
   fitness: 'fitness',
   settings: 'settings',
+  settingsCalendar: 'calendar',
   settingsServer: 'server',
   settingsData: 'data',
   run: 'run',

@@ -483,8 +483,8 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - Apple Watch, until the run is logged or recorded: "On your Apple Watch" with a check, when it will
     be sent, what went wrong, or "Turn on". Races are not sent. No row when no Apple Watch is paired.
   - Calendar, on iPhone only and on every day, while its switch is on but access, an account or the
-    calendar is missing or an update failed: "The calendar isn't being updated. Settings says why." It
-    opens Settings.
+    calendar is missing or an update failed: "The calendar isn't being updated. Tap to see why." It
+    opens the Calendar page.
 - **Outside the plan:** a notice with the plan's dates and "Go to plan start".
 - **Without a plan:** the header, a notice when the last import failed, then a panel, "No plan
   yet", "What's next?", one line on what a plan gives and **Start a plan**, which opens setup. Under
@@ -759,7 +759,7 @@ week, fitness, start date, strength, style, then the preview.
 ### Settings
 
 A page that opens from Today and Activity. Each group is a label above a panel of rows. It stays
-short: Your server and Your data are one row each that open their own pages (mockups T1 dark and T2
+short: Calendar, Your server and Your data are one row each that open their own pages (mockups T1 dark and T2
 light for the top level, T3 to T5 for the pages).
 
 - **You:**
@@ -774,11 +774,8 @@ light for the top level, T3 to T5 for the pages).
   - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
-  - **Calendar:** a switch, off by default. The line under it says what it does, or what is wrong and what
-    to do. Before it is on, the line also says that the calendar goes to an account such as iCloud, with
-    finished runs. Unlike the Watch row it keeps its switch when iOS refuses access or the calendar
-    can't be found, as it stays wanted and works again once either is back. A calendar the runner
-    deleted comes back only when they turn the switch off and on.
+  - **Calendar:** "On" or "Off". When something is wrong, a short line under the title says what, such as
+    "Isn't being updated". Opens the Calendar page.
 - **Your server,** on iPhone only, after "Watch and Health": one row in a panel of its own, with no
   group label. Its value is the sync status in short: a green dot with "Up to date", an amber dot with
   the waiting or blocked wording, "Disconnected" (the key was removed on the server) or "Not
@@ -795,6 +792,15 @@ light for the top level, T3 to T5 for the pages).
   - Workout defaults: pace targets on easy runs, open warm-up, track mode.
   - Reminders and their time, and a switch for haptics.
   - Connections: openGym, AI.
+
+**Calendar page,** on iPhone only: the round back button and the title, then a panel with the switch
+"Sessions in a calendar", off by default. Back goes to Settings, or to Today when opened from its notice.
+- The note under the panel says what it does, or what is wrong and what to do. Before it is on, it also
+  says that the calendar goes to an account such as iCloud, with finished runs, and, with a server
+  connected, not to use the server's calendar link as well.
+- Unlike the Watch row it keeps its switch when iOS refuses access or the calendar can't be found, as it
+  stays wanted and works again once either is back. A calendar the runner deleted comes back only when
+  they turn the switch off and on.
 
 **Your server page** (T3 connected, T4 not connected), on iPhone only: the round back button and the
 title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from
@@ -825,8 +831,8 @@ from Today lands on Settings.
 - **Connected to a server:** Restore is off ("Disconnect from your server to restore from a file."),
   as the server would undo it. Delete also disconnects, which the sheet says; the server keeps its copy.
 
-**Web build:** Your server is left out, as it needs the iPhone app; Your data is there. A link to
-`#/settings/server` shows Settings.
+**Web build:** Calendar and Your server are left out, as they need the iPhone app; Your data is there. A
+link to `#/settings/calendar` or `#/settings/server` shows Settings.
 
 **When the Watch is asked for:** once there is a plan, or without one once the Watch is turned on in
 Settings, a sheet explains it before iOS asks. When the Watch permission is refused, it asks only to
