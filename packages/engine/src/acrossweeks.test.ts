@@ -1,4 +1,4 @@
-import { homeWeek, plannedWeeks } from './acrossweeks.js';
+import { homeWeek, plannedWeeks, sizedForOtherRuns } from './acrossweeks.js';
 import { easeOff, goAway, rebuiltWeek } from './adjust.js';
 import { followOn } from './chain.js';
 import { checkPlan } from './checks.js';
@@ -11,12 +11,21 @@ import { marksOf, runsOf } from './fixtures/weeks.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
 import { logSession } from './log.js';
-import { extendPlan, moveSession, recalibrate, regenerateFrom, relocated } from './operations.js';
+import {
+  extendPlan,
+  moveDays,
+  moveSession,
+  recalibrate,
+  regenerateFrom,
+  relocated,
+  repeatWeek,
+} from './operations.js';
 import { changeStyle } from './restyle.js';
 import { changeUnit } from './reunit.js';
 import { addActivity } from './plannedactivity.js';
 import { easeSession, shortenSession } from './shorten.js';
 import { addTuneUp } from './tuneup.js';
+import { undoPlan } from './undo.js';
 import type {
   Adjustment,
   IsoDate,
@@ -27,6 +36,7 @@ import type {
   Session,
   Trip,
   Week,
+  Weekday,
 } from './types.js';
 
 const plan = generatePlan(benchmarkRequest());
@@ -457,6 +467,214 @@ describe('rebuilt weeks', () => {
       const after = rebuilt(later);
       expect(crossedFrom(after, '2026-11-30')).toEqual(crossedFrom(later, '2026-11-30'));
       expect(week(after, 3).plannedDurationS).toBe(week(later, 3).plannedDurationS);
+    });
+  });
+
+  describe('when the number of runs changes', () => {
+    const daysOf = (request: PlanRequest, runsPerWeek: number): RunDays => ({
+      availableDays: [...WEEKDAYS],
+      longRunDay: request.runner.longRunDay,
+      runsPerWeek,
+    });
+    const onAvailable = (request: PlanRequest, runsPerWeek: number): RunDays => ({
+      ...daysOf(request, runsPerWeek),
+      availableDays: request.runner.availableDays,
+    });
+    const half = RUNNERS.half205Hilly as PlanRequest;
+    const marathon = RUNNERS.marathon315 as PlanRequest;
+    const bench = benchmarkRequest();
+    const threeRuns: RunDays = {
+      availableDays: ['tue', 'thu', 'sat'],
+      longRunDay: 'sat',
+      runsPerWeek: 3,
+    };
+    // [request, planned day, day it is run, days from the Monday of the planned week on]
+    type Case = [string, PlanRequest, IsoDate, IsoDate, RunDays];
+    const cases: Case[] = [
+      ['4 to 3 runs, a long run', bench, '2027-01-04', '2027-01-03', onAvailable(bench, 3)],
+      ['4 to 5 runs, an easy run', bench, '2026-12-08', '2026-12-06', daysOf(bench, 5)],
+      ['3 to 4 runs, a hard run', half, '2027-02-04', '2027-01-31', daysOf(half, 4)],
+      ['6 to 3 runs, a long run', marathon, '2027-04-11', '2027-04-04', threeRuns],
+    ];
+    const setUp = ([, request, from, to, days]: Case) => {
+      const start = mondayOf(from);
+      const before = moved(generatePlan(request), from, to);
+      const { proposed: after } = changeDays(before, { from: start, days }, to);
+      const run = runOn(after, to);
+      const home = after.weeks.find((w) => w.startDate === start) as Week;
+      return { start, before, after, run, home, days };
+    };
+
+    it.each(cases)('the change applies after a move: %s', (...c) => {
+      const { after, run, home, days } = setUp(c);
+      expect(() => checkPlan(after)).not.toThrow();
+      expect(sizedForOtherRuns(after)).toEqual(new Set([home.index]));
+      expect(mondayOf(run.movedFrom as IsoDate)).toBe(home.startDate);
+      const planned = plannedWeeks(after).find((w) => w.index === home.index) as Week;
+      expect(runsOf(planned)).toHaveLength(days.runsPerWeek);
+    });
+
+    it.each(cases)('without a move no week is exempt: %s', (_, request, from, __, days) => {
+      const start = mondayOf(from);
+      const { proposed } = changeDays(generatePlan(request), { from: start, days }, start);
+      expect(sizedForOtherRuns(proposed)).toEqual(new Set());
+    });
+
+    it('strength that goes back home is what its week now plans', () => {
+      const request = RUNNERS.firstMarathonInjury as PlanRequest;
+      const swapped = moved(generatePlan(request), '2026-12-22', '2026-12-20');
+      const change = { from: '2026-12-21', days: onAvailable(request, 3) };
+      const after = changeDays(swapped, change, '2026-12-20').proposed;
+      const back = moved(after, '2026-12-20', '2026-12-22');
+      const [strength] = week(back, 2).sessions.filter((s) => s.kind === 'strength');
+      // Lower-body work would sit the day before the new tempo run
+      expect(strength).toMatchObject({ date: '2026-12-22', type: 'upper' });
+    });
+
+    it('a run goes back home as it is in a run/walk plan with a repeated week', () => {
+      const request = RUNNERS.runWalkFirstTimer as PlanRequest;
+      const runWalk = moved(generatePlan(request), '2027-01-25', '2027-01-24');
+      const days: RunDays = { availableDays: ['wed', 'sat'], longRunDay: 'sat', runsPerWeek: 2 };
+      const after = changeDays(runWalk, { from: '2027-01-25', days }, today).proposed;
+      const repeated = repeatWeek(after, 1).proposed;
+      const run = runOn(repeated, '2027-01-31');
+      const back = moveSession(repeated, run.id, run.movedFrom as IsoDate).proposed;
+      expect(runOn(back, run.movedFrom as IsoDate).blocks).toEqual(run.blocks);
+    });
+
+    it('a change that keeps the number of runs exempts no week', () => {
+      const after = changeDays(longOnSunday, { from: monday, days: saturdays }, today).proposed;
+      expect(sizedForOtherRuns(after)).toEqual(new Set());
+    });
+
+    it('a run moved out of a week after the change week exempts nothing', () => {
+      const { after } = setUp(cases[1] as Case);
+      const later = moved(after, '2026-12-15', '2026-12-13');
+      expect(sizedForOtherRuns(later)).toEqual(sizedForOtherRuns(after));
+    });
+
+    it('the week after an exempt one is still judged', () => {
+      const { after, home } = setUp(cases[1] as Case);
+      const next = after.weeks.find((w) => w.index > home.index + 1 && !w.isCutback) as Week;
+      const [run] = runsOf(next) as [RunSession];
+      const heavier = { ...run, estimatedDurationS: run.estimatedDurationS + 9000 };
+      const weeks = after.weeks.map((w) =>
+        w === next
+          ? rebuiltWeek(
+              w,
+              w.sessions.map((s) => (s === run ? heavier : s)),
+              undefined,
+            )
+          : w,
+      );
+      expect(() => checkPlan({ ...after, weeks })).toThrow(/"growth" violated/);
+    });
+
+    it('sessions moved out of one week never share a planned day', () => {
+      // The long run takes over Saturday, the planned day of the easy run that finds no easy run left
+      const three = (
+        [
+          ['2026-11-30', '2026-11-25'],
+          ['2026-12-01', '2026-11-27'],
+          ['2026-12-05', '2026-11-29'],
+        ] as const
+      ).reduce((p, [from, to]) => moved(p, from, to), plan);
+      const change = { from: '2026-11-30', days: { ...saturdays, runsPerWeek: 3 } };
+      const after = changeDays(three, change, '2026-11-24').proposed;
+      const planned = runsOf(week(after, 1)).flatMap((s) => s.movedFrom ?? []);
+      expect(new Set(planned).size).toBe(3);
+      expect(runsOf(week(after, 2))).toEqual([]);
+    });
+
+    it('strength sessions never share one when the new week has fewer', () => {
+      const request = RUNNERS.half205Hilly as PlanRequest;
+      const start = '2027-01-11';
+      const both = (
+        [
+          ['2027-01-12-strength-1', '2027-01-06'],
+          ['2027-01-14-strength-1', '2027-01-08'],
+        ] as const
+      ).reduce((p, [id, to]) => moveSession(p, id, to).proposed, generatePlan(request));
+      const days: RunDays = { ...request.runner, longRunDay: 'tue' };
+      const { availableDays, longRunDay, runsPerWeek } = days;
+      const change = { from: start, days: { availableDays, longRunDay, runsPerWeek } };
+      const after = changeDays(both, change, start).proposed;
+      const planned = after.weeks
+        .flatMap((w) => w.sessions)
+        .flatMap((s) => (s.kind === 'strength' && s.movedFrom ? [s.movedFrom] : []));
+      expect(new Set(planned).size).toBe(2);
+      expect(planned.map((d) => mondayOf(d))).toEqual([start, start]);
+    });
+
+    describe.each(cases)('later changes still work: %s', (...c) => {
+      const set = () => setUp(c);
+
+      it('moving another session', () => {
+        const { after, home } = set();
+        const other = runsOf(home)[0] as RunSession;
+        const day = moveDays(after, other.id).find((d) => d >= home.startDate) as IsoDate;
+        expect(() => moveSession(after, other.id, day)).not.toThrow();
+      });
+
+      it('moving the run back home', () => {
+        const { after, run } = set();
+        const back = moveSession(after, run.id, run.movedFrom as IsoDate).proposed;
+        expect(runOn(back, run.movedFrom as IsoDate).movedFrom).toBeUndefined();
+        expect(sizedForOtherRuns(back)).toEqual(new Set());
+      });
+
+      it('moving the run to the week after its own', () => {
+        const { after, run, home } = set();
+        const end = addDays(home.startDate, 6);
+        const day = moveDays(after, run.id).find((d) => d > end);
+        if (day !== undefined) expect(() => moveSession(after, run.id, day)).not.toThrow();
+      });
+
+      it('a trip', () => {
+        const { after, start } = set();
+        const trip: Trip = { start: addDays(start, 1), end: addDays(start, 2), running: 'none' };
+        expect(() => goAway(after, trip, start)).not.toThrow();
+      });
+
+      it('other days from the same week', () => {
+        const { after, start, days } = set();
+        const [first, , ...rest] = days.availableDays;
+        const again: RunDays = {
+          availableDays:
+            rest.length + 1 < days.runsPerWeek ? WEEKDAYS : [first as Weekday, ...rest],
+          longRunDay: 'sat',
+          runsPerWeek: days.runsPerWeek,
+        };
+        const available = [...new Set<Weekday>([...again.availableDays, 'sat'])];
+        const change = { from: start, days: { ...again, availableDays: available } };
+        expect(() => changeDays(after, change, start)).not.toThrow();
+      });
+
+      it('undoing the change', () => {
+        const { before, after } = set();
+        expect(undoPlan(before, after).weeks).toEqual(before.weeks);
+      });
+    });
+
+    it.each(cases.slice(0, 3))('other days from a later week: %s', (...c) => {
+      const { after, start, days, home } = setUp(c);
+      const from = addDays(start, 7);
+      const later = { ...days, availableDays: [...WEEKDAYS], runsPerWeek: days.runsPerWeek + 1 };
+      const { proposed } = changeDays(after, { from, days: later }, start);
+      expect(sizedForOtherRuns(proposed)).toEqual(new Set([home.index]));
+    });
+
+    it.each(cases)('undoing the change once the moved run is done: %s', (...c) => {
+      const { before, after, run } = setUp(c);
+      const entry = {
+        sessionId: run.id,
+        date: run.date,
+        status: 'done',
+        effort: 3,
+      } as const;
+      const undone = undoPlan(before, logSession(after, entry, run.date));
+      expect(() => checkPlan(undone)).not.toThrow();
+      expect(undone.log).toHaveLength(1);
     });
   });
 });

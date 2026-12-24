@@ -6,6 +6,7 @@ import { withSessions } from './generate.js';
 import { getTemplate } from './library.js';
 import { logFor } from './log.js';
 import { deepEqual, plannedId, relocated } from './operations.js';
+import { runDaysOn } from './records.js';
 import type {
   Adjustment,
   IsoDate,
@@ -63,6 +64,23 @@ export function plannedWeeks(plan: Plan): readonly Week[] {
   });
 }
 
+// The weeks from which the number of runs changed while a run of theirs was already moved out, by
+// index. That run keeps its size from the old number of runs, so the week's size as planned is
+// neither to be judged nor to be compared with
+export function sizedForOtherRuns(plan: Plan): ReadonlySet<number> {
+  const runsOn = (date: IsoDate): number => runDaysOn(plan, date).runsPerWeek;
+  return new Set(
+    crossings(plan)
+      .filter(
+        ({ session, home }) =>
+          session.kind === 'run' &&
+          session.date < home.startDate &&
+          runsOn(home.startDate) !== runsOn(addDays(home.startDate, -1)),
+      )
+      .map(({ home }) => home.index),
+  );
+}
+
 // A strength session's slot follows the others of its week, so a new one is no adjustment
 const sameTraining = (before: Session, after: Session): boolean =>
   deepEqual(
@@ -114,6 +132,22 @@ function counterpart(s: Movable, sessions: readonly Session[]): Movable | undefi
   return role.find(onDay) ?? eased ?? role[0] ?? alike.find(onDay);
 }
 
+// The fresh session that makes room for `s`, planned before the week was made again. Without a
+// counterpart it is the nearest easy one, and the long run only when nothing else is left.
+function madeRoomBy(s: Movable, fresh: readonly Session[]): Movable | undefined {
+  const isEasy = (x: Movable): boolean =>
+    x.kind === 'run' && getTemplate(x.templateId).role === 'easy';
+  const rank = (x: Movable): number => (isEasy(x) ? 0 : isLong(x) ? 2 : 1);
+  const away = (x: Movable): number => Math.abs(daysBetween(plannedDate(s), x.date));
+  return (
+    counterpart(s, fresh) ??
+    fresh
+      .filter(isMovable)
+      .filter((x) => x.kind === s.kind)
+      .sort((a, b) => rank(a) - rank(b) || away(a) - away(b))[0]
+  );
+}
+
 // The sessions of `expected`, a week as its plan makes it, that `held` lacks: what is left of
 // `held` once each session has found its own
 export function missingFrom(held: Week, expected: Week): Movable[] {
@@ -125,6 +159,12 @@ export function missingFrom(held: Week, expected: Week): Movable[] {
   return left;
 }
 
+// The days of the week, the ones nearest to `date` first and the earlier one on a tie
+const nearestDays = (week: Week, date: IsoDate): IsoDate[] =>
+  Array.from({ length: 7 }, (_, i) => addDays(mondayOf(week.startDate), i)).sort(
+    (a, b) => Math.abs(daysBetween(date, a)) - Math.abs(daysBetween(date, b)),
+  );
+
 // The session's own day, or the nearest one of the week without a session of its kind
 function freeDay(
   s: Movable,
@@ -134,9 +174,22 @@ function freeDay(
 ): IsoDate | undefined {
   const taken = new Set(week.sessions.filter((x) => x.kind === s.kind).map((x) => x.date));
   const race = week.sessions.find((x) => x.kind === 'race');
-  return Array.from({ length: 7 }, (_, i) => addDays(mondayOf(week.startDate), i))
-    .filter((d) => d >= monday && !taken.has(d) && !tuneUps.has(d) && (!race || d < race.date))
-    .sort((a, b) => Math.abs(daysBetween(s.date, a)) - Math.abs(daysBetween(s.date, b)))[0];
+  return nearestDays(week, s.date).find(
+    (d) => d >= monday && !taken.has(d) && !tuneUps.has(d) && (!race || d < race.date),
+  );
+}
+
+// The session's planned day, or the nearest one of its week that no other session of its kind has
+function unclaimedDay(s: Movable, home: Week, weeks: readonly Week[]): IsoDate {
+  const claimed = new Set(
+    weeks
+      .flatMap((w) => w.sessions)
+      .filter((x) => x.kind === s.kind && x !== s)
+      .map(plannedDate),
+  );
+  const planned = plannedDate(s);
+  const [day = planned] = nearestDays(home, planned).filter((d) => !claimed.has(d));
+  return day;
 }
 
 // The sessions planned before `monday` that `stored` holds after it
@@ -167,13 +220,13 @@ export function carryAcross(
     ({ session, home }) => session.date < monday && home.startDate >= monday,
   );
   for (const { session, home } of movedOut) {
-    const pick = counterpart(session, weekAt(home.index).sessions);
-    if (!pick) continue;
+    const pick = madeRoomBy(session, weekAt(home.index).sessions);
     // Less than planned was left of an adjusted session, so its week stays marked
-    leaveOut(home, pick, isAdjusted(session) ? home.adjustment : undefined);
-    if (pick.date === plannedDate(session)) continue;
+    if (pick) leaveOut(home, pick, isAdjusted(session) ? home.adjustment : undefined);
+    const day = pick?.date ?? unclaimedDay(session, home, [...result.values()]);
+    if (day === plannedDate(session)) continue;
     const held = weekAt((weekOn(stored, session.date) as Week).index);
-    const onPickedDay = { ...session, movedFrom: pick.date };
+    const onPickedDay = { ...session, movedFrom: day };
     result.set(
       held.index,
       withSessions(

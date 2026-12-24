@@ -1,4 +1,4 @@
-import { plannedWeeks } from './acrossweeks.js';
+import { plannedWeeks, sizedForOtherRuns } from './acrossweeks.js';
 import { addDays, daysBetween, mondayOf, weekdayOf } from './dates.js';
 import { InvalidRequestError, PlanInvariantError } from './errors.js';
 import { getTemplate } from './library.js';
@@ -347,14 +347,18 @@ const roundingSlackS = (plan: Plan, w: Week, unit: DistanceUnit): number =>
 const checkGrowth: Check = (plan, unitAt) => {
   const { maxGrowth } = LEVEL_LIMITS[plan.request.runner.level];
   const weeks = plannedWeeks(plan);
+  const exempt = sizedForOtherRuns(plan);
   let previous: Week | undefined;
-  for (const w of weeks.filter(isLoaded)) {
+  for (const w of weeks.filter((x) => isLoaded(x) && !exempt.has(x.index))) {
     const slackS = roundingSlackS(plan, w, unitAt(w));
     if (previous) {
-      // Adjusted weeks between two loaded ones let growth compound over the weeks elapsed
+      // Adjusted or exempt weeks between two loaded ones let growth compound over the weeks elapsed
       const from = previous.index;
       const gap = weeks.some(
-        (a) => a.adjustment !== undefined && a.index > from && a.index < w.index,
+        (a) =>
+          (a.adjustment !== undefined || exempt.has(a.index)) &&
+          a.index > from &&
+          a.index < w.index,
       )
         ? w.index - from
         : 1;
@@ -383,7 +387,8 @@ const checkCutback: Check = (plan) => {
 
 const checkLongRunShare: Check = (plan, unitAt) => {
   const { longRunShareCap } = LEVEL_LIMITS[plan.request.runner.level];
-  for (const w of plannedWeeks(plan)) {
+  const exempt = sizedForOtherRuns(plan);
+  for (const w of plannedWeeks(plan).filter((x) => !exempt.has(x.index))) {
     if (SHARE_EXEMPT_PHASES.includes(w.phase) || w.adjustment !== undefined) continue;
     const total = runsOf(w).reduce((sum, s) => sum + s.estimatedDurationS, 0);
     const perRunS = roundingPerRunS(plan, unitAt(w));
@@ -591,24 +596,28 @@ function earlyRaceWeek(plan: Plan): Week | undefined {
 }
 
 const checkTaper: Check = (plan, unitAt) => {
-  const exempt = earlyRaceWeek(plan);
-  if (exempt && runsOf(exempt).length > 0) {
+  const raceOnly = earlyRaceWeek(plan);
+  if (raceOnly && runsOf(raceOnly).length > 0) {
     fail(
       'taper',
-      exempt.index,
+      raceOnly.index,
       'the week of a Monday-to-Wednesday race holds runs besides the race',
     );
   }
   const weeks = plannedWeeks(plan);
-  const taper = weeks.filter((w) => w.phase === 'taper' && w.index !== exempt?.index);
+  const taper = weeks.filter((w) => w.phase === 'taper' && w.index !== raceOnly?.index);
   const [first] = taper;
   if (!first) return;
   const factors = TAPER_FACTORS[taper.length];
   const before = weeks.slice(0, first.index);
-  const reference = before.filter(isLoaded).pop();
-  // Time off after the last loaded week leaves the taper nothing fair to compare against
+  const exempt = sizedForOtherRuns(plan);
+  const reference = before.filter((w) => isLoaded(w) && !exempt.has(w.index)).pop();
+  // Time off or an exempt week after the last loaded one leaves the taper nothing fair to compare
+  // against
   const unreferenced = before.some(
-    (w) => w.adjustment !== undefined && (!reference || w.index > reference.index),
+    (w) =>
+      (w.adjustment !== undefined || (isLoaded(w) && exempt.has(w.index))) &&
+      (!reference || w.index > reference.index),
   );
   if (!factors || (!reference && !unreferenced)) {
     fail('taper', first.index, `no taper factors or loaded week for a ${taper.length}-week taper`);
@@ -618,7 +627,7 @@ const checkTaper: Check = (plan, unitAt) => {
   const referenceDays = runDaysOn(plan, reference.startDate);
   taper.forEach((w, i) => {
     const expected = (factors[i] ?? fail('taper', w.index, 'taper factor missing')) * ref;
-    if (w.adjustment !== undefined) return;
+    if (w.adjustment !== undefined || exempt.has(w.index)) return;
     const slack = CHECK_TOLERANCE.taper * ref + roundingSlackS(plan, w, unitAt(w));
     const race = w.sessions.find((s) => s.kind === 'race');
     if (!race) {
