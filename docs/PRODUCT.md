@@ -94,8 +94,9 @@ both.
     week it left, that week isn't judged for growth, long-run share and taper, as the moved run has
     the size of the old week.
   - New weeks count a hard run planned for the Sunday before them even while it is on another day, so
-    their Monday stays free of a hard run and the runner can move the first one back. A run moved back
-    next to a tune-up race that was added since is eased for it.
+    their Monday stays free of a hard run and the runner can move the first one back. A hard or
+    long run moved back to the day before or after a tune-up race added since is eased for it, and
+    heavy leg strength before the race becomes light.
   - The week of a race on Monday to Wednesday takes no other session.
   - A run recorded in a neighbouring week moves its session there when that day has no run. Nothing
     swaps across weeks unless the runner asks. When the running days changed since and its week now

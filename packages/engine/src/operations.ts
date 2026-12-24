@@ -37,7 +37,7 @@ import { isHardRole } from './skeleton.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
 import { BASE_EXTEND_WEEKS, LEVEL_LIMITS, LOADED_PHASES, MAX_BASE_WEEKS } from './tables.js';
-import { easeForTuneUps, placeTuneUp } from './tuneup.js';
+import { easeBesideTuneUps, placeTuneUp } from './tuneup.js';
 import type {
   DistanceUnit,
   Fitness,
@@ -926,15 +926,9 @@ export function moveSession(
     ];
     return crosses ? withSessions(w, sessions) : { ...w, sessions: sortSessions(sessions) };
   };
-  // Away from its planned day, a session missed the easing for a tune-up race added since
-  const returned = arriving.filter((s) => s.movedFrom === undefined && !isAdjusted(s));
-  const proposal = checkedProposal(
-    plan,
-    easeForTuneUps(
-      { ...plan, weeks: plan.weeks.map(placed) },
-      returned.map((s) => s.date),
-    ),
-  );
+  const returned = arriving.filter((s) => s.movedFrom === undefined).map((s) => s.id);
+  const moved = { ...plan, weeks: plan.weeks.map(placed) };
+  const proposal = checkedProposal(plan, easeBesideTuneUps(moved, returned));
   const weekChanges = plan.weeks.flatMap((w, i) => {
     const before = totalsOf(w);
     const after = totalsOf(proposal.proposed.weeks[i] as Week);

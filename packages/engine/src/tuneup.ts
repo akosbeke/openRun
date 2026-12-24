@@ -172,6 +172,16 @@ export function addTuneUp(
   return checkedProposal(plan, placed);
 }
 
+// The run the day before or after a race, on `day` -1 or 1
+function besideRace(plan: Plan, s: RunSession, day: number, reason: Reason): RunSession {
+  const length = s.estimatedDurationS;
+  const targetS =
+    day < 0
+      ? Math.min(length, TUNE_UP_SHAKEOUT_S)
+      : Math.min(Math.round(TUNE_UP_DAY_AFTER.factor * length), TUNE_UP_DAY_AFTER.capS);
+  return toEasy(plan, s, targetS, reason, { plain: true });
+}
+
 // Places a validated tune-up and eases the days around it; `within` limits the days that change
 export function placeTuneUp(
   plan: Plan,
@@ -205,16 +215,7 @@ export function placeTuneUp(
     const day = dayOf(s.date);
     const reason = reasonFor(w, s.date);
     const length = s.estimatedDurationS;
-    if (day === -1) {
-      return toEasy(plan, s, Math.min(length, TUNE_UP_SHAKEOUT_S), reason, { plain: true });
-    }
-    if (day === 1) {
-      const targetS = Math.min(
-        Math.round(TUNE_UP_DAY_AFTER.factor * length),
-        TUNE_UP_DAY_AFTER.capS,
-      );
-      return toEasy(plan, s, targetS, reason, { plain: true });
-    }
+    if (Math.abs(day) === 1) return besideRace(plan, s, day, reason);
     const eased = (factor: number): RunSession =>
       toEasy(plan, s, Math.round(factor * length), reason);
     if (day === -2) return isLongRun(s) ? eased(TUNE_UP_LONG_FACTOR) : isHard(s) ? eased(1) : s;
@@ -293,14 +294,27 @@ export function placeTuneUp(
   return markHomeWeeks(plan, { ...plan, weeks: plan.weeks.map(adjusted) }, 'tuneUp');
 }
 
-// Eases the sessions on `dates` for the tune-ups of the plan, as if they were there when each was added
-export function easeForTuneUps(plan: Plan, dates: readonly IsoDate[]): Plan {
-  if (dates.length === 0) return plan;
-  const tuneUps = plan.weeks
-    .flatMap((w) => w.sessions)
-    .filter((s): s is TuneUpSession => s.kind === 'tuneUp');
-  return tuneUps.reduce(
-    (p, { date, distanceM }) => placeTuneUp(p, { date, distanceM }, (day) => dates.includes(day)),
-    plan,
-  );
+// Eases those of the sessions `ids` that are too hard for the day before or after a tune-up race:
+// they were on another day when it was added. None is removed
+export function easeBesideTuneUps(plan: Plan, ids: readonly string[]): Plan {
+  const tuneUps = plan.weeks.flatMap((w) => w.sessions).filter((s) => s.kind === 'tuneUp');
+  const eased = (w: Week, s: Session): Session => {
+    const race = tuneUps.find((r) => Math.abs(daysBetween(r.date, s.date)) === 1);
+    if (!race || !ids.includes(s.id)) return s;
+    const day = daysBetween(race.date, s.date);
+    const reason: Reason = {
+      code: day < 0 ? 'TUNE_UP_BEFORE' : 'TUNE_UP_AFTER',
+      params: { week: w.index },
+    };
+    if (s.kind === 'run' && (isHard(s) || isLongRun(s))) return besideRace(plan, s, day, reason);
+    if (s.kind === 'strength' && day < 0 && isLowerStrength(s) && s.intensity !== 'light') {
+      return easedStrength(s, reason);
+    }
+    return s;
+  };
+  const weeks = plan.weeks.map((w) => {
+    const sessions = w.sessions.map((s) => eased(w, s));
+    return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, 'tuneUp');
+  });
+  return { ...plan, weeks };
 }
