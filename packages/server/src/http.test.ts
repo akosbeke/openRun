@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, request, type Server } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
 import { html } from './html.js';
 import {
@@ -264,7 +264,24 @@ describe('logging', () => {
     expect(JSON.stringify(logs)).not.toContain('secret detail');
   });
 
+  // The status of a request whose path is sent as it is written; fetch would rewrite some
+  const ask = (method: string, path: string) =>
+    new Promise<number | undefined>((resolve) => {
+      request(base, { method, path }, (res) => {
+        res.resume();
+        resolve(res.statusCode);
+      })
+        .on('error', () => resolve(undefined))
+        .end();
+    });
+
+  const SECRET = 'Zx9_-bQ'.repeat(6) + 'k';
+  const percent = (text: string) =>
+    [...text].map((c) => `%${c.charCodeAt(0).toString(16)}`).join('');
+  const RUN_ID = '1F0E2C3B-9A7D-4C55-8E21-0B6D7F8A9C10';
+
   it.each([
+    // The secret of a calendar address
     ['/calendar/s3cret.ics', '/calendar/…'],
     ['/calendar/s3cret', '/calendar/…'],
     ['/calendar/s3cret.ics/', '/calendar/…'],
@@ -273,15 +290,45 @@ describe('logging', () => {
     ['/Calendar/s3cret.ics', '/calendar/…'],
     ['/calendar%2Fs3cret.ics', '/calendar/…'],
     ['/run/calendar/s3cret.ics', '/run/calendar/…'],
+    [`/calendar/${percent(SECRET)}.ics`, '/calendar/…'],
+    // Its form, wherever it is
+    [`/${SECRET}.ics`, '/….ics'],
+    [`/calendars/${SECRET}.ics`, '/calendars/….ics'],
+    [`/calendar${SECRET}.ics`, '/….ics'],
+    [`/calendar\\${SECRET}.ics`, '/calendar\\….ics'],
+    [`/calendar;/${SECRET}.ics`, '/calendar;/….ics'],
+    [`/calendar%20/${SECRET}.ics`, '/calendar%20/….ics'],
+    [`/${SECRET}/calendar/${SECRET}.ics`, '/…/calendar/…'],
+    [`/%63alendar/${SECRET}.ics`, '/…'],
+    // Encoded, once or more, also with a part that can't be decoded
+    ['/%63alendar/s3cret.ics', '/…'],
+    [`/calendar%5C${SECRET}.ics`, '/calendar%….ics'],
+    [`/calendar%252F${SECRET}.ics`, '/calendar%….ics'],
+    [`/${percent(SECRET)}.ics`, '/…'],
+    [`/${percent(percent(SECRET))}.ics`, '/…'],
+    [`/%E0%A4%A/${percent(SECRET)}.ics`, '/…'],
+    [`/%zz/${SECRET.slice(0, 20)}${percent(SECRET.slice(20, 21))}${SECRET.slice(21)}`, '/…'],
+    [`/%${'25'.repeat(50)}41`, '/%…'],
+    [`/%${'25'.repeat(10)}41`, '/…'],
+    // Other paths stay as they are
+    [`/api/tracks/${RUN_ID}`, `/api/tracks/${RUN_ID}`],
+    ['/api/tracks/a%20b%2Fc', '/api/tracks/a%20b%2Fc'],
+    ['/account/devices/12/revoke', '/account/devices/12/revoke'],
+    ['/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource/mcp'],
     ['/assets/calendar-1.js', '/assets/calendar-1.js'],
-  ])('leaves out the secret of a calendar address: %s', async (target, path) => {
+    [
+      '/assets/inter-cyrillic-ext-800-normal-BZOjs1Xv.woff2',
+      '/assets/inter-cyrillic-ext-800-normal-BZOjs1Xv.woff2',
+    ],
+    ['/%E0%A4%A', '/%E0%A4%A'],
+  ])('logs the path %s without a secret', async (target, path) => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     for (const method of ['GET', 'POST']) {
       logs = [];
-      await fetch(base + target, { method });
+      await ask(method, target);
       expect(logs.map((line) => line.path)).toEqual([path]);
       failLog = true;
-      await fetch(base + target, { method }).catch(() => undefined);
+      await ask(method, target);
       failLog = false;
       expect(error).toHaveBeenLastCalledWith(
         `Could not answer or log ${method} ${path}: RangeError`,

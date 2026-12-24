@@ -215,6 +215,70 @@ describe('the time zone', () => {
     expect(zoneLines([local('2027-03-28', '01:30')], BERLIN)).toContain('DTSTART:20270328T020000');
   });
 
+  /** The start of each event as an instant, by the VTIMEZONE alone, as RFC 5545 reads it. */
+  function startsOf(whens: readonly When[], timeZone: string): string[] {
+    const ms = (value: string) =>
+      Date.parse(value.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)$/, '$1-$2-$3T$4:$5:$6Z'));
+    const offset = (value: string) => {
+      const [, sign, h, m, s] = /^([+-])(\d\d)(\d\d)(\d\d)?$/.exec(value) ?? [];
+      return Number(`${sign}1`) * (Number(h) * 3600 + Number(m) * 60 + Number(s ?? 0)) * 1000;
+    };
+    const lines = linesOf(text(whens.map(eventAt), timeZone));
+    const valuesOf = (name: string) =>
+      lines.filter((l) => l.startsWith(name)).map((l) => l.slice(name.length));
+    const from = valuesOf('TZOFFSETFROM:').map(offset);
+    const to = valuesOf('TZOFFSETTO:').map(offset);
+    const parts = valuesOf('DTSTART:').map((v, i) => ({
+      local: ms(v),
+      from: from[i] ?? NaN,
+      to: to[i] ?? NaN,
+    }));
+    expect(parts.map((p) => p.local)).toEqual(parts.map((p) => p.local).sort((a, b) => a - b));
+    return valuesOf(`DTSTART;TZID=${timeZone}:`).map((v) => {
+      const local = ms(v);
+      // A skipped time, and the first of two, have the offset before the change
+      const part = parts.filter((p) => p.local + Math.max(0, p.to - p.from) <= local).at(-1);
+      if (!part) throw new Error('No offset for this time');
+      return new Date(local - part.to).toISOString();
+    });
+  }
+
+  it('has the change that skips the time of the first event', () => {
+    const when = local('2027-03-28', '02:30');
+    expect(zoneLines([when], BERLIN)).toContain('DTSTART:20270328T020000');
+    expect(startsOf([when], BERLIN)).toEqual(['2027-03-28T01:30:00.000Z']);
+  });
+
+  it('gives each event its offset when the time between them is long', () => {
+    const whens = [
+      local('1000-12-06', '10:00'),
+      local('1965-07-01', '10:00'),
+      local('2026-07-01', '10:00'),
+      local('2027-01-31', '10:00'),
+      local('2030-01-31', '10:00'),
+      local('2035-03-25', '02:30'),
+      local('8990-07-05', '10:00'),
+    ];
+    expect(startsOf(whens, BERLIN)).toEqual([
+      '1000-12-06T09:06:32.000Z',
+      '1965-07-01T09:00:00.000Z',
+      '2026-07-01T08:00:00.000Z',
+      '2027-01-31T09:00:00.000Z',
+      '2030-01-31T09:00:00.000Z',
+      '2035-03-25T01:30:00.000Z',
+      '8990-07-05T08:00:00.000Z',
+    ]);
+  });
+
+  // Each look at an offset is slow, and a request needs no sign-in
+  it('takes no more work for a longer time between the events', () => {
+    const looks = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+    text([local('1000-12-06', '10:00'), local('8990-07-05', '10:00')].map(eventAt), BERLIN);
+    expect(looks.mock.calls.length).toBeGreaterThan(0);
+    expect(looks.mock.calls.length).toBeLessThan(1000);
+    looks.mockRestore();
+  });
+
   it('has the changes of the southern half and west of Greenwich', () => {
     const sydney = [local('2027-01-31', '18:00'), local('2027-05-01', '18:00')];
     expect(zoneLines(sydney, 'Australia/Sydney').slice(2)).toEqual([

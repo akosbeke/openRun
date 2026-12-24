@@ -103,8 +103,32 @@ interface Route {
   handler: Handler;
 }
 
-/** The path as the log may have it: what comes after /calendar/ is a secret. */
-const loggedPath = (path: string): string => path.replace(/\/calendar(?:\/|%2f).*/i, '/calendar/…');
+// An address can be encoded more than once; one that still is after this many times is left out
+const MAX_DECODINGS = 5;
+
+/** Without what comes after /calendar/, and without anything as long as a secret (secrets.ts). */
+const withoutSecrets = (path: string): string =>
+  path.replace(/\/calendar(?:\/|%2f)[^]*/i, '/calendar/…').replace(/[\w-]{43,}/g, '…');
+
+/** Whether decoding brings out a secret. Not decodeURIComponent: it gives up at one bad part. */
+function hidesSecret(path: string): boolean {
+  let decoded = path;
+  for (let i = 0; i < MAX_DECODINGS; i++) {
+    const before = decoded;
+    decoded = before.replace(/%([\da-f]{2})/gi, (_, hex: string) =>
+      String.fromCharCode(parseInt(hex, 16)),
+    );
+    if (withoutSecrets(decoded) !== decoded) return true;
+    if (decoded === before) return false;
+  }
+  return true;
+}
+
+/** The path as the log may have it: the address of a calendar is a secret. */
+function loggedPath(path: string): string {
+  const shown = withoutSecrets(path);
+  return hidesSecret(shown) ? '/…' : shown;
+}
 
 export class Router {
   readonly #routes: Route[] = [];

@@ -41,20 +41,27 @@ function instantOf(local: number, offsetAt: OffsetAt): number {
   return local - offsetAt(before) !== before && local - offsetAt(after) === after ? after : before;
 }
 
-/** The instants from which another offset holds, between two instants. */
-function changesBetween(from: number, to: number, offsetAt: OffsetAt): number[] {
+/**
+ * Changes of the offset that make it right at each of the instants, given in order. Changes between
+ * two of them that cancel each other out are left out: looking for them would take longer the
+ * further apart the two are.
+ */
+function changesBetween(instants: readonly number[], offsetAt: OffsetAt): number[] {
   const changes: number[] = [];
-  for (let start = from; start < to; start += DAY_MS) {
-    let before = start;
-    let after = Math.min(start + DAY_MS, to);
-    const offset = offsetAt(before);
-    if (offsetAt(after) === offset) continue;
-    while (after - before > 1) {
-      const middle = Math.floor((before + after) / 2);
-      if (offsetAt(middle) === offset) before = middle;
-      else after = middle;
+  let [at = 0] = instants;
+  for (const instant of instants) {
+    const wanted = offsetAt(instant);
+    for (let offset = offsetAt(at); offset !== wanted; offset = offsetAt(at)) {
+      let after = instant;
+      while (after - at > 1) {
+        const middle = Math.floor((at + after) / 2);
+        if (offsetAt(middle) === offset) at = middle;
+        else after = middle;
+      }
+      at = after;
+      changes.push(at);
     }
-    changes.push(after);
+    at = instant;
   }
   return changes;
 }
@@ -68,8 +75,12 @@ function offsetText(ms: number): string {
   return `${ms < 0 ? '-' : '+'}${pad(Math.floor(s / 3600))}${pad(Math.floor(s / 60) % 60)}${seconds}`;
 }
 
-/** The offsets of the zone from the first planned time to the end of the last. */
-function zoneLines(timeZone: string, first: number, last: number, offsetAt: OffsetAt): string[] {
+/** The offsets of the zone around the planned times. */
+function zoneLines(
+  timeZone: string,
+  planned: readonly { start: number; end: number }[],
+  offsetAt: OffsetAt,
+): string[] {
   const part = (at: number, start: string, from: number, to: number): string[] => {
     const year = new Date(at).getUTCFullYear();
     const standard = Math.min(offsetAt(Date.UTC(year, 0, 1)), offsetAt(Date.UTC(year, 6, 1)));
@@ -82,13 +93,18 @@ function zoneLines(timeZone: string, first: number, last: number, offsetAt: Offs
       `END:${kind}`,
     ];
   };
+  // From a day before, as a start that is skipped has the offset before the change
+  const instants = planned
+    .flatMap(({ start, end }) => [start - DAY_MS, start, end])
+    .sort((a, b) => a - b);
+  const [first = 0] = instants;
   const offset = offsetAt(first);
   return [
     'BEGIN:VTIMEZONE',
     `TZID:${timeZone}`,
-    // From long before the first event, as there is no need to know when this offset began
-    ...part(first, '19700101T000000', offset, offset),
-    ...changesBetween(first, last, offsetAt).flatMap((at) => {
+    // Any time before the first event will do, as there is no need to know when this offset began
+    ...part(first, dateTime(Math.min(0, first + offset)), offset, offset),
+    ...changesBetween(instants, offsetAt).flatMap((at) => {
       const from = offsetAt(at - 1);
       return part(at, dateTime(at + from), from, offsetAt(at));
     }),
@@ -177,14 +193,7 @@ export function calendarText(calendar: {
     'END:VEVENT',
   ]);
   const usedZone =
-    zone === undefined || planned.length === 0
-      ? []
-      : zoneLines(
-          zone.id,
-          Math.min(...planned.map((p) => p.start)),
-          Math.max(...planned.map((p) => p.end)),
-          zone.offsetAt,
-        );
+    zone === undefined || planned.length === 0 ? [] : zoneLines(zone.id, planned, zone.offsetAt);
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
