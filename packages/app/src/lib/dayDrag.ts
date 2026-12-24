@@ -75,6 +75,8 @@ export function watchDayDrag(list: HTMLElement, on: DayDragEvents): () => void {
 
   // Only as far as the list reaches
   const scrollAtEdge = (drag: Lifted) => {
+    // Taken off the page, as when a sync moves its session; its touches no longer reach the list
+    if (!drag.row.isConnected) return cancel();
     const { top, bottom } = list.getBoundingClientRect();
     const low = window.innerHeight - EDGE_PX.bottom;
     const moved = movedBy(drag, drag.at) > SLOP_PX;
@@ -106,7 +108,7 @@ export function watchDayDrag(list: HTMLElement, on: DayDragEvents): () => void {
     pressed = undefined;
     if (!lifted) return;
     const { row, id, frame } = lifted;
-    const day = drops ? dayAt(lifted) : undefined;
+    const day = drops && row.isConnected ? dayAt(lifted) : undefined;
     lifted = undefined;
     cancelAnimationFrame(frame);
     row.style.translate = '';
@@ -159,8 +161,8 @@ export function watchDayDrag(list: HTMLElement, on: DayDragEvents): () => void {
       follow(lifted);
     }
   };
-  const onMouseUp = () => {
-    if (lifted?.touch || pressed?.touch) return;
+  const onMouseUp = (e: MouseEvent) => {
+    if (e.button !== 0 || lifted?.touch || pressed?.touch) return;
     if (lifted) dropClick();
     letGo(true);
   };

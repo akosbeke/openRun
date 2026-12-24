@@ -144,6 +144,15 @@ describe('by mouse', () => {
     expect(on.lift).not.toHaveBeenCalled();
   });
 
+  it('another button does not end the drag', () => {
+    mouse('mousedown', link(0), middle(0));
+    mouse('mousemove', window, middle(1));
+    mouse('mouseup', window, middle(1), 100, { button: 2 });
+    expect(on.end).not.toHaveBeenCalled();
+    mouse('mouseup', window, middle(1));
+    expect(on.drop).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ['above the list', TOP - 60, 100],
     ['below the list', TOP + 3 * ROW_PX + 60, 100],
@@ -193,7 +202,27 @@ describe('near an edge of the window', () => {
   });
 });
 
-it('stops a drag when it is taken off the page', () => {
+it('a row taken off the page while it is held ends the drag', () => {
+  touch('touchstart', 0, [middle(0)]);
+  vi.advanceTimersByTime(HOLD_MS);
+  row(0).remove();
+  vi.advanceTimersByTime(50);
+  expect(on.end).toHaveBeenCalledOnce();
+  expect(on.drop).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['a touch the system takes over', () => touch('touchcancel', 0, [])],
+  ['a window that loses the focus', () => window.dispatchEvent(new Event('blur'))],
+])('%s cancels', (_, happens) => {
+  touch('touchstart', 0, [middle(0)]);
+  vi.advanceTimersByTime(HOLD_MS);
+  happens();
+  expect(on.end).toHaveBeenCalledOnce();
+  expect(on.drop).not.toHaveBeenCalled();
+});
+
+it('stops a drag when the list is no longer watched', () => {
   mouse('mousedown', link(0), middle(0));
   mouse('mousemove', window, middle(1));
   stop();

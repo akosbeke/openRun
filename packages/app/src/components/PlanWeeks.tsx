@@ -213,11 +213,11 @@ function useSessionDrag(
   const lift = (id: string) => {
     const session = sessionOf(id);
     tapHaptic();
-    setError(undefined);
     setDrag({ id, from: session.date, days: daysFor(session), over: undefined });
   };
   const drop = (id: string, toDate: IsoDate) => {
     if (!daysFor(sessionOf(id)).includes(toDate)) return;
+    setError(undefined);
     try {
       propose?.({ op: 'moveSession', args: { sessionId: id, toDate } });
     } catch (e) {
