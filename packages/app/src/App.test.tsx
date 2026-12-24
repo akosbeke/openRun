@@ -421,7 +421,10 @@ describe('App', () => {
 
     it.each([
       [[PLAN_KEY], /^Your saved plan couldn't be read.* Start a new plan/],
-      [[START_TIMES_KEY], /^Your saved start times couldn't be read, so .* Set them again/],
+      [
+        [START_TIMES_KEY],
+        /^Your saved start times couldn't be read, so .* Set them again in your plan/,
+      ],
       [[ARCHIVE_KEY], /^Some of your saved training couldn't be read/],
       [[RUN_SUMMARIES_KEY], /^Some of your saved training couldn't be read/],
       [[ACTIVITIES_KEY], /^Some of your saved training couldn't be read/],
@@ -438,6 +441,31 @@ describe('App', () => {
         const sub = document.getElementById(row.getAttribute('aria-describedby') ?? '');
         expect(sub?.textContent).toMatch(said);
       });
+    });
+
+    const STOPPED = "The calendar isn't being updated. Settings says why.";
+    it.each(['notAuthorized', 'noAccount', 'failed', 'calendarGone'])(
+      'says on Today that it is not updated after %s, until it is',
+      async (code) => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        calendarPlugin.status.mockResolvedValue({ authorization: 'denied' });
+        calendarPlugin.replaceAll.mockRejectedValue(Object.assign(new Error('private'), { code }));
+        storeFixture('benchmark');
+        render(<App />);
+        expect(await screen.findByText(STOPPED)).toBeTruthy();
+        calendarPlugin.replaceAll.mockResolvedValue(undefined);
+        await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+        await waitFor(() => expect(screen.queryByText(STOPPED)).toBeNull());
+      },
+    );
+
+    it('says on Today without a plan that it is not updated', async () => {
+      calendarPlugin.status.mockResolvedValue({ authorization: 'denied' });
+      calendarPlugin.replaceAll.mockRejectedValue(
+        Object.assign(new Error('private'), { code: 'notAuthorized' }),
+      );
+      render(<App />);
+      expect(await screen.findByText(STOPPED)).toBeTruthy();
     });
 
     it('has no row in Settings on Android', async () => {

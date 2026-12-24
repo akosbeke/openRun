@@ -11,7 +11,7 @@ it('explains to iOS what the calendar access is for', () => {
 it('names the switch and says what it does', () => {
   expect(calendar).toMatchObject({
     title: 'Naptár',
-    off: 'A Plan Says Run saját naptárat hoz létre az edzéseidnek, a többi naptáradhoz nem nyúl.',
+    off: 'A Plan Says Run saját naptárat hoz létre az edzéseidnek, a többi naptáradhoz nem nyúl. A naptár egy naptárfiókba kerül, például az iCloudba, és a befejezett futásaid is benne lesznek, idővel és távval.',
     on: 'A Plan Says Run a saját naptárában tartja naprakészen az edzéseidet. Ha kikapcsolod, törli őket, és a naptárat is, ha nincs benne saját eseményed.',
   });
 });
@@ -27,7 +27,7 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
     unreadable: {
       plan: 'A mentett tervedet nem sikerült beolvasni, ezért a naptár most nem frissül. Ha új tervet indítasz, újra frissülni fog.',
       startTimes:
-        'A mentett kezdési időket nem sikerült beolvasni, ezért a naptár most nem frissül. Ha újra beállítod őket, ismét frissülni fog.',
+        'A mentett kezdési időket nem sikerült beolvasni, ezért a naptár most nem frissül. Ha a tervedben újra beállítod őket, ismét frissülni fog.',
       records:
         'Néhány mentett edzésadatodat nem sikerült beolvasni, ezért a naptár most nem frissül. Zárd be a Plan Says Runt, és nyisd meg újra. Ha ez nem segít, egy exportált fájl visszaállítása még segíthet.',
     },
@@ -39,4 +39,8 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
       off: 'Nem sikerült menteni a választásodat. Lehet, hogy a naptár visszakerül, amikor újra megnyitod a Plan Says Runt. Ha így lesz, kapcsold ki újra.',
     },
   });
+});
+
+it('says on Today that the calendar is not updated and where to read why', () => {
+  expect(calendar.notUpdated).toBe('A naptár most nem frissül. Az okát a Beállításokban találod.');
 });

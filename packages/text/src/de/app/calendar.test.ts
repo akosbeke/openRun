@@ -11,7 +11,7 @@ it('explains to iOS what the calendar access is for', () => {
 it('names the switch and says what it does', () => {
   expect(calendar).toMatchObject({
     title: 'Kalender',
-    off: 'Plan Says Run legt für deine Einheiten einen eigenen Kalender an und lässt deine anderen Kalender unverändert.',
+    off: 'Plan Says Run legt für deine Einheiten einen eigenen Kalender an und lässt deine anderen Kalender unverändert. Der Kalender kommt in einen Kalender-Account, zum Beispiel iCloud, und enthält auch deine beendeten Läufe mit Zeit und Distanz.',
     on: 'Plan Says Run hält deine Einheiten in einem eigenen Kalender aktuell. Beim Ausschalten werden sie entfernt und auch der Kalender, wenn du darin keine eigenen Termine hast.',
   });
 });
@@ -25,9 +25,9 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
     failed:
       'Der Kalender ließ sich nicht aktualisieren. Plan Says Run versucht es erneut, wenn du die App das nächste Mal öffnest.',
     unreadable: {
-      plan: 'Dein gespeicherter Plan ließ sich nicht lesen, deshalb wird der Kalender nicht aktualisiert. Starte einen neuen Plan, dann geht es weiter.',
+      plan: 'Dein gespeicherter Plan ließ sich nicht lesen, deshalb wird der Kalender nicht aktualisiert. Starte einen neuen Plan, dann wird er wieder aktualisiert.',
       startTimes:
-        'Deine gespeicherten Startzeiten ließen sich nicht lesen, deshalb wird der Kalender nicht aktualisiert. Stell sie neu ein, dann geht es weiter.',
+        'Deine gespeicherten Startzeiten ließen sich nicht lesen, deshalb wird der Kalender nicht aktualisiert. Stell sie in deinem Plan neu ein, dann wird er wieder aktualisiert.',
       records:
         'Einige deiner gespeicherten Trainingsdaten ließen sich nicht lesen, deshalb wird der Kalender nicht aktualisiert. Schließe Plan Says Run und öffne es wieder. Wenn das nicht hilft, kann es helfen, eine exportierte Datei wiederherzustellen.',
     },
@@ -39,4 +39,10 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
       off: 'Deine Auswahl ließ sich nicht speichern. Vielleicht ist der Kalender wieder da, wenn du Plan Says Run das nächste Mal öffnest. Schalte ihn dann noch einmal aus.',
     },
   });
+});
+
+it('says on Today that the calendar is not updated and where to read why', () => {
+  expect(calendar.notUpdated).toBe(
+    'Der Kalender wird nicht aktualisiert. Warum, steht in den Einstellungen.',
+  );
 });

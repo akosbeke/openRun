@@ -8,7 +8,7 @@ export const CALENDAR = {
     "Plan Says Run adds your sessions to a calendar of its own and keeps them up to date. It needs full access because, without it, iOS doesn't let an app change its own entries.",
   // The switch in Settings
   title: 'Calendar',
-  off: 'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone.',
+  off: 'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It goes to a calendar account, such as iCloud, and includes the time and distance of your finished runs.',
   on: 'Plan Says Run keeps your sessions up to date in a calendar of its own. Turning this off removes them, and the calendar too unless it has events of your own.',
   denied: `Plan Says Run can't update the calendar without full access. Allow it in ${CALENDAR_ACCESS}.`,
   noAccount:
@@ -18,12 +18,14 @@ export const CALENDAR = {
   unreadable: {
     plan: "Your saved plan couldn't be read, so the calendar isn't being updated. Start a new plan to update it again.",
     startTimes:
-      "Your saved start times couldn't be read, so the calendar isn't being updated. Set them again to update it.",
+      "Your saved start times couldn't be read, so the calendar isn't being updated. Set them again in your plan to update it.",
     records:
       "Some of your saved training couldn't be read, so the calendar isn't being updated. Close Plan Says Run and open it again. If that doesn't help, restoring an exported file may.",
   },
   // On, but the calendar can't be found: deleted, or its account is signed out
   gone: "Plan Says Run can't find its calendar, so your sessions aren't being updated there. If you deleted it and want it back, turn this off and on again.",
+  // On Today, while the switch is on and the calendar isn't updated
+  notUpdated: "The calendar isn't being updated. Settings says why.",
   // Off, but the calendar may still be there
   removeFailed: `Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in ${CALENDAR_ACCESS}.`,
   // By the choice that couldn't be saved. The app tries to save off again on each return

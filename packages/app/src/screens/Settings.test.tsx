@@ -253,7 +253,7 @@ describe('Settings', () => {
     const off = calendarSwitch();
     show({ calendar: off });
     const row = calendarRow(
-      'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone.',
+      'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It goes to a calendar account, such as iCloud, and includes the time and distance of your finished runs.',
     );
     expect(row.checked).toBe(false);
     fireEvent.click(row);
@@ -295,7 +295,7 @@ describe('Settings', () => {
     ],
     [
       { on: true, state: 'unreadable', unread: 'startTimes' },
-      "Your saved start times couldn't be read, so the calendar isn't being updated. Set them again to update it.",
+      "Your saved start times couldn't be read, so the calendar isn't being updated. Set them again in your plan to update it.",
     ],
     [
       { on: true, state: 'unreadable', unread: 'records' },

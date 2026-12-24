@@ -67,7 +67,7 @@ import type {
   StartTime,
   TrainingDocument,
 } from '@plansays/training';
-import { useCalendarSync } from './lib/calendar/useCalendarSync';
+import { isStopped, useCalendarSync } from './lib/calendar/useCalendarSync';
 import type { UnreadTraining } from './lib/calendar/useCalendarSync';
 import { defaultDate, localToday } from './lib/dates';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
@@ -460,6 +460,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     return loaded.startTimesReadable || doc.startTimes !== undefined ? undefined : 'startTimes';
   })();
   const calendar = useCalendarSync(unread ?? doc, unit);
+  const calendarStopped = isStopped(calendar.state);
   const backfill = useBackfill({
     active: historyAccess === 'asked' && !welcoming,
     storedIds: runIds,
@@ -970,6 +971,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             runs={runs}
             activities={activities}
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
+            calendarStopped={calendarStopped}
             onStart={unreadable ? undefined : startPlan}
           />
         )}
@@ -996,6 +998,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             onLink={linkRun}
             watch={watch}
             onTurnOn={turnOn}
+            calendarStopped={calendarStopped}
             importSettled={importSettled}
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}

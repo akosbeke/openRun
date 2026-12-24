@@ -11,7 +11,7 @@ it('explains to iOS what the calendar access is for', () => {
 it('names the switch and says what it does', () => {
   expect(calendar).toMatchObject({
     title: 'Calendar',
-    off: 'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone.',
+    off: 'Plan Says Run adds a calendar of its own for your sessions and leaves your other calendars alone. It goes to a calendar account, such as iCloud, and includes the time and distance of your finished runs.',
     on: 'Plan Says Run keeps your sessions up to date in a calendar of its own. Turning this off removes them, and the calendar too unless it has events of your own.',
   });
 });
@@ -26,7 +26,7 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
     unreadable: {
       plan: "Your saved plan couldn't be read, so the calendar isn't being updated. Start a new plan to update it again.",
       startTimes:
-        "Your saved start times couldn't be read, so the calendar isn't being updated. Set them again to update it.",
+        "Your saved start times couldn't be read, so the calendar isn't being updated. Set them again in your plan to update it.",
       records:
         "Some of your saved training couldn't be read, so the calendar isn't being updated. Close Plan Says Run and open it again. If that doesn't help, restoring an exported file may.",
     },
@@ -38,4 +38,8 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
       off: "Couldn't save your choice. The calendar may come back when you open Plan Says Run again. If it does, turn this off again.",
     },
   });
+});
+
+it('says on Today that the calendar is not updated and where to read why', () => {
+  expect(calendar.notUpdated).toBe("The calendar isn't being updated. Settings says why.");
 });

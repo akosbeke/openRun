@@ -12,6 +12,10 @@ import type { CalendarResult } from './sync';
 // change or return tries again
 export type CalendarState = 'off' | CalendarResult;
 
+// Today says it in these
+const STOPPED: readonly CalendarState[] = ['denied', 'noAccount', 'failed', 'gone'];
+export const isStopped = (state: CalendarState): boolean => STOPPED.includes(state);
+
 // What of the training can't be read. A new plan or new start times take the place of the first two;
 // records: past plans, runs or activities, or a stored file
 export type UnreadTraining = 'plan' | 'startTimes' | 'records';
