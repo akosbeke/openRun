@@ -132,7 +132,8 @@ final class EventKitStore: CalendarStore {
     }
 }
 
-// The account of the default calendar, then iCloud, then the phone itself
+// iCloud, then the account of the default calendar, which can be one of the runner's work, then the
+// phone itself
 func accountsToTry(
     defaultAccount: String?, all: [(id: String, type: EKSourceType, title: String)]
 ) -> [String] {
@@ -140,7 +141,7 @@ func accountsToTry(
     let iCloud = all.filter { $0.type == .mobileMe || ($0.type == .calDAV && $0.title == "iCloud") }
     let phone = all.filter { $0.type == .local }
     var ids: [String] = []
-    for id in [defaultAccount].compactMap({ $0 }) + (iCloud + phone).map(\.id) where !ids.contains(id) {
+    for id in iCloud.map(\.id) + [defaultAccount].compactMap({ $0 }) + phone.map(\.id) where !ids.contains(id) {
         ids.append(id)
     }
     return ids

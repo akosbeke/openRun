@@ -60,14 +60,17 @@ final class CalendarStoreTests: XCTestCase {
         }
     }
 
-    func testTriesTheDefaultAccountThenICloudThenThePhone() {
+    // A work account must not get the training while there is iCloud
+    func testTriesICloudThenTheDefaultAccountThenThePhone() {
         let all: [(id: String, type: EKSourceType, title: String)] = [
             ("phone", .local, "Default"), ("work", .exchange, "Work"), ("dav", .calDAV, "Fastmail"),
             ("icloud", .calDAV, "iCloud"), ("birthdays", .birthdays, "Birthdays"),
         ]
-        XCTAssertEqual(accountsToTry(defaultAccount: "work", all: all), ["work", "icloud", "phone"])
+        XCTAssertEqual(accountsToTry(defaultAccount: "work", all: all), ["icloud", "work", "phone"])
         XCTAssertEqual(accountsToTry(defaultAccount: "icloud", all: all), ["icloud", "phone"])
+        XCTAssertEqual(accountsToTry(defaultAccount: "phone", all: all), ["icloud", "phone"])
         XCTAssertEqual(accountsToTry(defaultAccount: nil, all: all), ["icloud", "phone"])
+        XCTAssertEqual(accountsToTry(defaultAccount: "work", all: all.filter { $0.id != "icloud" }), ["work", "phone"])
         XCTAssertEqual(accountsToTry(defaultAccount: nil, all: []), [])
     }
 
