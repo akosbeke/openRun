@@ -1,3 +1,4 @@
+import { logFor } from '@plansays/engine';
 import type { IsoDate, RunRecord, TrackPoint } from '@plansays/engine';
 import { applyOperation, emptyDocument, fingerprint, makeOperation } from '@plansays/training';
 import type { Operation, OperationBody, TrainingDocument } from '@plansays/training';
@@ -135,6 +136,7 @@ function setup(initial: SyncState, client: Partial<Client> = {}, inPlace = false
   const replaced: { doc: TrainingDocument; tracks: ReadonlyMap<string, string> }[] = [];
   const store = {
     doc: () => shown,
+    forgetTreadmill: vi.fn<SyncDeps['store']['forgetTreadmill']>(),
     failing: false,
     replace(next: TrainingDocument, tracks: ReadonlyMap<string, string>) {
       if (store.failing) return Promise.reject(new Error('disk full'));
@@ -253,6 +255,45 @@ describe('sync controller', () => {
     expect(sync.connection()).toEqual(empty.connection);
   });
 
+  it('a run unlinked on another device no longer waits for its treadmill speeds here', async () => {
+    const plan = doc.chain?.current.plan;
+    const session = plan?.weeks
+      .flatMap((w) => w.sessions)
+      .find((x) => x.kind === 'run' && logFor(plan, x.id) === undefined);
+    if (session === undefined) throw new Error('example has an open run');
+    const recorded = after(
+      doc,
+      make({ op: 'recordRuns', args: { records: [{ ...recordOf('r1'), date: session.date }] } }),
+    );
+    const { sync, store, replaced } = setup(
+      { ...empty, confirmed: { version: 3, doc: recorded } },
+      {
+        operations: () =>
+          page([
+            {
+              version: 4,
+              id: 'other-1',
+              operation: make({
+                op: 'linkRun',
+                args: { runId: 'r1', sessionId: session.id, moveEntryId: 'm1' },
+              }),
+            },
+            {
+              version: 5,
+              id: 'other-2',
+              operation: make({ op: 'unlinkRun', args: { runId: 'r1' } }),
+            },
+          ]),
+      },
+    );
+
+    await sync.syncNow();
+
+    expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
+    expect(store.forgetTreadmill.mock.calls).toEqual([['r1']]);
+    expect(replaced.at(-1)?.doc.chain?.current.plan.log ?? []).toEqual(plan?.log ?? []);
+  });
+
   it('nothing visible changed, nothing is replaced', async () => {
     const { sync, replaced } = setup(withQueue(goalTime('e1', 3000)), {
       send: () => Promise.resolve(applied(4, after(doc, goalTime('e1', 3000)))),
@@ -345,6 +386,33 @@ describe('sync controller', () => {
       expect(sync.recheck()).toBeUndefined();
       expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
     });
+
+    it.each(['updateServer', 'updateApp', 'invalid'] as const)(
+      'stays while a catch-up is answered with %s, so its answer is not lost',
+      async (status) => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const { sync, send, operations } = await held();
+        operations.mockResolvedValueOnce({ status });
+        await sync.syncNow();
+        expect(sync.status()).toMatchObject({ kind: 'recheck', behind: 2 });
+        expect(sync.recheck()?.entry.id).toBe('id-0');
+
+        // The answer to the recheck asks the server again, and only then shows what is wrong with it
+        operations.mockResolvedValueOnce({ status });
+        await sync.applyRecheck();
+        expect(sync.status().kind).toBe(status === 'invalid' ? 'broken' : status);
+        expect(sentIds(send)).toEqual(['id-0']);
+        expect(sync.waiting()).toBe(3);
+
+        send.mockResolvedValue({ status: 'offline' });
+        await sync.syncNow();
+        expect(send.mock.calls.at(-1)?.[0]).toMatchObject({
+          id: 'new-0',
+          expect: fingerprint(after(server, g1)),
+        });
+        warn.mockRestore();
+      },
+    );
   });
 
   it('a refused change is reported once', async () => {
@@ -501,6 +569,21 @@ describe('sync controller', () => {
       await sync.syncNow();
       expect(send).not.toHaveBeenCalled();
       await sync.syncNow();
+      expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+
+    it('tries again when the app opens while a change is on its way to it', async () => {
+      const first = deferred<SendAnswer>();
+      const send = vi
+        .fn<Client['send']>()
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue(applied(4, after(doc, g1)));
+      const { sync, change } = setup(empty, { send });
+      change(g1);
+      const opened = sync.syncNow();
+      first.resolve(old);
+      await opened;
+      expect(sentIds(send)).toEqual(['new-0', 'new-0']);
       expect(sync.status()).toEqual({ kind: 'upToDate', at: later });
     });
 
