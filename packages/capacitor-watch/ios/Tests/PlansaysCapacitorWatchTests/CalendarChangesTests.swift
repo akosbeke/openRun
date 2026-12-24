@@ -53,6 +53,12 @@ private extension ExistingEvent {
     }
 }
 
+private func shifted(_ times: EventTimes, days: Double) -> EventTimes {
+    EventTimes(
+        start: times.start.addingTimeInterval(days * 86400), end: times.end.addingTimeInterval(days * 86400),
+        allDay: times.allDay)
+}
+
 private func assertChanges(
     _ changes: CalendarChanges, add: [String] = [], update: [String: String] = [:], remove: [String] = [],
     file: StaticString = #filePath, line: UInt = #line
@@ -211,10 +217,7 @@ final class CalendarChangesTests: XCTestCase {
     func testRepairsAnEventTheRunnerMadeRepeat() throws {
         var calendar = try Written([a])
         let event = calendar.existing[0]
-        let nextWeek = EventTimes(
-            start: event.times.start.addingTimeInterval(7 * 86400), end: event.times.end.addingTimeInterval(7 * 86400),
-            allDay: false)
-        calendar.existing.append(event.with(times: nextWeek))
+        calendar.existing.append(event.with(times: shifted(event.times, days: 7)))
         assertChanges(try calendar.changes(to: [a]), update: ["item-p/a": "p/a"])
         assertChanges(try calendar.changes(to: []), remove: ["item-p/a"])
     }
@@ -254,7 +257,83 @@ final class CalendarChangesTests: XCTestCase {
         }
     }
 
+    func testMatchesARepeatingEventByItsFirstOccurrence() throws {
+        var calendar = try Written([a])
+        let first = calendar.existing[0].with(itemId: "new", url: .some(nil))
+        calendar.existing = [first.with(times: shifted(first.times, days: 7)), first]
+        assertChanges(try calendar.changes(to: [a]), update: ["new": "p/a"])
+        // A series of the runner's that only passes our event's time
+        calendar.existing = [first, first.with(times: shifted(first.times, days: -7))]
+        assertChanges(try calendar.changes(to: [a]), add: ["p/a"])
+    }
+
+    func testAnEventListedTwiceIsNotRepeating() throws {
+        var calendar = try Written([a, b])
+        calendar.existing += calendar.existing
+        assertChanges(try calendar.changes(to: [a, b]))
+        assertChanges(try calendar.changes(to: []), remove: ["item-p/a", "item-p/b"])
+    }
+
+    func testKeepsTheEventClosestToTheRecordOfSeveral() throws {
+        var calendar = try Written([a])
+        let moved = wanted("p/a", "Easy run", notes: "8 km", local("2026-12-30"))
+        let asRecorded = calendar.existing[0].with(itemId: "z")
+        let asWanted = asRecorded.with(itemId: "y", times: try eventTimes(moved.when, in: budapest))
+        let other = asRecorded.with(itemId: "x", title: "Run with Anna")
+
+        calendar.existing = [other, asWanted, asRecorded]
+        assertChanges(try calendar.changes(to: [moved]), update: ["z": "p/a"], remove: ["x", "y"])
+        calendar.existing = [other, asWanted]
+        assertChanges(try calendar.changes(to: [moved]), remove: ["x"])
+        calendar.existing = [asRecorded.with(itemId: "w", title: "Race"), other]
+        assertChanges(try calendar.changes(to: [moved]), update: ["w": "p/a"], remove: ["x"])
+    }
+
+    // It carries our marker. Left alone, a copy from a sync conflict would show the session twice.
+    func testKeepsOurEventAndRemovesACopyTheRunnerMadeOfIt() throws {
+        var calendar = try Written([a])
+        let ours = calendar.existing[0]
+        let copy = ours.with(itemId: "copy", times: shifted(ours.times, days: 1))
+        for existing in [[ours, copy], [copy, ours]] {
+            calendar.existing = existing
+            let changes = try calendar.changes(to: [a])
+            assertChanges(changes, remove: ["copy"])
+            XCTAssertEqual(changes.matched, ["p/a": "item-p/a"])
+        }
+    }
+
+    func testPutsBackAnEventMovedToAnotherDayWithOnlyItsItemIdLeft() throws {
+        var calendar = try Written([a])
+        let event = calendar.existing[0]
+        calendar.existing[0] = event.with(url: .some(nil), title: "Run", times: shifted(event.times, days: 1))
+        assertChanges(try calendar.changes(to: [a]), update: ["item-p/a": "p/a"])
+    }
+
+    // Its days can't be read, and the phone's zone could make it another day's event
+    func testDoesNotMatchByTimesWhenTheRecordedZoneIsUnknown() throws {
+        let written = try Written([b])
+        let item = written.existing[0]
+        let record = [b.id: WrittenEvent(itemId: item.itemId, title: item.title, times: item.times, timeZone: "Mars/Base")]
+        let changes = { (event: ExistingEvent) in
+            try calendarChanges(wanted: [self.b], existing: [event], record: record, timeZone: budapest)
+        }
+        assertChanges(try changes(item.with(itemId: "new", url: .some(nil))), add: ["p/b"])
+        assertChanges(try changes(item.with(url: .some(nil))))
+    }
+
     // MARK: Times
+
+    func testChangesNothingForAnEventAcrossMidnight() throws {
+        let late = wanted("p/late", "Night run", local("2026-12-31", "23:30"))
+        XCTAssertEqual(try eventTimes(late.when, in: budapest).end, instant("2026-12-31T23:30:00Z"))
+        assertChanges(try Written([late]).changes(to: [late]))
+    }
+
+    func testATimeThatExistsTwiceIsTheFirstOne() throws {
+        let night = wanted("p/night", "Night run", local("2027-10-31", "02:30"))
+        XCTAssertEqual(try eventTimes(night.when, in: budapest).start, instant("2027-10-31T00:30:00Z"))
+        assertChanges(try Written([night]).changes(to: [night]))
+    }
 
     func testAnAllDayEventCanEndOnItsDayOrAtTheMidnightAfterIt() throws {
         // A plain day, then the days daylight saving starts and ends; in Santiago it starts at midnight
@@ -405,6 +484,9 @@ final class CalendarChangesTests: XCTestCase {
             "[\(event("p/a", "Run", exact("2026-12-20", "2026-12-20T08:00:00Z")))]",
             "[\(event("p/a", "Run", exact("2026-02-30T07:00:00Z", "2026-12-20T08:00:00Z")))]",
             "[\(event("p/a", "Run", exact("2026-12-20T08:00:00Z", "2026-12-20T07:00:00Z")))]",
+            "[\(event("p/a", "Run", exact("2026-12-20T07:00:00+99:99", "2026-12-28T08:00:00Z")))]",
+            "[\(event("p/a", "Run", exact("2026-12-20T07:00:00+24:00", "2026-12-28T08:00:00Z")))]",
+            "[\(event("p/a", "Run", exact("2026-12-20T07:00:99Z", "2026-12-28T08:00:00Z")))]",
         ]
         for json in bad {
             XCTAssertThrowsError(try decodeWantedEvents(Data(json.utf8)), json) { error in

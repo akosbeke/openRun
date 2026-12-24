@@ -96,8 +96,9 @@ func decodeWantedEvents(_ data: Data) throws -> [WantedEvent] {
 
 // Whole seconds, as calendars keep them: a fraction would look like a change every time
 private func parseInstant(_ text: String) throws -> Date {
-    let instant = #/([0-9-]{10})T([0-9:]{5})(:[0-9]{2})?(?:\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})/#
-    guard let match = text.wholeMatch(of: instant),
+    let zone = #/Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9]/#
+    let instant = #/([0-9-]{10})T([0-9:]{5})(:[0-5][0-9])?(?:\.[0-9]+)?(.+)/#
+    guard let match = text.wholeMatch(of: instant), match.4.wholeMatch(of: zone) != nil,
           let date = ISO8601DateFormatter().date(from: "\(match.1)T\(match.2)\(match.3 ?? ":00")\(match.4)") else {
         throw CalendarChangesError.invalid("\(text) is not an instant")
     }
@@ -161,6 +162,13 @@ private func sameTimes(
     return days(a, in: zoneOfA) == days(b, in: zoneOfB)
 }
 
+// An all-day event stays on its day when the phone travels, so the record is read in the zone it was
+// written in. In a zone iOS doesn't know its days can't be read, and nothing equals it.
+private func isAsWritten(_ event: ExistingEvent, _ written: WrittenEvent, in timeZone: TimeZone) -> Bool {
+    guard let writtenIn = TimeZone(identifier: written.timeZone) else { return false }
+    return event.title == written.title && sameTimes(event.times, in: timeZone, written.times, in: writtenIn)
+}
+
 private let markerPrefix = "openrun://calendar/"
 
 func markerURL(_ id: String) -> URL {
@@ -191,11 +199,7 @@ private func ownEvents(
         }
     }
     for (id, written) in record.sorted(by: { $0.key < $1.key }) where own[id] == nil {
-        // An all-day event stays on its day when the phone travels, so its record is read where it was written
-        let writtenIn = TimeZone(identifier: written.timeZone) ?? timeZone
-        let match = unknown.firstIndex {
-            $0.title == written.title && sameTimes($0.times, in: timeZone, written.times, in: writtenIn)
-        }
+        let match = unknown.firstIndex { isAsWritten($0, written, in: timeZone) }
         if let match { own[id] = [unknown.remove(at: match)] }
     }
     return own
@@ -204,29 +208,37 @@ private func ownEvents(
 func calendarChanges(
     wanted: [WantedEvent], existing: [ExistingEvent], record: [String: WrittenEvent], timeZone: TimeZone
 ) throws -> CalendarChanges {
-    // An event the runner made repeat is there once per occurrence, all with one item id
+    // An event the runner made repeat is there once per occurrence, all with one item id. The first is
+    // the event itself; a later one of the runner's own series can look like ours.
     let occurrences = Dictionary(grouping: existing, by: \.itemId)
-    var seen = Set<String>()
-    let events = existing.filter { seen.insert($0.itemId).inserted }
+    let events = occurrences.values
+        .compactMap { $0.min { $0.times.start < $1.times.start } }
+        .sorted { $0.itemId < $1.itemId }
     let own = ownEvents(events, record: record, timeZone: timeZone)
 
     var add: [WantedEvent] = []
     var update: [(itemId: String, event: WantedEvent)] = []
     var matched: [String: String] = [:]
     for event in wanted {
+        let times = try eventTimes(event.when, in: timeZone)
+        let isAsWanted = { (e: ExistingEvent) in
+            e.title == event.title && sameTimes(e.times, in: timeZone, times, in: timeZone)
+        }
         let candidates = own[event.id] ?? []
-        guard let current = candidates.first(where: { $0.itemId == record[event.id]?.itemId })
-            ?? candidates.min(by: { $0.itemId < $1.itemId }) else {
+        let written = record[event.id]
+        guard let current = candidates.first(where: { $0.itemId == written?.itemId })
+            ?? candidates.first(where: { e in written.map { isAsWritten(e, $0, in: timeZone) } ?? false })
+            ?? candidates.first(where: isAsWanted)
+            ?? candidates.first else {
             add.append(event)
             continue
         }
         matched[event.id] = current.itemId
-        let times = try eventTimes(event.when, in: timeZone)
-        let isUpToDate = current.title == event.title
+        let isRepeating = Set(occurrences[current.itemId, default: []].map(\.times.start)).count > 1
+        let isUpToDate = isAsWanted(current)
             && (current.notes ?? "") == (event.notes ?? "")
-            && sameTimes(current.times, in: timeZone, times, in: timeZone)
             && (current.isFree ?? times.allDay) == times.allDay
-            && occurrences[current.itemId]?.count == 1
+            && !isRepeating
         if !isUpToDate { update.append((current.itemId, event)) }
     }
     let ownIds = Set(own.values.joined().map(\.itemId))
