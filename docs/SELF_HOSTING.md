@@ -221,8 +221,9 @@ run `docker compose -p plan-says-run down`. To follow new versions again later, 
 
 ## Restore a backup
 
-A backup is older than the phones. If a phone that already synced newer changes went on with the old
-data, it could show "Up to date" while runs are missing. So step 3 disconnects every phone and
+A backup is older than the phones. A phone with newer changes notices that and asks which training to
+keep, but only when both the server and its app are from after this check was added. With an older
+one, it could show "Up to date" while runs are missing. So step 3 disconnects every phone and
 assistant and signs out every browser, and each connects again.
 
 1. Stop the server and set the current data aside. Don't delete it yet.

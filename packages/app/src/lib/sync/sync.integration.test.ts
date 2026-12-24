@@ -34,7 +34,7 @@ import { documentKeys } from './documentKeys';
 import { replaceAll } from './replaceAll';
 import { exportServerTraining } from './serverExport';
 import { SYNC_KEY, loadSyncState } from './state';
-import type { SyncState } from './types';
+import type { Connection, SyncState } from './types';
 
 const savedFiles = vi.hoisted(() => [] as string[]);
 vi.mock('../export/saveFile', () => ({
@@ -476,7 +476,7 @@ describe('sync against the real server', () => {
 
     expect(phone.sync.status()).toEqual({ kind: 'upToDate', at });
     const { generation } = await serverDoc(phone.key);
-    const log = await clientOf(phone, () => phone.key).operations(generation, 0);
+    const log = await clientOf(phone, () => phone.key).operations(generation, { version: 0 });
     if ('status' in log) throw new Error(`The log answered ${log.status}`);
     expect(log.operations.map((o) => o.id)).toEqual(queued.map((e) => e.id));
     expect(log.operations.map((o) => o.operation.op)).toEqual([
@@ -629,6 +629,69 @@ describe('sync against the real server', () => {
     expect(fingerprint(doc)).toBe(fingerprint(applyOperation(other.store.doc(), unit('km')).doc));
     await other.sync.syncNow();
     await expectSame(other);
+  });
+
+  describe('after an older backup of the server is put back', () => {
+    // Both phones have run-1; run-2 came after the backup and only the first phone has it
+    async function restored() {
+      const phone = await phoneWith(example, exampleTracks);
+      await change(phone, recordRun('run-1'));
+      await phone.sync.syncNow();
+      const other = await phoneWith(undefined);
+      const backup = server.db.prepare('SELECT version, document FROM documents').get() as {
+        version: number;
+        document: string;
+      };
+      await change(phone, recordRun('run-2'));
+      await phone.sync.syncNow();
+      expect(phone.sync.status().kind).toBe('upToDate');
+      server.db.prepare('DELETE FROM operations WHERE version > ?').run(backup.version);
+      server.db
+        .prepare('UPDATE documents SET version = ?, document = ?')
+        .run(backup.version, backup.document);
+      return { phone, other };
+    }
+    const idsOf = (phone: Phone) => phone.store.doc().runs.map((r) => r.id);
+
+    it('a phone that is ahead asks which training to keep', async () => {
+      const { phone } = await restored();
+      await phone.sync.syncNow();
+      expect(phone.sync.status().kind).toBe('choose');
+      expect(idsOf(phone)).toContain('run-2');
+    });
+
+    it.each(['syncs', 'sends a change'])(
+      'a phone the server has passed asks when it %s, and keeps its runs',
+      async (how) => {
+        const { phone, other } = await restored();
+        await change(other, recordRun('run-3'));
+        await other.sync.syncNow();
+        if (how === 'syncs') {
+          await change(other, recordRun('run-4'));
+          await other.sync.syncNow();
+          await phone.sync.syncNow();
+        } else {
+          await change(phone, unit('km'));
+          await vi.waitFor(() => expect(phone.sync.status().kind).not.toBe('waiting'));
+        }
+        expect(phone.sync.status().kind).toBe('choose');
+
+        await resumeChoice(phone.sync.connection() as Connection, connectDeps(phone));
+        await connected(phone, finishChoice('phone', connectDeps(phone)));
+        expect(idsOf(phone)).toEqual(expect.arrayContaining(['run-1', 'run-2']));
+        await expectSame(phone);
+        await other.sync.syncNow();
+        expect(other.sync.status().kind).toBe('choose');
+      },
+    );
+
+    it('a phone with only what the backup has goes on', async () => {
+      const { other } = await restored();
+      await change(other, recordRun('run-3'));
+      await other.sync.syncNow();
+      expect(other.sync.status().kind).toBe('upToDate');
+      await expectSame(other);
+    });
   });
 
   it('a revoked key disconnects', async () => {

@@ -10,7 +10,7 @@ import type { Client } from './client';
 import { hasTraining, summaryOf } from './controller';
 import type { ServerConnectPlugin } from './serverConnect';
 import { saveSyncState } from './state';
-import type { Connection, Summary, SyncState } from './types';
+import type { Confirmed, Connection, Summary, SyncState } from './types';
 
 export type FirstConnect = 'upload' | 'download' | 'choose' | 'nothing';
 
@@ -113,7 +113,7 @@ type Session = {
   updatedAt?: string;
   client: Client;
 };
-type Download = { generation: string; version: number; doc: TrainingDocument };
+type Download = { generation: string } & Confirmed;
 
 const nameOf = (e: unknown): string => (e instanceof Error ? e.name : typeof e);
 
@@ -145,12 +145,10 @@ async function serverTracks(
 const stateOf = (
   s: Session,
   deps: ConnectDeps,
-  generation: string,
-  version: number,
-  doc: TrainingDocument,
+  { generation, ...confirmed }: Download,
 ): SyncState => ({
   connection: { address: s.address, account: s.account, generation },
-  confirmed: { version, doc },
+  confirmed,
   queue: [],
   syncedAt: deps.now(),
 });
@@ -164,7 +162,7 @@ async function upload(s: Session, deps: ConnectDeps, clear: boolean): Promise<Co
   const doc = deps.store.doc();
   const done = await s.client.upload(doc, await phoneTracks(deps, doc));
   if ('status' in done) return failed(done.status);
-  const state = stateOf(s, deps, done.generation, 0, doc);
+  const state = stateOf(s, deps, { generation: done.generation, version: 0, doc });
   // A failed save keeps the state in memory, as the controller does; its next change saves it whole
   if (!saveSyncState(deps.storage, state)) console.warn('Could not save the sync state');
   pending = undefined;
@@ -174,7 +172,7 @@ async function upload(s: Session, deps: ConnectDeps, clear: boolean): Promise<Co
 async function download(s: Session, deps: ConnectDeps, got: Download): Promise<ConnectResult> {
   const tracks = await serverTracks(s.client, got.doc);
   if ('status' in tracks) return failed(tracks.status);
-  const state = stateOf(s, deps, got.generation, got.version, got.doc);
+  const state = stateOf(s, deps, got);
   try {
     await deps.replaceAll(got.doc, tracks, () => state);
   } catch (e) {

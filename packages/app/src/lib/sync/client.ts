@@ -9,7 +9,7 @@ import {
 } from '@plansays/training';
 import type { Operation, TrainingDocument } from '@plansays/training';
 import { isAtLeast, versionOf } from '../version';
-import type { QueueEntry } from './types';
+import type { Confirmed, QueueEntry } from './types';
 
 type Failure = 'unauthorized' | 'offline' | 'invalid' | 'updateApp' | 'updateServer';
 type Refusal = { status: Failure };
@@ -35,6 +35,7 @@ export type SendAnswer =
         | 'updateServer'
         | 'updateApp'
         | 'download'
+        | 'diverged'
         | 'idReused'
         | 'invalid'
         | 'tooLarge'
@@ -55,17 +56,18 @@ export type LogPage = {
   more: boolean;
 };
 
+// What the phone confirmed last. A server whose history does not hold it answers diverged
+export type Seen = Pick<Confirmed, 'version' | 'last'>;
+
 export type Client = {
   probe(address: string): Promise<'openrun' | 'other' | 'offline'>;
   status(): Promise<ServerStatus | Refusal>;
-  send(entry: QueueEntry, generation: string | undefined): Promise<SendAnswer>;
+  send(entry: QueueEntry, generation: string | undefined, seen: Seen): Promise<SendAnswer>;
   operations(
     generation: string,
-    after: number,
-  ): Promise<LogPage | { status: 'download' | Failure }>;
-  document(): Promise<
-    { generation: string; version: number; doc: TrainingDocument } | { status: 'empty' | Failure }
-  >;
+    seen: Seen,
+  ): Promise<LogPage | { status: 'download' | 'diverged' | Failure }>;
+  document(): Promise<({ generation: string } & Confirmed) | { status: 'empty' | Failure }>;
   track(runId: string): Promise<TrackPoint[] | { status: 'notFound' | Failure }>;
   upload(
     doc: TrainingDocument,
@@ -303,7 +305,11 @@ export function createClient(opts: ClientOptions): Client {
     };
   }
 
-  async function send(entry: QueueEntry, generation: string | undefined): Promise<SendAnswer> {
+  async function send(
+    entry: QueueEntry,
+    generation: string | undefined,
+    seen: Seen,
+  ): Promise<SendAnswer> {
     const reply = await call('POST', '/api/operations', {
       body: {
         id: entry.id,
@@ -311,6 +317,8 @@ export function createClient(opts: ClientOptions): Client {
         operation: entry.operation,
         ...(generation !== undefined && { generation }),
         ...(entry.expect !== undefined && { expect: entry.expect }),
+        after: seen.version,
+        ...(seen.last !== undefined && { last: seen.last }),
       },
     });
     if (typeof reply === 'string') return { status: reply };
@@ -330,7 +338,9 @@ export function createClient(opts: ClientOptions): Client {
       };
     }
     if (reply.code === 409 && isRecord(b)) {
-      if (named === 'download' || named === 'idReused') return { status: named };
+      if (named === 'download' || named === 'diverged' || named === 'idReused') {
+        return { status: named };
+      }
       if (named === 'recheck' && isVersion(b.version)) {
         try {
           return { status: 'recheck', version: b.version, document: checkDocument(b.document) };
@@ -359,17 +369,23 @@ export function createClient(opts: ClientOptions): Client {
 
   async function operations(
     generation: string,
-    after: number,
-  ): Promise<LogPage | { status: 'download' | Failure }> {
+    seen: Seen,
+  ): Promise<LogPage | { status: 'download' | 'diverged' | Failure }> {
     // A catch-up starts here: the server may have been updated since it was last asked
     if (opts.language !== undefined && serverVersion !== undefined && !knowsLanguage()) {
       await readVersion(AbortSignal.timeout(CHECK_TIMEOUT_MS));
     }
-    const query = new URLSearchParams({ generation, after: String(after) });
+    const query = new URLSearchParams({
+      generation,
+      after: String(seen.version),
+      ...(seen.last !== undefined && { last: seen.last }),
+    });
     const reply = await call('GET', `/api/operations?${query}`);
     if (typeof reply === 'string') return { status: reply };
     const b = reply.body;
-    if (reply.code === 409 && isRecord(b) && b.status === 'download') return { status: 'download' };
+    if (reply.code === 409 && isRecord(b)) {
+      if (b.status === 'download' || b.status === 'diverged') return { status: b.status };
+    }
     if (
       reply.code === 200 &&
       isRecord(b) &&
@@ -400,7 +416,12 @@ export function createClient(opts: ClientOptions): Client {
     if (reply.code === 404 && isRecord(b) && b.status === 'empty') return { status: 'empty' };
     if (reply.code === 200 && isRecord(b) && isText(b.generation) && isVersion(b.version)) {
       try {
-        return { generation: b.generation, version: b.version, doc: checkDocument(b.document) };
+        return {
+          generation: b.generation,
+          version: b.version,
+          ...(isText(b.last) && { last: b.last }),
+          doc: checkDocument(b.document),
+        };
       } catch (e) {
         if (e instanceof InvalidDocumentError) return { status: await unreadable() };
         throw e;

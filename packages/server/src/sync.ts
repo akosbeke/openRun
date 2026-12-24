@@ -27,6 +27,7 @@ import {
   clearTraining,
   createDocument,
   loadDocument,
+  operationAt,
   readPosition,
   readTrack,
   readUpdatedAt,
@@ -189,25 +190,46 @@ export interface Send {
   base: number;
   operation: Operation;
   expect?: string;
+  seen?: Seen;
 }
+
+/** The version a phone confirmed last, with the id of its operation when the phone knows it. */
+interface Seen {
+  version: number;
+  last?: string;
+}
+
+/**
+ * Whether a phone's history is not the start of the account's: an older copy of the database was put
+ * back, as versions never go down otherwise.
+ */
+const isDiverged = (db: Database, accountId: number, version: number, seen: Seen): boolean =>
+  seen.version > version ||
+  (seen.last !== undefined && operationAt(db, accountId, seen.version) !== seen.last);
 
 const isToken = (v: unknown, max: number): v is string =>
   typeof v === 'string' && v.length > 0 && v.length <= max;
 
+const isVersion = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+
 /** The send's fields, or why they are not one; the operation is parsed separately. */
 function sendFields(body: unknown): Omit<Send, 'operation'> | string {
   if (!isRecord(body)) return 'The body is not an object';
-  const { id, generation, base, expect } = body;
+  const { id, generation, base, expect, after, last } = body;
   if (!isToken(id, MAX_ID)) return `id is not a string of 1 to ${MAX_ID} characters`;
   if (generation !== undefined && !isToken(generation, MAX_TOKEN))
     return 'generation is not a string';
-  if (!Number.isSafeInteger(base) || (base as number) < 0) return 'base is not a version';
+  if (!isVersion(base)) return 'base is not a version';
   if (expect !== undefined && !isToken(expect, MAX_TOKEN)) return 'expect is not a fingerprint';
+  if (after !== undefined && !isVersion(after)) return 'after is not a version';
+  if (last !== undefined && (after === undefined || !isToken(last, MAX_ID)))
+    return 'last is not the id of the operation at after';
   return {
     id,
-    base: base as number,
+    base,
     ...(generation !== undefined && { generation }),
     ...(expect !== undefined && { expect }),
+    ...(after !== undefined && { seen: { version: after, ...(last !== undefined && { last }) } }),
   };
 }
 
@@ -222,7 +244,7 @@ export type SendResult =
   | { status: 'unauthorized' }
   | { status: 'idReused' }
   | { status: 'download' }
-  | { status: 'invalid'; message: string }
+  | { status: 'diverged' }
   | { status: 'refused'; error: Error }
   | { status: 'recheck'; version: number; document: TrainingDocument };
 
@@ -252,8 +274,8 @@ export function applyForAccount(
       return { status: 'download' };
     }
     const version = stored?.version ?? 0;
-    if (send.base > version) {
-      return { status: 'invalid', message: 'base is after the current version' };
+    if (send.base > version || (send.seen && isDiverged(db, accountId, version, send.seen))) {
+      return { status: 'diverged' };
     }
 
     let result: ReturnType<typeof applyOperation>;
@@ -317,9 +339,8 @@ function sendReply(req: Request, result: SendResult): Reply {
       return unauthorized();
     case 'idReused':
     case 'download':
+    case 'diverged':
       return json(409, { status: result.status });
-    case 'invalid':
-      return invalid(req, result.message);
     case 'recheck':
       return json(409, result);
     case 'refused': {
@@ -368,7 +389,9 @@ export function registerSync(router: Router, deps: AppDeps): void {
     '/api/document',
     api(deps, (_req, accountId) => {
       const stored = loadDocument(db, accountId);
-      return stored ? json(200, stored) : json(404, { status: 'empty' });
+      if (!stored) return json(404, { status: 'empty' });
+      const last = operationAt(db, accountId, stored.version);
+      return json(200, { ...stored, ...(last !== undefined && { last }) });
     }),
   );
 
@@ -437,10 +460,17 @@ export function registerSync(router: Router, deps: AppDeps): void {
       const afterText = req.query.get('after') ?? '';
       if (!generation) return invalid(req, 'generation is missing');
       if (!/^\d{1,15}$/.test(afterText)) return invalid(req, 'after is not a version');
+      const lastSeen = req.query.get('last') ?? undefined;
+      if (lastSeen !== undefined && !isToken(lastSeen, MAX_ID)) {
+        return invalid(req, 'last is not an id');
+      }
       const after = Number(afterText);
       const position = readPosition(db, accountId);
       if (position?.generation !== generation) return json(409, { status: 'download' });
-      if (after > position.version) return invalid(req, 'after is past the current version');
+      const seen = { version: after, ...(lastSeen !== undefined && { last: lastSeen }) };
+      if (isDiverged(db, accountId, position.version, seen)) {
+        return json(409, { status: 'diverged' });
+      }
 
       const rows = db
         .prepare(
