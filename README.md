@@ -38,6 +38,8 @@ calendar account, such as iCloud.
 
 In English, German and Hungarian, in kilometres or miles.
 
+There is more: [the full list of features](docs/FEATURES.md).
+
 ## Where the paces come from
 
 Not from an AI. The paces build on the work of Jack Daniels, the running coach and exercise
