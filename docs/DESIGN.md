@@ -465,6 +465,11 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   “Change”, so this change has another result now." and how many changes wait behind it, with a button that opens the re-check preview
   (see Change preview). It shows for the change held first.
 - **The day's panel** opens the workout:
+  - **The plan's voice:** today, the small line above the title says what the plan holds: "Plan says
+    easy", "Plan says race", "Plan says strength". "Plan says" is the app's name, so it stays English
+    in every language: "Plan says: könnyű", "Plan says: locker". The line keeps its plain word on
+    another day, on the workout page, for an activity the runner planned, and once the session is
+    done, recorded or skipped: the plan never comments on a run that didn't happen.
   - **Run:** the effort name, "Tempo" and "8 km", the purpose in a sentence, the shape, then time and
     the pace of the part that gives the day its effort: an easy run with strides shows its easy pace.
   - **Done:** "Done" with a check, and the recorded distance, time, average pace and heart rate; the
@@ -479,9 +484,10 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
     the session is done, recorded or skipped; a missed one keeps it. The day's other session, a
     planned activity and the next run under a rest day show theirs in their quiet line. The week
     strip only reads it out.
-- **Rest:** a neutral panel, not a link. "Yesterday was hard. Today is when it pays off." after a done
-  run whose day was Threshold or Hard, a race or a tune-up, else "Nothing planned today.", or "Nothing
-  planned." on another day. Under it, the next run in its own colour.
+- **Rest:** a neutral panel, not a link. Today, "Plan says" stands above "Rest" and runs into it.
+  "Yesterday was hard. Today is when it pays off." after a done run whose day was Threshold or Hard, a
+  race or a tune-up, else "Nothing planned today.", or "Nothing planned." on another day. Under it,
+  the next run in its own colour.
 - **Rows:**
   - "Log run" today and on a missed run, "Add your treadmill speeds" on a waiting one, "How did it
     feel?" on a done run without an effort.

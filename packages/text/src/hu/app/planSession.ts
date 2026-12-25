@@ -126,6 +126,19 @@ export function sessionText(f: Format): PlanText['session'] {
       activity: 'Betervezett tevékenység',
       activityDone: 'Betervezett tevékenység · teljesítve',
     },
+    planSays: {
+      effort: {
+        1: 'Plan says: regeneráló',
+        2: 'Plan says: könnyű',
+        3: 'Plan says: közepes',
+        4: 'Plan says: küszöb',
+        5: 'Plan says: kemény',
+      },
+      race: 'Plan says: verseny',
+      tuneUp: 'Plan says: felkészülési verseny',
+      strength: 'Plan says: erősítés',
+      rest: 'Plan says:',
+    },
     strengthTitle: STRENGTH,
     strengthLength: ({ minutes, intensity }) =>
       `${f.minutes(minutes)}, ${INTENSITIES_IN_SENTENCE[intensity]}`,

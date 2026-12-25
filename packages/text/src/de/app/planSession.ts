@@ -124,6 +124,19 @@ export function sessionText(f: Format): PlanText['session'] {
       activity: 'Geplante Aktivität',
       activityDone: 'Geplante Aktivität · erledigt',
     },
+    planSays: {
+      effort: {
+        1: 'Plan says: Regeneration',
+        2: 'Plan says: locker',
+        3: 'Plan says: moderat',
+        4: 'Plan says: Schwelle',
+        5: 'Plan says: hart',
+      },
+      race: 'Plan says: Wettkampf',
+      tuneUp: 'Plan says: Testwettkampf',
+      strength: 'Plan says: Krafttraining',
+      rest: 'Plan says:',
+    },
     strengthTitle: STRENGTH,
     strengthLength: ({ minutes, intensity }) => `${f.minutes(minutes)}, ${INTENSITIES[intensity]}`,
     figure: {

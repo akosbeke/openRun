@@ -86,12 +86,12 @@ describe('DayPanel on a run day', () => {
   });
 
   it.each([
-    ['today', RUN_DAY],
-    ['to come', '2026-11-23'],
-    ['missed', '2026-12-01'],
-  ])('shows a run %s in its effort with the planned figures', (_state, today) => {
+    ['today', RUN_DAY, 'Plan says threshold'],
+    ['to come', '2026-11-23', 'Threshold'],
+    ['missed', '2026-12-01', 'Threshold'],
+  ])('shows a run %s in its effort with the planned figures', (_state, today, above) => {
     render(<DayPanel ctx={ctx(today)} date={RUN_DAY} />);
-    expect(kicker()).toBe('Threshold');
+    expect(kicker()).toBe(above);
     expect(title()).toBe(
       `${text.runName(cruise.nameId)}\n${unbroken(text.plan.session.size(cruise, 'km'))}`,
     );
@@ -153,6 +153,11 @@ describe('DayPanel on a run day', () => {
     expectLinkTo(cruise.id, RUN_DAY);
   });
 
+  it('says a treadmill run of today that waits for its speeds is recorded', () => {
+    render(<DayPanel ctx={ctx(RUN_DAY, { pendingIds: [cruise.id] })} date={RUN_DAY} />);
+    expect(kicker()).toBe('Recorded');
+  });
+
   it('shows a skipped run without colour, with the reason in place of the figures', () => {
     const plan = logged({ status: 'skipped', skipReason: 'tiredOrSore' });
     render(<DayPanel ctx={ctx(RUN_DAY, { plan })} date={RUN_DAY} />);
@@ -172,7 +177,7 @@ describe('DayPanel on a run day', () => {
     const day = '2026-12-14';
     expect(runOn(plan, day).templateId).toBe('easy-strides');
     const { unmount } = render(<DayPanel ctx={ctx(day, { plan })} date={day} />);
-    expect(kicker()).toBe('Easy');
+    expect(kicker()).toBe('Plan says easy');
     expect((panel() as HTMLElement).style.background).toBe('var(--fill-2)');
     expect(figures()[1]).toBe('Pace no faster than 6:17 /km');
     unmount();
@@ -242,7 +247,7 @@ describe('DayPanel on a race day', () => {
     const race = raceOf(plan);
     if (!race.forecast) throw new Error('expected a forecast');
     render(<DayPanel ctx={ctx(race.date, { plan })} date={race.date} />);
-    expect(kicker()).toBe('Race day');
+    expect(kicker()).toBe('Plan says race');
     expect(title()).toBe('Spring 10K\n10\u00a0km');
     expect(figureRows()).toEqual([
       ['Goal 50:00', `Fitness today ${text.format.raceTime(race.targetTimeS)}`],
@@ -262,6 +267,13 @@ describe('DayPanel on a race day', () => {
     ]);
     rerender(<DayPanel ctx={ctx(addDays(race.date, 1))} date={race.date} />);
     expect(kicker()).toBe('Race');
+  });
+
+  it('says Race day once the race of today has a result', () => {
+    const { date, distanceM } = raceOf(benchmark);
+    const goalResult = { distanceM, date, timeS: 3000 };
+    render(<DayPanel ctx={ctx(date, { goalResult })} date={date} />);
+    expect(kicker()).toBe('Race day');
   });
 
   it('shows a race name that looks like HTML as literal text', () => {
@@ -304,12 +316,14 @@ describe('DayPanel on a race day', () => {
     );
     const tuneUp = sessionsOn(plan, '2026-11-28').find((s) => s.kind === 'tuneUp');
     if (tuneUp?.kind !== 'tuneUp') throw new Error('expected a tune-up');
-    render(<DayPanel ctx={ctx('2026-11-28', { plan })} date="2026-11-28" />);
-    expect(kicker()).toBe('Tune-up');
+    const { rerender } = render(<DayPanel ctx={ctx('2026-11-28', { plan })} date="2026-11-28" />);
+    expect(kicker()).toBe('Plan says tune-up');
     expect(title()).toBe('Parkrun\n5\u00a0km');
     expect(figures()).toEqual([`Predicted ${text.format.raceTime(tuneUp.targetTimeS)}`]);
     expect(screen.queryByRole('img')).toBeNull();
     expectLinkTo(tuneUp.id, '2026-11-28');
+    rerender(<DayPanel ctx={ctx(RUN_DAY, { plan })} date="2026-11-28" />);
+    expect(kicker()).toBe('Tune-up');
   });
 });
 
@@ -318,7 +332,7 @@ describe('DayPanel without a run', () => {
     const strength = sessionsOn(benchmark, STRENGTH_DAY).find((s) => s.kind === 'strength');
     if (strength?.kind !== 'strength') throw new Error('expected strength');
     render(<DayPanel ctx={ctx(STRENGTH_DAY)} date={STRENGTH_DAY} />);
-    expect(kicker()).toBe('Strength');
+    expect(kicker()).toBe('Plan says strength');
     expect(title()).toBe('Upper body');
     expect(screen.getByText(`${strength.minutes} min, ${strength.intensity}`)).toBeTruthy();
     expect(figures()).toEqual([]);
@@ -328,14 +342,28 @@ describe('DayPanel without a run', () => {
 
   it('shows rest, and tomorrow’s run as a link under it', () => {
     render(<DayPanel ctx={ctx(REST_DAY)} date={REST_DAY} />);
+    expect(kicker()).toBe('Plan says');
     expect(title()).toBe('Rest');
-    expect(kicker()).toBe('');
     expect(screen.getByText('Nothing planned today.')).toBeTruthy();
     expect(panel()?.tagName).toBe('DIV');
     const next = runOn(benchmark, '2026-11-28');
     const link = screen.getByRole('link', { name: 'Tomorrow Structured fartlek, 6.1\u00a0km' });
     expect(link.getAttribute('href')).toBe(target(next.id, REST_DAY));
     expect(link.style.background).toBe(`var(--fill-${next.effort})`);
+  });
+
+  it.each([
+    ['to come', '2026-11-24'],
+    ['past', '2026-11-28'],
+  ])('says nothing above Rest on a day %s', (_state, today) => {
+    render(<DayPanel ctx={ctx(today)} date={REST_DAY} />);
+    expect(kicker()).toBe('');
+    expect(title()).toBe('Rest');
+  });
+
+  it('says only Strength above a strength day to come', () => {
+    render(<DayPanel ctx={ctx('2026-11-24')} date={STRENGTH_DAY} />);
+    expect(kicker()).toBe('Strength');
   });
 
   it('names the weekday of a next run that is not tomorrow', () => {
@@ -503,6 +531,11 @@ describe('DayPanel with a planned activity', () => {
     expect(within(activities()).getAllByRole('listitem')).toHaveLength(2);
   });
 
+  it('does not speak as the plan for an activity the runner planned for today', () => {
+    render(<DayPanel ctx={ctx(REST_DAY, { plan: hiked })} date={REST_DAY} />);
+    expect(kicker()).toBe('Planned activity');
+  });
+
   it('a past planned activity that was not done says only its effort', () => {
     const plan = withActivity(
       benchmark,
@@ -521,7 +554,7 @@ describe('DayPanel with a start time', () => {
 
   it('shows it beside the word above the title', () => {
     render(<DayPanel ctx={ctx(RUN_DAY, { startTimes })} date={RUN_DAY} />);
-    expect(kicker()).toBe('Threshold · 18:00');
+    expect(kicker()).toBe('Plan says threshold · 18:00');
   });
 
   it('shows none once the run is logged', async () => {

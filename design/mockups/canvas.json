@@ -369,6 +369,70 @@
       "h": 874,
       "title": "The move, before it is applied",
       "radius": 44
+    },
+    "V1-Voice-Easy.dc.html": {
+      "x": 0,
+      "y": 20978,
+      "w": 402,
+      "h": 874,
+      "title": "Easy day",
+      "radius": 44
+    },
+    "V2-Voice-Rest.dc.html": {
+      "x": 482,
+      "y": 20978,
+      "w": 402,
+      "h": 874,
+      "title": "Rest day",
+      "radius": 44
+    },
+    "V4-Voice-Race.dc.html": {
+      "x": 964,
+      "y": 20978,
+      "w": 402,
+      "h": 874,
+      "title": "Race day",
+      "radius": 44
+    },
+    "V5-Voice-Strength.dc.html": {
+      "x": 1446,
+      "y": 20978,
+      "w": 402,
+      "h": 874,
+      "title": "Strength day",
+      "radius": 44
+    },
+    "V6-Voice-Easy-HU.dc.html": {
+      "x": 1928,
+      "y": 20978,
+      "w": 402,
+      "h": 874,
+      "title": "Hungarian: easy day",
+      "radius": 44
+    },
+    "V7-Voice-Rest-HU.dc.html": {
+      "x": 2410,
+      "y": 20978,
+      "w": 402,
+      "h": 874,
+      "title": "Hungarian: rest day",
+      "radius": 44
+    },
+    "V8-Voice-Easy-DE.dc.html": {
+      "x": 2892,
+      "y": 20978,
+      "w": 402,
+      "h": 874,
+      "title": "German: easy day",
+      "radius": 44
+    },
+    "V9-Voice-Rest-DE.dc.html": {
+      "x": 3374,
+      "y": 20978,
+      "w": 402,
+      "h": 874,
+      "title": "German: rest day",
+      "radius": 44
     }
   },
   "order": [
@@ -416,7 +480,15 @@
     "P6-Paces-Zones.dc.html",
     "P7-Developer.dc.html",
     "P8-Drag-Across-Weeks.dc.html",
-    "P9-Move-Preview.dc.html"
+    "P9-Move-Preview.dc.html",
+    "V1-Voice-Easy.dc.html",
+    "V2-Voice-Rest.dc.html",
+    "V4-Voice-Race.dc.html",
+    "V5-Voice-Strength.dc.html",
+    "V6-Voice-Easy-HU.dc.html",
+    "V7-Voice-Rest-HU.dc.html",
+    "V8-Voice-Easy-DE.dc.html",
+    "V9-Voice-Rest-DE.dc.html"
   ],
   "notes": {
     "tB": {
@@ -481,6 +553,13 @@
       "text": "Plan screen redesign (#182)",
       "kind": "title1",
       "maxW": 4258
+    },
+    "tVoice": {
+      "x": 0,
+      "y": 20738,
+      "text": "Today speaks as the plan (#147)",
+      "kind": "title1",
+      "maxW": 3776
     }
   },
   "designSystems": []

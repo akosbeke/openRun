@@ -61,6 +61,21 @@ export function startTimeText(session: Session, ctx: DayContext, text: Text): st
   }
 }
 
+// What the plan says for today; nothing on another day, once the session is done, recorded or
+// skipped, or for an activity, which the runner planned
+export function planSays(session: Session, ctx: DayContext, text: Text): string | undefined {
+  if (sessionState(session, ctx) !== 'today') return undefined;
+  const words = text.plan.session.planSays;
+  switch (session.kind) {
+    case 'run':
+      return words.effort[dayEffort(session, ctx.plan.profile)];
+    case 'activity':
+      return undefined;
+    default:
+      return words[session.kind];
+  }
+}
+
 export function shownRange({ plan, end }: DayContext): { start: IsoDate; end: IsoDate } {
   const range = planRange(plan);
   return { start: range.start, end: end ?? range.end };
