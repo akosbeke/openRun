@@ -16,7 +16,7 @@ export const GARMIN: Text['garmin'] = {
   connecting: 'Csatlakozás…',
   offer:
     'A tervezett futásaid az intervals.icu ingyenes edzésoldalra kerülnek, az pedig továbbítja őket a Garminnak vagy a COROS-nak. Ha ott még nincs küszöbtempód a futáshoz, a Plan Says Run megadja a tervedben szereplőt. A COROS támogatása kísérleti.',
-  note: 'A tervezett futásaid az intervals.icu oldalra kerülnek, az pedig továbbítja őket a Garminnak vagy a COROS-nak. Akkor frissülnek, amikor a Plan Says Run meg van nyitva. A COROS támogatása kísérleti.',
+  note: 'A tervezett futásaid az intervals.icu oldalra kerülnek, az pedig továbbítja őket a Garminnak vagy a COROS-nak. Akkor frissülnek, amikor a Plan Says Run meg van nyitva. A Garmin a következő 7 nap futásait kapja meg, a mait is beleértve. Az újak néhány perc alatt érnek oda. A COROS támogatása kísérleti.',
   connectedAs: (name) => `Csatlakoztatva, fiók: ${name}`,
   connected: 'Csatlakoztatva',
   problem: {

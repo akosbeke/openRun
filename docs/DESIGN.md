@@ -858,7 +858,8 @@ light for the top level, T3 to T5 for the pages).
 under it. Back goes to Settings, or to Today when opened from its notice.
 - Not connected: "Connect intervals.icu", which opens its sign-in. The note says what is sent and that
   COROS is experimental. After a disconnect it says how removing the runs went.
-- Connected: intervals.icu with "Connected as …", a status row like the server's, and "Disconnect".
+- Connected: intervals.icu with "Connected as …", a status row like the server's, and "Disconnect". The
+  note also says that Garmin gets the runs of the next 7 days, and that new ones can take a few minutes.
 - **Status row,** the most pressing first: Access ended (grey dot, Connect again), "Can't reach
   intervals.icu", "Couldn't update your runs", "No watch connected", "Upload is turned off", runs that
   didn't reach the watch or couldn't be sent, "No threshold pace" and "Up to date" ("6 runs sent", green
