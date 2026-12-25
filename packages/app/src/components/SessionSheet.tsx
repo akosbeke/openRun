@@ -61,23 +61,28 @@ export const SessionSheet: FC<{
   const text = useText();
   const { adjust } = text;
   const words = adjust.sessionOption;
+  // A treadmill run waiting for its speeds is done
+  const recorded = pendingIds.includes(session.id);
   const move = (movable: Movable): Option => ({
     id: 'move',
     icon: 'swap',
     title: words.move.title,
     ...(moveDays(plan, movable, today, pendingIds, until).length > 0
       ? { sub: words.move.sub, onSelect: onMove }
-      : { sub: words.move.noFreeDay }),
+      : { sub: recorded ? adjust.sessionRecorded : words.move.noFreeDay }),
   });
   const shorten = (run: RunSession): Option => ({
     id: 'shorten',
     icon: 'bars',
     title: words.shorten.title,
-    ...(shortenLimits(plan, run.id, today) !== undefined
+    ...(shortenLimits(plan, run.id, today, pendingIds) !== undefined
       ? { sub: words.shorten.sub, onSelect: onShorten }
       : {
-          sub:
-            run.templateId === 'time-trial-5k' ? words.shorten.timeTrial : words.shorten.shortest,
+          sub: recorded
+            ? adjust.sessionRecorded
+            : run.templateId === 'time-trial-5k'
+              ? words.shorten.timeTrial
+              : words.shorten.shortest,
         }),
   });
   const heat = (run: RunSession): Option => {
@@ -86,9 +91,11 @@ export const SessionSheet: FC<{
       id: 'heat',
       icon: 'sliders',
       title: words.heat.title,
-      ...(off === undefined
-        ? { sub: words.heat.sub, onSelect: onHeat }
-        : { sub: words.heat.off[off] }),
+      ...(recorded
+        ? { sub: adjust.sessionRecorded }
+        : off === undefined
+          ? { sub: words.heat.sub, onSelect: onHeat }
+          : { sub: words.heat.off[off] }),
     };
   };
   const options: Option[] = [

@@ -186,9 +186,9 @@ function shortenTarget(
     distance?: number;
     minutes?: number;
   };
-  const { today } = ctx.data;
+  const { today, waiting } = ctx.data;
   const unit = unitOf(ctx.data);
-  const limits = shortenLimits(plan, sessionId, today);
+  const limits = shortenLimits(plan, sessionId, today, waiting);
   if (!limits) throw new InvalidRequestError('sessionId', 'is not a run that can be shortened');
   // As the app's sheet: a plan by distance shortens a run with a distance in the unit
   const byDistance =

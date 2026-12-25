@@ -275,11 +275,34 @@ function inPlan(
   return day;
 }
 
-export function hotDay(plan: Plan, day: HotDay, today: IsoDate): Proposal {
+// A run done on a treadmill keeps the paces it was run at while its speeds are still to be typed.
+// Unlike a log, nothing in the plan says so, so the day itself is refused
+function checkNotWaiting(
+  plan: Plan,
+  date: IsoDate,
+  field: string,
+  waiting: readonly string[],
+): void {
+  const runs = plan.weeks.flatMap((w) => w.sessions).filter((s) => s.date === date);
+  if (runs.some((s) => waiting.includes(s.id))) {
+    throw new InvalidRequestError(field, 'a logged session cannot be eased', {
+      code: 'session-logged',
+      params: { action: 'ease' },
+    });
+  }
+}
+
+export function hotDay(
+  plan: Plan,
+  day: HotDay,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal {
   checkedInput(plan);
   isoDate(today, 'today');
   const checked = object(day, 'day', ['date', 'celsius']);
   const date = inPlan(plan, checked.date, 'day.date', today);
+  checkNotWaiting(plan, date, 'day.date', waiting);
   const celsius = int(checked.celsius, 'day.celsius', HEAT_MIN_C, HEAT_MAX_C, {
     code: 'heat-range',
     params: { minC: HEAT_MIN_C, maxC: HEAT_MAX_C },
@@ -288,10 +311,16 @@ export function hotDay(plan: Plan, day: HotDay, today: IsoDate): Proposal {
   return checkedProposal(plan, withRecords(plan, [...records, { kind: 'heat', date, celsius }]));
 }
 
-export function clearHotDay(plan: Plan, date: IsoDate, today: IsoDate): Proposal {
+export function clearHotDay(
+  plan: Plan,
+  date: IsoDate,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal {
   checkedInput(plan);
   isoDate(today, 'today');
   const day = inPlan(plan, date, 'date', today);
+  checkNotWaiting(plan, day, 'date', waiting);
   const records = plan.adjustments ?? [];
   const kept = records.filter((r) => !(r.kind === 'heat' && r.date === day));
   if (kept.length === records.length)

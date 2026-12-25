@@ -27,7 +27,7 @@ import { EngineFaultError, InvalidRequestError, PlanInvariantError } from './err
 import { generateWithHorizon, sortSessions, withSessions } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
-import { carryLog, doneDays, logFor, pruneLog, runById } from './log.js';
+import { carryLog, doneDays, isDone, pruneLog, runById } from './log.js';
 import { isEarlyWeekRace } from './phases.js';
 import { clearForActivity, placeActivity } from './plannedactivity.js';
 import type { ProblemDate } from './problem.js';
@@ -820,10 +820,6 @@ function movers(
 
 const sessionById = (plan: Plan, id: string): Session | undefined =>
   plan.weeks.flatMap((w) => w.sessions).find((s) => s.id === id);
-
-// Logged, or done on a treadmill and waiting for its speeds
-const isDone = (plan: Plan, id: string, waiting: readonly string[]): boolean =>
-  waiting.includes(id) || logFor(plan, id) !== undefined;
 
 // The session, or why it cannot move to any day
 function movableSession(
