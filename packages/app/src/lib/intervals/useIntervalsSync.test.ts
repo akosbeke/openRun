@@ -201,6 +201,23 @@ describe('useIntervalsSync', () => {
     expect(result.current.state.kind).toBe('updating');
   });
 
+  it('still looks again when the update that sent the runs was overtaken by a newer one', async () => {
+    connected();
+    let first: (events: unknown[]) => void = () => undefined;
+    api.events.mockReturnValueOnce(new Promise((resolve) => (first = resolve)));
+    const { result } = open();
+    await waitFor(() => expect(api.events).toHaveBeenCalledOnce());
+    // By the second update all is there
+    api.events.mockImplementation(async () =>
+      api.add.mock.calls.map(([w], i) => ({ ...w, id: i + 1, type: 'Run', refused: false })),
+    );
+    await comeBack();
+    await act(async () => first([]));
+    await waitFor(() => expect(result.current.state.kind).toBe('on'));
+    expect(api.add).toHaveBeenCalled();
+    expect(result.current.state).toMatchObject({ checking: true });
+  });
+
   it('tells that a disconnect could not be stored, also when the removal fails', async () => {
     connected();
     const { result } = open();
