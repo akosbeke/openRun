@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react';
 import { expectNoKm } from '../../../test/miles';
-import { continueButton, isDisabled, renderStep } from '../../../test/setupFlow';
+import { continueButton, isDisabled, isOff, renderStep } from '../../../test/setupFlow';
 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const ceiling = () => screen.getByLabelText('Weekly ceiling, km').textContent;
@@ -27,7 +27,7 @@ describe('BaseStep', () => {
 
   it('stops the ceiling at its lowest value', () => {
     renderStep('base', { kind: 'base', base: { ceilingKm: 10 } });
-    expect(isDisabled(screen.getByRole('button', { name: 'Lower ceiling' }))).toBe(true);
+    expect(isOff(screen.getByRole('button', { name: 'Lower ceiling' }))).toBe(true);
   });
 
   it('offers an open-ended base', () => {
@@ -64,7 +64,7 @@ describe('BaseStep', () => {
     const base = { ceilingKm: miles * 1.609344 };
     renderStep('base', { kind: 'base', base }, { unit: 'mi' });
     expect(milesCeiling()).toBe(String(miles));
-    expect(isDisabled(screen.getByRole('button', { name }))).toBe(true);
+    expect(isOff(screen.getByRole('button', { name }))).toBe(true);
   });
 
   it('shows a stored ceiling above the range in miles and only lowers it', () => {
@@ -74,7 +74,7 @@ describe('BaseStep', () => {
       { unit: 'mi' },
     );
     expect(milesCeiling()).toBe('125');
-    expect(isDisabled(screen.getByRole('button', { name: 'Higher ceiling' }))).toBe(true);
+    expect(isOff(screen.getByRole('button', { name: 'Higher ceiling' }))).toBe(true);
     expect(draft().base?.ceilingKm).toBe(200);
     press('Lower ceiling');
     expect(milesCeiling()).toBe('120');
@@ -98,7 +98,7 @@ describe('BaseStep', () => {
   ])('shows a stored ceiling of %i km as it is and steps up to %i', (km, next) => {
     const { draft } = renderStep('base', { kind: 'base', base: { ceilingKm: km } });
     expect(ceiling()).toBe(String(km));
-    expect(isDisabled(screen.getByRole('button', { name: 'Lower ceiling' }))).toBe(km <= 10);
+    expect(isOff(screen.getByRole('button', { name: 'Lower ceiling' }))).toBe(km <= 10);
     press('Higher ceiling');
     expect(ceiling()).toBe(String(next));
     expect(draft().base?.ceilingKm).toBe(next);

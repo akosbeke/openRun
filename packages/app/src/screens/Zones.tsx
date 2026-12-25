@@ -15,6 +15,7 @@ import { BackToActivity } from '../components/BackToActivity';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
+import { StepButton } from '../components/ui/StepButton';
 import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
 
@@ -118,22 +119,18 @@ export function Zones({
               </output>
               <span className="zones-unit">{words.unit}</span>
               <div className="stepper">
-                <button
-                  type="button"
-                  aria-label={maxHr.lower}
-                  disabled={zones.maxHr <= MAX_HR_RANGE.min}
+                <StepButton
+                  label={maxHr.lower}
+                  sign="−"
+                  off={zones.maxHr <= MAX_HR_RANGE.min}
                   onClick={() => change('max', () => setMaxHr(setting, zones.maxHr - 1))}
-                >
-                  −
-                </button>
-                <button
-                  type="button"
-                  aria-label={maxHr.raise}
-                  disabled={zones.maxHr >= MAX_HR_RANGE.max}
+                />
+                <StepButton
+                  label={maxHr.raise}
+                  sign="+"
+                  off={zones.maxHr >= MAX_HR_RANGE.max}
                   onClick={() => change('max', () => setMaxHr(setting, zones.maxHr + 1))}
-                >
-                  +
-                </button>
+                />
               </div>
             </div>
             <p className="activity-note">
@@ -150,22 +147,18 @@ export function Zones({
               </output>
               <span className="zones-unit">{words.unit}</span>
               <div className="stepper">
-                <button
-                  type="button"
-                  aria-label={rest.lower}
-                  disabled={restHr <= REST_HR_RANGE.min}
+                <StepButton
+                  label={rest.lower}
+                  sign="−"
+                  off={restHr <= REST_HR_RANGE.min}
                   onClick={() => change('rest', () => setRestHr(setting, restHr - 1))}
-                >
-                  −
-                </button>
-                <button
-                  type="button"
-                  aria-label={rest.raise}
-                  disabled={restHr >= REST_HR_RANGE.max}
+                />
+                <StepButton
+                  label={rest.raise}
+                  sign="+"
+                  off={restHr >= REST_HR_RANGE.max}
                   onClick={() => change('rest', () => setRestHr(setting, restHr + 1))}
-                >
-                  +
-                </button>
+                />
               </div>
             </div>
             <p className="activity-note">

@@ -40,9 +40,11 @@ describe('WeekStep', () => {
 
   it('changes runs per week within 2 to 7', () => {
     const { draft } = renderStep('week', { kind: 'race', week: { runsPerWeek: 7 } });
-    expect((screen.getByRole('button', { name: 'More runs' }) as HTMLButtonElement).disabled).toBe(
-      true,
+    expect(screen.getByRole('button', { name: 'More runs' }).getAttribute('aria-disabled')).toBe(
+      'true',
     );
+    press('More runs');
+    expect(draft().week?.runsPerWeek).toBe(7);
     press('Fewer runs');
     expect(draft().week?.runsPerWeek).toBe(6);
   });

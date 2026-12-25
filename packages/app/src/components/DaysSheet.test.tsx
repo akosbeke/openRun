@@ -164,13 +164,13 @@ describe('DaysSheet', () => {
 
   it('allows 1 run a week for a base plan', () => {
     show(fixturePlans.baseOpenEnded);
-    while (!fewer().disabled) fireEvent.click(fewer());
+    for (let i = 0; i < 8; i++) fireEvent.click(fewer());
     expect(runs()).toBe('1');
   });
 
   it('stops a race plan at 2 runs a week', () => {
     show();
-    while (!fewer().disabled) fireEvent.click(fewer());
+    for (let i = 0; i < 8; i++) fireEvent.click(fewer());
     expect(runs()).toBe('2');
   });
 
