@@ -26,6 +26,8 @@ export interface AppDeps {
   config: Config;
   db: Database;
   clock: Clock;
+  /** The product version, with the commit of a build between releases. */
+  version: string;
   log: (line: LogLine) => void;
   /** Defaults to scrypt, 2 hashes at once. */
   hasher?: PasswordHasher;
@@ -37,7 +39,9 @@ export interface AppDeps {
 
 export function createApp(deps: AppDeps): Server {
   const router = new Router();
-  router.get('/health', () => json(200, { status: 'ok', app: 'openrun', server: SYNC_VERSION }));
+  router.get('/health', () =>
+    json(200, { status: 'ok', app: 'openrun', server: SYNC_VERSION, version: deps.version }),
+  );
   router.get('/style.css', () => ({
     status: 200,
     contentType: 'text/css; charset=utf-8',

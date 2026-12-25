@@ -9,6 +9,9 @@ import { ADMIN, Browser, fastDerive, startTestServer } from './test-helpers.js';
 
 const NOW = '2026-12-20T08:00:00Z';
 
+// main.ts finds the root package.json from where it is built, not from src
+vi.mock('./version.js', () => ({ readVersion: () => '1.2.3' }));
+
 // As the last test version left it, with one account
 function oldDatabase(file: string, passwordHash: string): DatabaseSync {
   const old = new DatabaseSync(file);

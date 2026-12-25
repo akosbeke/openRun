@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the image, starts it with Compose on a fresh data folder, and drives the first run:
 # the setup link, the admin, a device key through /authorize and /api/token, an upload and two
-# operations. Needs Docker, curl and openssl. Never prints the device key or the cookies.
+# operations. Needs Docker, curl, openssl and git. Never prints the device key or the cookies.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -9,6 +9,8 @@ cd "$(dirname "$0")/.."
 export PORT="${SMOKE_PORT:-18080}"
 export PUBLIC_URL="http://localhost:$PORT"
 export TRUST_PROXY=false
+COMMIT="$(git rev-parse HEAD)"
+export COMMIT
 BASE="$PUBLIC_URL"
 TMP="$(mktemp -d)"
 mkdir "$TMP/data"
@@ -47,8 +49,10 @@ for _ in $(seq 1 30); do
   curl -sf "$BASE/health" >/dev/null && break
   sleep 1
 done
-curl -sf "$BASE/health" >/dev/null || fail "no answer on /health"
-echo "ok: /health"
+health="$(curl -sf "$BASE/health")" || fail "no answer on /health"
+root_version="$(sed -n 's/^ *"version": "\([^"]*\)",*$/\1/p' ../../package.json)"
+[ "$(field version "$health")" = "$root_version+${COMMIT:0:8}" ] || fail "/health answered $health"
+echo "ok: /health (version $(field version "$health"))"
 
 setup_url=""
 for _ in $(seq 1 10); do

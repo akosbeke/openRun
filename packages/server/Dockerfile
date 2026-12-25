@@ -22,7 +22,8 @@ RUN npm run build -w @plansays/server
 COPY packages/capacitor-watch packages/capacitor-watch
 COPY packages/app packages/app
 # Not build:server, whose type check takes 1 GB of memory
-RUN npm exec -w @plansays/app -- vite build --mode server
+ARG COMMIT=
+RUN COMMIT="$COMMIT" npm exec -w @plansays/app -- vite build --mode server
 
 FROM node:24-slim
 ENV NODE_ENV=production DATA_DIR=/data PORT=8080
@@ -44,6 +45,9 @@ COPY --from=build /app/packages/coach/dist packages/coach/dist
 COPY --from=build /app/packages/server/dist packages/server/dist
 COPY --from=build /app/packages/app/dist-server packages/app/dist-server
 RUN mkdir /data && chown node:node /data
+# Last, so a new commit keeps the layers above cached
+ARG COMMIT=
+ENV COMMIT=$COMMIT
 USER node
 VOLUME /data
 EXPOSE 8080

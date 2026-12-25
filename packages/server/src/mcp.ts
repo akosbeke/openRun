@@ -12,13 +12,7 @@ import {
   type Preview,
 } from '@plansays/coach';
 import { InvalidRequestError, type ChangeNote, type TrackPoint } from '@plansays/engine';
-import {
-  InvalidDocumentError,
-  SYNC_VERSION,
-  emptyDocument,
-  isRecord,
-  type Operation,
-} from '@plansays/training';
+import { InvalidDocumentError, emptyDocument, isRecord, type Operation } from '@plansays/training';
 import type { AppDeps } from './app.js';
 import { requireAssistant } from './assistants.js';
 import type { Database } from './db.js';
@@ -264,7 +258,7 @@ export function registerMcp(router: Router, deps: AppDeps): void {
       },
     };
     const reply = handleMessage(ctx, message, {
-      serverInfo: { name: 'openrun', title: 'Plan Says Run', version: SYNC_VERSION },
+      serverInfo: { name: 'openrun', title: 'Plan Says Run', version: deps.version },
     }) as { id: Id; error?: { code: number }; result?: { isError?: boolean } } | undefined;
     if (previews.size === 0) books.delete(assistant.deviceId);
     if (!reply) throw new Error('A request got no reply');

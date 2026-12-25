@@ -8,7 +8,6 @@ import {
   applyOperation,
   emptyDocument,
   fingerprint,
-  SYNC_VERSION,
   makeOperation,
   type Operation,
   type OperationBody,
@@ -258,7 +257,7 @@ describe('the /mcp transport', () => {
     expect(res.body.result.serverInfo).toEqual({
       name: 'openrun',
       title: 'Plan Says Run',
-      version: SYNC_VERSION,
+      version: '1.2.3+28247f5b',
     });
     expect(res.body.result.instructions).toContain('open Plan Says Run to put it on their Watch');
     expect(res.headers.get('mcp-session-id')).toBeNull();
