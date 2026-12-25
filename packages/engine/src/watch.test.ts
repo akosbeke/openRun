@@ -9,7 +9,7 @@ import { generatePlan } from './generate.js';
 import { pacedReps, plannedKph, plannedSteps, stepPace } from './log.js';
 import { runWalkSession } from './runwalk.js';
 import type { Plan, RunSession, Session, SessionLog, Step } from './types.js';
-import { isStepLabel, watchSchedule, watchWorkout } from './watch.js';
+import { isStepLabel, runsAhead, watchSchedule, watchWorkout } from './watch.js';
 
 const plan = generatePlan(benchmarkRequest());
 const runs = plan.weeks.flatMap((w) => w.sessions).filter((s): s is RunSession => s.kind === 'run');
@@ -409,5 +409,48 @@ describe('watchSchedule in heat', () => {
       workout?.cooldown,
     ];
     expect(steps.every((s) => s?.speedAlert === undefined)).toBe(true);
+  });
+});
+
+describe('runsAhead', () => {
+  const next = generatePlan(followOn(plan));
+  const ahead = (today: string, days: number) =>
+    runsAhead([plan, next], today, days).map(({ plan: p, run }) => [
+      p === plan ? 'current' : 'next',
+      run.date,
+    ]);
+
+  it('takes the runs of the given days from both plans of a chain, each with its plan', () => {
+    const today = addDays(chainEnd(plan, next), -6);
+    const last = addDays(today, 13);
+    const found = ahead(today, 14);
+    const datesOf = (p: Plan, from: string, to: string) =>
+      p.weeks
+        .flatMap((w) => w.sessions)
+        .filter((s) => s.kind === 'run' && s.date >= from && s.date <= to)
+        .map((s) => s.date);
+    const current = datesOf(plan, today, chainEnd(plan, next));
+    const following = datesOf(next, today, last);
+    expect(current.length).toBeGreaterThan(0);
+    expect(following.length).toBeGreaterThan(0);
+    expect(found).toEqual([
+      ...current.map((d) => ['current', d]),
+      ...following.map((d) => ['next', d]),
+    ]);
+  });
+
+  it('starts today and ends on the last of the days', () => {
+    const { date } = banded;
+    expect(ahead(date, 1)).toEqual([['current', date]]);
+    expect(ahead(addDays(date, 1), 7).map(([, d]) => d)).not.toContain(date);
+    expect(ahead(addDays(date, -7), 7).map(([, d]) => d)).not.toContain(date);
+    expect(ahead(addDays(date, -7), 8).map(([, d]) => d)).toContain(date);
+  });
+
+  it('keeps a run that is logged', () => {
+    const log: SessionLog[] = [{ sessionId: banded.id, date: banded.date, status: 'done' }];
+    expect(runsAhead([{ ...plan, log }], banded.date, 1).map(({ run }) => run.id)).toEqual([
+      banded.id,
+    ]);
   });
 });

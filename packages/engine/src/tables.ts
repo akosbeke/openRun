@@ -589,6 +589,7 @@ export const EFFORT_THRESHOLDS = {
   long: { easy: 4, hard: 8 },
 } as const;
 export const WATCH_DAYS = 7;
+export const INTERVALS_DAYS = 14; // sent to intervals.icu, today included
 // A distance step with no pace target is estimated at this pace (s/km); an open step at this length (s)
 export const FALLBACK_PACE = 420;
 export const OPEN_STEP_S = 300;

@@ -117,15 +117,14 @@ export function watchWorkout(
   };
 }
 
-// The next WATCH_DAYS of every plan in a chain, in order; a plan's sessions after its chain end
-// give way to the plan that follows it
-export function watchSchedule(
+// The runs of a chain's plans from today on, in order, each with its plan; a plan's sessions after its
+// chain end give way to the plan that follows it. days: how many, today included
+export function runsAhead(
   plans: readonly Plan[],
   today: IsoDate,
-  indoor: readonly string[],
-  unit: DistanceUnit,
-): WatchWorkout[] {
-  const last = addDays(isoDate(today, 'today'), WATCH_DAYS - 1);
+  days: number,
+): { readonly plan: Plan; readonly run: RunSession }[] {
+  const last = addDays(isoDate(today, 'today'), days - 1);
   return plans
     .flatMap((plan, i) => {
       const next = plans[i + 1];
@@ -134,13 +133,21 @@ export function watchSchedule(
         .flatMap((w) => w.sessions)
         .filter(
           (s): s is RunSession =>
-            s.kind === 'run' &&
-            s.date >= today &&
-            s.date <= last &&
-            s.date <= end &&
-            !logFor(plan, s.id),
-        );
+            s.kind === 'run' && s.date >= today && s.date <= last && s.date <= end,
+        )
+        .map((run) => ({ plan, run }));
     })
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((s) => watchWorkout(s, indoor.includes(s.id) ? 'treadmill' : 'outdoor', unit));
+    .sort((a, b) => a.run.date.localeCompare(b.run.date));
+}
+
+// The next WATCH_DAYS, without the runs that are logged
+export function watchSchedule(
+  plans: readonly Plan[],
+  today: IsoDate,
+  indoor: readonly string[],
+  unit: DistanceUnit,
+): WatchWorkout[] {
+  return runsAhead(plans, today, WATCH_DAYS)
+    .filter(({ plan, run }) => !logFor(plan, run.id))
+    .map(({ run }) => watchWorkout(run, indoor.includes(run.id) ? 'treadmill' : 'outdoor', unit));
 }
