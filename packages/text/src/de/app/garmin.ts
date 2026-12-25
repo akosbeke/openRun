@@ -18,7 +18,7 @@ export const GARMIN: Text['garmin'] = {
   connecting: 'Wird verbunden…',
   offer:
     'Deine geplanten Läufe gehen an intervals.icu, eine kostenlose Trainingsseite, die sie an Garmin oder COROS weitergibt. Wenn dort noch keine Schwellenpace fürs Laufen steht, trägt Plan Says Run die aus deinem Plan ein. COROS ist experimentell.',
-  note: 'Deine geplanten Läufe gehen an intervals.icu, das sie an Garmin oder COROS weitergibt. Sie werden aktualisiert, während Plan Says Run geöffnet ist. COROS ist experimentell.',
+  note: 'Deine geplanten Läufe gehen an intervals.icu, das sie an Garmin oder COROS weitergibt. Sie werden aktualisiert, während Plan Says Run geöffnet ist. Garmin bekommt die Läufe der nächsten 7 Tage, heute eingeschlossen. Neue können ein paar Minuten brauchen. COROS ist experimentell.',
   connectedAs: (name) => `Verbunden als ${name}`,
   connected: 'Verbunden',
   problem: {

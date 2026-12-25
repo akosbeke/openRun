@@ -29,7 +29,7 @@ export const garminText = (plural: Plural) => ({
   offer:
     'Your planned runs go to intervals.icu, a free training site, which passes them to Garmin or COROS. If it has no threshold pace for running yet, Plan Says Run adds the one from your plan. COROS is experimental.',
   // While connected
-  note: 'Your planned runs go to intervals.icu, which passes them to Garmin or COROS. They are updated while Plan Says Run is open. COROS is experimental.',
+  note: 'Your planned runs go to intervals.icu, which passes them to Garmin or COROS. They are updated while Plan Says Run is open. Garmin gets the runs of the next 7 days, today included. New ones can take a few minutes. COROS is experimental.',
   connectedAs: (name: string): string => `Connected as ${name}`,
   connected: 'Connected',
   problem: PROBLEMS,
