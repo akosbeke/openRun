@@ -93,6 +93,8 @@ Reference clone: `reference/openGym` (AGPL-3.0, which matters if you copy code f
   for Garmin's own developer access is the next step.
   - Lengths in km, miles, metres and minutes and paces per km and mile arrive exactly.
   - A pace inside the name of a step is taken as its target, unless it is in brackets.
+  - Workouts have to be saved in one request (`events/bulk`). Saved one after another, the last ones often
+    don't reach Garmin until the next change in the coming 7 days.
   - It passes on only the next 7 days, today included, and new workouts can take some minutes to arrive.
   - The watch shows paces only when a threshold pace for running is set at intervals.icu.
 - **Other ways with Garmin:**

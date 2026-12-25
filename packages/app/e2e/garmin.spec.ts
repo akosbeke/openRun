@@ -82,7 +82,6 @@ async function intervals(page: Page) {
     garmin: true,
     upload: true,
     threshold: null as number | null,
-    refuses: false,
     authorization: undefined as string | undefined,
   };
   let next = 100;
@@ -98,7 +97,6 @@ async function intervals(page: Page) {
     site.authorization = request.headers()['authorization'];
     const answer = (json: unknown) => route.fulfill({ status: 200, headers, json });
     if (site.status !== 200) return route.fulfill({ status: site.status, headers, json: {} });
-    const id = Number(pathname.split('/').at(-1));
     if (pathname.endsWith('/connections')) {
       return answer({ garmin_training_connected: site.garmin, coros_connected: false });
     }
@@ -106,16 +104,18 @@ async function intervals(page: Page) {
       site.threshold = (request.postDataJSON() as { threshold_pace: number }).threshold_pace;
       return answer({});
     }
-    if (pathname.endsWith('/events')) {
-      if (request.method() === 'GET') return answer(site.events);
-      const sent = request.postDataJSON() as Omit<Event, 'id' | 'name' | 'start_date_local'> &
-        Pick<Event, 'name' | 'start_date_local'>;
-      const push = site.refuses ? { push_errors: [{ service: 'GARMIN' }] } : {};
-      site.events.push({ ...sent, ...push, id: next++ });
-      return answer({});
+    if (pathname.endsWith('/events')) return answer(site.events);
+    if (pathname.endsWith('/events/bulk')) {
+      for (const sent of request.postDataJSON() as Event[]) {
+        const there = site.events.find((e) => e['external_id'] === sent['external_id']);
+        if (there) Object.assign(there, sent);
+        else site.events.push({ ...sent, id: next++ });
+      }
+      return answer([]);
     }
-    if (pathname.includes('/events/')) {
-      if (request.method() === 'DELETE') site.events = site.events.filter((e) => e.id !== id);
+    if (pathname.endsWith('/events/bulk-delete')) {
+      const gone = (request.postDataJSON() as Event[]).map(({ id }) => id);
+      site.events = site.events.filter((e) => !gone.includes(e.id));
       return answer({});
     }
     return answer({

@@ -104,16 +104,32 @@ async function ifAllowed<T>(what: string, task: Promise<T>): Promise<T | undefin
   }
 }
 
-// One workout that intervals.icu refuses must not hold up the others. Returns whether it worked
+// Returns whether intervals.icu took it
 async function attempt(write: () => Promise<void>): Promise<boolean> {
   try {
     await write();
     return true;
   } catch (e) {
     if (!(e instanceof IntervalsError) || e.reason !== 'failed') throw e;
-    console.error('intervals.icu refused a change to a workout');
+    console.error('intervals.icu refused a change to its workouts');
     return false;
   }
+}
+
+// All at once. When that is refused one by one, so that one workout doesn't hold up the others.
+// Returns how many were refused; it stops when goOn says so
+async function writeAll<T>(
+  items: readonly T[],
+  write: (items: readonly T[]) => Promise<void>,
+  goOn: () => boolean = () => true,
+): Promise<number> {
+  if (items.length === 0 || (await attempt(() => write(items)))) return 0;
+  if (items.length === 1) return 1;
+  let refused = 0;
+  for (const item of items) {
+    if (goOn() && !(await attempt(() => write([item])))) refused++;
+  }
+  return refused;
 }
 
 type Known<K extends 'athlete' | 'connections'> =
@@ -133,11 +149,8 @@ function watchLink(connected: Known<'connections'>, athlete: Known<'athlete'>): 
 // Removes the app's workouts from today on
 async function removeWorkouts(client: IntervalsClient, today: IsoDate): Promise<void> {
   const found = await client.events(today, addDays(today, LOOK_AHEAD_DAYS));
-  let all = true;
-  for (const id of intervalsChanges([], found, today).remove) {
-    all = (await attempt(() => client.remove(id))) && all;
-  }
-  if (!all) throw new IntervalsError('failed');
+  const refused = await writeAll(intervalsChanges([], found, today).remove, client.remove);
+  if (refused > 0) throw new IntervalsError('failed');
 }
 
 type Account = { readonly id: string | undefined };
@@ -228,30 +241,18 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
       return workout === undefined ? [] : [{ id: e.id, workout }];
     });
     const again = refused.filter(({ id }) => !retried.has(id));
-    const puts = [
-      ...change.map(
-        ({ id, workout }) =>
-          () =>
-            api.change(id, workout),
-      ),
-      ...add.map((workout) => () => api.add(workout)),
-      ...again.map(({ id, workout }) => () => {
-        retried.add(id);
-        return api.change(id, workout);
-      }),
+    const toSave = [
+      ...change.map(({ workout }) => workout),
+      ...add,
+      ...again.map((r) => r.workout),
     ];
-    let outdated = 0;
-    for (const id of remove) {
-      // Disconnected meanwhile
-      if (!isCurrent()) return undefined;
-      if (!(await attempt(() => api.remove(id)))) outdated++;
-    }
-    let failed = 0;
-    for (const put of puts) {
-      if (!isCurrent()) return undefined;
-      if (await attempt(put)) wrote = true;
-      else failed++;
-    }
+    // Not current: disconnected meanwhile
+    if (!isCurrent()) return undefined;
+    const outdated = await writeAll(remove, api.remove, isCurrent);
+    if (!isCurrent()) return undefined;
+    for (const { id } of again) retried.add(id);
+    const failed = await writeAll(toSave, api.save, isCurrent);
+    if (toSave.length > failed) wrote = true;
     if (outdated > 0) return { kind: 'failed' };
     // The ones sent again count as sent until the next check
     const stillRefused = refused.length - again.length;

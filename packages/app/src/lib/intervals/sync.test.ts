@@ -59,11 +59,14 @@ function setUp({
   const calls: string[] = [];
   const failing = new Map<string, IntervalsFailure>(); // a call, or a call on one workout
   let during: ((call: string) => void) | undefined;
-  const did = async (call: Call, what = '') => {
-    const said = `${call}${what && ` ${what}`}`;
+  const did = async (call: Call, ...what: (string | number)[]) => {
+    const said = [call, ...what].join(' ');
     if (!['events', 'athlete', 'connections'].includes(call)) calls.push(said);
     during?.(said);
-    const reason = failing.get(said) ?? failing.get(call);
+    // One that is refused fails the whole request
+    const reason = [call, said, ...what.map((w) => `${call} ${w}`)]
+      .map((c) => failing.get(c))
+      .find(Boolean);
     if (reason !== undefined) throw new IntervalsError(reason);
   };
   const client: IntervalsClient = {
@@ -71,9 +74,8 @@ function setUp({
       await did('events');
       return [...state.found];
     },
-    add: (w) => did('add', w.externalId),
-    change: (id) => did('change', String(id)),
-    remove: (id) => did('remove', String(id)),
+    save: (workouts) => did('save', ...workouts.map((w) => w.externalId)),
+    remove: (ids) => did('remove', ...ids),
     async athlete() {
       await did('athlete');
       return { thresholdMps: threshold ?? 'none', uploads };
@@ -82,7 +84,7 @@ function setUp({
       await did('connections');
       return connected;
     },
-    setThreshold: (mps) => did('setThreshold', String(mps)),
+    setThreshold: (mps) => did('setThreshold', mps),
     disconnect: () => did('disconnect'),
   };
   const state = { held, wanted, found };
@@ -144,7 +146,8 @@ describe('updating intervals.icu', () => {
       found: [own, eventOf(1, workout(1), { name: 'Old' }), eventOf(3, workout(3))],
     });
     expect(await sync.update()).toEqual(fine);
-    expect(calls).toEqual(['remove 3', 'change 1', 'add plansays:c/2']);
+    // In one request: Garmin can miss the last of several sent one by one
+    expect(calls).toEqual(['remove 3', 'save plansays:c/1 plansays:c/2']);
   });
 
   it('writes nothing when all is there', async () => {
@@ -228,25 +231,30 @@ describe('updating intervals.icu', () => {
     });
     // Not known yet whether it is refused again
     expect(await s.sync.update()).toMatchObject({ sent: 2, refused: 0, wrote: true });
-    expect(s.calls).toEqual(['change 1']);
+    expect(s.calls).toEqual(['save plansays:c/1']);
     expect(await s.sync.update()).toMatchObject({ sent: 1, refused: 1, wrote: false });
-    expect(s.calls).toEqual(['change 1']);
+    expect(s.calls).toEqual(['save plansays:c/1']);
     s.state.found = [eventOf(1, workout(1)), eventOf(2, workout(2))];
     expect(await s.sync.update()).toMatchObject({ sent: 2, refused: 0 });
   });
 
   it('sends the others when intervals.icu refuses one', async () => {
     const s = setUp({ found: [eventOf(1, workout(1), { name: 'Old' }), eventOf(3, workout(3))] });
-    s.fail('change 1', 'failed');
-    expect(await s.sync.update()).toMatchObject({ kind: 'on', sent: 1, unsent: 1 });
-    expect(s.calls).toEqual(['remove 3', 'change 1', 'add plansays:c/2']);
+    s.fail('save plansays:c/1', 'failed');
+    expect(await s.sync.update()).toMatchObject({ kind: 'on', sent: 1, unsent: 1, wrote: true });
+    expect(s.calls).toEqual([
+      'remove 3',
+      'save plansays:c/1 plansays:c/2',
+      'save plansays:c/1',
+      'save plansays:c/2',
+    ]);
   });
 
   it('has failed when an outdated workout stays, but sends the others', async () => {
     const s = setUp({ found: [eventOf(3, workout(3))] });
     s.fail('remove 3', 'failed');
     expect(await s.sync.update()).toEqual({ kind: 'failed' });
-    expect(s.calls).toEqual(['remove 3', 'add plansays:c/1', 'add plansays:c/2']);
+    expect(s.calls).toEqual(['remove 3', 'save plansays:c/1 plansays:c/2']);
     // What it sent is told by the next one that works
     s.works();
     s.state.found = [eventOf(1, workout(1)), eventOf(2, workout(2))];
@@ -256,9 +264,9 @@ describe('updating intervals.icu', () => {
 
   it('stops at once when intervals.icu can’t be reached', async () => {
     const s = setUp({ found: [] });
-    s.fail('add', 'offline');
+    s.fail('save', 'offline');
     expect(await s.sync.update()).toEqual({ kind: 'offline' });
-    expect(s.calls).toEqual(['add plansays:c/1']);
+    expect(s.calls).toEqual(['save plansays:c/1 plansays:c/2']);
   });
 
   it.each(['ended', 'offline', 'failed'] as const)('says when it %s', async (reason) => {
@@ -277,8 +285,9 @@ describe('updating intervals.icu', () => {
   it('writes nothing more once disconnected, and then removes', async () => {
     const s = setUp({ wanted: { workouts: [workout(1), workout(2)], unsendable: 0 } });
     let removed: Promise<unknown> | undefined;
+    s.fail('save plansays:c/1 plansays:c/2', 'failed');
     s.onCall((call) => {
-      if (call !== 'add plansays:c/1') return;
+      if (call !== 'save plansays:c/1') return;
       s.onCall(undefined);
       s.sync.disconnect();
       removed = s.sync.remove();
@@ -286,7 +295,13 @@ describe('updating intervals.icu', () => {
     });
     expect(await s.sync.update()).toBeUndefined();
     expect(await removed).toBe('removed');
-    expect(s.calls).toEqual(['add plansays:c/1', 'remove 1', 'disconnect', 'delete access']);
+    expect(s.calls).toEqual([
+      'save plansays:c/1 plansays:c/2',
+      'save plansays:c/1',
+      'remove 1',
+      'disconnect',
+      'delete access',
+    ]);
   });
 });
 
@@ -329,7 +344,7 @@ describe('disconnecting intervals.icu', () => {
     s.fail('remove 1', 'failed');
     s.sync.disconnect();
     expect(await s.sync.remove()).toBe('failed');
-    expect(s.calls).toEqual(['remove 1', 'remove 2']);
+    expect(s.calls).toEqual(['remove 1 2', 'remove 1', 'remove 2']);
     expect(s.sync.areRunsLeft()).toBe(true);
   });
 

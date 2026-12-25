@@ -31,9 +31,11 @@ export type Services = {
 
 export interface IntervalsClient {
   events(oldest: IsoDate, newest: IsoDate): Promise<FoundEvent[]>;
-  add(workout: IntervalsWorkout): Promise<void>;
-  change(id: number, workout: IntervalsWorkout): Promise<void>;
-  remove(id: number): Promise<void>;
+  // Adds them, or changes the ones there with the same externalId. All in one request: intervals.icu
+  // passes the week on at the first one it saves, and leaves out those that come while it does
+  save(workouts: readonly IntervalsWorkout[]): Promise<void>;
+  // Any that are already gone are fine
+  remove(ids: readonly number[]): Promise<void>;
   // thresholdMps: of running, in metres per second; undefined when it doesn't say. uploads: whether
   // planned workouts are passed on
   athlete(): Promise<{
@@ -174,19 +176,18 @@ export function intervalsClient(
         const query = new URLSearchParams({ oldest, newest });
         return listOf(await read(`${ATHLETE}/events?${query}`)).map(eventOf);
       }),
-    add: (workout) =>
+    save: (workouts) =>
       onCalendar(async () => {
-        await ok('POST', `${ATHLETE}/events?upsertOnUid=false`, bodyOf(workout));
+        const query = 'upsert=true&upsertOnUid=false&updatePlanApplied=false';
+        await ok('POST', `${ATHLETE}/events/bulk?${query}`, workouts.map(bodyOf));
       }),
-    change: (id, workout) =>
+    remove: (ids) =>
       onCalendar(async () => {
-        await ok('PUT', `${ATHLETE}/events/${id}`, bodyOf(workout));
-      }),
-    remove: (id) =>
-      onCalendar(async () => {
-        const answer = await call('DELETE', `${ATHLETE}/events/${id}`);
-        // The runner can have deleted it meanwhile
-        if (!answer.ok && answer.status !== 404) throw new IntervalsError('failed');
+        await ok(
+          'PUT',
+          `${ATHLETE}/events/bulk-delete`,
+          ids.map((id) => ({ id })),
+        );
       }),
     async athlete() {
       const a = objectOf(await read(ATHLETE));
