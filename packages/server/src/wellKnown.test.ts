@@ -31,6 +31,7 @@ describe('discovery', () => {
       expect(res.headers.get('access-control-allow-origin')).toBe('*');
       expect(await res.json()).toEqual({
         resource: `${server.url}/mcp`,
+        resource_name: 'Plan Says Run',
         authorization_servers: [server.url],
         scopes_supported: SCOPES,
         bearer_methods_supported: ['header'],
