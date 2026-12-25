@@ -26,6 +26,7 @@ import {
   ACTIVITIES,
   ENGLISH as text,
   RUNS,
+  midweekPlan,
   noPlanData,
   raceData,
 } from './fixtures.test-helpers.js';
@@ -389,6 +390,17 @@ describe('fitness, profile and strength tools', () => {
 
   it('says so when there is no plan for the profile', () => {
     expect(call(noPlanData(), 'profile').text).toContain('No plan');
+  });
+
+  it('strength_week finds the week after a lead-in that starts mid-week', () => {
+    const plan = midweekPlan();
+    const ids = plan.weeks
+      .find((w) => w.index === 1)
+      ?.sessions.filter((s) => s.kind === 'strength')
+      .map((s) => s.id);
+    expect(ids?.length).toBeGreaterThan(0);
+    const { data } = call(raceData({ plan, today: '2026-12-28' }), 'strength_week');
+    expect(data).toMatchObject({ week: 1, sessions: ids?.map((id) => ({ id })) });
   });
 
   it('gives the strength checklist of a week', () => {

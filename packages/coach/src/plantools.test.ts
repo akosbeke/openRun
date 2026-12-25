@@ -12,7 +12,7 @@ import type { Plan, RunSession, Step } from '@plansays/engine';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRANTS, planOf } from './data.js';
 import type { CoachData } from './data.js';
-import { ENGLISH, noPlanData, raceData } from './fixtures.test-helpers.js';
+import { ENGLISH, midweekPlan, noPlanData, raceData } from './fixtures.test-helpers.js';
 import { PLAN_TOOLS } from './plantools.js';
 import { PreviewBook } from './preview.js';
 import { callTool } from './tool.js';
@@ -48,6 +48,44 @@ const pacedRun = (plan: Plan) =>
   runs(plan).find((s) =>
     s.blocks.some((b) => b.repeat > 1 && b.steps.some((x) => x.target.pace)),
   ) as RunSession;
+
+describe('a plan that starts mid-week', () => {
+  const onDay = (today: string) => raceData({ plan: midweekPlan(), today });
+
+  it.each([
+    ['2026-12-27', 0],
+    ['2026-12-28', 1],
+    ['2026-12-29', 1],
+    ['2026-12-30', 1],
+  ])('shows the right week on %s', (today, week) => {
+    const sessions = midweekPlan().weeks.find((w) => w.index === week)?.sessions;
+    const ids = sessions?.map((s) => s.id);
+    expect(ids?.length).toBeGreaterThan(0);
+    const thisWeek = {
+      weekNumber: week,
+      thisWeek: ids?.map((id) => expect.objectContaining({ id })),
+    };
+    expect(call(onDay(today), 'plan_overview').data).toMatchObject(thisWeek);
+    expect(call(onDay(today), 'plan_week').data).toMatchObject({ week });
+    expect(call(onDay('2026-12-23'), 'plan_week', { date: today }).data).toMatchObject({ week });
+  });
+
+  it('ends the lead-in week on Sunday', () => {
+    const { text, data } = call(onDay('2026-12-23'), 'plan_week', { week: 0 });
+    expect(data).toMatchObject({ startDate: '2026-12-23', endDate: '2026-12-27' });
+    expect(text).toContain(format.dateRange('2026-12-23', '2026-12-27'));
+  });
+
+  it('notes a hot day only in its own week', () => {
+    const plan = hotDay(midweekPlan(), { date: '2026-12-28', celsius: 30 }, '2026-12-23').proposed;
+    const notes = (week: number) =>
+      call(raceData({ plan, today: '2026-12-23' }), 'plan_week', { week }).data as {
+        notes: string[];
+      };
+    expect(notes(0).notes).toEqual([]);
+    expect(notes(1).notes).toHaveLength(1);
+  });
+});
 
 describe('plan read tools', () => {
   it('lists four plan tools that see the plan, each described for a model', () => {

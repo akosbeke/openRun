@@ -33,6 +33,7 @@ import { contextOf, sharedNote } from './operation.js';
 import { READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import { NO_MAX_HR, runnerText, sessionLine } from './text.js';
+import { weekOn } from './week.js';
 
 const NO_PLAN = 'No plan in Plan Says Run yet.';
 // As long as the engine lets injury notes be
@@ -394,7 +395,7 @@ function strengthWeek({ data, text }: CoachContext, args: Record<string, unknown
       );
     }
   } else {
-    week = plan.weeks.find((w) => w.startDate <= today && today <= weekEnd(w));
+    week = weekOn(plan, today);
     if (!week) {
       throw new InvalidRequestError('week', 'today is outside the plan; give a week number');
     }
@@ -428,9 +429,6 @@ function strengthWeek({ data, text }: CoachContext, args: Record<string, unknown
     },
   };
 }
-
-const weekEnd = (week: Week): string =>
-  new Date(Date.parse(`${week.startDate}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
 
 export const READ_TOOLS: readonly Tool[] = [
   {
