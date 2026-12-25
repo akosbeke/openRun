@@ -403,3 +403,22 @@ describe('changeDays with a planned activity', () => {
     expect(() => checkPlan(proposed)).not.toThrow();
   });
 });
+
+// The weeks before the change are thrown away when the plan is made again, so they must not matter
+describe('changing the days after a tune-up race the week before', () => {
+  const from = '2027-02-22';
+  const now = '2027-02-15';
+  const raced = addTuneUp(
+    generatePlan(RUNNERS.marathon315 as PlanRequest),
+    { date: '2027-02-20', distanceM: 21097 },
+    now,
+  ).proposed;
+  const longRunOn = (plan: Plan, longRunDay: Weekday): Plan =>
+    changeDays(plan, { from, days: { ...runDaysOn(plan, from), longRunDay } }, now).proposed;
+
+  it('works twice, and gives what the last change alone gives', () => {
+    const twice = longRunOn(longRunOn(raced, 'tue'), 'wed');
+    expect(() => checkPlan(twice)).not.toThrow();
+    expect(twice).toEqual(longRunOn(raced, 'wed'));
+  });
+});

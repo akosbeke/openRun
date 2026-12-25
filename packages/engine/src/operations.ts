@@ -272,6 +272,7 @@ function continued(
   const startOf = (index: number): IsoDate =>
     (plan.weeks.find((w) => w.index === index) ?? (plan.weeks.at(-1) as Week)).startDate;
   const options: GenerateOptions = {
+    partial: true,
     styleOn: (i) => styleOn(plan, startOf(i)),
     unitOn: (i) => unitOn(plan, startOf(i)),
     ...(last && {
