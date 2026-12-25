@@ -136,6 +136,21 @@ export function sessionText(f: Format, plural: Plural) {
       activity: 'Planned activity',
       activityDone: 'Planned activity · done',
     },
+    // In its place today, in the voice of the app's name, which every language keeps in English. rest
+    // runs into the title, Rest
+    planSays: {
+      effort: {
+        1: 'Plan says recovery',
+        2: 'Plan says easy',
+        3: 'Plan says steady',
+        4: 'Plan says threshold',
+        5: 'Plan says hard',
+      },
+      race: 'Plan says race',
+      tuneUp: 'Plan says tune-up',
+      strength: 'Plan says strength',
+      rest: 'Plan says',
+    },
     strengthTitle: STRENGTH,
     strengthLength: ({ minutes, intensity }: StrengthSession): string =>
       `${f.minutes(minutes)}, ${INTENSITIES_IN_SENTENCE[intensity]}`,

@@ -396,7 +396,7 @@ describe('Today rows under the panel', () => {
     show('2026-11-25');
     const strength = sessionsOn(benchmark, '2026-11-25')[0];
     if (strength?.kind !== 'strength') throw new Error('expected strength');
-    const links = screen.getAllByRole('link', { name: /Strength/ });
+    const links = screen.getAllByRole('link', { name: /strength/i });
     expect(links).toHaveLength(1);
     expect(links[0]?.textContent).toContain('Upper body');
     expect(links[0]?.textContent).toContain(`${strength.minutes}\u00a0min`);
@@ -792,7 +792,7 @@ describe('Today with start times', () => {
 
   it('shows the time of each session of the day, and says it in the week strip', () => {
     show(RUN_DAY, { startTimes });
-    expect(screen.getByText('Threshold · 18:00')).toBeTruthy();
+    expect(screen.getByText('Plan says threshold · 18:00')).toBeTruthy();
     expect(screen.getByRole('link', { name: /^Strength/ }).textContent).toMatch(/ · 19:30/);
     expect(
       screen.getByRole('button', { name: /^Thursday 26 November, .*18:00, .*19:30, planned$/ }),

@@ -4,9 +4,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser } from '@playwright/test';
 
-// The example's own today is always an easy run; two days later is a run in the panel's orange
+// The example's own today is always an easy run
 export const DEMO_NOW = '2027-04-06T09:41:00+02:00';
-const SHOWN_DAY = /^Thursday 8 April/;
+// Two days later is a run in the panel's orange
+const SHOWN_NOW = '2027-04-08T09:41:00+02:00';
 const SHOWN_RUN = /Continuous tempo/;
 
 export async function withDemo(
@@ -42,7 +43,15 @@ export async function capturePhone(browser: Browser, url: string, scale: number)
   await page.clock.setFixedTime(new Date(DEMO_NOW));
   await page.goto(url);
   await page.getByRole('button', { name: 'Hide', exact: true }).click();
-  await page.getByRole('button', { name: SHOWN_DAY }).click();
+  // An example with a run logged is kept on the days after, so the shown day can be today
+  await page.getByRole('button', { name: 'Log run' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Log run' });
+  await sheet.getByRole('group', { name: 'Effort' }).getByRole('button', { name: '4' }).click();
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await sheet.waitFor({ state: 'detached' });
+  await page.clock.setFixedTime(new Date(SHOWN_NOW));
+  await page.reload();
+  await page.getByText('Plan says threshold').waitFor();
   await page.getByRole('heading', { level: 2, name: SHOWN_RUN }).waitFor();
   return page.screenshot({ animations: 'disabled' });
 }

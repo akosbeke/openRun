@@ -943,6 +943,11 @@ describe('Workout for the goal race', () => {
     expect(screen.queryByRole('button', { name: 'Add your result' })).toBeNull();
   });
 
+  it('says Race day above the race of today, as only Today speaks as the plan', () => {
+    showRace(race.date);
+    expect(kicker()).toBe('Race day');
+  });
+
   it('a read-only race offers no result', () => {
     render(
       <Workout

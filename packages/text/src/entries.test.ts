@@ -191,8 +191,9 @@ const OWN_WORDS: Record<Translated, readonly string[]> = {
   de: ['a', 'an', 'in', 'pace', 'paces', 'plan', 'training'],
 };
 
-// The app's name is English in every language; Hungarian adds its endings to it
-const APP_NAME = /Plan[ -]Says[ -]Run/g;
+// The app's name is English in every language; Hungarian adds its endings to it.
+// Today speaks with it, before the day's own word
+const APP_NAME = /Plan[ -]Says[ -]Run|^Plan says:/g;
 
 // A word before a dot and a letter is part of an address: "run.example.com"
 const hasEnglishWord = (language: Translated, line: string): boolean => {
@@ -259,6 +260,8 @@ it.each([
   ['hu', 'Nyisd meg a Plan Says Runt', false],
   ['hu', 'A Plan Says Run szerint long run', true],
   ['de', 'Dein Plan-Says-Run-Server', false],
+  ['hu', 'Plan says: könnyű', false],
+  ['hu', 'Plan says: easy', true],
 ] as const)('knows an English word from one of its own in %s: %s', (language, line, isEnglish) => {
   expect(hasEnglishWord(language, line)).toBe(isEnglish);
 });

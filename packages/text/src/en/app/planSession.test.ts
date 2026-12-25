@@ -255,6 +255,22 @@ describe("a session's panel and page", () => {
     expect(words.hrZone(2)).toBe('HR zone 2');
   });
 
+  it('says what the plan holds for today', () => {
+    expect(words.planSays).toEqual({
+      effort: {
+        1: 'Plan says recovery',
+        2: 'Plan says easy',
+        3: 'Plan says steady',
+        4: 'Plan says threshold',
+        5: 'Plan says hard',
+      },
+      race: 'Plan says race',
+      tuneUp: 'Plan says tune-up',
+      strength: 'Plan says strength',
+      rest: 'Plan says',
+    });
+  });
+
   it('counts', () => {
     expect([1, 2, 6].map(words.times)).toEqual(['1 time', '2 times', '6 times']);
     expect([1, 2].map(words.runsOnDay)).toEqual(['1 run on this day', '2 runs on this day']);

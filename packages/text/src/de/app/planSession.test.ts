@@ -242,6 +242,22 @@ describe('labels for screen readers', () => {
 });
 
 describe("a session's panel and page", () => {
+  it('says what the plan holds for today', () => {
+    expect(words.planSays).toEqual({
+      effort: {
+        1: 'Plan says: Regeneration',
+        2: 'Plan says: locker',
+        3: 'Plan says: moderat',
+        4: 'Plan says: Schwelle',
+        5: 'Plan says: hart',
+      },
+      race: 'Plan says: Wettkampf',
+      tuneUp: 'Plan says: Testwettkampf',
+      strength: 'Plan says: Krafttraining',
+      rest: 'Plan says:',
+    });
+  });
+
   it('has its labels', () => {
     expect(words.kicker).toEqual({
       race: 'Wettkampf',

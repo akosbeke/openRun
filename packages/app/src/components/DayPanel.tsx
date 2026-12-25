@@ -7,7 +7,14 @@ import type {
   Session,
 } from '@plansays/engine';
 import { nextRunAfter, sessionsOn } from '../lib/dates';
-import { dayTitle, mainSession, restLine, sessionState, startTimeText } from '../lib/dayState';
+import {
+  dayTitle,
+  mainSession,
+  planSays,
+  restLine,
+  sessionState,
+  startTimeText,
+} from '../lib/dayState';
 import type { DayContext } from '../lib/dayState';
 import { factLine } from '../lib/format';
 import { toHash } from '../lib/route';
@@ -40,7 +47,7 @@ function SessionPanel({
   return (
     <EffortPanel
       {...head}
-      kicker={factLine(kicker, startTimeText(session, ctx, text))}
+      kicker={factLine(planSays(session, ctx, text) ?? kicker, startTimeText(session, ctx, text))}
       icon={mark}
       href={workoutHref(session, date)}
       session={session.id}
@@ -162,6 +169,7 @@ export function DayPanel({
         <SessionPanel ctx={ctx} date={date} session={main} run={run} />
       ) : (
         <EffortPanel
+          kicker={date === ctx.today ? text.plan.session.planSays.rest : undefined}
           icon="rest"
           title={text.plan.rest.title}
           ownWords
