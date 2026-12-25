@@ -72,8 +72,8 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
 };
 // What the test typed, which stands in its own language
 const TYPED = [RACE, DRAFT.you.injuryNotes];
-// The app's name is English in every language
-const APP_NAME = /Plan[ -]Says[ -]Run/g;
+// The app's name is English in every language, also where Today speaks with it
+const APP_NAME = /Plan[ -]Says[ -]Run|^Plan says:/g;
 
 const wordsOf = (texts: readonly string[]) =>
   new Set(texts.flatMap((text) => text.match(/\p{L}{2,}/gu) ?? []).map((w) => w.toLowerCase()));

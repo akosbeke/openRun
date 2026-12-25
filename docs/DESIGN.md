@@ -480,8 +480,8 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - **Race and tune-up:** name and distance, with a flag. A race shows goal, fitness today and
     estimated finish; a tune-up its target.
   - **Strength only:** a neutral panel with type, minutes and intensity.
-  - **With a start time:** the time stands after the word above the title, "Threshold · 18:00", until
-    the session is done, recorded or skipped; a missed one keeps it. The day's other session, a
+  - **With a start time:** the time stands after the words above the title, "Plan says threshold ·
+    18:00", until the session is done, recorded or skipped; a missed one keeps it. The day's other session, a
     planned activity and the next run under a rest day show theirs in their quiet line. The week
     strip only reads it out.
 - **Rest:** a neutral panel, not a link. Today, "Plan says" stands above "Rest" and runs into it.
