@@ -92,19 +92,25 @@ export function useIntervalsSync(
   // While a new access is on its way, nothing may remove with the old one and then delete the new
   const busy = useRef(false);
   const wroteAt = useRef<number>(undefined);
+  const newest = useRef(0); // the number of the last update
 
   const look = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const update = useCallback(
     async (looksLeft = MOST_LOOKS) => {
       clearTimeout(look.current);
+      const mine = ++newest.current;
       const result = await sync.update();
-      if (result === undefined) return;
+      // An older one says nothing of what the newer one sends
+      if (result === undefined || mine !== newest.current) return;
       if (result.kind !== 'on') return setState(result);
       const sentAt = result.wrote ? Date.now() : wroteAt.current;
       wroteAt.current = sentAt;
-      const checking = looksLeft > 0 && sentAt !== undefined && Date.now() - sentAt < SETTLE_MS;
-      setState({ ...result, checking });
+      const isFresh = sentAt !== undefined && Date.now() - sentAt < SETTLE_MS;
+      const checking = isFresh && looksLeft > 0;
+      // Out of looks, so nobody has seen whether the last ones were taken
+      const watch = isFresh && !checking && result.watch === 'on' ? 'unknown' : result.watch;
+      setState({ ...result, watch, checking });
       clearTimeout(look.current);
       if (checking) {
         look.current = setTimeout(() => {
@@ -119,7 +125,9 @@ export function useIntervalsSync(
   const remove = useCallback(async () => {
     const result = await sync.remove();
     if (result === undefined) return;
-    setRemoval(result !== 'removed' ? result : sync.keepOff() ? undefined : 'notKept');
+    // Not kept, it would connect again, which matters more
+    if (!sync.keepOff()) setRemoval('notKept');
+    else setRemoval(result === 'removed' ? undefined : result);
   }, [sync]);
 
   const check = useCallback(
@@ -157,18 +165,15 @@ export function useIntervalsSync(
       try {
         // With the access that made them, which the new one replaces
         if (sync.isRemovalPending()) await remove();
-        const before = sync.connection();
-        const runsLeft = sync.areRunsLeft();
         const result = await ask();
         if (result.kind === 'failed') setProblem(result.problem);
         else if (result.kind === 'connected') {
           const next = result.connection;
           const held = await access.read();
-          if (sync.connected(next)) {
-            const isOther =
-              before?.id !== undefined && next.id !== undefined && before.id !== next.id;
+          const connected = sync.connected(next);
+          if (connected !== 'notKept') {
             setConnection(next);
-            setRemoval(runsLeft || isOther ? 'left' : undefined);
+            setRemoval(connected === 'runsLeft' ? 'left' : undefined);
             setState({ kind: 'updating' });
           } else {
             setConnection(undefined);
@@ -213,7 +218,7 @@ export function useIntervalsSync(
     useKey: (key) =>
       connectWith(async () => {
         await access.save({ kind: 'key', value: key });
-        return { kind: 'connected', connection: { name: '', settings: true } };
+        return { kind: 'connected', connection: { name: '', settings: true, id: 'key' } };
       }),
     disconnect() {
       if (!onIPhone || busy.current) return;

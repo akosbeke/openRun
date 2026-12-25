@@ -247,6 +247,11 @@ describe('updating intervals.icu', () => {
     s.fail('remove 3', 'failed');
     expect(await s.sync.update()).toEqual({ kind: 'failed' });
     expect(s.calls).toEqual(['remove 3', 'add plansays:c/1', 'add plansays:c/2']);
+    // What it sent is told by the next one that works
+    s.works();
+    s.state.found = [eventOf(1, workout(1)), eventOf(2, workout(2))];
+    expect(await s.sync.update()).toMatchObject({ kind: 'on', wrote: true });
+    expect(await s.sync.update()).toMatchObject({ kind: 'on', wrote: false });
   });
 
   it('stops at once when intervals.icu can’t be reached', async () => {
@@ -386,14 +391,15 @@ describe('a new connection', () => {
   it('is kept', () => {
     const s = setUp({ stored: { [REMOVE_KEY]: '1' } });
     const connection = { name: 'Akos', settings: false };
-    expect(s.sync.connected(connection)).toBe(true);
+    expect(s.sync.connected(connection)).toBe('runsLeft');
+    expect(s.sync.connected(connection)).toBe('runsLeft'); // whose they are is not known
     expect(s.sync.connection()).toEqual(connection);
     expect(Object.fromEntries(s.values)).toEqual({ [CONNECTION_KEY]: JSON.stringify(connection) });
   });
 
   it('is none when it can’t be stored', () => {
     const s = setUp({ stored: {}, setItem: false });
-    expect(s.sync.connected({ name: 'Akos', settings: true })).toBe(false);
+    expect(s.sync.connected({ name: 'Akos', settings: true })).toBe('notKept');
     expect(s.sync.connection()).toBeUndefined();
   });
 

@@ -128,9 +128,11 @@ describe('useIntervalsSync', () => {
 
   it('stops looking when what it sent never looks as sent', async () => {
     connected();
-    open();
+    const { result } = open();
     await act(() => vi.advanceTimersByTimeAsync(300_000));
     expect(api.events).toHaveBeenCalledTimes(3);
+    // Not up to date: the last ones were not looked at
+    expect(result.current.state).toMatchObject({ checking: false, watch: 'unknown' });
   });
 
   it('says that it updates when the plan changed', async () => {
@@ -151,6 +153,63 @@ describe('useIntervalsSync', () => {
     await waitFor(() => expect(result.current.removal).toBe('offline'));
     await act(() => result.current.connect());
     expect(result.current.removal).toBeUndefined();
+  });
+
+  const connectTo = (id: string) =>
+    connect.connectIntervals.mockImplementation(async () => {
+      keychain.state.key = JSON.stringify({ kind: 'token', value: id });
+      return { kind: 'connected', connection: { name: 'Ben', settings: true, id } };
+    });
+
+  it.each([
+    ['i1', undefined],
+    ['i2', 'left'],
+  ])('after a removal that failed, connecting %s says of the runs: %s', async (id, said) => {
+    keychain.state.key = JSON.stringify({ kind: 'token', value: 'old' });
+    localStorage.setItem(REMOVE_KEY, 'runs i1');
+    api.events.mockRejectedValueOnce(new IntervalsError('failed'));
+    api.events.mockRejectedValueOnce(new IntervalsError('failed'));
+    connectTo(id);
+    const { result } = open();
+    await waitFor(() => expect(result.current.removal).toBe('failed'));
+    await act(() => result.current.connect());
+    await waitFor(() => expect(result.current.state.kind).toBe('on'));
+    expect(result.current.removal).toBe(said);
+  });
+
+  it('still says that runs are left when the old access had ended and another account connects', async () => {
+    keychain.state.key = JSON.stringify({ kind: 'token', value: 'old' });
+    localStorage.setItem(REMOVE_KEY, 'runs i1');
+    api.events.mockRejectedValueOnce(new IntervalsError('ended'));
+    connectTo('i2');
+    const { result } = open();
+    await waitFor(() => expect(result.current.removal).toBe('left'));
+    await act(() => result.current.connect());
+    expect(result.current).toMatchObject({ name: 'Ben', removal: 'left' });
+  });
+
+  it('shows no older result while a changed plan is being sent', async () => {
+    connected();
+    let first: (events: unknown[]) => void = () => undefined;
+    api.events.mockReturnValueOnce(new Promise((resolve) => (first = resolve)));
+    api.events.mockReturnValueOnce(new Promise(() => undefined));
+    const { result, rerender } = open();
+    await waitFor(() => expect(api.events).toHaveBeenCalledOnce());
+    rerender({ doc: { ...doc, chain: newChainState(plan, 'c2') } });
+    await act(async () => first([]));
+    await waitFor(() => expect(api.events).toHaveBeenCalledTimes(2));
+    expect(result.current.state.kind).toBe('updating');
+  });
+
+  it('tells that a disconnect could not be stored, also when the removal fails', async () => {
+    connected();
+    const { result } = open();
+    await waitFor(() => expect(result.current.state.kind).toBe('on'));
+    api.events.mockRejectedValueOnce(new IntervalsError('offline'));
+    const hold = holdStorage(); // refuses every write
+    act(() => result.current.disconnect());
+    await waitFor(() => expect(result.current.removal).toBe('notKept'));
+    hold.release();
   });
 
   it('says when runs may be left in the account before', async () => {

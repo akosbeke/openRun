@@ -15,7 +15,7 @@ export const CONNECTION_KEY = 'openrun.intervals';
 // Set while the app's workouts or its access still have to be removed after disconnecting or a delete
 export const REMOVE_KEY = 'openrun.intervals.removePending';
 // What it says. runs: the workouts, then the access. unsure: the same, but there may never have been a
-// connection. access: only the access is left
+// connection. access: only the access is left. The athlete's id follows, when it is known
 type Removal = 'runs' | 'unsure' | 'access';
 
 // Well past the last day that is sent, as a runner can have moved a workout there
@@ -140,10 +140,15 @@ async function removeWorkouts(client: IntervalsClient, today: IsoDate): Promise<
   if (!all) throw new IntervalsError('failed');
 }
 
-function readRemoval(storage: Pick<PlanStorage, 'getItem'>): Removal | undefined {
+type Account = { readonly id: string | undefined };
+
+function readRemoval(
+  storage: Pick<PlanStorage, 'getItem'>,
+): ({ readonly stage: Removal } & Account) | undefined {
   const stored = storage.getItem(REMOVE_KEY);
   if (stored === null) return undefined;
-  return stored === 'unsure' || stored === 'access' ? stored : 'runs';
+  const [stage, id] = stored.split(' ');
+  return { stage: stage === 'unsure' || stage === 'access' ? stage : 'runs', id };
 }
 
 function readConnection(storage: Pick<PlanStorage, 'getItem'>): Connection | undefined {
@@ -177,7 +182,13 @@ type Deps = {
 export function createIntervalsSync({ client, access, storage, wanted, today }: Deps) {
   const enqueue = createNewestQueue();
   let connection = readConnection(storage);
-  let removal = readRemoval(storage);
+  const noted = readRemoval(storage);
+  let removal = noted?.stage;
+  // The account that may still have workouts of a connection before
+  let left: Account | undefined =
+    noted === undefined || noted.stage === 'access' ? undefined : noted;
+  // Whether workouts were sent since the last update that could tell
+  let wrote = false;
   let kept = true; // whether the last choice could be stored
   // The workouts a watch service refused that were sent again since the launch
   const retried = new Set<number>();
@@ -238,20 +249,23 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
     let failed = 0;
     for (const put of puts) {
       if (!isCurrent()) return undefined;
-      if (!(await attempt(put))) failed++;
+      if (await attempt(put)) wrote = true;
+      else failed++;
     }
     if (outdated > 0) return { kind: 'failed' };
     // The ones sent again count as sent until the next check
     const stillRefused = refused.length - again.length;
-    return {
+    const result: SyncResult = {
       kind: 'on',
       sent: toRun.length - stillRefused - failed,
       refused: stillRefused,
       unsent: plan.unsendable + failed,
-      wrote: puts.length > failed,
+      wrote,
       watch: watchLink(connected, athlete),
       noThreshold,
     };
+    wrote = false;
+    return result;
   }
 
   async function runUpdate(): Promise<SyncResult | undefined> {
@@ -270,7 +284,8 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
 
   function note(next: Removal | undefined): boolean {
     removal = next;
-    return next === undefined ? storage.removeItem(REMOVE_KEY) : storage.setItem(REMOVE_KEY, next);
+    if (next === undefined) return storage.removeItem(REMOVE_KEY);
+    return storage.setItem(REMOVE_KEY, left?.id === undefined ? next : `${next} ${left.id}`);
   }
 
   // Ends the access and forgets it. Tried again later without a word, as the workouts are gone
@@ -313,6 +328,7 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
       held = undefined;
     }
     if (connection !== undefined) return undefined;
+    if (result === 'removed') left = undefined;
     // First, so that a stop or a lost answer from here on does not count the workouts as left
     note('access');
     await endHeld(held);
@@ -322,27 +338,33 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
   return {
     connection: () => connection,
     isRemovalPending: () => removal !== undefined,
-    // Whether workouts may still be there
+    // Whether workouts still have to be removed
     areRunsLeft: () => removal === 'runs' || removal === 'unsure',
     // Resolves to undefined when not connected, or when a newer request or choice took its place
     update: () => enqueue(runUpdate),
     remove: () => enqueue(runRemove),
-    // After the access is saved. Returns whether it was kept: when not, nothing is connected
-    connected(c: Connection): boolean {
+    // After the access is saved. notKept: it could not be stored, and nothing is connected. runsLeft:
+    // another account may still have workouts; those in this one the next update finds
+    connected(c: Connection): 'kept' | 'notKept' | 'runsLeft' {
+      const before = connection ?? left;
       if (!storage.setItem(CONNECTION_KEY, JSON.stringify(c))) {
         storage.removeItem(CONNECTION_KEY);
         connection = undefined;
-        return false;
+        return 'notKept';
       }
       note(undefined);
       kept = true;
+      wrote = false;
+      left = undefined;
       retried.clear();
       connection = c;
-      return true;
+      const isSame = before === undefined || (before.id !== undefined && before.id === c.id);
+      return isSame ? 'kept' : 'runsLeft';
     },
     // The workouts are still to be removed. The mark first: a stop between the two must not forget
     // them. Returns whether it was kept: when not, it is connected again at the next launch
     disconnect(): boolean {
+      if (connection !== undefined) left = { id: connection.id };
       connection = undefined;
       const marked = note('runs');
       return (kept = storage.removeItem(CONNECTION_KEY) && marked);
