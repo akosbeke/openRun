@@ -42,8 +42,11 @@ const show = (overrides: Partial<Props> = {}) => {
     },
     ...overrides,
   };
-  render(<Settings {...props} />);
-  return props;
+  const { rerender } = render(<Settings {...props} />);
+  return {
+    ...props,
+    update: (next: Partial<Props>) => rerender(<Settings {...props} {...next} />),
+  };
 };
 
 const openedFrom = (state: object) => {
@@ -201,6 +204,18 @@ describe('Settings', () => {
       );
       cleanup();
     }
+  });
+
+  it('announces why the Watch switch went, in the place that was there before', () => {
+    const { update } = show({ watch: { kind: 'needsPermission' } });
+    const place = screen
+      .getByRole('switch', { name: 'Workouts on your Watch' })
+      .closest('.row')
+      ?.querySelector('[role="status"]');
+    expect(place?.textContent).toBe('');
+    update({ watch: { kind: 'denied' } });
+    expect(place?.isConnected).toBe(true);
+    expect(place?.textContent).toMatch(/^Plan Says Run isn't allowed to add workouts/);
   });
 
   it('says when no Apple Watch is paired', () => {

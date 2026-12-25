@@ -94,6 +94,20 @@ describe('SettingsCalendar', () => {
     expect(calendar.on ? calendar.turnOff : calendar.turnOn).toHaveBeenCalledOnce();
   });
 
+  it('announces why the calendar could not be turned on, in the place that was there before', () => {
+    const view = show(calendarSwitch());
+    const place = screen.getByRole('status');
+    view.rerender(
+      <SettingsCalendar
+        date="2026-12-15"
+        calendar={calendarSwitch({ notKept: 'on' })}
+        connected={false}
+      />,
+    );
+    expect(screen.getByRole('status')).toBe(place);
+    expect(place.textContent).toMatch(/^Couldn't save your choice/);
+  });
+
   it('says while off and connected to a server not to use both calendars', () => {
     const both = /Use this or your server's calendar link, not both/;
     show(calendarSwitch(), true);
