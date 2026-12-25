@@ -91,6 +91,25 @@ test.describe('the week on Today', () => {
     await expect(week(page).locator('[aria-pressed="true"]')).toBeInViewport({ ratio: 1 });
   });
 
+  test('a much narrower or wider window keeps the day', async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: { width: 900, height: 800 },
+      hasTouch: false,
+      isMobile: false,
+    });
+    await skipSplash(context);
+    const page = await context.newPage();
+    await createRacePlan(page);
+    const date = shownDate(page);
+    for (const width of [390, 900, 640, 320, 1200, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await settled(page);
+      expect(shownDate(page), `at ${width} px`).toBe(date);
+    }
+    await expect(week(page).locator('[aria-pressed="true"]')).toBeInViewport({ ratio: 1 });
+    await context.close();
+  });
+
   test('the arrow keys move the focus with the day, across weeks', async ({ page }) => {
     await createRacePlan(page);
     const date = shownDate(page);
