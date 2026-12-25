@@ -2,15 +2,16 @@ import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { anchorOf } from '../app/scripts/markdown.ts';
 
-const LIST = new URL('../../docs/FEATURES.md', import.meta.url);
-const ON_GITHUB = 'https://github.com/akosbeke/plan-says-run/blob/release/docs/FEATURES.md';
-const PLACE = '<!-- docs/FEATURES.md -->';
+const DOCS = new URL('../../docs/', import.meta.url);
+const ON_GITHUB = 'https://github.com/akosbeke/plan-says-run/blob/release/docs/';
+// Where a page has the document it is made from
+const PLACE = /<!-- docs\/(\w+\.md) -->/;
 
 const escaped = (text: string): string =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 
 const refuse = (text: string): never => {
-  throw new Error(`docs/FEATURES.md has Markdown that the website can't show: ${text}`);
+  throw new Error(`The document has Markdown that the website can't show: ${text}`);
 };
 
 const BOLD = /\*\*([^*]+)\*\*/g;
@@ -44,7 +45,7 @@ const blocks = (text: string): string =>
     .join('');
 
 // The title and what stands under it, the contents, and a section for each "## " group
-export function featuresHtml(markdown: string): string {
+export function documentHtml(markdown: string): string {
   const [top = '', ...groups] = markdown.split(/^## /m);
   const [, title = '', intro = ''] = /^# (.+)\n([^]*)$/.exec(top) ?? refuse(top);
   const sections = groups.map((group) => {
@@ -63,10 +64,13 @@ export function featuresHtml(markdown: string): string {
   ].join('\n');
 }
 
-export const featuresPage = (): Plugin => ({
-  name: 'features-page',
+export const documentPages = (): Plugin => ({
+  name: 'document-pages',
   transformIndexHtml: {
     order: 'pre',
-    handler: (html) => html.replace(PLACE, () => featuresHtml(readFileSync(LIST, 'utf8'))),
+    handler: (html) =>
+      html.replace(PLACE, (_, name: string) =>
+        documentHtml(readFileSync(new URL(name, DOCS), 'utf8')),
+      ),
   },
 });

@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { SITE_RULES } from '../hosting';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const PATHS = ['/', '/features', '/404.html'];
+const PATHS = ['/', '/features', '/privacy', '/404.html'];
 const QUIET = 'rgb(220, 220, 216)';
 const REST = 'rgb(98, 98, 106)';
 const EASY = 'rgb(109, 187, 154)';
@@ -73,8 +73,10 @@ for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const client = await page.context().newCDPSession(page);
     await client.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
-    await page.goto('/features');
-    await expectNoSidewaysScroll(page);
+    for (const path of ['/features', '/privacy']) {
+      await page.goto(path);
+      await expectNoSidewaysScroll(page);
+    }
     await page.goto('/');
     const intro = page.getByText('A free and open-source running coach.');
     const size = await intro.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
@@ -160,6 +162,13 @@ test('leads to every feature without leaving the site', async ({ page }) => {
   }
   await page.getByRole('banner').getByRole('link', { name: 'Plan Says Run' }).click();
   await expect(week(page)).toBeVisible();
+});
+
+test('leads to its privacy page', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Privacy' }).click();
+  await expect(page).toHaveURL('/privacy');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy');
 });
 
 test("a divider marks its own day in the day's colour", async ({ page }) => {
