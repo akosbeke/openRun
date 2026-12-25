@@ -54,11 +54,17 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
                 return call.reject("Plan Says Run is not allowed to schedule workouts", "notAuthorized")
             }
             await scheduler.removeAllWorkouts()
-            for item in plans {
-                await scheduler.schedule(item.plan, at: item.date)
+            let missing = await WorkoutSending(scheduler: scheduler).send(plans.map { ($0.plan, $0.date) })
+            if !missing.isEmpty {
+                NSLog("Plan Says Run: %d of %d workouts were not scheduled", missing.count, plans.count)
+            }
+            let sent = { (listed: Bool) in
+                plans.filter { missing.contains($0.plan.id) != listed }
+                    .map { ["sessionId": $0.sessionId, "planId": $0.plan.id.uuidString] as JSObject }
             }
             call.resolve([
-                "scheduled": plans.map { ["sessionId": $0.sessionId, "planId": $0.plan.id.uuidString] as JSObject }
+                "scheduled": sent(true),
+                "missing": sent(false)
             ])
         }
     }
