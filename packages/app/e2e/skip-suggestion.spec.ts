@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { createRacePlan, historyEntries } from './helpers';
+import { createRacePlan, expectLastChange } from './helpers';
 import { expect, test } from './test';
 
 type Run = { id: string; date: string };
@@ -43,7 +43,7 @@ test.describe('skip suggestion', () => {
 
     await expect(page.getByRole('region', { name: 'Skipped run' })).toHaveCount(0);
     await page.goto(`/#/plan?date=${run.date}`);
-    await expect(historyEntries(page)).toHaveText(/^Not feeling 100%/);
+    await expectLastChange(page, /^Not feeling 100%/);
   });
 
   test('an ill skip offers days off, and Not now keeps the card hidden after reload', async ({

@@ -1,15 +1,14 @@
 import type { CDPSession, Locator, Page } from '@playwright/test';
-import { createRacePlan, dragFinger, frames } from './helpers';
+import { createRacePlan, dragFinger, frames, openAdjust } from './helpers';
 import { expect, test } from './test';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
 
-// Opens Adjust, then one of its sheets
-async function openSheet(page: Page, name: string) {
+// Opens Adjust, then the sheet of one of its rows
+async function openSheet(page: Page, row: string, name = row) {
   await createRacePlan(page);
   await page.getByRole('link', { name: 'Plan', exact: true }).click();
-  await page.getByRole('button', { name: 'Adjust plan' }).click();
-  await page.getByRole('dialog').getByRole('button', { name }).click();
+  await openAdjust(page, row);
   const sheet = page.getByRole('dialog', { name });
   await atRest(sheet);
   return { sheet, cdp: await page.context().newCDPSession(page) };
@@ -54,7 +53,7 @@ test.describe('a sheet', () => {
     const { sheet, cdp } = await openSheet(page, 'Going away');
     await drag(page, cdp, await middle(sheet.getByRole('heading')), 200);
     await expect(sheet).toBeHidden();
-    await page.getByRole('button', { name: 'Adjust plan' }).click();
+    await page.getByRole('button', { name: 'More ways to adjust' }).click();
     await expect(page.getByRole('dialog', { name: 'Adjust your plan' })).toBeVisible();
   });
 
@@ -71,7 +70,7 @@ test.describe('a sheet', () => {
 
   test('scrolls down and up without closing, then closes from its top', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 520 });
-    const { sheet, cdp } = await openSheet(page, 'Add a tune-up race');
+    const { sheet, cdp } = await openSheet(page, 'Tune-up race', 'Add a tune-up race');
     const last = sheet.getByRole('button', { name: 'Cancel' });
     const centre = { x: 187, y: 270 };
 
@@ -88,7 +87,7 @@ test.describe('a sheet', () => {
   });
 
   test('closes from its grabber while it is scrolled', async ({ page }) => {
-    const { sheet, cdp } = await openSheet(page, 'Add a tune-up race');
+    const { sheet, cdp } = await openSheet(page, 'Tune-up race', 'Add a tune-up race');
     await sheet.evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await drag(page, cdp, await middle(sheet.getByRole('button', { name: 'Dismiss' })), 200);
     await expect(sheet).toBeHidden();
@@ -116,7 +115,7 @@ test.describe('a sheet', () => {
 
   test('has weekdays that are wide enough to tap on a narrow phone', async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 667 });
-    const { sheet } = await openSheet(page, 'Change running days');
+    const { sheet } = await openSheet(page, 'Running days', 'Change running days');
     const days = sheet.getByRole('group', { name: 'Days you can run' }).getByRole('button');
     await expect(days).toHaveCount(7);
     const widths = await days.evaluateAll((els) =>

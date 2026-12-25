@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { runPanel, tab } from '../e2e/helpers';
+import { backToPlan, openFromPlan, runPanel, tab } from '../e2e/helpers';
 import { DEMO_NOW } from '../scripts/demoShot';
 import { openExample } from './helpers';
 import { expect, test } from './test';
@@ -35,6 +35,7 @@ async function demoFigures(page: Page): Promise<Record<string, string>> {
     const [number, km] = found(/^Week (\d+), ([\d.]+)\skm/.exec(name ?? ''), 'a week');
     add(`week-${number}`, km);
   }
+  await openFromPlan(page, 'Paces and zones');
   const zones = await page.getByRole('region', { name: 'Pace zones' }).innerText();
   for (const zone of ['Easy', 'Marathon', 'Threshold', 'Interval', 'Repetition'])
     add(
@@ -42,9 +43,9 @@ async function demoFigures(page: Page): Promise<Record<string, string>> {
       ...found(new RegExp(`${zone}[^\\d]*(\\d+:\\d\\d)`).exec(zones), zone),
     );
 
-  await page.getByRole('button', { name: 'Adjust plan' }).click();
+  await backToPlan(page);
+  await page.getByRole('button', { name: 'Not feeling 100%' }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('button', { name: /^Not feeling 100%/ }).click();
   await sheet.getByRole('button', { name: 'Preview change' }).click();
   await expect(sheet).toContainText('Not feeling 100% · 5 days');
   const change = (await sheet.innerText()).replace(/\s+/g, ' ');

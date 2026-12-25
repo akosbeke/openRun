@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { generatePlan, logSession } from '@plansays/engine';
 import type { DistanceUnit, Plan } from '@plansays/engine';
 import type { Page } from '@playwright/test';
-import { expectNoSidewaysScroll, expectStill, storedPlan, weekDays } from './helpers';
+import {
+  expectNoSidewaysScroll,
+  expectStill,
+  openAllWeeks,
+  scrollY,
+  storedPlan,
+  weekDays,
+} from './helpers';
 import { expect, test } from './test';
 
 const LONG_NAME = 'Frankfurt Mainova City Marathon and Relay Festival Race 2027';
@@ -40,7 +47,7 @@ async function badTexts(page: Page): Promise<string[]> {
     const bad: string[] = [];
     const placed: { text: string; box: DOMRect }[] = [];
     for (const area of document.querySelectorAll(
-      '.screen-header, .panel:has(.chart), .plan-weeks > *',
+      '.screen-header, .page-header, .panel:has(.chart), .plan-weeks > *',
     )) {
       const edge = area.getBoundingClientRect();
       const walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
@@ -91,11 +98,15 @@ test.describe('the Plan tab', () => {
         { ...storedPlan(plan), 'openrun.unit': unit },
       );
       await page.goto('/#/plan');
+      await expectStill(page);
+      await expect(page.locator('.screen-sub')).toContainText(LONG_NAME);
+      await expect(page.locator('.plan-week-sub')).toContainText(' of ');
+      await expectNoSidewaysScroll(page);
+      expect(await badTexts(page)).toEqual([]);
+
+      await openAllWeeks(page);
       await page.getByRole('button', { name: '19 earlier weeks' }).click();
       await expect(weekDays(page)).toHaveCount(24);
-      await expectStill(page);
-
-      await expect(page.locator('.screen-sub')).toContainText(LONG_NAME);
       await expect(weekDays(page).last()).toContainText(LONG_NAME);
       await expect(page.locator('li:has(> [aria-current="date"]) + li')).toContainText('Strength');
       await expect(page.locator('.plan-week-volume').nth(19)).toContainText(' of ');
@@ -104,7 +115,9 @@ test.describe('the Plan tab', () => {
     });
   }
 
-  test('the back button stands at the first line of a long title', async ({ page }) => {
+  test('a past plan has its back button at the first line of a long title, and every week', async ({
+    page,
+  }) => {
     const plan = longPlan('km');
     const past = {
       id: 'past',
@@ -135,6 +148,13 @@ test.describe('the Plan tab', () => {
     if (!button) throw new Error('The back button is not on the page');
     const offset = button.y + button.height / 2 - (lines[0] ?? NaN);
     expect(Math.abs(offset)).toBeLessThanOrEqual(4);
+
+    // Every week is on the page, and a bar goes to one
+    await expect(weekDays(page)).toHaveCount(24);
+    await page.getByRole('button', { name: /^Week 7, / }).click();
+    const week = page.getByRole('heading', { name: 'Week 7', exact: true });
+    await expect.poll(async () => Math.round((await week.boundingBox())?.y ?? -1)).toBe(26);
+    expect(await scrollY(page)).toBeGreaterThan(0);
   });
 });
 
@@ -159,13 +179,15 @@ test('in Hungarian only the names of Plan Says Run get hyphens', async ({ page }
   if (!race) throw new Error('The plan has no race');
 
   await page.goto('/#/plan');
+  await expect(page.locator('.screen-header').getByText(typed)).toHaveCSS('hyphens', 'none');
+
+  await page.goto('/#/weeks');
   const names = page.locator('.plan-day-name');
   await expect(names.filter({ hasText: 'Küszöbtempós ezresek' }).first()).toHaveCSS(
     'hyphens',
     'auto',
   );
   await expect(names.filter({ hasText: typed })).toHaveCSS('hyphens', 'none');
-  await expect(page.locator('.screen-header').getByText(typed)).toHaveCSS('hyphens', 'none');
 
   await page.goto(`/#/workout/${race.id}`);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(typed);

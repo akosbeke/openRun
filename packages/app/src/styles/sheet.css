@@ -176,6 +176,14 @@ html:has(.sheet-backdrop) {
   }
 }
 
+.sheet-group {
+  margin-bottom: var(--space-1);
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
 .sheet-week-heading {
   padding: var(--space-2) 0;
   font-size: calc(17 * var(--u));

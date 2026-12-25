@@ -42,7 +42,7 @@ export const HUNGARIAN: ReviewWords = {
     changeSession: 'Egy edzés módosítása',
     log: 'Futás naplózása',
     proposal: 'Egy módosítás előnézete',
-    changes: 'A módosítások nevei az előzményekben',
+    changes: 'A módosítások nevei a Módosítások oldalon',
     problems: 'Ha valami nem lehetséges: hibaüzenetek',
     activity: 'Napló',
     records: 'Rekordok',
@@ -165,7 +165,10 @@ export const HUNGARIAN: ReviewWords = {
     { entry: 'plan.week.adjustment.easing', or: 'Könnyebb hét' },
     { entry: 'plan.week.distanceDone', or: '24,3 km a 40-ből' },
     { entry: 'plan.next.missing', or: 'Ezt a tervet még nem követi másik.' },
-    { entry: 'plan.details.noPaces', or: 'Tempó helyett intenzitás szerint' },
+    {
+      entry: 'plan.details.noPaces',
+      or: 'Az edzéseidet intenzitás szerint futod, nem tempó szerint.',
+    },
 
     // Reasons
     {

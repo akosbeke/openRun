@@ -931,7 +931,14 @@ export const EXAMPLES: Examples<Shown> = {
       days: [[1], [2], [5], [10]],
       distanceDone: [[24_300, 40_000, 'km']],
       timeDone: [[4500, 7200]],
+      ofPlan: [[6, 10]],
       earlier: [[1], [5]],
+    },
+    rows: {
+      nextRecovery: [[1], [3]],
+      nextStarts: [[PLANS.base, '2027-01-25', 'km']],
+      fitness: [[10_000, 3113, 'km']],
+      lastChange: [['2026-12-21']],
     },
     next: {
       recovery: [[1], [3]],
@@ -957,7 +964,7 @@ export const EXAMPLES: Examples<Shown> = {
         [44, true],
       ],
     },
-    history: { undoesLater: [[1], [2]] },
+    changes: { undoesLater: [[1], [2]] },
     climb: [[42, 'km']],
   },
 

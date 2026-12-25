@@ -37,7 +37,7 @@ export function proposalText(
       'Amíg ez nyitva volt, változtak a futásaid vagy a terved. Zárd be, és add meg újra a módosítást.',
     apply: 'Elfogadás',
     historyNote:
-      'Az elfogadott módosítások a Terv › Előzmények alatt vannak, ott vissza is vonhatod őket.',
+      'Az elfogadott módosítások a Terv › Módosítások alatt vannak, ott vissza is vonhatod őket.',
 
     recheck: {
       why: 'A terved egy másik eszközön megváltozott, mióta ezt a módosítást megadtad. Most ez az eredménye.',

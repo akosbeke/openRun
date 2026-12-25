@@ -36,11 +36,15 @@ export function IconButton({
   href,
   onClick,
   disabled,
+  'aria-disabled': off,
 }: {
   icon: IconName;
   label: string;
-  onClick?: OnClick;
-} & ({ href?: undefined; disabled?: boolean } | { href: string; disabled?: never })) {
+  onClick?: OnClick | undefined;
+} & (
+  | { href?: undefined; disabled?: boolean; 'aria-disabled'?: boolean }
+  | { href: string; disabled?: never; 'aria-disabled'?: never }
+)) {
   return href === undefined ? (
     <button
       type="button"
@@ -48,6 +52,7 @@ export function IconButton({
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
+      aria-disabled={off}
     >
       <Icon name={icon} />
     </button>

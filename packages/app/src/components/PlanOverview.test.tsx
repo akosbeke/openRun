@@ -69,15 +69,6 @@ describe('PlanOverview', () => {
     render(overview(withoutForecast(benchmark), { today: TODAY }));
     expect(screen.queryByText('Estimated finish')).toBeNull();
     expect(screen.getByText('Race in')).toBeTruthy();
-    expect(screen.getByText('Fitness today')).toBeTruthy();
-  });
-
-  it('opens the pace check from the fitness row', () => {
-    render(overview(benchmark, { today: TODAY, fitnessHref: '#/insights' }));
-    const link = screen.getByRole('link', { name: /^Fitness today/ });
-    expect(link.getAttribute('href')).toBe('#/insights');
-    expect(link.textContent).toContain(text.format.raceTime(raceOf(benchmark).targetTimeS));
-    expect(link.textContent).toContain('from the 10K time you entered, 15 Nov');
   });
 
   it.each([
@@ -87,7 +78,6 @@ describe('PlanOverview', () => {
     const { container } = render(overview(plan, more));
     expect(weekButtons()).toHaveLength(plan.weeks.length);
     expect(container.querySelector('.figures')).toBeNull();
-    expect(screen.queryByText('Fitness today')).toBeNull();
   });
 
   it('each week is a button that jumps to it', () => {
@@ -102,6 +92,17 @@ describe('PlanOverview', () => {
     expect(weekButtons().filter((b) => b.getAttribute('aria-current') === 'true')).toEqual([week3]);
     fireEvent.click(week3);
     expect(onWeek).toHaveBeenCalledExactlyOnceWith(3);
+  });
+
+  it('presses the bar of the week shown, and none without one', () => {
+    const pressed = () => weekButtons().map((b) => b.getAttribute('aria-pressed'));
+    const { rerender } = render(overview(benchmark, { current: 3, shownWeek: 5 }));
+    expect(pressed()).toEqual(benchmark.weeks.map((w) => String(w.index === 5)));
+    expect(screen.getByRole('button', { name: /^Week 3,/ }).getAttribute('aria-current')).toBe(
+      'true',
+    );
+    rerender(overview(benchmark, { current: 3 }));
+    expect(pressed()).toEqual(benchmark.weeks.map(() => null));
   });
 
   it('only names the weeks when they open nothing', () => {

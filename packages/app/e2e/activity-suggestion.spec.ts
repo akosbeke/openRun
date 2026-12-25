@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { createRacePlan, historyEntries, pacedQualityRuns } from './helpers';
+import { createRacePlan, expectLastChange, pacedQualityRuns } from './helpers';
 import { expect, test } from './test';
 
 const dayBefore = (date: string): string => {
@@ -50,7 +50,7 @@ test.describe('activity suggestion', () => {
 
     await expect(page.getByRole('region', { name: 'Big activity' })).toHaveCount(0);
     await page.goto(`/#/plan?date=${date}`);
-    await expect(historyEntries(page)).toHaveText(/^Ease after your hike/);
+    await expectLastChange(page, /^Ease after your hike/);
   });
 
   test('Not now keeps the card hidden after reload', async ({ page }) => {

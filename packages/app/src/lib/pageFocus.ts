@@ -19,10 +19,10 @@ export function focusTitle() {
   focusOn(title);
 }
 
-// The row or panel that opened the page
+// The row or panel that opened the page. The page's own Back can lead there too
 function opener(left: string): HTMLElement | undefined {
   const page = pageOf(left);
-  return [...document.querySelectorAll<HTMLElement>('main a[href^="#"]')].find(
+  return [...document.querySelectorAll<HTMLElement>('main a[href^="#"]:not([data-back])')].find(
     (a) => pageOf(a.getAttribute('href') ?? '') === page,
   );
 }

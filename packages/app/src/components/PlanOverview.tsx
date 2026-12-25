@@ -1,15 +1,12 @@
 import { daysBetween, logFor } from '@plansays/engine';
 import type { IsoDate, Plan, RaceSession, Week } from '@plansays/engine';
-import { unbroken } from '@plansays/text';
 import type { Amount, Text } from '@plansays/text';
 import { raceSession } from '../lib/dates';
-import { fitnessSourceLines } from '../lib/raceStats';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
 import { Figures } from './ui/Figures';
 import { Icon } from './ui/Icon';
 import { Panel } from './ui/Panel';
-import { Row } from './ui/Row';
 
 const BAR_MAX = 96;
 const BAR_MIN = 8;
@@ -75,10 +72,12 @@ function Phase({
 function VolumeChart({
   plan,
   current,
+  shownWeek,
   onWeek,
 }: {
   plan: Plan;
   current: number | undefined;
+  shownWeek: number | undefined;
   onWeek: ((index: number) => void) | undefined;
 }) {
   const unit = useUnit();
@@ -112,7 +111,13 @@ function VolumeChart({
           </>
         );
         return onWeek ? (
-          <button key={w.index} type="button" {...column} onClick={() => onWeek(w.index)}>
+          <button
+            key={w.index}
+            type="button"
+            {...column}
+            aria-pressed={shownWeek === undefined ? undefined : w.index === shownWeek}
+            onClick={() => onWeek(w.index)}
+          >
             {content}
           </button>
         ) : (
@@ -158,41 +163,33 @@ const raceFigures = (
 ];
 
 // shown: the part of the plan before its follower takes over; today left out: a read-only plan,
-// with the chart only; onWeek left out: the weeks open nothing
+// with the chart only; shownWeek: the week picked in the chart; onWeek left out: the weeks open
+// nothing
 export function PlanOverview({
   plan,
   shown,
   current,
   today,
-  fitnessHref,
+  shownWeek,
   onWeek,
 }: {
   plan: Plan;
   shown: Plan;
   current: number | undefined;
   today?: IsoDate;
-  fitnessHref?: string;
+  shownWeek?: number;
   onWeek?: (index: number) => void;
 }) {
-  const unit = useUnit();
   const text = useText();
   const race = raceSession(plan);
-  const chart = <VolumeChart plan={shown} current={current} onWeek={onWeek} />;
+  const chart = (
+    <VolumeChart plan={shown} current={current} shownWeek={shownWeek} onWeek={onWeek} />
+  );
   if (today === undefined || !race) return <Panel>{chart}</Panel>;
   return (
     <Panel>
       <Figures figures={raceFigures(race, today, text)} />
       {chart}
-      <Row
-        title={text.plan.session.figure.fitnessToday}
-        sub={fitnessSourceLines(plan, today, unit, text).map((line, i) => (
-          <span key={i} className="row-sub-line">
-            {unbroken(line)}{' '}
-          </span>
-        ))}
-        value={text.format.raceTime(race.targetTimeS)}
-        {...(fitnessHref !== undefined && { href: fitnessHref })}
-      />
     </Panel>
   );
 }

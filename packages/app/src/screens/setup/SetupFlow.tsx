@@ -4,7 +4,7 @@ import type { IsoDate } from '@plansays/engine';
 import { Button } from '../../components/ui/Button';
 import { Panel } from '../../components/ui/Panel';
 import { Row } from '../../components/ui/Row';
-import { goBack, leaveSetup, onFirstClick, pushHash, showSetupBack } from '../../lib/navigation';
+import { closeSetup, goBack, onFirstClick, pushHash, showSetupBack } from '../../lib/navigation';
 import { setupHash } from '../../lib/route';
 import type { SetupDraft } from '../../lib/setup/draft';
 import type { SetupStep } from '@plansays/text';
@@ -69,7 +69,7 @@ export const SetupFlow: FC<{
   useEffect(() => showSetupBack(step, parent, { only }), [step, parent, only]);
   const close = () => {
     clear();
-    leaveSetup(home);
+    closeSetup(home);
   };
   const fixed = step === 'start' ? fixedStart : undefined;
   const { eyebrow, title, why } = setup.step[step];

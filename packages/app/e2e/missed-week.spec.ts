@@ -1,5 +1,11 @@
 import type { Page } from '@playwright/test';
-import { createRacePlan, historyEntries } from './helpers';
+import {
+  backToPlan,
+  createRacePlan,
+  expectLastChange,
+  openAllWeeks,
+  undoOnlyChange,
+} from './helpers';
 import { expect, test } from './test';
 
 // Logs the first run as done, then sets the clock to the given number of days after it
@@ -38,12 +44,14 @@ test.describe('missed runs', () => {
     await expect(page.getByRole('region', { name: 'Missed runs' })).toHaveCount(0);
 
     await page.goto('/#/plan');
+    await openAllWeeks(page);
     const buildingBack = page.getByText(/ · Building back$/);
     await expect(buildingBack.first()).toBeVisible();
-    await expect(historyEntries(page)).toHaveText(/^Ease back in/);
+    await backToPlan(page);
+    await expectLastChange(page, /^Ease back in/);
 
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(historyEntries(page)).toHaveCount(0);
+    await undoOnlyChange(page);
+    await openAllWeeks(page);
     await expect(buildingBack).toHaveCount(0);
     await page.goto('/#/today');
     await expect(page.getByRole('region', { name: 'Missed runs' })).toContainText('Ease back in?');

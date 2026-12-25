@@ -114,6 +114,7 @@
 
 .button {
   display: flex;
+  gap: var(--space-2);
   align-items: center;
   justify-content: center;
   width: 100%;
@@ -140,6 +141,11 @@
   background: var(--inset);
 }
 
+/* On the page itself, not in a panel */
+.column > .button-quiet {
+  background: var(--panel);
+}
+
 /* In a header or a row a button is only as wide as its text */
 .screen-header > .button,
 .row > .button,
@@ -156,6 +162,7 @@
 }
 
 .icon-button:disabled,
+.icon-button[aria-disabled='true'],
 .button:disabled {
   opacity: 0.4;
   cursor: default;

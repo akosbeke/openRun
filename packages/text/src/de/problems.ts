@@ -329,7 +329,7 @@ export function problemText(f: Format): ProblemText {
       case 'undo-loses-run':
         return 'Diese Änderung lässt sich nicht rückgängig machen, ohne dass einer deiner Läufe verloren geht.';
       case 'change-not-found':
-        return 'Diese Änderung ist nicht mehr im Verlauf.';
+        return 'Diese Änderung ist nicht mehr unter Änderungen zu finden.';
     }
   };
 }

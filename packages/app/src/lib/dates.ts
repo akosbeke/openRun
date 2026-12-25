@@ -1,4 +1,4 @@
-import { daysBetween, doneDays } from '@plansays/engine';
+import { chainEnd, chainPart, daysBetween, doneDays } from '@plansays/engine';
 import type {
   IsoDate,
   Plan,
@@ -89,6 +89,26 @@ export const daysOf = (week: Week): IsoDate[] =>
 
 export function weekOn(plan: Plan, date: IsoDate): Week | undefined {
   return plan.weeks.find((w) => date >= w.startDate && date <= weekEnd(w));
+}
+
+// The week Plan opens on: the current one, or the one nearest to it
+export function defaultWeek(plan: Plan, today: IsoDate): Week {
+  const [first] = plan.weeks;
+  const last = plan.weeks.at(-1);
+  if (!first || !last) throw new Error('Plan has no weeks');
+  return today < first.startDate ? first : (weekOn(plan, today) ?? last);
+}
+
+// The part of a plan before its follower takes over, and the day it ends. An open-ended base ends
+// where the follower takes over; a follower that takes over before the base starts is switched to on
+// the next advance. until: that day, when it cuts the plan short
+export function planPart(
+  plan: Plan,
+  next: Plan | undefined,
+): { shown: Plan; end: IsoDate; until: IsoDate | undefined } {
+  const shown = chainPart(plan, next) ?? plan;
+  const end = chainEnd(plan, next);
+  return { shown, end, until: shown === plan ? undefined : end };
 }
 
 export function sessionsOn(plan: Plan, date: IsoDate): readonly Session[] {

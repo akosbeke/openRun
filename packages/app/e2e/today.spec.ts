@@ -1,4 +1,11 @@
-import { createRacePlan, expectNoSidewaysScroll, isoDaysFromToday, runPanel } from './helpers';
+import {
+  createRacePlan,
+  expectNoSidewaysScroll,
+  isoDaysFromToday,
+  openAllWeeks,
+  pickWeek,
+  runPanel,
+} from './helpers';
 import { expect, test } from './test';
 
 const LONG_NAME = 'Frankfurt Mainova Half Marathon 2027';
@@ -65,17 +72,22 @@ test.describe('the day on Today', () => {
     await expect(page).toHaveURL(new RegExp(`date=${isoDaysFromToday(24)}$`));
   });
 
-  test('a rest day in Plan opens on Today, and the Today button returns', async ({ page }) => {
-    await createRacePlan(page);
-    await page.goto('/#/plan');
-    const rest = page.getByRole('link', { name: /, rest$/ }).nth(5);
-    const href = await rest.getAttribute('href');
-    await rest.click();
-    await expect.poll(() => new URL(page.url()).hash).toBe(href);
-    await expect(page.getByRole('heading', { level: 2, name: 'Rest' })).toBeVisible();
-    await page.getByRole('button', { name: 'Today' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-    const today = page.getByRole('group', { name: 'Week' }).locator('[aria-current="date"]');
-    await expect(today).toBeFocused();
-  });
+  for (const place of ['Plan', 'All weeks'])
+    test(`a rest day in ${place} opens on Today, and the Today button returns`, async ({
+      page,
+    }) => {
+      await createRacePlan(page);
+      await page.goto('/#/plan');
+      if (place === 'Plan') await pickWeek(page, 4);
+      else await openAllWeeks(page);
+      const rest = page.getByRole('link', { name: /, rest$/ }).last();
+      const href = await rest.getAttribute('href');
+      await rest.click();
+      await expect.poll(() => new URL(page.url()).hash).toBe(href);
+      await expect(page.getByRole('heading', { level: 2, name: 'Rest' })).toBeVisible();
+      await page.getByRole('button', { name: 'Today' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+      const today = page.getByRole('group', { name: 'Week' }).locator('[aria-current="date"]');
+      await expect(today).toBeFocused();
+    });
 });

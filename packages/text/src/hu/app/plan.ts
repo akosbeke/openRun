@@ -90,7 +90,11 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       weeks: (request, n, unit) => `${planName(request, unit)}, ${n} hét`,
       openEnded: (request, unit) => `${planName(request, unit)}, határozatlan ideig`,
     },
-    adjust: 'Terv módosítása',
+    adjustPanel: {
+      title: 'Nem vagy jól, vagy elutazol?',
+      sub: 'Add meg itt, és a terved igazodik hozzá.',
+      more: 'További lehetőségek',
+    },
 
     overview: {
       weeks: 'Hetek',
@@ -105,6 +109,7 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
 
     week: {
       title: (index) => `${index}. hét`,
+      ofPlan: (index, last) => `${index}. hét (összesen ${last})`,
       days: (index) => `${capitalArticle(index)} ${index}. hét napjai`,
       distanceDone,
       timeDone: (doneS, plannedS) => `${f.duration(doneS)} / ${f.duration(plannedS)}`,
@@ -113,12 +118,25 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
       earlier: (n) => `${n} korábbi hét`,
     },
 
-    yourPlans: 'Terveid',
+    allWeeks: { sub: 'Tarts lenyomva egy edzést az áthelyezéshez' },
+
     newPlan: 'Új terv',
-    plans: 'Tervek',
+
+    rows: {
+      nextRecovery: (weeks) => `Következik: regeneráció, ${weeks} hét`,
+      nextEasyRunning: 'Következik: könnyű futások, amíg nem választasz új célt',
+      nextStarts: (request, start, unit) =>
+        `Következik: ${planName(request, unit)}, ${withEnding(f.date(start, 'short'), '-tól')}`,
+      plans: 'Korábbi és következő tervek',
+      fitness: (distanceM, timeS, unit) =>
+        `Mostani edzettség: ${f.raceDistance(distanceM, unit)} ${f.raceTime(timeS)} alatt`,
+      paces: 'Erre épülnek az edzéseid',
+      lastChange: (date) => `Utolsó: ${f.date(date, 'short')}, visszavonható`,
+    },
+
+    group: { now: 'Jelenlegi', next: 'Következő', past: 'Korábbi' },
 
     next: {
-      heading: 'Következő terv',
       setUp: 'Következő terv beállítása',
       change: 'Módosítás',
       recovery: (weeks) => `Regeneráció, ${weeks} hét`,
@@ -143,18 +161,19 @@ export function planText(f: Format, { planName }: Shared, problemText: ProblemTe
     },
 
     details: {
-      heading: 'A terv részletei',
+      heading: 'Megjegyzések a tervedhez',
       paceZones: 'Tempózónák',
       paceZone: PACE_ZONES,
       hrZones: 'Pulzuszónák',
       hrZone: (zone) => `${zone}. zóna`,
-      vdot: (vdot, estimated) => `VDOT ${f.vdot(vdot)}${estimated ? ' (becsült)' : ''}`,
-      noPaces: 'Céltempók nélkül, intenzitás szerint',
+      vdot: (vdot, estimated) =>
+        `A tempóid alapja ez a ${estimated ? 'becsült ' : ''}VDOT-érték: ${f.vdot(vdot)}.`,
+      noPaces: 'Az edzéseidnél az intenzitás számít, nem a tempó.',
       warnings: 'Figyelmeztetések',
     },
 
-    history: {
-      heading: 'Előzmények',
+    changes: {
+      none: 'Nincs visszavonható módosítás.',
       undo: 'Visszavonás',
       undoesLater: (n) => `Ezzel ${n} későbbi módosítást is visszavonsz.`,
       undoAll: 'Összes visszavonása',

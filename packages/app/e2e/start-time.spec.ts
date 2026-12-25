@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { generatePlan } from '@plansays/engine';
 import type { Page } from '@playwright/test';
-import { expectStill, historyEntries, storedPlan, tab } from './helpers';
+import { expectLastChange, expectStill, storedPlan, tab } from './helpers';
 import { expect, test } from './test';
 
 // The easy run on the Tuesday of week 3 moves to the strength day after it
@@ -58,7 +58,7 @@ test('a start time is kept over a reload and a move, until it is removed', async
   await page.goto('/#/today?date=2026-12-09');
   await expect(page.getByText('Easy · 18:00')).toBeVisible();
   await tab(page, 'Plan').click();
-  await expect(historyEntries(page)).toHaveText([/^Move Easy run/]);
+  await expectLastChange(page, /^Move Easy run/);
   await page
     .getByRole('link', { name: /^Wednesday 9 December, Easy run, .*18:00, planned$/ })
     .click();

@@ -23,7 +23,7 @@ function afterActivity(type: ActivityType | undefined): string {
   return `${article(noun)} ${noun} után`;
 }
 
-// The title of a change, in its preview, the plan's history and the fitness log
+// The title of a change, in its preview, the plan's changes and the fitness log
 export function changeText(f: Format): ChangeText {
   const { tuneUpLength } = distanceNames(f);
   const shortDate = (date: IsoDate) => f.date(date, 'short');

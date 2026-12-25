@@ -30,6 +30,7 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
   it('renders the Plan screen', () => {
     expectCleanOutput(
       <PlanScreen
+        planId="p1"
         activities={[]}
         plan={plan}
         date={start}
@@ -37,12 +38,9 @@ describe.each(Object.entries(fixturePlans))('fixture %s', (_id, plan) => {
         pendingIds={[]}
         history={[]}
         onNewPlan={() => undefined}
-        onUndo={() => undefined}
         propose={() => undefined}
         chain={{}}
         archive={{ entries: [], dropped: 0, indexReadable: true }}
-        onLineUp={() => undefined}
-        onRemoveLined={() => undefined}
       />,
     );
   });

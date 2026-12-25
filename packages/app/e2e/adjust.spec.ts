@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test';
-import { createRacePlan, historyEntries, weekDays } from './helpers';
+import {
+  backToPlan,
+  createRacePlan,
+  expectLastChange,
+  openAdjust,
+  openAllWeeks,
+  undoOnlyChange,
+  weekDays,
+} from './helpers';
 import { expect, test } from './test';
 
 const MAX_ROWS = 14;
@@ -21,7 +29,7 @@ async function openMove(page: Page): Promise<boolean> {
 test.describe('adjusting a plan', () => {
   test('move a session, see the preview, apply, reload, undo', async ({ page }) => {
     await createRacePlan(page);
-    await page.goto('/#/plan');
+    await page.goto('/#/weeks');
     const rows = weekDays(page).locator('a[href*="/workout/"]');
     await expect(rows.first()).toBeVisible();
     const found = await rows.evaluateAll((els) =>
@@ -54,7 +62,7 @@ test.describe('adjusting a plan', () => {
 
     const preview = page.getByRole('dialog', { name: 'Proposed change' });
     await expect(preview).toContainText('Move');
-    await expect(preview).toContainText('Applied changes go to Plan › History');
+    await expect(preview).toContainText('Applied changes go to Plan › Changes');
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
@@ -64,17 +72,18 @@ test.describe('adjusting a plan', () => {
 
     await page.goto('/#/plan');
     const originalRow = weekDays(page).locator(`a[href^="${originalId}?"]`);
-    const label = historyEntries(page);
-    await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
-    await expect(label).toHaveText(new RegExp(`^Move .* to ${day}`));
+    const label = new RegExp(`^Move .* to ${day}`);
+    await expectLastChange(page, label);
     const movedRow = weekDays(page).locator(`a[href^="${movedId}?"]`);
+    await openAllWeeks(page);
     await expect(movedRow).toHaveAccessibleName(new RegExp(`^${day}`));
+    await backToPlan(page);
 
     await page.reload();
-    await expect(label).toHaveText(new RegExp(`^Move .* to ${day}`));
+    await expectLastChange(page, label);
 
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(label).toHaveCount(0);
+    await undoOnlyChange(page);
+    await openAllWeeks(page);
     await expect(originalRow).toHaveAccessibleName(new RegExp(`^${originalDay}`));
     await originalRow.click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
@@ -84,8 +93,7 @@ test.describe('adjusting a plan', () => {
     await createRacePlan(page);
     await page.goto('/#/plan');
 
-    await page.getByRole('button', { name: 'Adjust plan' }).click();
-    await page.getByRole('button', { name: /^Update race time/ }).click();
+    await openAdjust(page, 'Race time');
     const sheet = page.getByRole('dialog', { name: 'Update race time' });
     await sheet
       .getByRole('group', { name: 'Result distance' })
@@ -100,6 +108,6 @@ test.describe('adjusting a plan', () => {
     await preview.getByRole('button', { name: 'Apply' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(historyEntries(page)).toHaveText(/^Update race time/);
+    await expectLastChange(page, /^Update race time/);
   });
 });

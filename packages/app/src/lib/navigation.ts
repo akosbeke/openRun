@@ -92,6 +92,10 @@ export function scrollToTop() {
 const PLACES: Partial<Record<Route['name'], NamedPlace>> = {
   today: 'today',
   plan: 'plan',
+  weeks: 'weeks',
+  plans: 'yourPlans',
+  paces: 'paces',
+  changes: 'changes',
   activity: 'activity',
   activities: 'allActivities',
   records: 'records',
@@ -100,6 +104,7 @@ const PLACES: Partial<Record<Route['name'], NamedPlace>> = {
   settingsCalendar: 'calendar',
   settingsServer: 'server',
   settingsData: 'data',
+  settingsDeveloper: 'developer',
   run: 'run',
   workout: 'workout',
   pastWorkout: 'workout',
@@ -126,24 +131,34 @@ export const cameFromHash = (): string | undefined => readEntry()?.from;
 
 let here: Place = { hash: '', index: 0, nav: 'replace', animated: false };
 let onChange: ((place: Place) => void) | undefined;
-// True from goBack until the app has gone back
+// True from goBack or closeSetup until the app has gone back
 let goingBack = false;
 // From leaveSetup until the browser has gone back past the steps: the entry it goes back to, and
 // the timer that gives up on it
 let unwinding: { to: number; timer: number } | undefined;
 const UNWIND_LIMIT_MS = 1000;
 const scrolls = new Map<number, number>();
-// Names a page keeps for the way back, by entry
-const kept = new Map<number, ReadonlySet<string>>();
+// The week picked on Plan. planId: the plan it is of, as the next one has the same numbers
+type PickedWeek = { planId: string; index: number };
+// What a page keeps for the way back, by entry
+type Kept = { names: ReadonlySet<string>; week?: PickedWeek | undefined };
+const kept = new Map<number, Kept>();
 
-export const keptHere = (name: string): boolean => kept.get(here.index)?.has(name) ?? false;
+export const keptHere = (name: string): boolean => kept.get(here.index)?.names.has(name) ?? false;
 
 // Kept for the entry on screen, like its scroll: gone after another tab or a reload
 export function keepHere(name: string, keep = true) {
-  const names = new Set(kept.get(here.index));
+  const before = kept.get(here.index);
+  const names = new Set(before?.names);
   if (keep) names.add(name);
   else names.delete(name);
-  kept.set(here.index, names);
+  kept.set(here.index, { ...before, names });
+}
+
+export const keptWeek = (): PickedWeek | undefined => kept.get(here.index)?.week;
+
+export function keepWeek(week: PickedWeek | undefined) {
+  kept.set(here.index, { names: new Set(), ...kept.get(here.index), week });
 }
 
 const ownEntry = (): Entry =>
@@ -256,10 +271,10 @@ function settleLeftSetup(landed: Entry) {
       window.history.pushState(entry, '', here.hash);
     }
   }
-  const names = kept.get(here.index);
+  const onShown = kept.get(here.index);
   kept.delete(here.index);
-  if (names === undefined) kept.delete(entry.index);
-  else kept.set(entry.index, names);
+  if (onShown === undefined) kept.delete(entry.index);
+  else kept.set(entry.index, onShown);
   const { hash, nav, animated, scrollY, left, byTabBar } = here;
   here = {
     ...entry,
@@ -299,6 +314,20 @@ export function leaveSetup(hash: string) {
   }, UNWIND_LIMIT_MS);
   unwinding = { to: behind, timer };
   window.history.go(behind - here.index);
+}
+
+// Goes back past setup's steps to the page that opened it, as Back on its first step does, or to
+// home with nothing before it
+export function closeSetup(home: string) {
+  if (goingBack || unwinding) return;
+  const opener = (here.setupStart ?? here.index) - 1;
+  const steps = here.index - opener;
+  if (opener < 0 || steps < 1 || steps >= window.history.length) {
+    leaveSetup(home);
+    return;
+  }
+  goingBack = true;
+  window.history.go(-steps);
 }
 
 // While setup's steps are dropped, a change would land on the wrong entry

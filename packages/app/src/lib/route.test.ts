@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseHash, toHash } from './route';
 
 describe('parseHash', () => {
@@ -66,12 +66,26 @@ describe('parseHash', () => {
     ['settingsServer', '/settings/server'],
     ['settingsCalendar', '/settings/calendar'],
     ['settingsData', '/settings/data'],
+    ['settingsDeveloper', '/settings/developer'],
+    ['weeks', '/weeks'],
+    ['plans', '/plans'],
+    ['paces', '/paces'],
+    ['changes', '/changes'],
   ] as const)('parses and builds the %s route', (name, path) => {
     expect(parseHash(`#${path}?date=2026-12-15`)).toEqual({
       route: { name },
       date: '2026-12-15',
     });
     expect(toHash({ name }, '2026-12-15')).toBe(`#${path}?date=2026-12-15`);
+  });
+  describe('in the demo', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('has Your plans, but no developer view', () => {
+      vi.stubGlobal('__DEMO__', true);
+      expect(parseHash('#/settings/developer').route).toEqual({ name: 'today' });
+      expect(parseHash('#/plans').route).toEqual({ name: 'plans' });
+    });
   });
   it('a malformed run id falls back to today', () => {
     expect(parseHash('#/run/%E0%A4%A').route).toEqual({ name: 'today' });

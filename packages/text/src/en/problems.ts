@@ -313,7 +313,7 @@ export function problemText(f: Format, plural: Plural) {
       case 'undo-loses-run':
         return "This change can't be undone without losing a run you've done.";
       case 'change-not-found':
-        return 'This change is no longer in the history.';
+        return 'This change is no longer under Changes.';
     }
   };
 }

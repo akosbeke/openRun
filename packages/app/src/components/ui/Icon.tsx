@@ -16,6 +16,7 @@ export type IconName =
   | 'feel'
   | 'sliders'
   | 'away'
+  | 'mountain'
   | 'heart'
   | 'swap'
   | 'bars'
@@ -79,6 +80,7 @@ const SHAPES: Record<IconName, ReactNode> = {
     </>
   ),
   away: <path d="m4 13 16-8-5 15-3.5-5.5z" />,
+  mountain: <path d="M3 19 9 7.5l4.5 8 2.5-3.5 5 7z" />,
   heart: (
     <path d="M12 19.5s-7.5-4.3-7.5-9.5A4 4 0 0 1 12 8a4 4 0 0 1 7.5 2c0 5.2-7.5 9.5-7.5 9.5z" />
   ),

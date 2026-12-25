@@ -88,7 +88,11 @@ describe('weeks', () => {
       race: 'Wettkampf',
       yourGoal: 'Dein Ziel',
     });
-    expect(plan.adjust).toBe('Plan anpassen');
+    expect(plan.adjustPanel).toEqual({
+      title: 'Nicht ganz fit oder unterwegs?',
+      sub: 'Trag es ein, und dein Plan richtet sich danach.',
+      more: 'Weitere Anpassungen',
+    });
   });
 
   it('names a week of the chart with what is planned', () => {
@@ -133,14 +137,11 @@ describe('weeks', () => {
 
 describe('the plan that follows', () => {
   it('has its labels', () => {
-    expect([plan.yourPlans, plan.newPlan, plan.plans]).toEqual([
-      'Deine Pläne',
-      'Neuer Plan',
-      'Pläne',
-    ]);
-    const { heading, setUp, change, easyRunning, missing } = plan.next;
-    expect([heading, setUp, change, easyRunning, missing]).toEqual([
-      'Nächster Plan',
+    expect(plan.allWeeks).toEqual({ sub: 'Halte eine Einheit gedrückt, um sie zu verschieben' });
+    expect(plan.newPlan).toBe('Neuer Plan');
+    expect(plan.group).toEqual({ now: 'Aktuell', next: 'Als Nächstes', past: 'Früher' });
+    const { setUp, change, easyRunning, missing } = plan.next;
+    expect([setUp, change, easyRunning, missing]).toEqual([
       'Nächsten Plan einrichten',
       'Ändern',
       'Lockere Läufe, bis du ein Ziel wählst',
@@ -178,6 +179,23 @@ describe('the plan that follows', () => {
   });
 });
 
+it('says what is behind the rows of the plan', () => {
+  const { rows } = plan;
+  expect([1, 2].map(rows.nextRecovery)).toEqual([
+    'Als Nächstes: Regeneration, 1 Woche',
+    'Als Nächstes: Regeneration, 2 Wochen',
+  ]);
+  expect(rows.nextEasyRunning).toBe('Als Nächstes: lockere Läufe, bis du ein Ziel wählst');
+  expect(rows.nextStarts(runWalk, '2027-02-01', 'km')).toBe(
+    'Als Nächstes: Geh-Lauf-Plan, Start am 1. Febr.',
+  );
+  expect(rows.plans).toBe('Frühere und nächste Pläne');
+  expect(rows.fitness(10_000, 3113, 'km')).toBe('Aktuelle Form: 10 km in 51:53');
+  expect(rows.paces).toBe('Worauf deine Einheiten beruhen');
+  expect(rows.lastChange('2026-12-21')).toBe('Letzte am 21. Dez., lässt sich rückgängig machen');
+  expect(plan.week.ofPlan(6, 10)).toBe('Woche 6 von 10');
+});
+
 it('sums up a past plan', () => {
   const { distanceDone, raceTime, ...labels } = plan.past;
   expect(labels).toEqual({
@@ -195,7 +213,7 @@ it('sums up a past plan', () => {
 it('gives the details of a plan', () => {
   const { hrZone, vdot, ...labels } = plan.details;
   expect(labels).toEqual({
-    heading: 'Details zum Plan',
+    heading: 'Hinweise zu deinem Plan',
     paceZones: 'Pace-Zonen',
     paceZone: {
       easyCeiling: 'Locker',
@@ -205,20 +223,20 @@ it('gives the details of a plan', () => {
       repetition: 'Wiederholungen',
     },
     hrZones: 'Pulszonen',
-    noPaces: 'Ohne Pace-Vorgaben, nach Intensität',
+    noPaces: 'Deine Einheiten richten sich nach der Intensität, nicht nach der Pace.',
     warnings: 'Hinweise',
   });
   expect(hrZone(3)).toBe('Zone 3');
-  expect(vdot(42, false)).toBe('VDOT 42,0');
-  expect(vdot(41.96, true)).toBe('VDOT 42,0 (geschätzt)');
+  expect(vdot(42, false)).toBe('Deine Paces beruhen auf einem VDOT von 42,0.');
+  expect(vdot(41.96, true)).toBe('Deine Paces beruhen auf einem VDOT von 42,0 (geschätzt).');
   expect(plan.climb(42.4, 'km')).toBe('42 m Anstieg');
   expect(plan.climb(42.4, 'mi')).toBe('139 ft Anstieg');
 });
 
 it('asks before it undoes more than one change', () => {
-  const { undoesLater, ...labels } = plan.history;
+  const { undoesLater, ...labels } = plan.changes;
   expect(labels).toEqual({
-    heading: 'Verlauf',
+    none: 'Es gibt keine Änderungen, die du rückgängig machen kannst.',
     undo: 'Rückgängig',
     undoAll: 'Alle rückgängig machen',
     keep: 'Beibehalten',

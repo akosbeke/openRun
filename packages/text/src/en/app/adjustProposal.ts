@@ -50,7 +50,7 @@ export function proposalText(f: Format, plural: Plural, { rest, session, week }:
     outdated:
       'Your runs or your plan changed while this was open. Close it and make the change again.',
     apply: 'Apply',
-    historyNote: 'Applied changes go to Plan › History, where you can undo them.',
+    historyNote: 'Applied changes go to Plan › Changes, where you can undo them.',
 
     // A change made on this device that the server's plan makes different
     recheck: {

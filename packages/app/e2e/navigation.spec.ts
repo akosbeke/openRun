@@ -1,7 +1,22 @@
+import { readFileSync } from 'node:fs';
+import { generatePlan } from '@plansays/engine';
 import type { Locator, Page } from '@playwright/test';
-import { createRacePlan, expectStill, runPanel, scrollY, tab, weekDays } from './helpers';
+import {
+  backToPlan,
+  createRacePlan,
+  expectStill,
+  openAllWeeks,
+  pickWeek,
+  runPanel,
+  scrollY,
+  storedPlan,
+  tab,
+  weekDays,
+} from './helpers';
 import run from '../src/test/fixtures/run.json' with { type: 'json' };
 import { expect, test } from './test';
+
+const BENCHMARK = new URL('../../../packages/engine/fixtures/benchmark.json', import.meta.url);
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 // A workout's Back is an icon that says where it goes
@@ -19,8 +34,8 @@ async function tabTo(page: Page, control: Locator, key = 'Tab') {
 async function openWeek6Run(page: Page) {
   await tab(page, 'Plan').click();
   await expectStill(page);
-  const week = page.getByRole('list', { name: 'Week 6 days' });
-  const row = week.locator('a[href*="-run-"]').first();
+  await pickWeek(page, 6);
+  const row = weekDays(page).locator('a[href*="-run-"]').first();
   await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const before = await scrollY(page);
   expect(before).toBeGreaterThan(300);
@@ -149,28 +164,28 @@ test.describe('navigation', () => {
     await createRacePlan(page);
     await tab(page, 'Plan').click();
     await expectStill(page);
-    const adjust = page.getByRole('button', { name: 'Adjust plan' });
+    const more = page.getByRole('button', { name: 'More ways to adjust' });
     const sheet = page.getByRole('dialog');
-    await adjust.click();
+    await more.click();
     await sheet.getByRole('button', { name: 'Dismiss' }).click();
-    await expect(adjust).toBeFocused();
-    expect(await ringOf(adjust)).toBe('none');
+    await expect(more).toBeFocused();
+    expect(await ringOf(more)).toBe('none');
 
     await page.keyboard.press('Tab');
-    await tabTo(page, adjust, 'Shift+Tab');
+    await tabTo(page, more, 'Shift+Tab');
     await page.keyboard.press('Enter');
     await expect(sheet).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(adjust).toBeFocused();
-    expect(await ringOf(adjust)).toBe('solid');
+    await expect(more).toBeFocused();
+    expect(await ringOf(more)).toBe('solid');
 
     // A key typed in a sheet, then a click that closes it
     await page.keyboard.press('Enter');
     await expect(sheet).toBeFocused();
     await page.keyboard.press('Tab');
     await sheet.getByRole('button', { name: 'Dismiss' }).click();
-    await expect(adjust).toBeFocused();
-    expect(await ringOf(adjust)).toBe('none');
+    await expect(more).toBeFocused();
+    expect(await ringOf(more)).toBe('none');
   });
 
   test('browser Back also returns to the same place in Plan', async ({ page }) => {
@@ -184,6 +199,7 @@ test.describe('navigation', () => {
   test('Back to an opened earlier week', async ({ page }) => {
     await createRacePlan(page);
     await openPlanInWeek3(page);
+    await openAllWeeks(page);
     const earlier = page.getByRole('button', { name: '2 earlier weeks' });
     const shown = await weekDays(page).count();
     await earlier.click();
@@ -196,33 +212,130 @@ test.describe('navigation', () => {
     await expect(page).toHaveURL(/#\/workout\//);
     await expectStill(page);
 
-    await backTo(page, 'Plan').click();
+    await backTo(page, 'All weeks').click();
 
-    await expect(page).toHaveURL(/#\/plan/);
+    await expect(page).toHaveURL(/#\/weeks/);
     await expect(earlier).toHaveAttribute('aria-expanded', 'true');
     await expect(row).toBeInViewport();
     await expect.poll(async () => Math.abs((await scrollY(page)) - before)).toBeLessThanOrEqual(5);
 
-    // Plan's own tab only scrolls
-    await tab(page, 'Plan').click();
-    await expect.poll(() => scrollY(page)).toBe(0);
-    await expect(earlier).toHaveAttribute('aria-expanded', 'true');
-
-    await tab(page, 'Today').click();
-    await tab(page, 'Plan').click();
+    // Opened again, not gone back to
+    await expectStill(page);
+    await backToPlan(page);
+    await openAllWeeks(page);
     await expect(earlier).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('an earlier week tapped in the chart opens with its heading at the top', async ({
+  test('a week picked on Plan stays on the way back, and not after another tab', async ({
     page,
   }) => {
     await createRacePlan(page);
     await openPlanInWeek3(page);
-    const button = page.getByRole('group', { name: 'Weeks' }).getByRole('button').nth(1);
-    const name = (await button.getAttribute('aria-label'))?.split(',')[0] ?? '';
-    await button.click();
-    const heading = page.getByRole('heading', { name, exact: true });
-    await expect.poll(async () => Math.round((await heading.boundingBox())?.y ?? -1)).toBe(26);
+    const shown = weekDays(page);
+    // The number depends on the weekday of the test, as a plan can start with a week 0
+    const current = (await shown.getAttribute('aria-label')) ?? '';
+    expect(current).toMatch(/^Week [23] days$/);
+    await pickWeek(page, 5);
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await expect(shown).toHaveAccessibleName('Week 6 days');
+
+    await shown.locator('a[href*="-run-"]').first().click();
+    await expect(page).toHaveURL(/#\/workout\//);
+    await expectStill(page);
+    await backToPlan(page);
+    await expect(shown).toHaveAccessibleName('Week 6 days');
+    await openAllWeeks(page);
+    await expect(shown.first()).toHaveAccessibleName(current);
+    await backToPlan(page);
+    await expect(shown).toHaveAccessibleName('Week 6 days');
+
+    // Plan's own tab only scrolls
+    await tab(page, 'Plan').click();
+    await expect.poll(() => scrollY(page)).toBe(0);
+    await expect(shown).toHaveAccessibleName('Week 6 days');
+
+    await tab(page, 'Today').click();
+    await tab(page, 'Plan').click();
+    await expect(shown).toHaveAccessibleName(current);
+  });
+
+  test('a bar scrolls to its week only when the week is out of view', async ({ page }) => {
+    // Short, so the week starts under the tab bar
+    await page.setViewportSize({ width: 375, height: 560 });
+    await createRacePlan(page);
+    await tab(page, 'Plan').click();
+    await expectStill(page);
+    await pickWeek(page, 5);
+    const title = page.getByRole('heading', { name: 'Week 5', exact: true });
+    const line = page.getByText(/ · Build/);
+    const bar = page.getByRole('navigation', { name: 'Main' });
+    const room = async () => {
+      const [under, top] = [await line.boundingBox(), await bar.boundingBox()];
+      return under && top ? Math.round(top.y - under.y - under.height) : NaN;
+    };
+    await expect.poll(room).toBeGreaterThanOrEqual(0);
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(0);
+    // No further than needed: the chart is still there for the next tap
+    await expect.poll(room).toBeLessThan(30);
+    await expect(title).toBeInViewport();
+
+    // The smooth scroll has ended when the page stays where it is
+    let before = NaN;
+    await expect
+      .poll(async () => {
+        const last = before;
+        before = await scrollY(page);
+        return before === last;
+      })
+      .toBe(true);
+    await pickWeek(page, 6);
+    await page.waitForTimeout(300);
+    expect(await scrollY(page)).toBe(before);
+  });
+
+  test('a bar shows the whole line under the title when it wraps', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.clock.setFixedTime(new Date('2026-11-24T12:00:00'));
+    const request = JSON.parse(readFileSync(BENCHMARK, 'utf8'));
+    await page.addInitScript(
+      (items) => {
+        for (const [key, value] of Object.entries(items))
+          localStorage.setItem(key, JSON.stringify(value));
+      },
+      storedPlan(generatePlan(request)),
+    );
+    await page.goto('/#/plan');
+    await expectStill(page);
+    await pickWeek(page, 8);
+    const line = page.getByText(/ · Cutback week/);
+    expect((await line.boundingBox())?.height).toBeGreaterThan(30);
+    const bar = page.getByRole('navigation', { name: 'Main' });
+    const room = async () => {
+      const [under, top] = [await line.boundingBox(), await bar.boundingBox()];
+      return under && top ? Math.round(top.y - under.y - under.height) : NaN;
+    };
+    await expect.poll(room).toBeGreaterThanOrEqual(0);
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    expect(await room()).toBeGreaterThanOrEqual(0);
+  });
+
+  test('a week button at the end of the plan is off and keeps the focus', async ({ page }) => {
+    await createRacePlan(page);
+    await tab(page, 'Plan').click();
+    await expectStill(page);
+    const bars = page.getByRole('group', { name: 'Weeks' }).getByRole('button');
+    await bars.nth((await bars.count()) - 2).click();
+    const next = page.getByRole('button', { name: 'Next week' });
+    const opacity = () => next.evaluate((el) => getComputedStyle(el).opacity);
+    expect(await opacity()).toBe('1');
+    await next.focus();
+    await page.keyboard.press('Enter');
+    await expect(next).toBeDisabled();
+    expect(await opacity()).toBe('0.4');
+    await page.keyboard.press('Enter');
+    await expect(bars.last()).toHaveAttribute('aria-pressed', 'true');
+    await expect(next).toBeFocused();
   });
 
   test('a workout opened from Today goes back to the same date', async ({ page }) => {

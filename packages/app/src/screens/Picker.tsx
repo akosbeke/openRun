@@ -41,7 +41,7 @@ function generate(json: string, unit: DistanceUnit): Generated {
   }
 }
 
-// back: the way back to the plan, when there is one
+// back: the way back to Settings
 export const Picker: FC<{
   back?: ReactNode;
   current?: PlanRequest | undefined;
@@ -66,7 +66,7 @@ export const Picker: FC<{
 
   return (
     <div className="plan">
-      <PageHeader back={back} title="Choose a plan" sub="Developer view" />
+      <PageHeader back={back} title="Developer" sub="Test the plan engine" />
       <Panel>
         <ul className="rows">
           {FIXTURES.map((f) => {

@@ -32,6 +32,7 @@ const show = (overrides: Partial<Props> = {}) => {
     language: 'device',
     onLanguage: vi.fn(),
     version: '0.1.0',
+    developer: true,
     server: {
       sync: undefined,
       status: undefined,
@@ -76,6 +77,19 @@ describe('Settings', () => {
     expect(screen.getByRole('link', { name: 'Your data' }).getAttribute('href')).toBe(
       '#/settings/data?date=2026-12-15',
     );
+  });
+
+  it('ends About with the developer page, where there is one', () => {
+    show();
+    const about = () => within(screen.getByRole('region', { name: 'About' })).getAllByRole('link');
+    expect(about().map((a) => a.textContent?.trim())).toEqual([
+      'Source code and licence  MPL-2.0',
+      'Developer',
+    ]);
+    expect(about()[1]?.getAttribute('href')).toBe('#/settings/developer?date=2026-12-15');
+    cleanup();
+    show({ developer: false });
+    expect(about()).toHaveLength(1);
   });
 
   it('has the group of the web view before Appearance', () => {

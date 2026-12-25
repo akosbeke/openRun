@@ -5,15 +5,33 @@
   gap: 18px;
 }
 
-/* The overview: figures, the volume of the weeks, and the fitness row */
+/* The overview: figures and the volume of the weeks */
 
 .panel > .figures + .chart {
   margin-top: 18px;
 }
 
-.chart + .row {
-  margin-top: var(--space-3);
-  border-top: 1px solid var(--line);
+/* Not feeling well, or going away */
+
+.adjust-sub {
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
+  color: var(--ink-2);
+}
+
+/* Side by side when their texts fit, else one under the other */
+.adjust-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 14px 0 var(--space-1);
+}
+
+.adjust-buttons > .button {
+  flex: 1 1 auto;
+  width: auto;
+  padding-inline: var(--space-2);
+  font-size: calc(15 * var(--u));
 }
 
 /* A column per week. A bar leaves 2 free on each side, so the first and last reach the edges */
@@ -56,7 +74,9 @@ button.chart-week {
   border-radius: 6px;
 }
 
-.chart-week[aria-current='true'] .chart-bar {
+/* Around the week shown, or the current one where none is picked */
+.chart-week[aria-pressed='true'] .chart-bar,
+.chart-week[aria-current='true']:not([aria-pressed]) .chart-bar {
   outline: 2px solid var(--ink);
 }
 
@@ -129,8 +149,12 @@ button.chart-week {
 }
 
 /* Scrolled to, the top of its panel shows too, clear of the phone's status bar */
-.plan-week-title {
+.plan-week-title,
+.plan-week-text {
   scroll-margin-top: calc(26px + env(safe-area-inset-top));
+}
+
+.plan-week-title {
   font-size: calc(20 * var(--u-title));
   line-height: calc(26 * var(--u-title));
   font-weight: 650;
@@ -148,6 +172,42 @@ button.chart-week {
   line-height: calc(20 * var(--u));
   font-variant-numeric: tabular-nums;
   color: var(--ink-2);
+}
+
+/* On Plan, with the way to the week before and after */
+.plan-week-steps {
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+/* Scrolled to at the bottom, it is clear of the tab bar */
+.plan-week-steps > .plan-week-text {
+  scroll-margin-bottom: calc(var(--tabbar-height) + var(--space-4) + env(safe-area-inset-bottom));
+  flex: 1;
+  min-width: 0;
+}
+
+/* With large text the buttons go under it, as a long word needs the whole width */
+:root[data-text='large'] .plan-week-steps > .plan-week-text {
+  flex-basis: 100%;
+}
+
+.plan-week-steps .plan-week-sub {
+  margin-bottom: 0;
+}
+
+/* On a line of its own when it doesn't fit, not cut in two */
+.plan-week-amount {
+  display: inline-block;
+}
+
+.plan-week-steps > .icon-button {
+  background: var(--inset);
+}
+
+.plan-week-days + .button {
+  margin-top: 20px;
 }
 
 /* A filled last day stands as far from the bottom of the panel as from its sides */
@@ -363,33 +423,13 @@ button.chart-week {
   grid-row: 1;
 }
 
-/* Your plans, the history and the details */
-
-.plan-group + .plan-group,
-.plan-group + .row {
-  border-top: 1px solid var(--line);
-}
-
-.plan-group + .plan-group {
-  padding-top: var(--space-3);
-}
-
-.plan-group-title {
-  font-size: calc(15 * var(--u));
-  line-height: calc(20 * var(--u));
-  font-weight: 600;
-  color: var(--ink-2);
-}
+/* The plans, the paces and the changes */
 
 .plan-text {
   padding: var(--space-1) 0;
   font-size: calc(16 * var(--u));
   line-height: calc(22 * var(--u));
   overflow-wrap: break-word;
-}
-
-.plan-text + .plan-group-title {
-  margin-top: var(--space-2);
 }
 
 .plan-buttons {

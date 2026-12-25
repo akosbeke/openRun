@@ -37,7 +37,7 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
     'terms of runners': ['taper', 'fartlek'],
     months: ['jan', 'nov', 'dec', 'december'],
     activities: ['HIIT', 'Pilates', 'snowboard', 'sport'],
-    'spelled the same': ['app', 'Auto', 'be', 'is', 'max', 'most'],
+    'spelled the same': ['add', 'app', 'Auto', 'be', 'is', 'max', 'most'],
   },
   de: {
     units: ['km', 'min', 'bpm'],
@@ -107,8 +107,10 @@ const tap = (page: Page, name: string) =>
 const adjust =
   (option?: keyof Text['adjust']['option']) =>
   async (page: Page, { adjust, plan }: Text) => {
-    await tap(page, plan.adjust);
-    if (option !== undefined) await tap(page, adjust.option[option].title);
+    await tap(page, plan.adjustPanel.more);
+    if (option === undefined) return;
+    const words: { title: string; row?: string } = adjust.option[option];
+    await tap(page, words.row ?? words.title);
   };
 
 const session =
@@ -145,7 +147,7 @@ const FILE = JSON.stringify({
   missing: [{ kind: 'track', id: 'run-outdoor' }],
 });
 
-// Left out: /plans, the picker of test plans for developers, which stays English
+// Left out: /settings/developer, the picker of test plans for developers, which stays English
 const SCREENS: Record<string, readonly Screen[]> = {
   'setup and an app without a plan': [
     ...['/today', '/plan', '/activity'].map(empty),
@@ -162,6 +164,10 @@ const SCREENS: Record<string, readonly Screen[]> = {
     '/today?date=2026-12-18',
     '/today?date=2027-01-24',
     '/plan',
+    '/weeks',
+    '/plans',
+    '/paces',
+    '/changes',
     '/activity',
     '/activities',
     `/run/${run.id}`,
@@ -169,6 +175,9 @@ const SCREENS: Record<string, readonly Screen[]> = {
     '/fitness',
     '/insights',
     '/zones',
+  ].map(page),
+  // Apart from the others: one test for all of them takes too long on CI
+  'settings and workouts': [
     '/settings',
     // In a browser these show Settings; calendar.spec.ts and SettingsServer.test.tsx have the pages
     '/settings/calendar',
@@ -177,7 +186,13 @@ const SCREENS: Record<string, readonly Screen[]> = {
     ...[hard, done, strength, race].map(workout),
   ].map(page),
   'start times': [
-    ...['/today?date=2026-12-16', '/today?date=2026-12-17', '/today?date=2027-01-24', '/plan'],
+    ...[
+      '/today?date=2026-12-16',
+      '/today?date=2026-12-17',
+      '/today?date=2027-01-24',
+      '/plan',
+      '/weeks',
+    ],
     ...[hard, strength, race].map(workout),
   ].map(timed),
   // The server and which training to keep are only on the iPhone: KeepWhichSheet.test.tsx
@@ -280,7 +295,7 @@ for (const language of TRANSLATED)
       await page.goto('/');
       await store(page, LONG_NAMES.data);
       const hashes = LONG_NAMES.sessions.flatMap((s) => [`/today?date=${s.date}`, workout(s)]);
-      for (const hash of ['/plan', ...hashes])
+      for (const hash of ['/plan', '/weeks', ...hashes])
         await test.step(hash, async () => {
           await show(page, { name: hash, hash }, language, 320);
           await expectFits(page, [16]);

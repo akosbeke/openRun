@@ -3,7 +3,8 @@ import { vi } from 'vitest';
 import type { ChangeNote } from '@plansays/engine';
 import type { HistoryEntry } from '@plansays/training';
 import { fixturePlans } from '../test/plans';
-import { History } from './History';
+import { toHash } from '../lib/route';
+import { Changes } from './Changes';
 
 const entry = (id: string, note: ChangeNote, appliedAt: Date): HistoryEntry => ({
   id,
@@ -27,8 +28,17 @@ const history = [
   ),
 ];
 
-const show = (onUndo = vi.fn()) =>
-  render(<History history={history} today="2026-12-11" onUndo={onUndo} />);
+const DATE = '2026-12-11';
+
+const changes = (entries: readonly HistoryEntry[], today = DATE, onUndo = vi.fn()) => (
+  <main>
+    <Changes history={entries} date={DATE} today={today} onUndo={onUndo} />
+  </main>
+);
+
+const show = (onUndo = vi.fn()) => render(changes(history, DATE, onUndo));
+
+const title = () => screen.getByRole('heading', { level: 1, name: 'Changes' });
 
 const row = (label: string) => {
   const li = screen.getByText(label).closest('li');
@@ -36,7 +46,7 @@ const row = (label: string) => {
   return li;
 };
 
-describe('History', () => {
+describe('Changes', () => {
   const focus = vi.spyOn(HTMLElement.prototype, 'focus');
   afterEach(() => {
     for (const call of focus.mock.calls)
@@ -44,9 +54,17 @@ describe('History', () => {
     focus.mockClear();
   });
 
+  it('goes back to Plan', () => {
+    show();
+    expect(title()).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Back to Plan' }).getAttribute('href')).toBe(
+      toHash({ name: 'plan' }, DATE),
+    );
+  });
+
   it('lists changes newest first with their applied date', () => {
     show();
-    const items = within(screen.getByRole('region', { name: 'History' })).getAllByRole('listitem');
+    const items = screen.getAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([
       expect.stringContaining('Move Long run to Sunday 10 Dec'),
       expect.stringContaining('Update race time: 10\u00a0km in 48:30 8 Dec'),
@@ -60,9 +78,9 @@ describe('History', () => {
       { kind: 'hotDay', date: '2026-12-11', value: 72, unit: 'F' },
       new Date(),
     );
-    const { rerender } = render(<History history={[hot]} today="2026-12-11" onUndo={vi.fn()} />);
+    const { rerender } = render(changes([hot]));
     expect(screen.getByText('Hot today: 72 °F')).toBeTruthy();
-    rerender(<History history={[hot]} today="2026-12-12" onUndo={vi.fn()} />);
+    rerender(changes([hot], '2026-12-12'));
     expect(screen.getByText('Hot on 11 Dec: 72 °F')).toBeTruthy();
   });
 
@@ -118,19 +136,11 @@ describe('History', () => {
     }
   });
 
-  const showOnPlan = () =>
-    render(
-      <main>
-        <h1>Plan</h1>
-        <History history={history} today="2026-12-11" onUndo={vi.fn()} />
-      </main>,
-    );
-
   it('moves the focus to the title of the page after Undo on the newest change', () => {
-    showOnPlan();
+    show();
     const newest = within(row('Move Long run to Sunday'));
     fireEvent.click(newest.getByRole('button', { name: 'Undo' }));
-    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    expect(document.activeElement).toBe(title());
   });
 
   it('closes the question of another change when the newest is undone', () => {
@@ -143,15 +153,19 @@ describe('History', () => {
   });
 
   it('moves the focus to the title of the page after Undo all', () => {
-    showOnPlan();
+    show();
     const oldest = within(row('Move Easy run to Friday'));
     fireEvent.click(oldest.getByRole('button', { name: 'Undo' }));
     fireEvent.click(oldest.getByRole('button', { name: 'Undo all' }));
-    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    expect(document.activeElement).toBe(title());
   });
 
-  it('an empty history renders nothing', () => {
-    const { container } = render(<History history={[]} today="2026-12-11" onUndo={vi.fn()} />);
-    expect(container.innerHTML).toBe('');
+  it('says when nothing is left to undo, with the focus on the title', () => {
+    const { rerender } = render(changes(history.slice(0, 1)));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    rerender(changes([]));
+    expect(screen.getByText('No changes to undo.')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(document.activeElement).toBe(title());
   });
 });

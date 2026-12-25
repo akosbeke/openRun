@@ -364,7 +364,7 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
       'Ezt a módosítást nem lehet visszavonni, mert elveszne vele egy már teljesített futásod.',
     ],
   ],
-  'change-not-found': [[NONE, 'Ez a módosítás már nincs az előzmények között.']],
+  'change-not-found': [[NONE, 'Ez a módosítás már nincs a módosítások között.']],
 };
 
 const rows = Object.entries(SENTENCES).flatMap(([code, cases]) =>

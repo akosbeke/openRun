@@ -1,7 +1,15 @@
 import { countsForPaceCheck, pacedReps } from '@plansays/engine';
 import type { Plan, RunSession } from '@plansays/engine';
 import type { Page } from '@playwright/test';
-import { createRacePlan, historyEntries, pacedQualityRuns } from './helpers';
+import {
+  backToPlan,
+  createRacePlan,
+  expectLastChange,
+  expectStill,
+  openFromPlan,
+  pacedQualityRuns,
+  undoOnlyChange,
+} from './helpers';
 import type { Quality } from './helpers';
 import { expect, test } from './test';
 
@@ -41,9 +49,10 @@ test.describe('run log and pace check', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
 
     await page.goto(`/#/plan?date=${second.date}`);
+    await expectLastChange(page, /^Update paces from training/);
+    await openFromPlan(page, 'Paces and zones');
     const fitness = page.getByRole('link', { name: /^Fitness today/ });
     await expect(fitness).toContainText('from your training');
-    await expect(historyEntries(page)).toHaveText(/^Update paces from training/);
 
     await fitness.click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pace check');
@@ -60,10 +69,12 @@ test.describe('run log and pace check', () => {
     await expect(long).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('None logged yet.')).toBeVisible();
 
-    await page.getByRole('link', { name: 'Back to Plan', exact: true }).click();
-    await expect(page).toHaveURL(/#\/plan/);
-    await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(historyEntries(page)).toHaveCount(0);
+    await page.getByRole('link', { name: 'Back to Paces and zones', exact: true }).click();
+    await expect(page).toHaveURL(/#\/paces/);
+    await expectStill(page);
+    await backToPlan(page);
+    await undoOnlyChange(page);
+    await openFromPlan(page, 'Paces and zones');
     await expect(page.getByRole('link', { name: /^Fitness today/ })).not.toContainText(
       'from your training',
     );

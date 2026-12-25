@@ -6,21 +6,34 @@ const { adjust } = textFor('de');
 it('lists what can be changed about the plan', () => {
   expect(adjust.title).toBe('Plan anpassen');
   expect(adjust.note).toBe('Du siehst jede Änderung, bevor sie übernommen wird.');
+  expect(adjust.group).toEqual({
+    life: 'Wenn etwas dazwischenkommt',
+    add: 'Etwas hinzufügen',
+    change: 'Den Plan ändern',
+  });
   expect(adjust.option).toEqual({
     away: { title: 'Unterwegs', sub: 'Pause oder lockere Läufe, danach sanfter Wiedereinstieg' },
     altitude: { title: 'Höhenaufenthalt', sub: 'Langsamere Paces in der Höhe' },
     ease: { title: 'Nicht ganz fit', sub: 'Leichtere Einheiten für 3–14 Tage' },
     tuneUp: {
       title: 'Testwettkampf hinzufügen',
+      row: 'Testwettkampf',
       sub: 'Davor Tapering, danach Erholung',
       noRace: 'Nur für Pläne mit Hauptwettkampf.',
     },
-    activity: { title: 'Aktivität hinzufügen', sub: 'Eine Wanderung, eine Radfahrt, ein Skitag' },
-    raceTime: { title: 'Wettkampfzeit aktualisieren', sub: 'Deine Paces richten sich danach' },
+    activity: {
+      title: 'Aktivität hinzufügen',
+      row: 'Aktivität',
+      sub: 'Eine Wanderung, eine Radfahrt, ein Skitag',
+    },
+    raceTime: {
+      title: 'Wettkampfzeit aktualisieren',
+      row: 'Wettkampfzeit',
+      sub: 'Deine Paces richten sich danach',
+    },
     goalTime: { title: 'Zielzeit', sub: 'Für den Wettkampftag. Deine Paces bleiben gleich' },
-    days: { title: 'Lauftage ändern', sub: 'Tage, langer Lauf, Läufe pro Woche' },
+    days: { title: 'Lauftage ändern', row: 'Lauftage', sub: 'Tage, langer Lauf, Läufe pro Woche' },
     style: { title: 'Umfang und Schwierigkeit', sub: 'Von gleichmäßig bis fordernd' },
-    strength: { title: 'Krafttraining einrichten', sub: 'Kommt später' },
   });
 });
 
@@ -214,7 +227,7 @@ describe('the preview of a change', () => {
         'Deine Läufe oder dein Plan haben sich geändert, während das hier offen war. Schließe die Vorschau und nimm die Änderung erneut vor.',
       apply: 'Übernehmen',
       historyNote:
-        'Übernommene Änderungen stehen unter Plan › Verlauf. Dort kannst du sie rückgängig machen.',
+        'Übernommene Änderungen stehen unter Plan › Änderungen. Dort kannst du sie rückgängig machen.',
     });
   });
 

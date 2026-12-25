@@ -71,7 +71,7 @@ export const SECTIONS = {
   ],
   log: ['adjust.log', 'shared.skipReasonTitle'],
   proposal: ['adjust.proposal', 'warnings', 'shared.previewChange'],
-  changes: ['change', 'plan.history'],
+  changes: ['change', 'plan.changes'],
   problems: ['problem'],
   activity: ['progress'],
   records: ['progress.records'],

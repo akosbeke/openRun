@@ -37,12 +37,12 @@ describe('Picker', () => {
 
   it('has a header with the back button it is given', () => {
     const { rerender } = render(<Picker onSelect={vi.fn()} />);
-    const title = screen.getByRole('heading', { level: 1, name: 'Choose a plan' });
+    const title = screen.getByRole('heading', { level: 1, name: 'Developer' });
     const header = within(title.closest('header') ?? document.body);
-    expect(header.getByText('Developer view')).toBeTruthy();
+    expect(header.getByText('Test the plan engine')).toBeTruthy();
     expect(screen.queryByRole('link')).toBeNull();
-    rerender(<Picker back={<a href="#/plan">Back to Plan</a>} onSelect={vi.fn()} />);
-    expect(header.getByRole('link', { name: 'Back to Plan' })).toBeTruthy();
+    rerender(<Picker back={<a href="#/settings">Back to Settings</a>} onSelect={vi.fn()} />);
+    expect(header.getByRole('link', { name: 'Back to Settings' })).toBeTruthy();
   });
 
   it('has a row per plan, named by its name and summary', () => {

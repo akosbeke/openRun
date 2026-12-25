@@ -1,4 +1,4 @@
-import { createRacePlan, historyEntries, isoDaysFromToday } from './helpers';
+import { createRacePlan, expectLastChange, isoDaysFromToday } from './helpers';
 import { expect, test } from './test';
 
 test.describe('shortening a session', () => {
@@ -39,6 +39,6 @@ test.describe('shortening a session', () => {
     const size = Number(/([\d.]+)\s(?:km|mi|min)/.exec(await heading.innerText())?.[1]);
     expect(Math.abs(size - shorter)).toBeLessThanOrEqual(1);
     await page.goto('/#/plan');
-    await expect(historyEntries(page)).toHaveText(/^Shorten /);
+    await expectLastChange(page, /^Shorten /);
   });
 });

@@ -1,95 +1,62 @@
-import { useId } from 'react';
-import type { ReactNode } from 'react';
 import type { DistanceUnit, IsoDate, PaceZones, Plan } from '@plansays/engine';
 import { unbroken } from '@plansays/text';
 import type { Text } from '@plansays/text';
-import { followerStart } from '@plansays/training';
 import type { ArchivedPlan, ChainState } from '@plansays/training';
 import type { ArchiveList } from '../lib/archiveStore';
 import { toHash } from '../lib/route';
 import { planDates } from '../lib/session';
 import { useText } from '../lib/text';
 import { useUnit } from '../lib/unit';
-import { Button } from './ui/Button';
 import { Panel } from './ui/Panel';
 import { Row } from './ui/Row';
 
 export type Chain = Pick<ChainState, 'next' | 'nextError' | 'extendError' | 'lined'>;
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  const headingId = useId();
-  return (
-    <section className="plan-group" aria-labelledby={headingId}>
-      <h3 id={headingId} className="plan-group-title">
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
+type NextWords = Pick<Text['plan']['next'], 'recovery' | 'easyRunning' | 'starts'>;
+
+// The next plan in the words of the place that names it
+export function nextText(
+  { plan: { request, weeks, openEnded }, lined }: NonNullable<Chain['next']>,
+  unit: DistanceUnit,
+  words: NextWords,
+): string {
+  if (request.kind === 'recovery') return words.recovery(weeks.length);
+  if (!lined && openEnded) return words.easyRunning;
+  return words.starts(request, request.startDate, unit);
 }
 
-const Status = ({ text }: { text: string }) => (
+const unreadNotice = (
+  { dropped, indexReadable }: ArchiveList,
+  { noneRead, someNotRead }: Text['plan']['past'],
+): string | undefined => {
+  if (!indexReadable) return noneRead;
+  return dropped > 0 ? someNotRead : undefined;
+};
+
+// What Your plans says under its name on Plan: first what went wrong, so it isn't missed there
+export function plansSummary(
+  { next, nextError, extendError }: Chain,
+  archive: ArchiveList,
+  unit: DistanceUnit,
+  { plan: { next: problems, past, rows } }: Text,
+): string {
+  if (nextError !== undefined) return problems.notBuilt(nextError, unit);
+  if (extendError !== undefined) return problems.notExtended(extendError, unit);
+  const unread = unreadNotice(archive, past);
+  if (unread !== undefined) return unread;
+  if (next === undefined) return rows.plans;
+  return nextText(next, unit, {
+    recovery: rows.nextRecovery,
+    easyRunning: rows.nextEasyRunning,
+    starts: rows.nextStarts,
+  });
+}
+
+export const Status = ({ text }: { text: string }) => (
   <p role="status" className="plan-text">
     {unbroken(text)}
   </p>
 );
-
-function nextText(
-  { plan, lined }: NonNullable<Chain['next']>,
-  unit: DistanceUnit,
-  text: Text,
-): string {
-  const words = text.plan.next;
-  if (plan.request.kind === 'recovery') return words.recovery(plan.weeks.length);
-  if (!lined && plan.openEnded) return words.easyRunning;
-  return words.starts(plan.request, plan.request.startDate, unit);
-}
-
-function NextPlan({
-  plan,
-  date,
-  chain: { next, nextError, extendError, lined },
-  onLineUp,
-  onRemoveLined,
-}: {
-  plan: Plan;
-  date: IsoDate;
-  chain: Chain;
-  onLineUp: (() => void) | undefined;
-  onRemoveLined: () => void;
-}) {
-  const unit = useUnit();
-  const text = useText();
-  const words = text.plan.next;
-  // Behind a race plan the lined-up plan is not built yet; it starts after the recovery
-  const waiting = next?.lined ? undefined : lined;
-  return (
-    <Group title={words.heading}>
-      {next && <Row title={nextText(next, unit, text)} href={toHash({ name: 'next' }, date)} />}
-      {waiting && (
-        <Row
-          title={words.starts(waiting, followerStart(plan, next?.plan) ?? waiting.startDate, unit)}
-        />
-      )}
-      {nextError !== undefined && <Status text={words.notBuilt(nextError, unit)} />}
-      {extendError !== undefined && <Status text={words.notExtended(extendError, unit)} />}
-      {lined ? (
-        <div className="plan-buttons">
-          {onLineUp && (
-            <Button kind="quiet" onClick={onLineUp}>
-              {words.change}
-            </Button>
-          )}
-          <Button kind="quiet" onClick={onRemoveLined}>
-            {text.shared.remove}
-          </Button>
-        </div>
-      ) : (
-        onLineUp && <Row title={words.setUp} onClick={onLineUp} />
-      )}
-    </Group>
-  );
-}
 
 // Planned distance of the runs logged done, and of all runs
 function runDistance(plan: Plan): { doneM: number; plannedM: number } {
@@ -125,17 +92,12 @@ export const hasPastPlans = ({ entries, dropped, indexReadable }: ArchiveList) =
 export function PastPlanRows({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
   const unit = useUnit();
   const text = useText();
-  const { entries, dropped, indexReadable } = archive;
-  const notice = !indexReadable
-    ? text.plan.past.noneRead
-    : dropped > 0
-      ? text.plan.past.someNotRead
-      : undefined;
+  const notice = unreadNotice(archive, text.plan.past);
   return (
     <>
       {notice !== undefined && <Status text={notice} />}
       <ul className="rows">
-        {entries.map((entry) => (
+        {archive.entries.map((entry) => (
           <li key={entry.id}>
             <Row
               title={text.shared.planName(entry.plan.request, unit)}
@@ -149,55 +111,6 @@ export function PastPlanRows({ archive, date }: { archive: ArchiveList; date: Is
     </>
   );
 }
-
-function PastPlans({ archive, date }: { archive: ArchiveList; date: IsoDate }) {
-  const { past } = useText().plan;
-  if (!hasPastPlans(archive)) return null;
-  return (
-    <Group title={past.heading}>
-      <PastPlanRows archive={archive} date={date} />
-    </Group>
-  );
-}
-
-export const YourPlans = ({
-  plan,
-  date,
-  chain,
-  archive,
-  onNewPlan,
-  onLineUp,
-  onRemoveLined,
-}: {
-  plan: Plan;
-  date: IsoDate;
-  chain: Chain;
-  archive: ArchiveList;
-  onNewPlan: (() => void) | undefined;
-  onLineUp: (() => void) | undefined;
-  onRemoveLined: () => void;
-}) => {
-  const words = useText().plan;
-  return (
-    <Panel title={words.yourPlans} label={words.yourPlans}>
-      <NextPlan
-        plan={plan}
-        date={date}
-        chain={chain}
-        onLineUp={onLineUp}
-        onRemoveLined={onRemoveLined}
-      />
-      <PastPlans archive={archive} date={date} />
-      {onNewPlan && (
-        <>
-          <Row title={words.newPlan} onClick={onNewPlan} />
-          {/* The developer view */}
-          {!__DEMO__ && <Row title={words.plans} href={toHash({ name: 'plans' }, date)} />}
-        </>
-      )}
-    </Panel>
-  );
-};
 
 const ZonePanel = ({
   title,
@@ -260,21 +173,18 @@ export function PlanDetails({ plan }: { plan: Plan }) {
         />
       )}
       <Panel title={words.heading} label={words.heading}>
-        <p className="plan-text">
-          {vdot === undefined ? words.noPaces : words.vdot(vdot, vdotEstimated === true)}
-        </p>
         {plan.warnings.length > 0 && (
-          <>
-            <h3 className="plan-group-title">{words.warnings}</h3>
-            <ul>
-              {text.warnings(plan.warnings, unit).map((line, i) => (
-                <li key={i} className="plan-text">
-                  {unbroken(line)}
-                </li>
-              ))}
-            </ul>
-          </>
+          <ul>
+            {text.warnings(plan.warnings, unit).map((line, i) => (
+              <li key={i} className="plan-text">
+                {unbroken(line)}
+              </li>
+            ))}
+          </ul>
         )}
+        <p className="plan-text">
+          {unbroken(vdot === undefined ? words.noPaces : words.vdot(vdot, vdotEstimated === true))}
+        </p>
       </Panel>
     </>
   );

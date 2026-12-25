@@ -1,16 +1,22 @@
 import type { Locator, Page } from '@playwright/test';
 import {
+  backToPlan,
   cont,
   createPlan,
+  expectLastChange,
   expectStep,
   expectStill,
   expectToday,
+  openAllWeeks,
+  openFromPlan,
   runPanel,
   start,
   strengthOff,
   style,
   tab,
+  undoOnlyChange,
   week,
+  weekDays,
   you,
 } from '../e2e/helpers';
 import { demoGroup, marker, note, openExample, readExample, startPlan } from './helpers';
@@ -53,12 +59,46 @@ test.describe('the first visit', () => {
     await expect(page.getByText(/ · 18:00$/)).toBeVisible();
   });
 
-  test('Plan offers a new plan, and not the developer view', async ({ page }) => {
+  test('Plan leads to every week, the plans and the paces, and a change can be undone', async ({
+    page,
+  }) => {
     await openExample(page);
     await tab(page, 'Plan').click();
-    const plans = page.getByRole('region', { name: 'Your plans' });
-    await expect(plans.getByRole('button', { name: 'New plan' })).toBeVisible();
-    await expect(page.locator('a[href*="#/plans"]')).toHaveCount(0);
+    await expect(weekDays(page)).toHaveAccessibleName('Week 6 days');
+    await page.getByRole('button', { name: 'Next week' }).click();
+    await expect(weekDays(page)).toHaveAccessibleName('Week 7 days');
+
+    await openAllWeeks(page);
+    await expect(page.getByRole('list', { name: 'Week 10 days' })).toBeVisible();
+    await backToPlan(page);
+    await expect(weekDays(page)).toHaveAccessibleName('Week 7 days');
+    await openFromPlan(page, 'Your plans');
+    await expect(page.getByRole('link', { name: /Week 6 of 10$/ })).toBeVisible();
+    await backToPlan(page);
+    await openFromPlan(page, 'Paces and zones');
+    await expect(page.getByRole('region', { name: 'Pace zones' })).toBeVisible();
+    await backToPlan(page);
+
+    await expect(page.locator('a[href*="#/changes"]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Not feeling 100%' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Preview change' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expectLastChange(page, /^Not feeling 100%/);
+    await undoOnlyChange(page);
+    await expect(page.locator('a[href*="#/changes"]')).toHaveCount(0);
+  });
+
+  test('Plan offers a new plan, and Settings not the developer view', async ({ page }) => {
+    await openExample(page);
+    await tab(page, 'Plan').click();
+    await expect(page.getByRole('button', { name: 'New plan' })).toBeVisible();
+    await page.goto('/#/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+    await expect(page.locator('a[href*="#/settings/developer"]')).toHaveCount(0);
+    // Its address opens the first page
+    await page.goto('/#/settings/developer');
+    await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
   });
 
   test('a recorded run has its reps, splits and heart rate chart', async ({ page }) => {
@@ -229,7 +269,7 @@ test.describe('the next visit', () => {
 
   test("can drag Monday's run to the Sunday before", async ({ page }) => {
     await openExample(page);
-    await page.goto('/#/plan');
+    await page.goto('/#/weeks');
     await expectStill(page);
     const monday = page.locator('[data-day="2026-12-28"]');
     await monday.evaluate((el) => el.scrollIntoView({ block: 'center' }));

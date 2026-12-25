@@ -33,24 +33,38 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
     proposal: proposalText(f, plural, plan),
     suggestion: suggestionText(f, plural),
 
-    // What can be changed about the plan. title: also of the option's own sheet
+    // What can be changed about the plan. title: of the option's own sheet, and of its row when that
+    // has no shorter one
     title: 'Adjust your plan',
     note: 'You see every change before it happens.',
+    group: {
+      life: 'Life gets in the way',
+      add: 'Add something',
+      change: 'Change the plan',
+    },
     option: {
       away: { title: 'Going away', sub: 'Rest or easy runs, then a gentle return' },
       altitude: { title: 'At altitude', sub: 'Eases the paces up high' },
       ease: { title: 'Not feeling 100%', sub: 'Easier sessions for 3–14 days' },
       tuneUp: {
         title: 'Add a tune-up race',
+        row: 'Tune-up race',
         sub: 'Taper and recover around it',
         noRace: 'Only for plans with a goal race.',
       },
-      activity: { title: plan.today.addActivity, sub: 'A hike, a ride, a ski day' },
-      raceTime: { title: 'Update race time', sub: 'Your paces follow' },
+      activity: {
+        title: plan.today.addActivity,
+        row: 'Activity',
+        sub: 'A hike, a ride, a ski day',
+      },
+      raceTime: { title: 'Update race time', row: 'Race time', sub: 'Your paces follow' },
       goalTime: { title: 'Goal time', sub: "For race day. Paces don't change" },
-      days: { title: 'Change running days', sub: 'Days, long run, runs per week' },
+      days: {
+        title: 'Change running days',
+        row: 'Running days',
+        sub: 'Days, long run, runs per week',
+      },
       style: { title: 'Volume and difficulty', sub: 'Steady to challenging' },
-      strength: { title: 'Strength setup', sub: 'Coming later' },
     },
 
     // What can be changed about one session. title: also of the option's own sheet

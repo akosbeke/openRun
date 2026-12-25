@@ -26,7 +26,7 @@ test('the site sends its policy with every file, and long caching only with the 
 
 test('the site has neither the developer view nor its example plans', async ({ page }) => {
   // Its address opens Today, as an unknown one does
-  for (const path of ['/#/unknown', '/#/plans']) {
+  for (const path of ['/#/unknown', '/#/settings/developer']) {
     await page.goto('about:blank');
     await page.goto(path);
     await expect(runPanel(page)).toBeVisible();
@@ -41,7 +41,7 @@ test('the site has neither the developer view nor its example plans', async ({ p
   expect(scripts).not.toEqual([]);
   for (const name of scripts) {
     const code = await readFile(new URL(name, assets), 'utf8');
-    for (const words of [injuryNotes, 'Developer view'])
+    for (const words of [injuryNotes, 'Test the plan engine'])
       expect(code.includes(words), `${name} has "${words}"`).toBe(false);
   }
 });

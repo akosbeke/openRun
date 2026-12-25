@@ -30,7 +30,8 @@ so:
 
 - **Today.** The day's session with its time and pace, its steps a tap away, and any other day of the
   plan.
-- **The whole plan.** Every week with its distance and phase, and how much of it you have done.
+- **The whole plan.** One week at a time or all of them, each with its distance and phase, and how
+  much of it you have done.
 - **Why each session is there.** One sentence says what it is for, and any change to it is explained.
 - **Many kinds of run.** Easy and long runs, strides, tempo, intervals, hills, fartlek, progression
   and marathon-pace runs.
@@ -45,7 +46,7 @@ so:
 
 ## When life happens
 
-You see every change before it happens, and can undo it later from the plan's history.
+You see every change before it happens, and can undo it later under Changes on Plan.
 
 - **Going away.** Rest or easy runs only while you're gone, then a gentle return.
 - **Not feeling 100%.** Easier sessions for 3 to 14 days.
