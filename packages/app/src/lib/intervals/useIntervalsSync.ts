@@ -101,11 +101,11 @@ export function useIntervalsSync(
       clearTimeout(look.current);
       const mine = ++newest.current;
       const result = await sync.update();
+      if (result?.kind === 'on' && result.wrote) wroteAt.current = Date.now();
       // An older one says nothing of what the newer one sends
       if (result === undefined || mine !== newest.current) return;
       if (result.kind !== 'on') return setState(result);
-      const sentAt = result.wrote ? Date.now() : wroteAt.current;
-      wroteAt.current = sentAt;
+      const sentAt = wroteAt.current;
       const isFresh = sentAt !== undefined && Date.now() - sentAt < SETTLE_MS;
       const checking = isFresh && looksLeft > 0;
       // Out of looks, so nobody has seen whether the last ones were taken
