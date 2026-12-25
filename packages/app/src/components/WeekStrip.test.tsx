@@ -291,6 +291,7 @@ describe('WeekStrip by swipe', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('opens on the middle of three pages, with the other two inert', () => {
@@ -358,6 +359,27 @@ describe('WeekStrip by swipe', () => {
     update('2026-11-27');
     wait();
     expect(onPick.mock.calls).toEqual([['2026-12-04']]);
+  });
+
+  it('goes back to the middle and picks nothing when the width changes', () => {
+    let resized = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const { onPick } = start(THURSDAY);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(WIDTH / 2);
+    fireEvent.scroll(strip());
+    resized();
+    expect(strip().scrollLeft).toBe(WIDTH / 2);
+    wait();
+    expect(onPick).not.toHaveBeenCalled();
   });
 
   it('picks nothing after it has left the screen', () => {

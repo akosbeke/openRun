@@ -133,6 +133,18 @@ export function WeekStrip({
     if (el) el.scrollLeft = el.clientWidth;
   }, [monday]);
 
+  // The scroll position stays as the width changes, which would look like a swipe to another week
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      window.clearTimeout(settling.current);
+      el.scrollLeft = el.clientWidth;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const focusShown = () => {
     const shown = scroller.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (shown) focusOn(shown);
