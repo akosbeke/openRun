@@ -613,7 +613,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
 
   // A notification can open another page under a preview, which was made for the page before
   const page = 'id' in route ? `${route.name}/${route.id}` : route.name;
+  const lastPage = useRef(page);
   useLayoutEffect(() => {
+    // The first page closes nothing: StrictMode runs this again after a tap can have opened a preview
+    if (lastPage.current === page) return;
+    lastPage.current = page;
     setPending(undefined);
     setGoalTimeOpen(false);
   }, [page]);
