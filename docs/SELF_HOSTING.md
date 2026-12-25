@@ -8,7 +8,8 @@ troubleshooting. You need to be able to use a terminal; you don't need to know D
 assistants, settings, limits and the technical details, see the
 [server reference](../packages/server/README.md).
 
-Plan Says Run has no v1 yet. Back up before each update.
+This guide follows the newest [release](https://github.com/akosbeke/plan-says-run/releases). Back up
+before each update.
 
 ## What you need
 
@@ -33,9 +34,11 @@ To only look at the server on your own computer, skip step 2. It then runs at
 ## 1. Get the files
 
 ```
-git clone https://github.com/akosbeke/plan-says-run.git
+git clone -b release https://github.com/akosbeke/plan-says-run.git
 cd plan-says-run/packages/server
 ```
+
+The branch `release` always holds the newest release. `main` holds what is being worked on.
 
 Run every later command from this folder, `packages/server`.
 
@@ -142,7 +145,7 @@ docker compose logs server
 The first start builds the server and takes a few minutes. The log then shows:
 
 ```
-Plan Says Run server listening on port 8080 for https://run.example.com
+Plan Says Run server 1.0.0 listening on port 8080 for https://run.example.com
 No account yet. Open this link once to create the admin: https://run.example.com/setup?code=…
 ```
 
@@ -212,11 +215,17 @@ As a second safety net, each runner can export their own training in the app, un
 
 ## Update
 
+What is new, and whether to update the server or the app first, is in the
+[release notes](https://github.com/akosbeke/plan-says-run/releases). Your version is at the bottom of
+Settings in the app, and for the server on `/admin` and `/health`.
+
 1. Back up, as above.
-2. Note the version you have, in case you need to go back: `git rev-parse HEAD`
-3. Only if you set the server up while the app was called openRun, stop it under its old name:
+2. Note the version you have, in case you need to go back: `git describe --tags --always`
+3. Only if you set the server up before version 1.0.0, change to the releases once:
+   `git fetch origin`, then `git checkout release`.
+4. Only if you set the server up while the app was called openRun, stop it under its old name:
    `docker compose -p openrun down`. Your training is in the `data` folder and stays.
-4. Get the new version and start it:
+5. Get the new version and start it:
 
 ```
 git pull
@@ -228,10 +237,10 @@ The database upgrades itself at the start. Update the app too (get the new files
 which one to update, and changes wait on the phone until then.
 
 **To go back,** an older server can't open an upgraded database, so you need the backup as well. Run
-`git checkout <the version you noted>`, then follow [Restore](#restore-a-backup). A newer app may ask for
+`git checkout` with the version you noted, such as `git checkout v1.0.0`, then follow [Restore](#restore-a-backup). A newer app may ask for
 a newer server until you update again. To go back to a version from when the app was called openRun, first
 run `docker compose -p plan-says-run down`. To follow new versions again later, run
-`git checkout main`.
+`git checkout release`.
 
 ## Restore a backup
 

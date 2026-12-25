@@ -29,7 +29,7 @@ describe('the list of features as a page', () => {
 
   it('sends links to other documents to GitHub', () => {
     expect(html).toContain(
-      '<a href="https://github.com/akosbeke/plan-says-run/blob/main/docs/SELF_HOSTING.md">',
+      '<a href="https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md">',
     );
   });
 });

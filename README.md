@@ -5,7 +5,7 @@
 <a href="https://github.com/akosbeke/plan-says-run/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/akosbeke/plan-says-run/ci.yml?branch=main&label=11%2C500%2B%20tests&style=flat-square&labelColor=141416&color=EC8350" alt="Tests: more than 11,500"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MPL--2.0-EC8350?style=flat-square&labelColor=141416&color=EC8350" alt="Licence: MPL-2.0"></a>
 
-**[Try the demo](https://demo.plansays.run)** · [Website](https://plansays.run) · [Run your own server](docs/SELF_HOSTING.md) · [Build the iPhone app](docs/SELF_HOSTING.md#build-the-iphone-app)
+**[Try the demo](https://demo.plansays.run)** · [Website](https://plansays.run) · [Run your own server](https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md) · [Build the iPhone app](https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md#build-the-iphone-app)
 
 </div>
 
@@ -38,7 +38,7 @@ calendar account, such as iCloud.
 
 In English, German and Hungarian, in kilometres or miles.
 
-There is more: [the full list of features](docs/FEATURES.md).
+There is more: [the full list of features](https://github.com/akosbeke/plan-says-run/blob/release/docs/FEATURES.md).
 
 ## Where the paces come from
 
@@ -68,12 +68,12 @@ happy if it helps you reach your goal.
 See what I did there?
 
 - **On your iPhone:** it isn't in the App Store (yet), so for now you build it from source, with a
-  Mac and Xcode. [How to build it](docs/SELF_HOSTING.md#build-the-iphone-app)
+  Mac and Xcode. [How to build it](https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md#build-the-iphone-app)
 - **On your own server:** optional. It syncs your devices and opens the app in any browser.
-  [How to set it up](docs/SELF_HOSTING.md)
+  [How to set it up](https://github.com/akosbeke/plan-says-run/blob/release/docs/SELF_HOSTING.md)
 - **On your computer, to look at the code:** with Node 24, `npm ci`, then `npm run dev`.
 
-There is no v1 yet. I use it for my own training, and things still change.
+What is new in each version, and how to update: [the releases](https://github.com/akosbeke/plan-says-run/releases).
 
 ## Contributing
 
