@@ -1,10 +1,10 @@
-import { InvalidRequestError, logFor, plannedId } from '@plansays/engine';
+import { InvalidRequestError, logFor, plannedId, renamedSessions } from '@plansays/engine';
 import type { IsoDate, Plan, Session } from '@plansays/engine';
 import type { advance } from './chain.js';
 import type { TrainingDocument } from './document.js';
 import { chainOf } from './operation.js';
 import type { Operation } from './operation.js';
-import type { ChainState } from './plan.js';
+import type { ChainState, PlanState } from './plan.js';
 
 export type StartTime = string; // "HH:MM", 00:00 to 23:59
 // By planned id, so a time stays with its session however the session moves
@@ -85,3 +85,67 @@ export function followersStart(
 // A new plan can give its own sessions the same ids
 export const withTimesBefore = (doc: TrainingDocument, date: IsoDate): TrainingDocument =>
   withStartTimes(doc, startTimesBefore(doc.startTimes, date));
+
+// The new planned ids that changes gave to moved sessions, by the old ones: a map per change, in order
+export type Renames = readonly ReadonlyMap<string, string>[];
+
+type WithChain = { readonly chain?: ChainState | undefined };
+
+// How the current plan's planned ids changed. Undone changes are followed back one by one, as a run can
+// have moved home since. Empty when another plan became current
+export function renamedIn(before: WithChain, after: WithChain): Renames {
+  const [was, now] = [before.chain, after.chain];
+  if (was === undefined || now === undefined || was.currentId !== now.currentId) return [];
+  // The plans before the changes since the newest one both know. An older one can be missing from a
+  // history only because the list is full or another device's change came in between
+  const missingIn = ({ history }: PlanState, other: PlanState) => {
+    const ids = new Set(other.history.map((e) => e.id));
+    const shared = history.findIndex((e) => ids.has(e.id));
+    return history.slice(0, shared === -1 ? undefined : shared).map((e) => e.before);
+  };
+  const plans = [
+    was.current.plan,
+    ...missingIn(was.current, now.current),
+    ...missingIn(now.current, was.current).reverse(),
+    now.current.plan,
+  ];
+  return plans
+    .slice(1)
+    .map((plan, i) => renamedSessions(plans[i] as Plan, plan))
+    .filter((renamed) => renamed.size > 0);
+}
+
+// The items with each still on its session. One whose session gave its planned day to a moved run is
+// dropped, as that session left the plan. The same list when nothing changes
+export function followRenames<T>(
+  items: readonly T[],
+  renames: Renames,
+  idOf: (item: T) => string,
+  withId: (item: T, plannedId: string) => T,
+): readonly T[] {
+  return renames.reduce((list, renamed) => {
+    if (!list.some((item) => renamed.has(idOf(item)))) return list;
+    const taken = new Set(list.flatMap((item) => renamed.get(idOf(item)) ?? []));
+    return list.flatMap((item) => {
+      const id = renamed.get(idOf(item));
+      if (id !== undefined) return [withId(item, id)];
+      return taken.has(idOf(item)) ? [] : [item];
+    });
+  }, items);
+}
+
+// `after` with each time still on its session, when a change gave that a new planned id
+export function withTimesFollowing(
+  before: TrainingDocument,
+  after: TrainingDocument,
+): TrainingDocument {
+  const times = Object.entries(after.startTimes ?? {});
+  if (times.length === 0) return after;
+  const followed = followRenames<[string, StartTime]>(
+    times,
+    renamedIn(before, after),
+    ([id]) => id,
+    ([, time], id): [string, StartTime] => [id, time],
+  );
+  return followed === times ? after : withStartTimes(after, Object.fromEntries(followed));
+}

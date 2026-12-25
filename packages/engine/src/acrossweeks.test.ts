@@ -1,4 +1,10 @@
-import { homeWeek, plannedWeeks, weeksWithOldRuns } from './acrossweeks.js';
+import {
+  homeWeek,
+  plannedWeeks,
+  renamedSessions,
+  sessionsLeftOut,
+  weeksWithOldRuns,
+} from './acrossweeks.js';
 import { easeOff, goAway, rebuiltWeek } from './adjust.js';
 import { followOn } from './chain.js';
 import { checkPlan } from './checks.js';
@@ -310,6 +316,45 @@ describe('rebuilt weeks', () => {
     expect(week(after, 3).sessions.some((s) => s.date === '2026-12-12' && s.kind === 'run')).toBe(
       false,
     );
+  });
+
+  it('names the new planned id of a moved run, and the old one after an undo', () => {
+    const after = changeDays(longOnSunday, { from: monday, days: saturdays }, today).proposed;
+    const [was, now] = ['2026-12-07-run-1', '2026-12-12-run-1'];
+    expect([...renamedSessions(longOnSunday, after)]).toEqual([[was, now]]);
+    const undone = undoPlan(longOnSunday, after);
+    expect([...renamedSessions(after, undone)]).toEqual([[now, was]]);
+  });
+
+  it('names no new planned id after a move, also one that swaps two like runs', () => {
+    const like = { ...(runOn(plan, monday) as RunSession), id: '2026-12-08-run-1' };
+    const twins: Plan = {
+      ...plan,
+      weeks: plan.weeks.map((w) =>
+        w.index === 3
+          ? {
+              ...w,
+              sessions: [
+                ...w.sessions.filter((s) => s.kind !== 'run' || s.date === monday),
+                { ...like, date: '2026-12-08' },
+              ],
+            }
+          : w,
+      ),
+    };
+    const first = crossedTo(twins, runOn(twins, monday), '2026-12-06');
+    const second = crossedTo(twins, runOn(twins, '2026-12-08'), '2026-12-06');
+    expect(renamedSessions(plan, longOnSunday).size).toBe(0);
+    expect(renamedSessions(first, second).size).toBe(0);
+  });
+
+  it('gives the sessions a plan that takes over would leave out', () => {
+    const later = moved(plan, '2026-12-05', '2026-12-11');
+    expect(sessionsLeftOut(later, monday)).toEqual([runOn(later, '2026-12-11')]);
+    expect(sessionsLeftOut(later, '2026-12-14')).toEqual([]);
+    expect(sessionsLeftOut(longOnSunday, monday)).toEqual([]);
+    const within = moved(plan, monday, '2026-12-09');
+    expect(sessionsLeftOut(within, '2026-12-08')).toEqual([runOn(within, '2026-12-09')]);
   });
 
   it('keeps a run moved into a rebuilt week on its day', () => {

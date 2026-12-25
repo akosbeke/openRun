@@ -1,4 +1,4 @@
-import { InvalidRequestError, plannedId } from '@plansays/engine';
+import { InvalidRequestError, moveDays, moveSession, plannedId } from '@plansays/engine';
 import type { IsoDate, Plan, RunSession, Session } from '@plansays/engine';
 import { applyOperation } from './apply.js';
 import { rebuildNext } from './chain.js';
@@ -308,5 +308,96 @@ describe('a start time after a new plan', () => {
     const advanced = apply(timed, { op: 'advance', args: {} }, '2027-01-25');
     expect(advanced.pastPlans).toHaveLength(1);
     expect(advanced.startTimes).toEqual(timed.startTimes);
+  });
+});
+
+it('follows a moved session to the planned day new running days give it, and back on undo', () => {
+  const today = '2026-12-01';
+  const longRun = '2026-12-07-run-1';
+  const { proposed } = moveSession(plan, longRun, '2026-12-06');
+  const moved = { ...doc, chain: rebuildNext(newChainState(proposed, 'c1'), 'km') };
+  const timed = setTime(moved, planned(moved, longRun), '09:00', today);
+  const days = {
+    availableDays: ['mon', 'tue', 'thu', 'sat'],
+    longRunDay: 'sat',
+    runsPerWeek: 4,
+  } as const;
+  const after = apply(
+    timed,
+    {
+      op: 'changeDays',
+      args: { change: { from: '2026-12-07', days } },
+      entry: { id: 'e1', note: { kind: 'easeBackIn' } },
+    },
+    today,
+  );
+  expect(after.startTimes).toEqual({ '2026-12-12-run-1': '09:00' });
+  expect(planned(after, '2026-12-12-run-1').date).toBe('2026-12-06');
+  expect(planned(after, longRun).date).toBe('2026-12-07');
+  const undone = apply(after, { op: 'undo', args: { entryId: 'e1' } }, today);
+  expect(undone.startTimes).toEqual(timed.startTimes);
+});
+
+describe('a start time of a run moved before a change of days', () => {
+  const today = '2026-12-01';
+  const longRun = '2026-12-07-run-1';
+  const entry = (id: string) => ({ id, note: { kind: 'easeBackIn' } }) as const;
+  const moved = apply(
+    doc,
+    { op: 'moveSession', args: { sessionId: longRun, toDate: '2026-12-06' }, entry: entry('e1') },
+    today,
+  );
+  const changedDays = (d: TrainingDocument) =>
+    apply(
+      d,
+      {
+        op: 'changeDays',
+        args: {
+          change: {
+            from: '2026-12-07',
+            days: {
+              availableDays: ['mon', 'tue', 'thu', 'sat'],
+              longRunDay: 'sat',
+              runsPerWeek: 4,
+            },
+          },
+        },
+        entry: entry('e2'),
+      },
+      today,
+    );
+
+  it('goes back with it when both changes are undone at once', () => {
+    const after = changedDays(setTime(moved, planned(moved, longRun), '09:00', today));
+    const undone = apply(after, { op: 'undo', args: { entryId: 'e1' } }, today);
+    expect(undone.startTimes).toEqual({ [longRun]: '09:00' });
+  });
+
+  it('stays when the change of days leaves the list of changes', () => {
+    const after = changedDays(setTime(moved, planned(moved, longRun), '09:00', today));
+    let d = setTime(after, planned(after, longRun), '06:30', today);
+    const { startTimes } = d;
+    const later = sessions(planOf(d)).filter((s) => s.kind === 'run' && s.date > '2027-01-03');
+    const [far] = later as [Session];
+    const free = moveDays(planOf(d), far.id).find((day) => !later.some((s) => s.date === day));
+    if (free === undefined) throw new Error('expected a free day');
+    for (let i = 0; i < 22; i++) {
+      const toDate = i % 2 === 0 ? free : far.date;
+      const sessionId = planned(d, far.id).id;
+      d = apply(
+        d,
+        { op: 'moveSession', args: { sessionId, toDate }, entry: entry(`m${i}`) },
+        today,
+      );
+    }
+    expect(d.chain?.current.history.some((e) => e.id === 'e2')).toBe(false);
+    expect(d.startTimes).toEqual(startTimes);
+  });
+
+  it('takes the place of the time of the run whose planned day it gets', () => {
+    const target = planned(moved, '2026-12-12-run-1');
+    const own = setTime(moved, planned(moved, longRun), '09:00', today);
+    const after = changedDays(setTime(own, target, '18:00', today));
+    expect(after.startTimes).toEqual({ '2026-12-12-run-1': '09:00' });
   });
 });

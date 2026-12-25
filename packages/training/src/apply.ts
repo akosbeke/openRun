@@ -48,7 +48,12 @@ import { applyProposal, newChainState, recordChange, undoTo, updatePlan } from '
 import type { ChainState } from './plan.js';
 import { applyDeletions, importRuns, runAt, snapshot } from './runImport.js';
 import type { ImportOutcome } from './runImport.js';
-import { followersStart, withStartTime, withTimesBefore } from './startTimes.js';
+import {
+  followersStart,
+  withStartTime,
+  withTimesBefore,
+  withTimesFollowing,
+} from './startTimes.js';
 
 export type Outcome =
   | { readonly kind: 'none' }
@@ -458,6 +463,6 @@ function applied(
     case 'logSession':
       return logged(doc, op);
     default:
-      return { doc: changed(doc, op), outcome: NONE };
+      return { doc: withTimesFollowing(doc, changed(doc, op)), outcome: NONE };
   }
 }

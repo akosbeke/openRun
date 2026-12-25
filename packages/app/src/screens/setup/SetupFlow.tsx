@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
-import type { IsoDate } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import { Button } from '../../components/ui/Button';
 import { Panel } from '../../components/ui/Panel';
 import { Row } from '../../components/ui/Row';
@@ -50,9 +50,10 @@ export const SetupFlow: FC<{
   step: SetupStep;
   confirmReplace: boolean;
   fixedStart?: IsoDate | undefined;
+  follows?: Plan | undefined; // the plan a next plan is lined up behind
   // false when the plan was not taken, which keeps the draft
   onCreate: (loaded: Loaded) => boolean;
-}> = ({ draft, update, clear, step, confirmReplace, fixedStart, onCreate }) => {
+}> = ({ draft, update, clear, step, confirmReplace, fixedStart, follows, onCreate }) => {
   const { format, setup, shared } = useText();
   // Before a kind is chosen, the progress line counts the race path
   const path = stepsFor(draft.kind ?? 'race');
@@ -90,6 +91,7 @@ export const SetupFlow: FC<{
         draft={draft}
         confirmReplace={confirmReplace}
         fixedStart={fixedStart !== undefined}
+        follows={follows}
         onCreate={(loaded) => {
           if (onCreate(loaded)) clear();
         }}

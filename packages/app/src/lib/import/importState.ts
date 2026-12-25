@@ -1,6 +1,7 @@
 import { EFFORT_RANGE, logFor, runByPlannedId } from '@plansays/engine';
 import type { IsoDate, Plan } from '@plansays/engine';
-import type { ImportState } from '@plansays/training';
+import { followRenames } from '@plansays/training';
+import type { ImportState, Renames } from '@plansays/training';
 import { isValidIsoDate } from '../dates';
 import type { PlanStorage } from '../planStore';
 
@@ -76,6 +77,25 @@ export function saveImportState(
   state: ImportState,
 ): boolean {
   return storage.setItem(IMPORT_KEY, JSON.stringify(state));
+}
+
+// The notes with each still on its session; the same state when nothing changes. planId: the archive
+// id of the renamed sessions' plan
+export function withRenamed(state: ImportState, planId: string, renames: Renames): ImportState {
+  const follow = <T extends Keyed>(items: readonly T[]) =>
+    followRenames(
+      items,
+      renames,
+      (item) => item.plannedId,
+      (item, plannedId) => ({ ...item, plannedId }),
+    );
+  const waiting = state.treadmill.filter((t) => t.planId === planId);
+  const [fromWatch, treadmill] = [follow(state.fromWatch), follow(waiting)];
+  if (fromWatch === state.fromWatch && treadmill === waiting) return state;
+  return {
+    fromWatch,
+    treadmill: [...treadmill, ...state.treadmill.filter((t) => t.planId !== planId)],
+  };
 }
 
 // The same list when the run does not wait for its speeds

@@ -2,6 +2,8 @@ import {
   EngineError,
   InvalidRequestError,
   PlanInvariantError,
+  changeDays,
+  changeUnit,
   checkPlan,
   extendIfDue,
   extendPlan,
@@ -9,9 +11,18 @@ import {
   logFor,
   logSession,
   moveSession,
+  plannedId,
   repeatWeek,
 } from '@plansays/engine';
-import type { DistanceUnit, Plan, PlanRequest, Problem, RaceResult } from '@plansays/engine';
+import type {
+  DaysChange,
+  DistanceUnit,
+  Plan,
+  PlanRequest,
+  Problem,
+  RaceResult,
+  Session,
+} from '@plansays/engine';
 import { vi } from 'vitest';
 import { fixturePlans } from './plans.test-helpers.js';
 import {
@@ -162,6 +173,36 @@ describe('rebuildNext', () => {
       const { state: after, archived } = advance(state, START, AT, 'km');
       expect(after.current.plan).toEqual(state.next?.plan);
       expect(archived[0]?.plan.log).toEqual(done.log);
+    });
+
+    it('keeps the id of its own when the weeks of the follower are made again', () => {
+      const away = moved(baseOpenEnded, '2027-01-10-run-1', '2026-12-29');
+      const next = linedAfter(away).next?.plan as Plan;
+      const inMiles = changeUnit(next, { from: START, unit: 'mi' }, START).proposed;
+      const ids = all(inMiles).filter((s) => s.date === '2027-01-10' && s.kind === 'run');
+      expect(ids.map((s) => s.id)).toEqual(['2027-01-10-run-2']);
+    });
+
+    it('keeps that id when the run moves home after a change of days', () => {
+      const away = moved(baseOpenEnded, '2027-01-10-run-1', '2026-12-29');
+      const later = { ...lined, startDate: '2026-12-30' };
+      const next = lineUp(chainOf(away), later, '2026-12-20', 'km').next?.plan as Plan;
+      const session = all(next).find((s) => s.id.endsWith('-run-2'));
+      if (session === undefined) throw new Error('expected a run with a later slot');
+      const monday = START;
+      const earlier = moved(next, session.id, '2026-12-31');
+      const days = {
+        availableDays: ['mon', 'wed', 'fri', 'sun'],
+        longRunDay: 'sun',
+        runsPerWeek: 4,
+      };
+      const change = { from: monday, days } as DaysChange;
+      const changed = changeDays(earlier, change, '2026-12-30').proposed;
+      const held = all(changed).find((s) => s.date === '2026-12-31' && s.kind === 'run') as Session;
+      const home = plannedId(held);
+      const back = moved(changed, held.id, home.slice(0, 10));
+      expect(all(back).some((s) => s.id === home)).toBe(true);
+      expect(home).toMatch(/-run-2$/);
     });
 
     it('gives the follower its usual ids once the run is moved back', () => {

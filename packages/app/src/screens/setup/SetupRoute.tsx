@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { FC } from 'react';
-import type { IsoDate } from '@plansays/engine';
+import type { IsoDate, Plan } from '@plansays/engine';
 import type { Loaded } from '../../lib/planSource';
 import { replaceHash } from '../../lib/navigation';
 import { setupHash } from '../../lib/route';
@@ -20,10 +20,11 @@ export const SetupRoute: FC<{
   hasPlan: boolean;
   confirmReplace?: boolean;
   fixedStart?: IsoDate | undefined;
+  currentPlan?: Plan | undefined;
   onCreate: (loaded: Loaded) => void;
   // false when the plan was not lined up, which keeps the draft
   onLineUp?: (loaded: Loaded) => boolean;
-}> = ({ step, hasPlan, confirmReplace = false, fixedStart, onCreate, onLineUp }) => {
+}> = ({ step, hasPlan, confirmReplace = false, fixedStart, currentPlan, onCreate, onLineUp }) => {
   const [draft, update, clear] = useSetupDraft(() =>
     resumeDraft(
       loadDraft(readStorage),
@@ -56,6 +57,7 @@ export const SetupRoute: FC<{
       step={step}
       confirmReplace={draft.mode === 'new' && confirmReplace}
       fixedStart={next ? fixedStart : undefined}
+      follows={next ? currentPlan : undefined}
       onCreate={create}
     />
   );

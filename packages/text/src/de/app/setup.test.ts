@@ -282,7 +282,10 @@ describe('the pages of setup', () => {
   });
 
   it('labels the preview', () => {
-    const { dates, ...preview } = setup.preview;
+    const { dates, leftOut, ...preview } = setup.preview;
+    expect(leftOut('Langer Lauf', '2027-01-11')).toBe(
+      'Langer Lauf, Mo, 11. Jan.: Diese Einheit fällt weg, weil dein nächster Plan dann schon läuft. Wenn du sie behalten willst, verschiebe sie zuerst auf einen früheren Tag.',
+    );
     expect(preview).toEqual({
       planLength: expect.any(Function),
       create: 'Plan erstellen',

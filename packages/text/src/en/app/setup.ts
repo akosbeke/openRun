@@ -304,6 +304,8 @@ export function setupText(f: Format, plural: Plural, list: List, { nearDayTitle 
       planLength: weeks,
       openEnded: 'open-ended',
       warnings: 'Warnings',
+      leftOut: (session: string, date: IsoDate) =>
+        `${session}, ${f.date(date, 'weekdayShort')}: this session drops out, as your next plan has started by then. To keep it, move it to an earlier day first.`,
       builtFrom: 'Built from',
       change: CHANGE,
     },

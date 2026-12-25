@@ -1312,6 +1312,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             hasPlan={loadedPlan !== undefined}
             confirmReplace={loadedPlan !== undefined && !loadedPlan.fallback}
             fixedStart={fixedStart}
+            currentPlan={plan}
             onCreate={selectRequest}
             onLineUp={lineUpNext}
           />

@@ -7,6 +7,7 @@ import {
   PlanTooShortError,
   generatePlan,
   metresPer,
+  sessionsLeftOut,
   withUnit,
 } from '@plansays/engine';
 import type { DistanceUnit, Plan } from '@plansays/engine';
@@ -82,13 +83,15 @@ function summary(plan: Plan, unit: DistanceUnit, { format, setup }: Text): strin
 }
 
 // confirmReplace: creating the plan abandons the stored one, so the runner is asked first
+// follows: the plan a next plan is lined up behind
 export const PreviewStep: FC<{
   frame: FrameProps;
   draft: SetupDraft;
   confirmReplace: boolean;
   fixedStart: boolean;
+  follows?: Plan | undefined;
   onCreate: (loaded: Loaded) => void;
-}> = ({ frame, draft, confirmReplace, fixedStart, onCreate }) => {
+}> = ({ frame, draft, confirmReplace, fixedStart, follows, onCreate }) => {
   const unit = useUnit();
   const text = useText();
   const words = text.setup.preview;
@@ -99,6 +102,14 @@ export const PreviewStep: FC<{
   useLoggedFault(preview.ok ? undefined : preview.fault);
   const facts = useMemo(() => builtFrom(draft, unit, text), [draft, unit, text]);
   const [confirming, setConfirming] = useState(false);
+  const warnings = preview.ok
+    ? [
+        ...(follows ? sessionsLeftOut(follows, preview.request.startDate) : []).map((s) =>
+          words.leftOut(text.sessionName(s, unit), s.date),
+        ),
+        ...text.warnings(preview.plan.warnings, unit),
+      ]
+    : [];
 
   const create = () => {
     if (preview.ok) onCreate({ request: preview.request, plan: preview.plan });
@@ -129,10 +140,10 @@ export const PreviewStep: FC<{
       {preview.ok ? (
         <>
           <PlanOverview plan={preview.plan} shown={preview.plan} current={undefined} />
-          {preview.plan.warnings.length > 0 && (
+          {warnings.length > 0 && (
             <Panel title={words.warnings}>
               <ul className="rows setup-sentences" aria-label={words.warnings}>
-                {text.warnings(preview.plan.warnings, unit).map((line, i) => (
+                {warnings.map((line, i) => (
                   <li key={i}>
                     <Row title={line} />
                   </li>

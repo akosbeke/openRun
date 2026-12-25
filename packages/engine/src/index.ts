@@ -1,4 +1,5 @@
 export { ENGINE_VERSION, generatePlan } from './generate.js';
+export { renamedSessions, sessionsLeftOut } from './acrossweeks.js';
 export { checkPlan, planWarnings } from './checks.js';
 export {
   chainEnd,

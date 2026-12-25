@@ -1,6 +1,6 @@
 import { textFor, unbroken } from '@plansays/text';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { PlanInvariantError, generatePlan } from '@plansays/engine';
+import { PlanInvariantError, generatePlan, moveSession } from '@plansays/engine';
 import type { Reason } from '@plansays/engine';
 import { vi } from 'vitest';
 import { builtFrom } from '../../../lib/setup/builtFrom';
@@ -8,6 +8,7 @@ import { draftToRequest } from '../../../lib/setup/draft';
 import type { SetupDraft } from '../../../lib/setup/draft';
 import { toKm } from '../../../lib/unit';
 import { expectNoKm } from '../../../test/miles';
+import { fixturePlans } from '../../../test/plans';
 import { isDisabled, renderStep } from '../../../test/setupFlow';
 
 const text = textFor('en');
@@ -127,6 +128,25 @@ describe('PreviewStep', () => {
       within(list).getAllByText(/^Weeks 2 and 3 are too small for a 5K time trial/),
     ).toHaveLength(1);
     expect(within(list).queryByText(/^Week 2 /)).toBeNull();
+  });
+
+  it('says that a session moved past the start of a next plan drops out', () => {
+    const base = fixturePlans.baseOpenEnded;
+    const follows = moveSession(base, '2027-01-10-run-1', '2027-01-11').proposed;
+    const next: SetupDraft = {
+      ...draft,
+      mode: 'next',
+      race: { date: '2027-04-04', distance: '10k', elevation: 'flat' },
+    };
+    const line = /, Mon 11 Jan: this session drops out/;
+    const starts = (startDate: string) =>
+      renderStep('preview', { ...next, startDate }, { follows });
+    starts('2027-01-11');
+    expect(within(screen.getByRole('list', { name: 'Warnings' })).getByText(line)).toBeTruthy();
+    expect(isDisabled(screen.getByRole('button', { name: 'Create plan' }))).toBe(false);
+    cleanup();
+    starts('2027-01-18');
+    expect(screen.queryByText(line)).toBeNull();
   });
 
   it('has no warnings panel for a plan without warnings', () => {

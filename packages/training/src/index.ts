@@ -23,8 +23,10 @@ export * from './shape.js';
 export {
   canSetStartTime,
   followersStart,
+  followRenames,
   isStartTime,
+  renamedIn,
   startTimeOf,
   startTimesBefore,
 } from './startTimes.js';
-export type { StartTime, StartTimes } from './startTimes.js';
+export type { Renames, StartTime, StartTimes } from './startTimes.js';

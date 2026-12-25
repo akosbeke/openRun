@@ -60,6 +60,11 @@ function crossings(plan: Plan): Crossing[] {
   );
 }
 
+// The sessions planned before `start` and moved to it or later: a plan that takes over on `start`
+// replaces the weeks that hold them, and does not have them itself
+export const sessionsLeftOut = (plan: Plan, start: IsoDate): Session[] =>
+  plan.weeks.flatMap((w) => w.sessions).filter((s) => s.date >= start && plannedDate(s) < start);
+
 // The weeks as they were planned, for the limits: a session moved across weeks counts in its home
 // week. The stored weeks hold it where it is run. The same objects where nothing crossed.
 export function plannedWeeks(plan: Plan): readonly Week[] {
@@ -308,6 +313,18 @@ export function withPlannedDaysOf(earlier: readonly Plan[], current: Plan): Plan
     ...current,
     weeks: current.weeks.map((w) => ({ ...w, sessions: w.sessions.map(asPlanned) })),
   };
+}
+
+// The planned ids one change gave to sessions that crossed a week, by the ones they had. What is kept by
+// a planned id, such as a start time, follows its session with these
+export function renamedSessions(before: Plan, after: Plan): ReadonlyMap<string, string> {
+  // A move keeps every planned id: a session on the day of another one was swapped with it
+  const onlyMoved =
+    before.weeks.length === after.weeks.length &&
+    deepEqual(before.request, after.request) &&
+    deepEqual(before.adjustments, after.adjustments);
+  if (before === after || onlyMoved) return new Map();
+  return new Map([...plannedDaysChanged(before, after)].map(([now, was]) => [plannedId(was), now]));
 }
 
 // The sessions of `before` whose planned day a change moved within their home week, or on by a week

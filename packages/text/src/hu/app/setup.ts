@@ -300,6 +300,8 @@ export function setupText(f: Format, list: List, { nearDayTitle }: Shared): Text
       planLength: weeks,
       openEnded: 'határozatlan ideig',
       warnings: 'Figyelmeztetések',
+      leftOut: (session, date) =>
+        `${session}, ${f.date(date, 'weekdayShort')}: ez az edzés kimarad, mert akkor már a következő terved tart. Ha meg szeretnéd tartani, előbb tedd át egy korábbi napra.`,
       builtFrom: 'A válaszaid',
       change: CHANGE,
     },

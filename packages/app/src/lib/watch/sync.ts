@@ -7,7 +7,8 @@ import type {
   WatchSchedulerPlugin,
 } from '@plansays/capacitor-watch';
 import type { Language, Text, WatchErrorCode } from '@plansays/text';
-import { IMPORT_KEEP_DAYS } from '@plansays/training';
+import { IMPORT_KEEP_DAYS, followRenames } from '@plansays/training';
+import type { Renames } from '@plansays/training';
 import type { PlanStorage } from '../planStore';
 import { addDays, findSession } from '../dates';
 import { createNewestQueue } from '../newestQueue';
@@ -100,6 +101,27 @@ export function loadSent(storage: Storage): Sent {
 export function forgetSent(storage: Storage, planIds: readonly string[]): void {
   const sent = Object.entries(loadSent(storage)).filter(([id]) => !planIds.includes(id));
   storage.setItem(SENT_KEY, JSON.stringify(Object.fromEntries(sent)));
+}
+
+// A workout sent before a change gave its session another planned id is still that session's
+export function withSentRenamed<T extends { plannedId: string }>(
+  sent: Readonly<Record<string, T>>,
+  renames: Renames,
+): Readonly<Record<string, T>> {
+  const entries = Object.entries(sent);
+  const followed = followRenames<[string, T]>(
+    entries,
+    renames,
+    ([, { plannedId }]) => plannedId,
+    ([planId, entry], plannedId) => [planId, { ...entry, plannedId }],
+  );
+  return followed === entries ? sent : Object.fromEntries(followed);
+}
+
+export function renameSent(storage: Storage, renames: Renames): void {
+  const { sent } = readSent(storage);
+  const followed = withSentRenamed(sent, renames);
+  if (followed !== sent) storage.setItem(SENT_KEY, JSON.stringify(followed));
 }
 
 // The session a workout was scheduled from; a plan's sessions after its chain end give way to the

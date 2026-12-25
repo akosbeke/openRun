@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { watchWorkout } from '@plansays/engine';
+import { changeDays, moveSession, watchWorkout } from '@plansays/engine';
 import type { RunRecord, RunSession, RunSummary } from '@plansays/engine';
 import { emptyDocument, newChainState } from '@plansays/training';
 import type {
@@ -584,6 +584,58 @@ describe('useRunImport', () => {
     expect(hook.current.pendingTreadmill).toHaveLength(1);
     act(() => hook.current.forgetTreadmill('w1'));
     expect(hook.current.pendingTreadmill).toEqual([]);
+  });
+
+  describe('when a change of days gives a moved treadmill run another planned day', () => {
+    const [was, now, held] = ['2026-12-07-run-1', '2026-12-12-run-1', '2026-12-06-run-1'];
+    const waiting = (plannedId: string) => ({ planId: 'p1', plannedId, date: '2026-12-06' });
+    const before = newChainState(moveSession(plan, was, '2026-12-06').proposed, 'p1');
+    const days = {
+      availableDays: ['mon', 'tue', 'thu', 'sat'],
+      longRunDay: 'sat',
+      runsPerWeek: 4,
+    } as const;
+    const changed = changeDays(before.current.plan, { from: '2026-12-07', days }, '2026-12-01');
+    const after = newChainState(changed.proposed, 'p1');
+
+    it('still waits for its speeds, at once', () => {
+      localStorage.setItem(
+        IMPORT_KEY,
+        JSON.stringify({ fromWatch: [], treadmill: [waiting(was)] }),
+      );
+      native.on = false;
+      const { result: hook, rerender } = renderHook(
+        (current: typeof before) => useRunImport(options({ chain: current })),
+        { initialProps: before },
+      );
+      expect(hook.current.pendingTreadmill).toEqual([{ ...waiting(was), sessionId: held }]);
+      rerender(after);
+      expect(hook.current.pendingTreadmill).toEqual([{ ...waiting(now), sessionId: held }]);
+    });
+
+    it('is followed by a pass that read the notes before the change', async () => {
+      let release: () => void = () => undefined;
+      gatherImport.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            const sent = { s1: { plannedId: was, workout } };
+            release = () =>
+              resolve({ input: { ...input, sent, treadmill: [waiting(was)] }, failed: 0 });
+          }),
+      );
+      let chainNow = before;
+      store.doc.mockImplementation(() => ({ ...emptyDocument, chain: chainNow, unit: 'km' }));
+      mount();
+      await waitFor(() => expect(gatherImport).toHaveBeenCalledOnce());
+      chainNow = after;
+      release();
+      await waitFor(() => expect(plugin.finished).toHaveBeenCalledOnce());
+      const [op] = importOps();
+      expect(op?.op === 'importRuns' && op.args).toMatchObject({
+        sent: { s1: { plannedId: now } },
+        treadmill: [waiting(now)],
+      });
+    });
   });
 
   it('a pass that read the treadmill run before it was unlinked does not bring it back', async () => {
