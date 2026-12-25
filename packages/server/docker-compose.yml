@@ -4,6 +4,8 @@ services:
     build:
       context: ../..
       dockerfile: packages/server/Dockerfile
+      args:
+        COMMIT: '${COMMIT:-}'
     restart: unless-stopped
     ports:
       - '${PORT:-8080}:${PORT:-8080}'

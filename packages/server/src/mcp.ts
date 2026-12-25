@@ -19,7 +19,7 @@ import type { Database } from './db.js';
 import { loadDocument, readTrack, type Stored } from './documents.js';
 import { HttpError, errorName, json, type Reply, type Request, type Router } from './http.js';
 import { accountText } from './language.js';
-import { SERVER_VERSION, applyForAccount } from './sync.js';
+import { applyForAccount } from './sync.js';
 import { accountToday, accountWaiting } from './today.js';
 import { issuer } from './wellKnown.js';
 
@@ -258,7 +258,7 @@ export function registerMcp(router: Router, deps: AppDeps): void {
       },
     };
     const reply = handleMessage(ctx, message, {
-      serverInfo: { name: 'openrun', title: 'Plan Says Run', version: SERVER_VERSION },
+      serverInfo: { name: 'openrun', title: 'Plan Says Run', version: deps.version },
     }) as { id: Id; error?: { code: number }; result?: { isError?: boolean } } | undefined;
     if (previews.size === 0) books.delete(assistant.deviceId);
     if (!reply) throw new Error('A request got no reply');

@@ -1,3 +1,4 @@
+import { SYNC_VERSION } from '@plansays/training';
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { startTestServer, type TestServer } from './test-helpers.js';
@@ -16,7 +17,12 @@ describe('the app', () => {
   it('health names the server as Plan Says Run', async () => {
     const res = await fetch(`${server.url}/health`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: 'ok', app: 'openrun', server: '0.5.0' });
+    expect(await res.json()).toEqual({
+      status: 'ok',
+      app: 'openrun',
+      server: SYNC_VERSION,
+      version: '1.2.3+28247f5b',
+    });
     expect(server.logs).toEqual([
       { method: 'GET', path: '/health', status: 200, ms: expect.any(Number) },
     ]);
@@ -53,6 +59,7 @@ describe('createApp', () => {
       db: server.db,
       clock: () => new Date(),
       log: () => undefined,
+      version: '1.2.3',
     });
     expect(app.requestTimeout).toBe(60_000);
   });

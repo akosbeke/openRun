@@ -1,5 +1,5 @@
 import type { IsoDate, RunRecord } from '@plansays/engine';
-import { emptyDocument, makeOperation } from '@plansays/training';
+import { SYNC_VERSION, emptyDocument, makeOperation } from '@plansays/training';
 import type { ImportOutcome, Operation } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
@@ -235,6 +235,22 @@ describe('requests', () => {
     const headers = first(seen).init.headers as Record<string, string>;
     expect(headers['OpenRun-Client-Version']).toBe('0.5.0');
     expect(headers.Authorization).toBe('Bearer secret-key');
+  });
+
+  it('send the sync version, not the version of the app', async () => {
+    const seen: Seen[] = [];
+    const client = createClient({
+      address: 'https://run.example.com',
+      key: () => Promise.resolve('secret-key'),
+      fetch: ((url: string, init: RequestInit) => {
+        seen.push({ url, init });
+        if (url.endsWith('/health')) return Promise.resolve(health());
+        return Promise.resolve(new Response('{}', { status: 404 }));
+      }) as unknown as typeof fetch,
+    });
+    await client.document();
+    const headers = first(seen).init.headers as Record<string, string>;
+    expect(headers['OpenRun-Client-Version']).toBe(SYNC_VERSION);
   });
 
   it('carry the time zone and the waiting run ids', async () => {

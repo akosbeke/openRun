@@ -1,16 +1,22 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { configDefaults, defineConfig } from 'vitest/config';
-import pkg from './package.json' with { type: 'json' };
+import pkg from '../../package.json' with { type: 'json' };
+import { appVersion, gitState } from './scripts/appVersion.ts';
 import { demoHosting } from './scripts/demoHosting.ts';
 
+const VERSION = appVersion(
+  pkg.version,
+  process.env,
+  gitState(fileURLToPath(new URL('.', import.meta.url))),
+);
 const OUT_DIRS: Record<string, string> = { demo: 'dist-demo', server: 'dist-server' };
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), mode === 'demo' && demoHosting()],
   build: { outDir: OUT_DIRS[mode] ?? 'dist' },
   define: {
-    __APP_VERSION__: JSON.stringify(pkg.version),
+    __APP_VERSION__: JSON.stringify(VERSION),
     __DEMO__: JSON.stringify(mode === 'demo'),
     __SERVED__: JSON.stringify(mode === 'server'),
     // Set by Cloudflare Pages

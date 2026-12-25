@@ -220,6 +220,7 @@ describe('a calendar that did not change', () => {
       db: server.db,
       clock: () => NOW,
       log: () => undefined,
+      version: '1.2.3',
     });
     await new Promise<void>((resolve) => next.listen(0, '127.0.0.1', resolve));
     const { port } = next.address() as AddressInfo;

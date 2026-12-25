@@ -3,4 +3,8 @@
 //   DEVELOPMENT_TEAM = ABCDE12345
 //   PRODUCT_BUNDLE_IDENTIFIER = run.plansays.app.yourname
 PRODUCT_BUNDLE_IDENTIFIER = run.plansays.app
+// The version of the app; npm run ios:sync writes the real one
+MARKETING_VERSION = 0.0.0
+CURRENT_PROJECT_VERSION = 1
+#include? "Version.local.xcconfig"
 #include? "Signing.local.xcconfig"

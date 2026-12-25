@@ -74,6 +74,8 @@ const SAME: Record<Translated, Record<string, readonly string[]>> = {
 const TYPED = [RACE, DRAFT.you.injuryNotes];
 // The app's name is English in every language, also where Today speaks with it
 const APP_NAME = /Plan[ -]Says[ -]Run|^Plan says:/g;
+// The commit behind the version, whose letters can look like a word
+const COMMIT = /\+[0-9a-f]{8}\b/g;
 
 const wordsOf = (texts: readonly string[]) =>
   new Set(texts.flatMap((text) => text.match(/\p{L}{2,}/gu) ?? []).map((w) => w.toLowerCase()));
@@ -90,7 +92,9 @@ async function shownWords(page: Page) {
       if (node.parentElement && !own(node.parentElement)) found.push(node.textContent ?? '');
     return found;
   });
-  const plain = texts.map((text) => text.replaceAll('\u00a0', ' ').replace(APP_NAME, ' '));
+  const plain = texts.map((text) =>
+    text.replaceAll('\u00a0', ' ').replace(APP_NAME, ' ').replace(COMMIT, ' '),
+  );
   return wordsOf(plain.map((text) => TYPED.reduce((t, typed) => t.replaceAll(typed, ' '), text)));
 }
 

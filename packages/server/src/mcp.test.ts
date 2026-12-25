@@ -14,7 +14,6 @@ import {
   type TrainingDocument,
 } from '@plansays/training';
 import { PasswordHasher } from './passwords.js';
-import { SERVER_VERSION } from './sync.js';
 import {
   connectAssistant,
   connectDevice,
@@ -258,7 +257,7 @@ describe('the /mcp transport', () => {
     expect(res.body.result.serverInfo).toEqual({
       name: 'openrun',
       title: 'Plan Says Run',
-      version: SERVER_VERSION,
+      version: '1.2.3+28247f5b',
     });
     expect(res.body.result.instructions).toContain('open Plan Says Run to put it on their Watch');
     expect(res.headers.get('mcp-session-id')).toBeNull();

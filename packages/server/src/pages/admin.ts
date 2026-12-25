@@ -162,6 +162,7 @@ export function registerAdmin(router: Router, deps: PageDeps): void {
                 : html`<p>No open links.</p>`
             }
             ${button(session, '/admin/invites', 'Create an invite link')}
+            <p class="hint">Plan Says Run ${deps.version}</p>
           </main>`,
         ),
       );

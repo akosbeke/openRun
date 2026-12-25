@@ -55,7 +55,7 @@ test.describe('export', () => {
     const data = JSON.parse(await exported(/^Export everything/));
     expect(data.runs).toEqual([{ ...run, bests: [] }]);
     expect(data.missing).toEqual([]);
-    expect(data.appVersion).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(data.appVersion).toMatch(/^\d+\.\d+\.\d+(\+[0-9a-f]{8})?$/);
 
     const rows = (await exported(/^Export runs/)).trimEnd().split('\r\n');
     expect(rows).toHaveLength(2);

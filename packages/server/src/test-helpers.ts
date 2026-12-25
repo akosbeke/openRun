@@ -58,6 +58,7 @@ export async function startTestServer(
     config,
     db,
     clock: () => now,
+    version: '1.2.3+28247f5b',
     log: (line) => logs.push(line),
     // Tests never reach the internet: a client metadata document is refused unless one is given.
     fetchDocument:

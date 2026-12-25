@@ -3,6 +3,7 @@ import type { Problem, TrackPoint } from '@plansays/engine';
 import {
   InvalidDocumentError,
   InvalidOperationError,
+  SYNC_VERSION,
   checkDocument,
   checkTracks,
   parseOperation,
@@ -171,7 +172,7 @@ function common(code: number): Failure | 'tooLarge' | undefined {
 }
 
 export function createClient(opts: ClientOptions): Client {
-  const version = opts.version ?? __APP_VERSION__;
+  const version = opts.version ?? SYNC_VERSION;
   // A redirect could carry the bearer key elsewhere: it is refused, and reads as offline
   const doFetch = (input: string, init: RequestInit): Promise<Response> =>
     (opts.fetch ?? fetch)(input, {

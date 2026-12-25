@@ -44,6 +44,11 @@ describe('the admin page', () => {
     expect(page).toContain('2026-12-22 10:05');
   });
 
+  it('names the product version', async () => {
+    const page = await (await admin.get('/admin')).text();
+    expect(page).toContain('Plan Says Run 1.2.3+28247f5b');
+  });
+
   it('is not found for a runner', async () => {
     expect((await runner.get('/admin')).status).toBe(404);
     for (const path of [

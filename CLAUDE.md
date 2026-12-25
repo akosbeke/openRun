@@ -17,6 +17,8 @@ Source-of-truth documents (read before designing or building):
 | `docs/RESEARCH.md`                  | openGym architecture notes, WorkoutKit / HealthKit / Garmin / Strava findings, proposed architecture      |
 | `docs/BENCHMARK_PLAN.md`            | The user's real 10K plan as a benchmark for the plan engine (volumes, rhythm, VDOT pace check)             |
 | `docs/FEATURES.md`                  | What the app does today, for runners; linked from the README                                              |
+| `CHANGELOG.md`                      | What is new in each release, for runners, and how to update; CI publishes the release from it             |
+| `docs/RELEASING.md`                 | How to make a release, step by step                                                                       |
 | `design/mockups/`                   | Mockup sources (Design canvas `.dc.html` files); the live canvas is the user's private artifact           |
 
 ### Layout
@@ -211,6 +213,8 @@ Code navigation: prefer the TypeScript and Swift (sourcekit-lsp) LSP tools (defi
 - PR descriptions: short, human-readable prose. Reference the issue in the title when one exists.
 - Every change reaches `main` through a pull request: push the feature branch, open a PR, wait for CI (`.github/workflows/ci.yml`: lint, format, typecheck, tests, build, e2e) to pass. The user merges on GitHub with squash merge; the PR title becomes the commit, so it follows the commit format. Branch protection on `main` requires both CI jobs and applies to admins too.
 - Never merge into `main` locally or push to `main` directly.
+- **Releases** follow `docs/RELEASING.md`. The user's merge of a release PR is the yes for publishing it; CI does the rest.
+- A PR that changes what phone and server exchange raises `SYNC_VERSION` (`packages/training/src/version.ts`). A release never does.
 - **The features list keeps up:** a pull request that adds, changes or removes something a runner can do also updates `docs/FEATURES.md`; the website's features page is made from it. The README and the website's start page only change when it is a reason to choose the app or makes a sentence there untrue; suggest that to the user, don't just add it.
 - Once the plan is approved and the work passes stage 9, push the feature branch and open the PR without asking (this replaces the menu in `finishing-a-development-branch`). Ask first instead when an important question is still open: an unresolved Critical/Important finding, a ruling or parked item the user should decide before the PR, or a failing check. Device checks still to do go in the PR description. Report the PR link and any pending checks.
 
