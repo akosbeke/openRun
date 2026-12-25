@@ -830,6 +830,11 @@ describe('checkPlan', () => {
     { targetTimeS: 1e18 },
     { targetTimeS: 172_801 },
     { targetTimeS: 3000, goalTimeS: 1e18 },
+    { targetTimeS: 3000, goalTimeS: -60 },
+    { targetTimeS: 3000, goalTimeS: NaN },
+    // As a changed file can hold them
+    { targetTimeS: 3000, goalTimeS: 'abc' as unknown as number },
+    { targetTimeS: 3000, goalTimeS: null as unknown as number },
   ])('rejects a race with the impossible times %o', (times) => {
     expect(failure(withRaceTimes(times)).rule).toBe('raceDay');
   });
