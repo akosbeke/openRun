@@ -145,28 +145,58 @@ describe('a run as an intervals.icu workout', () => {
   });
 });
 
-const runs = Object.values(RUNNERS)
-  .flatMap((request) => generatePlan(request).weeks)
-  .flatMap((w) => w.sessions)
-  .filter((s): s is RunSession => s.kind === 'run');
 // Runs that differ in more than their day
-const distinct = [
-  ...new Map(
-    runs.map((r) => [JSON.stringify([r.nameId, r.purpose, r.warmup, r.blocks, r.cooldown]), r]),
-  ).values(),
-];
+function distinctRuns(unit: DistanceUnit): RunSession[] {
+  const runs = Object.values(RUNNERS)
+    .flatMap((request) => generatePlan({ ...request, unit }).weeks)
+    .flatMap((w) => w.sessions)
+    .filter((s): s is RunSession => s.kind === 'run');
+  const key = (r: RunSession) =>
+    JSON.stringify([r.nameId, r.purpose, r.warmup, r.blocks, r.cooldown]);
+  return [...new Map(runs.map((r) => [key(r), r])).values()];
+}
 
 const STEP =
-  /^- (?<name>.+?) (?<length>\d+(\.\d+)?km|\d+mtr|\d+(\.5)?mi|\d+m(\d+s)?|\d+s)( \d+:\d\d-\d+:\d\d\/(km|mi) Pace)?( intensity=(warmup|recovery|cooldown))?$/;
+  /^- (?<name>.+?) (?<length>[\d.]+(km|mtr|mi)|(\d+m)?(\d+s)?)( (?<slow>\d+:\d\d)-(?<fast>\d+:\d\d)\/(km|mi) Pace)?( intensity=(?<mark>warmup|recovery|cooldown))?$/;
 
-describe('every run a plan can hold', () => {
+// The length as intervals.icu reads it, in metres or seconds
+function lengthRead(length: string): number {
+  const metres = /^([\d.]+)(km|mtr|mi)$/.exec(length);
+  if (metres) return Number(metres[1]) * { km: 1000, mtr: 1, mi: MILE }[metres[2] as 'km'];
+  const [, minutes = 0, seconds = 0] = /^(?:(\d+)m)?(?:(\d+)s)?$/.exec(length) ?? [];
+  return Number(minutes) * 60 + Number(seconds);
+}
+
+const secondsOf = (clock: string): number => {
+  const [minutes, seconds] = clock.split(':').map(Number) as [number, number];
+  return minutes * 60 + seconds;
+};
+
+function expectStep(line: string, step: Step, unit: DistanceUnit, mode: WatchMode): void {
+  const read = STEP.exec(line)?.groups;
+  if (!read) throw new Error(`Not a step: ${line}`);
+  const { goal, target } = step;
+  const planned = goal.type === 'distance' ? goal.metres : goal.type === 'time' ? goal.seconds : 0;
+  expect(Math.abs(lengthRead(read['length'] ?? '') - planned), line).toBeLessThanOrEqual(0.5);
+  expect(read['length'], line).toMatch(goal.type === 'time' ? /[ms]$/ : /(km|mtr|mi)$/);
+  if (mode === 'outdoor' && target.pace) {
+    const per = unit === 'mi' ? MILE / 1000 : 1;
+    const { slow, fast } = read as { slow: string; fast: string };
+    expect(Math.abs(secondsOf(slow) - target.pace.slow * per), line).toBeLessThanOrEqual(0.51);
+    expect(Math.abs(secondsOf(fast) - target.pace.fast * per), line).toBeLessThanOrEqual(0.51);
+  } else expect(read['slow'], line).toBeUndefined();
+  // intervals.icu cuts a pace out of a name unless it is in brackets
+  expect((read['name'] ?? '').replace(/\(.*?\)/g, '')).not.toMatch(/\d:\d/);
+}
+
+describe.each(['km', 'mi'] as const)('every run of a plan in %s', (planUnit) => {
+  const runs = distinctRuns(planUnit);
+
   it.each(languages)('is read by intervals.icu as planned, in %s', (language) => {
-    expect(distinct.length).toBeGreaterThan(50);
-    for (const run of distinct) {
-      const planned =
-        run.blocks.reduce((n, b) => n + b.steps.length, 0) +
-        (run.warmup ? 1 : 0) +
-        (run.cooldown ? 1 : 0);
+    expect(runs.length).toBeGreaterThan(50);
+    for (const run of runs) {
+      const single = (step: Step | undefined) => (step ? [{ repeat: 1, steps: [step] }] : []);
+      const blocks = [...single(run.warmup), ...run.blocks, ...single(run.cooldown)];
       for (const unit of ['km', 'mi'] as const) {
         for (const mode of ['outdoor', 'treadmill'] as const) {
           const { description } = words(run, language, unit, mode) as { description: string };
@@ -175,14 +205,12 @@ describe('every run a plan can hold', () => {
           expect(note).toMatch(/^[\p{L}\d].*\.$/u);
           expect(note.length).toBeLessThan(512);
           expect(empty).toBe('');
-          const steps = lines.filter((l) => l !== '' && !/^\d+x$/.test(l));
-          expect(steps).toHaveLength(planned);
-          for (const line of steps) {
-            expect(line).toMatch(STEP);
-            // intervals.icu cuts a pace out of a name unless it is in brackets
-            const name = STEP.exec(line)?.groups?.['name'] ?? '';
-            expect(name.replace(/\(.*?\)/g, '')).not.toMatch(/\d:\d/);
-          }
+          const repeats = lines.filter((l) => /^\d+x$/.test(l));
+          expect(repeats).toEqual(blocks.filter((b) => b.repeat > 1).map((b) => `${b.repeat}x`));
+          const steps = lines.filter((l) => l !== '' && !repeats.includes(l));
+          const planned = blocks.flatMap((b) => b.steps);
+          expect(steps).toHaveLength(planned.length);
+          planned.forEach((step, i) => expectStep(steps[i] ?? '', step, unit, mode));
         }
       }
     }
