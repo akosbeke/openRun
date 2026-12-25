@@ -120,6 +120,25 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+// First in the file: only on the first load does StrictMode run the effects again late enough for a
+// tap to land before
+it('keeps the preview of a tap that comes as soon as the button is there', async () => {
+  const tapped = vi.fn();
+  const tapAtOnce = new MutationObserver(() => {
+    const button = screen.queryByText('Ease back in');
+    if (!button) return;
+    tapAtOnce.disconnect();
+    button.click();
+    tapped();
+  });
+  tapAtOnce.observe(document.body, { subtree: true, childList: true });
+  await load();
+  await waitFor(() => expect(tapped).toHaveBeenCalledOnce());
+  // It can be there for a moment and close again, so this looks once the effects have run
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  screen.getByRole('dialog', { name: 'Proposed change' });
+});
+
 it('leaves nothing in the browser after a load, a plan change and an opened run', async () => {
   await load();
   await easeBackIn();
