@@ -109,5 +109,15 @@ export function coachData(f: Fixture): CoachData {
 
 export const noPlanData = (overrides: Fixture = {}): CoachData => coachData(overrides);
 
+// Starts on Wed 23 Dec 2026, so the lead-in is week 0 until Sun 27 Dec and week 1 starts on Mon 28 Dec
+export const midweekPlan = (): Plan => {
+  if (request.kind !== 'race') throw new Error('expected a race');
+  return generatePlan({
+    ...request,
+    startDate: '2026-12-23',
+    race: { ...request.race, date: '2027-01-31' },
+  });
+};
+
 export const raceData = (overrides: Fixture = {}): CoachData =>
   coachData({ plan: generatePlan(request), runs: RUNS, activities: ACTIVITIES, ...overrides });

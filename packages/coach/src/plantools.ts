@@ -28,16 +28,10 @@ import { contextOf, sharedNote } from './operation.js';
 import { READ_ONLY } from './tool.js';
 import type { CoachContext, Tool, ToolResult } from './tool.js';
 import { NO_MAX_HR, runnerText, sessionLine } from './text.js';
+import { inWeek, weekEnd, weekOn } from './week.js';
 
 const NO_PLAN = 'No plan in Plan Says Run yet.';
 
-const DAY_MS = 86_400_000;
-const addDays = (iso: string, days: number): string =>
-  new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-
-const weekEnd = (week: Week): string => addDays(week.startDate, 6);
-const inWeek = (week: Week, date: string): boolean =>
-  week.startDate <= date && date <= weekEnd(week);
 const overlapsWeek = (week: Week, start: string, end: string): boolean =>
   start <= weekEnd(week) && end >= week.startDate;
 
@@ -75,9 +69,6 @@ export function goalText(
   };
 }
 
-const currentWeek = (plan: Plan, today: string): Week | undefined =>
-  plan.weeks.find((w) => inWeek(w, today));
-
 const statusOf = (plan: Plan, s: Session): 'done' | 'skipped' | 'planned' =>
   logFor(plan, s.id)?.status ?? 'planned';
 
@@ -103,7 +94,7 @@ function overview({ data, text }: CoachContext): ToolResult {
   const unit = unitOf(data);
   if (!plan) return { text: `${todayLine}\n${NO_PLAN}`, data: { today } };
   const goal = goalText(text, plan, unit);
-  const week = currentWeek(plan, today);
+  const week = weekOn(plan, today);
   const weekNumber = week?.index;
   const lines = [todayLine, `Goal: ${goal.text}`];
   if (week) {
@@ -230,7 +221,7 @@ function weekDetail(ctx: CoachContext, args: Record<string, unknown>): ToolResul
     }
   } else {
     const day = date ?? today;
-    week = currentWeek(plan, day);
+    week = weekOn(plan, day);
     if (!week) {
       throw new InvalidRequestError(
         date === undefined ? 'week' : 'date',
