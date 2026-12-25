@@ -101,4 +101,50 @@ describe('withCopies', () => {
   it('keeps the id of a run that is not in the list', () => {
     expect(withCopies([a, b], new Set(['gone']))).toEqual(new Set(['gone']));
   });
+
+  // Two runs are copies when they share more than half of the shorter one's time, and so are copies
+  // of copies: compares every pair, over and over until nothing changes
+  const copiesByPairs = (runs: readonly R[], id: string): Set<string> => {
+    const span = (r: R) => ({ from: Date.parse(r.start), to: Date.parse(r.end) });
+    const copies = (x: R, y: R): boolean => {
+      const [a, b] = [span(x), span(y)];
+      const shared = Math.min(a.to, b.to) - Math.max(a.from, b.from);
+      return shared > Math.min(a.to - a.from, b.to - b.from) / 2;
+    };
+    const found = new Set([id]);
+    for (let size = 0; size < found.size;) {
+      size = found.size;
+      for (const r of runs) {
+        if (runs.some((x) => found.has(x.id) && copies(x, r))) found.add(r.id);
+      }
+    }
+    return found;
+  };
+
+  it('finds the same copies as comparing every pair', () => {
+    // The same numbers on every run of the test
+    let seed = 7;
+    const random = (below: number): number => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % below;
+    };
+    const clock = (minutes: number): string =>
+      `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+    for (let round = 0; round < 400; round++) {
+      const longest = [4, 15, 60, 240][round % 4] as number;
+      const runs = Array.from({ length: 12 }, (_, i) => {
+        const from = random(200);
+        return run(`r${i}`, clock(from), clock(from + random(longest)));
+      });
+      for (const { id } of runs) {
+        expect(withCopies(runs, new Set([id]))).toEqual(copiesByPairs(runs, id));
+      }
+    }
+  });
+
+  // Comparing every pair takes most of a minute
+  it('handles very many runs at the same moment', () => {
+    const runs = Array.from({ length: 40_000 }, (_, i) => run(`r${i}`, '07:00', '07:40'));
+    expect(withCopies(runs, new Set(['r0'])).size).toBe(40_000);
+  });
 });
