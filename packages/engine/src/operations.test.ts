@@ -21,6 +21,7 @@ import {
   repeatWeek,
 } from './operations.js';
 import { GROWTH, INJURY_GROWTH_REDUCTION, LEVEL_LIMITS, LOADED_PHASES } from './tables.js';
+import { shortenLimits, shortenSession } from './shorten.js';
 import { addTuneUp } from './tuneup.js';
 import type {
   IsoDate,
@@ -31,6 +32,7 @@ import type {
   RunDays,
   RunSession,
   Session,
+  ShortenLimits,
   TuneUpSession,
   Week,
   Weekday,
@@ -601,6 +603,50 @@ describe('repeatWeek', () => {
       expect(after.log).toEqual(done.log);
       expect(on(after, later(next))).toBeUndefined();
       expect(new Set(planned(after)).size).toBe(planned(after).length);
+    });
+
+    describe('and only their mark', () => {
+      const least = (p: Plan, s: Session) => ({
+        seconds: (shortenLimits(p, s.id, start) as ShortenLimits).minS,
+      });
+      const shortenedOn = (p: Plan, date: IsoDate): Plan => {
+        const s = on(p, date) as Session;
+        return shortenSession(p, s.id, least(p, s), start).proposed;
+      };
+
+      it('not that of a shortened run of the next week', () => {
+        const before = shortenedOn(moved(plan, next, sunday), sunday);
+        expect(week(before, 2).adjustment).toBe('shortened');
+        const after = repeatWeek(before, 2).proposed;
+        expect(week(after, 3)).toEqual(usual);
+        expect(week(after, 2).adjustment).toBe('shortened');
+      });
+
+      it('not that of a shortened run that is back in the next week', () => {
+        const back = moved(shortenedOn(moved(plan, next, sunday), sunday), sunday, next);
+        expect(week(back, 2).adjustment).toBe('shortened');
+        expect(week(repeatWeek(back, 2).proposed, 3)).toEqual(usual);
+      });
+
+      it('not that of an eased strength session of the next week', () => {
+        const strength = week(plan, 3).sessions.find((s) => s.kind === 'strength') as Session;
+        const here = moveSession(plan, strength.id, sunday).proposed;
+        const eased = easeOff(here, { start: sunday, days: 3 }, start).proposed;
+        expect(week(eased, 2).adjustment).toBe('easing');
+        expect(week(repeatWeek(eased, 2).proposed, 3)).toEqual(usual);
+      });
+
+      it('that of a shortened run of their own', () => {
+        const both = shortenedOn(shortenedOn(moved(plan, next, sunday), sunday), lastRun.date);
+        expect(copyOf(both).adjustment).toBe('shortened');
+      });
+
+      it('that of a trip, which removed sessions', () => {
+        const trip = { start: addDays(start, 2), end: addDays(start, 3), running: 'none' } as const;
+        const away = goAway(moved(plan, next, sunday), trip, start).proposed;
+        expect(week(away, 2).adjustment).toBe('away');
+        expect(copyOf(away).adjustment).toBe('away');
+      });
     });
 
     it('keeps a move within the week', () => {

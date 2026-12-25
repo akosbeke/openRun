@@ -310,15 +310,18 @@ export function withPlannedDaysOf(earlier: readonly Plan[], current: Plan): Plan
   };
 }
 
-// The sessions of `before` whose planned day a change moved within their home week, by the planned id
-// they have `after` it
+// The sessions of `before` whose planned day a change moved within their home week, or on by a week
+// where it repeated one, by the planned id they have `after` it
 function plannedDaysChanged(before: Plan, after: Plan): ReadonlyMap<string, Movable> {
   const old = new Map(crossings(before).map((c) => [c.session.id, c]));
+  // Without a repeat, a planned day a week later is another run's, swapped onto the day
+  const repeated = after.weeks.length > before.weeks.length;
   return new Map(
     crossings(after).flatMap(({ session, home }): [string, Movable][] => {
       const was = old.get(session.id);
       return was &&
-        was.home.startDate === home.startDate &&
+        (was.home.startDate === home.startDate ||
+          (repeated && plannedDate(session) === addDays(plannedDate(was.session), 7))) &&
         plannedDate(was.session) !== plannedDate(session) &&
         sameWorkout(was.session, session)
         ? [[plannedId(session), was.session]]
