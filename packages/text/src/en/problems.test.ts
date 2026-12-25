@@ -290,9 +290,6 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   ],
 
   'lined-start': [[NONE, 'Pick a start date after today.']],
-  'next-moved-session': [
-    [NONE, 'You moved a session out of the weeks your next plan replaces. Move it back first.'],
-  ],
   'undo-loses-run': [[NONE, "This change can't be undone without losing a run you've done."]],
   'change-not-found': [[NONE, 'This change is no longer under Changes.']],
 };

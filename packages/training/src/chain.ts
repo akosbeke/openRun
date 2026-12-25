@@ -12,9 +12,9 @@ import {
   followerStartDate,
   generatePlan,
   isOpenEndedBase,
-  plannedId,
   problemOf,
   recalibrate,
+  withFreeIds,
   withUnit,
 } from '@plansays/engine';
 import type {
@@ -82,27 +82,6 @@ function followerRequest(state: ChainState, unit: DistanceUnit): PlanRequest {
   return withUnit(followOn(current.plan, { ...opts, raceResult }), unit);
 }
 
-// A session moved to before the follower starts, out of the weeks it replaces, which the follower has
-// too. A session is known by its planned id, so the two would be mistaken for each other
-class NextMovedSessionError extends EngineError {
-  override readonly name = 'NextMovedSessionError';
-  constructor(id: string) {
-    super(`${id} was moved out of the weeks the next plan replaces, which has it too`, {
-      code: 'next-moved-session',
-    });
-  }
-}
-
-function checkMovedOut(current: Plan, next: Plan): void {
-  const end = chainEnd(current, next);
-  const nextIds = new Set(next.weeks.flatMap((w) => w.sessions).map(plannedId));
-  for (const s of current.weeks.flatMap((w) => w.sessions)) {
-    const planned = 'movedFrom' in s ? s.movedFrom : undefined;
-    if (planned === undefined || s.date > end || planned <= end) continue;
-    if (nextIds.has(plannedId(s))) throw new NextMovedSessionError(plannedId(s));
-  }
-}
-
 // An open-ended base has no follower until the runner lines one up. Runs already logged in the
 // follower, such as a run imported on its first day, move to the rebuilt one by planned id
 export function rebuildNext(state: ChainState, unit: DistanceUnit): ChainState {
@@ -110,10 +89,9 @@ export function rebuildNext(state: ChainState, unit: DistanceUnit): ChainState {
   const { current, lined } = state;
   if (lined === undefined && isOpenEndedBase(current.plan)) return rest;
   try {
-    const built = generatePlan(followerRequest(state, unit));
+    const built = withFreeIds(current.plan, generatePlan(followerRequest(state, unit)));
     const old = state.next?.plan;
     const plan = old?.log?.length ? carryLogByPlan(built, old) : built;
-    checkMovedOut(current.plan, plan);
     checkChain(current.plan, plan);
     // A race plan is always followed by its recovery; the lined-up plan waits behind it
     const isLined = lined !== undefined && current.plan.request.kind !== 'race';

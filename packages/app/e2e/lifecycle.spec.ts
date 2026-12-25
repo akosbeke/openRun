@@ -50,9 +50,7 @@ test.describe('plan lifecycle', () => {
     await expect(page.getByRole('button', { name: 'More ways to adjust' })).toHaveCount(0);
   });
 
-  test('a moved session that keeps the next plan from being built can be moved back', async ({
-    page,
-  }) => {
+  test('the next plan is built after a session was moved out of its weeks', async ({ page }) => {
     const request = (name: string): PlanRequest =>
       JSON.parse(
         readFileSync(
@@ -79,19 +77,13 @@ test.describe('plan lifecycle', () => {
     );
     await page.goto('/#/plans');
     const next = page.getByRole('region', { name: 'Next' });
-    await expect(next.getByRole('status')).toHaveText(
-      "Your next plan couldn't be built. You moved a session out of the weeks your next plan replaces. Move it back first.",
-    );
-
-    await page.goto('/#/workout/2027-01-02-run-1');
-    await expectStill(page);
-    await page.getByRole('button', { name: 'More' }).click();
-    await page.getByRole('button', { name: /^Move to another day/ }).click();
-    await page.getByRole('button', { name: /^Sunday 10 Jan/ }).click();
-    await page.getByRole('button', { name: 'Apply' }).click();
-    await expect(page.getByRole('dialog')).toBeHidden();
-    await page.goto('/#/plans');
     await expect(next.getByRole('link', { name: /starts 4 Jan/ })).toBeVisible();
     await expect(next.getByRole('status')).toHaveCount(0);
+
+    // Its own run of that Sunday opens, not the moved one
+    await next.getByRole('link', { name: /starts 4 Jan/ }).click();
+    await page.locator('a[href*="2027-01-10-run-2"]').first().click();
+    await expectStill(page);
+    await expect(page.getByText(/10 Jan/).first()).toBeVisible();
   });
 });

@@ -9,6 +9,7 @@ export {
   followOn,
   followerStartDate,
   isOpenEndedBase,
+  withFreeIds,
 } from './chain.js';
 export { CHANGE_NOTE_KINDS, checkChangeNote } from './changenote.js';
 export type { ChangeNote } from './changenote.js';
