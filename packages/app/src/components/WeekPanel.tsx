@@ -216,7 +216,7 @@ type Drag = { id: string; from: IsoDate; days: readonly IsoDate[]; over: IsoDate
 // Drags a session to another day on the page, in its own week or one beside it, which opens the
 // preview of the move
 export function useSessionDrag(
-  { plan, ctx: { today }, until }: WeeksProps,
+  { plan, ctx: { today, pendingIds }, until }: WeeksProps,
   { plan: wholePlan, propose }: Partial<WeeksDrag> = {},
 ) {
   const weeks = useRef<HTMLDivElement>(null);
@@ -231,11 +231,11 @@ export function useSessionDrag(
     const known = new Map<string, readonly IsoDate[]>();
     return (session: Session): readonly IsoDate[] => {
       if (!wholePlan || (session.kind !== 'run' && session.kind !== 'strength')) return [];
-      const days = known.get(session.id) ?? moveDays(wholePlan, session, today, until);
+      const days = known.get(session.id) ?? moveDays(wholePlan, session, today, pendingIds, until);
       known.set(session.id, days);
       return days;
     };
-  }, [wholePlan, today, until]);
+  }, [wholePlan, today, pendingIds, until]);
   const lift = (id: string) => {
     const session = findSession(plan, id);
     if (!session) throw new Error(`No session ${id} in the plan`);

@@ -155,6 +155,7 @@ const SHEETS = {
         plan={benchmark}
         session={session}
         today={TODAY}
+        pendingIds={[]}
         propose={cause}
         onMoved={vi.fn()}
         onClose={onClose}

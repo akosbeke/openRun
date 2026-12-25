@@ -1007,6 +1007,32 @@ describe('moveSession', () => {
     );
   });
 
+  // Done on a treadmill, its speeds still to be typed
+  describe('with a waiting run', () => {
+    const waits = idOf(benchPlan, '2026-12-05', 'run');
+    const other = idOf(benchPlan, '2026-12-03', 'run');
+    const code = (fn: () => unknown): string | undefined =>
+      (errorOf(fn) as InvalidRequestError).problem?.code;
+
+    it('does not move the run', () => {
+      expect(
+        code(() => moveSession(benchPlan, waits, '2026-12-04', undefined, { waiting: [waits] })),
+      ).toBe('move-logged');
+      expect(moveDays(benchPlan, waits, undefined, [waits])).toEqual([]);
+    });
+
+    it('does not swap the run away', () => {
+      expect(
+        code(() => moveSession(benchPlan, other, '2026-12-05', undefined, { waiting: [waits] })),
+      ).toBe('move-on-logged');
+      const free = moveDays(benchPlan, other);
+      expect(free).toContain('2026-12-05');
+      expect(moveDays(benchPlan, other, undefined, [waits])).toEqual(
+        free.filter((day) => day !== '2026-12-05'),
+      );
+    });
+  });
+
   describe('across weeks', () => {
     const problem = (fn: () => unknown): string | undefined =>
       (errorOf(fn) as InvalidRequestError).problem?.code;
