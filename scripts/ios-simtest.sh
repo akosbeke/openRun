@@ -17,10 +17,14 @@ dd="$ios/build/dd"
 stamp="$(date +%Y%m%d-%H%M%S)"
 out="$ios/build/simtest/$stamp"
 # ServerConnectUITests is the longest, so it comes first
-classes=(ServerConnectUITests SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests WelcomeTests CalendarTests)
-tests_dir="$ios/App/AppUITests"
+classes=(ServerConnectUITests SetupTests RunScreenTests DeletionTests HistoryTests ActivityTests ThemeTests LaunchTests ExportTests RestoreTests DeleteDataTests WelcomeTests CalendarTests RealCalendarTests)
+# AppUITests taps through the app; AppTests runs inside it
+target_of() {
+  case "$1" in RealCalendarTests | RealCalendarTests/*) echo AppTests ;; *) echo AppUITests ;; esac
+}
+file_of() { echo "$ios/App/$(target_of "$1")/$1.swift"; }
 
-for file in "$tests_dir"/*Tests.swift; do
+for file in "$ios/App/AppUITests"/*Tests.swift "$ios/App/AppTests"/*Tests.swift; do
   class="$(basename "$file" .swift)"
   case " ${classes[*]} " in
     *" $class "*) ;;
@@ -28,10 +32,10 @@ for file in "$tests_dir"/*Tests.swift; do
   esac
 done
 for class in "${classes[@]}"; do
-  [ -f "$tests_dir/$class.swift" ] || { echo "Listed test class $class has no $tests_dir/$class.swift" >&2; exit 1; }
+  [ -f "$(file_of "$class")" ] || { echo "Listed test class $class has no $(file_of "$class")" >&2; exit 1; }
 done
 
-methods_of() { grep -oE '^[[:space:]]*func test[A-Za-z0-9_]+' "$tests_dir/$1.swift" | sed -E 's/^[[:space:]]*func //'; }
+methods_of() { grep -oE '^[[:space:]]*func test[A-Za-z0-9_]+' "$(file_of "$1")" | sed -E 's/^[[:space:]]*func //'; }
 
 node_major="$(node -p 'process.versions.node.split(".")[0]')"
 if [ "$node_major" != "24" ]; then
@@ -152,7 +156,7 @@ mkdir -p "$out"
 # Tests that start without a plan. The others get a plan first, as tapping through setup takes 35 s.
 starts_without_plan() {
   case "$1" in
-    SetupTests/testFreshInstallReachesToday | SetupTests/testTheRegionPicksTheUnitTheAppStartsIn | WelcomeTests/*) return 0 ;;
+    SetupTests/testFreshInstallReachesToday | SetupTests/testTheRegionPicksTheUnitTheAppStartsIn | WelcomeTests/* | RealCalendarTests/*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -199,7 +203,7 @@ check_files() {
       ;;
     ServerConnectUITests/*) check_server ;;
     WelcomeTests/*) check_file "$data/Library/openrun/openrun.welcomed.json" ;;
-    SetupTests/* | HistoryTests/* | ThemeTests/* | LaunchTests/* | ExportTests/* | RestoreTests/* | CalendarTests/*) ;;
+    SetupTests/* | HistoryTests/* | ThemeTests/* | LaunchTests/* | ExportTests/* | RestoreTests/* | CalendarTests/* | RealCalendarTests/*) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
   esac
 }
@@ -326,10 +330,11 @@ run_test() {
   xcrun simctl uninstall "$udid" "$bundle_id" 2>/dev/null || true
   xcrun simctl install "$udid" "$app_path"
   if ! starts_without_plan "$test"; then write_plan "$test"; fi
+  case "$test" in RealCalendarTests/*) xcrun simctl privacy "$udid" grant calendar "$bundle_id" ;; esac
   # Without the project, whose build folder only one xcodebuild at a time can use
   xcodebuild test-without-building -xctestrun "$xctestrun" \
     -destination "id=$udid" -derivedDataPath "$ios/build/dd-$udid" \
-    -only-testing:"AppUITests/$test" -resultBundlePath "$bundle" \
+    -only-testing:"$(target_of "$test")/$test" -resultBundlePath "$bundle" \
     -collect-test-diagnostics never || status=$?
   xcrun xcresulttool export attachments --path "$bundle" --output-path "$out/$name" || true
   [ -f "$out/$name/manifest.json" ] && name_screenshots "$out/$name" || true
