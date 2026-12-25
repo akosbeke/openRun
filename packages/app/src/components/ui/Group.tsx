@@ -7,11 +7,13 @@ export function Group({
   label,
   note,
   noteId,
+  noteLive = false,
   children,
 }: {
   label?: string | undefined;
   note?: string | undefined;
   noteId?: string; // for a control the note describes
+  noteLive?: boolean; // a screen reader announces the note when it changes
   children: ReactNode;
 }) {
   const id = useId();
@@ -24,7 +26,7 @@ export function Group({
       )}
       <Panel>{children}</Panel>
       {note !== undefined && (
-        <p className="group-note" id={noteId}>
+        <p className="group-note" id={noteId} role={noteLive ? 'status' : undefined}>
           {unbroken(note)}
         </p>
       )}

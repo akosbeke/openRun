@@ -38,7 +38,7 @@ export function SettingsCalendar({
         }
         title={shared.place.calendar}
       />
-      <Group note={problems.length > 0 ? problems.join(' ') : what} noteId={noteId}>
+      <Group note={problems.length > 0 ? problems.join(' ') : what} noteId={noteId} noteLive>
         <SwitchRow
           title={words.switch}
           describedBy={noteId}

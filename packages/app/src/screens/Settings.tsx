@@ -71,23 +71,27 @@ function WatchSetting({
   const { watch: words } = useText();
   const row = watchRow(watch);
   const problem = clearFailed ? words.clearFailed : undefined;
+  // One row for both, so the place of the reason is there before the reason
   return row.kind === 'switch' ? (
     <SwitchRow
       title={words.title}
       sub={problem}
+      live
       on={row.on}
       onChange={row.on ? onWatchOff : onWatchOn}
     />
   ) : (
-    <Row
+    <SwitchRow
       title={words.title}
-      ownWords
       sub={
         <>
           <span className="row-sub-line">{words.refused[row.reason]}</span>{' '}
           {problem !== undefined && <span className="row-sub-line">{problem}</span>}
         </>
       }
+      live
+      on={undefined}
+      onChange={onWatchOn}
     />
   );
 }
