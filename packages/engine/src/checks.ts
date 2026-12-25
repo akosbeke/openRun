@@ -22,6 +22,7 @@ import {
   MIN_PLANNED_ACTIVITY_MIN,
   RECOVERY_LAST_WEEK_STRIDES,
   MAX_REPEAT,
+  MAX_RESULT_TIME_S,
   RECOVERY_MAX_EFFORT,
   STRENGTH_INTENSITY_ORDER,
   STRENGTH_MINUTES,
@@ -268,6 +269,9 @@ const checkRecoveryEffort: Check = (plan) => {
   }
 };
 
+// Far above any race a plan can hold: a stored plan must stay readable
+const isImpossibleTime = (s: number): boolean => s > MAX_RESULT_TIME_S;
+
 const checkRaceDay: Check = (plan) => {
   const races = allSessions(plan).filter((x) => x.session.kind === 'race');
   const { request } = plan;
@@ -284,6 +288,12 @@ const checkRaceDay: Check = (plan) => {
   }
   if (race?.session.kind === 'race' && typeof race.session.targetTimeS !== 'number') {
     fail('raceDay', race.week.index, 'race has no target time');
+  }
+  if (race?.session.kind === 'race') {
+    const { targetTimeS, goalTimeS = targetTimeS } = race.session;
+    if (isImpossibleTime(targetTimeS) || isImpossibleTime(goalTimeS)) {
+      fail('raceDay', race.week.index, 'race has a time no race can have');
+    }
   }
 };
 
@@ -321,6 +331,9 @@ const checkTuneUp: Check = (plan) => {
     }
     if (!(session.targetTimeS > 0)) {
       fail('tuneUp', week.index, `tune-up ${session.id} has no positive target time`);
+    }
+    if (isImpossibleTime(session.targetTimeS)) {
+      fail('tuneUp', week.index, `tune-up ${session.id} has a time no race can have`);
     }
     if (session.distanceM >= mainRace.session.distanceM) {
       fail('tuneUp', week.index, `tune-up ${session.id} is not shorter than the race`);
