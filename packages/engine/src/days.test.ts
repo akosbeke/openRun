@@ -8,7 +8,7 @@ import { easeOff, goAway } from './adjust.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
 import { addActivity } from './plannedactivity.js';
-import { recalibrate, repeatWeek } from './operations.js';
+import { moveSession, recalibrate, repeatWeek } from './operations.js';
 import { runDaysOn } from './records.js';
 import { addTuneUp } from './tuneup.js';
 import type { IsoDate, Plan, PlanRequest, RunDays, RunSession, Weekday } from './types.js';
@@ -391,6 +391,32 @@ describe('changeDays with a planned activity', () => {
     for (const r of hard(proposed, '2026-12-19', '2026-12-21')) {
       expect(r.why.map((w) => w.code)).toContain('SHORTENED_FOR_ACTIVITY');
     }
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
+  it('changes the days when a trip, a run moved into the week before and an activity meet', () => {
+    const now = '2026-12-07';
+    const steps: ((plan: Plan) => Plan)[] = [
+      (p) =>
+        addActivity(p, { date: '2026-12-20', type: 'walk', minutes: 246, effort: 4 }, today)
+          .proposed,
+      (p) =>
+        changeDays(p, { from: '2026-12-14', days: days(['mon', 'thu', 'sat'], 'mon', 3) }, now)
+          .proposed,
+      (p) => goAway(p, { start: '2026-12-12', end: '2026-12-18', running: 'none' }, now).proposed,
+      (p) => moveSession(p, '2026-12-26-run-1', '2026-12-19').proposed,
+    ];
+    const plan = steps.reduce((p, step) => step(p), bench);
+    const { proposed } = changeDays(
+      plan,
+      { from: '2026-12-21', days: days(['mon', 'tue', 'thu', 'fri', 'sat'], 'mon', 4) },
+      '2026-12-15',
+    );
+    expect(runDaysOn(proposed, '2026-12-21').longRunDay).toBe('mon');
+    // The moved run stays where the runner put it
+    expect(runs(proposed, '2026-12-19', '2026-12-19')).toEqual(
+      runs(plan, '2026-12-19', '2026-12-19').map((r) => ({ ...r, movedFrom: expect.anything() })),
+    );
     expect(() => checkPlan(proposed)).not.toThrow();
   });
 
