@@ -1,4 +1,4 @@
-import { InvalidRequestError, moveSession, plannedId } from '@plansays/engine';
+import { InvalidRequestError, moveDays, moveSession, plannedId } from '@plansays/engine';
 import type { IsoDate, Plan, RunSession, Session } from '@plansays/engine';
 import { applyOperation } from './apply.js';
 import { rebuildNext } from './chain.js';
@@ -371,6 +371,27 @@ describe('a start time of a run moved before a change of days', () => {
     const after = changedDays(setTime(moved, planned(moved, longRun), '09:00', today));
     const undone = apply(after, { op: 'undo', args: { entryId: 'e1' } }, today);
     expect(undone.startTimes).toEqual({ [longRun]: '09:00' });
+  });
+
+  it('stays when the change of days leaves the list of changes', () => {
+    const after = changedDays(setTime(moved, planned(moved, longRun), '09:00', today));
+    let d = setTime(after, planned(after, longRun), '06:30', today);
+    const { startTimes } = d;
+    const later = sessions(planOf(d)).filter((s) => s.kind === 'run' && s.date > '2027-01-03');
+    const [far] = later as [Session];
+    const free = moveDays(planOf(d), far.id).find((day) => !later.some((s) => s.date === day));
+    if (free === undefined) throw new Error('expected a free day');
+    for (let i = 0; i < 22; i++) {
+      const toDate = i % 2 === 0 ? free : far.date;
+      const sessionId = planned(d, far.id).id;
+      d = apply(
+        d,
+        { op: 'moveSession', args: { sessionId, toDate }, entry: entry(`m${i}`) },
+        today,
+      );
+    }
+    expect(d.chain?.current.history.some((e) => e.id === 'e2')).toBe(false);
+    expect(d.startTimes).toEqual(startTimes);
   });
 
   it('takes the place of the time of the run whose planned day it gets', () => {

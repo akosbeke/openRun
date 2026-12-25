@@ -773,7 +773,7 @@ function asPlannedNow(plan: Plan, s: Movable, toDate: IsoDate): Movable {
   const planned = (weekOn(again, home.startDate) as Week).sessions
     .filter(isMovable)
     .find((x) => x.kind === s.kind && x.date === s.movedFrom);
-  return planned ? { ...(relocated(planned, s.date) as Movable), movedFrom: planned.date } : s;
+  return planned ? { ...planned, id: s.id, date: s.date, movedFrom: planned.date } : s;
 }
 
 // The run and the strength session planned with it, not one it shares the day with since a move

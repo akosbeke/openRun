@@ -96,9 +96,12 @@ type WithChain = { readonly chain?: ChainState | undefined };
 export function renamedIn(before: WithChain, after: WithChain): Renames {
   const [was, now] = [before.chain, after.chain];
   if (was === undefined || now === undefined || was.currentId !== now.currentId) return [];
+  // The plans before the changes since the newest one both know. An older one can be missing from a
+  // history only because the list is full or another device's change came in between
   const missingIn = ({ history }: PlanState, other: PlanState) => {
     const ids = new Set(other.history.map((e) => e.id));
-    return history.filter((e) => !ids.has(e.id)).map((e) => e.before);
+    const shared = history.findIndex((e) => ids.has(e.id));
+    return history.slice(0, shared === -1 ? undefined : shared).map((e) => e.before);
   };
   const plans = [
     was.current.plan,
