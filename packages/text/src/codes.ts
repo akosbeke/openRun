@@ -20,6 +20,7 @@ export type Place =
   | 'fitness'
   | 'settings'
   | 'calendar'
+  | 'garmin'
   | 'server'
   | 'data'
   | 'developer'

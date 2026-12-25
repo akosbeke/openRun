@@ -41,12 +41,41 @@ function generate(json: string, unit: DistanceUnit): Generated {
   }
 }
 
+function IntervalsKey({ onKey }: { onKey: (key: string) => Promise<void> }) {
+  const [key, setKey] = useState('');
+  return (
+    <>
+      <label className="setup-field">
+        <span className="setup-label">intervals.icu API key</span>
+        <input
+          className="setup-input"
+          type="password"
+          autoComplete="off"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+        />
+      </label>
+      <Button
+        disabled={key === ''}
+        onClick={() => {
+          setKey('');
+          void onKey(key.trim());
+        }}
+      >
+        Connect with this key
+      </Button>
+    </>
+  );
+}
+
 // back: the way back to Settings
 export const Picker: FC<{
   back?: ReactNode;
   current?: PlanRequest | undefined;
   onSelect: (loaded: Loaded) => void;
-}> = ({ back, current, onSelect }) => {
+  // Only in a developer's own build
+  onIntervalsKey?: (key: string) => Promise<void>;
+}> = ({ back, current, onSelect, onIntervalsKey }) => {
   const unit = useUnit();
   const words = useText();
   const [text, setText] = useState(() => JSON.stringify(current ?? {}, null, 2));
@@ -97,6 +126,7 @@ export const Picker: FC<{
       </label>
       <Button onClick={() => submit(text)}>Generate</Button>
       {error !== null && <Notice role="alert" text={error} />}
+      {onIntervalsKey && <IntervalsKey onKey={onIntervalsKey} />}
     </div>
   );
 };

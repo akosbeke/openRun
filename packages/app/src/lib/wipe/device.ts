@@ -3,7 +3,9 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { AppSettings, CalendarSync, RunImport, WatchScheduler } from '@plansays/capacitor-watch';
 import { REMOVE_KEY, calendarErrorLabel } from '../calendar/sync';
 import { EXPORT_FOLDER } from '../export/saveFile';
+import { REMOVE_KEY as REMOVE_RUNS_KEY } from '../intervals/sync';
 import { DATA_FOLDER, capacitorBackend, fileName, isNotFound } from '../fileStorage';
+import { ServerConnect } from '../sync/serverConnect';
 import { TRACKS_FOLDER } from '../trackStore';
 import { CLEAR_KEY } from '../watch/sync';
 import { errorName, type WipeDevice } from './launch';
@@ -102,5 +104,18 @@ export function capacitorWipeDevice(): WipeDevice {
       );
     },
     removeCalendarLater: () => capacitorBackend().write(fileName(REMOVE_KEY), '1'),
+    async removeRunsLater() {
+      if (Capacitor.getPlatform() !== 'ios') return;
+      let key: string | undefined;
+      const answered = await withinLimit('read the access to intervals.icu', () =>
+        ServerConnect.getKey({ of: 'intervals' }).then((held) => {
+          key = held.key;
+          return undefined;
+        }, errorName),
+      );
+      // Only an access that is there can remove them; one that can't be read may be
+      if (answered && key === undefined) return;
+      await capacitorBackend().write(fileName(REMOVE_RUNS_KEY), '1');
+    },
   };
 }

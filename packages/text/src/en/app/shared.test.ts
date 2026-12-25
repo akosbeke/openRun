@@ -55,6 +55,7 @@ describe('places', () => {
       ['fitness', 'Fitness', 'Back to Fitness'],
       ['settings', 'Settings', 'Back to Settings'],
       ['calendar', 'Calendar', 'Back to Calendar'],
+      ['garmin', 'Garmin and COROS', 'Back to Garmin and COROS'],
       ['server', 'Your server', 'Back to Your server'],
       ['data', 'Your data', 'Back to Your data'],
       ['developer', 'Developer', 'Back to Developer'],

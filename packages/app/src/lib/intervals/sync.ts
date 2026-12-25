@@ -235,10 +235,11 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
           if (reasonOf(e) !== 'ended') throw e;
           result = 'left';
         }
-        // Connected again meanwhile: the access is the new one's
-        if (connection !== undefined) return undefined;
-        await access.delete();
       }
+      // Connected again meanwhile: the access is the new one's
+      if (connection !== undefined) return undefined;
+      // Also one that is damaged
+      await access.delete();
     } catch (e) {
       const reason = reasonOf(e);
       if (reason !== 'offline') {

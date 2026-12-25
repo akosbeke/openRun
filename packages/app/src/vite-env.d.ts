@@ -3,6 +3,8 @@ declare const __APP_VERSION__: string;
 declare const __DEMO__: boolean;
 // True only in the web view that a server serves to a signed-in runner, so no other build has its code
 declare const __SERVED__: boolean;
+// True only in a developer's own build, which can use their personal intervals.icu key
+declare const __INTERVALS_KEY__: boolean;
 // The commit of a hosted build, or 'local'
 declare const __BUILD_ID__: string;
 

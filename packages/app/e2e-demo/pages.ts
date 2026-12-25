@@ -126,6 +126,7 @@ export const PAGES = {
     ],
   },
   settingsCalendar: { exempt: 'Only on the iPhone; a browser shows Settings instead' },
+  settingsGarmin: { exempt: 'Only on the iPhone; a browser shows Settings instead' },
   settingsServer: { exempt: 'Only on the iPhone; a browser shows Settings instead' },
   settingsDeveloper: { exempt: 'The demo build leaves it out' },
   settingsData: {

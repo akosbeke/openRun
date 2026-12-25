@@ -18,6 +18,7 @@ export type Route =
   | { name: 'records' }
   | { name: 'settings' }
   | { name: 'settingsCalendar' }
+  | { name: 'settingsGarmin' }
   | { name: 'settingsServer' }
   | { name: 'settingsData' }
   | { name: 'settingsDeveloper' }
@@ -69,6 +70,7 @@ function parseRoute(path: string): Route {
   if (path === '/records') return { name: 'records' };
   if (path === '/settings') return { name: 'settings' };
   if (path === '/settings/calendar') return { name: 'settingsCalendar' };
+  if (path === '/settings/garmin') return { name: 'settingsGarmin' };
   if (path === '/settings/server') return { name: 'settingsServer' };
   if (path === '/settings/data') return { name: 'settingsData' };
   // The demo has no developer view
@@ -110,6 +112,8 @@ function routePath(route: Exclude<Route, { name: 'setup' }>): string {
       return `${PAST_PREFIX}${encodeURIComponent(route.plan)}${WORKOUT_PREFIX}${encodeURIComponent(route.id)}`;
     case 'settingsCalendar':
       return '/settings/calendar';
+    case 'settingsGarmin':
+      return '/settings/garmin';
     case 'settingsServer':
       return '/settings/server';
     case 'settingsData':

@@ -19,6 +19,8 @@ export default defineConfig(({ mode }) => ({
     __APP_VERSION__: JSON.stringify(VERSION),
     __DEMO__: JSON.stringify(mode === 'demo'),
     __SERVED__: JSON.stringify(mode === 'server'),
+    // A developer's own build: INTERVALS_KEY=1 npm run ios:sync
+    __INTERVALS_KEY__: JSON.stringify(process.env.INTERVALS_KEY === '1'),
     // Set by Cloudflare Pages
     __BUILD_ID__: JSON.stringify(process.env.CF_PAGES_COMMIT_SHA ?? 'local'),
   },

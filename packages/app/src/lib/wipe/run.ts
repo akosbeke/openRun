@@ -37,6 +37,7 @@ async function mayBeMarked(device: WipeDevice): Promise<boolean> {
   }
 }
 
+// Not the access to intervals.icu: the runs there are removed with it after the restart.
 // The runner asked to delete everything, so a key that stays does not stop it: with no sync state
 // it does nothing, and the next connect overwrites it
 async function deleteDeviceKey(): Promise<void> {

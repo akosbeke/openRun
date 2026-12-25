@@ -516,6 +516,31 @@ describe('App', () => {
       expect(await screen.findByText(STOPPED)).toBeTruthy();
     });
 
+    it('says on Today and in Settings that the access to intervals.icu ended', async () => {
+      localStorage.setItem('openrun.intervals', JSON.stringify({ name: 'Anna', settings: true }));
+      serverConnect.getKey.mockResolvedValue({});
+      storeFixture('benchmark');
+      render(<App />);
+      const row = await screen.findByRole('link', {
+        name: "Your runs aren't reaching your watch. Tap to see why.",
+      });
+      expect(row.getAttribute('href')).toMatch(/^#\/settings\/garmin\?date=/);
+      window.location.hash = '#/settings?date=2026-12-11';
+      expect(
+        await screen.findByRole('link', { name: "Garmin and COROS Isn't being updated On" }),
+      ).toBeTruthy();
+      window.location.hash = '#/settings/garmin?date=2026-12-11';
+      expect(await screen.findByText('Access ended')).toBeTruthy();
+    });
+
+    it('has no page for Garmin while the app cannot sign in there', async () => {
+      storeFixture('benchmark');
+      window.location.hash = '#/settings/garmin?date=2026-12-11';
+      render(<App />);
+      expect(await screen.findByText('Watch and Health')).toBeTruthy();
+      expect(screen.queryByText('Garmin and COROS')).toBeNull();
+    });
+
     it.each(['#/settings', '#/settings/calendar'])(
       'has neither a row nor a page on Android: %s',
       async (hash) => {
@@ -1068,6 +1093,24 @@ describe('App', () => {
       expect(window.location.hash).toBe('');
     },
   );
+
+  it('after Delete my data also says that runs may still be at intervals.icu', async () => {
+    native.on = true;
+    watchPlugin.status.mockResolvedValue({ supported: false, authorization: 'notDetermined' });
+    runImport.status.mockResolvedValue({ available: true, asked: false, historyAsked: false });
+    runImport.finished.mockResolvedValue(undefined);
+    runImport.addListener.mockResolvedValue({ remove: async () => undefined });
+    appSettings.region.mockResolvedValue({ region: 'DE' });
+    // Without an access they can't be removed any more
+    serverConnect.getKey.mockResolvedValue({});
+    localStorage.setItem('openrun.intervals.removePending', '1');
+    render(<App wiped="done" />);
+    expect(
+      await screen.findByText(
+        'Your data is deleted from this iPhone. Runs of the next 14 days may still be in intervals.icu. You can delete them there.',
+      ),
+    ).toBeTruthy();
+  });
 
   it.each(['#/plan?date=2026-12-11', '#/settings?date=2026-12-11', '#/activity?date=2026-12-11'])(
     'an unreadable plan shows its notice on every page without a plan (%s)',

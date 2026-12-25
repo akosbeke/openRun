@@ -65,6 +65,7 @@ describe('parseHash', () => {
   it.each([
     ['settingsServer', '/settings/server'],
     ['settingsCalendar', '/settings/calendar'],
+    ['settingsGarmin', '/settings/garmin'],
     ['settingsData', '/settings/data'],
     ['settingsDeveloper', '/settings/developer'],
     ['weeks', '/weeks'],

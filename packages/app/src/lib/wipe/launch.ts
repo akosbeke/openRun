@@ -8,6 +8,7 @@ export interface WipeDevice {
   clearWatchLater(): Promise<void>;
   removeCalendar(): Promise<boolean>; // false: it may still be there
   removeCalendarLater(): Promise<void>;
+  removeRunsLater(): Promise<void>; // those at intervals.icu, once the app is open
 }
 
 // Watch: workouts may still be on the watch. Calendar: the calendar may still be on the iPhone.
@@ -47,6 +48,7 @@ export async function finishWipe(device: WipeDevice): Promise<Wiped | undefined>
     ]);
     if (!watchCleared) await run('clearWatchLater', () => device.clearWatchLater());
     if (!calendarRemoved) await run('removeCalendarLater', () => device.removeCalendarLater());
+    await run('removeRunsLater', () => device.removeRunsLater());
     await run('unmark', () => device.unmark());
     return wipedExcept(watchCleared, calendarRemoved);
   } catch {

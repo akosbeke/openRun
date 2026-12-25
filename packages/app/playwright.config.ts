@@ -15,6 +15,8 @@ export default defineConfig({
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
+    // Connects intervals.icu without its sign-in
+    env: { INTERVALS_KEY: '1' },
     reuseExistingServer: !process.env['CI'],
   },
 });

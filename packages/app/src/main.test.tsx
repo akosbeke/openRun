@@ -25,7 +25,7 @@ vi.mock('@plansays/capacitor-watch', () => ({
   WatchScheduler: { status: async () => ({ supported: false, authorization: 'notDetermined' }) },
 }));
 vi.mock('./lib/sync/serverConnect', () => ({
-  ServerConnect: { deleteKey: vi.fn(async () => undefined) },
+  ServerConnect: { deleteKey: vi.fn(async () => undefined), getKey: vi.fn(async () => ({})) },
 }));
 
 // Files by path, as in the folders of the phone

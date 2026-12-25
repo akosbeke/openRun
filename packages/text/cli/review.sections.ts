@@ -98,6 +98,7 @@ export const SECTIONS = {
   assistant: ['coach'],
   demo: ['demo'],
   calendar: ['calendar'],
+  garmin: ['garmin'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type SectionId = keyof typeof SECTIONS;
