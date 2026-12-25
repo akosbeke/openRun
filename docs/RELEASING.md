@@ -58,8 +58,9 @@ git diff v1.0.0 origin/main -- packages/training/src packages/server/src/sync.ts
 ```
 
 A test notices a new export version, stored format or operation. It can't see that an existing one now
-behaves differently. If you find that, stop: raise `SYNC_VERSION`, and the minimum versions if an older
-side can't take it, in a pull request of its own before the release.
+behaves differently. If you find that, stop and fix it in a pull request of its own before the release:
+raise `SYNC_VERSION`, add its entry in `packages/app/src/lib/sync/syncVersion.test.ts`, and raise the
+minimum versions if an older side can't take it.
 
 ## 4. Prepare the branch
 
@@ -100,17 +101,27 @@ Update the server first, then the app.
 Also make the README changes that waited for this release. Commit, then look at what CI would publish:
 
 ```
+git commit -am "chore: release 1.1.0"
 node packages/app/scripts/release.ts --dry-run
 ```
 
 It needs `gh`, signed in, and changes nothing on GitHub. It must list three things: the tag, the branch
-and the GitHub release. If one is missing, it exists already: find out why before you go on. The commit it
-shows is the one on your branch; the real one is made by the merge. Never run the script without
+and the GitHub release. If one is missing, it exists already: find out why before you go on. "No notes
+for 1.1.0: nothing to release" means that the newest heading in `CHANGELOG.md` and the version in
+`package.json` differ. The commit it shows is the one on your branch; the merge makes the real one. Never run the script without
 `--dry-run`: only CI does.
 
 ## 5. Open the pull request
 
-Title: `chore: release 1.1.0`. Put this list in the description and tick only what you have seen pass:
+First show the owner the notes and change what they ask for. Their merge approves the notes too. Then
+push the branch with its full name. A plain `git push` is refused, because the branch follows
+`origin/main`:
+
+```
+git push -u origin chore/release-1.1.0
+```
+
+Open the pull request with the title `chore: release 1.1.0`. Put this list in the description and tick only what you have seen pass:
 
 ```
 - [ ] CI
@@ -123,11 +134,12 @@ Title: `chore: release 1.1.0`. Put this list in the description and tick only wh
 ```
 
 - The smoke test needs Docker running. CI doesn't run it, so run it before each release.
-- Start the full simulator run only after the owner says go.
+- Start the full simulator run only after the owner says go. It needs a booted iPhone simulator and
+  Docker running.
 - The phone and Watch checks are the owner's.
 
-If something else is merged before the release, update the branch and check the number, the notes and
-*Updating* again.
+If something else is merged first, update the branch and check the number, the notes and *Updating*
+again. Untick the checks that ran on the old code and run them again. A new simulator run needs a new go.
 
 ## 6. Merge
 
@@ -140,7 +152,13 @@ The owner merges. **Merge nothing else until the release is published**, for two
 
 ## 7. Check it
 
-When the `release` job of the CI run on `main` is green:
+Follow the CI run of the merge. It takes a while, and the `release` job comes last:
+
+```
+gh run list --branch main
+```
+
+When it has succeeded:
 
 ```
 git ls-remote origin refs/tags/v1.1.0 refs/heads/release
@@ -150,7 +168,8 @@ gh release view v1.1.0
 - The first command shows the same commit twice.
 - The GitHub release has the notes of this version.
 - The [demo](https://demo.plansays.run/) shows `1.1.0` at the bottom of Settings, without a `+` and a
-  commit behind it, and the [website](https://plansays.run/) opens and shows what is new.
+  commit behind it. Cloudflare builds it and the website, and finishes later than the job.
+- The [website](https://plansays.run/) opens, and its features page is current.
 
 Tell the owner what you checked, and what is still open.
 
@@ -172,8 +191,8 @@ git fetch --tags origin
 git push origin 'v1.1.0^{commit}:refs/heads/release'
 ```
 
-Never add `--force`. If git refuses this push too, `release` is not behind the tag: stop and find out
-why. After the push, run the failed job again, which creates the GitHub release.
+If git refuses this push too, stop and read its message. "non-fast-forward" means that `release` is not
+behind the tag; it can also be that you lack the rights. Never add `--force`. After the push, run the failed job again, which creates the GitHub release.
 
 **The job says that a newer version is already released, or that `release` is not behind.** The number is
 too low, or `release` was moved by hand. Don't delete a tag or move the branch back: ask the owner.
@@ -183,12 +202,24 @@ and a published tag never changes. There are no fixes for older versions: every 
 
 ## The first release
 
-For 1.0.0 there is no last tag, so there is nothing to compare with:
+For 1.0.0 there is no last tag, so skip the comparisons in step 3. Everything counts as new.
 
-- Everything counts as new. The section introduces the app in a few lines and links the
-  [features](FEATURES.md); it doesn't list every earlier pull request.
-- Skip the comparisons in step 3. Under *Updating*, tell people who already run a version from `main` to update
-  phone and server together.
-- The job creates the branch `release`; there is nothing to move yet.
-- The demo and the website still build from `main` at that moment, so the demo shows a `+` and a commit
-  behind the version. That ends when the owner sets Cloudflare to build them from `release`.
+The pull request also holds:
+
+- `CHANGELOG.md`: the section introduces the app in a few lines and links the [features](FEATURES.md). It
+  doesn't list every earlier pull request.
+- *Updating*, for a server that follows `main`: run `git fetch origin` and `git checkout release` once, then
+  update as usual. Update phone and server together.
+- [SELF_HOSTING.md](SELF_HOSTING.md): clone with `-b release`, update with `git pull`, go back with the tag
+  and the backup. The sentence that there is no v1 yet goes.
+- `README.md`: the sentence that there is no v1 yet goes.
+- The links to the guides in the README and on the website point to the branch `release`. They work once
+  the release exists.
+- `CLAUDE.md`: the demo is live from `release`.
+
+After the release, each after the owner's yes:
+
+- Cloudflare builds the demo and the website from `release`. Until then they build from `main`, and the demo
+  shows a `+` and a commit behind the version.
+- A rule on GitHub protects `release` and the `v*` tags from deletion and force pushes. CI must still be
+  able to create the tags and move `release` forward.
