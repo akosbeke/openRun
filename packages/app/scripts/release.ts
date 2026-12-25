@@ -2,7 +2,7 @@
 // Publishes the root package.json's version when CHANGELOG.md has notes for it: the tag, the
 // release branch and the GitHub release. Safe to repeat: it only does what is missing.
 // CI runs it without npm ci, so it imports nothing that has to be installed.
-// Runs with Node 24: node packages/app/scripts/release.ts [--dry-run]
+// Runs with Node 24. Only CI runs it without --dry-run: node packages/app/scripts/release.ts --dry-run
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -102,7 +102,7 @@ function readState(version: string, notes: string): State {
     run('git', ['ls-remote', 'origin', 'refs/heads/release']).split('\t')[0] || undefined;
   if (branchCommit) run('git', ['fetch', 'origin', 'refs/heads/release']);
   const releases = JSON.parse(
-    run('gh', ['release', 'list', '--json', 'tagName', '--limit', '1000']),
+    run('gh', ['release', 'list', '--exclude-drafts', '--json', 'tagName', '--limit', '1000']),
   ) as { tagName: string }[];
   return {
     version,
