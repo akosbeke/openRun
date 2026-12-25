@@ -183,6 +183,9 @@ final class CalendarSync {
         let existing = found + (try recordedEvents(record, in: calendar, missingFrom: found))
         let changes = try calendarChanges(
             wanted: wanted, existing: existing, record: record.entries, timeZone: zone)
+        if isDamaged && calendar.id == record.calendarId {
+            try expectKnown(changes.remove + changes.matched.values, in: existing)
+        }
         let single = singleEvents(existing)
         let update = changes.update.filter { itemId, event in
             guard let written = record.entries[event.id], let found = single[itemId] else { return true }
@@ -350,10 +353,7 @@ final class CalendarSync {
             let existing = found + missed
             let own = try calendarChanges(
                 wanted: [], existing: existing, record: record.entries, timeZone: timeZone()).remove
-            // The account dropped the markers, so nothing tells our entries from the runner's events
-            if isDamaged && own.isEmpty && !existing.isEmpty {
-                throw failure("searching the calendar", CalendarStoreError.missedEvents)
-            }
+            if isDamaged { try expectKnown(own, in: existing) }
             let holdsOthers = !Set(existing.map(\.itemId)).isSubset(of: own)
             try remove(Cleaning(
                 calendar: calendar, own: Set(own), holdsOtherPlans: false, isOurs: true, canGo: !holdsOthers))
@@ -361,6 +361,14 @@ final class CalendarSync {
         // The record stays, to try again
         if let failed { throw failed }
         records.clear()
+    }
+
+    // Without the record, and when the account dropped the markers, nothing tells our entries from the
+    // runner's events
+    private func expectKnown(_ own: [String], in existing: [ExistingEvent]) throws {
+        if own.isEmpty && !existing.isEmpty {
+            throw failure("searching the calendar", CalendarStoreError.missedEvents)
+        }
     }
 
     private func remove(_ cleaning: Cleaning) throws {

@@ -1302,6 +1302,21 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertNotNil(storedRecord)
     }
 
+    // Neither is written twice nor called up to date
+    func testABrokenRecordUpdatesNothingWhenTheAccountDroppedTheMarkers() {
+        for events in [plan, []] {
+            store = FakeCalendarStore()
+            defaults.removePersistentDomain(forName: suite)
+            replaceAll(plan)
+            store.fullSync(dropURLs: true)
+            breakRecord()
+            let broken = storedRecord
+            XCTAssertEqual(replaceAll(events)?.code, "failed")
+            XCTAssertEqual(store.titles, plan.map(\.title))
+            XCTAssertEqual(storedRecord, broken)
+        }
+    }
+
     // An earlier version kept the calendar in the record only
     func testABrokenRecordOfAnEarlierVersionCountsAsNoneForAnUpdateWithEntriesOnly() {
         replaceAll(plan)
