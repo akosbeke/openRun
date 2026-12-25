@@ -63,19 +63,23 @@ describe('VolumeSection', () => {
     });
   });
 
-  it('disables Next in the period containing today and Previous in the first run period', () => {
-    setup({ period: 'month', anchor: today });
-    expect(screen.getByRole('button', { name: 'Next period' }).hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Previous period' }).hasAttribute('disabled')).toBe(
-      true,
-    );
+  it('turns Next off in the period containing today and Previous in the first run period', () => {
+    const { onView } = setup({ period: 'month', anchor: today });
+    for (const name of ['Next period', 'Previous period']) {
+      const button = screen.getByRole<HTMLButtonElement>('button', { name });
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      // A disabled button would lose the focus of the press that brought the runner to the end
+      expect(button.disabled).toBe(false);
+      fireEvent.click(button);
+    }
+    expect(onView).not.toHaveBeenCalled();
   });
 
-  it('disables Previous without runs', () => {
+  it('turns Previous off without runs', () => {
     setup({ period: 'month', anchor: '2026-11-10' }, []);
-    expect(screen.getByRole('button', { name: 'Previous period' }).hasAttribute('disabled')).toBe(
-      true,
-    );
+    expect(
+      screen.getByRole('button', { name: 'Previous period' }).getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 
   it('hides the stepper buttons in All', () => {

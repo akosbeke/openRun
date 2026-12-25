@@ -26,7 +26,7 @@ import { activitySize, sized } from '../lib/format';
 import { tapHaptic } from '../lib/haptics';
 import { toHash } from '../lib/route';
 import { changedForActivity, dayEffort, sessionBars } from '../lib/session';
-import { nameClass } from '../lib/ownWords';
+import { OWN_WORDS, nameClass } from '../lib/ownWords';
 import type { Propose } from '../lib/planStore';
 import { useProblem } from '../lib/problemMessage';
 import { useText } from '../lib/text';
@@ -190,7 +190,7 @@ function RestDay({
     <>
       <span className="plan-day-weekday">{text.format.date(day, 'weekday')}</span>{' '}
       <span className="plan-day-rest">
-        {text.plan.rest.title}
+        <span className={OWN_WORDS}>{unbroken(text.plan.rest.title)}</span>
         <ActivityLines activities={activities} />
       </span>
     </>

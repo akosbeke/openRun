@@ -59,13 +59,14 @@ export const VolumeSection: FC<Props> = ({ runs, view, today, onView }) => {
     icon: 'back' | 'chevron',
     label: string,
     step: 1 | -1,
-    disabled: boolean,
+    off: boolean,
   ) => (
     <IconButton
       icon={icon}
       label={label}
-      disabled={disabled}
-      onClick={() => onView({ period, anchor: shiftPeriod(shown, anchor, step) })}
+      // Not disabled: a pressed button would lose the focus
+      aria-disabled={off}
+      onClick={off ? undefined : () => onView({ period, anchor: shiftPeriod(shown, anchor, step) })}
     />
   );
 

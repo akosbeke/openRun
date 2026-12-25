@@ -28,8 +28,9 @@ const SHORT_DATES: Record<Exclude<Language, 'en'>, RegExp> = {
 };
 
 // Where a word of Plan Says Run's own may break when a browser finds no good place: not every one finds the
-// syllables after a no-break space, and "Schwellen-" would lose its hyphen to the next line
-const SYLLABLE = /(\u00a0mérföl(?=desek)|Schwel(?=len-))/g;
+// syllables after a no-break space, "Schwellen-" would lose its hyphen to the next line, and "Pihenőnap"
+// is too short for a browser to break it
+const SYLLABLE = /(\u00a0mérföl(?=desek)|Schwel(?=len-)|Pihenő(?=nap))/g;
 
 // A sentence or a name with each number on one line with its unit, sets with their reps, what is done
 // with its total, and a month with its day
