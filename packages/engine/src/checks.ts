@@ -270,7 +270,8 @@ const checkRecoveryEffort: Check = (plan) => {
 };
 
 // Far above any race a plan can hold: a stored plan must stay readable
-const isImpossibleTime = (s: number): boolean => s > MAX_RESULT_TIME_S;
+const isImpossibleTime = (s: number): boolean =>
+  !Number.isFinite(s) || s < 0 || s > MAX_RESULT_TIME_S;
 
 const checkRaceDay: Check = (plan) => {
   const races = allSessions(plan).filter((x) => x.session.kind === 'race');
