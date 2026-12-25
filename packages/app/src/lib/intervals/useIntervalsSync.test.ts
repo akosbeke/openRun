@@ -6,6 +6,7 @@ import { fixturePlans } from '../../test/plans';
 import type { UnreadTraining } from '../calendar/useCalendarSync';
 import { holdStorage } from '../storage';
 import { IntervalsError } from './client';
+import type { IntervalsClient } from './client';
 import { CONNECTION_KEY, REMOVE_KEY } from './sync';
 import { isGarminStopped, useIntervalsSync } from './useIntervalsSync';
 
@@ -30,8 +31,7 @@ const keychain = vi.hoisted(() => {
 vi.mock('../sync/serverConnect', () => ({ ServerConnect: keychain }));
 const api = vi.hoisted(() => ({
   events: vi.fn(),
-  add: vi.fn(),
-  change: vi.fn(),
+  save: vi.fn<IntervalsClient['save']>(),
   remove: vi.fn(),
   athlete: vi.fn(),
   connections: vi.fn(),
@@ -94,7 +94,7 @@ describe('useIntervalsSync', () => {
     const { result, rerender } = open();
     await waitFor(() => expect(result.current.state.kind).toBe('on'));
     expect(result.current.name).toBe('Anna');
-    expect(api.add).toHaveBeenCalled();
+    expect(api.save).toHaveBeenCalledOnce();
     rerender({ doc });
     await act(async () => undefined);
     expect(api.events).toHaveBeenCalledTimes(1);
@@ -112,7 +112,7 @@ describe('useIntervalsSync', () => {
     connected();
     const { result } = open();
     await waitFor(() => expect(result.current.state).toMatchObject({ kind: 'on', checking: true }));
-    const { workout } = { workout: api.add.mock.calls.map(([w]) => w) };
+    const { workout } = { workout: api.save.mock.calls.flatMap(([w]) => w) };
     api.events.mockResolvedValue(
       workout.map((w, i) => ({ ...w, id: i + 1, type: 'Run', refused: false })),
     );
@@ -209,12 +209,14 @@ describe('useIntervalsSync', () => {
     await waitFor(() => expect(api.events).toHaveBeenCalledOnce());
     // By the second update all is there
     api.events.mockImplementation(async () =>
-      api.add.mock.calls.map(([w], i) => ({ ...w, id: i + 1, type: 'Run', refused: false })),
+      api.save.mock.calls
+        .flatMap(([w]) => w)
+        .map((w, i) => ({ ...w, id: i + 1, type: 'Run', refused: false })),
     );
     await comeBack();
     await act(async () => first([]));
     await waitFor(() => expect(result.current.state.kind).toBe('on'));
-    expect(api.add).toHaveBeenCalled();
+    expect(api.save).toHaveBeenCalledOnce();
     expect(result.current.state).toMatchObject({ checking: true });
   });
 
@@ -323,7 +325,7 @@ describe('useIntervalsSync', () => {
     act(() => result.current.disconnect());
     expect(result.current).toMatchObject({ name: undefined, removal: 'pending' });
     await waitFor(() => expect(result.current.removal).toBeUndefined());
-    expect(api.remove).toHaveBeenCalledExactlyOnceWith(7);
+    expect(api.remove).toHaveBeenCalledExactlyOnceWith([7]);
     expect(api.disconnect).toHaveBeenCalledOnce();
     expect(keychain.state.key).toBeUndefined();
   });
@@ -334,7 +336,7 @@ describe('useIntervalsSync', () => {
     api.events.mockResolvedValue([OURS]);
     const { result } = open(emptyDocument);
     await waitFor(() => expect(result.current.removal).toBeUndefined());
-    expect(api.remove).toHaveBeenCalledWith(7);
+    expect(api.remove).toHaveBeenCalledWith([7]);
     expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
   });
 

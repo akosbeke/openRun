@@ -90,9 +90,20 @@ describe('the intervals.icu client', () => {
   });
 
   it.each<[string, (c: IntervalsClient) => Promise<void>, string, string, unknown]>([
-    ['adds', (c) => c.add(workout), 'POST', '/events?upsertOnUid=false', body],
-    ['changes', (c) => c.change(7, workout), 'PUT', '/events/7', body],
-    ['removes', (c) => c.remove(7), 'DELETE', '/events/7', undefined],
+    [
+      'saves workouts in one request',
+      (c) => c.save([workout, { ...workout, externalId: 'plansays:c/2' }]),
+      'POST',
+      '/events/bulk?upsert=true&upsertOnUid=false&updatePlanApplied=false',
+      [body, { ...body, external_id: 'plansays:c/2' }],
+    ],
+    [
+      'removes workouts in one request',
+      (c) => c.remove([7, 8]),
+      'PUT',
+      '/events/bulk-delete',
+      [{ id: 7 }, { id: 8 }],
+    ],
     [
       'sets the threshold pace',
       (c) => c.setThreshold(3.7),
@@ -106,12 +117,7 @@ describe('the intervals.icu client', () => {
     const { url, init } = sent();
     expect(url).toBe(`${ATHLETE}${path}`);
     expect(init.method).toBe(method);
-    expect(init.body === undefined ? undefined : JSON.parse(init.body as string)).toEqual(sentBody);
-  });
-
-  it('takes a workout that is already gone as removed', async () => {
-    expect(await reasonOf(withReply({ status: 404 }).client.remove(7))).toBe('none');
-    expect(await reasonOf(withReply({ status: 404 }).client.change(7, workout))).toBe('failed');
+    expect(JSON.parse(init.body as string)).toEqual(sentBody);
   });
 
   it('reads the threshold pace of running and what is passed on', async () => {
@@ -170,7 +176,7 @@ describe('the intervals.icu client', () => {
     expect(await reasonOf(on(403).athlete())).toBe('forbidden');
     // Of no use without the calendar
     expect(await reasonOf(on(403).events('2026-12-25', '2026-12-31'))).toBe('ended');
-    expect(await reasonOf(on(403).add(workout))).toBe('ended');
+    expect(await reasonOf(on(403).save([workout]))).toBe('ended');
   });
 
   it('is offline without an answer, or with one that says to come back later', async () => {
