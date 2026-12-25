@@ -12,6 +12,8 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "replaceAll", returnType: CAPPluginReturnPromise)
     ]
     private let pairing = WatchPairing()
+    // A send may still be checking the list when the page reloads and asks for the next one
+    private let sends = OneAtATime()
 
     @objc func status(_ call: CAPPluginCall) {
         Task {
@@ -45,7 +47,7 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject("could not read the watch workouts: \(error.localizedDescription)", "invalidWorkout", error)
         }
 
-        Task {
+        sends.run {
             let scheduler = WorkoutScheduler.shared
             guard WorkoutScheduler.isSupported else {
                 return call.reject("this device cannot schedule watch workouts", "unsupported")
