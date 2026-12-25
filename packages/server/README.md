@@ -12,8 +12,8 @@ stores. This file is the reference behind it.
 The database upgrades itself when the server starts after an update. An upgrade can't be undone: an
 older version refuses to start on the upgraded database, so going back means restoring a backup.
 
-The server and the app must both be 0.5.0 or later. An older app can't sync with this server, and the
-app asks for an update of an older server.
+The server and the app must both speak sync version 0.5.0 or later. An older app can't sync with this
+server, and the app asks for an update of an older server.
 
 ### Data from before 0.2.0
 
@@ -211,9 +211,10 @@ address (carrier-grade NAT).
 
 ## Health check and the app
 
-`GET /health` answers `{"status":"ok","app":"openrun","server":<version>}`. The iPhone app calls
-`GET /health` and the `/api/` paths from the origin `capacitor://localhost`, the only origin the
-server allows (CORS). A browser page on another origin gets no CORS headers.
+`GET /health` answers `{"status":"ok","app":"openrun","server":<sync version>}`; `server` is the sync
+version. The iPhone app calls `GET /health` and the `/api/` paths from the origin
+`capacitor://localhost`, the only origin the server allows (CORS). A browser page on another origin
+gets no CORS headers.
 
 ## Rate limits
 

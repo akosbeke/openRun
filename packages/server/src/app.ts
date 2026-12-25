@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http';
+import { SYNC_VERSION } from '@plansays/training';
 import { registerCalendarLink } from './calendarLink.js';
 import type { Config } from './config.js';
 import type { Database } from './db.js';
@@ -15,7 +16,7 @@ import { registerInvite } from './pages/invite.js';
 import { registerSetup } from './pages/setup.js';
 import { registerSignIn } from './pages/signin.js';
 import { PasswordHasher } from './passwords.js';
-import { SERVER_VERSION, registerSync } from './sync.js';
+import { registerSync } from './sync.js';
 import { registerWebApp, type WebApp } from './webApp.js';
 import { registerWellKnown } from './wellKnown.js';
 
@@ -36,7 +37,7 @@ export interface AppDeps {
 
 export function createApp(deps: AppDeps): Server {
   const router = new Router();
-  router.get('/health', () => json(200, { status: 'ok', app: 'openrun', server: SERVER_VERSION }));
+  router.get('/health', () => json(200, { status: 'ok', app: 'openrun', server: SYNC_VERSION }));
   router.get('/style.css', () => ({
     status: 200,
     contentType: 'text/css; charset=utf-8',

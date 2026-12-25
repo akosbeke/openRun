@@ -6,6 +6,7 @@ import {
   MissingUnitError,
   NoGoalRaceError,
   NoPlanError,
+  SYNC_VERSION,
   applyOperation,
   checkDocument,
   describeError,
@@ -49,7 +50,6 @@ import { cleanLocale } from './language.js';
 import { readSession, sessionIsLive } from './sessions.js';
 import { accountToday, parseWaiting, validTimeZone } from './today.js';
 
-export const SERVER_VERSION = '0.5.0';
 // An older app knows no session moved to another week
 export const MIN_CLIENT_VERSION = '0.5.0';
 
@@ -376,7 +376,7 @@ export function registerSync(router: Router, deps: AppDeps): void {
     api(deps, (_req, accountId, _caller, account) => {
       const updatedAt = readUpdatedAt(db, accountId);
       return json(200, {
-        server: SERVER_VERSION,
+        server: SYNC_VERSION,
         engine: ENGINE_VERSION,
         minimumClient: MIN_CLIENT_VERSION,
         account: account.name,

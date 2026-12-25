@@ -8,6 +8,7 @@ import {
   applyOperation,
   emptyDocument,
   fingerprint,
+  SYNC_VERSION,
   makeOperation,
   type Operation,
   type OperationBody,
@@ -16,7 +17,6 @@ import {
 import { MAX_BODY_BYTES, MAX_UPLOAD_BYTES } from './http.js';
 import { PasswordHasher } from './passwords.js';
 import { hashSecret } from './secrets.js';
-import { SERVER_VERSION } from './sync.js';
 import { createDevice } from './devices.js';
 import {
   connectAssistant,
@@ -488,12 +488,12 @@ describe('an operation', () => {
   });
 });
 
-describe('the server version', () => {
-  it('is the package’s version', () => {
-    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
-      version: string;
-    };
-    expect(SERVER_VERSION).toBe(pkg.version);
+describe('the version the server answers', () => {
+  it('is the sync version, on /health and on the status', async () => {
+    const health = await call('GET', '/health', undefined);
+    const status = await call('GET', '/api/status', ada);
+    expect(health.body.server).toBe(SYNC_VERSION);
+    expect(status.body.server).toBe(SYNC_VERSION);
   });
 });
 
