@@ -19,6 +19,7 @@ import {
   open,
   race,
   seed,
+  setTextSize,
   strength,
   workout,
 } from './textFit';
@@ -289,6 +290,26 @@ for (const language of TRANSLATED)
             await expectFits(page, [24, 32]);
           });
       });
+
+    test('a rest day fits beside its chevron on the narrowest phones in the largest text', async ({
+      page,
+    }) => {
+      await seed(page, DATA);
+      await page.goto('/');
+      await show(page, { name: 'plan', hash: '/plan' }, language, 320);
+      await setTextSize(page, 32);
+      await expect(page.locator('html')).toHaveAttribute('data-rows', 'stacked');
+      const gaps = await page.locator('a.plan-day:has(> .plan-day-rest)').evaluateAll((rows) =>
+        rows.map((row) => {
+          const text = document.createRange();
+          text.selectNodeContents(row.querySelector('.plan-day-rest') as Element);
+          const mark = row.querySelector('.plan-day-mark') as Element;
+          return mark.getBoundingClientRect().left - text.getBoundingClientRect().right;
+        }),
+      );
+      expect(gaps.length).toBeGreaterThan(0);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(4);
+    });
 
     test('the longest names of sessions fit', async ({ page }) => {
       await seed(page, DATA);
