@@ -100,7 +100,12 @@ describe('useCalendarSync', () => {
     const { result } = open();
     await comeBack();
     expect(result.current).toEqual(
-      expect.objectContaining({ on: false, state: 'off', removeFailed: false, notKept: undefined }),
+      expect.objectContaining({
+        on: false,
+        state: 'off',
+        removeFailed: undefined,
+        notKept: undefined,
+      }),
     );
     untouched();
   });
@@ -193,6 +198,21 @@ describe('useCalendarSync', () => {
     expect(result.current.state).toBe('on');
   });
 
+  it('says when the iPhone blocks the calendars, when turning on, updating and removing', async () => {
+    plugin.requestAuthorization.mockResolvedValue({ authorization: 'restricted' });
+    plugin.replaceAll.mockRejectedValue(rejected('restricted'));
+    plugin.remove.mockRejectedValue(rejected('restricted'));
+    const { result } = open();
+    await act(() => result.current.turnOn());
+    expect(result.current).toMatchObject({ on: true, state: 'restricted' });
+    expect(plugin.replaceAll).not.toHaveBeenCalled();
+    await comeBack();
+    expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
+    expect(result.current.state).toBe('restricted');
+    await act(async () => result.current.turnOff());
+    expect(result.current).toMatchObject({ state: 'off', removeFailed: 'restricted' });
+  });
+
   it('shows access that was taken away', async () => {
     const { result } = await openOn();
     plugin.replaceAll.mockRejectedValue(rejected('notAuthorized'));
@@ -281,7 +301,7 @@ describe('useCalendarSync', () => {
     const { result } = await openOn();
     await act(async () => result.current.turnOff());
     expect(plugin.remove).toHaveBeenCalledTimes(1);
-    expect(result.current).toMatchObject({ on: false, state: 'off', removeFailed: false });
+    expect(result.current).toMatchObject({ on: false, state: 'off', removeFailed: undefined });
     plugin.replaceAll.mockResolvedValue(undefined);
     await act(() => result.current.turnOn());
     expect(result.current).toMatchObject({ on: true, state: 'on' });
@@ -296,7 +316,7 @@ describe('useCalendarSync', () => {
     await act(async () => finish());
     await waitFor(() => expect(plugin.remove).toHaveBeenCalledTimes(1));
     await comeBack();
-    expect(result.current).toMatchObject({ state: 'off', removeFailed: false });
+    expect(result.current).toMatchObject({ state: 'off', removeFailed: undefined });
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
     expect(plugin.remove).toHaveBeenCalledTimes(1);
   });
@@ -305,7 +325,7 @@ describe('useCalendarSync', () => {
     const first = await openOn();
     plugin.remove.mockRejectedValue(rejected('failed'));
     await act(async () => first.result.current.turnOff());
-    expect(first.result.current).toMatchObject({ state: 'off', removeFailed: true });
+    expect(first.result.current).toMatchObject({ state: 'off', removeFailed: 'failed' });
     await comeBack();
     expect(plugin.remove).toHaveBeenCalledTimes(2);
     first.unmount();
@@ -313,10 +333,10 @@ describe('useCalendarSync', () => {
     const { result } = open();
     await act(async () => undefined);
     expect(plugin.remove).toHaveBeenCalledTimes(3);
-    expect(result.current.removeFailed).toBe(true);
+    expect(result.current.removeFailed).toBe('failed');
     plugin.remove.mockResolvedValue(undefined);
     await comeBack();
-    expect(result.current.removeFailed).toBe(false);
+    expect(result.current.removeFailed).toBeUndefined();
     expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
     await comeBack();
     expect(plugin.remove).toHaveBeenCalledTimes(4);
@@ -327,14 +347,14 @@ describe('useCalendarSync', () => {
     plugin.remove.mockRejectedValue(rejected('failed'));
     await act(async () => result.current.turnOff());
     await act(() => result.current.turnOn());
-    expect(result.current).toMatchObject({ state: 'on', removeFailed: false });
+    expect(result.current).toMatchObject({ state: 'on', removeFailed: undefined });
     expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
   });
 
   it('can be turned off while the training cannot be read', async () => {
     const { result } = await openOn({ doc: 'plan' });
     await act(async () => result.current.turnOff());
-    expect(result.current).toMatchObject({ on: false, state: 'off', removeFailed: false });
+    expect(result.current).toMatchObject({ on: false, state: 'off', removeFailed: undefined });
     expect(plugin.remove).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(ON_KEY)).toBeNull();
   });
@@ -364,19 +384,19 @@ describe('useCalendarSync', () => {
     const hold = holdStorage();
     try {
       await act(async () => result.current.turnOff());
-      expect(result.current).toMatchObject({ on: false, removeFailed: true, notKept: 'off' });
+      expect(result.current).toMatchObject({ on: false, removeFailed: 'failed', notKept: 'off' });
       expect(localStorage.getItem(ON_KEY)).toBe('1');
     } finally {
       hold.release();
     }
     await comeBack();
-    expect(result.current).toMatchObject({ on: false, removeFailed: true, notKept: undefined });
+    expect(result.current).toMatchObject({ on: false, removeFailed: 'failed', notKept: undefined });
     expect(localStorage.getItem(ON_KEY)).toBeNull();
     expect(localStorage.getItem(REMOVE_KEY)).toBe('1');
 
     plugin.remove.mockResolvedValue(undefined);
     await comeBack();
-    expect(result.current.removeFailed).toBe(false);
+    expect(result.current.removeFailed).toBeUndefined();
     expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
   });
@@ -394,7 +414,7 @@ describe('useCalendarSync', () => {
     await act(() => turned);
     expect(plugin.remove).not.toHaveBeenCalled();
     expect(plugin.replaceAll).toHaveBeenCalledTimes(2);
-    expect(result.current).toMatchObject({ on: true, state: 'on', removeFailed: false });
+    expect(result.current).toMatchObject({ on: true, state: 'on', removeFailed: undefined });
   });
 
   describe('switched on, with access never asked on this phone', () => {

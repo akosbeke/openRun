@@ -27,6 +27,8 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
   expect(calendar).toMatchObject({
     denied:
       'Ohne vollen Zugriff kann Plan Says Run den Kalender nicht aktualisieren. Erlaube den Zugriff hier: iOS-Einstellungen › Apps › Plan Says Run › Kalender.',
+    restricted:
+      'Plan Says Run kann den Kalender nicht aktualisieren, weil der Zugriff auf Kalender auf diesem iPhone gesperrt ist. Das kann an der Bildschirmzeit liegen oder daran, dass jemand anderes das iPhone verwaltet.',
     noAccount:
       'In keinem Account auf diesem iPhone lässt sich ein neuer Kalender anlegen. Prüfe in den iOS-Einstellungen, ob der iCloud-Kalender eingeschaltet ist.',
     failed:
@@ -39,8 +41,14 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
         'Einige deiner gespeicherten Trainingsdaten ließen sich nicht lesen, deshalb wird der Kalender nicht aktualisiert. Schließe Plan Says Run und öffne es wieder. Wenn das nicht hilft, kann es helfen, eine exportierte Datei wiederherzustellen.',
     },
     gone: 'Plan Says Run findet seinen Kalender nicht, deshalb werden deine Einheiten dort nicht aktualisiert. Wenn du ihn gelöscht hast und wieder haben möchtest, schalte das aus und wieder ein.',
-    removeFailed:
-      'Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe, ob die App vollen Zugriff hat: iOS-Einstellungen › Apps › Plan Says Run › Kalender.',
+    removeFailed: {
+      denied:
+        'Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe, ob die App vollen Zugriff hat: iOS-Einstellungen › Apps › Plan Says Run › Kalender.',
+      restricted:
+        'Deine Einheiten ließen sich nicht aus dem Kalender entfernen, weil der Zugriff auf Kalender auf diesem iPhone gesperrt ist. Das kann an der Bildschirmzeit liegen oder daran, dass jemand anderes das iPhone verwaltet. Plan Says Run versucht es erneut.',
+      failed:
+        'Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut, wenn du die App das nächste Mal öffnest.',
+    },
     notKept: {
       on: 'Deine Auswahl ließ sich nicht speichern, deshalb bleibt das aus. Versuche später noch einmal, es einzuschalten.',
       off: 'Deine Auswahl ließ sich nicht speichern. Vielleicht ist der Kalender wieder da, wenn du Plan Says Run das nächste Mal öffnest. Schalte ihn dann noch einmal aus.',

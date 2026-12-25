@@ -78,13 +78,25 @@ describe('SettingsCalendar', () => {
       { on: true, state: 'gone' },
       "Plan Says Run can't find its calendar, so your sessions aren't being updated there. If you deleted it and want it back, turn this off and on again.",
     ],
-    [{ removeFailed: true }, NOT_REMOVED],
+    [{ removeFailed: 'denied' }, NOT_REMOVED],
+    [
+      { removeFailed: 'failed' },
+      "Couldn't remove your sessions from the calendar. Plan Says Run will try again the next time you open it.",
+    ],
+    [
+      { removeFailed: 'restricted' },
+      "Couldn't remove your sessions from the calendar because this iPhone blocks access to calendars. Screen Time or whoever manages the iPhone can do that. Plan Says Run will try again.",
+    ],
+    [
+      { on: true, state: 'restricted' },
+      "Plan Says Run can't update the calendar because this iPhone blocks access to calendars. Screen Time or whoever manages the iPhone can do that.",
+    ],
     [
       { notKept: 'on' },
       "Couldn't save your choice, so this stays off. Try turning it on again later.",
     ],
     [{ notKept: 'off' }, OFF_NOT_KEPT],
-    [{ removeFailed: true, notKept: 'off' }, `${NOT_REMOVED} ${OFF_NOT_KEPT}`],
+    [{ removeFailed: 'denied', notKept: 'off' }, `${NOT_REMOVED} ${OFF_NOT_KEPT}`],
   ])('keeps the switch where it stands and says what is wrong: %j', (state, said) => {
     const calendar = calendarSwitch(state);
     show(calendar);
@@ -117,7 +129,7 @@ describe('SettingsCalendar', () => {
       [calendarSwitch(), false],
       [calendarSwitch({ on: true, state: 'on' }), true],
       [calendarSwitch({ on: true, state: 'denied' }), true],
-      [calendarSwitch({ removeFailed: true }), true],
+      [calendarSwitch({ removeFailed: 'denied' }), true],
       [calendarSwitch({ notKept: 'on' }), true],
     ] as const) {
       cleanup();

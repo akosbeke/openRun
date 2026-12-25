@@ -20,6 +20,8 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
   expect(calendar).toMatchObject({
     denied:
       "Plan Says Run can't update the calendar without full access. Allow it in iOS Settings › Apps › Plan Says Run › Calendars.",
+    restricted:
+      "Plan Says Run can't update the calendar because this iPhone blocks access to calendars. Screen Time or whoever manages the iPhone can do that.",
     noAccount:
       'No account on this iPhone accepts a new calendar. Check in iOS Settings that iCloud Calendar is turned on.',
     failed: "Couldn't update the calendar. Plan Says Run will try again the next time you open it.",
@@ -31,8 +33,14 @@ it('says why the calendar is not updated, is gone or is left, and what to do', (
         "Some of your saved training couldn't be read, so the calendar isn't being updated. Close Plan Says Run and open it again. If that doesn't help, restoring an exported file may.",
     },
     gone: "Plan Says Run can't find its calendar, so your sessions aren't being updated there. If you deleted it and want it back, turn this off and on again.",
-    removeFailed:
-      "Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in iOS Settings › Apps › Plan Says Run › Calendars.",
+    removeFailed: {
+      denied:
+        "Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in iOS Settings › Apps › Plan Says Run › Calendars.",
+      restricted:
+        "Couldn't remove your sessions from the calendar because this iPhone blocks access to calendars. Screen Time or whoever manages the iPhone can do that. Plan Says Run will try again.",
+      failed:
+        "Couldn't remove your sessions from the calendar. Plan Says Run will try again the next time you open it.",
+    },
     notKept: {
       on: "Couldn't save your choice, so this stays off. Try turning it on again later.",
       off: "Couldn't save your choice. The calendar may come back when you open Plan Says Run again. If it does, turn this off again.",

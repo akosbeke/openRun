@@ -226,7 +226,10 @@ final class CalendarSyncPluginTests: XCTestCase {
 
     private var storedRecord: Data? {
         get { defaults.data(forKey: "openrun.calendar.record") }
-        set { defaults.set(newValue, forKey: "openrun.calendar.record") }
+        set {
+            defaults.set(newValue, forKey: "openrun.calendar.record")
+            defaults.removeObject(forKey: "openrun.calendar.id")
+        }
     }
     private var record: CalendarRecord { try! CalendarRecordStore(defaults: defaults).read() }
 
@@ -390,6 +393,78 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertEqual(store.commits, 2)
         XCTAssertNil(remove())
         XCTAssertTrue(store.content.calendars.isEmpty)
+    }
+
+    // Each iPhone of one account made a calendar before iCloud brought it the other's. The second one's
+    // record is under `other`
+    private func onTwoPhones(_ body: (_ other: UserDefaults) -> Void) {
+        let name = "\(suite!)-other"
+        let other = UserDefaults(suiteName: name)!
+        defer { other.removePersistentDomain(forName: name) }
+        replaceAll(plan)
+        let first = store.content
+        store.content = .init()
+        store.accountIds = ["icloud"]
+        onPhone(other) { XCTAssertNil(replaceAll(plan)) }
+        store.content.calendars += first.calendars
+        store.content.items.merge(first.items) { _, item in item }
+        body(other)
+    }
+
+    private func onPhone(_ record: UserDefaults, _ body: () -> Void) {
+        let own = defaults
+        defaults = record
+        body()
+        defaults = own
+    }
+
+    private var calendarsInUse: Set<String> { Set(store.content.items.values.map(\.calendar)) }
+
+    func testTwoPhonesOfOneAccountSettleOnOneCalendar() {
+        onTwoPhones { other in
+            XCTAssertNil(replaceAll(plan))
+            XCTAssertEqual(calendarsInUse, ["calendar-default"])
+            let saves = store.saves
+            for _ in 0..<2 {
+                onPhone(other) {
+                    XCTAssertNil(replaceAll(plan))
+                    XCTAssertEqual(record.calendarId, "calendar-default")
+                }
+                XCTAssertNil(replaceAll(plan))
+                XCTAssertEqual(record.calendarId, "calendar-default")
+                XCTAssertEqual(calendarsInUse, ["calendar-default"])
+            }
+            XCTAssertEqual(store.saves, saves)
+            XCTAssertEqual(store.titles, plan.map(\.title).sorted())
+            // The one it left goes too
+            onPhone(other) { XCTAssertNil(remove()) }
+            XCTAssertTrue(store.content.calendars.isEmpty)
+        }
+    }
+
+    func testAPhoneThatMovesToTheOtherCalendarLeavesWhatTheRunnerPutInItsOwn() {
+        onTwoPhones { other in
+            store.addEvent("Dentist", "2026-12-28T17:00:00Z", in: "calendar-icloud")
+            XCTAssertNil(replaceAll(plan))
+            onPhone(other) {
+                XCTAssertNil(replaceAll(plan))
+                XCTAssertEqual(record.calendarId, "calendar-default")
+                XCTAssertNil(remove())
+            }
+            XCTAssertEqual(store.content.calendars.map(\.id), ["calendar-icloud"])
+            XCTAssertEqual(store.titles, ["Dentist"])
+        }
+    }
+
+    // The runner deleted every entry by hand
+    func testAnEmptiedCalendarIsFilledAgainWithoutAnotherThatHoldsThePlan() {
+        replaceAll(plan)
+        store.content.items = [:]
+        addPart([week[0]])
+        XCTAssertNil(replaceAll(plan))
+        XCTAssertEqual(record.calendarId, "calendar-default")
+        XCTAssertEqual(calendarsInUse, ["calendar-default"])
+        XCTAssertEqual(store.titles, plan.map(\.title).sorted())
     }
 
     func testKeepsAnEmptiedCalendarThatGotAnEventOfTheRunner() {
@@ -911,7 +986,8 @@ final class CalendarSyncPluginTests: XCTestCase {
             store = FakeCalendarStore()
             storedRecord = noRecord
             addPart(week)
-            XCTAssertNil(replaceAll([]))
+            // With a record that can't be read, old entries can be left
+            XCTAssertEqual(replaceAll([])?.code, noRecord == nil ? nil : "failed")
             XCTAssertEqual(storedRecord, noRecord)
             XCTAssertEqual(store.titles, week.map(\.title))
         }
@@ -1187,15 +1263,69 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("8 km"))
     }
 
-    func testABrokenRecordCountsAsNoneForAnUpdateOnly() {
+    private func breakRecord() {
+        defaults.set(Data("no JSON".utf8), forKey: "openrun.calendar.record")
+    }
+
+    func testABrokenRecordStillKnowsItsCalendar() {
+        for events in [plan, []] {
+            store = FakeCalendarStore()
+            defaults.removePersistentDomain(forName: suite)
+            replaceAll(plan)
+            breakRecord()
+            logged = []
+            XCTAssertNil(replaceAll(events))
+            XCTAssertEqual(logged.map { $0.hasPrefix("reading the record failed") }, [true])
+            XCTAssertEqual(store.content.calendars.count, 1)
+            XCTAssertEqual(store.titles, events.map(\.title))
+            XCTAssertEqual(record.calendarId, "calendar-default")
+        }
+    }
+
+    func testABrokenRecordLetsTheCalendarGo() {
+        replaceAll(plan)
+        breakRecord()
+        XCTAssertNil(remove())
+        XCTAssertTrue(store.content.calendars.isEmpty)
+        XCTAssertNil(storedRecord)
+        // Nothing is left of it either
+        XCTAssertNil(replaceAll([]))
+    }
+
+    // Without the record nothing tells the entries from the runner's own events
+    func testABrokenRecordRemovesNothingWhenTheAccountDroppedTheMarkers() {
+        replaceAll(plan)
+        store.fullSync(dropURLs: true)
+        breakRecord()
+        XCTAssertEqual(remove()?.code, "failed")
+        XCTAssertEqual(store.titles, plan.map(\.title))
+        XCTAssertNotNil(storedRecord)
+    }
+
+    // Neither is written twice nor called up to date
+    func testABrokenRecordUpdatesNothingWhenTheAccountDroppedTheMarkers() {
+        for events in [plan, []] {
+            store = FakeCalendarStore()
+            defaults.removePersistentDomain(forName: suite)
+            replaceAll(plan)
+            store.fullSync(dropURLs: true)
+            breakRecord()
+            let broken = storedRecord
+            XCTAssertEqual(replaceAll(events)?.code, "failed")
+            XCTAssertEqual(store.titles, plan.map(\.title))
+            XCTAssertEqual(storedRecord, broken)
+        }
+    }
+
+    // An earlier version kept the calendar in the record only
+    func testABrokenRecordOfAnEarlierVersionCountsAsNoneForAnUpdateWithEntriesOnly() {
         replaceAll(plan)
         storedRecord = Data("no JSON".utf8)
         XCTAssertEqual(remove()?.message.hasPrefix("reading the record failed"), true)
+        XCTAssertEqual(replaceAll([])?.message.hasPrefix("reading the record failed"), true)
         XCTAssertEqual(store.titles, plan.map(\.title))
         XCTAssertNotNil(storedRecord)
-        logged = []
         XCTAssertNil(replaceAll(plan))
-        XCTAssertEqual(logged.map { $0.hasPrefix("reading the record failed") }, [true])
         XCTAssertEqual(store.content.calendars.count, 1)
         XCTAssertEqual(store.titles, plan.map(\.title))
     }
@@ -1432,7 +1562,7 @@ final class CalendarSyncPluginTests: XCTestCase {
     func testNeedsFullAccess() {
         for status in [EKAuthorizationStatus.notDetermined, .denied, .restricted, .writeOnly] {
             store.status = status
-            XCTAssertEqual(replaceAll([run]), .notAuthorized)
+            XCTAssertEqual(replaceAll([run]), status == .restricted ? .restricted : .notAuthorized)
             XCTAssertNil(remove()) // It never made a calendar
         }
         XCTAssertTrue(store.triedAccounts.isEmpty)
@@ -1441,6 +1571,8 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertEqual(store.resets, 1) // Shows the calendars to a store made before access was given
         store.status = .denied
         XCTAssertEqual(remove(), .notAuthorized)
+        store.status = .restricted
+        XCTAssertEqual(remove()?.code, "restricted")
         XCTAssertEqual(record.calendarId, "calendar-default")
     }
 

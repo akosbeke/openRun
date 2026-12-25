@@ -843,6 +843,8 @@ light for the top level, T3 to T5 for the pages).
 - Unlike the Watch row it keeps its switch when iOS refuses access or the calendar can't be found, as it
   stays wanted and works again once either is back. A calendar the runner deleted comes back only when
   they turn the switch off and on.
+- When Screen Time or a managed iPhone blocks the calendars, the note says that, and not to allow the
+  access, which the runner may not be able to do.
 
 **Your server page** (T3 connected, T4 not connected), on iPhone only: the round back button and the
 title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from

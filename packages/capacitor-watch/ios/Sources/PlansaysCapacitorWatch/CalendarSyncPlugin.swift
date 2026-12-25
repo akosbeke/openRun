@@ -4,13 +4,16 @@ import EventKit
 
 // Messages go to the log, so they hold no words or times of an event
 enum CalendarSyncError: Error, Equatable {
-    case notAuthorized, calendarGone, noAccount
+    case notAuthorized
+    case restricted // Screen Time or a managed iPhone blocks the calendars
+    case calendarGone, noAccount
     case invalidEvent(rule: String, index: Int?)
     case failed(step: String, domain: String, code: Int)
 
     var code: String {
         switch self {
         case .notAuthorized: "notAuthorized"
+        case .restricted: "restricted"
         case .calendarGone: "calendarGone"
         case .noAccount: "noAccount"
         case .invalidEvent: "invalidEvent"
@@ -21,6 +24,7 @@ enum CalendarSyncError: Error, Equatable {
     var message: String {
         switch self {
         case .notAuthorized: "Plan Says Run has no full access to the calendars"
+        case .restricted: "this iPhone blocks the calendars"
         case .calendarGone: "the calendar of Plan Says Run can't be found"
         case .noAccount: "no account takes a new calendar"
         case .invalidEvent(let rule, let index): "invalid event\(index.map { " \($0)" } ?? "s"): \(rule)"
@@ -53,7 +57,11 @@ struct CalendarRecord: Codable {
 
 struct CalendarRecordStore {
     private static let key = "openrun.calendar.record"
+    // Kept beside the record too, so one that can't be read doesn't lose the calendar
+    private static let calendarKey = "openrun.calendar.id"
     let defaults: UserDefaults
+
+    var calendarId: String? { defaults.string(forKey: Self.calendarKey) }
 
     // An empty one when the app never made a calendar here
     func read() throws -> CalendarRecord {
@@ -63,10 +71,12 @@ struct CalendarRecordStore {
 
     func write(_ record: CalendarRecord) throws {
         defaults.set(try JSONEncoder().encode(record), forKey: Self.key)
+        defaults.set(record.calendarId, forKey: Self.calendarKey)
     }
 
     func clear() {
         defaults.removeObject(forKey: Self.key)
+        defaults.removeObject(forKey: Self.calendarKey)
     }
 }
 
@@ -146,7 +156,11 @@ final class CalendarSync {
     }
 
     private func begin() throws {
-        guard store.authorization() == .fullAccess else { throw CalendarSyncError.notAuthorized }
+        switch store.authorization() {
+        case .fullAccess: break
+        case .restricted: throw CalendarSyncError.restricted
+        default: throw CalendarSyncError.notAuthorized
+        }
         // Also shows a store made before access was given its calendars
         store.reset()
     }
@@ -154,7 +168,7 @@ final class CalendarSync {
     private func replace(with wanted: [WantedEvent]) throws {
         try begin()
         let zone = timeZone()
-        let record = readRecord()
+        let (record, isDamaged) = try readRecord(orNone: !wanted.isEmpty)
         // Nothing to make a calendar for. Two phones on one account would empty each other's
         guard record.calendarId != nil || !wanted.isEmpty else { return }
         let times = Dictionary(
@@ -164,11 +178,14 @@ final class CalendarSync {
         var known = record
         known.plans = record.knownPlans.union(wanted.map(\.id).compactMap(planId)).sorted()
 
-        let (calendar, isAdopted) = try calendarToUpdate(known, wanted: times)
+        let (calendar, isAdopted, left) = try calendarToUpdate(known, wanted: times, isDamaged: isDamaged)
         let found = try search(calendar, range)
         let existing = found + (try recordedEvents(record, in: calendar, missingFrom: found))
         let changes = try calendarChanges(
             wanted: wanted, existing: existing, record: record.entries, timeZone: zone)
+        if isDamaged && calendar.id == record.calendarId {
+            try expectKnown(changes.remove + changes.matched.values, in: existing)
+        }
         let single = singleEvents(existing)
         let update = changes.update.filter { itemId, event in
             guard let written = record.entries[event.id], let found = single[itemId] else { return true }
@@ -224,34 +241,62 @@ final class CalendarSync {
                     itemId: nil, title: event.title, times: times[event.id]!, timeZone: zone.identifier)
             }
         }
+        let emptied = Set((record.emptied ?? []) + [left].compactMap { $0 }).subtracting([calendar.id]).sorted()
         let updated = CalendarRecord(
-            calendarId: calendar.id, title: calendar.title, emptied: record.emptied?.filter { $0 != calendar.id },
+            calendarId: calendar.id, title: calendar.title, emptied: emptied.isEmpty ? nil : emptied,
             plans: known.plans, entries: entries)
         try records.write(updated)
         try cleanOthers(updated)
     }
 
-    // One that can't be read counts as none: the calendar is then found by its events, as after a reinstall
-    private func readRecord() -> CalendarRecord {
+    // One that can't be read leaves the calendar, whose entries are then known by their markers. Without
+    // it, orNone: as after a reinstall, the calendar is found by the wanted entries
+    private func readRecord(orNone: Bool) throws -> (record: CalendarRecord, isDamaged: Bool) {
         do {
-            return try records.read()
+            return (try records.read(), false)
         } catch {
+            let id = records.calendarId
+            guard id != nil || orNone else { throw failure("reading the record", error) }
             log(error, as: "reading the record")
-            return CalendarRecord()
+            return (CalendarRecord(calendarId: id), true)
         }
     }
 
     // The recorded calendar, else another one of ours, else a new one. One that was recorded and can't
     // be found is never made again: its account can be signed out or still downloading, so the record
-    // stays for when it is back
+    // stays for when it is back.
+    // Two iPhones on one account can each have made one, and each empties the other's. The first to do
+    // so wins: the other phone finds its own without entries and moves. left: the calendar it moved
+    // from, when nothing is in it
     private func calendarToUpdate(
-        _ record: CalendarRecord, wanted: [String: EventTimes]
-    ) throws -> (calendar: StoredCalendar, isAdopted: Bool) {
-        if let recorded = recordedCalendar(record) { return (recorded, false) }
-        let others = try otherCalendars(record).compactMap { try examine($0, record, wanted: wanted) }
-        if let ours = others.first(where: \.isOurs) { return (ours.calendar, true) }
+        _ record: CalendarRecord, wanted: [String: EventTimes], isDamaged: Bool
+    ) throws -> (calendar: StoredCalendar, isAdopted: Bool, left: String?) {
+        let recorded = recordedCalendar(record)
+        let others = otherCalendars(record)
+        var isEmpty = false
+        if let recorded {
+            // Of a damaged record nothing tells which entries were written
+            guard !others.isEmpty, !record.entries.isEmpty else { return (recorded, isDamaged, nil) }
+            let found = try search(recorded, searchRange([], record, reach: farReach))
+            let existing = found + (try recordedEvents(record, in: recorded, missingFrom: found))
+            let own = try calendarChanges(
+                wanted: [], existing: existing, record: record.entries, timeZone: timeZone()).remove
+            guard own.isEmpty else { return (recorded, false, nil) }
+            isEmpty = existing.isEmpty
+        }
+        for other in others {
+            do {
+                guard let ours = try examine(other, record, wanted: wanted), ours.isOurs else { continue }
+                return (ours.calendar, true, isEmpty ? recorded?.id : nil)
+            } catch {
+                // It must not keep the recorded one from being updated
+                guard recorded != nil else { throw error }
+                log(error)
+            }
+        }
+        if let recorded { return (recorded, false, nil) }
         guard record.calendarId == nil else { throw CalendarSyncError.calendarGone }
-        return (try makeCalendar(), false)
+        return (try makeCalendar(), false, nil)
     }
 
     // A failure waits for the next update. The calendars stay, also empty: their account may still be
@@ -283,7 +328,7 @@ final class CalendarSync {
     }
 
     private func removeOwn() throws {
-        let record = try step("reading the record") { try records.read() }
+        let (record, isDamaged) = try readRecord(orNone: false)
         guard record.calendarId != nil else { return } // It never made one here
         try begin()
         var failed: Error?
@@ -308,6 +353,7 @@ final class CalendarSync {
             let existing = found + missed
             let own = try calendarChanges(
                 wanted: [], existing: existing, record: record.entries, timeZone: timeZone()).remove
+            if isDamaged { try expectKnown(own, in: existing) }
             let holdsOthers = !Set(existing.map(\.itemId)).isSubset(of: own)
             try remove(Cleaning(
                 calendar: calendar, own: Set(own), holdsOtherPlans: false, isOurs: true, canGo: !holdsOthers))
@@ -315,6 +361,14 @@ final class CalendarSync {
         // The record stays, to try again
         if let failed { throw failed }
         records.clear()
+    }
+
+    // Without the record, and when the account dropped the markers, nothing tells our entries from the
+    // runner's events
+    private func expectKnown(_ own: [String], in existing: [ExistingEvent]) throws {
+        if own.isEmpty && !existing.isEmpty {
+            throw failure("searching the calendar", CalendarStoreError.missedEvents)
+        }
     }
 
     private func remove(_ cleaning: Cleaning) throws {

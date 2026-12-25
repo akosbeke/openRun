@@ -6,14 +6,14 @@ import type { TrainingDocument } from '@plansays/training';
 import { readWriteStorage, storageHeld } from '../storage';
 import { useText } from '../text';
 import { calendarErrorLabel, calendarEvents, createCalendarSync, isCalendarOn } from './sync';
-import type { CalendarResult } from './sync';
+import type { CalendarFailure, CalendarResult } from './sync';
 
 // The switch is on in all but off. In those that are neither on nor off nothing is updated, and every
 // change or return tries again
 export type CalendarState = 'off' | CalendarResult;
 
 // Today says it in these
-const STOPPED: readonly CalendarState[] = ['denied', 'noAccount', 'failed', 'gone'];
+const STOPPED: readonly CalendarState[] = ['denied', 'restricted', 'noAccount', 'failed', 'gone'];
 export const isStopped = (state: CalendarState): boolean => STOPPED.includes(state);
 
 // What of the training can't be read. A new plan or new start times take the place of the first two;
@@ -24,8 +24,8 @@ export type CalendarSwitch = {
   // Where the switch stands
   on: boolean;
   state: CalendarState;
-  // The switch is off, but the calendar could not be removed yet
-  removeFailed: boolean;
+  // Why the calendar could not be removed yet, while the switch is off
+  removeFailed: CalendarFailure | undefined;
   // The choice that could not be stored. The switch is off then; with off, only until the next
   // launch, also when turning on again was refused too
   notKept: 'on' | 'off' | undefined;
@@ -56,7 +56,7 @@ export function useCalendarSync(
   const [state, setState] = useState<CalendarState>(() =>
     onIPhone && calendar.isOn() ? 'on' : 'off',
   );
-  const [removeFailed, setRemoveFailed] = useState(false);
+  const [removeFailed, setRemoveFailed] = useState<CalendarFailure>();
   const [notKept, setNotKept] = useState<CalendarSwitch['notKept']>();
   // iOS was asked for access since the launch, or need not be
   const asked = useRef(false);
@@ -74,6 +74,7 @@ export function useCalendarSync(
     };
     try {
       const { authorization } = await CalendarSync.requestAuthorization();
+      if (authorization === 'restricted') return show('restricted');
       if (authorization !== 'authorized') return show('denied');
     } catch (e) {
       console.error(`Could not ask for the calendars: ${calendarErrorLabel(e)}`);
@@ -104,7 +105,8 @@ export function useCalendarSync(
 
   const remove = useCallback(async () => {
     const removed = await calendar.remove();
-    if (removed !== undefined) setRemoveFailed(!removed && !calendar.isOn());
+    if (removed !== undefined)
+      setRemoveFailed(removed === 'removed' || calendar.isOn() ? undefined : removed);
   }, [calendar]);
 
   const check = useCallback(() => {
@@ -137,7 +139,7 @@ export function useCalendarSync(
       const kept = calendar.turnOn();
       setNotKept(kept ? undefined : isCalendarOn(readWriteStorage) ? 'off' : 'on');
       if (!kept) return setState('off');
-      setRemoveFailed(false);
+      setRemoveFailed(undefined);
       setState('on');
       await askAndSend();
     },

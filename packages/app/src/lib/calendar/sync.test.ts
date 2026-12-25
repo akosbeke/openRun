@@ -126,6 +126,7 @@ describe('createCalendarSync', () => {
 
   it.each([
     ['notAuthorized', 'denied', []],
+    ['restricted', 'restricted', []],
     ['noAccount', 'noAccount', []],
     ['invalidEvent', 'failed', [['Could not update the calendar: invalidEvent']]],
     ['failed', 'failed', [['Could not update the calendar: failed']]],
@@ -167,7 +168,7 @@ describe('createCalendarSync', () => {
       const { sync } = open();
       await sync.update();
       sync.turnOff();
-      expect(await sync.remove()).toBe(true);
+      expect(await sync.remove()).toBe('removed');
       sync.turnOn();
       expect(await sync.update()).toBe('on');
       expect(plugin.remove).toHaveBeenCalledTimes(1);
@@ -199,7 +200,7 @@ describe('createCalendarSync', () => {
       plugin.remove
         .mockRejectedValueOnce(rejected('failed'))
         .mockRejectedValueOnce(rejected('failed'));
-      expect(await sync.remove()).toBe(false);
+      expect(await sync.remove()).toBe('failed');
       sync.turnOn();
       expect(await sync.update()).toBe('gone');
       sync.turnOff();
@@ -213,7 +214,7 @@ describe('createCalendarSync', () => {
         const { sync } = open();
         sync.turnOff();
         plugin.remove.mockRejectedValueOnce(rejected('failed'));
-        expect(await sync.remove()).toBe(false);
+        expect(await sync.remove()).toBe('failed');
         sync.turnOn();
         plugin.replaceAll.mockRejectedValueOnce(rejected(code));
         expect(await sync.update()).not.toBe('gone');
@@ -232,7 +233,7 @@ describe('createCalendarSync', () => {
       sync.turnOff();
       const removed = sync.remove();
       finish();
-      expect(await Promise.all([updated, removed])).toEqual([undefined, true]);
+      expect(await Promise.all([updated, removed])).toEqual([undefined, 'removed']);
       expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
       expect(localStorage.getItem(ON_KEY)).toBeNull();
     });
@@ -250,7 +251,11 @@ describe('createCalendarSync', () => {
     expect(localStorage.getItem(REMOVE_KEY)).toBe('1');
     expect(plugin.remove).not.toHaveBeenCalled();
     held.finish();
-    expect(await Promise.all([running, waiting, removed])).toEqual([undefined, undefined, true]);
+    expect(await Promise.all([running, waiting, removed])).toEqual([
+      undefined,
+      undefined,
+      'removed',
+    ]);
     expect(plugin.replaceAll).toHaveBeenCalledTimes(1);
     expect(plugin.remove).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
@@ -274,10 +279,10 @@ describe('createCalendarSync', () => {
     plugin.remove.mockRejectedValueOnce(rejected('notAuthorized'));
     const { sync } = open();
     sync.turnOff();
-    expect(await sync.remove()).toBe(false);
+    expect(await sync.remove()).toBe('denied');
     expect(localStorage.getItem(REMOVE_KEY)).toBe('1');
     expect(error.mock.calls).toEqual([['Could not remove the calendar: notAuthorized']]);
-    expect(await sync.remove()).toBe(true);
+    expect(await sync.remove()).toBe('removed');
     expect(localStorage.getItem(REMOVE_KEY)).toBeNull();
   });
 
@@ -303,7 +308,7 @@ describe('createCalendarSync', () => {
     const hold = holdStorage();
     try {
       expect(sync.turnOff()).toBe(false);
-      expect(await sync.remove()).toBe(true);
+      expect(await sync.remove()).toBe('removed');
       expect(await sync.update()).toBeUndefined();
       expect(plugin.replaceAll).not.toHaveBeenCalled();
       expect(localStorage.getItem(ON_KEY)).toBe('1');
