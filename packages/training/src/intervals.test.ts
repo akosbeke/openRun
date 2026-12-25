@@ -22,7 +22,7 @@ describe('the runs that go to intervals.icu', () => {
   it('are those of today and the 13 days after it', () => {
     expect(ahead.length).toBeGreaterThan(5);
     expect(intervalsRuns(chainOf(plan), TODAY)).toEqual(
-      ahead.map((run) => ({ externalId: idOf(run), run })),
+      ahead.map((run) => ({ externalId: idOf(run), run, done: false })),
     );
   });
 
@@ -36,7 +36,7 @@ describe('the runs that go to intervals.icu', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('leave out one that is skipped, or done before its day, and keep the one done today', () => {
+  it('leave out one that is skipped, or done before its day, and mark the one of today as done', () => {
     const [first, second, third] = ahead as [RunSession, RunSession, RunSession];
     const today = first.date;
     const log = (r: RunSession, status: 'done' | 'skipped'): SessionLog => ({
@@ -49,6 +49,7 @@ describe('the runs that go to intervals.icu', () => {
       today,
     );
     expect(sent).toContain(idOf(first));
+    expect(intervalsRuns(chainOf(withLog(log(first, 'done'))), today)[0]?.done).toBe(true);
     expect(sent).not.toContain(idOf(second));
     expect(sent).not.toContain(idOf(third));
     expect(sentIds(withLog(log(first, 'skipped')), today)).not.toContain(idOf(first));
@@ -60,6 +61,7 @@ const workout = (n: number, over: Partial<IntervalsWorkout> = {}): IntervalsWork
   date: addDays(TODAY, n),
   name: 'Easy run',
   description: 'Easy.\n\n- Run 8km',
+  done: false,
   ...over,
 });
 const event = (
@@ -118,6 +120,33 @@ describe('what has to change in intervals.icu', () => {
   it('keeps one of a workout that is there twice, the unchanged one', () => {
     const found = [event(1, a, { name: 'Old' }), event(2, a), event(3, a)];
     expect(intervalsChanges([a], found, TODAY)).toEqual({ ...none, remove: [1, 3] });
+  });
+
+  it('changes one and removes the other when both differ', () => {
+    const found = [event(1, a, { name: 'Old' }), event(2, a, { name: 'Older' })];
+    expect(intervalsChanges([a], found, TODAY)).toEqual({
+      add: [],
+      change: [{ id: 1, workout: a }],
+      remove: [2],
+    });
+  });
+
+  describe('for a run that is done', () => {
+    const done = workout(0, { done: true });
+
+    it('leaves its workout as it is', () => {
+      const found = [event(1, done, { name: 'Old' })];
+      expect(intervalsChanges([done], found, TODAY)).toEqual(none);
+    });
+
+    it('adds none, as when it was done before its day or before connecting', () => {
+      expect(intervalsChanges([done], [], TODAY)).toEqual(none);
+    });
+
+    it('removes the one of a later day, from which it was moved to the day it was done', () => {
+      const found = [event(1, done, { date: addDays(TODAY, 2) })];
+      expect(intervalsChanges([done], found, TODAY)).toEqual({ ...none, remove: [1] });
+    });
   });
 
   it('leaves past days alone, and today not', () => {

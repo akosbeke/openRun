@@ -6,18 +6,22 @@ import type { ChainState } from './plan.js';
 export const INTERVALS_ID_PREFIX = 'plansays:';
 
 // externalId: `plansays:${plan id}/${planned id}`, the same when the next plan becomes current
-export type IntervalsRun = { readonly externalId: string; readonly run: RunSession };
+export type IntervalsRun = {
+  readonly externalId: string;
+  readonly run: RunSession;
+  readonly done: boolean;
+};
 
-// The runs to have in intervals.icu. One done today keeps its workout; one done before its day, or
-// skipped, does not
+// The runs to have in intervals.icu, without those skipped or done before their day
 export function intervalsRuns(chain: ChainState, today: IsoDate): IntervalsRun[] {
   const { current, currentId, next } = chain;
   const plans = [current.plan, ...(next ? [next.plan] : [])];
   return runsAhead(plans, today, INTERVALS_DAYS).flatMap(({ plan, run }) => {
     const status = logFor(plan, run.id)?.status;
-    if (status === 'skipped' || (status === 'done' && run.date > today)) return [];
+    const done = status === 'done';
+    if (status === 'skipped' || (done && run.date > today)) return [];
     const planId = next && plan === next.plan ? next.id : currentId;
-    return [{ externalId: `${INTERVALS_ID_PREFIX}${planId}/${plannedId(run)}`, run }];
+    return [{ externalId: `${INTERVALS_ID_PREFIX}${planId}/${plannedId(run)}`, run, done }];
   });
 }
 
@@ -26,6 +30,7 @@ export interface IntervalsWorkout {
   readonly date: IsoDate;
   readonly name: string;
   readonly description: string;
+  readonly done: boolean; // it may keep its workout, but gets none any more
 }
 
 // An event of the runner's intervals.icu calendar, their own ones included
@@ -74,6 +79,11 @@ export function intervalsChanges(
   const kept = new Set<IntervalsEvent>();
   for (const workout of wanted) {
     const there = ours.filter((e) => e.externalId === workout.externalId);
+    if (workout.done) {
+      const event = there.find((e) => e.date === workout.date);
+      if (event) kept.add(event);
+      continue;
+    }
     const same = there.find((e) => isSame(e, workout));
     const event = same ?? there[0];
     if (event === undefined) {
