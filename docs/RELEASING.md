@@ -107,8 +107,8 @@ node packages/app/scripts/release.ts --dry-run
 
 It needs `gh`, signed in, and changes nothing on GitHub. It must list three things: the tag, the branch
 and the GitHub release. If one is missing, it exists already: find out why before you go on. "No notes
-for 1.1.0: nothing to release" means that the newest heading in `CHANGELOG.md` and the version in
-`package.json` differ. The commit it shows is the one on your branch; the merge makes the real one. Never run the script without
+for 1.1.0: nothing to release" means that `CHANGELOG.md` has no section with this version: compare its
+newest heading with `package.json`. The commit it shows is the one on your branch; the merge makes the real one. Never run the script without
 `--dry-run`: only CI does.
 
 ## 5. Open the pull request
@@ -195,7 +195,8 @@ If git refuses this push too, stop and read its message. "non-fast-forward" mean
 behind the tag; it can also be that you lack the rights. Never add `--force`. After the push, run the failed job again, which creates the GitHub release.
 
 **The job says that a newer version is already released, or that `release` is not behind.** The number is
-too low, or `release` was moved by hand. Don't delete a tag or move the branch back: ask the owner.
+too low, or `release` was moved by hand. Don't delete a tag or move the branch back: ask the owner. If the
+run belongs to a merge from before the release, ignore it: it only finished late.
 
 **The release is bad.** Fix it on `main` and release a patch, such as `1.1.1`. `release` never moves back,
 and a published tag never changes. There are no fixes for older versions: every release is made from `main`.

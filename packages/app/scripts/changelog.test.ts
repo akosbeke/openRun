@@ -5,11 +5,12 @@ import { compareVersions, sections } from './release';
 const root = `${process.cwd()}/../..`;
 const releases = sections(readFileSync(`${root}/CHANGELOG.md`, 'utf8'));
 
-it('starts with the product version once there is a release', () => {
+it('starts with the product version', () => {
   const { version } = JSON.parse(readFileSync(`${root}/package.json`, 'utf8')) as {
     version: string;
   };
-  expect([undefined, version]).toContain(releases[0]?.version);
+  // 0.5.0 was never released
+  expect(releases[0]?.version).toBe(version === '0.5.0' ? undefined : version);
 });
 
 it('lists the newest release first', () => {

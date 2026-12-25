@@ -143,7 +143,7 @@ function main(): void {
   const notes = sections(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')).find(
     (section) => section.version === version,
   )?.notes;
-  // An ordinary merge ends here, before anything touches the network
+  // Without notes it ends here, before anything touches the network
   if (notes === undefined) {
     console.log(`No notes for ${version}: nothing to release`);
     return;
