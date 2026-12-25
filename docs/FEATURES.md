@@ -66,7 +66,8 @@ You see every change before it happens, and can undo it later under Changes on P
 All of this needs an **Apple Watch**.
 
 - **Workouts in the Workout app.** The next seven days of runs are on your watch, step by step from
-  warm-up to cool-down. Races aren't sent.
+  warm-up to cool-down. Races aren't sent. If your iPhone doesn't take a run, the app says so on that
+  run and tries again the next time you open it.
 - **Pace alerts.** Outdoors, steps with a target pace tell you when you're too fast or too slow.
 - **Treadmill runs.** The steps show the speed to set.
 - **Finished runs come back.** A planned run you did on the watch is logged in your plan by itself.

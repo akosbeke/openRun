@@ -18,8 +18,9 @@ export const SENT_KEY = 'openrun.watch.sent';
 // Set while the watch still has to be emptied after turning off or a delete
 export const CLEAR_KEY = 'openrun.watch.clearPending';
 
+// missing: the runs the phone did not take; absent when it took them all
 export type SyncResult =
-  { at: string; sessionIds: string[] } | { at: string; error: WatchErrorCode };
+  { at: string; sessionIds: string[]; missing?: string[] } | { at: string; error: WatchErrorCode };
 export type WatchState =
   | { kind: 'off' }
   // watchDenied: the watch is already refused, and only reading back runs is still to be asked
@@ -202,9 +203,15 @@ export function createWatchSync({ plugin, storage, now, text }: Deps) {
     const result: SyncResult = await plugin
       .replaceAll({ workouts: workouts.map((w) => nativeWorkout(w, words)) })
       .then(
-        ({ scheduled }) => {
-          recordSent(storage, plans, today, scheduled, workouts, words.language);
-          return { at: now().toISOString(), sessionIds: scheduled.map((s) => s.sessionId) };
+        ({ scheduled, missing }) => {
+          // A missing one may be on the watch after all, and its run must still find its session
+          const all = [...scheduled, ...missing];
+          recordSent(storage, plans, today, all, workouts, words.language);
+          return {
+            at: now().toISOString(),
+            sessionIds: scheduled.map((s) => s.sessionId),
+            ...(missing.length > 0 && { missing: missing.map((s) => s.sessionId) }),
+          };
         },
         (e: unknown) => ({ at: now().toISOString(), error: watchErrorCode(e) }),
       );

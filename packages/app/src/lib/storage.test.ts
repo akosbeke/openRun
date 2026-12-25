@@ -52,7 +52,7 @@ const plugins = vi.hoisted(() => ({
   reset: vi.fn(async () => undefined),
   setTheme: vi.fn(async () => undefined),
   status: vi.fn(async () => ({ supported: false, authorization: 'notDetermined' })),
-  replaceAll: vi.fn(async () => ({ scheduled: [] })),
+  replaceAll: vi.fn(async () => ({ scheduled: [], missing: [] })),
   removeCalendar: vi.fn(async () => undefined),
 }));
 vi.mock('@plansays/capacitor-watch', () => ({

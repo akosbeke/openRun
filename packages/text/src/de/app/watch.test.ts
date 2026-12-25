@@ -9,7 +9,7 @@ const NOT_SENT =
 it('says how a run stands with the Watch', () => {
   expect(watch.run).toEqual({
     off: 'Die Synchronisierung mit der Apple Watch ist aus.',
-    onWatch: 'Auf deiner Apple Watch',
+    sent: 'An deine Apple Watch gesendet',
     weekBefore: 'Kommt in der Woche davor auf deine Watch',
     notSent: 'Öffne Plan Says Run, um den Lauf an deine Watch zu senden.',
     notAuthorized: 'Erlaube Plan Says Run in der Watch-App: Apps › Training › Verbundene Apps.',

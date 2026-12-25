@@ -28,15 +28,20 @@ const show = (state: WatchState, session: RunSession = inWindow) => {
 };
 
 describe('WatchStatus', () => {
-  it('says the run is on the watch when it was sent', () => {
+  it('says the run was sent to the watch', () => {
     show(synced({ at: AT, sessionIds: [inWindow.id] }));
-    expect(screen.getByText('On your Apple Watch')).toBeTruthy();
+    expect(screen.getByText('Sent to your Apple Watch')).toBeTruthy();
     expect(document.querySelector('.row-check')).toBeTruthy();
   });
 
   it.each([
     ['another run was sent', synced({ at: AT, sessionIds: [beyond.id] }), inWindow],
     ['the run is beyond the window', synced({ at: AT, sessionIds: [] }), beyond],
+    [
+      'the phone dropped the run',
+      synced({ at: AT, sessionIds: [], missing: [inWindow.id] }),
+      inWindow,
+    ],
     ['sending failed', synced({ at: AT, error: 'failed' }), inWindow],
     ['access is denied', { kind: 'denied' }, inWindow],
     ['sync is off', { kind: 'off' }, inWindow],
@@ -54,6 +59,19 @@ describe('WatchStatus', () => {
   it('asks to open Plan Says Run for a run in the window that was not sent', () => {
     show(synced({ at: AT, sessionIds: [] }));
     expect(screen.getByText('Open Plan Says Run to send it to your Watch.')).toBeTruthy();
+  });
+
+  it('says only the run the phone dropped could not be sent', () => {
+    const other = runs.find((r) => r.date >= TODAY && r.id !== inWindow.id) as RunSession;
+    const state = synced({ at: AT, sessionIds: [other.id], missing: [inWindow.id] });
+    show(state);
+    expect(
+      screen.getByText(
+        "Couldn't send to your Watch. Plan Says Run will try again the next time you open it.",
+      ),
+    ).toBeTruthy();
+    show(state, other);
+    expect(screen.getByText('Sent to your Apple Watch')).toBeTruthy();
   });
 
   it('offers to turn sync on when it is off', () => {

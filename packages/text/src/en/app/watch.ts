@@ -14,7 +14,7 @@ const ERRORS: Record<WatchErrorCode, string> = {
 const RUN_STATUSES: Record<WatchRunStatus, string> = {
   ...ERRORS,
   off: 'Apple Watch sync is off.',
-  onWatch: 'On your Apple Watch',
+  sent: 'Sent to your Apple Watch',
   weekBefore: 'Goes to your Watch in the week before',
   notSent: 'Open Plan Says Run to send it to your Watch.',
 };

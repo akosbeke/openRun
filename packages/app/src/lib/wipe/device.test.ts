@@ -85,7 +85,7 @@ describe('emptying the watch at launch', () => {
 
   it('stops the timer when the call answers in time', async () => {
     plugins.status.mockResolvedValue(authorized);
-    plugins.replaceAll.mockResolvedValue({ scheduled: [] });
+    plugins.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     expect(await capacitorWipeDevice().clearWatch()).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
     expect(error).not.toHaveBeenCalled();

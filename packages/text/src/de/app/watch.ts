@@ -22,7 +22,7 @@ export const WATCH: Text['watch'] = {
   run: {
     ...ERRORS,
     off: 'Die Synchronisierung mit der Apple Watch ist aus.',
-    onWatch: 'Auf deiner Apple Watch',
+    sent: 'An deine Apple Watch gesendet',
     weekBefore: 'Kommt in der Woche davor auf deine Watch',
     notSent: 'Öffne Plan Says Run, um den Lauf an deine Watch zu senden.',
   },

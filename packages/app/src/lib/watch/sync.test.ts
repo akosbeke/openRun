@@ -35,6 +35,7 @@ function fakePlugin(replaceAll?: ReplaceAll) {
       sessionId: w.sessionId,
       planId: `p${n++}`,
     })),
+    missing: [],
   });
   return {
     status: vi.fn<WatchSchedulerPlugin['status']>(),
@@ -182,6 +183,22 @@ describe('createWatchSync', () => {
     const ids = expected.map((w) => w.sessionId);
     expect(result).toEqual({ at: NOW.toISOString(), sessionIds: ids });
     expect(stored(SYNC_KEY)).toEqual(result);
+  });
+
+  it('keeps the workouts the phone dropped apart, and still records them', async () => {
+    const { watch, stored } = setup(async ({ workouts }) => {
+      const all = workouts.map((w) => ({ sessionId: w.sessionId, planId: `plan ${w.sessionId}` }));
+      return { scheduled: all.slice(1), missing: all.slice(0, 1) };
+    });
+    const [dropped, ...others] = watchSchedule([plan], TODAY, [], 'km').map((w) => w.sessionId);
+
+    const result = await watch.sync([plan], TODAY, [], [], 'km');
+
+    expect(others.length).toBeGreaterThan(0);
+    expect(result).toEqual({ at: NOW.toISOString(), sessionIds: others, missing: [dropped] });
+    expect(stored(SYNC_KEY)).toEqual(result);
+    // It may be on the watch after all, and its run must still find its session
+    expect(stored(SENT_KEY)).toHaveProperty([`plan ${dropped}`, 'plannedId'], dropped);
   });
 
   it('records each scheduled plan id with the workout sent', async () => {
@@ -393,7 +410,10 @@ describe('createWatchSync', () => {
     const held = new Promise<void>((resolve) => (release = resolve));
     const { plugin, watch } = setup(async ({ workouts }) => {
       if (plugin.replaceAll.mock.calls.length === 1) await held;
-      return { scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })) };
+      return {
+        scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })),
+        missing: [],
+      };
     });
     const days = [runs[4], runs[5], runs[6]].map((r) => r?.date ?? '');
 
@@ -423,6 +443,7 @@ describe('createWatchSync', () => {
         if (plugin.replaceAll.mock.calls.length === 1) await gate;
         return {
           scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })),
+          missing: [],
         };
       });
       const sync = watch.sync([plan], TODAY, [], [], 'km');
@@ -445,6 +466,7 @@ describe('createWatchSync', () => {
         if (plugin.replaceAll.mock.calls.length === 1) await gate;
         return {
           scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })),
+          missing: [],
         };
       });
       const running = watch.sync([plan], TODAY, [], [], 'km');
