@@ -349,6 +349,15 @@ describe('Workout', () => {
     expect(moveButton()).toBeTruthy();
   });
 
+  it('does not offer to move a treadmill run waiting for its speeds', () => {
+    const id = '2026-12-12-run-1';
+    const waits = { planId: 'p1', plannedId: id, sessionId: id, date: TODAY };
+    render(<Workout plan={benchmark} date={TODAY} id={id} {...props} pendingTreadmill={[waits]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const move = screen.getByRole<HTMLButtonElement>('button', { name: /^Move to another day/ });
+    expect(move.disabled).toBe(true);
+  });
+
   it('opens the move sheet from More', () => {
     show('2026-12-12-run-1');
     openMove();

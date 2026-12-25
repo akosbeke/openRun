@@ -17,7 +17,13 @@ vi.mock('@plansays/engine', async (importOriginal) => {
 const { benchmark } = fixturePlans;
 const TODAY = '2026-12-11';
 
-const show = (id: string, plan: Plan = benchmark, today: IsoDate = TODAY, until?: IsoDate) => {
+const show = (
+  id: string,
+  plan: Plan = benchmark,
+  today: IsoDate = TODAY,
+  until?: IsoDate,
+  pendingIds: readonly string[] = [],
+) => {
   const session = findSession(plan, id);
   if (session?.kind !== 'run' && session?.kind !== 'strength') {
     throw new Error(`expected a run or strength session ${id}`);
@@ -30,6 +36,7 @@ const show = (id: string, plan: Plan = benchmark, today: IsoDate = TODAY, until?
       plan={plan}
       session={session}
       today={today}
+      pendingIds={pendingIds}
       {...(until !== undefined && { until })}
       propose={propose}
       onMoved={onMoved}
@@ -94,8 +101,14 @@ describe('MoveSheet', () => {
 
   it('offers no day once the day of the session is over', () => {
     const session = findSession(benchmark, '2026-12-10-run-1') as RunSession;
-    expect(moveDays(benchmark, session, TODAY)).toEqual([]);
-    expect(moveDays(benchmark, session, '2026-12-10')[0]).toBe('2026-12-11');
+    expect(moveDays(benchmark, session, TODAY, [])).toEqual([]);
+    expect(moveDays(benchmark, session, '2026-12-10', [])[0]).toBe('2026-12-11');
+  });
+
+  it('turns off the day of a treadmill run waiting for its speeds', () => {
+    show('2026-12-15-run-1', benchmark, TODAY, undefined, ['2026-12-12-run-1']);
+    expect(day('Saturday 12 Dec').disabled).toBe(true);
+    expect(day('Sunday 13 Dec').disabled).toBe(false);
   });
 
   it('shows what is on each day, or rest', () => {
@@ -239,6 +252,7 @@ describe('MoveSheet', () => {
         plan={plan}
         session={run}
         today={TODAY}
+        pendingIds={[]}
         propose={vi.fn()}
         onMoved={vi.fn()}
         onClose={vi.fn()}

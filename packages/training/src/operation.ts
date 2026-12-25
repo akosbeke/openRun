@@ -169,7 +169,9 @@ function proposed(
   const next = chain.next?.plan;
   switch (body.op) {
     case 'moveSession':
-      return moveSession(plan, body.args.sessionId, body.args.toDate, chainEnd(plan, next));
+      return moveSession(plan, body.args.sessionId, body.args.toDate, chainEnd(plan, next), {
+        waiting,
+      });
     case 'shortenSession':
       return shortenSession(plan, body.args.sessionId, body.args.target, today);
     case 'easeOff':

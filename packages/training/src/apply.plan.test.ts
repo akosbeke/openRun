@@ -445,6 +445,22 @@ describe('proposalOf', () => {
     expect(proposalOf(start, body, { today: TODAY }, [])).toEqual(direct(currentOf(start).plan));
   });
 
+  it('moves no treadmill run that waits for its speeds, and swaps none away', () => {
+    const [first, second] = sessions(plan).filter((s) => s.kind === 'run' && s.date > TODAY) as [
+      RunSession,
+      RunSession,
+    ];
+    const move = (s: RunSession, day: IsoDate): PlanChangeBody => ({
+      op: 'moveSession',
+      args: { sessionId: s.id, toDate: day },
+    });
+    const tried = (body: PlanChangeBody, waiting: readonly string[]) => () =>
+      proposalOf(doc, body, { today: TODAY }, waiting);
+    expect(tried(move(second, first.date), [])).not.toThrow();
+    expect(tried(move(second, first.date), [first.id])).toThrow(InvalidRequestError);
+    expect(tried(move(first, second.date), [first.id])).toThrow(InvalidRequestError);
+  });
+
   it('makeOperation stamps the engine version, today, the time and the waiting runs', () => {
     expect(make({ op: 'dismissGoal', args: {} }, ['s1'])).toEqual({
       op: 'dismissGoal',

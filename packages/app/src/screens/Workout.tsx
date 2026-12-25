@@ -220,6 +220,7 @@ function Page({
           plan={plan}
           session={session}
           today={today}
+          pendingIds={ctx.pendingIds}
           {...(until !== undefined && { until })}
           onMove={() => setSheet('move')}
           onShorten={() => setSheet('shorten')}
@@ -234,6 +235,7 @@ function Page({
           plan={plan}
           session={movable}
           today={today}
+          pendingIds={ctx.pendingIds}
           {...(until !== undefined && { until })}
           propose={propose}
           onMoved={(id) => go({ name: 'workout', id }, date, { replace: true })}

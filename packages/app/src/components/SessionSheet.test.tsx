@@ -28,6 +28,7 @@ const show = (
       plan={plan}
       session={session}
       today={today}
+      pendingIds={[]}
       {...(until !== undefined && { until })}
       onMove={onMove}
       onShorten={onShorten}

@@ -821,8 +821,16 @@ function movers(
 const sessionById = (plan: Plan, id: string): Session | undefined =>
   plan.weeks.flatMap((w) => w.sessions).find((s) => s.id === id);
 
+// Logged, or done on a treadmill and waiting for its speeds
+const isDone = (plan: Plan, id: string, waiting: readonly string[]): boolean =>
+  waiting.includes(id) || logFor(plan, id) !== undefined;
+
 // The session, or why it cannot move to any day
-function movableSession(plan: Plan, sessionId: string): Movable | InvalidRequestError {
+function movableSession(
+  plan: Plan,
+  sessionId: string,
+  waiting: readonly string[],
+): Movable | InvalidRequestError {
   const session = sessionById(plan, sessionId);
   if (!session)
     return new InvalidRequestError('sessionId', 'is not a session of the plan', {
@@ -842,7 +850,7 @@ function movableSession(plan: Plan, sessionId: string): Movable | InvalidRequest
   }
   if (!isMovable(session))
     return new InvalidRequestError('sessionId', 'a race cannot move', { code: 'move-race' });
-  if (logFor(plan, sessionId)) {
+  if (isDone(plan, sessionId, waiting)) {
     return new InvalidRequestError('sessionId', 'a logged session cannot move', {
       code: 'move-logged',
     });
@@ -855,6 +863,7 @@ function dayRefusal(
   plan: Plan,
   session: Movable,
   toDate: IsoDate,
+  waiting: readonly string[],
   recorded = false,
 ): InvalidRequestError | undefined {
   if (toDate === session.date) {
@@ -885,7 +894,7 @@ function dayRefusal(
     return new InvalidRequestError('toDate', 'is a tune-up race day', { code: 'move-on-tune-up' });
   }
   const { going, returning } = movers(plan, session, toDate, recorded);
-  if (returning.some((s) => logFor(plan, s.id))) {
+  if (returning.some((s) => isDone(plan, s.id, waiting))) {
     return new InvalidRequestError('toDate', 'holds a logged session', { code: 'move-on-logged' });
   }
   if (
@@ -901,16 +910,21 @@ function dayRefusal(
   return undefined;
 }
 
-// The days moveSession accepts, in order; past days are the caller's to drop. until: as there. Doesn't
-// check the plan, as a page asks this for every session it shows. Throws when no week holds the
-// session's planned day, so it takes the whole plan, not one cut by cutPlanAt
-export function moveDays(plan: Plan, sessionId: string, until?: IsoDate): IsoDate[] {
+// The days moveSession accepts, in order; past days are the caller's to drop. until, waiting: as
+// there. Doesn't check the plan, as a page asks this for every session it shows. Throws when no week
+// holds the session's planned day, so it takes the whole plan, not one cut by cutPlanAt
+export function moveDays(
+  plan: Plan,
+  sessionId: string,
+  until?: IsoDate,
+  waiting: readonly string[] = [],
+): IsoDate[] {
   if (until !== undefined) isoDate(until, 'until');
-  const session = movableSession(plan, sessionId);
+  const session = movableSession(plan, sessionId, waiting);
   if (session instanceof InvalidRequestError) return [];
   const monday = mondayOf(homeWeek(plan, session).startDate);
   return Array.from({ length: 21 }, (_, i) => addDays(monday, i - 7)).filter(
-    (day) => (until === undefined || day <= until) && !dayRefusal(plan, session, day),
+    (day) => (until === undefined || day <= until) && !dayRefusal(plan, session, day, waiting),
   );
 }
 
@@ -920,13 +934,18 @@ const totalsOf = ({ plannedDurationS, plannedDistanceM }: Week): WeekTotals => (
 });
 
 // until: the last day the plan runs in its chain, such as an open-ended base whose follower takes
-// over mid-week. recorded: a recorded run makes the move; across weeks it then swaps no strength
+// over mid-week. recorded: a recorded run makes the move; across weeks it then swaps no strength.
+// waiting: ids of sessions done on a treadmill whose speeds are still to be typed; they stay on their
+// day, as a logged session does
 export function moveSession(
   plan: Plan,
   sessionId: string,
   toDate: IsoDate,
   until?: IsoDate,
-  { recorded = false }: { readonly recorded?: boolean } = {},
+  {
+    recorded = false,
+    waiting = [],
+  }: { readonly recorded?: boolean; readonly waiting?: readonly string[] } = {},
 ): Proposal {
   checkedInput(plan);
   isoDate(toDate, 'toDate');
@@ -936,9 +955,9 @@ export function moveSession(
       params: { until },
     });
   }
-  const session = movableSession(plan, sessionId);
+  const session = movableSession(plan, sessionId, waiting);
   if (session instanceof InvalidRequestError) throw session;
-  const refusal = dayRefusal(plan, session, toDate, recorded);
+  const refusal = dayRefusal(plan, session, toDate, waiting, recorded);
   if (refusal) throw refusal;
   const { going, returning } = movers(plan, session, toDate, recorded);
   const leaving: readonly Session[] = [...going, ...returning];

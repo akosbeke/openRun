@@ -36,6 +36,7 @@ export const SessionSheet: FC<{
   plan: Plan;
   session: Session;
   today: IsoDate;
+  pendingIds: readonly string[];
   // The plan's last day in its chain
   until?: IsoDate;
   onMove: () => void;
@@ -44,7 +45,19 @@ export const SessionSheet: FC<{
   time?: StartTime;
   onStartTime: () => void;
   onClose: () => void;
-}> = ({ plan, session, today, until, onMove, onShorten, onHeat, time, onStartTime, onClose }) => {
+}> = ({
+  plan,
+  session,
+  today,
+  pendingIds,
+  until,
+  onMove,
+  onShorten,
+  onHeat,
+  time,
+  onStartTime,
+  onClose,
+}) => {
   const text = useText();
   const { adjust } = text;
   const words = adjust.sessionOption;
@@ -52,7 +65,7 @@ export const SessionSheet: FC<{
     id: 'move',
     icon: 'swap',
     title: words.move.title,
-    ...(moveDays(plan, movable, today, until).length > 0
+    ...(moveDays(plan, movable, today, pendingIds, until).length > 0
       ? { sub: words.move.sub, onSelect: onMove }
       : { sub: words.move.noFreeDay }),
   });

@@ -11,29 +11,34 @@ import { Row } from './ui/Row';
 
 export type Movable = RunSession | StrengthSession;
 
-// The days a session can move to: the engine's from today on, and none once its own day is over
+// The days a session can move to: the engine's from today on, and none once its own day is over.
+// waiting: the treadmill runs waiting for their speeds
 export const moveDays = (
   plan: Plan,
   session: Movable,
   today: IsoDate,
+  waiting: readonly string[],
   until?: IsoDate,
 ): IsoDate[] =>
-  session.date < today ? [] : acceptedDays(plan, session.id, until).filter((date) => date >= today);
+  session.date < today
+    ? []
+    : acceptedDays(plan, session.id, until, waiting).filter((date) => date >= today);
 
 export const MoveSheet: FC<{
   plan: Plan;
   session: Movable;
   today: IsoDate;
+  pendingIds: readonly string[];
   // The plan's last day in its chain, as when a lined-up plan takes over mid-week
   until?: IsoDate;
   propose: Propose;
   onMoved: (newId: string) => void;
   onClose: () => void;
-}> = ({ plan, session, today, until, propose, onMoved, onClose }) => {
+}> = ({ plan, session, today, pendingIds, until, propose, onMoved, onClose }) => {
   const unit = useUnit();
   const text = useText();
   const [error, setError] = useProblem();
-  const days = moveDays(plan, session, today, until);
+  const days = moveDays(plan, session, today, pendingIds, until);
   // The days in its range, also those that are off
   const weeks = plan.weeks
     .map((week) => ({

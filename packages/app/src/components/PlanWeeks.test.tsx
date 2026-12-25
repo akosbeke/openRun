@@ -528,13 +528,17 @@ describe('dragging a session', () => {
 
   const showDraggable = (
     plan: Plan = benchmark,
-    { today = TODAY, ...options }: Options & { today?: IsoDate } = {},
+    {
+      today = TODAY,
+      pendingIds = [],
+      ...options
+    }: Options & { today?: IsoDate; pendingIds?: readonly string[] } = {},
   ) => {
     const { propose, proposed } = proposing(plan, today);
     const result = render(
       <PlanWeeks
         plan={plan}
-        ctx={{ plan, today, pendingIds: [] }}
+        ctx={{ plan, today, pendingIds }}
         activities={[]}
         href={(id) => `#/workout/${id}`}
         drag={{ plan, propose }}
@@ -650,6 +654,15 @@ describe('dragging a session', () => {
     const { proposed } = showDraggable();
     dragOver('2026-12-08', '2026-12-09');
     fireEvent.mouseMove(window, { clientX: 100, clientY: y('2026-12-08') });
+    drop('2026-12-08');
+    expect(proposed).not.toHaveBeenCalled();
+  });
+
+  it('a treadmill run waiting for its speeds stays on its day', () => {
+    const { proposed } = showDraggable(benchmark, { pendingIds: ['2026-12-08-run-1'] });
+    expect(document.querySelector('[data-drag-id="2026-12-08-run-1"]')).toBeNull();
+    dragOver('2026-12-12', '2026-12-08');
+    expect(marked('off')).toContain('2026-12-08');
     drop('2026-12-08');
     expect(proposed).not.toHaveBeenCalled();
   });
