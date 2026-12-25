@@ -91,6 +91,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
       },
       startTime: { title: 'Kezdési idő', notSet: 'Nincs megadva' },
     },
+    sessionRecorded: 'Már rögzítve',
 
     preview: PREVIEW,
     // The first and the last day of time away or at altitude

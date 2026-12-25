@@ -314,6 +314,10 @@ export function logFor(plan: Plan, sessionId: string): SessionLog | undefined {
   return plan.log?.find((l) => l.sessionId === sessionId);
 }
 
+// Logged, or done on a treadmill and waiting for its speeds
+export const isDone = (plan: Plan, id: string, waiting: readonly string[]): boolean =>
+  waiting.includes(id) || logFor(plan, id) !== undefined;
+
 // Drops the entries the plan's sessions no longer match, and a dismissal of a dropped entry;
 // a missed-run dismissal is keyed by date and stays
 export function pruneLog(plan: Plan): Plan {

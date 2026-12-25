@@ -16,6 +16,7 @@ const show = (
   until?: IsoDate,
   plan: Plan = benchmark,
   time?: StartTime,
+  pendingIds: readonly string[] = [],
 ) => {
   const session = findSession(plan, id);
   if (!session) throw new Error(`expected a session ${id}`);
@@ -28,7 +29,7 @@ const show = (
       plan={plan}
       session={session}
       today={today}
-      pendingIds={[]}
+      pendingIds={pendingIds}
       {...(until !== undefined && { until })}
       onMove={onMove}
       onShorten={onShorten}
@@ -110,6 +111,17 @@ describe('SessionSheet', () => {
     cleanup();
     show(run, '2026-12-16');
     expect(rows()).toContainEqual(['Hot day In the past ', true]);
+  });
+
+  it('only lets a start time be set for a treadmill run waiting for its speeds', () => {
+    const run = '2026-12-15-run-1';
+    show(run, '2026-12-15', undefined, benchmark, undefined, [run]);
+    expect(rows()).toEqual([
+      ['Move to another day Already recorded ', true],
+      ['Shorten Already recorded ', true],
+      ['Hot day Already recorded ', true],
+      ['Start time Not set ', false],
+    ]);
   });
 
   it('turns Hot day off for a run without pace targets, unless the day is already hot', () => {

@@ -461,6 +461,26 @@ describe('proposalOf', () => {
     expect(tried(move(first, second.date), [first.id])).toThrow(InvalidRequestError);
   });
 
+  it.each<[string, PlanChangeBody]>([
+    ['shortened', { op: 'shortenSession', args: { sessionId: run.id, target: { seconds } } }],
+    ['shortened for an activity', { op: 'shortenForActivity', args: { suggestion } }],
+    ['eased for an activity', { op: 'easeForActivity', args: { suggestion } }],
+    ['eased for the heat', { op: 'hotDay', args: { day: { date: run.date, celsius: 30 } } }],
+  ])('a treadmill run that waits for its speeds is not %s', (_, body) => {
+    const tried = (waiting: readonly string[]) => () =>
+      proposalOf(doc, body, { today: TODAY }, waiting);
+    expect(tried([])).not.toThrow();
+    expect(tried([run.id])).toThrow(/^a logged session cannot be|^cannot be shortened/);
+  });
+
+  it('keeps the heat of a treadmill run that waits for its speeds', () => {
+    const body: PlanChangeBody = { op: 'clearHotDay', args: { date: run.date } };
+    expect(() => proposalOf(docOf(hot), body, { today: TODAY }, [])).not.toThrow();
+    expect(() => proposalOf(docOf(hot), body, { today: TODAY }, [run.id])).toThrow(
+      'a logged session cannot be eased',
+    );
+  });
+
   it('makeOperation stamps the engine version, today, the time and the waiting runs', () => {
     expect(make({ op: 'dismissGoal', args: {} }, ['s1'])).toEqual({
       op: 'dismissGoal',

@@ -111,13 +111,27 @@ const answered = (plan: Plan, proposal: Proposal, sessionId: string): Proposal =
     activityDismissed: { plannedId: plannedId(run) },
   });
 };
-export function shortenForActivity(plan: Plan, s: ActivitySuggestion, today: IsoDate): Proposal {
-  const limits = shortenLimits(plan, s.sessionId, today);
+
+export function shortenForActivity(
+  plan: Plan,
+  s: ActivitySuggestion,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal {
+  const limits = shortenLimits(plan, s.sessionId, today, waiting);
   if (!limits)
     throw new InvalidRequestError('sessionId', 'cannot be shortened', { code: 'cannot-shorten' });
   const seconds = Math.max(limits.minS, Math.round(limits.currentS * ACTIVITY_SHORTEN_TO));
-  return answered(plan, shortenSession(plan, s.sessionId, { seconds }, today), s.sessionId);
+  return answered(
+    plan,
+    shortenSession(plan, s.sessionId, { seconds }, today, waiting),
+    s.sessionId,
+  );
 }
 
-export const easeForActivity = (plan: Plan, s: ActivitySuggestion, today: IsoDate): Proposal =>
-  answered(plan, easeSession(plan, s.sessionId, today), s.sessionId);
+export const easeForActivity = (
+  plan: Plan,
+  s: ActivitySuggestion,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal => answered(plan, easeSession(plan, s.sessionId, today, waiting), s.sessionId);

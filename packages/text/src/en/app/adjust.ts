@@ -92,6 +92,8 @@ export function adjustText(f: Format, plural: Plural, plan: PlanText) {
       },
       startTime: { title: 'Start time', notSet: 'Not set' },
     },
+    // A treadmill run waiting for its speeds: why it can't be moved, shortened or eased
+    sessionRecorded: 'Already recorded',
 
     // shared.previewChange, where the button has less room
     preview: 'Preview',

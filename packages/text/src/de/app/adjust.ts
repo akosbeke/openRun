@@ -92,6 +92,7 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
       },
       startTime: { title: 'Startzeit', notSet: 'Nicht festgelegt' },
     },
+    sessionRecorded: 'Schon aufgezeichnet',
 
     preview: 'Vorschau',
     from: 'Von',

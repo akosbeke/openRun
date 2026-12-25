@@ -12,7 +12,7 @@ import { seaLevel } from './conditions.js';
 import { InvalidRequestError } from './errors.js';
 import { getTemplate, sessionPurpose } from './library.js';
 import type { Template } from './library.js';
-import { logFor } from './log.js';
+import { isDone } from './log.js';
 import { checkedInput, checkedProposal, isoDate } from './operations.js';
 import type { Problem } from './problem.js';
 import { unitOn } from './records.js';
@@ -45,6 +45,7 @@ function shortenable(
   plan: Plan,
   sessionId: string,
   today: IsoDate,
+  waiting: readonly string[],
   action: Action = 'shorten',
 ): { readonly week: Week; readonly run: RunSession } | Refusal {
   const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === sessionId));
@@ -61,7 +62,7 @@ function shortenable(
     return refused(`a time trial cannot be ${DONE[action]}`, { code: 'time-trial', params });
   }
   if (session.date < today) return refused('is in the past', { code: 'session-past' });
-  if (logFor(plan, sessionId)) {
+  if (isDone(plan, sessionId, waiting)) {
     return refused(`a logged session cannot be ${DONE[action]}`, {
       code: 'session-logged',
       params,
@@ -247,15 +248,18 @@ function withRun(plan: Plan, week: Week, sessionId: string, run: RunSession): Pr
   return checkedProposal(plan, markHomeWeeks(plan, proposed, 'shortened'));
 }
 
+// waiting: ids of sessions done on a treadmill whose speeds are still to be typed; they stay as they
+// are, as a logged session does
 export function shortenSession(
   plan: Plan,
   sessionId: string,
   target: ShortenTarget,
   today: IsoDate,
+  waiting: readonly string[] = [],
 ): Proposal {
   checkedInput(plan);
   isoDate(today, 'today');
-  const found = shortenable(plan, sessionId, today);
+  const found = shortenable(plan, sessionId, today, waiting);
   if ('problem' in found) {
     throw new InvalidRequestError('sessionId', found.message, found.problem);
   }
@@ -316,10 +320,11 @@ export function shortenLimits(
   plan: Plan,
   sessionId: string,
   today: IsoDate,
+  waiting: readonly string[] = [],
 ): ShortenLimits | undefined {
   checkedInput(plan);
   isoDate(today, 'today');
-  const found = shortenable(plan, sessionId, today);
+  const found = shortenable(plan, sessionId, today, waiting);
   if ('problem' in found) return undefined;
   const { week, run } = found;
   const currentS = run.estimatedDurationS;
@@ -334,7 +339,7 @@ export function shortenLimits(
 
 // Whether easeSession would take the run: a run that is not logged, not past, not a time trial
 export const isEasable = (plan: Plan, sessionId: string, today: IsoDate): boolean =>
-  'run' in shortenable(plan, sessionId, today);
+  'run' in shortenable(plan, sessionId, today, []);
 
 // The run as an easy run of the same length, without pace targets when it had none
 function eased(plan: Plan, week: Week, run: RunSession): RunSession {
@@ -352,18 +357,23 @@ const efforts = (run: RunSession): number[] =>
 export function canEase(plan: Plan, sessionId: string, today: IsoDate): boolean {
   checkedInput(plan);
   isoDate(today, 'today');
-  const found = shortenable(plan, sessionId, today, 'ease');
+  const found = shortenable(plan, sessionId, today, [], 'ease');
   if ('problem' in found) return false;
   const run = seaLevel(found.run);
   const easy = eased(plan, found.week, run);
   return easy.templateId !== run.templateId || efforts(easy).join() !== efforts(run).join();
 }
 
-// The run keeps its length and becomes an easy run
-export function easeSession(plan: Plan, sessionId: string, today: IsoDate): Proposal {
+// The run keeps its length and becomes an easy run. waiting: as in shortenSession
+export function easeSession(
+  plan: Plan,
+  sessionId: string,
+  today: IsoDate,
+  waiting: readonly string[] = [],
+): Proposal {
   checkedInput(plan);
   isoDate(today, 'today');
-  const found = shortenable(plan, sessionId, today, 'ease');
+  const found = shortenable(plan, sessionId, today, waiting, 'ease');
   if ('problem' in found) {
     throw new InvalidRequestError('sessionId', found.message, found.problem);
   }

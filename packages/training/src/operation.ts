@@ -173,7 +173,7 @@ function proposed(
         waiting,
       });
     case 'shortenSession':
-      return shortenSession(plan, body.args.sessionId, body.args.target, today);
+      return shortenSession(plan, body.args.sessionId, body.args.target, today, waiting);
     case 'easeOff':
       return easeOff(plan, body.args.window, today, waiting);
     case 'goAway':
@@ -198,9 +198,9 @@ function proposed(
     case 'removeActivity':
       return removeActivity(plan, body.args.sessionId, today);
     case 'hotDay':
-      return hotDay(plan, body.args.day, today);
+      return hotDay(plan, body.args.day, today, waiting);
     case 'clearHotDay':
-      return clearHotDay(plan, body.args.date, today);
+      return clearHotDay(plan, body.args.date, today, waiting);
     case 'atAltitude':
       return atAltitude(plan, body.args.stay, today);
     case 'recalibrate':
@@ -211,9 +211,9 @@ function proposed(
       }
       return recalibrate(plan, body.args.result, today, waiting);
     case 'shortenForActivity':
-      return shortenForActivity(plan, body.args.suggestion, today);
+      return shortenForActivity(plan, body.args.suggestion, today, waiting);
     case 'easeForActivity':
-      return easeForActivity(plan, body.args.suggestion, today);
+      return easeForActivity(plan, body.args.suggestion, today, waiting);
     case 'changeUnit':
       return changeUnit(plan, { from: body.args.from, unit: body.args.unit }, today, waiting);
   }
