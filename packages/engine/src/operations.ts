@@ -33,10 +33,11 @@ import type { ProblemDate } from './problem.js';
 import { buildProfile } from './profile.js';
 import { isWeekScoped, weekOfReason, withWeek } from './reasons.js';
 import { checkRecords, checkRunDays, runDaysOn, styleOn, unitOn } from './records.js';
+import { isHardRole } from './skeleton.js';
 import type { Role } from './skeleton.js';
 import { sessionId } from './steps.js';
 import { BASE_EXTEND_WEEKS, LEVEL_LIMITS, LOADED_PHASES, MAX_BASE_WEEKS } from './tables.js';
-import { placeTuneUp } from './tuneup.js';
+import { easeBesideTuneUps, placeTuneUp } from './tuneup.js';
 import type {
   DistanceUnit,
   Fitness,
@@ -229,13 +230,16 @@ function byDays(plan: Plan, weeks: readonly Week[]): { days: RunDays; weeks: Wee
   return groups;
 }
 
-// What a week's Sunday held, as the layout of the next week sees it
-function sundayRole(w: Week): Role {
+// What a week's Sunday holds, as the layout of the next week sees it. A hard run moved off it still
+// counts, as it can come back. `planned` is the week as it was planned
+function sundayRole(w: Week, planned: Week): Role {
   const sunday = addDays(mondayOf(w.startDate), 6);
   const held = w.sessions.filter((s) => s.date === sunday);
   if (held.some((s) => s.kind === 'race' || s.kind === 'tuneUp')) return 'race';
-  const run = held.find((s): s is RunSession => s.kind === 'run');
-  return run ? getTemplate(run.templateId).role : 'rest';
+  const roles = [...held, ...planned.sessions.filter((s) => plannedDate(s) === sunday)]
+    .filter((s): s is RunSession => s.kind === 'run')
+    .map((s) => getTemplate(s.templateId).role);
+  return roles.find(isHardRole) ?? roles[0] ?? 'rest';
 }
 
 // A plan on `days` that continues from the weeks `before` it. It is told the Sunday before its
@@ -260,6 +264,8 @@ function continued(
     return exempt.has(w.index) ? [] : [planned[i] as Week];
   });
   const reference = changed ? counted.filter(isLoaded).at(-1) : undefined;
+  const at = before.length - 1;
+  const lastPlanned = (last === plan.weeks[at] ? planned[at] : last) as Week;
   const onDays = { ...request, runner: { ...request.runner, ...days } };
   // Weeks past the stored plan keep the style and unit of its last week
   const startOf = (index: number): IsoDate =>
@@ -268,7 +274,7 @@ function continued(
     styleOn: (i) => styleOn(plan, startOf(i)),
     unitOn: (i) => unitOn(plan, startOf(i)),
     ...(last && {
-      previousSunday: (i) => (i === last.index + 1 ? sundayRole(last) : undefined),
+      previousSunday: (i) => (i === last.index + 1 ? sundayRole(last, lastPlanned) : undefined),
     }),
   };
   // The uncapped plan has the same phases and cutbacks, also past the end of the stored plan
@@ -920,7 +926,9 @@ export function moveSession(
     ];
     return crosses ? withSessions(w, sessions) : { ...w, sessions: sortSessions(sessions) };
   };
-  const proposal = checkedProposal(plan, { ...plan, weeks: plan.weeks.map(placed) });
+  const returned = arriving.filter((s) => s.movedFrom === undefined).map((s) => s.id);
+  const moved = { ...plan, weeks: plan.weeks.map(placed) };
+  const proposal = checkedProposal(plan, easeBesideTuneUps(moved, returned));
   const weekChanges = plan.weeks.flatMap((w, i) => {
     const before = totalsOf(w);
     const after = totalsOf(proposal.proposed.weeks[i] as Week);

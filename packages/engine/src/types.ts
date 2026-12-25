@@ -501,7 +501,7 @@ export interface Proposal {
   readonly proposed: Plan;
   readonly diff: PlanDiff;
   readonly warnings: readonly Reason[];
-  readonly weekChanges?: readonly WeekChange[]; // a move across weeks: those whose totals change, in order
+  readonly weekChanges?: readonly WeekChange[]; // a move: the weeks whose totals change, in order
 }
 
 export interface RecordedStep {

@@ -15,11 +15,13 @@ import {
   extendPlan,
   moveDays,
   moveSession,
+  plannedId,
   recalibrate,
   regenerateFrom,
   relocated,
   repeatWeek,
 } from './operations.js';
+import { runDaysOn } from './records.js';
 import { changeStyle } from './restyle.js';
 import { changeUnit } from './reunit.js';
 import { addActivity } from './plannedactivity.js';
@@ -781,6 +783,114 @@ describe('rebuilt weeks', () => {
       const undone = undoPlan(before, logSession(after, entry, run.date));
       expect(() => checkPlan(undone)).not.toThrow();
       expect(undone.log).toHaveLength(1);
+    });
+  });
+});
+
+describe('moving a run back after the plan changed', () => {
+  const today = '2026-12-01';
+  const all = (p: Plan): Session[] => p.weeks.flatMap((w) => w.sessions);
+  const runOn = (p: Plan, date: IsoDate): RunSession => {
+    const run = p.weeks.flatMap(runsOf).find((s) => s.date === date);
+    if (!run) throw new Error(`no run on ${date}`);
+    return run;
+  };
+  const roleOn = (p: Plan, date: IsoDate) => getTemplate(runOn(p, date).templateId).role;
+  const move = (p: Plan, from: IsoDate, to: IsoDate): Plan =>
+    moveSession(p, runOn(p, from).id, to).proposed;
+
+  // The long run of week 5 is on Sunday 17 January
+  const marathon = generatePlan(RUNNERS.marathon315);
+  const longRunOn = (longRunDay: RunDays['longRunDay'], p: Plan): Plan => {
+    const days = { ...runDaysOn(p, '2027-01-18'), longRunDay };
+    return changeDays(p, { from: '2027-01-18', days }, '2027-01-04').proposed;
+  };
+
+  it.each<RunDays['longRunDay']>(['mon', 'thu'])(
+    'gives the plan of an unmoved run when the long run day became %s',
+    (day) => {
+      const changed = longRunOn(day, move(marathon, '2027-01-17', '2027-01-13'));
+      expect(roleOn(changed, '2027-01-17')).toBe('easy');
+      const back = move(changed, '2027-01-13', '2027-01-17');
+      expect(back.weeks).toEqual(longRunOn(day, marathon).weeks);
+    },
+  );
+
+  it('keeps Monday easy while the long run of the Sunday before is on another day', () => {
+    const changed = longRunOn('mon', move(marathon, '2027-01-17', '2027-01-16'));
+    expect(roleOn(changed, '2027-01-18')).toBe('easy');
+  });
+
+  it('eases a hard run that comes back to the day before a tune-up race', () => {
+    const race = { date: '2026-12-13', distanceM: 5000 };
+    const swapped = move(plan, '2026-12-12', '2026-11-30');
+    const raced = addTuneUp(swapped, race, today).proposed;
+    expect(runOn(raced, '2026-11-30').quality).toBe(true);
+
+    const back = move(raced, '2026-11-30', '2026-12-12');
+    const expected = addTuneUp(plan, race, today).proposed;
+    expect(runOn(back, '2026-12-12')).toEqual(runOn(expected, '2026-12-12'));
+    expect(all(back).filter((s) => s.kind === 'tuneUp')).toEqual(
+      all(expected).filter((s) => s.kind === 'tuneUp'),
+    );
+  });
+
+  describe('beside a tune-up race', () => {
+    const strengthOn = (p: Plan, date: IsoDate) =>
+      all(p).find((s) => s.kind === 'strength' && s.date === date);
+    const race = (p: Plan, date: IsoDate): Plan =>
+      addTuneUp(p, { date, distanceM: 5000 }, today).proposed;
+
+    it.each(['run', 'strength'] as const)(
+      'a %s moved away and back gives the same plan',
+      (kind) => {
+        const raced = race(plan, '2026-12-08');
+        const beside = all(raced).filter(
+          (s) => s.kind === kind && s.date >= '2026-12-07' && s.date <= '2026-12-12',
+        );
+        expect(beside.length).toBeGreaterThan(0);
+        for (const s of beside) {
+          for (const to of moveDays(raced, s.id)) {
+            const away = moveSession(raced, s.id, to).proposed;
+            const there = all(away).find((x) => x.kind === kind && plannedId(x) === plannedId(s));
+            if (!there) throw new Error(`${s.id} is gone on ${to}`);
+            expect(moveSession(away, there.id, s.date).proposed.weeks).toEqual(raced.weeks);
+          }
+        }
+      },
+    );
+
+    it('keeps a strength session that comes back, and leaves a done run on its day alone', () => {
+      const lower = strengthOn(plan, '2026-12-10') as Session;
+      const raced = race(moveSession(plan, lower.id, '2026-11-30').proposed, '2026-12-09');
+      const run = runOn(raced, '2026-12-10');
+      const done = logSession(
+        raced,
+        { sessionId: run.id, date: run.date, status: 'done', effort: 5 },
+        '2026-12-10',
+      );
+      const away = strengthOn(done, '2026-11-30') as Session;
+      const back = moveSession(done, away.id, '2026-12-10').proposed;
+      expect(strengthOn(back, '2026-12-10')).toEqual(lower);
+      expect(runOn(back, '2026-12-10')).toEqual(runOn(done, '2026-12-10'));
+    });
+
+    it('makes heavy lower strength light when it comes back to the day before', () => {
+      const lower = strengthOn(plan, '2026-12-10') as Session;
+      const raced = race(moveSession(plan, lower.id, '2026-11-30').proposed, '2026-12-11');
+      const away = strengthOn(raced, '2026-11-30') as Session;
+      const back = moveSession(raced, away.id, '2026-12-10').proposed;
+      expect(strengthOn(back, '2026-12-10')).toMatchObject({ type: 'core', intensity: 'light' });
+    });
+
+    it('eases a long run that the race had shortened on another day', () => {
+      const raced = race(move(plan, '2026-12-07', '2026-12-10'), '2026-12-08');
+      expect(roleOn(raced, '2026-12-10')).toBe('long');
+      const back = move(raced, '2026-12-10', '2026-12-07');
+      expect(roleOn(back, '2026-12-07')).toBe('easy');
+      const codes = runOn(back, '2026-12-07').why.map((r) => r.code);
+      expect(codes).toContain('TUNE_UP_BEFORE');
+      expect(codes).not.toContain('TUNE_UP_AFTER');
     });
   });
 });
