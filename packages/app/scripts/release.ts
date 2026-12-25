@@ -33,16 +33,22 @@ export function compareVersions(a: string, b: string): number {
   return a.localeCompare(b, 'en', { numeric: true });
 }
 
+const badHeading = (heading: string) =>
+  new Error(`CHANGELOG.md: "${heading}" is not like "## 1.0.0 - 2026-12-31"`);
+
 export function sections(changelog: string): Section[] {
-  return changelog
-    .replaceAll('\r\n', '\n')
+  const text = changelog.replaceAll('\r\n', '\n');
+  // Such as "##1.0.0", which would pass for text and publish nothing
+  const mistyped = /^(?!## )#+ *v?\d+\.\d+\.\d+.*/m.exec(text)?.[0];
+  if (mistyped !== undefined) throw badHeading(mistyped);
+  return text
     .split(/^(?=## )/m)
     .filter((part) => part.startsWith('## '))
     .map((part) => {
       const [heading = '', ...lines] = part.split('\n');
       const [, version, date] = /^## (\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})$/.exec(heading) ?? [];
       if (version === undefined || date === undefined) {
-        throw new Error(`CHANGELOG.md: "${heading}" is not like "## 1.0.0 - 2026-12-31"`);
+        throw badHeading(heading);
       }
       return { version, date, notes: lines.join('\n').trim() };
     });

@@ -42,12 +42,17 @@ The server first.
     expect(sections('# Changelog\n\nWhat this file is.\n')).toEqual([]);
   });
 
-  it.each(['## 1.0 - 2026-12-31', '## v1.0.0 - 2026-12-31', '## 1.0.0', '## Unreleased'])(
-    'refuses the heading "%s"',
-    (heading) => {
-      expect(() => sections(`${heading}\n\nNotes\n`)).toThrow(heading);
-    },
-  );
+  it.each([
+    '## 1.0 - 2026-12-31',
+    '## v1.0.0 - 2026-12-31',
+    '## 1.0.0',
+    '## Unreleased',
+    '##1.0.0 - 2026-12-31',
+    '# 1.0.0 - 2026-12-31',
+    '### v1.0.0',
+  ])('refuses the heading "%s"', (heading) => {
+    expect(() => sections(`${heading}\n\nNotes\n`)).toThrow(heading);
+  });
 });
 
 describe('stepsFor', () => {

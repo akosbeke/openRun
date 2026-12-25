@@ -20,6 +20,12 @@ it.each([
     '1.0.0+28247f5b',
   ],
   ['the commit of the release tag', {}, { commit: SHA, tags: ['v1.0.0'] }, '1.0.0'],
+  [
+    'the commit of the release tag, also when it is given',
+    { COMMIT: SHA, CF_PAGES_COMMIT_SHA: SHA },
+    { commit: SHA, tags: ['v1.0.0'] },
+    '1.0.0',
+  ],
   ['a commit of an older tag', {}, { commit: SHA, tags: ['v0.9.0'] }, '1.0.0+28247f5b'],
   ['a build without git', {}, undefined, '1.0.0'],
   ['an empty COMMIT', { COMMIT: '' }, { commit: SHA, tags: [] }, '1.0.0+28247f5b'],
@@ -31,8 +37,15 @@ describe('gitState', () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(`${tmpdir()}/app-version-`);
+    // A git hook sets these: the commit and the tag below would go to the real repository
+    for (const name of Object.keys(process.env)) {
+      if (name.startsWith('GIT_')) vi.stubEnv(name, undefined);
+    }
   });
-  afterEach(() => rmSync(dir, { recursive: true }));
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true });
+  });
 
   it('is undefined outside a repository', () => {
     expect(gitState(dir)).toBeUndefined();

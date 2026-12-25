@@ -17,3 +17,10 @@ it('leaves the version of the App target to the xcconfig files', () => {
   expect(project.match(/MARKETING_VERSION =/g)).toHaveLength(6);
   expect(project.match(/CURRENT_PROJECT_VERSION =/g)).toHaveLength(6);
 });
+
+it('has a version to fall back on, before the file that ios:sync writes', () => {
+  // The last value counts
+  expect(readFileSync('ios/App/Signing.xcconfig', 'utf8')).toContain(
+    'MARKETING_VERSION = 0.0.0\nCURRENT_PROJECT_VERSION = 1\n#include? "Version.local.xcconfig"\n',
+  );
+});
