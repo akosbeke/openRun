@@ -12,14 +12,21 @@ import { IntervalsError } from './client';
 import type { Access, IntervalsClient } from './client';
 
 export const CONNECTION_KEY = 'openrun.intervals';
-// Set while the app's workouts still have to be removed after disconnecting or a delete
+// Set while the app's workouts or its access still have to be removed after disconnecting or a delete
 export const REMOVE_KEY = 'openrun.intervals.removePending';
+// What it says. runs: the workouts, then the access. unsure: the same, but there may never have been a
+// connection. access: only the access is left
+type Removal = 'runs' | 'unsure' | 'access';
 
 // Well past the last day that is sent, as a runner can have moved a workout there
 const LOOK_AHEAD_DAYS = 365;
 
-// name: the athlete's. settings: whether the app may set the threshold pace
-export type Connection = { readonly name: string; readonly settings: boolean };
+// name and id: the athlete's. settings: whether the app may set the threshold pace
+export type Connection = {
+  readonly name: string;
+  readonly settings: boolean;
+  readonly id?: string;
+};
 
 // watch: whether intervals.icu passes the workouts on to Garmin or COROS. none: neither is connected
 // there. unknown: it doesn't say
@@ -28,11 +35,14 @@ export type SyncResult =
   | {
       readonly kind: 'on';
       readonly sent: number;
-      readonly refused: number; // by the watch service, or not to be sent at all
+      readonly refused: number; // by the watch service
+      readonly unsent: number; // not taken by intervals.icu, or not possible to send
+      readonly wrote: boolean; // so the watch service has yet to take or refuse them
       readonly watch: WatchLink;
       readonly noThreshold: boolean; // the paces may not reach the watch
     }
-  // unreadable: nothing was sent, as the training can't be read
+  // unreadable: nothing was sent, as the training can't be read. failed: also when an outdated workout
+  // could not be removed
   | { readonly kind: 'ended' | 'offline' | 'failed' | 'unreadable' };
 // left: the access had ended, so the workouts are still there
 export type RemoveResult = 'removed' | 'left' | 'offline' | 'failed';
@@ -82,15 +92,27 @@ const reasonOf = (e: unknown): 'ended' | 'offline' | 'failed' => {
   return 'failed';
 };
 
-// Undefined when the access does not reach that far
-async function ifAllowed<T>(task: Promise<T>): Promise<T | undefined> {
+// Undefined when the access does not reach that far, or the answer makes no sense
+async function ifAllowed<T>(what: string, task: Promise<T>): Promise<T | undefined> {
   try {
     return await task;
   } catch (e) {
-    if (e instanceof IntervalsError && (e.reason === 'forbidden' || e.reason === 'failed')) {
-      return undefined;
-    }
-    throw e;
+    if (!(e instanceof IntervalsError)) throw e;
+    if (e.reason === 'failed') console.warn(`intervals.icu gave no usable answer: ${what}`);
+    else if (e.reason !== 'forbidden') throw e;
+    return undefined;
+  }
+}
+
+// One workout that intervals.icu refuses must not hold up the others. Returns whether it worked
+async function attempt(write: () => Promise<void>): Promise<boolean> {
+  try {
+    await write();
+    return true;
+  } catch (e) {
+    if (!(e instanceof IntervalsError) || e.reason !== 'failed') throw e;
+    console.error('intervals.icu refused a change to a workout');
+    return false;
   }
 }
 
@@ -100,16 +122,28 @@ type Known<K extends 'athlete' | 'connections'> =
 function watchLink(connected: Known<'connections'>, athlete: Known<'athlete'>): WatchLink {
   if (connected === undefined) return 'unknown';
   const services = (['garmin', 'coros'] as const).filter((s) => connected[s]);
-  if (services.length === 0) return 'none';
+  if (services.length === 0) {
+    return connected.garmin === false && connected.coros === false ? 'none' : 'unknown';
+  }
   if (athlete === undefined) return 'unknown';
-  return services.some((s) => athlete.uploads[s]) ? 'on' : 'uploadOff';
+  if (services.some((s) => athlete.uploads[s])) return 'on';
+  return services.every((s) => athlete.uploads[s] === false) ? 'uploadOff' : 'unknown';
 }
 
-// Removes the app's workouts from today on, and ends the access
-export async function removeWorkouts(client: IntervalsClient, today: IsoDate): Promise<void> {
+// Removes the app's workouts from today on
+async function removeWorkouts(client: IntervalsClient, today: IsoDate): Promise<void> {
   const found = await client.events(today, addDays(today, LOOK_AHEAD_DAYS));
-  for (const id of intervalsChanges([], found, today).remove) await client.remove(id);
-  await client.disconnect();
+  let all = true;
+  for (const id of intervalsChanges([], found, today).remove) {
+    all = (await attempt(() => client.remove(id))) && all;
+  }
+  if (!all) throw new IntervalsError('failed');
+}
+
+function readRemoval(storage: Pick<PlanStorage, 'getItem'>): Removal | undefined {
+  const stored = storage.getItem(REMOVE_KEY);
+  if (stored === null) return undefined;
+  return stored === 'unsure' || stored === 'access' ? stored : 'runs';
 }
 
 function readConnection(storage: Pick<PlanStorage, 'getItem'>): Connection | undefined {
@@ -126,6 +160,7 @@ function readConnection(storage: Pick<PlanStorage, 'getItem'>): Connection | und
   return {
     name: typeof read?.name === 'string' ? read.name : '',
     settings: read?.settings === true,
+    ...(typeof read?.id === 'string' && { id: read.id }),
   };
 }
 
@@ -142,7 +177,8 @@ type Deps = {
 export function createIntervalsSync({ client, access, storage, wanted, today }: Deps) {
   const enqueue = createNewestQueue();
   let connection = readConnection(storage);
-  let removalPending = storage.getItem(REMOVE_KEY) !== null;
+  let removal = readRemoval(storage);
+  let kept = true; // whether the last choice could be stored
   // The workouts a watch service refused that were sent again since the launch
   const retried = new Set<number>();
 
@@ -155,33 +191,33 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
     const api = client(held);
     const day = today();
     const [athlete, connected, found] = await Promise.all([
-      ifAllowed(api.athlete()),
-      ifAllowed(api.connections()),
+      ifAllowed('athlete', api.athlete()),
+      ifAllowed('connections', api.connections()),
       api.events(day, addDays(day, LOOK_AHEAD_DAYS)),
     ]);
 
     // First, as the paces of a workout sent without it may not reach the watch
-    let noThreshold =
-      athlete !== undefined &&
-      athlete.thresholdMps === undefined &&
-      plan.thresholdMps !== undefined;
-    if (noThreshold && c.settings && plan.thresholdMps !== undefined) {
+    const missing = athlete?.thresholdMps === 'none' ? plan.thresholdMps : undefined;
+    let noThreshold = missing !== undefined;
+    if (missing !== undefined && c.settings) {
       if (!isCurrent()) return undefined;
-      const set = await ifAllowed(api.setThreshold(plan.thresholdMps).then(() => true));
+      const set = await ifAllowed(
+        'threshold',
+        api.setThreshold(missing).then(() => true),
+      );
       noThreshold = set !== true;
     }
 
     const { add, change, remove } = intervalsChanges(plan.workouts, found, day);
     const stale = new Set([...change.map(({ id }) => id), ...remove]);
-    const refused = found.filter(
-      (e) => e.refused && !stale.has(e.id) && plan.workouts.some((w) => isSent(w, e.externalId)),
-    );
-    const again = refused.flatMap((e) => {
-      const workout = plan.workouts.find((w) => isSent(w, e.externalId));
-      return workout === undefined || retried.has(e.id) ? [] : [{ id: e.id, workout }];
+    const toRun = plan.workouts.filter((w) => !w.done);
+    const refused = found.flatMap((e) => {
+      if (!e.refused || stale.has(e.id)) return [];
+      const workout = toRun.find((w) => w.externalId === e.externalId);
+      return workout === undefined ? [] : [{ id: e.id, workout }];
     });
-    const writes = [
-      ...remove.map((id) => () => api.remove(id)),
+    const again = refused.filter(({ id }) => !retried.has(id));
+    const puts = [
       ...change.map(
         ({ id, workout }) =>
           () =>
@@ -193,16 +229,26 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
         return api.change(id, workout);
       }),
     ];
-    for (const write of writes) {
+    let outdated = 0;
+    for (const id of remove) {
       // Disconnected meanwhile
       if (!isCurrent()) return undefined;
-      await write();
+      if (!(await attempt(() => api.remove(id)))) outdated++;
     }
-    const count = plan.workouts.filter((w) => !w.done).length;
+    let failed = 0;
+    for (const put of puts) {
+      if (!isCurrent()) return undefined;
+      if (!(await attempt(put))) failed++;
+    }
+    if (outdated > 0) return { kind: 'failed' };
+    // The ones sent again count as sent until the next check
+    const stillRefused = refused.length - again.length;
     return {
       kind: 'on',
-      sent: count - refused.length,
-      refused: refused.length + plan.unsendable,
+      sent: toRun.length - stillRefused - failed,
+      refused: stillRefused,
+      unsent: plan.unsendable + failed,
+      wrote: puts.length > failed,
       watch: watchLink(connected, athlete),
       noThreshold,
     };
@@ -222,39 +268,62 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
     return connection === c ? result : undefined;
   }
 
-  async function runRemove(): Promise<RemoveResult | undefined> {
-    if (connection !== undefined || !removalPending) return undefined;
-    let result: RemoveResult = 'removed';
+  function note(next: Removal | undefined): boolean {
+    removal = next;
+    return next === undefined ? storage.removeItem(REMOVE_KEY) : storage.setItem(REMOVE_KEY, next);
+  }
+
+  // Ends the access and forgets it. Tried again later without a word, as the workouts are gone
+  async function endHeld(held: Access | undefined): Promise<void> {
     try {
-      const held = await access.read();
-      if (held === undefined) result = 'left';
-      else {
-        try {
-          await removeWorkouts(client(held), today());
-        } catch (e) {
-          if (reasonOf(e) !== 'ended') throw e;
-          result = 'left';
-        }
-      }
-      // Connected again meanwhile: the access is the new one's
-      if (connection !== undefined) return undefined;
-      // Also one that is damaged
-      await access.delete();
+      if (held !== undefined) await client(held).disconnect();
     } catch (e) {
       const reason = reasonOf(e);
-      if (reason !== 'offline') {
+      if (reason === 'offline') return;
+      if (reason === 'failed') console.warn(`Could not end the access: ${errorName(e)}`);
+    }
+    // Connected again meanwhile: the access is the new one's
+    if (connection !== undefined) return;
+    try {
+      // Also one that is damaged
+      await access.delete();
+      note(undefined);
+    } catch (e) {
+      console.error(`Could not delete the access to intervals.icu: ${errorName(e)}`);
+    }
+  }
+
+  async function runRemove(): Promise<RemoveResult | undefined> {
+    if (connection !== undefined || removal === undefined) return undefined;
+    let result: RemoveResult = 'removed';
+    let held: Access | undefined;
+    try {
+      held = await access.read();
+      if (removal !== 'access') {
+        if (held !== undefined) await removeWorkouts(client(held), today());
+        else if (removal === 'runs') result = 'left';
+      }
+    } catch (e) {
+      const reason = reasonOf(e);
+      if (reason === 'failed') {
         console.error(`Could not remove the workouts from intervals.icu: ${errorName(e)}`);
       }
-      return reason === 'offline' ? 'offline' : 'failed';
+      if (reason !== 'ended') return reason;
+      result = 'left';
+      held = undefined;
     }
-    removalPending = false;
-    storage.removeItem(REMOVE_KEY);
+    if (connection !== undefined) return undefined;
+    // First, so that a stop or a lost answer from here on does not count the workouts as left
+    note('access');
+    await endHeld(held);
     return result;
   }
 
   return {
     connection: () => connection,
-    isRemovalPending: () => removalPending,
+    isRemovalPending: () => removal !== undefined,
+    // Whether workouts may still be there
+    areRunsLeft: () => removal === 'runs' || removal === 'unsure',
     // Resolves to undefined when not connected, or when a newer request or choice took its place
     update: () => enqueue(runUpdate),
     remove: () => enqueue(runRemove),
@@ -262,10 +331,11 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
     connected(c: Connection): boolean {
       if (!storage.setItem(CONNECTION_KEY, JSON.stringify(c))) {
         storage.removeItem(CONNECTION_KEY);
+        connection = undefined;
         return false;
       }
-      storage.removeItem(REMOVE_KEY);
-      removalPending = false;
+      note(undefined);
+      kept = true;
       retried.clear();
       connection = c;
       return true;
@@ -274,12 +344,16 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
     // them. Returns whether it was kept: when not, it is connected again at the next launch
     disconnect(): boolean {
       connection = undefined;
-      removalPending = true;
-      const marked = storage.setItem(REMOVE_KEY, '1');
-      return storage.removeItem(CONNECTION_KEY) && marked;
+      const marked = note('runs');
+      return (kept = storage.removeItem(CONNECTION_KEY) && marked);
+    },
+    // Stores a disconnect again that could not be kept. Returns whether it is now
+    keepOff(): boolean {
+      if (!kept) {
+        const marked = note(removal);
+        kept = storage.removeItem(CONNECTION_KEY) && marked;
+      }
+      return kept;
     },
   };
 }
-
-const isSent = (w: IntervalsWorkout, externalId: string | undefined): boolean =>
-  !w.done && w.externalId === externalId;

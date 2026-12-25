@@ -861,11 +861,12 @@ under it. Back goes to Settings, or to Today when opened from its notice.
 - Connected: intervals.icu with "Connected as …", a status row like the server's, and "Disconnect".
 - **Status row,** the most pressing first: Access ended (grey dot, Connect again), "Can't reach
   intervals.icu", "Couldn't update your runs", "No watch connected", "Upload is turned off", runs that
-  didn't reach the watch, "No threshold pace" and "Up to date" ("6 runs sent", green dot). What is put
+  didn't reach the watch or couldn't be sent, "No threshold pace" and "Up to date" ("6 runs sent", green
+  dot). Just after sending it says "Checking whether they reach your watch…", as a refusal takes a while. What is put
   right at intervals.icu gets a row that opens its settings.
 - **Disconnect** opens a sheet that says the upcoming runs are removed there. When the access has ended
   they can't be, so it offers to connect again first, or to disconnect anyway.
-- Today has a row that leads here when only the runner can put it right, never for a lost connection.
+- Today has a row that leads here when runs don't reach the watch, never for a lost connection.
 
 **Your server page** (T3 connected, T4 not connected), on iPhone only: the round back button and the
 title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from

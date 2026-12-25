@@ -126,7 +126,8 @@ function garminProblem(
   { state, removal }: GarminSync,
   words: Text['garmin']['row'],
 ): string | undefined {
-  if (removal !== undefined && removal !== 'pending') return words.notRemoved;
+  if (removal === 'offline' || removal === 'failed' || removal === 'left') return words.notRemoved;
+  if (removal === 'notKept') return words.notSaved;
   if (state.kind === 'ended' || state.kind === 'failed' || state.kind === 'unreadable') {
     return words.notUpdated;
   }

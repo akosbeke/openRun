@@ -43,6 +43,7 @@ function setUp({
   uploads = ALL_ON,
   connected = { garmin: true, coros: false },
   setItem = true,
+  removeItem = () => true,
 }: {
   stored?: Record<string, string>;
   held?: Access | undefined;
@@ -52,16 +53,17 @@ function setUp({
   uploads?: typeof ALL_ON;
   connected?: typeof ALL_ON;
   setItem?: boolean;
+  removeItem?: () => boolean;
 } = {}) {
   const values = new Map(Object.entries(stored));
   const calls: string[] = [];
-  const failing = new Map<Call, IntervalsFailure>();
+  const failing = new Map<string, IntervalsFailure>(); // a call, or a call on one workout
   let during: ((call: string) => void) | undefined;
   const did = async (call: Call, what = '') => {
     const said = `${call}${what && ` ${what}`}`;
     if (!['events', 'athlete', 'connections'].includes(call)) calls.push(said);
     during?.(said);
-    const reason = failing.get(call);
+    const reason = failing.get(said) ?? failing.get(call);
     if (reason !== undefined) throw new IntervalsError(reason);
   };
   const client: IntervalsClient = {
@@ -74,7 +76,7 @@ function setUp({
     remove: (id) => did('remove', String(id)),
     async athlete() {
       await did('athlete');
-      return { ...(threshold !== null && { thresholdMps: threshold }), uploads };
+      return { thresholdMps: threshold ?? 'none', uploads };
     },
     async connections() {
       await did('connections');
@@ -102,7 +104,7 @@ function setUp({
         if (setItem) values.set(key, value);
         return setItem;
       },
-      removeItem: (key) => (values.delete(key), true),
+      removeItem: (key) => removeItem() && (values.delete(key), true),
     },
     wanted: () => state.wanted,
     today: () => TODAY,
@@ -112,12 +114,20 @@ function setUp({
     calls,
     values,
     state,
-    fail: (call: Call, reason: IntervalsFailure) => failing.set(call, reason),
+    fail: (call: string, reason: IntervalsFailure) => failing.set(call, reason),
     works: () => failing.clear(),
     onCall: (listener: typeof during) => void (during = listener),
   };
 }
-const fine = { kind: 'on', sent: 2, refused: 0, watch: 'on', noThreshold: false };
+const fine = {
+  kind: 'on',
+  sent: 2,
+  refused: 0,
+  unsent: 0,
+  wrote: true,
+  watch: 'on',
+  noThreshold: false,
+};
 
 let error: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -141,7 +151,7 @@ describe('updating intervals.icu', () => {
     const { sync, calls } = setUp({
       found: [own, eventOf(1, workout(1)), eventOf(2, workout(2))],
     });
-    expect(await sync.update()).toEqual(fine);
+    expect(await sync.update()).toEqual({ ...fine, wrote: false });
     expect(calls).toEqual([]);
   });
 
@@ -162,7 +172,7 @@ describe('updating intervals.icu', () => {
     const { sync } = setUp({
       wanted: { workouts: [workout(1, { done: true }), workout(2)], unsendable: 1 },
     });
-    expect(await sync.update()).toMatchObject({ sent: 1, refused: 1 });
+    expect(await sync.update()).toMatchObject({ sent: 1, refused: 0, unsent: 1 });
   });
 
   describe('sets the threshold pace', () => {
@@ -216,10 +226,34 @@ describe('updating intervals.icu', () => {
     const s = setUp({
       found: [eventOf(1, workout(1), { refused: true }), eventOf(2, workout(2))],
     });
-    expect(await s.sync.update()).toMatchObject({ sent: 1, refused: 1 });
+    // Not known yet whether it is refused again
+    expect(await s.sync.update()).toMatchObject({ sent: 2, refused: 0, wrote: true });
     expect(s.calls).toEqual(['change 1']);
-    expect(await s.sync.update()).toMatchObject({ sent: 1, refused: 1 });
+    expect(await s.sync.update()).toMatchObject({ sent: 1, refused: 1, wrote: false });
     expect(s.calls).toEqual(['change 1']);
+    s.state.found = [eventOf(1, workout(1)), eventOf(2, workout(2))];
+    expect(await s.sync.update()).toMatchObject({ sent: 2, refused: 0 });
+  });
+
+  it('sends the others when intervals.icu refuses one', async () => {
+    const s = setUp({ found: [eventOf(1, workout(1), { name: 'Old' }), eventOf(3, workout(3))] });
+    s.fail('change 1', 'failed');
+    expect(await s.sync.update()).toMatchObject({ kind: 'on', sent: 1, unsent: 1 });
+    expect(s.calls).toEqual(['remove 3', 'change 1', 'add plansays:c/2']);
+  });
+
+  it('has failed when an outdated workout stays, but sends the others', async () => {
+    const s = setUp({ found: [eventOf(3, workout(3))] });
+    s.fail('remove 3', 'failed');
+    expect(await s.sync.update()).toEqual({ kind: 'failed' });
+    expect(s.calls).toEqual(['remove 3', 'add plansays:c/1', 'add plansays:c/2']);
+  });
+
+  it('stops at once when intervals.icu can’t be reached', async () => {
+    const s = setUp({ found: [] });
+    s.fail('add', 'offline');
+    expect(await s.sync.update()).toEqual({ kind: 'offline' });
+    expect(s.calls).toEqual(['add plansays:c/1']);
   });
 
   it.each(['ended', 'offline', 'failed'] as const)('says when it %s', async (reason) => {
@@ -283,6 +317,56 @@ describe('disconnecting intervals.icu', () => {
     expect(await s.sync.remove()).toBe('left');
     expect(s.calls).toEqual(['delete access']);
     expect(s.sync.isRemovalPending()).toBe(false);
+  });
+
+  it('removes the others when one can’t be, and tries it again', async () => {
+    const s = setUp({ found: [eventOf(1, workout(1)), eventOf(2, workout(2))] });
+    s.fail('remove 1', 'failed');
+    s.sync.disconnect();
+    expect(await s.sync.remove()).toBe('failed');
+    expect(s.calls).toEqual(['remove 1', 'remove 2']);
+    expect(s.sync.areRunsLeft()).toBe(true);
+  });
+
+  it('counts them as removed when only ending the access waits', async () => {
+    const s = setUp({ found });
+    s.fail('disconnect', 'offline');
+    s.sync.disconnect();
+    expect(await s.sync.remove()).toBe('removed');
+    expect(s.state.held).toBeDefined();
+    expect([s.sync.areRunsLeft(), s.sync.isRemovalPending()]).toEqual([false, true]);
+    // The answer was lost, but the access has ended
+    s.works();
+    s.fail('disconnect', 'ended');
+    s.fail('events', 'ended');
+    expect(await s.sync.remove()).toBe('removed');
+    expect(s.state.held).toBeUndefined();
+    expect(s.sync.isRemovalPending()).toBe(false);
+  });
+
+  it('gives up an access that can’t be ended, as the workouts are gone', async () => {
+    const s = setUp({ found });
+    s.fail('disconnect', 'failed');
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    s.sync.disconnect();
+    expect(await s.sync.remove()).toBe('removed');
+    expect(s.state.held).toBeUndefined();
+  });
+
+  it('says nothing is left when there may never have been a connection', async () => {
+    const s = setUp({ stored: { [REMOVE_KEY]: 'unsure' } });
+    s.state.held = undefined;
+    expect(await s.sync.remove()).toBe('removed');
+  });
+
+  it('keeps a choice that could not be stored as soon as it can', async () => {
+    let works = false;
+    const s = setUp({ found, removeItem: () => works });
+    expect(s.sync.disconnect()).toBe(false);
+    expect(s.sync.keepOff()).toBe(false);
+    works = true;
+    expect(s.sync.keepOff()).toBe(true);
+    expect(s.values.has(CONNECTION_KEY)).toBe(false);
   });
 
   it('goes on at the next launch', async () => {

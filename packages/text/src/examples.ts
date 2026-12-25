@@ -1342,7 +1342,12 @@ export const EXAMPLES: Examples<Shown> = {
     otherVersion: { older: { body: [['iPhone'], ['browser']] } },
   },
 
-  garmin: { connectedAs: [['Anna']], sent: [[0], [1], [6]], refused: [[1], [2]] },
+  garmin: {
+    connectedAs: [['Anna']],
+    sent: [[0], [1], [6]],
+    refused: [[1], [2]],
+    unsent: [[1], [2]],
+  },
   // Last, like their sections in the review list
   server: {
     signIn: { tooManyTries: [[15]] },

@@ -69,6 +69,7 @@ import type {
 } from '@plansays/training';
 import { isStopped, useCalendarSync } from './lib/calendar/useCalendarSync';
 import type { UnreadTraining } from './lib/calendar/useCalendarSync';
+import { garminRemovalText } from './lib/intervals/removalText';
 import { isGarminStopped, useIntervalsSync } from './lib/intervals/useIntervalsSync';
 import { defaultDate, localToday } from './lib/dates';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
@@ -931,9 +932,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
     if (!deleted) return loaded.invalid ? words.planUnreadable : undefined;
     const said = words.deleted(native ? 'iPhone' : 'browser', LEFT_BY_DELETE[deleted]);
     const { removal } = garmin;
-    if (removal === undefined || removal === 'pending') return said;
     // The runs at intervals.icu are removed after the launch
-    return `${said} ${text.garmin.removal[removal === 'offline' ? 'failed' : removal]}`;
+    const runs = removal === 'pending' ? undefined : garminRemovalText(removal, text.garmin);
+    return runs === undefined ? said : `${said} ${runs}`;
   })();
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
   const context = { unit, today };

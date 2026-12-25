@@ -28,7 +28,13 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
       'exercise.pallof-press',
       'exercise.bird-dog',
     ],
-    ['a name', 'data.exports.json.format', 'data.exports.csv.format', 'settings.source.licence'],
+    [
+      'a name',
+      'garmin.service',
+      'data.exports.json.format',
+      'data.exports.csv.format',
+      'settings.source.licence',
+    ],
     [
       'the same first letter',
       'format.month.narrow[0]',
@@ -113,6 +119,7 @@ const SAME_AS_ENGLISH: Record<Translated, readonly [why: string, ...string[]][]>
     ['gyms and physios use the English name', 'exercise.clamshell'],
     [
       'a name',
+      'garmin.service',
       'data.exports.json.format',
       'data.exports.csv.format',
       'health.title',

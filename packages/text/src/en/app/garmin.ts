@@ -19,6 +19,7 @@ export const garminText = (plural: Plural) => ({
     off: 'Off',
     notUpdated: "Isn't being updated",
     notOnWatch: "Runs aren't reaching your watch",
+    notSaved: "Your choice couldn't be saved",
     notRemoved: "Runs couldn't be removed",
   },
   service: 'intervals.icu',
@@ -39,6 +40,8 @@ export const garminText = (plural: Plural) => ({
     runs === 0
       ? 'No runs in the next 14 days'
       : plural(runs, { one: `${runs} run sent`, other: `${runs} runs sent` }),
+  // Sent just now: Garmin or COROS can still refuse them
+  checking: 'Checking whether they reach your watch…',
   // intervals.icu doesn't say whether a watch is connected there
   unknown: "Plan Says Run can't check whether they reach your watch.",
   offline: { title: "Can't reach intervals.icu", sub: AGAIN },
@@ -64,7 +67,17 @@ export const garminText = (plural: Plural) => ({
       one: `${runs} run didn't reach your watch`,
       other: `${runs} runs didn't reach your watch`,
     }),
-    sub: 'Garmin or COROS refused it. The other runs are up to date.',
+    sub: plural(runs, {
+      one: 'Garmin or COROS refused it. The other runs are up to date.',
+      other: 'Garmin or COROS refused them. The other runs are up to date.',
+    }),
+  }),
+  unsent: (runs: number) => ({
+    title: plural(runs, {
+      one: `${runs} run couldn't be sent`,
+      other: `${runs} runs couldn't be sent`,
+    }),
+    sub: `The other runs are up to date. ${AGAIN}`,
   }),
   noThreshold: {
     title: 'No threshold pace',
@@ -85,6 +98,9 @@ export const garminText = (plural: Plural) => ({
   removal: {
     pending: 'Removing your runs from intervals.icu…',
     left: 'Runs of the next 14 days may still be in intervals.icu. You can delete them there.',
+    // Storage took no change
+    notKept:
+      "Couldn't save your choice. intervals.icu may be connected again when you reopen Plan Says Run. If it is, disconnect it again.",
     failed: `Couldn't remove your runs from intervals.icu. ${AGAIN}`,
   },
   // On Today, when the runner has to do something

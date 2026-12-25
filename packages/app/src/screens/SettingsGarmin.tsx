@@ -8,6 +8,7 @@ import { Group } from '../components/ui/Group';
 import { Icon } from '../components/ui/Icon';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Row } from '../components/ui/Row';
+import { garminRemovalText } from '../lib/intervals/removalText';
 import type { GarminState, GarminSync } from '../lib/intervals/useIntervalsSync';
 import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
@@ -35,12 +36,14 @@ function statusOf(state: GarminState, words: Text['garmin']): Status {
     case 'unreadable':
       return { ...words[state.kind], tone: 'warn' };
     case 'on': {
-      const { watch, refused, noThreshold, sent } = state;
+      const { watch, refused, unsent, noThreshold, sent, checking } = state;
       if (watch === 'none') return { ...words.noWatch, tone: 'warn', action: 'settings' };
       if (watch === 'uploadOff') return { ...words.uploadOff, tone: 'warn', action: 'settings' };
       if (refused > 0) return { ...words.refused(refused), tone: 'warn' };
+      if (unsent > 0) return { ...words.unsent(unsent), tone: 'warn' };
       if (noThreshold) return { ...words.noThreshold, tone: 'warn', action: 'settings' };
       if (watch === 'unknown') return { title: words.sent(sent), sub: words.unknown, tone: 'warn' };
+      if (checking && sent > 0) return { title: words.sent(sent), sub: words.checking };
       return { title: words.upToDate, sub: words.sent(sent), tone: 'good' };
     }
   }
@@ -49,6 +52,7 @@ function statusOf(state: GarminState, words: Text['garmin']): Status {
 function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): void }) {
   const { garmin: words, shared } = useText();
   const ended = garmin.state.kind === 'ended';
+  const canConnectAgain = ended && garmin.canSignIn;
   const disconnect = () => {
     garmin.disconnect();
     onClose();
@@ -59,7 +63,7 @@ function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): v
       onClose={onClose}
       actions={
         <>
-          {ended && garmin.canSignIn && (
+          {canConnectAgain && (
             <Button
               onClick={() => {
                 onClose();
@@ -69,10 +73,7 @@ function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): v
               {words.connectAgain}
             </Button>
           )}
-          <Button
-            {...(ended && garmin.canSignIn && { kind: 'quiet' as const })}
-            onClick={disconnect}
-          >
+          <Button {...(canConnectAgain && { kind: 'quiet' as const })} onClick={disconnect}>
             {ended ? words.disconnect.anyway : words.disconnect.action}
           </Button>
           <Button kind="quiet" onClick={onClose}>
@@ -90,10 +91,14 @@ function Connected({ garmin, name }: { garmin: GarminSync; name: string }) {
   const { garmin: words } = useText();
   const [leaving, setLeaving] = useState(false);
   const { title, sub, tone, action } = statusOf(garmin.state, words);
-  const problem = garmin.problem && words.problem[garmin.problem];
+  const said = [
+    garmin.problem && words.problem[garmin.problem],
+    garminRemovalText(garmin.removal, words),
+    words.note,
+  ].filter((note) => note !== undefined);
   return (
     <>
-      <Group note={problem ? `${problem} ${words.note}` : words.note} noteLive>
+      <Group note={said.join(' ')} noteLive>
         <Row title={words.service} sub={name === '' ? words.connected : words.connectedAs(name)} />
         <Row
           title={title}
@@ -133,10 +138,9 @@ function Connected({ garmin, name }: { garmin: GarminSync; name: string }) {
 function NotConnected({ garmin }: { garmin: GarminSync }) {
   const { garmin: words } = useText();
   const { removal, problem, connecting } = garmin;
-  const said = [
-    removal && words.removal[removal === 'offline' ? 'failed' : removal],
-    problem && words.problem[problem],
-  ].filter((note) => note !== undefined);
+  const said = [garminRemovalText(removal, words), problem && words.problem[problem]].filter(
+    (note) => note !== undefined,
+  );
   return (
     <Group note={said.length > 0 ? said.join(' ') : words.offer} noteLive>
       <Row

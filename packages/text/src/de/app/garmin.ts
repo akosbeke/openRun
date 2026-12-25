@@ -10,6 +10,7 @@ export const GARMIN: Text['garmin'] = {
     off: 'Aus',
     notUpdated: 'Wird nicht aktualisiert',
     notOnWatch: 'Läufe kommen nicht auf deiner Uhr an',
+    notSaved: 'Auswahl ließ sich nicht speichern',
     notRemoved: 'Läufe ließen sich nicht entfernen',
   },
   service: 'intervals.icu',
@@ -35,6 +36,7 @@ export const GARMIN: Text['garmin'] = {
     runs === 0
       ? 'Keine Läufe in den nächsten 14 Tagen'
       : plural(runs, { one: `${runs} Lauf gesendet`, other: `${runs} Läufe gesendet` }),
+  checking: 'Es wird geprüft, ob sie auf deiner Uhr ankommen…',
   unknown: 'Plan Says Run kann nicht prüfen, ob sie auf deiner Uhr ankommen.',
   offline: { title: 'intervals.icu ist nicht erreichbar', sub: AGAIN },
   failed: { title: 'Läufe ließen sich nicht aktualisieren', sub: AGAIN },
@@ -61,6 +63,13 @@ export const GARMIN: Text['garmin'] = {
     }),
     sub: 'Garmin oder COROS hat das abgelehnt. Die anderen Läufe sind aktuell.',
   }),
+  unsent: (runs) => ({
+    title: plural(runs, {
+      one: `${runs} Lauf ließ sich nicht senden`,
+      other: `${runs} Läufe ließen sich nicht senden`,
+    }),
+    sub: `Die anderen Läufe sind aktuell. ${AGAIN}`,
+  }),
   noThreshold: {
     title: 'Keine Schwellenpace',
     sub: 'Ohne eine Schwellenpace fürs Laufen in intervals.icu zeigt deine Uhr die Paces vielleicht nicht an. Du kannst sie dort in den Einstellungen eintragen.',
@@ -78,6 +87,8 @@ export const GARMIN: Text['garmin'] = {
   removal: {
     pending: 'Deine Läufe werden aus intervals.icu entfernt…',
     left: 'Läufe der nächsten 14 Tage sind vielleicht noch in intervals.icu. Du kannst sie dort löschen.',
+    notKept:
+      'Deine Auswahl ließ sich nicht speichern. Vielleicht ist intervals.icu wieder verbunden, wenn du Plan Says Run das nächste Mal öffnest. Trenne die Verbindung dann noch einmal.',
     failed: `Deine Läufe ließen sich nicht aus intervals.icu entfernen. ${AGAIN}`,
   },
   stopped: 'Deine Läufe kommen nicht auf deiner Uhr an. Tippe hier für den Grund.',

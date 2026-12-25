@@ -4,6 +4,7 @@ import type { ServerConnectPlugin } from '../sync/serverConnect';
 import { errorName } from '../wipe/launch';
 import type { AccessStore } from './access';
 import { IntervalsError, authorizePage, exchangeCode, intervalsClient } from './client';
+import type { IntervalsClient } from './client';
 import type { Connection } from './sync';
 
 // Given by intervals.icu once it has approved the app; public, as an app on a phone has no secret.
@@ -65,6 +66,12 @@ export function readIntervalsCallback(
   return code ? { code } : 'refused';
 }
 
+// For an access nobody keeps; when it fails the runner still sees the app at intervals.icu
+export const endAccess = (client: Pick<IntervalsClient, 'disconnect'>): Promise<void> =>
+  client
+    .disconnect()
+    .catch((e: unknown) => console.warn('Could not end an unused access', errorName(e)));
+
 export async function connectIntervals(deps: Deps): Promise<IntervalsConnectResult> {
   const { clientId, plugin, access } = deps;
   const state = deps.newId();
@@ -82,21 +89,23 @@ export async function connectIntervals(deps: Deps): Promise<IntervalsConnectResu
   }
   const read = readIntervalsCallback(callback, state);
   if (read === 'declined') return { kind: 'cancelled' };
-  if (read === 'refused') return failed('noSignIn');
+  if (read === 'refused') {
+    console.error('The intervals.icu sign-in came back without a code');
+    return failed('noSignIn');
+  }
 
   let got: Awaited<ReturnType<typeof exchangeCode>>;
   try {
     got = await exchangeCode({ clientId, code: read.code, verifier }, deps.fetch);
   } catch (e) {
-    const offline = e instanceof IntervalsError && e.reason === 'offline';
+    const reason = e instanceof IntervalsError ? e.reason : errorName(e);
+    console.error(`Could not finish the intervals.icu sign-in: ${reason}`);
+    const offline = reason === 'offline';
     return failed(offline ? 'offline' : 'noSignIn');
   }
   const token = { kind: 'token', value: got.token } as const;
-  // An access nobody keeps is ended; when that fails the runner still sees the app at intervals.icu
   const giveUp = async (problem: GarminConnectProblem) => {
-    await intervalsClient(token, deps.fetch)
-      .disconnect()
-      .catch((e: unknown) => console.warn('Could not end an unused access', errorName(e)));
+    await endAccess(intervalsClient(token, deps.fetch));
     return failed(problem);
   };
   if (!got.scopes.includes(CALENDAR)) return giveUp('noCalendar');
@@ -108,6 +117,10 @@ export async function connectIntervals(deps: Deps): Promise<IntervalsConnectResu
   }
   return {
     kind: 'connected',
-    connection: { name: got.name, settings: got.scopes.includes(SETTINGS) },
+    connection: {
+      name: got.name,
+      settings: got.scopes.includes(SETTINGS),
+      ...(got.id !== undefined && { id: got.id }),
+    },
   };
 }

@@ -13,6 +13,9 @@ const on = (over: Partial<Extract<GarminState, { kind: 'on' }>> = {}): GarminSta
   kind: 'on',
   sent: 6,
   refused: 0,
+  unsent: 0,
+  wrote: false,
+  checking: false,
   watch: 'on',
   noThreshold: false,
   ...over,
@@ -64,6 +67,25 @@ describe('SettingsGarmin while connected', () => {
     [on(), 'Up to date', '6 runs sent', 'good'],
     [on({ sent: 0 }), 'Up to date', 'No runs in the next 14 days', 'good'],
     [{ kind: 'updating' }, 'Updating…', undefined, undefined],
+    [on({ checking: true }), '6 runs sent', 'Checking whether they reach your watch…', undefined],
+    [
+      on({ unsent: 1 }),
+      "1 run couldn't be sent",
+      'The other runs are up to date. Plan Says Run will try again the next time you open it.',
+      'warn',
+    ],
+    [
+      { kind: 'failed' },
+      "Couldn't update your runs",
+      'Plan Says Run will try again the next time you open it.',
+      'warn',
+    ],
+    [
+      on({ watch: 'uploadOff' }),
+      'Upload is turned off',
+      'Turn on "Upload planned workouts" for your watch in the settings of intervals.icu.',
+      'warn',
+    ],
     [
       on({ watch: 'unknown' }),
       '6 runs sent',
@@ -79,7 +101,7 @@ describe('SettingsGarmin while connected', () => {
     [
       on({ refused: 2 }),
       "2 runs didn't reach your watch",
-      'Garmin or COROS refused it. The other runs are up to date.',
+      'Garmin or COROS refused them. The other runs are up to date.',
       'warn',
     ],
     [

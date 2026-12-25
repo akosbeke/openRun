@@ -126,7 +126,7 @@ export const Picker: FC<{
       </label>
       <Button onClick={() => submit(text)}>Generate</Button>
       {error !== null && <Notice role="alert" text={error} />}
-      {onIntervalsKey && <IntervalsKey onKey={onIntervalsKey} />}
+      {__INTERVALS_KEY__ && onIntervalsKey && <IntervalsKey onKey={onIntervalsKey} />}
     </div>
   );
 };

@@ -68,7 +68,11 @@ const connected = (key: string | undefined = JSON.stringify({ kind: 'token', val
 const comeBack = () => act(async () => void document.dispatchEvent(new Event('visibilitychange')));
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${TODAY}T08:00:00`) });
+  vi.useFakeTimers({
+    toFake: ['Date', 'setTimeout', 'clearTimeout'],
+    now: new Date(`${TODAY}T08:00:00`),
+    shouldAdvanceTime: true,
+  });
   localStorage.clear();
   platform.name = 'ios';
   keychain.state.key = undefined;
@@ -102,6 +106,83 @@ describe('useIntervalsSync', () => {
     await waitFor(() => expect(result.current.state.kind).toBe('on'));
     await comeBack();
     await waitFor(() => expect(api.events).toHaveBeenCalledTimes(2));
+  });
+
+  it('looks once more after sending whether the watch service took the runs', async () => {
+    connected();
+    const { result } = open();
+    await waitFor(() => expect(result.current.state).toMatchObject({ kind: 'on', checking: true }));
+    const { workout } = { workout: api.add.mock.calls.map(([w]) => w) };
+    api.events.mockResolvedValue(
+      workout.map((w, i) => ({ ...w, id: i + 1, type: 'Run', refused: false })),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(result.current.state).toMatchObject({
+      checking: false,
+      refused: 0,
+      sent: workout.length,
+    });
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    expect(api.events).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops looking when what it sent never looks as sent', async () => {
+    connected();
+    open();
+    await act(() => vi.advanceTimersByTimeAsync(300_000));
+    expect(api.events).toHaveBeenCalledTimes(3);
+  });
+
+  it('says that it updates when the plan changed', async () => {
+    connected();
+    const { result, rerender } = open();
+    await waitFor(() => expect(result.current.state.kind).toBe('on'));
+    api.events.mockReturnValueOnce(new Promise(() => undefined));
+    rerender({ doc: { ...doc, chain: newChainState(plan, 'c2') } });
+    expect(result.current.state.kind).toBe('updating');
+  });
+
+  it('clears what it said of a removal that works before a cancelled sign-in', async () => {
+    keychain.state.key = JSON.stringify({ kind: 'token', value: 'old' });
+    localStorage.setItem(REMOVE_KEY, 'runs');
+    api.events.mockRejectedValueOnce(new IntervalsError('offline'));
+    connect.connectIntervals.mockResolvedValue({ kind: 'cancelled' });
+    const { result } = open();
+    await waitFor(() => expect(result.current.removal).toBe('offline'));
+    await act(() => result.current.connect());
+    expect(result.current.removal).toBeUndefined();
+  });
+
+  it('says when runs may be left in the account before', async () => {
+    connected();
+    localStorage.setItem(
+      CONNECTION_KEY,
+      JSON.stringify({ name: 'Anna', settings: true, id: 'i1' }),
+    );
+    connect.connectIntervals.mockResolvedValue({
+      kind: 'connected',
+      connection: { name: 'Ben', settings: true, id: 'i2' },
+    });
+    const { result } = open();
+    await waitFor(() => expect(result.current.state.kind).toBe('on'));
+    await act(() => result.current.connect());
+    expect(result.current).toMatchObject({ name: 'Ben', removal: 'left' });
+  });
+
+  it('ends a new access that it can’t keep', async () => {
+    let hold: ReturnType<typeof holdStorage> | undefined;
+    connect.connectIntervals.mockImplementation(async () => {
+      keychain.state.key = JSON.stringify({ kind: 'token', value: 'new' });
+      hold = holdStorage(); // refuses every write
+      return { kind: 'connected', connection: { name: 'Anna', settings: true } };
+    });
+    api.disconnect.mockResolvedValue(undefined);
+    const { result } = open();
+    await act(() => result.current.connect());
+    hold?.release();
+    expect(result.current).toMatchObject({ problem: 'notSaved', name: undefined });
+    expect(api.disconnect).toHaveBeenCalledOnce();
+    expect(keychain.state.key).toBeUndefined();
   });
 
   it('does nothing when not connected', async () => {

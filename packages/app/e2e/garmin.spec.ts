@@ -108,8 +108,10 @@ async function intervals(page: Page) {
     }
     if (pathname.endsWith('/events')) {
       if (request.method() === 'GET') return answer(site.events);
+      const sent = request.postDataJSON() as Omit<Event, 'id' | 'name' | 'start_date_local'> &
+        Pick<Event, 'name' | 'start_date_local'>;
       const push = site.refuses ? { push_errors: [{ service: 'GARMIN' }] } : {};
-      site.events.push({ id: next++, ...push, ...(request.postDataJSON() as Omit<Event, 'id'>) });
+      site.events.push({ ...sent, ...push, id: next++ });
       return answer({});
     }
     if (pathname.includes('/events/')) {
@@ -127,6 +129,11 @@ async function intervals(page: Page) {
 
 const comeBack = (page: Page) =>
   page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+// Long enough for Garmin to have taken or refused what was sent
+async function laterOn(page: Page) {
+  await page.clock.setFixedTime(new Date('2026-12-15T12:05:00+01:00'));
+  await comeBack(page);
+}
 const goTo = (page: Page, path: string) =>
   page.evaluate((hash) => void (location.hash = hash), `#${path}`);
 const heldKey = (page: Page) =>
@@ -139,6 +146,8 @@ test('planned runs go to intervals.icu and leave it again on disconnect', async 
   await page.getByLabel('intervals.icu API key').fill('a-test-key');
   await page.getByRole('button', { name: 'Connect with this key' }).click();
   await goTo(page, '/settings/garmin');
+  await expect(page.getByText('Checking whether they reach your watch…')).toBeVisible();
+  await laterOn(page);
   await expect(page.getByText('Up to date')).toBeVisible();
 
   const sent = site.events.filter((e) => e['external_id'] !== undefined);
@@ -147,6 +156,17 @@ test('planned runs go to intervals.icu and leave it again on disconnect', async 
   expect(sent.every((e) => String(e['external_id']).startsWith('plansays:'))).toBe(true);
   expect(site.threshold).toBeGreaterThan(2);
   expect(site.authorization).toBe(`Basic ${btoa('API_KEY:a-test-key')}`);
+
+  // Refused twice: it is sent once more, and then the page says so
+  const refused = sent[1];
+  if (!refused) throw new Error('nothing sent');
+  refused['push_errors'] = [{ service: 'GARMIN' }];
+  await comeBack(page);
+  await laterOn(page);
+  await expect(page.getByText("1 run didn't reach your watch")).toBeVisible();
+  delete refused['push_errors'];
+  await laterOn(page);
+  await expect(page.getByText('Up to date')).toBeVisible();
 
   // One the runner deleted there comes back, and nothing is sent twice
   site.events = site.events.filter((e) => e !== sent[0]);
@@ -183,6 +203,9 @@ for (const language of ['en', 'hu', 'de'] as const)
         fullPage: true,
       });
     };
+    await expect(page.getByText(garmin.checking)).toBeVisible();
+    await expectFits(page);
+    await laterOn(page);
     await says(garmin.upToDate);
     site.threshold = null;
     await says(garmin.noThreshold.title);

@@ -1,4 +1,5 @@
 import type { IsoDate } from '@plansays/engine';
+import { isRecord } from '@plansays/training';
 import type { IntervalsEvent, IntervalsWorkout } from '@plansays/training';
 
 const HOST = 'https://intervals.icu';
@@ -22,26 +23,31 @@ export class IntervalsError extends Error {
 
 // refused: a watch service did not take it
 export type FoundEvent = IntervalsEvent & { readonly refused: boolean };
-type Services = { readonly garmin: boolean; readonly coros: boolean };
+// undefined: intervals.icu doesn't say
+export type Services = {
+  readonly garmin: boolean | undefined;
+  readonly coros: boolean | undefined;
+};
 
 export interface IntervalsClient {
   events(oldest: IsoDate, newest: IsoDate): Promise<FoundEvent[]>;
   add(workout: IntervalsWorkout): Promise<void>;
   change(id: number, workout: IntervalsWorkout): Promise<void>;
   remove(id: number): Promise<void>;
-  // thresholdMps: of running, in metres per second. uploads: whether planned workouts are passed on
-  athlete(): Promise<{ readonly thresholdMps?: number; readonly uploads: Services }>;
+  // thresholdMps: of running, in metres per second; undefined when it doesn't say. uploads: whether
+  // planned workouts are passed on
+  athlete(): Promise<{
+    readonly thresholdMps: number | 'none' | undefined;
+    readonly uploads: Services;
+  }>;
   connections(): Promise<Services>;
   setThreshold(mps: number): Promise<void>;
   // Ends the access
   disconnect(): Promise<void>;
 }
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
 function objectOf(v: unknown): Record<string, unknown> {
-  if (!isObject(v)) throw new IntervalsError('failed');
+  if (!isRecord(v)) throw new IntervalsError('failed');
   return v;
 }
 
@@ -50,10 +56,7 @@ function listOf(v: unknown): readonly unknown[] {
   return v;
 }
 
-function flag(v: unknown): boolean {
-  if (typeof v !== 'boolean') throw new IntervalsError('failed');
-  return v;
-}
+const flag = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
 
 function eventOf(raw: unknown): FoundEvent {
   const e = objectOf(raw);
@@ -79,12 +82,13 @@ function eventOf(raw: unknown): FoundEvent {
   };
 }
 
-function thresholdOf(settings: unknown): number | undefined {
-  const running = listOf(settings)
-    .map(objectOf)
+function thresholdOf(settings: unknown): number | 'none' | undefined {
+  if (!Array.isArray(settings)) return undefined;
+  const running = settings
+    .filter(isRecord)
     .find((s) => Array.isArray(s['types']) && s['types'].includes('Run'));
   const mps = running?.['threshold_pace'];
-  return typeof mps === 'number' && mps > 0 ? mps : undefined;
+  return typeof mps === 'number' && mps > 0 ? mps : 'none';
 }
 
 const bodyOf = ({ externalId, date, name, description }: IntervalsWorkout) => ({
@@ -117,8 +121,9 @@ async function request(fetchFn: typeof fetch, url: string, init: RequestInit): P
 async function jsonOf(answer: Response): Promise<unknown> {
   try {
     return await answer.json();
-  } catch {
-    throw new IntervalsError('failed');
+  } catch (e) {
+    // Any other error: the connection was lost halfway
+    throw new IntervalsError(e instanceof SyntaxError ? 'failed' : 'offline');
   }
 }
 
@@ -151,6 +156,7 @@ export function intervalsClient(
     if (!answer.ok) throw new IntervalsError('failed');
     return answer;
   }
+  const read = async (url: string): Promise<unknown> => jsonOf(await ok('GET', url));
   // Without the calendar the access is of no use, so one that lost it has ended
   async function onCalendar<T>(task: () => Promise<T>): Promise<T> {
     try {
@@ -166,7 +172,7 @@ export function intervalsClient(
     events: (oldest, newest) =>
       onCalendar(async () => {
         const query = new URLSearchParams({ oldest, newest });
-        return listOf(await jsonOf(await ok('GET', `${ATHLETE}/events?${query}`))).map(eventOf);
+        return listOf(await read(`${ATHLETE}/events?${query}`)).map(eventOf);
       }),
     add: (workout) =>
       onCalendar(async () => {
@@ -183,10 +189,9 @@ export function intervalsClient(
         if (!answer.ok && answer.status !== 404) throw new IntervalsError('failed');
       }),
     async athlete() {
-      const a = objectOf(await jsonOf(await ok('GET', ATHLETE)));
-      const thresholdMps = thresholdOf(a['sportSettings']);
+      const a = objectOf(await read(ATHLETE));
       return {
-        ...(thresholdMps !== undefined && { thresholdMps }),
+        thresholdMps: thresholdOf(a['sportSettings']),
         uploads: {
           garmin: flag(a['icu_garmin_upload_workouts']),
           coros: flag(a['coros_upload_workouts']),
@@ -194,7 +199,7 @@ export function intervalsClient(
       };
     },
     async connections() {
-      const c = objectOf(await jsonOf(await ok('GET', `${ATHLETE}/connections`)));
+      const c = objectOf(await read(`${ATHLETE}/connections`));
       return { garmin: flag(c['garmin_training_connected']), coros: flag(c['coros_connected']) };
     },
     async setThreshold(mps) {
@@ -209,11 +214,11 @@ export function intervalsClient(
 
 export const authorizePage = `${HOST}/oauth/authorize`;
 
-// The code of a finished sign-in for an access. name: the athlete's
+// The code of a finished sign-in for an access. id and name: the athlete's, when it says them
 export async function exchangeCode(
   p: { clientId: string; code: string; verifier: string },
   fetchFn: typeof fetch = (input, init) => fetch(input, init),
-): Promise<{ token: string; scopes: readonly string[]; name: string }> {
+): Promise<{ token: string; scopes: readonly string[]; name: string; id?: string }> {
   const answer = await request(fetchFn, `${HOST}/api/oauth/token`, {
     method: 'POST',
     body: new URLSearchParams({
@@ -225,7 +230,8 @@ export async function exchangeCode(
   if (!answer.ok) throw new IntervalsError('failed');
   const got = objectOf(await jsonOf(answer));
   const { access_token: token, scope } = got;
-  const name = objectOf(got['athlete'])['name'];
+  const athlete = isRecord(got['athlete']) ? got['athlete'] : {};
+  const { id, name } = athlete;
   if (typeof token !== 'string' || token === '' || typeof scope !== 'string') {
     throw new IntervalsError('failed');
   }
@@ -233,5 +239,6 @@ export async function exchangeCode(
     token,
     scopes: scope.split(/[\s,]+/).filter((s) => s !== ''),
     name: typeof name === 'string' ? name : '',
+    ...((typeof id === 'string' || typeof id === 'number') && { id: String(id) }),
   };
 }

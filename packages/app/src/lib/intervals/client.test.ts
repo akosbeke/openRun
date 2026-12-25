@@ -127,8 +127,17 @@ describe('the intervals.icu client', () => {
     ).toEqual({ thresholdMps: 3.7, uploads });
     for (const none of [null, 0]) {
       const got = withReply(athlete([ride, { types: ['Run'], threshold_pace: none }]));
-      expect(await got.client.athlete()).toEqual({ uploads });
+      expect(await got.client.athlete()).toEqual({ thresholdMps: 'none', uploads });
     }
+  });
+
+  it('takes what it doesn’t say as not known, and still reads the rest', async () => {
+    const body = { icu_garmin_upload_workouts: null, sportSettings: [{ types: ['Run'] }] };
+    expect(await withReply({ body }).client.athlete()).toEqual({
+      thresholdMps: 'none',
+      uploads: { garmin: undefined, coros: undefined },
+    });
+    expect((await withReply({ body: {} }).client.athlete()).thresholdMps).toBeUndefined();
   });
 
   it('reads which watches are connected', async () => {
@@ -201,6 +210,7 @@ describe('the code of a sign-in', () => {
       token: 'secret',
       scopes: ['CALENDAR:WRITE', 'SETTINGS:WRITE'],
       name: 'Akos',
+      id: '1',
     });
     expect(sent().url).toBe('https://intervals.icu/api/oauth/token');
     expect(Object.fromEntries(sent().init.body as URLSearchParams)).toEqual({
@@ -208,6 +218,11 @@ describe('the code of a sign-in', () => {
       code: 'c0de',
       code_verifier: 'v',
     });
+  });
+
+  it('is taken without the athlete, so that the access can still be ended', async () => {
+    const { fetchFn } = fake({ body: { ...got, athlete: undefined } });
+    expect(await exchangeCode(p, fetchFn)).toMatchObject({ token: 'secret', name: '' });
   });
 
   it.each<[string, Reply]>([

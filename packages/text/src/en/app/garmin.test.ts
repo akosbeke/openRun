@@ -21,6 +21,10 @@ it('counts the runs sent and the ones that did not arrive', () => {
     "1 run didn't reach your watch",
     "2 runs didn't reach your watch",
   ]);
+  expect([1, 2].map((n) => garmin.unsent(n).title)).toEqual([
+    "1 run couldn't be sent",
+    "2 runs couldn't be sent",
+  ]);
 });
 
 it('says why a connect failed', () => {
@@ -40,6 +44,7 @@ it('says what is wrong and what to do', () => {
       off: 'Off',
       notUpdated: "Isn't being updated",
       notOnWatch: "Runs aren't reaching your watch",
+      notSaved: "Your choice couldn't be saved",
       notRemoved: "Runs couldn't be removed",
     },
     ended: {
@@ -64,6 +69,8 @@ it('says what disconnecting removes and what may be left', () => {
   );
   expect(garmin.removal).toEqual({
     pending: 'Removing your runs from intervals.icu…',
+    notKept:
+      "Couldn't save your choice. intervals.icu may be connected again when you reopen Plan Says Run. If it is, disconnect it again.",
     left: 'Runs of the next 14 days may still be in intervals.icu. You can delete them there.',
     failed:
       "Couldn't remove your runs from intervals.icu. Plan Says Run will try again the next time you open it.",

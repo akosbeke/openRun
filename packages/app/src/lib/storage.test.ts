@@ -396,9 +396,9 @@ describe('a delete at launch on native storage', () => {
   });
 
   it.each([
-    ['is there', () => Promise.resolve({ key: 'secret' }), true],
-    ['cannot be read', () => Promise.reject(new Error('locked')), true],
-    ['is not there', () => Promise.resolve({}), false],
+    ['is there', () => Promise.resolve({ key: 'secret' }), 'runs'],
+    ['cannot be read', () => Promise.reject(new Error('locked')), 'unsure'],
+    ['is not there', () => Promise.resolve({}), null],
   ])(
     'notes to remove the runs at intervals.icu when the access %s: %#',
     async (_case, answer, noted) => {
@@ -407,7 +407,7 @@ describe('a delete at launch on native storage', () => {
       const { readStorage, wiped } = await launch();
       expect(wiped).toBe('done');
       expect(keychain.getKey).toHaveBeenLastCalledWith({ of: 'intervals' });
-      expect(readStorage.getItem('openrun.intervals.removePending')).toBe(noted ? '1' : null);
+      expect(readStorage.getItem('openrun.intervals.removePending')).toBe(noted);
       expect(files.has(MARKER)).toBe(false);
     },
   );

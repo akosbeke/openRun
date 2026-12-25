@@ -115,7 +115,7 @@ export function capacitorWipeDevice(): WipeDevice {
       );
       // Only an access that is there can remove them; one that can't be read may be
       if (answered && key === undefined) return;
-      await capacitorBackend().write(fileName(REMOVE_RUNS_KEY), '1');
+      await capacitorBackend().write(fileName(REMOVE_RUNS_KEY), answered ? 'runs' : 'unsure');
     },
   };
 }

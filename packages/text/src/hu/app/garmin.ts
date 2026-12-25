@@ -8,6 +8,7 @@ export const GARMIN: Text['garmin'] = {
     off: 'Ki',
     notUpdated: 'Most nem frissül',
     notOnWatch: 'A futások nem jutnak el az órádra',
+    notSaved: 'Nem sikerült menteni a választásodat',
     notRemoved: 'Nem sikerült törölni a futásokat',
   },
   service: 'intervals.icu',
@@ -28,6 +29,7 @@ export const GARMIN: Text['garmin'] = {
   updating: 'Frissítés…',
   upToDate: 'Naprakész',
   sent: (runs) => (runs === 0 ? 'Nincs futás a következő 14 napban' : `${runs} futás elküldve`),
+  checking: 'Annak ellenőrzése, hogy eljutnak-e az órádra…',
   unknown: 'A Plan Says Run nem tudja ellenőrizni, hogy eljutnak-e az órádra.',
   offline: { title: 'Az intervals.icu nem érhető el', sub: AGAIN },
   failed: { title: 'Nem sikerült frissíteni a futásokat', sub: AGAIN },
@@ -51,6 +53,10 @@ export const GARMIN: Text['garmin'] = {
     title: `${runs} futás nem jutott el az órádra`,
     sub: 'A Garmin vagy a COROS nem fogadta el. A többi futás naprakész.',
   }),
+  unsent: (runs) => ({
+    title: `${runs} futást nem sikerült elküldeni`,
+    sub: `A többi futás naprakész. ${AGAIN}`,
+  }),
   noThreshold: {
     title: 'Nincs küszöbtempó',
     sub: 'Ha az intervals.icu oldalon nincs megadva a futáshoz, az órád lehet, hogy nem mutatja a tempókat. Az ottani beállításokban megadhatod.',
@@ -68,6 +74,8 @@ export const GARMIN: Text['garmin'] = {
   removal: {
     pending: 'A futásaid törlése az intervals.icu oldalról…',
     left: 'A következő 14 nap futásai még ott lehetnek az intervals.icu oldalon. Ott törölheted őket.',
+    notKept:
+      'Nem sikerült menteni a választásodat. Lehet, hogy az intervals.icu újra csatlakozik, amikor megnyitod a Plan Says Runt. Ha így lesz, bontsd újra a kapcsolatot.',
     failed: `Nem sikerült törölni a futásaidat az intervals.icu oldalról. ${AGAIN}`,
   },
   stopped: 'A futásaid nem jutnak el az órádra. Koppints ide, és megtudod, miért.',
