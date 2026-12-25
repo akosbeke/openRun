@@ -30,9 +30,12 @@ describe('RunWalkStep', () => {
 
   it('steps minutes between 0 and 30', () => {
     const { draft } = renderStep('runWalk', { kind: 'runWalk', runWalk: { minutes: 30 } });
-    expect(
-      (screen.getByRole('button', { name: 'More minutes' }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    const more = screen.getByRole<HTMLButtonElement>('button', { name: 'More minutes' });
+    expect(more.getAttribute('aria-disabled')).toBe('true');
+    // Not disabled, as a pressed button would lose the focus
+    expect(more.disabled).toBe(false);
+    press('More minutes');
+    expect(draft().runWalk?.minutes).toBe(30);
     press('Fewer minutes');
     expect(draft().runWalk?.minutes).toBe(29);
   });

@@ -73,3 +73,6 @@ export const expectHiddenLabel = (name: string) => {
 };
 
 export const isDisabled = (el: HTMLElement) => (el as HTMLButtonElement).disabled;
+
+// For a button that keeps the focus while it is off
+export const isOff = (el: HTMLElement) => el.getAttribute('aria-disabled') === 'true';

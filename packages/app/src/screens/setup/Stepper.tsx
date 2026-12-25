@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { FC } from 'react';
+import { StepButton } from '../../components/ui/StepButton';
 
 export const Stepper: FC<{
   label: string;
@@ -18,25 +19,21 @@ export const Stepper: FC<{
         {label}
       </span>
       <div className="stepper">
-        <button
-          type="button"
-          aria-label={decreaseLabel}
-          disabled={value <= min}
+        <StepButton
+          label={decreaseLabel}
+          sign="−"
+          off={value <= min}
           onClick={() => onChange(Math.max(min, value - step))}
-        >
-          −
-        </button>
+        />
         <output className="stepper-value" aria-labelledby={id}>
           {value}
         </output>
-        <button
-          type="button"
-          aria-label={increaseLabel}
-          disabled={value >= max}
+        <StepButton
+          label={increaseLabel}
+          sign="+"
+          off={value >= max}
           onClick={() => onChange(Math.min(max, value + step))}
-        >
-          +
-        </button>
+        />
       </div>
     </div>
   );
