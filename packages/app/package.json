@@ -19,7 +19,7 @@
     "icons": "node scripts/makeIcons.ts",
     "readme:image": "node scripts/makeReadmeImage.ts",
     "site:images": "node scripts/makeSiteImages.ts",
-    "ios:sync": "npm run build && cap sync ios"
+    "ios:sync": "npm run build && node scripts/iosVersion.ts && cap sync ios"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
