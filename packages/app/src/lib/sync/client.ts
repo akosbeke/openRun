@@ -105,10 +105,10 @@ const MAX_WAITING = 100;
 
 const CHECK_TIMEOUT_MS = 5000;
 
-// A server before 0.4.0 drops the start times of a whole upload. One before 0.2.0 knows only the
-// format of the test versions: it refuses this app's training, or keeps it in a database that a
-// newer server refuses to open
-const MIN_SERVER_VERSION = '0.4.0';
+// A server before 0.5.0 refuses a session moved to another week. One before 0.4.0 drops the start
+// times of a whole upload. One before 0.2.0 knows only the format of the test versions: it refuses
+// this app's training, or keeps it in a database that a newer server refuses to open
+const MIN_SERVER_VERSION = '0.5.0';
 
 // Only the error's name: its message may carry the address, the key or a body
 const trace = (what: string, e: unknown): void =>

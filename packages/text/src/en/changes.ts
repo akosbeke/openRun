@@ -1,5 +1,6 @@
 import type { ChangeNote, DistanceUnit, IsoDate } from '@plansays/engine';
 import type { Format } from '../format.js';
+import { moveDayStyle } from '../moveDay.js';
 import { activityNoun, distanceNames } from './names.js';
 import { runName } from './runNames.js';
 
@@ -16,7 +17,7 @@ export function changeText(f: Format) {
     switch (note.kind) {
       case 'move': {
         const name = note.session === 'strength' ? 'strength' : runName(note.session);
-        return `Move ${name} to ${f.date(note.toDate, 'dayName')}`;
+        return `Move ${name} to ${f.date(note.toDate, moveDayStyle(note))}`;
       }
       case 'movedToRunDay':
         return `Moved ${runName(note.session)} to the day you ran it`;

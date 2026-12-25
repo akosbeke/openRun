@@ -1135,7 +1135,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             run={runs.find((r) => r.id === route.id)}
             zones={resolveZones(hrSetting, healthBirthDate, today)}
             date={date}
-            {...(plan && { plan })}
+            {...(plan && { plan, until: chainEnd(plan, nextPlan) })}
             {...(!recordsPending && { records })}
             onDelete={() => deleteRun(route.id)}
             pendingTreadmill={pendingTreadmill}

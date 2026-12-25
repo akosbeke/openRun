@@ -1,6 +1,7 @@
 import type { PlanText } from '../../en/app/plan.js';
 import type { Format } from '../../format.js';
 import type { Text } from '../../text.js';
+import { weekSizes } from '../../weekSizes.js';
 import { capitalArticle } from '../grammar.js';
 import { distanceNames } from '../names.js';
 
@@ -20,6 +21,15 @@ export function proposalText(
       sessions.length === 0 ? rest.title : sessions.map((s) => sessionName(s, unit)).join(' + '),
     sizes: (sessions, unit) => sessions.map((s) => session.size(s, unit)).join(' · '),
     becomes: 'helyette',
+
+    weekChange: (index, before, after, unit) => {
+      const sizes = weekSizes(f, before, after, unit);
+      return `${week.title(index)}: ${sizes.number} → ${sizes.after}`;
+    },
+    weekChangeSpoken: (index, before, after, unit) => {
+      const sizes = weekSizes(f, before, after, unit);
+      return `${week.title(index)}: ${sizes.before} helyett ${sizes.after}`;
+    },
 
     nothing: 'Semmi nem változik.',
     changeGoalTime: 'Célidő módosítása',

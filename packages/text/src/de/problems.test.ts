@@ -181,7 +181,15 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [NONE, 'Die Startzeit einer eingetragenen Einheit lässt sich nicht ändern.'],
   ],
   'move-same-day': [[NONE, 'Diese Einheit ist schon an diesem Tag. Wähle einen anderen Tag.']],
-  'move-other-week': [[NONE, 'Eine Einheit lässt sich nur innerhalb ihrer Woche verschieben.']],
+  'move-other-week': [
+    [
+      NONE,
+      'Eine Einheit lässt sich nur in ihre eigene Woche, die Woche davor oder die Woche danach verschieben.',
+    ],
+  ],
+  'move-race-week': [
+    [NONE, 'Dein Wettkampf ist früh in dieser Woche, daher passt keine andere Einheit hinein.'],
+  ],
   'move-past-race': [[NONE, 'Wähle einen Tag vor deinem Wettkampf.']],
   'move-on-tune-up': [[NONE, 'An diesem Tag ist ein Testwettkampf. Wähle einen anderen Tag.']],
   'move-on-logged': [
@@ -261,6 +269,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'start-before-log': [[NONE, 'Wähle einen Montag in deinem Plan, frühestens heute.']],
   'changes-nothing': [[NONE, 'Ändere mindestens eine Sache.']],
   'no-effect': [[NONE, 'Diese Änderung wirkt sich nicht auf die übrigen Wochen deines Plans aus.']],
+  'days-moved-runs': [
+    [
+      NONE,
+      'Du hast mehr Läufe aus dieser Woche verschoben, als sie dann hätte. Verschiebe zuerst einen zurück oder beginne die Änderung eine Woche später.',
+    ],
+  ],
   'repeated-week': [
     [
       { what: 'days' },
@@ -353,7 +367,10 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [NONE, 'Bei dieser Einheit fehlen noch die Geschwindigkeiten vom Laufband.'],
   ],
   'link-other-week': [
-    [NONE, 'Ein Lauf lässt sich nur mit einer Einheit derselben Woche verknüpfen.'],
+    [
+      NONE,
+      'Ein Lauf lässt sich nur mit einer Einheit derselben Woche, der Woche davor oder der Woche danach verknüpfen.',
+    ],
   ],
   'link-speeds-missing': [
     [NONE, 'Trage die Geschwindigkeiten vom Laufband ein, um diesen Lauf zu verknüpfen.'],
@@ -403,6 +420,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   ],
 
   'lined-start': [[NONE, 'Wähle ein Startdatum nach dem heutigen Tag.']],
+  'next-moved-session': [
+    [
+      NONE,
+      'Du hast eine Einheit aus den Wochen verschoben, die dein nächster Plan ersetzt. Verschiebe sie zuerst zurück.',
+    ],
+  ],
   'undo-loses-run': [
     [
       NONE,

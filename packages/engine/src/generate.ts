@@ -73,7 +73,7 @@ import { preRaceKm, volumeCurve } from './volumes.js';
 import type { WeekVolume } from './volumes.js';
 
 // Also raised when an operation gives another result, so an older server asks for its update
-export const ENGINE_VERSION = '0.7.0';
+export const ENGINE_VERSION = '0.8.0';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type RunWalkRequest = Extract<PlanRequest, { kind: 'runWalk' }>;
@@ -748,6 +748,22 @@ export function weekTotals(sessions: readonly Session[]): {
   return {
     plannedDurationS: durationS,
     ...(distanceM === undefined ? {} : { plannedDistanceM: distanceM }),
+  };
+}
+
+// The week with other sessions: sorted, its totals made again
+export function withSessions(week: Week, sessions: readonly Session[]): Week {
+  // weekTotals leaves the distance out when a session has none
+  const { index, startDate, phase, isCutback, adjustment } = week;
+  const sorted = sortSessions(sessions);
+  return {
+    index,
+    startDate,
+    phase,
+    isCutback,
+    ...(adjustment && { adjustment }),
+    ...weekTotals(sorted),
+    sessions: sorted,
   };
 }
 

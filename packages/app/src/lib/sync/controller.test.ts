@@ -1,4 +1,4 @@
-import { logFor } from '@plansays/engine';
+import { ENGINE_VERSION, logFor } from '@plansays/engine';
 import type { IsoDate, RunRecord, TrackPoint } from '@plansays/engine';
 import { applyOperation, emptyDocument, fingerprint, makeOperation } from '@plansays/training';
 import type { Operation, OperationBody, TrainingDocument } from '@plansays/training';
@@ -1072,6 +1072,146 @@ describe('sync controller', () => {
       expect(send).toHaveBeenCalledOnce();
       expect(ctx.sync.waiting()).toBe(0);
     });
+  });
+
+  describe('a log with a change made by an older engine', () => {
+    const old = (op: Operation): Operation => ({ ...op, engineVersion: '0.7.0' });
+    const g1 = goalTime('e1', 3000);
+    const mine = runsOf('r2');
+    // What the older engine made of the log is not what this one would
+    const serverDoc = after(doc, runsOf('r1'), g1, goalTime('o1', 2900));
+    const document = () =>
+      Promise.resolve({ generation: 'gen-1', version: 6, last: 'other-2', doc: serverDoc });
+    const logOf = (first: Operation) =>
+      vi
+        .fn<Client['operations']>()
+        .mockReturnValueOnce(page([{ version: 4, id: 'other-1', operation: first }], true))
+        // The answer to the phone's first change was lost
+        .mockReturnValueOnce(
+          page([
+            { version: 5, id: 'id-0', operation: old(g1) },
+            { version: 6, id: 'other-2', operation: goalTime('o1', 2900) },
+          ]),
+        );
+
+    it.each<[string, Operation]>([
+      ['the first', old(runsOf('r1'))],
+      ['a later', runsOf('r1')],
+      // An edit of a log that only the older engine put there
+      ['one this version refuses, the first', old(badMove('m1'))],
+    ])('downloads instead of replaying it, and sends what waits: %s', async (_, first) => {
+      const send = vi.fn<Client['send']>().mockResolvedValue(applied(7, after(serverDoc, mine)));
+      const operations = logOf(first);
+      const ctx = setup(withQueue(g1, mine), { operations, document, send }, true);
+
+      await ctx.sync.syncNow();
+
+      expect(operations.mock.calls).toEqual([
+        ['gen-1', confirmedAt(3)],
+        ['gen-1', expect.objectContaining({ version: 4, last: 'other-1' })],
+      ]);
+      expect(sentIds(send)).toEqual(['id-1']);
+      expect(send.mock.calls[0]?.[2]).toMatchObject({ version: 6, last: 'other-2' });
+      expect(fingerprint(ctx.store.doc())).toBe(fingerprint(serverDoc));
+      expect(ctx.sync.status()).toEqual({ kind: 'upToDate', at: later });
+      expect(ctx.sync.refusals()).toEqual([]);
+    });
+
+    it.each([
+      ['the same', ENGINE_VERSION],
+      // As text it would sort before this version
+      ['a newer', '0.10.0'],
+      ['a much newer', '1.0.0'],
+    ])('replays a change made by %s engine', async (_, engineVersion) => {
+      const other = { ...runsOf('r1'), engineVersion };
+      const fetched = vi.fn(document);
+      const operations = () => page([{ version: 4, id: 'other-1', operation: other }]);
+      const ctx = setup(empty, { operations, document: fetched });
+
+      await ctx.sync.syncNow();
+
+      expect(fetched).not.toHaveBeenCalled();
+      expect(ctx.replaceAll).not.toHaveBeenCalled();
+      expect(ctx.store.doc().runs.map((x) => x.id)).toEqual(['r1']);
+      expect(stored(ctx.storage)?.confirmed).toMatchObject({ version: 4, last: 'other-1' });
+      expect(ctx.sync.status()).toEqual({ kind: 'upToDate', at: later });
+    });
+
+    it.each([true, false])(
+      'downloads once and not on the next sync, in place: %s',
+      async (inPlace) => {
+        const log = [
+          { version: 4, id: 'other-1', operation: old(runsOf('r1')) },
+          { version: 5, id: 'other-3', operation: old(g1) },
+          { version: 6, id: 'other-2', operation: goalTime('o1', 2900) },
+        ];
+        const operations = vi.fn<Client['operations']>((_, seen) =>
+          page(log.filter((e) => e.version > seen.version)),
+        );
+        const fetched = vi.fn(document);
+        const client = { operations, document: fetched, track: () => Promise.resolve(track) };
+        const ctx = setup(empty, client, inPlace);
+        await ctx.sync.syncNow();
+        // Not in place, the app starts again with the state it was given
+        const state = ctx.replaceAll.mock.calls[0]?.[2]();
+        const next = inPlace ? ctx : setup(state as SyncState, client);
+
+        await next.sync.syncNow();
+
+        expect(operations.mock.calls.map(([, seen]) => seen.version)).toEqual([3, 6]);
+        expect(fetched).toHaveBeenCalledTimes(1);
+        expect(next.replaceAll).not.toHaveBeenCalled();
+        expect(next.sync.status()).toEqual({ kind: 'upToDate', at: later });
+      },
+    );
+
+    it('keeps what waits when the download restarts the app', async () => {
+      const ctx = setup(withQueue(g1, mine), {
+        operations: logOf(old(runsOf('r1'))),
+        document,
+        track: () => Promise.resolve(track),
+      });
+
+      await ctx.sync.syncNow();
+
+      const [shown, , state] = ctx.replaceAll.mock.calls[0] ?? [];
+      expect(shown?.runs.map((r) => r.id).sort()).toEqual(['r1', 'r2']);
+      expect(state?.()).toMatchObject({
+        confirmed: { version: 6, doc: serverDoc },
+        queue: [{ id: 'id-1' }],
+      });
+    });
+
+    it.each<[string, Partial<Client>, boolean]>([
+      ['the document does not come', { document: async () => ({ status: 'offline' }) }, true],
+      ['the training cannot be replaced', { track: async () => track }, false],
+    ])('changes nothing when %s', async (_, client, inPlace) => {
+      const initial = withQueue(g1, mine);
+      const operations = logOf(old(runsOf('r1')));
+      const ctx = setup(initial, { operations, document, ...client }, inPlace);
+      ctx.replaceAll.mockRejectedValue(new Error('disk full'));
+      const { queue, confirmed } = initial;
+
+      await ctx.sync.syncNow().catch(() => undefined);
+
+      expect(ctx.sync.waiting()).toBe(2);
+      expect(stored(ctx.storage) ?? initial).toMatchObject({ queue, confirmed });
+    });
+
+    it.each([true, false])(
+      'a run unlinked on another device waits no longer, in place: %s',
+      async (inPlace) => {
+        const unlink = old(make({ op: 'unlinkRun', args: { runId: 'r1' } }));
+        const operations = () => page([{ version: 4, id: 'other-1', operation: unlink }]);
+        const ctx = setup(
+          empty,
+          { operations, document, track: () => Promise.resolve(track) },
+          inPlace,
+        );
+        await ctx.sync.syncNow();
+        expect(ctx.store.forgetTreadmill.mock.calls).toEqual([['r1']]);
+      },
+    );
   });
 
   it('a change made after an error is saved in the queue, and Try again sends it', async () => {

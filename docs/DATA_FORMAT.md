@@ -19,7 +19,7 @@ span several lines; in a real file each run is on one line.
 
 ## Versions
 
-The JSON has `"format": "openrun-export"` and a `"version"`, now `6`. Plan Says Run reads version 5 and newer
+The JSON has `"format": "openrun-export"` and a `"version"`, now `7`. Plan Says Run reads version 5 and newer
 versions up to its own; versions 1 to 4 were test versions.
 
 The rules for versions:
@@ -37,6 +37,7 @@ The rules for versions:
 | ------- | ----------------------------------------------------------------- |
 | `5`     | The first version that later versions of Plan Says Run read.      |
 | `6`     | [`startTimes`](#starttimes), and the `missing` kind `startTimes`. |
+| `7`     | A run or strength session [moved](#plans) to another week.        |
 
 ## Conventions
 
@@ -233,6 +234,10 @@ A plan is the engine's `Plan`. Its full definition, with comments, is in
 | `sessions` | Inside a week. `kind` is `run`, `race`, `tuneUp`, `strength` or `activity`. A run has `id`, `date`, `templateId`, `nameId` (its name as a code, such as `easy` or `cruise-1mi`; the codes are `RunNameId` in `types.ts`), `purpose`, `effort` (1 to 5), warm-up, `blocks` of steps (with goal and pace or heart-rate target), cool-down, and `why` (reasons, each `{ code, params? }`). A run in heat or at altitude has eased paces; its sea-level steps are in `baseSteps`. A `race` and a `tuneUp` have `distanceM`, `targetTimeS` and an optional `name`, only when the runner typed one. An `activity` is one the runner planned, such as a hike: `id`, `date`, `type` (as in [Activities](#activities)), `minutes`, optional `effort` (1 to 5) and `why`. It is never logged; a stored activity of its `type` on its `date` makes it done. |
 | `log`      | Optional. What the runner did with each session, sorted by date: `sessionId`, `date`, `status` (`done` or `skipped`), and optionally `skipReason`, `where`, `effort`, `repKph`, `repUnit`, `runId` and `runAttached` (`true` when the run was added to a log made without it).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `warnings` | Reasons, each `{ code, params? }`, for things the engine adjusted or wants the runner to know. Not listed here: `engineVersion`, `openEnded`, `nextPlan`, `adjustments` and the `*Dismissed` fields. See `types.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+
+A run or strength session that was moved has `movedFrom`, the day it was planned for. Since version 7
+that day can be in the week before or after. The session is then in the `sessions` of the week it
+moved to, and the planned duration and distance of both weeks count it there.
 
 A planned activity also has a record in `adjustments`: `{ "kind": "activity", date, type,
 minutes, effort? }`, the same fields as its session. The plan keeps it from that record when it is

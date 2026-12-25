@@ -3,8 +3,10 @@ import { addDays } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
+import { marksOf } from './fixtures/weeks.js';
 import { generatePlan } from './generate.js';
 import { logSession } from './log.js';
+import { moveSession } from './operations.js';
 import { addActivity } from './plannedactivity.js';
 import { addTuneUp } from './tuneup.js';
 import type { TuneUp } from './tuneup.js';
@@ -345,4 +347,16 @@ describe('addTuneUp', () => {
     },
     30_000,
   );
+});
+
+describe('a tune-up near a run that crossed a week', () => {
+  it('marks both weeks when it takes the place of the run', () => {
+    const moved = moveSession(bench, runOn(bench, '2026-12-05').id, '2026-12-11').proposed;
+    // Week 4's long run, 3 days after the race, is eased as well
+    expect(marksOf(add(moved, race('2026-12-11', 5000)))).toEqual({
+      2: 'tuneUp',
+      3: 'tuneUp',
+      4: 'tuneUp',
+    });
+  });
 });

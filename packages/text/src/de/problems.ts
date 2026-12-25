@@ -142,7 +142,9 @@ export function problemText(f: Format): ProblemText {
       case 'move-same-day':
         return 'Diese Einheit ist schon an diesem Tag. Wähle einen anderen Tag.';
       case 'move-other-week':
-        return 'Eine Einheit lässt sich nur innerhalb ihrer Woche verschieben.';
+        return 'Eine Einheit lässt sich nur in ihre eigene Woche, die Woche davor oder die Woche danach verschieben.';
+      case 'move-race-week':
+        return 'Dein Wettkampf ist früh in dieser Woche, daher passt keine andere Einheit hinein.';
       case 'move-past-race':
         return 'Wähle einen Tag vor deinem Wettkampf.';
       case 'move-on-tune-up':
@@ -213,6 +215,8 @@ export function problemText(f: Format): ProblemText {
         return 'Ändere mindestens eine Sache.';
       case 'no-effect':
         return 'Diese Änderung wirkt sich nicht auf die übrigen Wochen deines Plans aus.';
+      case 'days-moved-runs':
+        return 'Du hast mehr Läufe aus dieser Woche verschoben, als sie dann hätte. Verschiebe zuerst einen zurück oder beginne die Änderung eine Woche später.';
       case 'repeated-week': {
         const { what } = problem.params;
         return what === 'style'
@@ -283,7 +287,7 @@ export function problemText(f: Format): ProblemText {
       case 'link-session-waiting':
         return 'Bei dieser Einheit fehlen noch die Geschwindigkeiten vom Laufband.';
       case 'link-other-week':
-        return 'Ein Lauf lässt sich nur mit einer Einheit derselben Woche verknüpfen.';
+        return 'Ein Lauf lässt sich nur mit einer Einheit derselben Woche, der Woche davor oder der Woche danach verknüpfen.';
       case 'link-speeds-missing':
         return 'Trage die Geschwindigkeiten vom Laufband ein, um diesen Lauf zu verknüpfen.';
       case 'link-speeds-not-asked':
@@ -320,6 +324,8 @@ export function problemText(f: Format): ProblemText {
 
       case 'lined-start':
         return 'Wähle ein Startdatum nach dem heutigen Tag.';
+      case 'next-moved-session':
+        return 'Du hast eine Einheit aus den Wochen verschoben, die dein nächster Plan ersetzt. Verschiebe sie zuerst zurück.';
       case 'undo-loses-run':
         return 'Diese Änderung lässt sich nicht rückgängig machen, ohne dass einer deiner Läufe verloren geht.';
       case 'change-not-found':

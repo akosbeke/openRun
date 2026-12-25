@@ -49,9 +49,9 @@ import { cleanLocale } from './language.js';
 import { readSession, sessionIsLive } from './sessions.js';
 import { accountToday, parseWaiting, validTimeZone } from './today.js';
 
-export const SERVER_VERSION = '0.4.0';
-// An older app drops the start times of the training it downloads
-export const MIN_CLIENT_VERSION = '0.4.0';
+export const SERVER_VERSION = '0.5.0';
+// An older app knows no session moved to another week
+export const MIN_CLIENT_VERSION = '0.5.0';
 
 const PAGE_OPERATIONS = 500;
 const PAGE_BYTES = 4 * 1024 * 1024;

@@ -304,7 +304,8 @@ button.chart-week {
   border-top-right-radius: 0;
 }
 
-.plan-week-days:has(> [data-lifted]) .plan-day {
+.plan-weeks:has([data-lifted]),
+.plan-weeks:has([data-lifted]) .plan-day {
   cursor: grabbing;
 }
 

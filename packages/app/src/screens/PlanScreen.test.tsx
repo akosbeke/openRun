@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { generatePlan } from '@plansays/engine';
+import { generatePlan, moveSession } from '@plansays/engine';
 import type { IsoDate, Plan } from '@plansays/engine';
 import type { ComponentProps } from 'react';
 import { afterEach, vi } from 'vitest';
@@ -327,6 +327,46 @@ describe('PlanScreen chain', () => {
       expect(currentWeeks()).toEqual([]);
       expect(screen.queryByRole('button', { name: /earlier week/ })).toBeNull();
     });
+  });
+
+  it('drags a session planned after the takeover to the days before it', async () => {
+    const { proposed: base } = moveSession(baseOpenEnded, '2027-01-04-run-1', '2027-01-02');
+    const { request } = fixturePlans.half205Hilly;
+    const lined = generatePlan({ ...request, startDate: '2027-01-04' });
+    const propose = vi.fn();
+    showChain(base, {
+      today: '2027-01-01',
+      propose,
+      chain: { next: { plan: lined, lined: true, id: 'n1' }, lined: lined.request },
+    });
+    const rows = [...document.querySelectorAll<HTMLElement>('[data-day]')];
+    expect(rows.at(-1)?.dataset['day']).toBe('2027-01-03');
+    // No layout here: rows of 50 px
+    const box = (top: number, bottom: number) => ({ left: 0, right: 300, top, bottom }) as DOMRect;
+    rows.forEach((r, i) => (r.getBoundingClientRect = () => box(i * 50, i * 50 + 50)));
+    const weeks = document.querySelector('.plan-weeks') as HTMLElement;
+    weeks.getBoundingClientRect = () => box(0, rows.length * 50);
+    const at = (day: IsoDate) => ({
+      clientX: 100,
+      clientY: rows.findIndex((r) => r.dataset['day'] === day) * 50 + 25,
+    });
+
+    fireEvent.mouseDown(document.querySelector('[data-drag-id="2027-01-02-run-1"] a') as Element, {
+      ...at('2027-01-02'),
+    });
+    fireEvent.mouseMove(window, at('2027-01-03'));
+    expect(rows.filter((r) => r.dataset['drop'] !== 'off').map((r) => r.dataset['day'])).toEqual([
+      '2027-01-01',
+      '2027-01-02',
+      '2027-01-03',
+    ]);
+    fireEvent.mouseUp(window, at('2027-01-03'));
+    expect(propose).toHaveBeenCalledExactlyOnceWith({
+      op: 'moveSession',
+      args: { sessionId: '2027-01-02-run-1', toDate: '2027-01-03' },
+    });
+    // A drop swallows the click that follows it, until the next task
+    await new Promise((resolve) => setTimeout(resolve));
   });
 
   it('a past plan stopped halfway has no missed run after that day, and no current week', () => {

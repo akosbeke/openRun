@@ -102,7 +102,7 @@ echo "ok: device key"
 api() {
   local method="$1" path="$2" body="${3:-}"
   local args=(-s -w '\n%{http_code}' -X "$method" -H "@$TMP/auth"
-    -H 'OpenRun-Client-Version: 0.4.0')
+    -H 'OpenRun-Client-Version: 0.5.0')
   [ -n "$body" ] && args+=(-H 'Content-Type: application/json' --data-binary "$body")
   curl "${args[@]}" "$BASE$path"
 }

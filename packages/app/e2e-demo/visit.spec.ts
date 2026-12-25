@@ -31,6 +31,12 @@ async function reset(page: Page, warning: string) {
   await expect(runPanel(page)).toBeVisible();
 }
 
+async function middle(row: Locator) {
+  const box = await row.boundingBox();
+  if (!box) throw new Error('The row is not on the page');
+  return [box.x + box.width / 2, box.y + box.height / 2] as const;
+}
+
 test.describe('the first visit', () => {
   test('opens Today in the middle of the example, with an open run', async ({ page }) => {
     await openExample(page);
@@ -210,11 +216,6 @@ test.describe('the next visit', () => {
     const session = page.locator('[data-drag-id]').first();
     await session.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     const week = page.locator('.plan-week-days:has([data-drag-id])').first();
-    const middle = async (row: Locator) => {
-      const box = await row.boundingBox();
-      if (!box) throw new Error('The row is not on the page');
-      return [box.x + box.width / 2, box.y + box.height / 2] as const;
-    };
     const day = await session.getAttribute('data-day');
     const [x, y] = await middle(session);
     await page.mouse.move(x, y);
@@ -224,5 +225,26 @@ test.describe('the next visit', () => {
     await page.mouse.move(...(await middle(free)), { steps: 4 });
     await page.mouse.up();
     await expect(page.getByRole('dialog', { name: 'Proposed change' })).toBeVisible();
+  });
+
+  test("can drag Monday's run to the Sunday before", async ({ page }) => {
+    await openExample(page);
+    await page.goto('/#/plan');
+    await expectStill(page);
+    const monday = page.locator('[data-day="2026-12-28"]');
+    await monday.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const [x, y] = await middle(monday);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 10);
+    await page.mouse.move(...(await middle(page.locator('[data-day="2026-12-27"]'))), { steps: 4 });
+    await page.mouse.up();
+    const preview = page.getByRole('dialog', { name: 'Proposed change' });
+    await expect(preview).toContainText('to Sun 27 Dec');
+    await expect(preview).toContainText(/Week 6: from [\d.]+ to [\d.]+\skm/);
+    await preview.getByRole('button', { name: 'Apply' }).click();
+    await expect(
+      page.getByRole('list', { name: 'Week 6 days' }).locator('[data-day="2026-12-27"]'),
+    ).not.toHaveText(/Rest/);
   });
 });

@@ -684,7 +684,7 @@ describe('Workout linking a run', () => {
       .getAllByRole('button')
       .map((b) => b.textContent);
 
-  it('offers the runs of the week beside Log run, same day first, each by day, time and distance', () => {
+  it('offers the runs beside Log run by day, time and distance: same day, its week, then the next', () => {
     open({
       runs: [
         runOn('w2', '2026-11-24', { distanceM: 6200, movingS: 2400 }),
@@ -694,6 +694,7 @@ describe('Workout linking a run', () => {
           source: { bundleId: 'com.strava.run', app: 'Strava' },
         }),
         runOn('w4', '2026-12-01'),
+        runOn('w5', '2026-12-07'),
       ],
     });
     expect(screen.getByRole('button', { name: 'Log run' })).toBeTruthy();
@@ -701,6 +702,7 @@ describe('Workout linking a run', () => {
       'Thu 26 Nov 27:30 5.00\u00a0km',
       'Thu 26 Nov 27:30 · Strava 5.10\u00a0km',
       'Tue 24 Nov 40:00 6.20\u00a0km',
+      'Tue 1 Dec 27:30 5.00\u00a0km',
     ]);
   });
 
@@ -760,7 +762,7 @@ describe('Workout linking a run', () => {
 
   const waits = { planId: 'p1', date: '2026-11-26' };
   it.each<[string, Partial<ComponentProps<typeof Workout>>]>([
-    ['no run that week', { runs: [runOn('w1', '2026-12-01')] }],
+    ['no run in the weeks around it', { runs: [runOn('w1', '2026-12-07')] }],
     ['a run that is taken', { takenRunIds: new Set(['w1']) }],
     ['a copy that is not counted', { counted: [] }],
     [

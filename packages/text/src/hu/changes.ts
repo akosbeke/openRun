@@ -1,3 +1,4 @@
+import { sameWeek } from '@plansays/engine';
 import type { ActivityType, DistanceUnit, IsoDate } from '@plansays/engine';
 import type { ChangeText } from '../en/changes.js';
 import type { Format } from '../format.js';
@@ -31,7 +32,12 @@ export function changeText(f: Format): ChangeText {
     switch (note.kind) {
       case 'move': {
         const name = note.session === 'strength' ? 'Erősítés' : runName(note.session);
-        return `Áthelyezés ${withEnding(f.date(note.toDate, 'dayName'), '-ra')}: ${name}`;
+        const day = withEnding(f.date(note.toDate, 'dayName'), '-ra');
+        // A date with its weekday takes no ending, so each gets its own
+        const to = sameWeek(note.fromDate, note.toDate)
+          ? day
+          : `${withEnding(shortDate(note.toDate), '-ra')}, ${day}`;
+        return `Áthelyezés ${to}: ${name}`;
       }
       case 'movedToRunDay':
         return `Áthelyezve a futás napjára: ${runName(note.session)}`;

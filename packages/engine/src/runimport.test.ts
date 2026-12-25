@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import { hotDay } from './conditions.js';
 import { addDays, mondayOf } from './dates.js';
+import { changeDays } from './days.js';
 import { benchmarkRequest } from './fixtures/requests.js';
+import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
-import { countsForPaceCheck, logFor, pacedReps, plannedSteps, runById, stepPace } from './log.js';
+import {
+  countsForPaceCheck,
+  logFor,
+  logSession,
+  pacedReps,
+  plannedSteps,
+  runById,
+  stepPace,
+} from './log.js';
 import { moveSession, plannedId, relocated } from './operations.js';
 import { matchRecording } from './recording.js';
+import { runDaysOn } from './records.js';
 import { importRun } from './runimport.js';
 import type {
   Block,
@@ -12,12 +24,14 @@ import type {
   FoundRun,
   IsoDate,
   Plan,
+  PlanRequest,
   RunSession,
   SentWorkout,
   Step,
   WatchMode,
 } from './types.js';
 import { changeUnit } from './reunit.js';
+import { undoPlan } from './undo.js';
 import { watchWorkout } from './watch.js';
 
 const plan = generatePlan(benchmarkRequest());
@@ -61,6 +75,18 @@ const sentOf = (session: RunSession, mode: WatchMode = 'outdoor'): SentWorkout =
   plannedId: session.id,
   workout: watchWorkout(session, mode, 'km'),
 });
+
+// A marathon-pace run on the Saturday before its week, whose running days then changed: that week now
+// plans another workout on the run's day
+const movedOut = (() => {
+  const marathon = generatePlan(RUNNERS.marathon315 as PlanRequest);
+  const out = moveSession(marathon, '2027-03-09-run-1', '2027-03-06').proposed;
+  const from = '2027-03-08';
+  const usual = runDaysOn(out, from);
+  const days = { ...usual, runsPerWeek: usual.runsPerWeek - 1 };
+  const plan = changeDays(out, { from, days }, '2027-03-06').proposed;
+  return { plan, run: runById(plan, '2027-03-06-run-1') as RunSession, day: '2027-03-09' };
+})();
 
 describe('importRun', () => {
   it('a run done on a day with only strength joins it, and the strength session stays', () => {
@@ -364,9 +390,148 @@ describe('importRun', () => {
     expect(logFor(result.plan, easy.id)).toMatchObject({ date: easy.date, status: 'done' });
   });
 
-  it('logs a Monday run done the Sunday before on its Monday, though that is after today', () => {
-    const monday = runs.find((s) => s.date === mondayOf(s.date)) as RunSession;
-    const sunday = addDays(monday.date, -1) as IsoDate;
+  describe('in a neighbouring week', () => {
+    const [longRun, saturdayRun] = ['2026-12-07', '2026-12-05'].map((date) =>
+      runs.find((s) => s.date === date),
+    ) as [RunSession, RunSession];
+    const sunday = addDays(longRun.date, -1);
+    const logged = (p: Plan, session: RunSession, date: IsoDate, waiting: string[] = []) => {
+      const result = importRun(p, sentOf(session), found(session, { date }), today, waiting);
+      if (result.kind !== 'logged') throw new Error('not logged');
+      return result;
+    };
+
+    it("Monday's workout done on Sunday moves there and is logged", () => {
+      const result = logged(plan, longRun, sunday);
+      expect(result.movedFrom).toEqual({ sessionId: longRun.id, date: longRun.date });
+      const moved = runById(result.plan, result.sessionId) as RunSession;
+      expect(moved).toMatchObject({ date: sunday, movedFrom: longRun.date });
+      expect(logFor(result.plan, moved.id)).toMatchObject({ date: sunday, status: 'done' });
+      expect(result.plan.weeks.find((w) => w.sessions.includes(moved))?.startDate).toBe(
+        mondayOf(sunday),
+      );
+      expect(runsIn(result.plan)).toHaveLength(runs.length);
+    });
+
+    it("Saturday's workout done on the Wednesday after moves there", () => {
+      const wednesday = '2026-12-09';
+      const result = logged(plan, saturdayRun, wednesday);
+      expect(runById(result.plan, result.sessionId)).toMatchObject({
+        date: wednesday,
+        movedFrom: saturdayRun.date,
+      });
+    });
+
+    it.each<[string, Plan, string[]]>([
+      ['open', plan, []],
+      ['waiting for its treadmill speeds', plan, [saturdayRun.id]],
+      [
+        'logged',
+        logSession(
+          plan,
+          {
+            sessionId: saturdayRun.id,
+            date: saturdayRun.date,
+            status: 'done',
+            where: 'outdoors',
+          },
+          today,
+        ),
+        [],
+      ],
+    ])('with another run on that day, %s, it is logged on its planned day', (_what, p, waiting) => {
+      const result = logged(p, longRun, saturdayRun.date, waiting);
+      expect(result.sessionId).toBe(longRun.id);
+      expect(result).not.toHaveProperty('movedFrom');
+      expect(result.plan.weeks).toEqual(p.weeks);
+      expect(logFor(result.plan, longRun.id)).toMatchObject({ date: longRun.date });
+    });
+
+    const thursday = runs.find((s) => s.date === '2026-12-03') as RunSession;
+    const strengthOf = (p: Plan) =>
+      p.weeks
+        .flatMap((w) => w.sessions)
+        .filter((s) => s.kind === 'strength')
+        .map((s) => [plannedId(s), s.date]);
+
+    it('takes its planned strength to a day without strength', () => {
+      const friday = '2026-12-11';
+      const result = logged(plan, thursday, friday);
+      expect(runById(result.plan, result.sessionId)?.date).toBe(friday);
+      expect(strengthOf(result.plan)).toContainEqual(['2026-12-03-strength-1', friday]);
+    });
+
+    it('leaves both strength sessions where they are when the day has one', () => {
+      const result = logged(plan, thursday, '2026-12-09');
+      expect(runById(result.plan, result.sessionId)?.date).toBe('2026-12-09');
+      expect(result.movedFrom).toEqual({ sessionId: thursday.id, date: thursday.date });
+      expect(strengthOf(result.plan)).toEqual(strengthOf(plan));
+      expect(undoPlan(plan, result.plan).weeks).toEqual(plan.weeks);
+    });
+
+    it('within a week, and when the runner moves it, the strength sessions still swap', () => {
+      const wednesday = '2026-12-02';
+      const swapped = [
+        ['2026-12-02-strength-1', '2026-12-03'],
+        ['2026-12-03-strength-1', wednesday],
+      ];
+      expect(strengthOf(logged(plan, thursday, wednesday).plan)).toEqual(
+        expect.arrayContaining(swapped),
+      );
+      const byHand = moveSession(plan, thursday.id, '2026-12-09').proposed;
+      expect(strengthOf(byHand)).toEqual(
+        expect.arrayContaining([
+          ['2026-12-03-strength-1', '2026-12-09'],
+          ['2026-12-09-strength-1', '2026-12-03'],
+        ]),
+      );
+    });
+
+    it('stays where it is, with its speeds, when its week now plans another workout that day', () => {
+      const { plan: changed, run, day } = movedOut;
+      const byHand = moveSession(changed, run.id, day).proposed;
+      expect(runsIn(byHand).find((s) => s.date === day)?.templateId).not.toBe(run.templateId);
+
+      const sent = { ...sentOf(run), plannedId: plannedId(run) };
+      const result = importRun(changed, sent, found(run, { date: day }), day);
+      if (result.kind !== 'logged') throw new Error('not logged');
+      expect(result).not.toHaveProperty('movedFrom');
+      expect(result.plan.weeks).toEqual(changed.weeks);
+      expect(logFor(result.plan, run.id)).toMatchObject({
+        date: run.date,
+        repKph: pacedReps(run, 'km').map((r) => r.plannedKph),
+      });
+    });
+
+    it('moves to a hot day, which changes the paces and not the workout', () => {
+      const day = addDays(quality.date, 1);
+      const hot = hotDay(plan, { date: day, celsius: 26 }, plan.request.startDate).proposed;
+      const result = logged(hot, quality, day);
+      expect(result.movedFrom).toEqual({ sessionId: quality.id, date: quality.date });
+      expect(runById(result.plan, result.sessionId)).toHaveProperty('baseSteps');
+    });
+
+    it('two weeks away it is logged on its planned day', () => {
+      const result = logged(plan, longRun, addDays(longRun.date, -8));
+      expect(result.sessionId).toBe(longRun.id);
+      expect(result.plan.weeks).toEqual(plan.weeks);
+    });
+  });
+
+  it('within a week two runs still swap', () => {
+    const [a, b] = runs.filter((s) => mondayOf(s.date) === '2026-12-07') as [
+      RunSession,
+      RunSession,
+    ];
+    const result = importRun(plan, sentOf(b), found(b, { date: a.date }), today);
+    if (result.kind !== 'logged') throw new Error('not logged');
+    expect(result.movedFrom).toEqual({ sessionId: b.id, date: b.date });
+    expect(runsIn(result.plan).find((s) => plannedId(s) === a.id)?.date).toBe(b.date);
+  });
+
+  it('logs a run done the day before the plan starts on its day, though that is after today', () => {
+    const monday = runs[0] as RunSession;
+    const sunday = addDays(mondayOf(monday.date), -1);
     const result = importRun(
       plan,
       sentOf(monday),

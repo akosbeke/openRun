@@ -51,7 +51,7 @@ describe('SessionSheet', () => {
     const { onMove, onShorten } = show('2026-12-15-run-1');
     expect(screen.getByRole('heading', { name: 'Change this session' })).toBeTruthy();
     expect(rows()).toEqual([
-      ['Move to another day Within this week ', false],
+      ['Move to another day Up to a week earlier or later ', false],
       ['Shorten Same session, less time ', false],
       ['Hot day Eases the paces for the heat ', false],
       ['Start time Not set ', false],
@@ -67,7 +67,7 @@ describe('SessionSheet', () => {
   it('says a time trial cannot be shortened', () => {
     show('2026-12-17-run-1');
     expect(rows()).toEqual([
-      ['Move to another day Within this week ', false],
+      ['Move to another day Up to a week earlier or later ', false],
       ["Shorten A time trial can't be shortened ", true],
       ['Hot day Eases the paces for the heat ', false],
       ['Start time Not set ', false],
@@ -82,7 +82,7 @@ describe('SessionSheet', () => {
   it('offers no Shorten for strength', () => {
     show('2026-12-16-strength-1');
     expect(rows()).toEqual([
-      ['Move to another day Within this week ', false],
+      ['Move to another day Up to a week earlier or later ', false],
       ['Start time Not set ', false],
     ]);
   });
@@ -128,7 +128,7 @@ describe('SessionSheet', () => {
   it('says when the week has no free day to move to', () => {
     show('2026-12-12-run-1', '2026-12-12', '2026-12-12');
     expect(rows()).toEqual([
-      ['Move to another day No free day this week ', true],
+      ['Move to another day No free day to move to ', true],
       ['Shorten Same session, less time ', false],
       ['Hot day Eases the paces for the heat ', false],
       ['Start time Not set ', false],

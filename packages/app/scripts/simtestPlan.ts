@@ -8,7 +8,7 @@ import { generatePlan } from '@plansays/engine';
 import type { PlanRequest } from '@plansays/engine';
 
 // openrun.format as the app writes it; without it the data would look like a test version's
-export const STORED_FORMAT = '6';
+export const STORED_FORMAT = '7';
 
 // The plan createBasePlan() in AppUITests makes, as the app saves it
 export function planDocument(startDate: string): string {

@@ -1,3 +1,4 @@
+import { ENGINE_VERSION } from '@plansays/engine';
 import type { RunRecord, TrackPoint } from '@plansays/engine';
 import type { SyncedChange } from '@plansays/text';
 import { applyOperation, fingerprint } from '@plansays/training';
@@ -5,10 +6,12 @@ import type { Operation, TrainingDocument } from '@plansays/training';
 import type { PlanStorage } from '../planStore';
 import { trackJson } from '../trainingStore';
 import type { TrainingStore } from '../trainingStore';
-import type { Client, SendAnswer } from './client';
+import { isAtLeast } from '../version';
+import type { Client, SendAnswer, Seen } from './client';
 import {
   applyLog,
   changeOf,
+  checkOrder,
   enqueue,
   isRefusal,
   nextToSend,
@@ -212,14 +215,18 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
 
   // Pages are applied to `next` and kept whole: an answer that stops catch-up partway changes nothing,
   // so no run arrives without its track. false when sending has to stop; else the plan's fingerprint
-  // at version `at`, when the log passed it
+  // at version `at`, when the log passed it. An older engine can have made another plan of the
+  // same change, so from the first such change on the log is only read, and the document downloaded
   async function catchUp(at?: number): Promise<false | { print?: string }> {
     if (state === undefined) return false;
     let next: SyncState = state;
     let print: string | undefined;
     const logged = new Set<string>();
+    const read = new Set<string>();
     const tracks = new Map<string, string>();
     const unlinked = new Set<string>();
+    let seen: Seen = next.confirmed;
+    let replays = true;
     // Changes queued while the pages came in stay queued
     const keep = async (done: boolean): Promise<void> => {
       if (state === undefined) return;
@@ -242,7 +249,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       return false;
     };
     for (;;) {
-      const page = await client.operations(next.connection.generation, next.confirmed);
+      const page = await client.operations(next.connection.generation, seen);
       if (state === undefined) return false;
       if ('status' in page) {
         switch (page.status) {
@@ -260,7 +267,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
             return (await download()) ? {} : false;
           case 'diverged':
             setOffline(false);
-            await download(true);
+            await download({ choose: true });
             return false;
           case 'updateApp':
             setOffline(false);
@@ -277,6 +284,14 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
         next = { ...next, confirmed: { ...next.confirmed, last: page.last } };
       }
       for (const entry of page.operations) {
+        replays &&= isAtLeast(entry.operation.engineVersion, ENGINE_VERSION);
+        if (!replays) {
+          checkOrder(seen.version, entry.version);
+          seen = { version: entry.version, last: entry.id };
+          read.add(entry.id);
+          if (entry.operation.op === 'unlinkRun') unlinked.add(entry.operation.args.runId);
+          continue;
+        }
         const before = next.confirmed.doc;
         try {
           next = applyLog(next, [entry]);
@@ -286,6 +301,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
           if (!isRefusal(e)) throw e;
           return holdAfter(e.name);
         }
+        seen = next.confirmed;
         logged.add(entry.id);
         if (entry.operation.op === 'unlinkRun') unlinked.add(entry.operation.args.runId);
         if (entry.version === at) print = fingerprint(next.confirmed.doc);
@@ -295,13 +311,24 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       }
       if (!page.more) break;
     }
+    if (!replays) {
+      const contained = { ids: new Set([...logged, ...read]), unlinked };
+      return (await download({ contained })) ? {} : false;
+    }
     await keep(true);
     return print === undefined ? {} : { print };
   }
 
   // Whether sending goes on: not when the download restarts the app or waits for an answer.
-  // choose: the server's history is not this phone's, so the runner says which training to keep
-  async function download(choose = false): Promise<boolean> {
+  // choose: the server's history is not this phone's, so the runner says which training to keep.
+  // contained: what the document is known to hold, the changes by id and the runs unlinked by them
+  async function download({
+    choose = false,
+    contained,
+  }: {
+    choose?: boolean;
+    contained?: { ids: ReadonlySet<string>; unlinked: ReadonlySet<string> };
+  } = {}): Promise<boolean> {
     if (state === undefined) return false;
     const answer = await client.document();
     if (state === undefined) return false;
@@ -341,12 +368,17 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       notify();
       return false;
     }
+    const isContained = (e: QueueEntry): boolean => contained?.ids.has(e.id) ?? false;
+    const forgetUnlinked = () => contained?.unlinked.forEach((id) => store.forgetTreadmill(id));
     if (deps.replaceAll === 'inPlace') {
+      const queue = state.queue.filter((e) => !isContained(e));
       commit({
         ...state,
         confirmed: got,
-        ...(state.queue.length === 0 && { syncedAt: deps.now() }),
+        queue,
+        ...(queue.length === 0 && { syncedAt: deps.now() }),
       });
+      forgetUnlinked();
       await show();
       return true;
     }
@@ -380,6 +412,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     } = rebuild({
       ...state,
       confirmed: got,
+      queue: state.queue.filter((e) => !isContained(e)),
     });
     report(dropped);
     // The queued changes' runs keep their tracks
@@ -390,14 +423,16 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
     }
     const kept = new Set(doc.runs.map((r) => r.id));
     const { confirmed } = state;
+    const sent = state.queue.filter(isContained);
+    forgetUnlinked();
     // Set first, so a change made while replaceAll runs is queued on the state it writes
     state = next;
     notify();
     try {
       await deps.replaceAll(doc, new Map([...tracks].filter(([id]) => kept.has(id))), () => state);
     } catch (e) {
-      // The training store still holds the earlier document
-      if (state !== undefined) commit({ ...state, confirmed });
+      // The training store still holds the earlier document, without the changes the download had
+      if (state !== undefined) commit({ ...state, confirmed, queue: [...sent, ...state.queue] });
       throw e;
     }
     // A change made after replaceAll's commit is lost on the restart, as with a restore. The
@@ -436,7 +471,7 @@ export function createSync(initial: SyncState, deps: SyncDeps): Sync {
       case 'download':
         return download();
       case 'choose':
-        return download(true);
+        return download({ choose: true });
       case 'catchUp': {
         const caught = await catchUp(answer.status === 'applied' ? answer.version : undefined);
         if (caught === false || state === undefined) return false;

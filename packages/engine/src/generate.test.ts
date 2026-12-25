@@ -12,6 +12,7 @@ import {
   raceSession,
   timeTrialWeek,
   weekTotals,
+  withSessions,
 } from './generate.js';
 import type { WeekFrame } from './generate.js';
 import { getTemplate } from './library.js';
@@ -86,6 +87,24 @@ describe('weekTotals', () => {
     const both = weekTotals([run, tuneUp]);
     expect(both.plannedDurationS).toBe(base.plannedDurationS + 1500);
     expect(both.plannedDistanceM).toBe((base.plannedDistanceM as number) + 5000);
+  });
+});
+
+describe('withSessions', () => {
+  it('sorts the sessions and makes the totals again, without a distance when a run has none', () => {
+    const w = generatePlan(benchmarkRequest()).weeks[2] as Week;
+    expect(withSessions(w, [...w.sessions].reverse())).toEqual(w);
+    const timed = w.sessions.map((s) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { estimatedDistanceM, ...rest } = s as RunSession;
+      return rest;
+    });
+    expect(withSessions(w, timed)).not.toHaveProperty('plannedDistanceM');
+  });
+
+  it('keeps the adjustment of the week', () => {
+    const w = generatePlan(benchmarkRequest()).weeks[2] as Week;
+    expect(withSessions({ ...w, adjustment: 'away' }, []).adjustment).toBe('away');
   });
 });
 

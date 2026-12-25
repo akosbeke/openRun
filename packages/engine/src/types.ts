@@ -491,10 +491,17 @@ export interface PlanDiff {
     readonly after: readonly Session[];
   }[];
 }
+export type WeekTotals = Pick<Week, 'plannedDurationS' | 'plannedDistanceM'>;
+export interface WeekChange {
+  readonly index: number;
+  readonly before: WeekTotals;
+  readonly after: WeekTotals;
+}
 export interface Proposal {
   readonly proposed: Plan;
   readonly diff: PlanDiff;
   readonly warnings: readonly Reason[];
+  readonly weekChanges?: readonly WeekChange[]; // a move across weeks: those whose totals change, in order
 }
 
 export interface RecordedStep {

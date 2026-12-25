@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FC } from 'react';
-import type { Plan, PlanDiff, Proposal, Session } from '@plansays/engine';
-import { unbroken } from '@plansays/text';
+import type { Plan, PlanDiff, Proposal, Session, WeekChange } from '@plansays/engine';
+import { unbroken, weekSizes } from '@plansays/text';
 import { weekOn } from '../lib/dates';
 import { tapHaptic } from '../lib/haptics';
 import { sessionBars } from '../lib/session';
@@ -75,6 +75,32 @@ function DayRow({ day, plan }: { day: Day; plan: Plan }) {
   );
 }
 
+// What the weeks of a move across weeks add up to, before and after
+function WeekTotals({ changes }: { changes: readonly WeekChange[] }) {
+  const unit = useUnit();
+  const { adjust, format, plan } = useText();
+  return (
+    <ul className="preview-totals">
+      {changes.map(({ index, before, after }) => {
+        const sizes = weekSizes(format, before, after, unit);
+        return (
+          <li key={index}>
+            <span className="preview-total" aria-hidden="true">
+              <span>{plan.week.title(index)}</span>
+              <span>
+                {unbroken(sizes.number)} → <b>{unbroken(sizes.after)}</b>
+              </span>
+            </span>
+            <span className="visually-hidden">
+              {unbroken(adjust.proposal.weekChangeSpoken(index, before, after, unit))}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 // A queued change the server worked out differently: the proposal is on the server's plan, and the
 // runner applies or drops it. behind: the changes queued after it; busy: while the call runs
 type Recheck = {
@@ -110,7 +136,7 @@ export const ChangePreview: FC<{
     <Sheet title={words.title} onClose={recheck?.busy ? undefined : onCancel}>
       <div className="sheet-form">
         <header>
-          <h2 className="sheet-title">{unbroken(label)}</h2>
+          <h2 className="sheet-title preview-title">{unbroken(label)}</h2>
           {first && last && <p className="sheet-sub">{words.weeks(first.index, last.index)}</p>}
         </header>
         {recheck && <p className="preview-warnings">{words.recheck.why}</p>}
@@ -124,7 +150,7 @@ export const ChangePreview: FC<{
             {shown.map((group) => (
               <section key={group.index}>
                 {groups.length > 1 && (
-                  <h3 className="preview-week-heading">{text.plan.week.title(group.index)}</h3>
+                  <h3 className="sheet-week-heading">{text.plan.week.title(group.index)}</h3>
                 )}
                 <ul aria-label={words.changesInWeek(group.index)}>
                   {group.days.map((day) => (
@@ -140,6 +166,7 @@ export const ChangePreview: FC<{
             )}
           </div>
         )}
+        {proposal.weekChanges && <WeekTotals changes={proposal.weekChanges} />}
         {proposal.warnings.length > 0 && (
           <div className="preview-warnings" role="group" aria-label={text.plan.details.warnings}>
             {proposal.warnings.map((w, i) => (

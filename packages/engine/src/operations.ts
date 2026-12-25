@@ -1,12 +1,33 @@
-import { applyEasing, applyRealign, applyTrip, realignReach, tripReach } from './adjust.js';
+import {
+  carryAcross,
+  homeWeek,
+  isMovable,
+  leftBeforeNewDays,
+  missingFrom,
+  plannedDate,
+  plannedWeeks,
+  weeksWithOldRuns,
+  weekOn,
+  withoutDoubleAdjustments,
+} from './acrossweeks.js';
+import type { Movable } from './acrossweeks.js';
+import {
+  applyEasing,
+  applyRealign,
+  applyTrip,
+  isAdjusted,
+  realignReach,
+  tripReach,
+} from './adjust.js';
 import { checkPlan, isLoaded, planWarnings } from './checks.js';
 import { withConditions } from './conditions.js';
-import { addDays, mondayOf, weekdayOf, windowEnd } from './dates.js';
+import { addDays, mondayOf, sameWeek, weekdayOf, windowEnd } from './dates.js';
 import { EngineFaultError, InvalidRequestError, PlanInvariantError } from './errors.js';
-import { generateWithHorizon, sortSessions } from './generate.js';
+import { generateWithHorizon, sortSessions, withSessions } from './generate.js';
 import type { GenerateOptions } from './generate.js';
 import { getTemplate } from './library.js';
 import { carryLog, doneDays, logFor, pruneLog, runById } from './log.js';
+import { isEarlyWeekRace } from './phases.js';
 import { clearForActivity, placeActivity } from './plannedactivity.js';
 import type { ProblemDate } from './problem.js';
 import { buildProfile } from './profile.js';
@@ -30,10 +51,10 @@ import type {
   RunDays,
   RunSession,
   Session,
-  StrengthSession,
   Style,
   TuneUpSession,
   Week,
+  WeekTotals,
 } from './types.js';
 import { style as checkStyle, date, distanceUnit, validateRequest } from './validate.js';
 
@@ -51,6 +72,12 @@ export function deepEqual(a: unknown, b: unknown): boolean {
         deepEqual((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]),
     )
   );
+}
+
+// The same training, whatever day it is on and whatever the reasons say
+export function sameWorkout(a: Session, b: Session): boolean {
+  const workout = (s: Session) => ({ ...s, id: '', date: '', movedFrom: '', why: [] });
+  return deepEqual(workout(a), workout(b));
 }
 
 function sessionsByDate(plan: Plan): Map<IsoDate, Session[]> {
@@ -224,7 +251,15 @@ function continued(
   const last = before.at(-1);
   const groupStart = last ? addDays(mondayOf(last.startDate), 7) : request.startDate;
   const changed = (plan.adjustments ?? []).some((a) => a.kind === 'days' && a.from <= groupStart);
-  const reference = changed ? before.filter(isLoaded).at(-1) : undefined;
+  // A kept week counts what the stored plan planned in it. A rebuilt one is no longer the stored
+  // week, and plans its runs again, so it counts only its own
+  const planned = plannedWeeks(plan);
+  const exempt = weeksWithOldRuns(plan);
+  const counted = before.flatMap((w, i) => {
+    if (w !== plan.weeks[i]) return [w];
+    return exempt.has(w.index) ? [] : [planned[i] as Week];
+  });
+  const reference = changed ? counted.filter(isLoaded).at(-1) : undefined;
   const onDays = { ...request, runner: { ...request.runner, ...days } };
   // Weeks past the stored plan keep the style and unit of its last week
   const startOf = (index: number): IsoDate =>
@@ -254,6 +289,85 @@ function continued(
   });
 }
 
+// `weeksAgain` has the weeks of `plan` from `monday` on made again: applies the tune-ups and the
+// records of `plan` to them
+function withRecords(plan: Plan, weeksAgain: Plan, monday: IsoDate): Plan {
+  const fromMonday = (day: IsoDate): boolean => day >= monday;
+  // A tune-up's easing reaches 7 days past it, so one just before the new weeks is re-applied too
+  const spliced = plan.weeks
+    .flatMap((w) => w.sessions)
+    .filter((s): s is TuneUpSession => s.kind === 'tuneUp' && s.date >= addDays(monday, -7))
+    .reduce(
+      (p, { date, distanceM, name, targetTimeS, goal }) =>
+        placeTuneUp(
+          p,
+          {
+            date,
+            distanceM,
+            ...(name !== undefined && { name }),
+            ...(goal && { goalTimeS: targetTimeS }),
+          },
+          fromMonday,
+        ),
+      weeksAgain,
+    );
+  // In the order the runner made the changes: each one sees the runs the earlier ones left
+  return (plan.adjustments ?? []).reduce((p, record) => {
+    if (record.kind === 'activity' && fromMonday(record.date)) {
+      return placeActivity(p, record, fromMonday);
+    }
+    // An activity the Sunday before sits in a kept week, next to the new Monday
+    if (record.kind === 'activity' && record.date === addDays(monday, -1)) {
+      return clearForActivity(p, record, fromMonday);
+    }
+    if (record.kind === 'away' && tripReach(plan, record.trip) >= monday) {
+      return applyTrip(p, record.trip, fromMonday);
+    }
+    if (record.kind === 'easing' && windowEnd(record.window) >= monday) {
+      return applyEasing(p, record.window, fromMonday);
+    }
+    if (record.kind === 'realign' && realignReach(plan, record) >= monday) {
+      return applyRealign(p, record, fromMonday);
+    }
+    return p;
+  }, spliced);
+}
+
+// The plan with the weeks from `monday` on as its request and records give them
+function madeAgain(plan: Plan, monday: IsoDate): Plan {
+  const kept = plan.weeks.filter((w) => w.startDate < monday);
+  const before = validateRequest(plan.request);
+  const request = { ...before, fitness: anchoredFitness(before, before.fitness) };
+  const horizon = request.kind === 'base' ? trainingWeeks(plan) : undefined;
+  const fresh = continued(plan, kept, request, runDaysOn(plan, monday), horizon);
+  return { ...plan, weeks: [...kept, ...fresh.weeks.slice(kept.length)] };
+}
+
+// The sessions of the week of `monday` that a trip or tune-up race removed in the week before, where
+// they had been moved. A trip with easy running still removes strength. Only the mark on their own
+// week shows it, so that week is made once more as `stored` planned it.
+function removedAcross(stored: Plan, monday: IsoDate): Movable[] {
+  const home = weekOn(stored, monday);
+  const inWeekBefore = (from: IsoDate, to: IsoDate): boolean =>
+    from < monday && to >= addDays(monday, -7);
+  const cleared =
+    (stored.adjustments ?? []).some(
+      (r) => r.kind === 'away' && inWeekBefore(r.trip.start, r.trip.end),
+    ) ||
+    stored.weeks.some((w) =>
+      w.sessions.some((s) => s.kind === 'tuneUp' && inWeekBefore(s.date, s.date)),
+    );
+  if (!home?.adjustment || !cleared) return [];
+  const again = madeAgain(stored, monday);
+  const expected = withRecords(stored, again, monday);
+  const held = plannedWeeks(stored).find((w) => w.index === home.index) as Week;
+  const missing = missingFrom(held, weekOn(expected, monday) as Week).map(plannedId);
+  // As planned, before the records eased them
+  return (weekOn(again, monday) as Week).sessions
+    .filter(isMovable)
+    .filter((s) => missing.includes(plannedId(s)));
+}
+
 type PlanChanges = {
   readonly fitness?: Fitness;
   readonly days?: RunDays;
@@ -270,7 +384,6 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
   isoDate(fromDate, 'fromDate');
   // Changes apply from a week boundary: a split week would join two different layouts
   const monday = mondayOf(fromDate) === fromDate ? fromDate : addDays(mondayOf(fromDate), 7);
-  const fromMonday = (day: IsoDate): boolean => day >= monday;
   if (monday > lastDay(stored)) {
     throw new InvalidRequestError('fromDate', 'leaves no week of the plan to regenerate');
   }
@@ -347,53 +460,17 @@ export function regenerateFrom(stored: Plan, fromDate: IsoDate, changes: PlanCha
     );
   }
   if (!fresh) throw new EngineFaultError('no-week-group', 'No week group to regenerate');
+  const removed = removedAcross(stored, monday);
   // The latest group's plan gives the rest; the stored request keeps its own days
   // The replays below read the week's unit from the records
   const regenerated: Plan = {
     ...fresh,
     request,
-    weeks,
+    weeks: carryAcross(plan, weeks, monday, removed),
     warnings: [...wide, ...scoped],
     ...(plan.adjustments && { adjustments: plan.adjustments }),
   };
-  // A tune-up's easing reaches 7 days past it, so one just before the new weeks is re-applied too
-  const spliced = plan.weeks
-    .flatMap((w) => w.sessions)
-    .filter((s): s is TuneUpSession => s.kind === 'tuneUp' && s.date >= addDays(monday, -7))
-    .reduce(
-      (p, { date, distanceM, name, targetTimeS, goal }) =>
-        placeTuneUp(
-          p,
-          {
-            date,
-            distanceM,
-            ...(name !== undefined && { name }),
-            ...(goal && { goalTimeS: targetTimeS }),
-          },
-          fromMonday,
-        ),
-      regenerated,
-    );
-  // In the order the runner made the changes: each one sees the runs the earlier ones left
-  const replayed = (plan.adjustments ?? []).reduce((p, record) => {
-    if (record.kind === 'activity' && fromMonday(record.date)) {
-      return placeActivity(p, record, fromMonday);
-    }
-    // An activity the Sunday before sits in a kept week, next to the new Monday
-    if (record.kind === 'activity' && record.date === addDays(monday, -1)) {
-      return clearForActivity(p, record, fromMonday);
-    }
-    if (record.kind === 'away' && tripReach(plan, record.trip) >= monday) {
-      return applyTrip(p, record.trip, fromMonday);
-    }
-    if (record.kind === 'easing' && windowEnd(record.window) >= monday) {
-      return applyEasing(p, record.window, fromMonday);
-    }
-    if (record.kind === 'realign' && realignReach(plan, record) >= monday) {
-      return applyRealign(p, record, fromMonday);
-    }
-    return p;
-  }, spliced);
+  const replayed = withoutDoubleAdjustments(plan, withRecords(plan, regenerated, monday), monday);
   // After the logs are carried: a logged run keeps the paces it was run at
   const result = withConditions(
     carryLog(
@@ -482,19 +559,29 @@ export function plannedId(s: Session): string {
     : s.id;
 }
 
-// A copied week keeps each moved session's marker a week behind its date
-function movedWeek(w: Week): Week {
-  return {
-    ...w,
-    index: w.index + 1,
-    startDate: addDays(w.startDate, 7),
-    sessions: w.sessions.map((s) => {
-      const next = relocated(s, addDays(s.date, 7));
-      return (next.kind === 'run' || next.kind === 'strength') && next.movedFrom !== undefined
-        ? { ...next, movedFrom: addDays(next.movedFrom, 7) }
-        : next;
-    }),
-  };
+// The days after `weekEnd` move on a week, and with them the planned day of a session, wherever it is
+const plannedLater = <S extends Session>(s: S, weekEnd: IsoDate): S =>
+  isMovable(s) && s.movedFrom !== undefined && s.movedFrom > weekEnd
+    ? { ...s, movedFrom: addDays(s.movedFrom, 7) }
+    : s;
+
+const movedWeek = (w: Week, weekEnd: IsoDate): Week => ({
+  ...w,
+  index: w.index + 1,
+  startDate: addDays(w.startDate, 7),
+  sessions: w.sessions.map((s) => plannedLater(relocated(s, addDays(s.date, 7)), weekEnd)),
+});
+
+// The sessions planned for a week, for its copy: one that crossed a week is back on its planned day.
+// Where another session has that day now, all are on their planned days.
+function asPlannedWeek(w: Week): Week {
+  const isHere = (s: Session): boolean => sameWeek(s.date, w.startDate);
+  if (w.sessions.every(isHere)) return w;
+  const onPlannedDay = (s: Session): Session =>
+    isMovable(s) && s.movedFrom !== undefined ? movedTo(s, s.movedFrom) : s;
+  const sessions = w.sessions.map((s) => (isHere(s) ? s : onPlannedDay(s)));
+  const clash = new Set(sessions.map((s) => `${s.date} ${s.kind}`)).size < sessions.length;
+  return withSessions(w, clash ? w.sessions.map(onPlannedDay) : sessions);
 }
 
 // A planned activity belongs to its date: no copy of a week repeats it
@@ -572,7 +659,9 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
       ? plan.weeks.findIndex((w) => w.index === weekIndex)
       : -1;
   if (at < 0) throw new InvalidRequestError('weekIndex', 'is not a week of the plan');
-  const weekEnd = addDays((plan.weeks[at] as Week).startDate, 6);
+  const { startDate } = plan.weeks[at] as Week;
+  const weekEnd = addDays(startDate, 6);
+  const copied = asPlannedWeek(withoutActivities(plannedWeeks(plan)[at] as Week));
   const proposed: Plan = withConditions({
     ...plan,
     phases: plan.phases.map((p) => ({
@@ -582,8 +671,12 @@ export function repeatWeek(plan: Plan, weekIndex: number): Proposal {
     })),
     weeks: withActivitiesOnTheirDates(
       [
-        ...plan.weeks.slice(0, at + 1),
-        ...plan.weeks.slice(at).map((w) => movedWeek(withoutActivities(w))),
+        ...plan.weeks.slice(0, at + 1).map((w) => ({
+          ...w,
+          sessions: w.sessions.map((s) => plannedLater(s, weekEnd)),
+        })),
+        movedWeek(copied, addDays(startDate, -1)),
+        ...plan.weeks.slice(at + 1).map((w) => movedWeek(withoutActivities(w), weekEnd)),
       ],
       plan.weeks.slice(at + 1).flatMap((w) => w.sessions.filter((s) => s.kind === 'activity')),
     ),
@@ -623,29 +716,181 @@ export function extendPlan(plan: Plan): Proposal {
   return { proposed: extended, diff: diffPlans(plan, extended), warnings: [] };
 }
 
-type Movable = RunSession | StrengthSession;
-
 // The first planned date stays across repeated moves; landing back on it clears the marker
 function movedTo(s: Movable, date: IsoDate): Movable {
-  const original = s.movedFrom ?? s.date;
+  const original = plannedDate(s);
   const next = relocated(s, date) as Movable;
   if (date !== original) return { ...next, movedFrom: original };
   return Object.fromEntries(Object.entries(next).filter(([k]) => k !== 'movedFrom')) as Movable;
 }
 
+// A session moved out of its week before the days changed stays as it was while it is in the weeks
+// before. Back in its own week, or past it, it is what that week now plans: its old size or type
+// could clash with the new layout.
+function asPlannedNow(plan: Plan, s: Movable, toDate: IsoDate): Movable {
+  if (isAdjusted(s)) return s;
+  const home = homeWeek(plan, s);
+  if (toDate < home.startDate || !leftBeforeNewDays(plan, s, home)) return s;
+  const again = madeAgain(plan, home.startDate);
+  // A repeated week lengthens the plan beyond what its request makes
+  if (again.weeks.length !== plan.weeks.length) return s;
+  const planned = (weekOn(again, home.startDate) as Week).sessions
+    .filter(isMovable)
+    .find((x) => x.kind === s.kind && x.date === s.movedFrom);
+  return planned ? { ...(relocated(planned, s.date) as Movable), movedFrom: planned.date } : s;
+}
+
 // The run and the strength session planned with it, not one it shares the day with since a move
 const plannedWith = (run: Movable, day: readonly Movable[]): Movable[] =>
-  day.filter((s) => (s.movedFrom ?? s.date) === (run.movedFrom ?? run.date));
+  day.filter((s) => plannedDate(s) === plannedDate(run));
 
-const isMovable = (s: Session): s is Movable => s.kind === 'run' || s.kind === 'strength';
+// Whether the date lies in the week the session was planned in, the one before or the one after
+export function inMoveRange(plan: Plan, session: Session, date: IsoDate): boolean {
+  const week = weekOn(plan, date);
+  return week !== undefined && Math.abs(week.index - homeWeek(plan, session).index) <= 1;
+}
+
+// What a move takes to the new day, and what it sends back in exchange. recorded: a recorded run
+// makes the move, not the runner
+function movers(
+  plan: Plan,
+  session: Movable,
+  toDate: IsoDate,
+  recorded: boolean,
+): { readonly going: readonly Movable[]; readonly returning: readonly Movable[] } {
+  const on = (date: IsoDate): Movable[] =>
+    (weekOn(plan, date)?.sessions ?? []).filter(
+      (s): s is Movable => isMovable(s) && s.date === date,
+    );
+  const here = on(session.date);
+  const there = on(toDate);
+  // Two runs swap, but a run joins a day with only strength
+  const going = session.kind === 'run' ? plannedWith(session, here) : [session];
+  const otherRun = session.kind === 'run' ? there.find((s) => s.kind === 'run') : undefined;
+  const returning = otherRun ? plannedWith(otherRun, there) : [];
+  // A day holds one strength session, so where both days have one, they move together or not at all
+  const isStrength = (s: Movable): boolean => s.kind === 'strength';
+  const strengthsMeet =
+    here.some(isStrength) && there.some(isStrength) && [...going, ...returning].some(isStrength);
+  // Only the runner swaps sessions across weeks
+  if (strengthsMeet && recorded && weekOn(plan, session.date) !== weekOn(plan, toDate)) {
+    const runsOnly = (day: readonly Movable[]): Movable[] => day.filter((s) => !isStrength(s));
+    return { going: runsOnly(going), returning: runsOnly(returning) };
+  }
+  const moving = (day: readonly Movable[], chosen: readonly Movable[]): Movable[] =>
+    day.filter((s) => chosen.includes(s) || (strengthsMeet && isStrength(s)));
+  return { going: moving(here, going), returning: moving(there, returning) };
+}
+
+const sessionById = (plan: Plan, id: string): Session | undefined =>
+  plan.weeks.flatMap((w) => w.sessions).find((s) => s.id === id);
+
+// The session, or why it cannot move to any day
+function movableSession(plan: Plan, sessionId: string): Movable | InvalidRequestError {
+  const session = sessionById(plan, sessionId);
+  if (!session)
+    return new InvalidRequestError('sessionId', 'is not a session of the plan', {
+      code: 'session-not-in-plan',
+    });
+  if (session.kind === 'tuneUp') {
+    return new InvalidRequestError('sessionId', 'a tune-up race cannot move', {
+      code: 'move-tune-up',
+    });
+  }
+  if (session.kind === 'activity') {
+    return new InvalidRequestError(
+      'sessionId',
+      'a planned activity cannot move; remove it and add it again',
+      { code: 'move-activity' },
+    );
+  }
+  if (!isMovable(session))
+    return new InvalidRequestError('sessionId', 'a race cannot move', { code: 'move-race' });
+  if (logFor(plan, sessionId)) {
+    return new InvalidRequestError('sessionId', 'a logged session cannot move', {
+      code: 'move-logged',
+    });
+  }
+  return session;
+}
+
+// Why the session cannot move to the day, or undefined when it can
+function dayRefusal(
+  plan: Plan,
+  session: Movable,
+  toDate: IsoDate,
+  recorded = false,
+): InvalidRequestError | undefined {
+  if (toDate === session.date) {
+    return new InvalidRequestError('toDate', 'is where the session already is', {
+      code: 'move-same-day',
+    });
+  }
+  const target = weekOn(plan, toDate);
+  if (!target || !inMoveRange(plan, session, toDate)) {
+    return new InvalidRequestError(
+      'toDate',
+      'must be in the week the session was planned in, the one before or the one after',
+      { code: 'move-other-week' },
+    );
+  }
+  const race = target.sessions.find((s) => s.kind === 'race');
+  if (race && isEarlyWeekRace(race.date) && target !== weekOn(plan, session.date)) {
+    return new InvalidRequestError('toDate', 'is in a week that holds only the race', {
+      code: 'move-race-week',
+    });
+  }
+  if (race && toDate >= race.date) {
+    return new InvalidRequestError('toDate', 'must be before the race', {
+      code: 'move-past-race',
+    });
+  }
+  if (target.sessions.some((s) => s.kind === 'tuneUp' && s.date === toDate)) {
+    return new InvalidRequestError('toDate', 'is a tune-up race day', { code: 'move-on-tune-up' });
+  }
+  const { going, returning } = movers(plan, session, toDate, recorded);
+  if (returning.some((s) => logFor(plan, s.id))) {
+    return new InvalidRequestError('toDate', 'holds a logged session', { code: 'move-on-logged' });
+  }
+  if (
+    !going.every((s) => inMoveRange(plan, s, toDate)) ||
+    !returning.every((s) => inMoveRange(plan, s, session.date))
+  ) {
+    return new InvalidRequestError(
+      'toDate',
+      'swaps with a session that would leave the weeks around its planned one',
+      { code: 'move-other-week' },
+    );
+  }
+  return undefined;
+}
+
+// The days moveSession accepts, in order; past days are the caller's to drop. until: as there. Doesn't
+// check the plan, as a page asks this for every session it shows. Throws when no week holds the
+// session's planned day, so it takes the whole plan, not one cut by cutPlanAt
+export function moveDays(plan: Plan, sessionId: string, until?: IsoDate): IsoDate[] {
+  if (until !== undefined) isoDate(until, 'until');
+  const session = movableSession(plan, sessionId);
+  if (session instanceof InvalidRequestError) return [];
+  const monday = mondayOf(homeWeek(plan, session).startDate);
+  return Array.from({ length: 21 }, (_, i) => addDays(monday, i - 7)).filter(
+    (day) => (until === undefined || day <= until) && !dayRefusal(plan, session, day),
+  );
+}
+
+const totalsOf = ({ plannedDurationS, plannedDistanceM }: Week): WeekTotals => ({
+  plannedDurationS,
+  ...(plannedDistanceM !== undefined && { plannedDistanceM }),
+});
 
 // until: the last day the plan runs in its chain, such as an open-ended base whose follower takes
-// over mid-week
+// over mid-week. recorded: a recorded run makes the move; across weeks it then swaps no strength
 export function moveSession(
   plan: Plan,
   sessionId: string,
   toDate: IsoDate,
   until?: IsoDate,
+  { recorded = false }: { readonly recorded?: boolean } = {},
 ): Proposal {
   checkedInput(plan);
   isoDate(toDate, 'toDate');
@@ -655,77 +900,31 @@ export function moveSession(
       params: { until },
     });
   }
-  const week = plan.weeks.find((w) => w.sessions.some((s) => s.id === sessionId));
-  const session = week?.sessions.find((s) => s.id === sessionId);
-  if (!week || !session)
-    throw new InvalidRequestError('sessionId', 'is not a session of the plan', {
-      code: 'session-not-in-plan',
-    });
-  if (session.kind === 'tuneUp') {
-    throw new InvalidRequestError('sessionId', 'a tune-up race cannot move', {
-      code: 'move-tune-up',
-    });
-  }
-  if (session.kind === 'activity') {
-    throw new InvalidRequestError(
-      'sessionId',
-      'a planned activity cannot move; remove it and add it again',
-      { code: 'move-activity' },
-    );
-  }
-  if (!isMovable(session))
-    throw new InvalidRequestError('sessionId', 'a race cannot move', { code: 'move-race' });
-  if (logFor(plan, sessionId)) {
-    throw new InvalidRequestError('sessionId', 'a logged session cannot move', {
-      code: 'move-logged',
-    });
-  }
-  if (toDate === session.date) {
-    throw new InvalidRequestError('toDate', 'is where the session already is', {
-      code: 'move-same-day',
-    });
-  }
-  if (toDate < week.startDate || toDate > addDays(mondayOf(week.startDate), 6)) {
-    throw new InvalidRequestError('toDate', 'must be in the same week as the session', {
-      code: 'move-other-week',
-    });
-  }
-  const race = week.sessions.find((s) => s.kind === 'race');
-  if (race && toDate >= race.date) {
-    throw new InvalidRequestError('toDate', 'must be before the race', { code: 'move-past-race' });
-  }
-  if (week.sessions.some((s) => s.kind === 'tuneUp' && s.date === toDate)) {
-    throw new InvalidRequestError('toDate', 'is a tune-up race day', { code: 'move-on-tune-up' });
-  }
-  const from = session.date;
-  const on = (date: IsoDate): Movable[] =>
-    week.sessions.filter((s): s is Movable => isMovable(s) && s.date === date);
-  const here = on(from);
-  const there = on(toDate);
-  // Two runs swap, but a run joins a day with only strength
-  const leaving = session.kind === 'run' ? plannedWith(session, here) : [session];
-  const otherRun = session.kind === 'run' ? there.find((s) => s.kind === 'run') : undefined;
-  const returning = otherRun ? plannedWith(otherRun, there) : [];
-  // A day holds one strength session, so where both days have one, they move together or not at all
-  const isStrength = (s: Movable): boolean => s.kind === 'strength';
-  const strengthsSwap =
-    here.some(isStrength) && there.some(isStrength) && [...leaving, ...returning].some(isStrength);
-  const moves = (s: Session, day: readonly Movable[], going: readonly Movable[]): s is Movable =>
-    isMovable(s) && day.includes(s) && (going.includes(s) || (strengthsSwap && isStrength(s)));
-  const travels = (s: Session): s is Movable => moves(s, here, leaving);
-  const swapsBack = (s: Session): s is Movable => moves(s, there, returning);
-  if (week.sessions.some((s) => swapsBack(s) && logFor(plan, s.id))) {
-    throw new InvalidRequestError('toDate', 'holds a logged session', { code: 'move-on-logged' });
-  }
-  const placed = (s: Session): Session => {
-    if (travels(s)) return movedTo(s, toDate);
-    if (swapsBack(s)) return movedTo(s, from);
-    return s;
+  const session = movableSession(plan, sessionId);
+  if (session instanceof InvalidRequestError) throw session;
+  const refusal = dayRefusal(plan, session, toDate, recorded);
+  if (refusal) throw refusal;
+  const { going, returning } = movers(plan, session, toDate, recorded);
+  const leaving: readonly Session[] = [...going, ...returning];
+  const arriving = [
+    ...going.map((s) => movedTo(asPlannedNow(plan, s, toDate), toDate)),
+    ...returning.map((s) => movedTo(asPlannedNow(plan, s, session.date), session.date)),
+  ];
+  const touched = [weekOn(plan, session.date), weekOn(plan, toDate)];
+  const crosses = touched[0] !== touched[1];
+  const placed = (w: Week): Week => {
+    if (!touched.includes(w)) return w;
+    const sessions = [
+      ...w.sessions.filter((s) => !leaving.includes(s)),
+      ...arriving.filter((s) => weekOn(plan, s.date) === w),
+    ];
+    return crosses ? withSessions(w, sessions) : { ...w, sessions: sortSessions(sessions) };
   };
-  const sessions = sortSessions(week.sessions.map(placed));
-  const proposed: Plan = {
-    ...plan,
-    weeks: plan.weeks.map((w) => (w === week ? { ...w, sessions } : w)),
-  };
-  return checkedProposal(plan, proposed);
+  const proposal = checkedProposal(plan, { ...plan, weeks: plan.weeks.map(placed) });
+  const weekChanges = plan.weeks.flatMap((w, i) => {
+    const before = totalsOf(w);
+    const after = totalsOf(proposal.proposed.weeks[i] as Week);
+    return deepEqual(before, after) ? [] : [{ index: w.index, before, after }];
+  });
+  return weekChanges.length > 0 ? { ...proposal, weekChanges } : proposal;
 }

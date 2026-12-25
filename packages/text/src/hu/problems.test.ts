@@ -154,7 +154,15 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'move-logged': [[NONE, 'A naplózott edzést nem lehet áthelyezni.']],
   'start-time-logged': [[NONE, 'A naplózott edzés kezdési idejét nem lehet módosítani.']],
   'move-same-day': [[NONE, 'Ez az edzés már azon a napon van. Válassz másik napot.']],
-  'move-other-week': [[NONE, 'Az edzést csak a saját hetén belül lehet áthelyezni.']],
+  'move-other-week': [
+    [
+      NONE,
+      'Az edzést csak a saját hetére, az azt megelőző vagy az azt követő hétre lehet áthelyezni.',
+    ],
+  ],
+  'move-race-week': [
+    [NONE, 'A versenyed a hét elején van, ezért arra a hétre nem fér be más edzés.'],
+  ],
   'move-past-race': [[NONE, 'Válassz a versenyed előtti napot.']],
   'move-on-tune-up': [[NONE, 'Azon a napon felkészülési verseny van. Válassz másik napot.']],
   'move-on-logged': [[NONE, 'Azon a napon már van naplózott edzés. Válassz másik napot.']],
@@ -218,6 +226,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
   'start-before-log': [[NONE, 'Válassz egy mai vagy későbbi hétfőt a terveden belül.']],
   'changes-nothing': [[NONE, 'Legalább egy dolgot változtass meg.']],
   'no-effect': [[NONE, 'Ez a módosítás nem érinti a terved hátralévő heteit.']],
+  'days-moved-runs': [
+    [
+      NONE,
+      'Több futást tettél át abból a hétből, mint amennyi benne lenne. Előbb tegyél vissza egyet, vagy kezdd a változtatást egy héttel később.',
+    ],
+  ],
   'repeated-week': [
     [
       { what: 'days' },
@@ -304,7 +318,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [NONE, 'Ezt az edzést kihagytad, vagy már tartozik hozzá rögzített futás.'],
   ],
   'link-session-waiting': [[NONE, 'Ennek az edzésnek még hiányoznak a futópados sebességei.']],
-  'link-other-week': [[NONE, 'Futást csak ugyanannak a hétnek az edzésével lehet összekapcsolni.']],
+  'link-other-week': [
+    [
+      NONE,
+      'Futást csak ugyanannak a hétnek, az előzőnek vagy a következőnek az edzésével lehet összekapcsolni.',
+    ],
+  ],
   'link-speeds-missing': [[NONE, 'Az összekapcsoláshoz add meg a futópados sebességeket.']],
   'link-speeds-not-asked': [[NONE, 'Ehhez az edzéshez nem kellenek futópados sebességek.']],
   'run-not-linked': [[NONE, 'Ez a futás nincs összekapcsolva a terved egyik edzésével sem.']],
@@ -333,6 +352,12 @@ const SENTENCES: { readonly [C in ProblemCode]: readonly Case<ParamsOf<C>>[] } =
     [{ step: 0.1, unit: 'mi' }, 'Az ismétlések sebességét 0,1 mph-s lépésekben lehet megadni.'],
   ],
   'lined-start': [[NONE, 'Válassz holnapi vagy későbbi kezdőnapot.']],
+  'next-moved-session': [
+    [
+      NONE,
+      'Áttettél egy edzést azokból a hetekből, amelyeket a következő terved felvált. Előbb tedd vissza.',
+    ],
+  ],
   'undo-loses-run': [
     [
       NONE,

@@ -234,7 +234,7 @@ export const PlanScreen: FC<
           href={(id) => toHash({ name: 'workout', id }, date)}
           activities={activities}
           until={shown === plan ? undefined : end}
-          propose={propose}
+          drag={{ plan, propose }}
         />
       </div>
       <div className="column">

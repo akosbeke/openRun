@@ -54,8 +54,8 @@ export function adjustText(f: Format, plan: PlanText): Text['adjust'] {
     sessionOption: {
       move: {
         title: 'Áthelyezés másik napra',
-        sub: 'Ugyanazon a héten belül',
-        noFreeDay: 'Nincs szabad nap ezen a héten',
+        sub: 'Legfeljebb egy héttel előbbre vagy későbbre',
+        noFreeDay: 'Nincs szabad nap, ahová áthelyezhető',
       },
       shorten: {
         title: 'Rövidítés',

@@ -161,7 +161,7 @@ const SHEETS = {
       />,
       unit,
     );
-    press(/^Sunday/);
+    press(/^Sunday 13 Dec/);
   },
   ease: (cause: Cause, unit: DistanceUnit) => {
     shown(<EaseSheet today={TODAY} propose={cause} onClose={onClose} />, unit);
@@ -462,9 +462,9 @@ const ROWS: Row[] = [
   ],
   [
     'move',
-    'a day in another week',
-    'A session can only move within its own week.',
-    move({ toDate: '2026-12-14' }),
+    'a day two weeks later',
+    'A session can only move to its own week, the week before or the week after.',
+    move({ toDate: '2026-12-21' }),
   ],
   [
     'move',
@@ -941,9 +941,9 @@ const ROWS: Row[] = [
   ],
   [
     'link',
-    'a session in another week',
-    'A run can only be linked to a session of the same week.',
-    link({ sessionId: '2026-12-01-run-1' }),
+    'a session two weeks away',
+    'A run can only be linked to a session of the same week, the week before or the week after.',
+    link({ sessionId: '2026-12-07-run-1' }),
   ],
   [
     'link',

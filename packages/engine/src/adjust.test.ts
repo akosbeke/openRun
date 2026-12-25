@@ -15,9 +15,11 @@ import { addDays } from './dates.js';
 import { strengthChecklist } from './checklist.js';
 import { benchmarkRequest } from './fixtures/requests.js';
 import { RUNNERS } from './fixtures/runners.js';
+import { marksOf } from './fixtures/weeks.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
-import { recalibrate } from './operations.js';
+import { easeBackIn } from './missed.js';
+import { moveSession, recalibrate } from './operations.js';
 import { buildRunSession } from './steps.js';
 import { MIN_EASY_RUN_S, RETURN_RAMP, TRIP_MAX_DAYS } from './tables.js';
 import type {
@@ -935,5 +937,71 @@ describe('applyRealign', () => {
   it('reaches to the last ramp day', () => {
     expect(realignReach(plan, { from: '2027-01-06', daysOff: 10 })).toBe('2027-01-19');
     expect(realignReach(plan, { from: '2026-12-25', daysOff: 6 })).toBe('2026-12-31');
+  });
+});
+
+describe('a session that crossed a week', () => {
+  const today = '2026-12-01';
+  const moved = (from: IsoDate, kind: Session['kind'], to: IsoDate): Plan => {
+    const session = plan.weeks
+      .flatMap((w) => w.sessions)
+      .find((s) => s.date === from && s.kind === kind);
+    if (!session) throw new Error(`no ${kind} on ${from}`);
+    return moveSession(plan, session.id, to).proposed;
+  };
+  const week = (p: Plan, index: number): Week => p.weeks.find((w) => w.index === index) as Week;
+  // Week 3's long run on the Sunday of week 2
+  const longOnSunday = moved('2026-12-07', 'run', '2026-12-06');
+
+  it.each(['none', 'easy'] as const)(
+    'a trip that removes or eases a moved run marks both weeks (running: %s)',
+    (running) => {
+      const trip: Trip = { start: '2026-12-06', end: '2026-12-06', running };
+      const { proposed } = goAway(longOnSunday, trip, today);
+      expect(marksOf(proposed)).toEqual({ 2: 'away', 3: 'away' });
+      expect(week(proposed, 3)).toEqual({ ...week(longOnSunday, 3), adjustment: 'away' });
+    },
+  );
+
+  it('a trip in the week after marks the week the run was planned in', () => {
+    const later = moved('2026-12-05', 'run', '2026-12-11');
+    const trip: Trip = { start: '2026-12-11', end: '2026-12-11', running: 'none' };
+    expect(marksOf(goAway(later, trip, today).proposed)).toEqual({ 2: 'away', 3: 'away' });
+  });
+
+  it('a trip that leaves the moved run alone marks only its own weeks', () => {
+    const trip: Trip = { start: '2026-12-03', end: '2026-12-04', running: 'none' };
+    expect(marksOf(goAway(longOnSunday, trip, today).proposed)).toEqual({ 2: 'away' });
+  });
+
+  it('a trip that leaves a moved strength session alone marks only its own weeks', () => {
+    const strength = moved('2026-12-09', 'strength', '2026-12-06');
+    const trip: Trip = { start: '2026-12-03', end: '2026-12-04', running: 'none' };
+    expect(marksOf(goAway(strength, trip, today).proposed)).toEqual({ 2: 'away' });
+  });
+
+  it('the return after a trip marks the planned week as a return, not as away', () => {
+    const trip: Trip = { start: '2026-11-30', end: '2026-12-04', running: 'none' };
+    const { proposed } = goAway(longOnSunday, trip, '2026-11-30');
+    expect(marksOf(proposed)).toEqual({ 2: 'away', 3: 'return' });
+  });
+
+  it('an easing that eases a moved run marks both weeks', () => {
+    const { proposed } = easeOff(longOnSunday, { start: '2026-12-04', days: 3 }, today);
+    expect(marksOf(proposed)).toEqual({ 2: 'easing', 3: 'easing' });
+  });
+
+  it('easing back in marks both weeks of a moved run', () => {
+    const later = moved('2026-12-05', 'run', '2026-12-11');
+    const { proposed } = easeBackIn(later, '2026-12-10');
+    expect(marksOf(proposed)).toMatchObject({ 2: 'return', 3: 'return' });
+  });
+
+  it('keeps a stronger mark of the planned week', () => {
+    const trip: Trip = { start: '2026-12-10', end: '2026-12-10', running: 'none' };
+    const away = goAway(longOnSunday, trip, today).proposed;
+    expect(marksOf(away)).toEqual({ 3: 'away' });
+    const { proposed } = easeOff(away, { start: '2026-12-04', days: 3 }, today);
+    expect(marksOf(proposed)).toEqual({ 2: 'easing', 3: 'away' });
   });
 });

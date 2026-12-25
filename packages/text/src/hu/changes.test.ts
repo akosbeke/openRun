@@ -31,12 +31,24 @@ const TITLES: [note: ChangeNote, km: string, mi?: string][] = [
       ['2026-12-20', 'vasárnapra'],
     ] as const
   ).map(([toDate, day]): [ChangeNote, string] => [
-    { kind: 'move', session: 'easy-strides', fromDate: '2026-12-13', toDate },
+    { kind: 'move', session: 'easy-strides', fromDate: '2026-12-17', toDate },
     `Áthelyezés ${day}: Könnyű futás stride-okkal`,
   ]),
   [
     { kind: 'move', session: 'strength', fromDate: '2026-12-14', toDate: '2026-12-15' },
     'Áthelyezés keddre: Erősítés',
+  ],
+  [
+    { kind: 'move', session: 'long-easy', fromDate: '2026-12-07', toDate: '2026-12-06' },
+    'Áthelyezés dec. 6-ára, vasárnapra: Hosszú futás',
+  ],
+  [
+    { kind: 'move', session: 'easy', fromDate: '2027-01-03', toDate: '2027-01-04' },
+    'Áthelyezés jan. 4-ére, hétfőre: Könnyű futás',
+  ],
+  [
+    { kind: 'move', session: 'strength', fromDate: '2027-01-03', toDate: '2026-12-26' },
+    'Áthelyezés dec. 26-ára, szombatra: Erősítés',
   ],
   [
     { kind: 'movedToRunDay', session: 'easy', fromDate: '2026-12-11', toDate: '2026-12-10' },

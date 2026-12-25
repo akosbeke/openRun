@@ -84,8 +84,19 @@ both.
 - **A strength day has a type** (lower, upper, full, core/mobility) and an intensity (light,
   moderate, heavy), so the engine can reason about it. Each day's fatigue counts both run and
   strength.
-- **Moving a session respects these rules.** A session moves within its week, and the app warns you
-  if the move breaks the 48 h rule.
+- **Moving a session respects these rules.** A session moves within the week it was planned for, or to
+  the week before or after, and the app warns you if the move breaks the 48 h rule.
+  - It counts in the total of the week it is run in. The limits (growth, long-run share, runs a week,
+    taper) keep judging it in the week it was planned for, so a long run brought forward by a day
+    never makes one week look too big.
+  - A change to other weeks keeps a moved run: it isn't planned a second time, and it is only dropped
+    when its new week has no free day, which the preview shows. When the running days change from the
+    week it left, that week isn't judged for growth, long-run share and taper, as the moved run has
+    the size of the old week.
+  - The week of a race on Monday to Wednesday takes no other session.
+  - A run recorded in a neighbouring week moves its session there when that day has no run. Nothing
+    swaps across weeks unless the runner asks. When the running days changed since and its week now
+    plans another workout, the run is logged on the day the session is on.
   - A run joins a day that has only strength. Two runs swap days.
   - A strength session planned with a run moves along with it, so leg day follows the tempo. One that
     only shares the day since a move stays.

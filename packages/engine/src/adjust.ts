@@ -1,3 +1,4 @@
+import { markHomeWeeks } from './acrossweeks.js';
 import { addDays, daysBetween, mondayOf, windowEnd } from './dates.js';
 import { EngineFaultError, InvalidRequestError } from './errors.js';
 import { sortSessions, weekTotals } from './generate.js';
@@ -64,6 +65,9 @@ const ADJUSTMENT_CODES: ReadonlySet<Reason['code']> = new Set([
 
 const sameReason = (a: Reason, b: Reason): boolean =>
   a.code === b.code && weekOfReason(a) === weekOfReason(b);
+
+// Whether a trip, easing, return, tune-up race or shortening changed the session
+export const isAdjusted = (s: Session): boolean => s.why.some((r) => ADJUSTMENT_CODES.has(r.code));
 
 // Earlier adjustment reasons plus this one, never the same twice
 export const adjustmentReasons = (why: readonly Reason[], reason: Reason): Reason[] => {
@@ -350,7 +354,9 @@ export function applyTrip(
     return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, adjustment);
   };
 
-  return { ...plan, weeks: plan.weeks.map(adjusted) };
+  return markHomeWeeks(plan, { ...plan, weeks: plan.weeks.map(adjusted) }, (s) =>
+    inTrip(s.date) ? 'away' : 'return',
+  );
 }
 
 // Ramps back in from `from`, the first day back, after `daysOff` days off; changes only the
@@ -364,13 +370,11 @@ export function applyRealign(
   const { ramp } = returnRamp(plan, record.daysOff);
   const end = addDays(from, -1);
   const fromOn = (date: IsoDate): boolean => date >= from && within(date);
-  return {
-    ...plan,
-    weeks: plan.weeks.map((w) => {
-      const sessions = ramped(plan, w, w.sessions, end, ramp, fromOn);
-      return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, 'return');
-    }),
+  const adjusted = (w: Week): Week => {
+    const sessions = ramped(plan, w, w.sessions, end, ramp, fromOn);
+    return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, 'return');
   };
+  return markHomeWeeks(plan, { ...plan, weeks: plan.weeks.map(adjusted) }, 'return');
 }
 
 // The last day a realign changes: the end of its return ramp
@@ -457,5 +461,5 @@ export function applyEasing(
     return unchanged(w, sessions) ? w : rebuiltWeek(w, sessions, 'easing');
   };
 
-  return { ...plan, weeks: plan.weeks.map(adjusted) };
+  return markHomeWeeks(plan, { ...plan, weeks: plan.weeks.map(adjusted) }, 'easing');
 }

@@ -526,22 +526,27 @@ describe('dragging a session', () => {
   const TODAY = '2026-12-08';
   const ROW_PX = 50;
 
-  const showDraggable = (plan: Plan = benchmark, options: Options = {}) => {
-    const { propose, proposed } = proposing(plan, TODAY);
+  const showDraggable = (
+    plan: Plan = benchmark,
+    { today = TODAY, ...options }: Options & { today?: IsoDate } = {},
+  ) => {
+    const { propose, proposed } = proposing(plan, today);
     const result = render(
       <PlanWeeks
         plan={plan}
-        ctx={{ plan, today: TODAY, pendingIds: [] }}
+        ctx={{ plan, today, pendingIds: [] }}
         activities={[]}
         href={(id) => `#/workout/${id}`}
-        propose={propose}
+        drag={{ plan, propose }}
         {...(options.until !== undefined && { until: options.until })}
       />,
     );
     return { ...result, proposed };
   };
-  const week = () => screen.getByRole('list', { name: 'Week 3 days' });
-  const rows = () => [...week().children] as HTMLElement[];
+  // Of every week on the page
+  const rows = () => [...document.querySelectorAll<HTMLElement>('[data-day]')];
+  const inWeek3 = (day: string | undefined) =>
+    day !== undefined && day >= '2026-12-07' && day <= '2026-12-13';
   const rowOn = (date: IsoDate) => {
     const found = rows().find((r) => r.dataset['day'] === date);
     if (!found) throw new Error(`no row on ${date}`);
@@ -554,7 +559,8 @@ describe('dragging a session', () => {
     rows().forEach((r, i) => {
       r.getBoundingClientRect = () => box(200 + i * ROW_PX, 200 + (i + 1) * ROW_PX);
     });
-    week().getBoundingClientRect = () => box(200, 200 + rows().length * ROW_PX);
+    const weeks = document.querySelector('.plan-weeks') as HTMLElement;
+    weeks.getBoundingClientRect = () => box(200, 200 + rows().length * ROW_PX);
   };
   const dragOver = (from: IsoDate, to: IsoDate) => {
     layOut();
@@ -585,10 +591,58 @@ describe('dragging a session', () => {
   it('dims the days that cannot take the session, and a drop there does nothing', () => {
     const { proposed } = showDraggable(benchmark, { until: '2026-12-12' });
     dragOver('2026-12-08', '2026-12-07');
-    expect(marked('off')).toEqual(['2026-12-07']);
+    expect(marked('off').filter(inWeek3)).toEqual(['2026-12-07']);
     expect(marked('over')).toEqual([]);
     drop('2026-12-07');
     expect(proposed).not.toHaveBeenCalled();
+    expect(marked('off')).toEqual([]);
+  });
+
+  it('drops Monday’s run on the Sunday before', () => {
+    const { proposed } = showDraggable(benchmark, { today: '2026-12-04' });
+    dragOver('2026-12-07', '2026-12-06');
+    expect(marked('over')).toEqual(['2026-12-06']);
+    drop('2026-12-06');
+    const [proposal, label] = proposed.mock.calls[0] as [Proposal, string];
+    expect(label).toBe('Move Long run to Sun 6 Dec');
+    expect(proposal.diff.days.map((d) => d.date)).toEqual(['2026-12-06', '2026-12-07']);
+    expect(proposal.weekChanges?.map((w) => w.index)).toEqual([2, 3]);
+  });
+
+  it('proposes the operation the menu proposes', () => {
+    const propose = vi.fn();
+    render(
+      <PlanWeeks
+        plan={benchmark}
+        ctx={{ plan: benchmark, today: '2026-12-04', pendingIds: [] }}
+        activities={[]}
+        href={(id) => `#/workout/${id}`}
+        drag={{ plan: benchmark, propose }}
+      />,
+    );
+    dragOver('2026-12-07', '2026-12-06');
+    drop('2026-12-06');
+    expect(propose).toHaveBeenCalledExactlyOnceWith({
+      op: 'moveSession',
+      args: { sessionId: '2026-12-07-run-1', toDate: '2026-12-06' },
+    });
+  });
+
+  it('dims the days out of range in every unfolded week', () => {
+    showDraggable(benchmark, { today: '2026-12-04' });
+    dragOver('2026-12-07', '2026-12-06');
+    const off = [...new Set(marked('off'))];
+    // Week 2 before today, then the weeks from 5 on
+    expect(off.slice(0, 5)).toEqual([
+      '2026-11-30',
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-03',
+      '2026-12-21',
+    ]);
+    expect(off.at(-1)).toBe('2027-01-24');
+    expect(off).toHaveLength(4 + 5 * 7);
+    drop('2026-12-07');
     expect(marked('off')).toEqual([]);
   });
 
@@ -606,7 +660,8 @@ describe('dragging a session', () => {
     expect(
       rows()
         .filter(draggable)
-        .map((r) => r.dataset['day']),
+        .map((r) => r.dataset['day'])
+        .filter(inWeek3),
     ).toEqual(['2026-12-09', '2026-12-10', '2026-12-10', '2026-12-12']);
     expect(document.querySelector('[data-drag-id*="race"]')).toBeNull();
   });
@@ -618,16 +673,22 @@ describe('dragging a session', () => {
         ctx={{ plan: benchmark, today: TODAY, pendingIds: [] }}
         activities={[]}
         href={(id) => `#/workout/${id}`}
-        propose={() => {
-          throw new InvalidRequestError('toDate', 'other week', { code: 'move-other-week' });
+        drag={{
+          plan: benchmark,
+          propose: () => {
+            throw new InvalidRequestError('toDate', 'other week', { code: 'move-other-week' });
+          },
         }}
       />,
     );
     dragOver('2026-12-08', '2026-12-09');
     drop('2026-12-09');
-    expect(screen.getByRole('alert').textContent).toBe(
-      'A session can only move within its own week.',
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe(
+      'A session can only move to its own week, the week before or the week after.',
     );
+    // In the week that holds the session
+    expect(alert.parentElement?.contains(rowOn('2026-12-08'))).toBe(true);
   });
 
   it('a plan that is only read has nothing to drag', () => {

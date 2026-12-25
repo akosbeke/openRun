@@ -128,7 +128,9 @@ export function problemText(f: Format, plural: Plural) {
       case 'move-same-day':
         return 'This session is already on that day. Pick another day.';
       case 'move-other-week':
-        return 'A session can only move within its own week.';
+        return 'A session can only move to its own week, the week before or the week after.';
+      case 'move-race-week':
+        return 'Your race is early that week, so no other session fits in.';
       case 'move-past-race':
         return 'Pick a day before your race.';
       case 'move-on-tune-up':
@@ -199,6 +201,8 @@ export function problemText(f: Format, plural: Plural) {
         return 'Change at least one thing.';
       case 'no-effect':
         return "This change doesn't affect the weeks left in your plan.";
+      case 'days-moved-runs':
+        return 'You moved more runs out of that week than it would have. Move one back first, or start the change a week later.';
       case 'repeated-week': {
         const what = { days: 'days', style: 'style', unit: 'units' }[problem.params.what];
         return `Your plan has a repeated week, so its ${what} can't be changed.`;
@@ -267,7 +271,7 @@ export function problemText(f: Format, plural: Plural) {
       case 'link-session-waiting':
         return 'This session is waiting for its treadmill speeds.';
       case 'link-other-week':
-        return 'A run can only be linked to a session of the same week.';
+        return 'A run can only be linked to a session of the same week, the week before or the week after.';
       case 'link-speeds-missing':
         return 'Add your treadmill speeds to link this run.';
       case 'link-speeds-not-asked':
@@ -304,6 +308,8 @@ export function problemText(f: Format, plural: Plural) {
 
       case 'lined-start':
         return 'Pick a start date after today.';
+      case 'next-moved-session':
+        return 'You moved a session out of the weeks your next plan replaces. Move it back first.';
       case 'undo-loses-run':
         return "This change can't be undone without losing a run you've done.";
       case 'change-not-found':

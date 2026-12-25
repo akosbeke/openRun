@@ -3,11 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import exportText from '../../../training/src/fixtures/format6/export.json?raw';
 import phone from '../../../training/src/fixtures/format6/phone.json';
 import type { ExportSnapshot } from './export/collect';
+import { PLAN_KEY, PLAN_VERSION, loadPlan } from './planStore';
 import { mergeRestore } from './restore/merge';
 import { readRestoreFile } from './restore/read';
 import { START_TIMES_KEY } from './startTimeStore';
 import { SYNC_KEY, loadSyncState } from './sync/state';
-import { checkStoredFormat } from './storedFormat';
+import { FORMAT_KEY, checkStoredFormat } from './storedFormat';
 import { loadTrainingDocument } from './trainingStore';
 
 // Files with what app 0.4.0 added to format 5 (see packages/training/src/format6.test.ts)
@@ -33,10 +34,27 @@ afterEach(() => {
 
 it('the start times on a phone are read as they are', () => {
   const storage = storageOf(phone);
-  expect(checkStoredFormat(storage)).toBe('ok');
+  const setItem = vi.fn(() => true);
+  expect(checkStoredFormat({ ...storage, setItem })).toBe('ok');
+  expect(setItem.mock.calls).toEqual([['openrun.format', '7']]);
   expect(loadTrainingDocument(storage, today).doc.startTimes).toEqual(
     JSON.parse(phone[START_TIMES_KEY]),
   );
+});
+
+it('a plan on a phone is read as it is, with the one after it', () => {
+  const { training } = JSON.parse(exportText) as ExportSnapshot;
+  if (!training?.next) throw new Error('the export has no plan with a next one');
+  const { id: currentId, plan, history, fallback, goalDismissed } = training;
+  const { linedUp: lined, ...next } = training.next;
+  const current = { plan, history };
+  const rest = { currentId, fallback, goalDismissed, next: { ...next, lined } };
+  const storage = storageOf({
+    [FORMAT_KEY]: '6',
+    [PLAN_KEY]: JSON.stringify({ version: PLAN_VERSION, ...current, ...rest }),
+  });
+  expect(checkStoredFormat({ ...storage, setItem: () => true })).toBe('ok');
+  expect(loadPlan(storage)).toEqual({ status: 'ok', current, ...rest });
 });
 
 it('a phone keeps the start times of its server and one that waits to be sent', () => {

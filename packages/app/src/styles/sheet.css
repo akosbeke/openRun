@@ -176,15 +176,20 @@ html:has(.sheet-backdrop) {
   }
 }
 
-.preview-week-heading {
+.sheet-week-heading {
   padding: var(--space-2) 0;
   font-size: calc(17 * var(--u));
   line-height: calc(22 * var(--u));
   font-weight: 650;
 }
 
-section + section > .preview-week-heading {
+section + section > .sheet-week-heading {
   padding-top: 18px;
+}
+
+/* So a date at its end stays together */
+.preview-title {
+  text-wrap: balance;
 }
 
 .preview-row {
@@ -253,6 +258,35 @@ section + section > .preview-week-heading {
 
 :root[data-text='large'] .preview-before {
   grid-column: 2;
+}
+
+.preview-totals {
+  padding: 10px var(--space-4);
+  font-size: calc(15 * var(--u));
+  line-height: calc(20 * var(--u));
+  background: var(--inset);
+  border-radius: 18px;
+}
+
+.preview-total {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+/* With large text a total can go under its week */
+:root[data-text='large'] .preview-totals > li + li {
+  margin-top: var(--space-2);
+}
+
+.preview-total b {
+  font-weight: 650;
+  color: var(--ink);
 }
 
 .preview-warnings {

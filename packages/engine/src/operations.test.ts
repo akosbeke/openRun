@@ -2,13 +2,18 @@ import { checkPlan } from './checks.js';
 import { addDays, weekdayOf } from './dates.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
+import { RUNNERS } from './fixtures/runners.js';
+import { totals } from './fixtures/weeks.js';
 import { applyRealign, easeOff, goAway, rebuiltWeek } from './adjust.js';
 import { generatePlan, sortSessions } from './generate.js';
 import { getTemplate } from './library.js';
+import { logSession } from './log.js';
 import { weekOfReason } from './reasons.js';
 import {
   diffPlans,
   extendPlan,
+  inMoveRange,
+  moveDays,
   moveSession,
   plannedId,
   recalibrate,
@@ -544,6 +549,73 @@ describe('repeatWeek', () => {
     }
   });
 
+  describe('a repeated week holds the sessions planned for it', () => {
+    const [start, next] = [week(plan, 2).startDate, week(plan, 3).startDate];
+    const on = (p: Plan, date: IsoDate) =>
+      p.weeks.flatMap((w) => w.sessions).find((s) => s.kind === 'run' && s.date === date);
+    const moved = (p: Plan, from: IsoDate, to: IsoDate): Plan =>
+      moveSession(p, (on(p, from) as Session).id, to).proposed;
+    const later = (date: IsoDate) => addDays(date, 7);
+    const lastRun = week(plan, 2)
+      .sessions.filter((s) => s.kind === 'run')
+      .at(-1) as Session;
+    const sunday = addDays(start, 6);
+
+    const planned = (p: Plan) => p.weeks.flatMap((w) => w.sessions).map(plannedId);
+    const copyOf = (p: Plan) => week(repeatWeek(p, 2).proposed, 3);
+    // The copy of the week as it was planned
+    const usual = copyOf(plan);
+
+    it('one moved in from the week before', () => {
+      const from = (week(plan, 1).sessions.at(-1) as Session).date;
+      const before = moved(plan, from, addDays(start, 2));
+      expect(on(before, addDays(start, 2))).toMatchObject({ movedFrom: from });
+      const after = repeatWeek(before, 2).proposed;
+      expect(week(after, 3)).toEqual(usual);
+      expect(week(after, 2)).toEqual(week(before, 2));
+      expect(new Set(planned(after)).size).toBe(planned(after).length);
+    });
+
+    it('one moved out to the week before', () => {
+      const before = moved(plan, start, addDays(start, -1));
+      const after = repeatWeek(before, 2).proposed;
+      expect(week(after, 3)).toEqual(usual);
+      expect(on(after, addDays(start, -1))).toEqual(on(before, addDays(start, -1)));
+    });
+
+    it('one moved out to the week after, which moves on with that week', () => {
+      const before = moved(plan, lastRun.date, addDays(next, 2));
+      const after = repeatWeek(before, 2).proposed;
+      expect(week(after, 3)).toEqual(usual);
+      expect(on(after, later(addDays(next, 2)))).toMatchObject({ movedFrom: lastRun.date });
+      expect(new Set(planned(after)).size).toBe(planned(after).length);
+    });
+
+    it('one planned for the next week but run in the repeated one', () => {
+      const before = moved(plan, next, sunday);
+      const { id, date } = on(before, sunday) as Session;
+      const done = logSession(before, { sessionId: id, date, status: 'done', effort: 3 }, date);
+      const after = repeatWeek(done, 2).proposed;
+      expect(week(after, 3)).toEqual(usual);
+      expect(on(after, sunday)).toEqual({ ...on(done, sunday), movedFrom: later(next) });
+      expect(after.log).toEqual(done.log);
+      expect(on(after, later(next))).toBeUndefined();
+      expect(new Set(planned(after)).size).toBe(planned(after).length);
+    });
+
+    it('keeps a move within the week', () => {
+      const within = moved(moved(plan, next, sunday), lastRun.date, addDays(start, 4));
+      expect(copyOf(within).sessions).toContainEqual(
+        expect.objectContaining({ date: addDays(start, 11), movedFrom: later(lastRun.date) }),
+      );
+    });
+
+    it('all on their planned days when one that crossed left its day to another', () => {
+      const out = moved(plan, start, addDays(start, -1));
+      expect(copyOf(moved(out, lastRun.date, start))).toEqual(usual);
+    });
+  });
+
   it('leaves a repeated plan out of regeneration with a typed error', () => {
     const e = errorOf(() => regenerateFrom(proposed, week(proposed, 4).startDate, {}));
     expect((e as InvalidRequestError).field).toBe('plan.weeks');
@@ -869,8 +941,8 @@ describe('moveSession', () => {
       expect(field(() => move(thursdayRace, '2027-01-18', 'run', '2027-01-22'))).toBe('toDate');
     });
 
-    it('a different week', () => {
-      expect(field(() => move(benchPlan, '2026-12-01', 'run', '2026-12-08'))).toBe('toDate');
+    it('a day two weeks away', () => {
+      expect(field(() => move(benchPlan, '2026-12-01', 'run', '2026-12-15'))).toBe('toDate');
     });
 
     it('a day before the start of a lead-in week', () => {
@@ -887,6 +959,235 @@ describe('moveSession', () => {
         expect(field(() => move(benchPlan, '2026-12-01', 'run', to))).toBe('toDate');
       },
     );
+  });
+
+  describe('across weeks', () => {
+    const problem = (fn: () => unknown): string | undefined =>
+      (errorOf(fn) as InvalidRequestError).problem?.code;
+    const runOn = (plan: Plan, date: string): RunSession => {
+      const run = onDate(plan, date).find((s): s is RunSession => s.kind === 'run');
+      if (!run) throw new Error(`no run on ${date}`);
+      return run;
+    };
+
+    it("moves Monday's long run to the Sunday before", () => {
+      const long = runOn(benchPlan, '2026-12-07');
+      const { proposed, weekChanges, diff } = move(benchPlan, '2026-12-07', 'run', '2026-12-06');
+      expect(week(proposed, 2).sessions.at(-1)).toEqual({
+        ...long,
+        id: '2026-12-06-run-1',
+        date: '2026-12-06',
+        movedFrom: '2026-12-07',
+      });
+      expect(onDate(proposed, '2026-12-07')).toEqual([]);
+      for (const [index, sign] of [
+        [2, 1],
+        [3, -1],
+      ] as const) {
+        const before = week(benchPlan, index);
+        expect(totals(week(proposed, index))).toEqual({
+          plannedDurationS: before.plannedDurationS + sign * long.estimatedDurationS,
+          plannedDistanceM:
+            (before.plannedDistanceM ?? NaN) + sign * (long.estimatedDistanceM ?? NaN),
+        });
+      }
+      expect(weekChanges).toEqual(
+        [2, 3].map((index) => ({
+          index,
+          before: totals(week(benchPlan, index)),
+          after: totals(week(proposed, index)),
+        })),
+      );
+      expect(diff.days.map((d) => d.date)).toEqual(['2026-12-06', '2026-12-07']);
+    });
+
+    it('moves a session to the week after', () => {
+      const { proposed, weekChanges } = move(benchPlan, '2026-12-05', 'run', '2026-12-13');
+      expect(week(proposed, 3).sessions.at(-1)).toMatchObject({
+        date: '2026-12-13',
+        movedFrom: '2026-12-05',
+      });
+      expect(onDate(proposed, '2026-12-05')).toEqual([]);
+      expect(weekChanges?.map((c) => c.index)).toEqual([2, 3]);
+    });
+
+    it('takes its planned strength along', () => {
+      const { proposed } = move(benchPlan, '2026-12-03', 'run', '2026-12-13');
+      expect(kinds(proposed, '2026-12-13')).toEqual(['run', 'lower']);
+      expect(onDate(proposed, '2026-12-03')).toEqual([]);
+    });
+
+    it('swaps two runs across weeks', () => {
+      const { proposed } = move(benchPlan, '2026-12-07', 'run', '2026-12-05');
+      expect(week(proposed, 2).sessions).toContainEqual({
+        ...runOn(benchPlan, '2026-12-07'),
+        id: '2026-12-05-run-1',
+        date: '2026-12-05',
+        movedFrom: '2026-12-07',
+      });
+      expect(week(proposed, 3).sessions[0]).toEqual({
+        ...runOn(benchPlan, '2026-12-05'),
+        id: '2026-12-07-run-1',
+        date: '2026-12-07',
+        movedFrom: '2026-12-05',
+      });
+    });
+
+    it.each([
+      ['run', '2026-12-07', '2026-12-06'],
+      ['run', '2026-12-07', '2026-12-05'],
+      ['strength', '2026-12-02', '2026-12-08'],
+    ] as const)('moving a %s of %s to %s and back gives the plan from before', (kind, from, to) => {
+      const there = move(benchPlan, from, kind, to).proposed;
+      expect(there).not.toEqual(benchPlan);
+      expect(move(there, to, kind, from).proposed).toEqual(benchPlan);
+    });
+
+    it('counts the range from the planned week', () => {
+      const there = move(benchPlan, '2026-12-07', 'run', '2026-12-06').proposed;
+      expect(problem(() => move(there, '2026-12-06', 'run', '2026-11-29'))).toBe('move-other-week');
+      const onward = move(there, '2026-12-06', 'run', '2026-12-20').proposed;
+      expect(runOn(onward, '2026-12-20')).toMatchObject({ movedFrom: '2026-12-07' });
+    });
+
+    it('refuses a swap that takes the other run out of its range', () => {
+      const there = move(benchPlan, '2026-12-05', 'run', '2026-12-11').proposed;
+      expect(problem(() => move(there, '2026-12-14', 'run', '2026-12-11'))).toBe('move-other-week');
+    });
+
+    it('refuses a swap that takes the other strength session out of its range', () => {
+      const there = move(benchPlan, '2026-12-02', 'strength', '2026-12-11').proposed;
+      expect(problem(() => move(there, '2026-12-16', 'strength', '2026-12-11'))).toBe(
+        'move-other-week',
+      );
+    });
+
+    it.each(['2027-01-18', '2027-01-19', '2027-01-20'])(
+      'refuses the week of a race on %s, Monday to Wednesday',
+      (date) => {
+        const plan = generatePlan({ ...bench, race: { ...(bench as RaceRequest).race, date } });
+        const run = plan.weeks.at(-2)?.sessions.find((s) => s.kind === 'run') as Session;
+        for (const day of ['2027-01-18', '2027-01-20', '2027-01-22']) {
+          expect(problem(() => moveSession(plan, run.id, day))).toBe('move-race-week');
+        }
+      },
+    );
+
+    it('allows race week before a race at its end, and refuses the days from the race on', () => {
+      const { proposed } = move(benchPlan, '2027-01-14', 'run', '2027-01-20');
+      expect(runOn(proposed, '2027-01-20')).toMatchObject({ movedFrom: '2027-01-14' });
+      expect(problem(() => move(benchPlan, '2027-01-14', 'run', '2027-01-24'))).toBe(
+        'move-past-race',
+      );
+    });
+
+    it('refuses days before a mid-week start and after until', () => {
+      const leadIn = generatePlan({ ...bench, startDate: '2026-11-25' });
+      expect(problem(() => move(leadIn, '2026-11-30', 'run', '2026-11-24'))).toBe(
+        'move-other-week',
+      );
+      expect(
+        week(move(leadIn, '2026-11-30', 'run', '2026-11-25').proposed, 0).sessions[0]?.date,
+      ).toBe('2026-11-25');
+      expect(problem(() => move(benchPlan, '2026-12-05', 'run', '2026-12-09', '2026-12-08'))).toBe(
+        'move-after-plan',
+      );
+    });
+
+    it("warns about hard days next to each other across a week's edge", () => {
+      expect(move(benchPlan, '2026-12-10', 'run', '2026-12-06').warnings).toContainEqual({
+        code: 'MOVED_HARD_ADJACENT',
+        params: { week: 3, first: '2026-12-06', second: '2026-12-07' },
+      });
+    });
+
+    it('a move that changes no week total has no weekChanges', () => {
+      expect(move(benchPlan, '2026-12-03', 'run', '2026-12-05')).not.toHaveProperty('weekChanges');
+      expect(move(benchPlan, '2026-12-02', 'strength', '2026-12-08')).not.toHaveProperty(
+        'weekChanges',
+      );
+    });
+  });
+
+  describe('inMoveRange', () => {
+    const run = onDate(benchPlan, '2026-12-07')[0] as Session;
+
+    it('is the planned week, the one before and the one after', () => {
+      const moved = move(benchPlan, '2026-12-07', 'run', '2026-12-06').proposed;
+      for (const [plan, session] of [
+        [benchPlan, run],
+        [moved, onDate(moved, '2026-12-06')[0] as Session],
+      ] as const) {
+        const days = ['2026-11-29', '2026-11-30', '2026-12-10', '2026-12-20', '2026-12-21'];
+        expect(days.filter((d) => inMoveRange(plan, session, d))).toEqual([
+          '2026-11-30',
+          '2026-12-10',
+          '2026-12-20',
+        ]);
+      }
+    });
+
+    it('ends with the plan', () => {
+      const first = benchPlan.weeks[0]?.sessions[0] as Session;
+      const last = benchPlan.weeks.at(-1)?.sessions[0] as Session;
+      expect(inMoveRange(benchPlan, first, '2026-11-22')).toBe(false);
+      expect(inMoveRange(benchPlan, last, '2027-01-24')).toBe(true);
+      expect(inMoveRange(benchPlan, last, '2027-01-25')).toBe(false);
+    });
+  });
+
+  describe('moveDays', () => {
+    // Tries `reach` days to each side: past the range of a session on its planned day
+    const acceptedDays = (plan: Plan, s: Session, reach = 15): IsoDate[] =>
+      Array.from({ length: 2 * reach + 1 }, (_, i) => addDays(s.date, i - reach)).filter((day) => {
+        try {
+          moveSession(plan, s.id, day);
+          return true;
+        } catch (e) {
+          if (!(e instanceof InvalidRequestError)) throw e;
+          return false;
+        }
+      });
+
+    it('stops at the last day given', () => {
+      const id = idOf(benchPlan, '2026-12-05', 'run');
+      expect(moveDays(benchPlan, id, '2026-12-08').at(-1)).toBe('2026-12-08');
+    });
+
+    it('has no day for a session that cannot move', () => {
+      const race = benchPlan.weeks.at(-1)?.sessions.find((s) => s.kind === 'race') as Session;
+      expect(moveDays(benchPlan, race.id)).toEqual([]);
+      expect(moveDays(benchPlan, 'nope')).toEqual([]);
+    });
+
+    it.each(Object.entries(RUNNERS))('lists exactly the days moveSession accepts: %s', (_, req) => {
+      const plan = generatePlan(req);
+      // All weeks of the eight plans take over 15 seconds, so a long plan gives some and its last,
+      // the longest its first, middle and last
+      const { length } = plan.weeks;
+      const step = length > 16 ? 9 : length > 12 ? 4 : 2;
+      const weeks = plan.weeks.filter((_, i) => i % step === 0 || i === length - 1);
+      const sample = weeks.flatMap((w) => w.sessions);
+      const kindsIn = (sessions: readonly Session[]) => new Set(sessions.map((s) => s.kind));
+      expect(kindsIn(sample)).toEqual(kindsIn(plan.weeks.flatMap((w) => w.sessions)));
+      for (const s of sample) expect(moveDays(plan, s.id), s.id).toEqual(acceptedDays(plan, s));
+    });
+
+    it('lists exactly the days moveSession accepts once sessions crossed a week', () => {
+      const moves = [
+        ['2026-12-07', 'run', '2026-12-06'],
+        ['2026-12-05', 'run', '2026-12-11'],
+        ['2026-12-16', 'strength', '2026-12-08'],
+        ['2026-12-21', 'run', '2026-12-19'],
+      ] as const;
+      const plan = moves.reduce(
+        (p, [from, kind, to]) => move(p, from, kind, to).proposed,
+        benchPlan,
+      );
+      const near = [2, 3, 4, 5].flatMap((index) => week(plan, index).sessions);
+      expect(near.filter((s) => 'movedFrom' in s)).toHaveLength(5);
+      for (const s of near) expect(moveDays(plan, s.id), s.id).toEqual(acceptedDays(plan, s, 21));
+    });
   });
 
   it("repeatWeek keeps a moved session's movedFrom in step with its date", () => {

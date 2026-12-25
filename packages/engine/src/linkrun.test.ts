@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { checkPlan } from './checks.js';
 import { hotDay } from './conditions.js';
 import { addDays, mondayOf } from './dates.js';
+import { changeDays } from './days.js';
 import { InvalidRequestError } from './errors.js';
 import { benchmarkRequest } from './fixtures/requests.js';
+import { RUNNERS } from './fixtures/runners.js';
 import { generatePlan } from './generate.js';
 import { linkableRuns, linkableSessions, linkRun, needsSpeeds, unlinkLog } from './linkrun.js';
 import {
@@ -15,11 +17,13 @@ import {
   runById,
   stepPace,
 } from './log.js';
-import { plannedId } from './operations.js';
+import { moveSession, plannedId, relocated } from './operations.js';
+import { runDaysOn } from './records.js';
 import { addTuneUp } from './tuneup.js';
 import type {
   IsoDate,
   Plan,
+  PlanRequest,
   RecordedStep,
   RunSession,
   RunSummary,
@@ -45,6 +49,11 @@ const freeDay = (s: RunSession): IsoDate =>
   [0, 1, 2, 3, 4, 5, 6]
     .map((n) => addDays(mondayOf(s.date), n))
     .find((d) => d >= start && weekOf(s).every((r) => r.date !== d)) as IsoDate;
+
+// Week 3's long run on Monday, after a Sunday without a run
+const longRun = runs.find((s) => s.date === '2026-12-07') as RunSession;
+const saturdayRun = runs.find((s) => s.date === '2026-12-05') as RunSession;
+const sunday = '2026-12-06';
 
 const recorded = (session: RunSession, kph: number): RecordedStep[] =>
   plannedSteps(session).map((step) => {
@@ -171,6 +180,58 @@ describe('linkRun on an open session', () => {
   });
 });
 
+describe('linkRun in a neighbouring week', () => {
+  it('a run links to a session of the week before or after', () => {
+    for (const [session, day] of [
+      [longRun, sunday],
+      [saturdayRun, '2026-12-09'],
+    ] as const) {
+      const result = linkRun(plan, session.id, summary(day), today);
+      expect(result.movedFrom).toEqual({ sessionId: session.id, date: session.date });
+      expect(runById(result.plan, result.sessionId)).toMatchObject({
+        date: day,
+        movedFrom: session.date,
+      });
+      expect(logFor(result.plan, result.sessionId)).toMatchObject({ date: day, runId: 'R1' });
+    }
+  });
+
+  it('with another run on that day it is logged on its planned day', () => {
+    const result = linkRun(plan, longRun.id, summary('2026-12-05'), today);
+    expect(result).not.toHaveProperty('movedFrom');
+    expect(result.plan.weeks).toEqual(plan.weeks);
+    expect(logFor(result.plan, longRun.id)).toMatchObject({ date: longRun.date, runId: 'R1' });
+  });
+
+  it.each([
+    ['takes its planned strength to a day without strength', '2026-12-11', '2026-12-11'],
+    [
+      'leaves both strength sessions where they are when the day has one',
+      '2026-12-09',
+      '2026-12-03',
+    ],
+  ])('%s', (_what, day, strengthDay) => {
+    const thursday = runs.find((s) => s.date === '2026-12-03') as RunSession;
+    const result = linkRun(plan, thursday.id, summary(day), today);
+    expect(runById(result.plan, result.sessionId)?.date).toBe(day);
+    const strength = result.plan.weeks
+      .flatMap((w) => w.sessions)
+      .filter((s) => s.kind === 'strength');
+    const dayOf = (id: string) => strength.find((s) => plannedId(s) === id)?.date;
+    expect(dayOf('2026-12-03-strength-1')).toBe(strengthDay);
+    expect(dayOf('2026-12-09-strength-1')).toBe('2026-12-09');
+  });
+
+  it('takes a run of the first week from before a plan that starts mid-week', () => {
+    const midweek = generatePlan({ ...benchmarkRequest(), startDate: '2026-11-25' });
+    const [session] = midweek.weeks.flatMap(runsIn) as [RunSession];
+    const run = summary('2026-11-23');
+    expect(linkableSessions(midweek, run.date, [])[0]).toEqual(session);
+    expect(linkableRuns(midweek, session, [run], new Set())).toEqual([run]);
+    expect(linkRun(midweek, session.id, run, today).sessionId).toBe(session.id);
+  });
+});
+
 describe('linkRun on the treadmill', () => {
   const indoor = summary(quality.date, { location: 'indoor', effort: 6 });
 
@@ -200,6 +261,22 @@ describe('linkRun on the treadmill', () => {
     );
     const logged = logSession(plan, done(quality), today);
     refused('treadmill', () => linkRun(logged, quality.id, indoor, today, typed));
+  });
+
+  it('takes the speeds of a moved run whose week now plans another workout that day', () => {
+    const marathon = generatePlan(RUNNERS.marathon315 as PlanRequest);
+    const out = moveSession(marathon, '2027-03-09-run-1', '2027-03-06').proposed;
+    const from = '2027-03-08';
+    const usual = runDaysOn(out, from);
+    const days = { ...usual, runsPerWeek: usual.runsPerWeek - 1 };
+    const changed = changeDays(out, { from, days }, '2027-03-06').proposed;
+    const session = runById(changed, '2027-03-06-run-1') as RunSession;
+    const typed = speeds(session);
+    const run = { ...indoor, date: '2027-03-09' };
+    const result = linkRun(changed, session.id, run, run.date, typed);
+    expect(result).not.toHaveProperty('movedFrom');
+    expect(result.plan.weeks).toEqual(changed.weeks);
+    expect(logFor(result.plan, session.id)).toMatchObject({ date: session.date, ...typed });
   });
 
   it('stays on its own day when heat takes the paces away on the day of the run', () => {
@@ -242,11 +319,37 @@ describe('linkRun on a log made by hand', () => {
   });
 });
 
+describe('linkRun in a chain', () => {
+  const linkedOn = (date: IsoDate, until: IsoDate) =>
+    linkRun(plan, saturdayRun.id, summary(date), today, undefined, [], until);
+
+  it('moves the session up to the last day of the plan, and not after it', () => {
+    expect(linkedOn(sunday, sunday).movedFrom).toMatchObject({ date: saturdayRun.date });
+    const late = linkedOn('2026-12-09', sunday);
+    expect(late).not.toHaveProperty('movedFrom');
+    expect(late.plan.weeks).toEqual(plan.weeks);
+    expect(logFor(late.plan, saturdayRun.id)).toMatchObject({ date: saturdayRun.date });
+  });
+});
+
 describe('linkRun refuses', () => {
-  it('a run outside the week of the session', () => {
-    const monday = mondayOf(quality.date);
-    for (const date of [addDays(monday, -1), addDays(monday, 7)])
-      refused('run.date', () => linkRun(plan, quality.id, summary(date), today));
+  it('a run two weeks away', () => {
+    const monday = mondayOf(longRun.date);
+    for (const date of [addDays(monday, -8), addDays(monday, 14)]) {
+      expect(() => linkRun(plan, longRun.id, summary(date), today)).toThrow(
+        expect.objectContaining({
+          field: 'run.date',
+          problem: { code: 'link-other-week' },
+        }),
+      );
+    }
+  });
+
+  it('a run two weeks from the planned week of a session that moved', () => {
+    const moved = moveSession(plan, longRun.id, sunday).proposed;
+    const id = relocated(longRun, sunday).id;
+    refused('run.date', () => linkRun(moved, id, summary('2026-11-29'), today));
+    expect(linkRun(moved, id, summary('2026-12-20'), today).plan.log).toHaveLength(1);
   });
 
   it('a run that is already linked', () => {
@@ -278,12 +381,26 @@ describe('linkRun refuses', () => {
 describe('linkableSessions', () => {
   const ids = (sessions: readonly RunSession[]) => sessions.map((s) => s.id);
 
-  it('offers the runs of the week, same day first, then by date', () => {
-    const last = weekOf(quality).at(-1) as RunSession;
+  const neighbours = (s: RunSession): RunSession[] =>
+    [-7, 7].flatMap((n) => runs.filter((r) => mondayOf(r.date) === addDays(mondayOf(s.date), n)));
+
+  it('offers the same day first, then the same week, then the weeks around it', () => {
+    const last = weekOf(longRun).at(-1) as RunSession;
+    expect(neighbours(last).map((s) => s.date < last.date)).toContain(true);
+    expect(neighbours(last).map((s) => s.date < last.date)).toContain(false);
     expect(ids(linkableSessions(plan, last.date, []))).toEqual([
       last.id,
-      ...ids(weekOf(quality)).filter((id) => id !== last.id),
+      ...ids(weekOf(longRun)).filter((id) => id !== last.id),
+      ...ids(neighbours(last)),
     ]);
+  });
+
+  it('offers nothing after the last day the plan runs in its chain', () => {
+    const [first] = weekOf(longRun) as [RunSession];
+    const offered = linkableSessions(plan, first.date, [], first.date);
+    expect(offered[0]).toEqual(first);
+    expect(offered.every((s) => s.date <= first.date)).toBe(true);
+    expect(offered.length).toBeGreaterThan(1);
   });
 
   it('offers a done log without a run, not a skipped one or one with a run', () => {
@@ -292,14 +409,18 @@ describe('linkableSessions', () => {
       (p, entry) => logSession(p, entry, today),
       plan,
     );
-    expect(ids(linkableSessions(logged, a.date, []))).toEqual([a.id, ...ids(rest)]);
+    expect(ids(linkableSessions(logged, a.date, []))).toEqual([
+      a.id,
+      ...ids(rest),
+      ...ids(neighbours(a)),
+    ]);
   });
 
   it('leaves out a session waiting for treadmill speeds', () => {
     expect(ids(linkableSessions(plan, quality.date, [quality.id]))).not.toContain(quality.id);
   });
 
-  it('offers nothing outside the plan', () => {
+  it('offers nothing for a run outside the plan', () => {
     expect(linkableSessions(plan, addDays(mondayOf(start), -1), [])).toEqual([]);
   });
 
@@ -332,18 +453,23 @@ describe('linkableSessions', () => {
 });
 
 describe('linkableRuns', () => {
-  const monday = mondayOf(quality.date);
-  const days = [6, 0, 3].map((n) => summary(addDays(monday, n), { id: `R${n}` }));
   const same = summary(quality.date, { id: 'same' });
   const ids = (list: readonly RunSummary[]) => list.map((r) => r.id);
 
-  it('offers the runs of the week, same day first, then by date', () => {
-    const outside = [-1, 7].map((n) => summary(addDays(monday, n), { id: `out${n}` }));
-    const offered = linkableRuns(plan, quality, [...outside, ...days, same], new Set());
-    expect(offered[0]?.date).toBe(quality.date);
-    expect(ids(offered).sort()).toEqual(['R0', 'R3', 'R6', 'same']);
-    const rest = offered.filter((r) => r.date !== quality.date).map((r) => r.date);
-    expect(rest).toEqual([...rest].sort());
+  it('offers the same day first, then the same week, then the weeks around it', () => {
+    const on = (date: IsoDate) => summary(date, { id: date });
+    const inOrder = [
+      '2026-12-07',
+      '2026-12-09',
+      '2026-12-13',
+      '2026-11-30',
+      '2026-12-06',
+      '2026-12-14',
+      '2026-12-20',
+    ];
+    const outside = ['2026-11-29', '2026-12-21'];
+    const list = [...inOrder, ...outside].sort().reverse().map(on);
+    expect(ids(linkableRuns(plan, longRun, list, new Set()))).toEqual(inOrder);
   });
 
   it('leaves out a run a log points at and a run waiting for treadmill speeds', () => {

@@ -535,6 +535,30 @@ describe('sync against the real server', () => {
     warn.mockRestore();
   });
 
+  it('a change of an older engine whose answer was lost is applied once', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const phone = await phoneWith(example, exampleTracks);
+    const { version } = await serverDoc(phone.key);
+    phone.lose = 1;
+    await change(phone, { ...recordRun('run-lost'), engineVersion: '0.7.0' });
+    await vi.waitFor(() => expect(phone.sync.status()).toMatchObject({ offline: true }));
+    phone.offline = true;
+    await change(phone, goalTime(1500));
+    phone.offline = false;
+
+    await phone.sync.syncNow();
+    expect(phone.requests).toContain('GET /api/document');
+    expect(phone.restarts).toBe(1);
+    launch(phone);
+    await phone.sync.syncNow();
+
+    expect(phone.sync.status()).toEqual({ kind: 'upToDate', at });
+    expect((await serverDoc(phone.key)).version).toBe(version + 2);
+    const doc = await expectSame(phone);
+    expect(doc.runs.filter((r) => r.id === 'run-lost')).toHaveLength(1);
+    warn.mockRestore();
+  });
+
   it("another device's change arrives in catch-up", async () => {
     const phone = await phoneWith(example, exampleTracks);
     const other = await phoneWith(undefined);

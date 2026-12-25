@@ -57,6 +57,7 @@ export interface ProblemParams {
   readonly 'move-logged': undefined;
   readonly 'move-same-day': undefined;
   readonly 'move-other-week': undefined;
+  readonly 'move-race-week': undefined;
   readonly 'move-past-race': undefined;
   readonly 'move-on-tune-up': undefined;
   readonly 'move-on-logged': undefined;
@@ -92,6 +93,7 @@ export interface ProblemParams {
   readonly 'start-before-log': undefined;
   readonly 'changes-nothing': undefined;
   readonly 'no-effect': undefined;
+  readonly 'days-moved-runs': undefined;
   readonly 'repeated-week': { readonly what: 'days' | 'style' | 'unit' };
 
   readonly 'no-goal-race': { readonly for: 'goalTime' | 'tuneUp' };
@@ -147,6 +149,8 @@ export interface ProblemParams {
 
   // A plan lined up behind an open-ended base starts tomorrow at the earliest
   readonly 'lined-start': undefined;
+  // A session held before the next plan starts was planned after that, and the next plan has it too
+  readonly 'next-moved-session': undefined;
   readonly 'undo-loses-run': undefined;
   readonly 'change-not-found': undefined;
 }
@@ -223,6 +227,7 @@ const CHECKS: {
   'move-logged': null,
   'move-same-day': null,
   'move-other-week': null,
+  'move-race-week': null,
   'move-past-race': null,
   'move-on-tune-up': null,
   'move-on-logged': null,
@@ -254,6 +259,7 @@ const CHECKS: {
   'start-before-log': null,
   'changes-nothing': null,
   'no-effect': null,
+  'days-moved-runs': null,
   'repeated-week': { what: among('days', 'style', 'unit') },
   'no-goal-race': { for: among('goalTime', 'tuneUp') },
   'no-goal-time': null,
@@ -301,6 +307,7 @@ const CHECKS: {
   'rep-speed-range': { minKph: number, maxKph: number },
   'rep-speed-step': { step: number, unit: among('km', 'mi') },
   'lined-start': null,
+  'next-moved-session': null,
   'undo-loses-run': null,
   'change-not-found': null,
 };

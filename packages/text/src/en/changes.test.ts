@@ -39,12 +39,12 @@ const label = (body: PlanChangeBody, unit: DistanceUnit, extra?: NoteExtra): str
 // One change of every kind: its label for a runner in km, and in miles
 const LABELS: [body: PlanChangeBody, km: string, mi: string, extra?: NoteExtra][] = [
   [
-    { op: 'moveSession', args: { sessionId: easyRun, toDate: '2026-12-19' } },
+    { op: 'moveSession', args: { sessionId: easyRun, toDate: '2026-11-28' } },
     'Move Easy run to Saturday',
     'Move Easy run to Saturday',
   ],
   [
-    { op: 'moveSession', args: { sessionId: strength, toDate: '2026-12-15' } },
+    { op: 'moveSession', args: { sessionId: strength, toDate: '2026-11-24' } },
     'Move strength to Tuesday',
     'Move strength to Tuesday',
   ],
@@ -203,6 +203,24 @@ describe('change descriptions', () => {
     };
     expect(label(hot, 'mi', { value: 71 })).toBe('Hot on 12 Dec: 71 °F');
     expect(label(altitude(1981), 'mi', { value: 6500 })).toBe('At 6,500 ft 21–25 Dec');
+  });
+
+  it('names the date too when a session moves to another week', () => {
+    const { change: american } = textFor('en', 'US');
+    const move = (session: 'long-easy' | 'strength', fromDate: string, toDate: string) =>
+      [change, american].map((words) =>
+        words({ kind: 'move', session, fromDate, toDate }, { unit: 'km', today: TODAY }),
+      );
+    expect(move('long-easy', '2026-12-07', '2026-12-06')).toEqual([
+      'Move Long run to Sun 6 Dec',
+      'Move Long run to Sun, Dec 6',
+    ]);
+    expect(move('strength', '2027-01-03', '2027-01-04')).toEqual([
+      'Move strength to Mon 4 Jan',
+      'Move strength to Mon, Jan 4',
+    ]);
+    // Monday to Sunday of one week
+    expect(move('long-easy', '2026-12-07', '2026-12-13')[0]).toBe('Move Long run to Sunday');
   });
 
   it('words the notes no plan change makes by itself', () => {
