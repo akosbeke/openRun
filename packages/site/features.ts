@@ -3,7 +3,7 @@ import type { Plugin } from 'vite';
 import { anchorOf } from '../app/scripts/markdown.ts';
 
 const LIST = new URL('../../docs/FEATURES.md', import.meta.url);
-const ON_GITHUB = 'https://github.com/akosbeke/plan-says-run/blob/main/docs/FEATURES.md';
+const ON_GITHUB = 'https://github.com/akosbeke/plan-says-run/blob/release/docs/FEATURES.md';
 const PLACE = '<!-- docs/FEATURES.md -->';
 
 const escaped = (text: string): string =>
