@@ -154,9 +154,10 @@ export type LostData =
 // Why the workouts are not on the Watch
 export type WatchErrorCode = 'unsupported' | 'notAuthorized' | 'invalidWorkout' | 'failed';
 
-// How a run of the plan stands with the Watch. off: the runner turned the sync off; weekBefore: it
-// is sent later, as only the next days are; notSent: it should be there already
-export type WatchRunStatus = 'off' | 'onWatch' | 'weekBefore' | 'notSent' | WatchErrorCode;
+// How a run of the plan stands with the Watch. off: the runner turned the sync off; sent: the phone
+// took it, but nothing tells whether it reached the Watch; weekBefore: it is sent later, as only the
+// next days are; notSent: it should be there already
+export type WatchRunStatus = 'off' | 'sent' | 'weekBefore' | 'notSent' | WatchErrorCode;
 
 // Why there is no switch for the Watch; noWatch: none is paired
 export type WatchRefusal = 'notAuthorized' | 'noWatch' | 'unsupported';

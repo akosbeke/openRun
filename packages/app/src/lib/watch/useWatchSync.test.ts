@@ -56,6 +56,7 @@ beforeEach(() => {
   plugin.replaceAll.mockImplementation(
     async ({ workouts }: { workouts: { sessionId: string }[] }) => ({
       scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: w.sessionId })),
+      missing: [],
     }),
   );
 });
@@ -479,7 +480,10 @@ describe('useWatchSync', () => {
 
   it('shows a sync that throws as failed and logs it', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    plugin.replaceAll.mockResolvedValue({ scheduled: [{ sessionId: 'nope', planId: 'x' }] });
+    plugin.replaceAll.mockResolvedValue({
+      scheduled: [{ sessionId: 'nope', planId: 'x' }],
+      missing: [],
+    });
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() =>
       expect(result.current.state).toMatchObject({ kind: 'synced', result: { error: 'failed' } }),
@@ -495,7 +499,7 @@ describe('useWatchSync', () => {
     const held = new Promise<void>((resolve) => (release = resolve));
     plugin.replaceAll.mockImplementation(async () => {
       await held;
-      return { scheduled: [] };
+      return { scheduled: [], missing: [] };
     });
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
@@ -580,7 +584,7 @@ describe('useWatchSync', () => {
     const gate = new Promise<void>((resolve) => (release = resolve));
     plugin.replaceAll.mockImplementationOnce(async () => {
       await gate;
-      return { scheduled: [] };
+      return { scheduled: [], missing: [] };
     });
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));
@@ -597,7 +601,7 @@ describe('useWatchSync', () => {
     localStorage.setItem(CLEAR_KEY, '1');
     plugin.replaceAll.mockImplementationOnce(async () => {
       await gate;
-      return { scheduled: [] };
+      return { scheduled: [], missing: [] };
     });
     const { result } = renderHook(() => useWatchSync(plans, NONE, NONE, false, 'km'));
     await waitFor(() => expect(plugin.replaceAll).toHaveBeenCalledTimes(1));

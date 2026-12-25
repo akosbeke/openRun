@@ -488,7 +488,7 @@ From top to bottom: header, week strip, notices, the day's panel, rows.
   - "Link a run", with a plus icon, when a run made on that day isn't linked yet: its distance, time and
     app, or how many there are. Its sheet is the one of the workout page, with the runs of that day only.
   - The day's other session, such as strength after the run.
-  - Apple Watch, until the run is logged or recorded: "On your Apple Watch" with a check, when it will
+  - Apple Watch, until the run is logged or recorded: "Sent to your Apple Watch" with a check, when it will
     be sent, what went wrong, or "Turn on". Races are not sent. No row when no Apple Watch is paired.
   - Calendar, on iPhone only and on every day, while its switch is on but access, an account or the
     calendar is missing or an update failed: "The calendar isn't being updated. Tap to see why." It

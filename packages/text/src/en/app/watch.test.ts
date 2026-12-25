@@ -5,7 +5,7 @@ const { watch } = textFor('en');
 it('says how a run stands with the Watch', () => {
   expect(watch.run).toEqual({
     off: 'Apple Watch sync is off.',
-    onWatch: 'On your Apple Watch',
+    sent: 'Sent to your Apple Watch',
     weekBefore: 'Goes to your Watch in the week before',
     notSent: 'Open Plan Says Run to send it to your Watch.',
     notAuthorized: 'Allow Plan Says Run in the Watch app: Apps › Workout › Connected Apps.',

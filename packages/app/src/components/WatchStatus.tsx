@@ -13,7 +13,8 @@ type Synced = Extract<WatchState, { kind: 'synced' }>;
 
 function syncedStatus({ result }: Synced, run: RunSession, today: IsoDate): WatchRunStatus {
   if ('error' in result) return result.error;
-  if (result.sessionIds.includes(run.id)) return 'onWatch';
+  if (result.sessionIds.includes(run.id)) return 'sent';
+  if (result.missing?.includes(run.id)) return 'failed';
   return run.date > addDays(today, WATCH_DAYS - 1) ? 'weekBefore' : 'notSent';
 }
 
@@ -53,7 +54,7 @@ export const WatchStatus: FC<{
           icon="watch"
           title={watch.run[status]}
           end={
-            status === 'onWatch' && (
+            status === 'sent' && (
               <span className="row-check">
                 <Icon name="check" />
               </span>

@@ -547,7 +547,7 @@ describe('App', () => {
     // Run a day late, on a day with no run
     watchFinds({ session: run, workoutId: 'w1', date: '2026-12-09' });
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
@@ -600,7 +600,7 @@ describe('App', () => {
       unreadable: [],
     });
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
@@ -637,7 +637,7 @@ describe('App', () => {
     localStorage.setItem(RUN_SUMMARIES_KEY, JSON.stringify([summarize(stored)]));
     localStorage.setItem(trackKey('w1'), '[]');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
@@ -659,7 +659,7 @@ describe('App', () => {
     if (run?.kind !== 'run') throw new Error('expected a run');
     watchFinds({ session: run, workoutId: 'w1', date: '2026-12-09' });
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
@@ -676,7 +676,7 @@ describe('App', () => {
     storeFixture('benchmark');
     const listeners = new Map<string, () => void>();
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
@@ -708,7 +708,7 @@ describe('App', () => {
       }),
     );
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
@@ -1409,7 +1409,7 @@ describe('App', () => {
     watchFinds({ session: run, workoutId: 'w1' });
     const found = await runImport.foundRuns();
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
@@ -1434,7 +1434,7 @@ describe('App', () => {
     native.on = true;
     storeFixture('benchmark');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
@@ -1459,7 +1459,7 @@ describe('App', () => {
     storeFixture('benchmark');
     watchFinds({ session: run, workoutId: 'w1' });
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
@@ -1570,7 +1570,7 @@ describe('App', () => {
     native.on = true;
     storeFixture('benchmark');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
@@ -2545,7 +2545,7 @@ describe('App', () => {
       native.on = true;
       storeFixture('benchmark');
       watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-      watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+      watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
       runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
       runImport.markHandled.mockResolvedValue(undefined);
       runImport.finished.mockResolvedValue(undefined);
@@ -3033,7 +3033,7 @@ describe('App run screen', () => {
   const quietNative = () => {
     native.on = true;
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: true });
     runImport.markHandled.mockResolvedValue(undefined);
     runImport.finished.mockResolvedValue(undefined);
@@ -3993,7 +3993,7 @@ describe('App Health history', () => {
   const onPhone = (historyAsked: boolean) => {
     native.on = true;
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked });
     runImport.setEnabled.mockResolvedValue(undefined);
     runImport.markHandled.mockResolvedValue(undefined);
@@ -4464,7 +4464,7 @@ describe('App units', () => {
     vi.setSystemTime(new Date(`${run.date}T06:00:00`));
     localStorage.setItem(INDOOR_KEY, JSON.stringify([run.id]));
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: false });
     runImport.finished.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -4769,7 +4769,7 @@ describe('App sync', () => {
     native.on = true;
     localStorage.setItem(OFF_KEY, '1');
     watchPlugin.status.mockResolvedValue({ supported: true, authorization: 'authorized' });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({ available: true, asked: true, historyAsked: false });
     runImport.setEnabled.mockResolvedValue(undefined);
     runImport.addListener.mockResolvedValue({ remove: async () => undefined });
@@ -5405,7 +5405,7 @@ describe('App welcome', () => {
       supported: true,
       authorization: watchAsked ? 'authorized' : 'notDetermined',
     });
-    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [] });
+    watchPlugin.replaceAll.mockResolvedValue({ scheduled: [], missing: [] });
     runImport.status.mockResolvedValue({
       available: true,
       asked: healthAsked,

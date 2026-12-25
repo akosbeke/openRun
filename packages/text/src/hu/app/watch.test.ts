@@ -9,7 +9,7 @@ const NOT_SENT =
 it('says how a run stands with the Watch', () => {
   expect(watch.run).toEqual({
     off: 'Az Apple Watch-szinkronizálás ki van kapcsolva.',
-    onWatch: 'Az Apple Watchodon van',
+    sent: 'Elküldve az Apple Watchodra',
     weekBefore: 'A futás előtti 7 napban küldjük az órádra',
     notSent: 'Nyisd meg a Plan Says Runt, hogy elküldje az órádra.',
     notAuthorized:

@@ -12,6 +12,8 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "replaceAll", returnType: CAPPluginReturnPromise)
     ]
     private let pairing = WatchPairing()
+    // A send may still be checking the list when the page reloads and asks for the next one
+    private let sends = OneAtATime()
 
     @objc func status(_ call: CAPPluginCall) {
         Task {
@@ -45,7 +47,7 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
             return call.reject("could not read the watch workouts: \(error.localizedDescription)", "invalidWorkout", error)
         }
 
-        Task {
+        sends.run {
             let scheduler = WorkoutScheduler.shared
             guard WorkoutScheduler.isSupported else {
                 return call.reject("this device cannot schedule watch workouts", "unsupported")
@@ -54,11 +56,17 @@ public class WatchSchedulerPlugin: CAPPlugin, CAPBridgedPlugin {
                 return call.reject("Plan Says Run is not allowed to schedule workouts", "notAuthorized")
             }
             await scheduler.removeAllWorkouts()
-            for item in plans {
-                await scheduler.schedule(item.plan, at: item.date)
+            let missing = await WorkoutSending(scheduler: scheduler).send(plans.map { ($0.plan, $0.date) })
+            if !missing.isEmpty {
+                NSLog("Plan Says Run: %d of %d workouts were not scheduled", missing.count, plans.count)
+            }
+            let sent = { (listed: Bool) in
+                plans.filter { missing.contains($0.plan.id) != listed }
+                    .map { ["sessionId": $0.sessionId, "planId": $0.plan.id.uuidString] as JSObject }
             }
             call.resolve([
-                "scheduled": plans.map { ["sessionId": $0.sessionId, "planId": $0.plan.id.uuidString] as JSObject }
+                "scheduled": sent(true),
+                "missing": sent(false)
             ])
         }
     }

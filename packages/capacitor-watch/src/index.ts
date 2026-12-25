@@ -23,9 +23,10 @@ export type NativeWorkout = Omit<WatchWorkout, 'nameId' | 'warmup' | 'blocks' | 
 export interface WatchSchedulerPlugin {
   status(): Promise<WatchStatus>;
   requestAuthorization(): Promise<WatchStatus>;
+  // missing: the ones the phone still did not list as scheduled after a second try
   replaceAll(options: {
     workouts: readonly NativeWorkout[];
-  }): Promise<{ scheduled: ScheduledWorkout[] }>;
+  }): Promise<{ scheduled: ScheduledWorkout[]; missing: ScheduledWorkout[] }>;
 }
 
 export const WatchScheduler = registerPlugin<WatchSchedulerPlugin>('WatchScheduler');

@@ -469,7 +469,7 @@ describe('importPass', () => {
     expect(held.handledWorkoutIds).toEqual([]);
     expect(held.waiting).toBe(true);
 
-    const replaceAll = vi.fn(async () => ({ scheduled: [] }));
+    const replaceAll = vi.fn(async () => ({ scheduled: [], missing: [] }));
     const watch = createWatchSync({
       plugin: { status: vi.fn(), requestAuthorization: vi.fn(), replaceAll },
       storage: t.storage,
@@ -509,6 +509,7 @@ describe('importPass', () => {
           requestAuthorization: vi.fn(),
           replaceAll: async ({ workouts }) => ({
             scheduled: workouts.map((w) => ({ sessionId: w.sessionId, planId: `p${n++}` })),
+            missing: [],
           }),
         },
         storage: t.storage,
