@@ -18,6 +18,7 @@ export function registerWellKnown(router: Router, deps: AppDeps): void {
       200,
       {
         resource: mcpResource(deps.config),
+        resource_name: 'Plan Says Run',
         authorization_servers: [issuer(deps.config)],
         scopes_supported: SCOPES,
         bearer_methods_supported: ['header'],
