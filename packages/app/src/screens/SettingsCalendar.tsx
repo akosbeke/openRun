@@ -24,9 +24,10 @@ export function SettingsCalendar({
   // Just readable again, the update is on its way
   const standing =
     state === 'unreadable' ? (unread ? words.unreadable[unread] : words.on) : words[state];
-  const problems = [removeFailed && words.removeFailed, notKept && words.notKept[notKept]].filter(
-    (problem) => typeof problem === 'string',
-  );
+  const problems = [
+    removeFailed && words.removeFailed[removeFailed],
+    notKept && words.notKept[notKept],
+  ].filter((problem) => problem !== undefined);
   const what = !on && connected ? `${standing} ${words.orServerLink}` : standing;
   return (
     <div className="settings">

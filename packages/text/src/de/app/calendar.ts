@@ -19,6 +19,8 @@ export const CALENDAR: Text['calendar'] = {
     'Nutze entweder diesen Kalender oder den Kalenderlink deines Servers, nicht beides, sonst siehst du jede Einheit doppelt.',
   on: 'Plan Says Run hält deine Einheiten in einem eigenen Kalender aktuell. Beim Ausschalten werden sie entfernt und auch der Kalender, wenn du darin keine eigenen Termine hast.',
   denied: `Ohne vollen Zugriff kann Plan Says Run den Kalender nicht aktualisieren. Erlaube den Zugriff hier: ${CALENDAR_ACCESS}.`,
+  restricted:
+    'Plan Says Run kann den Kalender nicht aktualisieren, weil der Zugriff auf Kalender auf diesem iPhone gesperrt ist. Das kann an der Bildschirmzeit liegen oder daran, dass jemand anderes das iPhone verwaltet.',
   noAccount:
     'In keinem Account auf diesem iPhone lässt sich ein neuer Kalender anlegen. Prüfe in den iOS-Einstellungen, ob der iCloud-Kalender eingeschaltet ist.',
   failed:
@@ -32,7 +34,13 @@ export const CALENDAR: Text['calendar'] = {
   },
   gone: 'Plan Says Run findet seinen Kalender nicht, deshalb werden deine Einheiten dort nicht aktualisiert. Wenn du ihn gelöscht hast und wieder haben möchtest, schalte das aus und wieder ein.',
   notUpdated: 'Der Kalender wird nicht aktualisiert. Tippe hier für den Grund.',
-  removeFailed: `Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe, ob die App vollen Zugriff hat: ${CALENDAR_ACCESS}.`,
+  removeFailed: {
+    denied: `Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut. Prüfe, ob die App vollen Zugriff hat: ${CALENDAR_ACCESS}.`,
+    restricted:
+      'Deine Einheiten ließen sich nicht aus dem Kalender entfernen, weil der Zugriff auf Kalender auf diesem iPhone gesperrt ist. Das kann an der Bildschirmzeit liegen oder daran, dass jemand anderes das iPhone verwaltet. Plan Says Run versucht es erneut.',
+    failed:
+      'Deine Einheiten ließen sich nicht aus dem Kalender entfernen. Plan Says Run versucht es erneut, wenn du die App das nächste Mal öffnest.',
+  },
   notKept: {
     on: 'Deine Auswahl ließ sich nicht speichern, deshalb bleibt das aus. Versuche später noch einmal, es einzuschalten.',
     off: 'Deine Auswahl ließ sich nicht speichern. Vielleicht ist der Kalender wieder da, wenn du Plan Says Run das nächste Mal öffnest. Schalte ihn dann noch einmal aus.',

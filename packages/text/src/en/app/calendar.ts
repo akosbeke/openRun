@@ -21,6 +21,9 @@ export const CALENDAR = {
   orServerLink: "Use this or your server's calendar link, not both, or you see each session twice.",
   on: 'Plan Says Run keeps your sessions up to date in a calendar of its own. Turning this off removes them, and the calendar too unless it has events of your own.',
   denied: `Plan Says Run can't update the calendar without full access. Allow it in ${CALENDAR_ACCESS}.`,
+  // Screen Time or a managed iPhone blocks it, which the runner may not be able to change
+  restricted:
+    "Plan Says Run can't update the calendar because this iPhone blocks access to calendars. Screen Time or whoever manages the iPhone can do that.",
   noAccount:
     'No account on this iPhone accepts a new calendar. Check in iOS Settings that iCloud Calendar is turned on.',
   failed: "Couldn't update the calendar. Plan Says Run will try again the next time you open it.",
@@ -37,7 +40,13 @@ export const CALENDAR = {
   // On Today, while the switch is on and the calendar isn't updated
   notUpdated: "The calendar isn't being updated. Tap to see why.",
   // Off, but the calendar may still be there
-  removeFailed: `Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in ${CALENDAR_ACCESS}.`,
+  removeFailed: {
+    denied: `Couldn't remove your sessions from the calendar. Plan Says Run will try again. Check that it has full access in ${CALENDAR_ACCESS}.`,
+    restricted:
+      "Couldn't remove your sessions from the calendar because this iPhone blocks access to calendars. Screen Time or whoever manages the iPhone can do that. Plan Says Run will try again.",
+    failed:
+      "Couldn't remove your sessions from the calendar. Plan Says Run will try again the next time you open it.",
+  },
   // By the choice that couldn't be saved. The app tries to save off again on each return
   notKept: {
     on: "Couldn't save your choice, so this stays off. Try turning it on again later.",

@@ -285,8 +285,8 @@ describe('Settings', () => {
     [{ on: true, state: 'failed' }, "Calendar Isn't being updated On"],
     [{ on: true, state: 'gone' }, "Calendar Isn't being updated On"],
     [{ on: true, state: 'unreadable', unread: 'plan' }, "Calendar Isn't being updated On"],
-    [{ removeFailed: true }, "Calendar Sessions couldn't be removed Off"],
-    [{ removeFailed: true, notKept: 'off' }, "Calendar Sessions couldn't be removed Off"],
+    [{ removeFailed: 'failed' }, "Calendar Sessions couldn't be removed Off"],
+    [{ removeFailed: 'failed', notKept: 'off' }, "Calendar Sessions couldn't be removed Off"],
     [{ notKept: 'on' }, "Calendar Your choice couldn't be saved Off"],
     [{ notKept: 'off' }, "Calendar Your choice couldn't be saved Off"],
   ])('says in short in the calendar row what is wrong: %j', (state, name) => {
