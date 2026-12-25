@@ -83,7 +83,7 @@ export const SECTIONS = {
   health: ['health'],
   notifications: ['health.notification'],
   watch: ['watch'],
-  watchSteps: ['watchStep'],
+  watchSteps: ['watchStep', 'watchLimit'],
   data: ['data.exports', 'data.notice', 'data.otherVersion'],
   restore: ['data.restore'],
   remove: ['data.remove'],

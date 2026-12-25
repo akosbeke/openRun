@@ -20,7 +20,7 @@ import { problemText as germanProblem } from './de/problems.js';
 import { reasonTexts as germanReasons } from './de/reasons.js';
 import { runName as germanRunName } from './de/runNames.js';
 import { serverPages as germanServer } from './de/server.js';
-import { watchStep as germanWatchStep } from './de/watch.js';
+import { watchLimit as germanWatchLimit, watchStep as germanWatchStep } from './de/watch.js';
 import { adjustText } from './en/app/adjust.js';
 import { dataText } from './en/app/data.js';
 import { demoText } from './en/app/demo.js';
@@ -51,7 +51,7 @@ import { problemText } from './en/problems.js';
 import { reasonTexts } from './en/reasons.js';
 import { runName } from './en/runNames.js';
 import { serverPages } from './en/server.js';
-import { watchStep } from './en/watch.js';
+import { watchLimit, watchStep } from './en/watch.js';
 import { adjustText as hungarianAdjust } from './hu/app/adjust.js';
 import { dataText as hungarianData } from './hu/app/data.js';
 import { demoText as hungarianDemo } from './hu/app/demo.js';
@@ -74,7 +74,7 @@ import { problemText as hungarianProblem } from './hu/problems.js';
 import { reasonTexts as hungarianReasons } from './hu/reasons.js';
 import { runName as hungarianRunName } from './hu/runNames.js';
 import { serverPages as hungarianServer } from './hu/server.js';
-import { watchStep as hungarianWatchStep } from './hu/watch.js';
+import { watchLimit as hungarianWatchLimit, watchStep as hungarianWatchStep } from './hu/watch.js';
 import type { Format } from './format.js';
 import type { Language } from './languages.js';
 import { listIn } from './list.js';
@@ -120,6 +120,7 @@ function englishWith(format: Format) {
     stepName: STEP_NAMES,
     tuneUpName,
     watch: WATCH,
+    watchLimit,
     watchStep: watchStep(format),
     welcome: WELCOME,
   };
@@ -168,6 +169,7 @@ export function hungarian(region?: string): Text {
     stepName: hungarianNames.STEP_NAMES,
     tuneUpName,
     watch: HUNGARIAN_WATCH,
+    watchLimit: hungarianWatchLimit,
     watchStep: hungarianWatchStep(format),
     welcome: HUNGARIAN_WELCOME,
   };
@@ -211,6 +213,7 @@ export function german(region?: string): Text {
     stepName: germanNames.STEP_NAMES,
     tuneUpName,
     watch: GERMAN_WATCH,
+    watchLimit: germanWatchLimit,
     watchStep: germanWatchStep(format),
     welcome: GERMAN_WELCOME,
   };

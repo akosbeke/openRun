@@ -27,6 +27,7 @@ export type {
 } from './codes.js';
 export type { ChangeContext } from './en/changes.js';
 export type { Format, Measure, Measures } from './format.js';
+export { intervalsWords } from './intervals.js';
 export { LANGUAGE_NAMES, OFFERED, pickLanguage } from './languages.js';
 export type { Language } from './languages.js';
 export type { Rich } from './rich.js';
