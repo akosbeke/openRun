@@ -4,6 +4,7 @@ import { PlanInvariantError, easeOff } from '@plansays/engine';
 import { vi } from 'vitest';
 import { proposing } from '../test/propose';
 import { fixturePlans } from '../test/plans';
+import { isOff } from '../test/setupFlow';
 import { EaseSheet } from './EaseSheet';
 
 vi.mock('@plansays/engine', async (importOriginal) => {
@@ -47,14 +48,10 @@ describe('EaseSheet', () => {
     show();
     for (let i = 0; i < 5; i++) press('Fewer days');
     expect(days()).toBe('3');
-    expect((screen.getByRole('button', { name: 'Fewer days' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(isOff(screen.getByRole('button', { name: 'Fewer days' }))).toBe(true);
     for (let i = 0; i < 15; i++) press('More days');
     expect(days()).toBe('14');
-    expect((screen.getByRole('button', { name: 'More days' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(isOff(screen.getByRole('button', { name: 'More days' }))).toBe(true);
   });
 
   it('proposes easeOff with the start and days as label', () => {

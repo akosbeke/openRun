@@ -8,7 +8,7 @@ import { easeOff, goAway } from './adjust.js';
 import { generatePlan } from './generate.js';
 import { getTemplate } from './library.js';
 import { addActivity } from './plannedactivity.js';
-import { recalibrate, repeatWeek } from './operations.js';
+import { moveSession, recalibrate, repeatWeek } from './operations.js';
 import { runDaysOn } from './records.js';
 import { addTuneUp } from './tuneup.js';
 import type { IsoDate, Plan, PlanRequest, RunDays, RunSession, Weekday } from './types.js';
@@ -394,6 +394,32 @@ describe('changeDays with a planned activity', () => {
     expect(() => checkPlan(proposed)).not.toThrow();
   });
 
+  it('changes the days when a trip, a run moved into the week before and an activity meet', () => {
+    const now = '2026-12-07';
+    const steps: ((plan: Plan) => Plan)[] = [
+      (p) =>
+        addActivity(p, { date: '2026-12-20', type: 'walk', minutes: 246, effort: 4 }, today)
+          .proposed,
+      (p) =>
+        changeDays(p, { from: '2026-12-14', days: days(['mon', 'thu', 'sat'], 'mon', 3) }, now)
+          .proposed,
+      (p) => goAway(p, { start: '2026-12-12', end: '2026-12-18', running: 'none' }, now).proposed,
+      (p) => moveSession(p, '2026-12-26-run-1', '2026-12-19').proposed,
+    ];
+    const plan = steps.reduce((p, step) => step(p), bench);
+    const { proposed } = changeDays(
+      plan,
+      { from: '2026-12-21', days: days(['mon', 'tue', 'thu', 'fri', 'sat'], 'mon', 4) },
+      '2026-12-15',
+    );
+    expect(runDaysOn(proposed, '2026-12-21').longRunDay).toBe('mon');
+    // The moved run stays where the runner put it
+    expect(runs(proposed, '2026-12-19', '2026-12-19')).toEqual(
+      runs(plan, '2026-12-19', '2026-12-19').map((r) => ({ ...r, movedFrom: expect.anything() })),
+    );
+    expect(() => checkPlan(proposed)).not.toThrow();
+  });
+
   it('an activity before the regeneration Monday is left as it was', () => {
     const planned = addActivity(bench, hike('2026-12-19'), today).proposed;
     const { proposed } = changeDays(planned, { from: mon, days: four }, today);
@@ -401,5 +427,24 @@ describe('changeDays with a planned activity', () => {
     expect(week(proposed)).toEqual(week(planned));
     expect(activitiesOf(proposed)).toEqual(activitiesOf(planned));
     expect(() => checkPlan(proposed)).not.toThrow();
+  });
+});
+
+// The weeks before the change are thrown away when the plan is made again, so they must not matter
+describe('changing the days after a tune-up race the week before', () => {
+  const from = '2027-02-22';
+  const now = '2027-02-15';
+  const raced = addTuneUp(
+    generatePlan(RUNNERS.marathon315 as PlanRequest),
+    { date: '2027-02-20', distanceM: 21097 },
+    now,
+  ).proposed;
+  const longRunOn = (plan: Plan, longRunDay: Weekday): Plan =>
+    changeDays(plan, { from, days: { ...runDaysOn(plan, from), longRunDay } }, now).proposed;
+
+  it('works twice, and gives what the last change alone gives', () => {
+    const twice = longRunOn(longRunOn(raced, 'tue'), 'wed');
+    expect(() => checkPlan(twice)).not.toThrow();
+    expect(twice).toEqual(longRunOn(raced, 'wed'));
   });
 });

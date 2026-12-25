@@ -815,6 +815,30 @@ describe('checkPlan', () => {
     expect(failure(plan).rule).toBe('raceDay');
   });
 
+  const withRaceTimes = (times: { targetTimeS: number; goalTimeS?: number }): Plan =>
+    mapWeek(buildPlan(), 4, (w) => {
+      const sessions = w.sessions.map((s) => (s.kind === 'race' ? { ...s, ...times } : s));
+      const plannedDurationS = sessions.reduce(
+        (sum, s) =>
+          sum + (s.kind === 'run' ? s.estimatedDurationS : s.kind === 'race' ? s.targetTimeS : 0),
+        0,
+      );
+      return { ...w, sessions, plannedDurationS };
+    });
+
+  it.each([
+    { targetTimeS: 1e18 },
+    { targetTimeS: 172_801 },
+    { targetTimeS: 3000, goalTimeS: 1e18 },
+    { targetTimeS: 3000, goalTimeS: -60 },
+    { targetTimeS: 3000, goalTimeS: NaN },
+    // As a changed file can hold them
+    { targetTimeS: 3000, goalTimeS: 'abc' as unknown as number },
+    { targetTimeS: 3000, goalTimeS: null as unknown as number },
+  ])('rejects a race with the impossible times %o', (times) => {
+    expect(failure(withRaceTimes(times)).rule).toBe('raceDay');
+  });
+
   it('counts the race as a hard day for the run before it', () => {
     const plan = swapSession(
       buildPlan(),
@@ -905,10 +929,13 @@ describe('tune-up races', () => {
     expect(failure(plan)).toMatchObject({ rule: 'tuneUp', weekIndex: 4 });
   });
 
-  it.each([0, -60])('fails the tuneUp rule for a target time of %s', (targetTimeS) => {
-    const plan = withTuneUp(buildPlan(), tuneUp('2026-12-19', { targetTimeS }));
-    expect(failure(plan)).toMatchObject({ rule: 'tuneUp', weekIndex: 3 });
-  });
+  it.each([0, -60, 172_801, 1e18])(
+    'fails the tuneUp rule for a target time of %s',
+    (targetTimeS) => {
+      const plan = withTuneUp(buildPlan(), tuneUp('2026-12-19', { targetTimeS }));
+      expect(failure(plan)).toMatchObject({ rule: 'tuneUp', weekIndex: 3 });
+    },
+  );
 
   it('passes a tune-up without a name', () => {
     const { name, ...unnamed } = tuneUp('2026-12-19');

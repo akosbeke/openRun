@@ -19,6 +19,8 @@ export const CALENDAR: Text['calendar'] = {
     'Ezt vagy a szervered naptárlinkjét használd, ne mindkettőt, különben minden edzést kétszer látsz.',
   on: 'A Plan Says Run a saját naptárában tartja naprakészen az edzéseidet. Ha kikapcsolod, törli őket, és a naptárat is, ha nincs benne saját eseményed.',
   denied: `A Plan Says Run teljes hozzáférés nélkül nem tudja frissíteni a naptárat. Itt engedélyezheted: ${CALENDAR_ACCESS}.`,
+  restricted:
+    'A Plan Says Run nem tudja frissíteni a naptárat, mert ezen az iPhone-on le van tiltva a naptárak elérése. Ezt a Képernyőidő vagy az iPhone kezelője is beállíthatta.',
   noAccount:
     'Ezen az iPhone-on egyik fiókban sem lehet új naptárat létrehozni. Nézd meg az iOS Beállításokban, hogy be van-e kapcsolva az iCloud-naptár.',
   failed:
@@ -32,7 +34,13 @@ export const CALENDAR: Text['calendar'] = {
   },
   gone: 'A Plan Says Run nem találja a naptárát, ezért az edzéseid most nem frissülnek benne. Ha törölted, és újra szeretnéd, kapcsold ki ezt, majd újra be.',
   notUpdated: 'A naptár most nem frissül. Koppints ide, és megtudod, miért.',
-  removeFailed: `Nem sikerült törölni az edzéseidet a naptárból. A Plan Says Run újra megpróbálja. Ellenőrizd, hogy van-e teljes hozzáférése: ${CALENDAR_ACCESS}.`,
+  removeFailed: {
+    denied: `Nem sikerült törölni az edzéseidet a naptárból. A Plan Says Run újra megpróbálja. Ellenőrizd, hogy van-e teljes hozzáférése: ${CALENDAR_ACCESS}.`,
+    restricted:
+      'Nem sikerült törölni az edzéseidet a naptárból, mert ezen az iPhone-on le van tiltva a naptárak elérése. Ezt a Képernyőidő vagy az iPhone kezelője is beállíthatta. A Plan Says Run újra megpróbálja.',
+    failed:
+      'Nem sikerült törölni az edzéseidet a naptárból. A Plan Says Run a következő megnyitáskor újra megpróbálja.',
+  },
   notKept: {
     on: 'Nem sikerült menteni a választásodat, ezért ez kikapcsolva marad. Próbáld meg később újra bekapcsolni.',
     off: 'Nem sikerült menteni a választásodat. Lehet, hogy a naptár visszakerül, amikor újra megnyitod a Plan Says Runt. Ha így lesz, kapcsold ki újra.',

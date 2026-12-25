@@ -272,6 +272,7 @@ function continued(
   const startOf = (index: number): IsoDate =>
     (plan.weeks.find((w) => w.index === index) ?? (plan.weeks.at(-1) as Week)).startDate;
   const options: GenerateOptions = {
+    partial: true,
     styleOn: (i) => styleOn(plan, startOf(i)),
     unitOn: (i) => unitOn(plan, startOf(i)),
     ...(last && {
@@ -370,7 +371,16 @@ function removedAcross(stored: Plan, monday: IsoDate): Movable[] {
     );
   if (!home?.adjustment || !cleared) return [];
   const again = madeAgain(stored, monday);
-  const expected = withRecords(stored, again, monday);
+  // A run moved out of that week is in it again, so the weeks before must not have it too
+  const once = again.weeks.map((w) =>
+    w.startDate < monday
+      ? withSessions(
+          w,
+          w.sessions.filter((s) => plannedDate(s) < monday),
+        )
+      : w,
+  );
+  const expected = withRecords(stored, { ...again, weeks: once }, monday);
   const held = plannedWeeks(stored).find((w) => w.index === home.index) as Week;
   const missing = missingFrom(held, weekOn(expected, monday) as Week).map(plannedId);
   // As planned, before the records eased them

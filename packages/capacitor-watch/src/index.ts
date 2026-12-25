@@ -187,11 +187,12 @@ export interface CalendarSyncPlugin {
   status(): Promise<{ authorization: CalendarAuthorization }>;
   // Rejects with code 'failed' when iOS could not ask
   requestAuthorization(): Promise<{ authorization: CalendarAuthorization }>;
-  // Makes the calendar when there is none yet. Rejects with code 'notAuthorized', 'calendarGone',
-  // 'noAccount', 'invalidEvent' or 'failed'
+  // Makes the calendar when there is none yet. Rejects with code 'notAuthorized', 'restricted',
+  // 'calendarGone', 'noAccount', 'invalidEvent' or 'failed'
   replaceAll(options: { events: readonly NativeCalendarEvent[] }): Promise<void>;
   // Removes the app's events, and its calendar when nothing else is in it. Resolves, also without
-  // access, when the plugin has no calendar on record. Rejects with code 'notAuthorized' or 'failed'
+  // access, when the plugin has no calendar on record. Rejects with code 'notAuthorized', 'restricted'
+  // or 'failed'
   remove(): Promise<void>;
 }
 

@@ -115,15 +115,18 @@ describe('Zones', () => {
     expect(onSave).toHaveBeenLastCalledWith({ maxHr: 190 });
   });
 
-  it('stops the resting heart rate at the ends of its range', () => {
-    const { view } = show({ restHr: 30 });
-    const button = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
-    expect(button('Lower resting heart rate').disabled).toBe(true);
-    expect(button('Raise resting heart rate').disabled).toBe(false);
-    view.unmount();
-    show({ restHr: 100 });
-    expect(button('Raise resting heart rate').disabled).toBe(true);
-    expect(button('Lower resting heart rate').disabled).toBe(false);
+  // Not disabled, as a pressed button would lose the focus
+  it.each([
+    [30, 'Lower resting heart rate', 'Raise resting heart rate'],
+    [100, 'Raise resting heart rate', 'Lower resting heart rate'],
+  ])('stops the resting heart rate at %i', (restHr, off, on) => {
+    const { onSave } = show({ restHr });
+    const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+    expect(button(off).getAttribute('aria-disabled')).toBe('true');
+    expect(button(off).disabled).toBe(false);
+    fireEvent.click(button(off));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(button(on).getAttribute('aria-disabled')).toBe('false');
   });
 
   it('keeps a resting heart rate when the max heart rate is cleared', () => {

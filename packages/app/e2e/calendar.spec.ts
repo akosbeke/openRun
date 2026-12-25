@@ -72,6 +72,7 @@ for (const language of ['en', 'hu', 'de'] as const)
     await says(calendar.on, true);
     for (const [code, text] of [
       ['notAuthorized', calendar.denied],
+      ['restricted', calendar.restricted],
       ['noAccount', calendar.noAccount],
       ['failed', calendar.failed],
     ] as const) {
@@ -81,7 +82,15 @@ for (const language of ['en', 'hu', 'de'] as const)
     }
     await answering(page, { remove: 'failed' });
     await row.click();
-    await says(calendar.removeFailed, false);
+    await says(calendar.removeFailed.failed, false);
+    for (const [code, text] of [
+      ['notAuthorized', calendar.removeFailed.denied],
+      ['restricted', calendar.removeFailed.restricted],
+    ] as const) {
+      await answering(page, { remove: code });
+      await comeBack(page);
+      await says(text, false);
+    }
     await answering(page, { replaceAll: 'calendarGone' });
     await row.click();
     await says(calendar.gone, true);
@@ -107,6 +116,6 @@ for (const language of ['en', 'hu', 'de'] as const)
     await answering(page, { remove: 'failed' });
     await holdStorage(page);
     await row.click();
-    await says(`${calendar.removeFailed} ${calendar.notKept.off}`, false);
+    await says(`${calendar.removeFailed.failed} ${calendar.notKept.off}`, false);
     await inSettings(calendar.row.off, calendar.row.notRemoved);
   });

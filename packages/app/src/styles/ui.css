@@ -412,6 +412,11 @@ label.row-title {
   color: var(--ink-2);
 }
 
+/* Still empty: out of the way, so it adds no gap */
+.row-no-sub {
+  position: absolute;
+}
+
 .row-sub-line {
   display: block;
 }

@@ -21,9 +21,13 @@ export const mayHaveCalendar = (storage: Read & { loaded(): boolean }): boolean 
   Capacitor.getPlatform() === 'ios' &&
   (!storage.loaded() || isCalendarOn(storage) || isRemovalPending(storage));
 
+// Why the calendar can't be used. restricted: Screen Time or a managed iPhone blocks it, so the runner
+// may not be able to allow it
+export type CalendarFailure = 'denied' | 'restricted' | 'failed';
+
 // How an update ended. unreadable: nothing was sent, as a stored list of the training can't be read.
 // gone: the calendar can't be found: deleted, or its account is signed out or still downloading
-export type CalendarResult = 'on' | 'denied' | 'noAccount' | 'failed' | 'unreadable' | 'gone';
+export type CalendarResult = 'on' | CalendarFailure | 'noAccount' | 'unreadable' | 'gone';
 
 const codeOf = (e: unknown): string | undefined =>
   typeof e === 'object' && e !== null && 'code' in e && typeof e.code === 'string'
@@ -32,6 +36,17 @@ const codeOf = (e: unknown): string | undefined =>
 
 // For logs: a message may hold the words of an event
 export const calendarErrorLabel = (e: unknown): string => codeOf(e) ?? errorName(e);
+
+const failureOf = (e: unknown): CalendarFailure => {
+  switch (codeOf(e)) {
+    case 'notAuthorized':
+      return 'denied';
+    case 'restricted':
+      return 'restricted';
+    default:
+      return 'failed';
+  }
+};
 
 export function calendarEvents(
   doc: TrainingDocument,
@@ -74,27 +89,25 @@ export function createCalendarSync({ plugin, storage, events }: Deps) {
       return 'on';
     } catch (e) {
       switch (codeOf(e)) {
-        case 'notAuthorized':
-          return 'denied';
         case 'noAccount':
           return 'noAccount';
         case 'calendarGone':
           return 'gone';
-        default:
-          console.error(`Could not update the calendar: ${calendarErrorLabel(e)}`);
-          return 'failed';
       }
+      const failure = failureOf(e);
+      if (failure === 'failed')
+        console.error(`Could not update the calendar: ${calendarErrorLabel(e)}`);
+      return failure;
     }
   }
 
-  // Returns whether it worked
-  async function removeCalendar(): Promise<boolean> {
+  async function removeCalendar(): Promise<'removed' | CalendarFailure> {
     try {
       await plugin.remove();
-      return true;
+      return 'removed';
     } catch (e) {
       console.error(`Could not remove the calendar: ${calendarErrorLabel(e)}`);
-      return false;
+      return failureOf(e);
     }
   }
 
@@ -109,19 +122,20 @@ export function createCalendarSync({ plugin, storage, events }: Deps) {
     // Turning on asks for a new calendar, but the removal before it can have failed or been skipped,
     // and then the plugin still looks for the missing one
     if (result === 'gone' && turn !== answered && isCurrent()) {
-      if ((await removeCalendar()) && isCurrent()) result = await send();
+      if ((await removeCalendar()) === 'removed' && isCurrent()) result = await send();
     }
     if (!isCurrent()) return undefined;
     if (result === 'on' || result === 'gone') answered = turn;
     return result;
   }
 
-  async function runRemove(): Promise<boolean | undefined> {
+  async function runRemove(): Promise<'removed' | CalendarFailure | undefined> {
     if (on) return undefined;
-    if (!(await removeCalendar())) return false;
+    const result = await removeCalendar();
+    if (result !== 'removed') return result;
     removalPending = false;
     storage.removeItem(REMOVE_KEY);
-    return true;
+    return result;
   }
 
   // The mark first: a stop between the two must not forget the calendar
@@ -135,7 +149,7 @@ export function createCalendarSync({ plugin, storage, events }: Deps) {
     isRemovalPending: () => removalPending,
     // Resolves to undefined when the switch is off, or when a newer request or choice took its place
     update: () => enqueue(runUpdate),
-    // Resolves whether it worked, or undefined as update does
+    // Resolves how it ended, or to undefined as update does
     remove: () => enqueue(runRemove),
     // Returns whether the choice was kept; when not, the switch stays off, as a calendar made now
     // would be forgotten at the next launch

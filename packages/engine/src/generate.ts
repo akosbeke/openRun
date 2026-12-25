@@ -73,7 +73,7 @@ import { preRaceKm, volumeCurve } from './volumes.js';
 import type { WeekVolume } from './volumes.js';
 
 // Also raised when an operation gives another result, so an older server asks for its update
-export const ENGINE_VERSION = '0.8.6';
+export const ENGINE_VERSION = '0.8.8';
 
 type RaceRequest = Extract<PlanRequest, { kind: 'race' }>;
 type RunWalkRequest = Extract<PlanRequest, { kind: 'runWalk' }>;
@@ -91,6 +91,9 @@ export interface GenerateOptions {
   readonly styleOn?: (weekIndex: number) => Style | undefined;
   // The unit in effect for a week, by week index; undefined means the request's unit
   readonly unitOn?: (weekIndex: number) => DistanceUnit | undefined;
+  // Only some of the weeks are kept, so the caller checks the plan it puts them in. The others need
+  // not fit them: previousSunday can stand for another week than the one made here
+  readonly partial?: boolean;
 }
 
 export interface WeekFrame {
@@ -1029,7 +1032,7 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
     leadIn,
     { race, ...options },
   );
-  const plan: Plan = {
+  return {
     engineVersion: ENGINE_VERSION,
     request: req,
     profile,
@@ -1058,8 +1061,6 @@ function generateRacePlan(req: RaceRequest, options: GenerateOptions): Plan {
       recoveringFrom: { distance: req.race.distance, date: req.race.date },
     },
   };
-  checkPlan(plan, (w) => unitAt(w.index));
-  return plan;
 }
 
 function layoutWeeks(
@@ -1105,7 +1106,7 @@ function generateRunWalkPlan(req: RunWalkRequest, options: GenerateOptions): Pla
   const { frames, reasons } = layoutWeeks(req, weekStarts, 'runWalk', [], options);
   const built = buildWeeks(req, profile, frames, new Map(), leadIn, options);
   const lastStart = weekStarts.at(-1) as IsoDate;
-  const plan: Plan = {
+  return {
     engineVersion: ENGINE_VERSION,
     request: req,
     profile,
@@ -1127,8 +1128,6 @@ function generateRunWalkPlan(req: RunWalkRequest, options: GenerateOptions): Pla
       },
     },
   };
-  checkPlan(plan, (w) => unitFor(req, options.unitOn, w.index));
-  return plan;
 }
 
 function generateBasePlan(
@@ -1204,7 +1203,7 @@ function generateBasePlan(
     ceilingM: (ceilingS / conversionPace) * 1000,
     ...options,
   });
-  const plan: Plan = {
+  return {
     engineVersion: ENGINE_VERSION,
     request: req,
     profile,
@@ -1220,8 +1219,6 @@ function generateBasePlan(
     ],
     openEnded: req.base.weeks === undefined,
   };
-  checkPlan(plan, (w) => unitAt(w.index));
-  return plan;
 }
 
 function generateRecoveryPlan(req: RecoveryRequest, options: GenerateOptions): Plan {
@@ -1255,7 +1252,7 @@ function generateRecoveryPlan(req: RecoveryRequest, options: GenerateOptions): P
   });
   const laid = layoutWeeks(req, weekStarts, 'recovery', volumes, options);
   const built = buildWeeks(req, profile, laid.frames, new Map(), leadIn, options);
-  const plan: Plan = {
+  return {
     engineVersion: ENGINE_VERSION,
     request: req,
     profile,
@@ -1271,8 +1268,23 @@ function generateRecoveryPlan(req: RecoveryRequest, options: GenerateOptions): P
     ],
     openEnded: false,
   };
-  checkPlan(plan, (w) => unitFor(req, options.unitOn, w.index));
-  return plan;
+}
+
+function planOf(
+  req: PlanRequest,
+  horizonWeeks: number | undefined,
+  options: GenerateOptions,
+): Plan {
+  switch (req.kind) {
+    case 'race':
+      return generateRacePlan(req, options);
+    case 'runWalk':
+      return generateRunWalkPlan(req, options);
+    case 'base':
+      return generateBasePlan(req, horizonWeeks, options);
+    case 'recovery':
+      return generateRecoveryPlan(req, options);
+  }
 }
 
 // `horizonWeeks` sets the length of a base plan; extendPlan uses it to add weeks. `options` let a
@@ -1292,16 +1304,9 @@ export function generateWithHorizon(
       'only a base plan takes a horizon of whole weeks',
     );
   }
-  switch (req.kind) {
-    case 'race':
-      return generateRacePlan(req, options);
-    case 'runWalk':
-      return generateRunWalkPlan(req, options);
-    case 'base':
-      return generateBasePlan(req, horizonWeeks, options);
-    case 'recovery':
-      return generateRecoveryPlan(req, options);
-  }
+  const plan = planOf(req, horizonWeeks, options);
+  if (!options.partial) checkPlan(plan, (w) => unitFor(req, options.unitOn, w.index));
+  return plan;
 }
 
 export function generatePlan(request: unknown): Plan {
