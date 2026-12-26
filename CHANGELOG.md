@@ -3,6 +3,16 @@
 What is new in each release of Plan Says Run, newest first, and how to update to it.
 In a version like 1.2.3, the last number goes up for fixes, the middle one for something new, and the first one when you have to do something by hand beyond the normal update.
 
+## 1.0.1 - 2026-12-26
+
+### New
+
+- [A privacy page](https://plansays.run/privacy) that says what happens to your training and health data.
+
+### Updating
+
+Update in any order. The app and the server work as before.
+
 ## 1.0.0 - 2026-12-25
 
 The first release of Plan Says Run, a free and open-source running coach.
