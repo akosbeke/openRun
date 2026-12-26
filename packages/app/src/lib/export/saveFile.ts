@@ -2,13 +2,14 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { AppSettings } from '@plansays/capacitor-watch';
 import { isNotFound } from '../fileStorage';
+import { OLD_EXPORT_FOLDER } from '../oldNames';
 
 export type ExportFile = {
   readonly name: string;
   readonly type: 'application/json' | 'text/csv';
 };
 
-export const EXPORT_FOLDER = 'openrun-export';
+export const EXPORT_FOLDER = 'plansays-export';
 // UTF-16 units per write, so the bridge never carries a string of several MB
 const PIECE = 1_000_000;
 // A browser may still be reading the file after the click
@@ -32,9 +33,9 @@ async function* pieces(chunks: AsyncIterable<string>): AsyncGenerator<string> {
   if (buffer !== '' || !yielded) yield buffer;
 }
 
-async function removeFolder(): Promise<void> {
+async function removeFolder(path = EXPORT_FOLDER): Promise<void> {
   try {
-    await Filesystem.rmdir({ path: EXPORT_FOLDER, directory: Directory.Cache, recursive: true });
+    await Filesystem.rmdir({ path, directory: Directory.Cache, recursive: true });
   } catch (e) {
     if (!isNotFound(e)) console.warn('Could not remove the export folder.', e);
   }
@@ -42,7 +43,9 @@ async function removeFolder(): Promise<void> {
 
 // Removes files left by an app that was killed while sharing; never throws
 export async function clearExports(): Promise<void> {
-  if (Capacitor.isNativePlatform()) await removeFolder();
+  if (!Capacitor.isNativePlatform()) return;
+  await removeFolder();
+  await removeFolder(OLD_EXPORT_FOLDER);
 }
 
 async function shareNatively(file: ExportFile, chunks: AsyncIterable<string>): Promise<boolean> {

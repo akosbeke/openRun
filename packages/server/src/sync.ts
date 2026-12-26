@@ -50,8 +50,8 @@ import { cleanLocale } from './language.js';
 import { readSession, sessionIsLive } from './sessions.js';
 import { accountToday, parseWaiting, validTimeZone } from './today.js';
 
-// An older app knows no session moved to another week
-export const MIN_CLIENT_VERSION = '0.5.0';
+// An older app sends the headers of openRun, as the app was called
+export const MIN_CLIENT_VERSION = '0.6.0';
 
 const PAGE_OPERATIONS = 500;
 const PAGE_BYTES = 4 * 1024 * 1024;
@@ -122,7 +122,7 @@ function api(deps: AppDeps, handler: ApiHandler): Handler {
     ) {
       return json(403, { status: 'forbidden' });
     }
-    const client = req.headers['openrun-client-version'];
+    const client = req.headers['plansays-client-version'];
     const order =
       typeof client === 'string' ? compareVersions(client, MIN_CLIENT_VERSION) : undefined;
     if (order === undefined || order < 0) {
@@ -136,12 +136,12 @@ function api(deps: AppDeps, handler: ApiHandler): Handler {
 
 /** Stores what the phone reports about itself; a problem is the message for a 400. */
 function recordPhoneContext(deps: AppDeps, req: Request, accountId: number): string | undefined {
-  const zone = validTimeZone(req.headers['openrun-time-zone']);
-  const locale = cleanLocale(req.headers['openrun-language']);
-  const header = req.headers['openrun-waiting'];
+  const zone = validTimeZone(req.headers['plansays-time-zone']);
+  const locale = cleanLocale(req.headers['plansays-language']);
+  const header = req.headers['plansays-waiting'];
   const waiting = typeof header === 'string' ? parseWaiting(header) : undefined;
   if (typeof header === 'string' && !waiting) {
-    return 'OpenRun-Waiting is not a list of at most 100 run ids';
+    return 'PlanSays-Waiting is not a list of at most 100 run ids';
   }
   if (zone) deps.db.prepare('UPDATE accounts SET time_zone = ? WHERE id = ?').run(zone, accountId);
   if (locale) deps.db.prepare('UPDATE accounts SET locale = ? WHERE id = ?').run(locale, accountId);

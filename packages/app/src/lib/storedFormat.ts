@@ -17,9 +17,9 @@ import { SENT_KEY } from './watch/sync';
 import { errorName } from './wipe/launch';
 
 // The format of everything stored on this device. 6: start times, which an app of format 5 would drop
-// from the document of the server that openrun.sync holds. 7: sessions moved to another week, which an
+// from the document of the server that plansays.sync holds. 7: sessions moved to another week, which an
 // app of format 6 would not count in the week they were planned for
-export const FORMAT_KEY = 'openrun.format';
+export const FORMAT_KEY = 'plansays.format';
 export const STORED_FORMAT = 7;
 // Data from this format on is read by every later version, and only earlier data is old
 const FIRST_STORED_FORMAT = 5;
@@ -29,7 +29,7 @@ const NOT_SAVED = 'Could not save the format; changes will not be saved.';
 
 const TRAINING_KEYS = [
   PLAN_KEY,
-  'openrun.request', // the plan of the first test versions
+  'plansays.request', // the plan of the first test versions
   ARCHIVE_KEY,
   FITNESS_KEY,
   RUN_SUMMARIES_KEY,

@@ -27,7 +27,7 @@
 			<string>run.plansays.server</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>openrun</string>
+				<string>run.plansays.app</string>
 			</array>
 		</dict>
 	</array>

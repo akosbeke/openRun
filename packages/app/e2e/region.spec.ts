@@ -22,7 +22,7 @@ test.use({ locale: 'en-DE' });
 // The first planned run whose length in km has a decimal
 const unevenRun = (page: Page): Promise<{ id: string; date: string; km: string }> =>
   page.evaluate(() => {
-    const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+    const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
     const run = plan.weeks
       .flatMap((w: { sessions: unknown[] }) => w.sessions)
       .find(

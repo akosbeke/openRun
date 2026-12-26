@@ -4,9 +4,9 @@ import { describeError } from '@plansays/training';
 import type { PlanStorage } from './planStore';
 import type { TrackStore } from './trackStore';
 
-export const RUN_SUMMARIES_KEY = 'openrun.runSummaries'; // JSON array of run summaries
+export const RUN_SUMMARIES_KEY = 'plansays.runSummaries'; // JSON array of run summaries
 // A copy of a list that was not readable whole, kept when a restore replaces it
-export const RUNS_REJECTED_KEY = 'openrun.runSummaries.rejected';
+export const RUNS_REJECTED_KEY = 'plansays.runSummaries.rejected';
 
 type Read = Pick<PlanStorage, 'getItem'>;
 

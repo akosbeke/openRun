@@ -42,7 +42,7 @@ function connectAssistant(
     () =>
       createAssistant(
         server.db,
-        { accountId, clientId: 'client-1', name, grants, resource: 'https://openrun.example/mcp' },
+        { accountId, clientId: 'client-1', name, grants, resource: 'https://plansays.example/mcp' },
         START,
       ).deviceId,
   );
@@ -60,7 +60,7 @@ describe('the account page', () => {
     server.db
       .prepare(
         `INSERT INTO devices (account_id, key_hash, name, client, created_at, last_used_at)
-         VALUES (?, 'k2', '<b>Watch</b>', 'openrun-app', ?, '2026-12-21T09:30:00.000Z')`,
+         VALUES (?, 'k2', '<b>Watch</b>', 'plansays-app', ?, '2026-12-21T09:30:00.000Z')`,
       )
       .run(runnerId, START.toISOString());
     const adminId = (
@@ -71,7 +71,7 @@ describe('the account page', () => {
     server.db
       .prepare(
         `INSERT INTO devices (account_id, key_hash, name, client, created_at)
-         VALUES (?, 'k3', 'Admin iPad', 'openrun-app', ?)`,
+         VALUES (?, 'k3', 'Admin iPad', 'plansays-app', ?)`,
       )
       .run(adminId, START.toISOString());
     const page = await (await runner.get('/account')).text();
@@ -338,7 +338,7 @@ describe('the calendar link on the account page', () => {
             'Content-Type': 'application/x-www-form-urlencoded',
             'Content-Length': body.length,
             Origin: server.url,
-            Cookie: `openrun_session=${runner.cookie}`,
+            Cookie: `plansays_session=${runner.cookie}`,
           },
         });
         req.on('response', (res) => {

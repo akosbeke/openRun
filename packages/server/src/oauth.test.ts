@@ -88,7 +88,9 @@ describe('the authorise page', () => {
 
   it('lets the Connect form go to the app’s address', async () => {
     const res = await runner.get(authorizePath(pkcePair().challenge));
-    expect(res.headers.get('content-security-policy')).toContain("form-action 'self' openrun:");
+    expect(res.headers.get('content-security-policy')).toContain(
+      "form-action 'self' run.plansays.app:",
+    );
   });
 
   it('sends a signed-out visitor through sign-in and back', async () => {
@@ -111,7 +113,7 @@ describe('the authorise page', () => {
     ['another client', { client_id: 'other-app' }],
     ['no client', { client_id: null }],
     ['another redirect address', { redirect_uri: 'https://evil.example/cb' }],
-    ['a longer redirect address', { redirect_uri: 'openrun://connected/x' }],
+    ['a longer redirect address', { redirect_uri: 'run.plansays.app://connected/x' }],
     ['no redirect address', { redirect_uri: null }],
     ['the plain method', { code_challenge_method: 'plain' }],
     ['no method', { code_challenge_method: null }],
@@ -139,7 +141,7 @@ describe('the authorise page', () => {
   });
 
   it('refuses a parameter given twice', async () => {
-    const path = `${authorizePath(pkcePair().challenge)}&client_id=openrun-app`;
+    const path = `${authorizePath(pkcePair().challenge)}&client_id=plansays-app`;
     const res = await runner.get(path);
     expect(res.status).toBe(400);
     expect(res.headers.get('location')).toBeNull();
@@ -155,7 +157,7 @@ describe('the Connect button', () => {
   it('redirects to the app with a code and the state echoed exactly', async () => {
     const state = 'a&b=c/?#%2B+~"<>';
     const back = await pressConnect(runner, authorizePath(pkcePair().challenge, { state }));
-    expect(`${back.protocol}//${back.host}${back.pathname}`).toBe('openrun://connected');
+    expect(`${back.protocol}//${back.host}${back.pathname}`).toBe('run.plansays.app://connected');
     expect(back.searchParams.get('code')).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(back.searchParams.get('state')).toBe(state);
     expect([...back.searchParams.keys()].sort()).toEqual(['code', 'state']);
@@ -250,7 +252,7 @@ describe('the token endpoint', () => {
     expect(answer.access_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const status = await apiGet(server, '/api/status', answer.access_token);
     expect(status.status).toBe(200);
-    expect(await status.json()).toMatchObject({ server: '0.5.0' });
+    expect(await status.json()).toMatchObject({ server: '0.6.0' });
   });
 
   it('stores the key only as its hash, with the device name and client', async () => {
@@ -258,7 +260,7 @@ describe('the token endpoint', () => {
     const rows = server.db.prepare('SELECT * FROM devices').all();
     expect(JSON.stringify(rows)).not.toContain(key);
     expect(rows).toEqual([
-      expect.objectContaining({ name: 'Ann’s iPhone', client: 'openrun-app', revoked_at: null }),
+      expect.objectContaining({ name: 'Ann’s iPhone', client: 'plansays-app', revoked_at: null }),
     ]);
   });
 
@@ -310,7 +312,7 @@ describe('the token endpoint', () => {
 
   it.each([
     ['another client', { client_id: 'other-app' }],
-    ['another redirect address', { redirect_uri: 'openrun://other' }],
+    ['another redirect address', { redirect_uri: 'run.plansays.app://other' }],
     ['an unknown code', { code: 'A'.repeat(43) }],
     ['a short verifier', { code_verifier: 'A'.repeat(42) }],
     ['a long verifier', { code_verifier: 'A'.repeat(129) }],
@@ -643,7 +645,7 @@ describe('an assistant’s authorise page', () => {
     ['a resource with a trailing slash', { resource: 'SERVER/mcp/' }],
     ['an unknown client', { client_id: 'nobody' }],
     ['an unlisted redirect address', { redirect_uri: 'https://assistant.example/other' }],
-    ['the app’s redirect address', { redirect_uri: 'openrun://connected' }],
+    ['the app’s redirect address', { redirect_uri: 'run.plansays.app://connected' }],
     ['the plain method', { code_challenge_method: 'plain' }],
     ['no challenge', { code_challenge: null }],
     ['no state', { state: null }],
@@ -887,7 +889,7 @@ describe('an assistant’s tokens', () => {
 
   it.each([
     ['another redirect address', { redirect_uri: 'https://assistant.example/other' }],
-    ['another client', { client_id: 'openrun-app' }],
+    ['another client', { client_id: 'plansays-app' }],
     ['a wrong verifier', { code_verifier: pkcePair().verifier }],
   ])('refuses %s and burns the code', async (_, fields) => {
     const c = await assistantCode();

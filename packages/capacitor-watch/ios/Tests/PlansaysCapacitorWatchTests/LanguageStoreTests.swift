@@ -37,8 +37,14 @@ final class LanguageStoreTests: XCTestCase {
         XCTAssertEqual(LanguageStore(defaults: defaults).words, .english)
     }
 
+    func testTakesOverTheWordsStoredUnderTheOldName() throws {
+        defaults.set(try JSONEncoder().encode(NativeLanguage.hungarian), forKey: "openrun.language")
+        XCTAssertEqual(LanguageStore(defaults: defaults).words, .hungarian)
+        XCTAssertNil(defaults.object(forKey: "openrun.language"))
+    }
+
     func testSpeaksEnglishWhenTheStoredWordsCannotBeRead() {
-        defaults.set(Data("{\"language\":\"hu\"}".utf8), forKey: "openrun.language")
+        defaults.set(Data("{\"language\":\"hu\"}".utf8), forKey: "plansays.language")
         XCTAssertEqual(LanguageStore(defaults: defaults).words, .english)
     }
 

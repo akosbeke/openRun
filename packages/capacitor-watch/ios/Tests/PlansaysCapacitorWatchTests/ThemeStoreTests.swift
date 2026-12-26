@@ -28,8 +28,17 @@ final class ThemeStoreTests: XCTestCase {
         XCTAssertEqual(store.interfaceStyle, .dark)
     }
 
+    func testTakesOverTheChoiceStoredUnderTheOldName() {
+        defaults.set("dark", forKey: "openrun.theme")
+        XCTAssertEqual(ThemeStore(defaults: defaults).theme, .dark)
+        XCTAssertNil(defaults.object(forKey: "openrun.theme"))
+        XCTAssertEqual(ThemeStore(defaults: defaults).theme, .dark)
+        defaults.set("light", forKey: "openrun.theme")
+        XCTAssertEqual(ThemeStore(defaults: defaults).theme, .dark)
+    }
+
     func testUnknownStoredValueIsSystem() {
-        defaults.set("sepia", forKey: "openrun.theme")
+        defaults.set("sepia", forKey: "plansays.theme")
         XCTAssertEqual(ThemeStore(defaults: defaults).theme, .system)
     }
 

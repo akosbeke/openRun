@@ -18,7 +18,7 @@ const write = (file: string, content: string) => writeFileSync(join(dist, file),
 
 it('accepts a build without the demo and the web view', () => {
   write('index.html', '<script src="/assets/app.js"></script>');
-  write('assets/app.js', 'start("openrun.plan")');
+  write('assets/app.js', 'start("plansays.plan")');
   expect(() => checkBuild(dist)).not.toThrow();
 });
 

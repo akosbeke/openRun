@@ -8,25 +8,41 @@ struct KeychainError: Error {
 // A key for a service, by default the device key for the runner's server: a Keychain generic password
 // that stays on this phone
 struct KeyStore {
-    // Named when the app was called openRun; a new name would leave a stored key behind
-    var service = "org.openrun.server"
+    var service = "run.plansays.server"
     var account = "device-key"
+    // Its name up to version 1.0.1, when the app was called openRun
+    var oldService: String? = "org.openrun.server"
 
     static func named(_ name: String) -> KeyStore? {
         switch name {
         case "server": KeyStore()
-        case "intervals": KeyStore(service: "run.plansays.intervals", account: "access")
+        case "intervals": KeyStore(service: "run.plansays.intervals", account: "access", oldService: nil)
         default: nil
         }
     }
 
-    private var identity: [String: Any] {
+    private var identity: [String: Any] { identity(of: service) }
+
+    private func identity(of service: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: service,
          kSecAttrAccount as String: account]
     }
 
+    // Before every use, as nothing says which comes first after an update
+    private func takeOverOldKey() throws {
+        guard let oldService else { return }
+        let old = identity(of: oldService) as CFDictionary
+        var status = SecItemUpdate(old, [kSecAttrService as String: service] as CFDictionary)
+        // A key under the new name is the later one
+        if status == errSecDuplicateItem { status = SecItemDelete(old) }
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw KeychainError(status: status)
+        }
+    }
+
     func get() throws -> String? {
+        try takeOverOldKey()
         var query = identity
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -41,6 +57,7 @@ struct KeyStore {
     }
 
     func set(_ key: String) throws {
+        try takeOverOldKey()
         let data = Data(key.utf8)
         let update = SecItemUpdate(identity as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if update == errSecSuccess { return }
@@ -54,6 +71,7 @@ struct KeyStore {
 
     // Succeeds when there is no key
     func delete() throws {
+        try takeOverOldKey()
         let status = SecItemDelete(identity as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError(status: status)

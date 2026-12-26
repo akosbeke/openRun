@@ -17,7 +17,7 @@ export class TrackRefusedError extends Error {
   }
 }
 
-export const TRACKS_FOLDER = 'openrun-tracks';
+export const TRACKS_FOLDER = 'plansays-tracks';
 
 export function capacitorTrackStore(): TrackStore {
   const path = (id: string) => `${TRACKS_FOLDER}/${id}.json`;
@@ -81,7 +81,7 @@ export function webTrackStore(storage: {
   removeItem(key: string): boolean;
   keys(): readonly string[];
 }): TrackStore {
-  const PREFIX = 'openrun.track.';
+  const PREFIX = 'plansays.track.';
   const key = (id: string) => `${PREFIX}${id}`;
   return {
     read: async (id) => storage.getItem(key(id)) ?? undefined,

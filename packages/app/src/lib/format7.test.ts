@@ -1,7 +1,8 @@
 import type { IsoDate, Plan } from '@plansays/engine';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import exportText from '../../../training/src/fixtures/format7/export.json?raw';
-import phone from '../../../training/src/fixtures/format7/phone.json';
+import savedPhone from '../../../training/src/fixtures/format7/phone.json';
+import { movedPhone } from '../test/oldPhone';
 import type { ExportSnapshot } from './export/collect';
 import { PLAN_KEY, loadPlan } from './planStore';
 import { mergeRestore } from './restore/merge';
@@ -11,6 +12,7 @@ import { SYNC_KEY, loadSyncState } from './sync/state';
 
 // Files with what app 0.5.0 added to format 6 (see packages/training/src/format7.test.ts)
 const today = '2026-12-08' as IsoDate;
+const phone = movedPhone(savedPhone);
 
 const storageOf = (values: Record<string, string>) => ({
   getItem: (key: string) => values[key] ?? null,
@@ -33,14 +35,14 @@ afterEach(() => {
 it('a plan with sessions in another week is read as it is', () => {
   const storage = storageOf(phone);
   expect(checkStoredFormat(storage)).toBe('ok');
-  const { plan, history } = JSON.parse(phone[PLAN_KEY]) as { plan: Plan; history: unknown[] };
+  const { plan, history } = JSON.parse(phone[PLAN_KEY] ?? '') as { plan: Plan; history: unknown[] };
   expect(history).toHaveLength(3);
   expect(loadPlan(storage)).toMatchObject({ status: 'ok', current: { plan, history } });
 });
 
 it('a phone keeps the plan of its server and a move to another week that waits to be sent', () => {
   const state = loadSyncState(storageOf(phone), today);
-  expect(state).toEqual(JSON.parse(phone[SYNC_KEY]));
+  expect(state).toEqual(JSON.parse(phone[SYNC_KEY] ?? ''));
   if (typeof state !== 'object') throw new Error('expected the state of the sync');
   expect(state.queue.map(({ operation }) => operation.op)).toEqual(['moveSession']);
 });

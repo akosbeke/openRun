@@ -6,7 +6,7 @@ type Run = { id: string; date: string };
 
 async function firstRun(page: Page): Promise<Run> {
   return page.evaluate(() => {
-    const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+    const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
     const sessions = plan.weeks.flatMap((w: { sessions: unknown[] }) => w.sessions);
     const run = sessions.find((s: { kind: string }) => s.kind === 'run');
     return { id: run.id, date: run.date };

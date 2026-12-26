@@ -4,7 +4,7 @@ import { localToday } from '../dates';
 import type { PlanStorage } from '../planStore';
 import { recordOf } from '@plansays/training';
 
-export const BACKFILL_KEY = 'openrun.backfill';
+export const BACKFILL_KEY = 'plansays.backfill';
 export const BACKFILL_PAGE = 10;
 
 export type BackfillState = {

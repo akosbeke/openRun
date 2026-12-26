@@ -35,7 +35,7 @@ describe('sign-in', () => {
     expect(res.status).toBe(303);
     expect(res.headers.get('location')).toBe('/account');
     const cookie = res.headers.getSetCookie()[0];
-    expect(cookie).toMatch(/^openrun_session=[A-Za-z0-9_-]{43}; /);
+    expect(cookie).toMatch(/^plansays_session=[A-Za-z0-9_-]{43}; /);
     expect(cookie).toContain('HttpOnly');
     expect(cookie).toContain('SameSite=Lax');
     expect(cookie).toContain('Path=/');

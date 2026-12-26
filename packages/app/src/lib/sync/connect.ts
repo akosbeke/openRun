@@ -41,10 +41,10 @@ export type ConnectDeps = {
   ) => Promise<void>;
 };
 
-// The app and every server know each other by these, from when the app was called openRun
-const CLIENT_ID = 'openrun-app';
-const REDIRECT_URI = 'openrun://connected';
-const CALLBACK_SCHEME = 'openrun';
+// The app and every server know each other by these
+const CLIENT_ID = 'plansays-app';
+const REDIRECT_URI = 'run.plansays.app://connected';
+const CALLBACK_SCHEME = 'run.plansays.app';
 // The plugin rejects with this code when the runner closes the sign-in sheet
 const CANCELLED = 'cancelled';
 // No source of the model name yet; the server shows it in the account's device list
@@ -229,7 +229,10 @@ async function connectOnce(address: string, deps: ConnectDeps): Promise<ConnectR
   const origin = checkAddress(address);
   if (origin === undefined) return failed('badAddress');
   const client = deps.client(origin);
-  if ((await client.probe(origin)) !== 'openrun') return failed('noServer');
+  const found = await client.probe(origin);
+  // Its sign-in page would refuse this app without a reason
+  if (found === 'tooOld') return failed('updateServer');
+  if (found !== 'plansays') return failed('noServer');
 
   const sent = deps.newId();
   const { verifier, challenge } = await pkce();

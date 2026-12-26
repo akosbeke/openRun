@@ -58,8 +58,8 @@ async function call(
   headers: Record<string, string | undefined> = {},
 ): Promise<Answer> {
   const all: Record<string, string | undefined> = {
-    'OpenRun-Client-Version': '0.5.0',
-    Cookie: session && `openrun_session=${session}`,
+    'PlanSays-Client-Version': '0.6.0',
+    Cookie: session && `plansays_session=${session}`,
     Origin: method === 'GET' ? undefined : server.url,
     'Content-Type': body === undefined ? undefined : 'application/json',
     ...headers,
@@ -206,7 +206,7 @@ describe('a signed-in browser on the sync API', () => {
 
   it('is asked to update when it names no version or an old one', async () => {
     for (const version of [undefined, '0.1.0']) {
-      const headers = { 'OpenRun-Client-Version': version };
+      const headers = { 'PlanSays-Client-Version': version };
       expect((await call(ada, 'GET', '/api/status', undefined, headers)).status).toBe(426);
       for (const [method, path, body] of changes) {
         expect((await call(ada, method, path, body, headers)).status).toBe(426);
@@ -241,9 +241,9 @@ describe('a signed-in browser on the sync API', () => {
   it('gets no CORS headers for another site', async () => {
     const res = await fetch(`${server.url}/api/status`, {
       headers: {
-        Cookie: `openrun_session=${ada}`,
+        Cookie: `plansays_session=${ada}`,
         Origin: 'https://evil.example',
-        'OpenRun-Client-Version': '0.5.0',
+        'PlanSays-Client-Version': '0.6.0',
       },
     });
     expect(res.headers.get('access-control-allow-origin')).toBeNull();

@@ -32,7 +32,7 @@ test('a change in one tab stays when another open tab changes something', async 
   }
 
   const logged = await page.evaluate(() => {
-    const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+    const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
     return plan.log.map((l: { sessionId: string }) => l.sessionId);
   });
   expect(logged.sort()).toEqual([first.id, second.id].sort());

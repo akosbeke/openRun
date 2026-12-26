@@ -74,17 +74,17 @@ echo "ok: admin created and signed in"
 
 verifier="$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
 challenge="$(printf '%s' "$verifier" | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '=\n')"
-query="client_id=openrun-app&redirect_uri=openrun%3A%2F%2Fconnected&state=smoke&code_challenge=$challenge&code_challenge_method=S256&device_name=Smoke"
+query="client_id=plansays-app&redirect_uri=run.plansays.app%3A%2F%2Fconnected&state=smoke&code_challenge=$challenge&code_challenge_method=S256&device_name=Smoke"
 page="$(curl -s -c "$JAR" -b "$JAR" "$BASE/authorize?$query")"
 token="$(sed -n 's/.*name="token" value="\([^"]*\)".*/\1/p' <<<"$page" | head -1)"
 [ -n "$token" ] || fail "the authorize page has no form token"
 location="$(curl -s -o /dev/null -D - -c "$JAR" -b "$JAR" -H "Origin: $BASE" \
-  --data-urlencode "token=$token" --data-urlencode "client_id=openrun-app" \
-  --data-urlencode "redirect_uri=openrun://connected" --data-urlencode "state=smoke" \
+  --data-urlencode "token=$token" --data-urlencode "client_id=plansays-app" \
+  --data-urlencode "redirect_uri=run.plansays.app://connected" --data-urlencode "state=smoke" \
   --data-urlencode "code_challenge=$challenge" --data-urlencode "code_challenge_method=S256" \
   --data-urlencode "device_name=Smoke" "$BASE/authorize" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p')"
 [ -n "$location" ] || fail "Connect did not redirect"
-[[ "$location" == openrun://connected\?* ]] || fail "Connect redirected elsewhere"
+[[ "$location" == run.plansays.app://connected\?* ]] || fail "Connect redirected elsewhere"
 [[ "$location" == *state=smoke* ]] || fail "the redirect lost the state"
 auth_code="$(sed -n 's/.*[?&]code=\([^&]*\).*/\1/p' <<<"$location")"
 [ -n "$auth_code" ] || fail "no code in the redirect"
@@ -92,7 +92,7 @@ echo "ok: authorisation code"
 
 answer="$(curl -s -w '\n%{http_code}' --data-urlencode "grant_type=authorization_code" \
   --data-urlencode "code=$auth_code" --data-urlencode "code_verifier=$verifier" \
-  --data-urlencode "client_id=openrun-app" --data-urlencode "redirect_uri=openrun://connected" \
+  --data-urlencode "client_id=plansays-app" --data-urlencode "redirect_uri=run.plansays.app://connected" \
   "$BASE/api/token")"
 [ "$(tail -1 <<<"$answer")" = 200 ] || fail "token exchange answered $(tail -1 <<<"$answer")"
 key="$(field access_token "$answer")"
@@ -106,7 +106,7 @@ echo "ok: device key"
 api() {
   local method="$1" path="$2" body="${3:-}"
   local args=(-s -w '\n%{http_code}' -X "$method" -H "@$TMP/auth"
-    -H 'OpenRun-Client-Version: 0.5.0')
+    -H 'PlanSays-Client-Version: 0.6.0')
   [ -n "$body" ] && args+=(-H 'Content-Type: application/json' --data-binary "$body")
   curl "${args[@]}" "$BASE$path"
 }

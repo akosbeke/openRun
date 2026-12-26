@@ -6,7 +6,8 @@ import { ServerConnect } from '../sync/serverConnect';
 import { DELETED_FLAG, capacitorWipeDevice } from './device';
 import { errorName, type WipeDevice } from './launch';
 
-export const OPENRUN_KEY = /^openrun\./;
+// openrun: what an older version left (see oldNames.ts)
+export const STORED_KEY = /^(plansays|openrun)\./;
 
 function logFailure(step: string, e: unknown): void {
   console.error(`Could not delete the data (${step}): ${errorName(e)}`);
@@ -16,7 +17,7 @@ function logFailure(step: string, e: unknown): void {
 // The format stays: what another open tab still saves would look old without it
 function wipeWeb(): void {
   const keys = Object.keys(localStorage).filter(
-    (key) => OPENRUN_KEY.test(key) && key !== FORMAT_KEY,
+    (key) => STORED_KEY.test(key) && key !== FORMAT_KEY,
   );
   for (const key of keys) localStorage.removeItem(key);
   try {

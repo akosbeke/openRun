@@ -73,7 +73,7 @@ function rawGet(
   });
 }
 
-const cookie = (browser: Browser) => ({ Cookie: `openrun_session=${browser.cookie}` });
+const cookie = (browser: Browser) => ({ Cookie: `plansays_session=${browser.cookie}` });
 const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 
 describe('a server with the web view', () => {

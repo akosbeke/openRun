@@ -7,7 +7,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // The key of the demo's marker and the id of its example plan
-export const DEMO_CODES = ['openrun-demo', 'demo-race'];
+export const DEMO_CODES = ['plansays-demo', 'demo-race'];
 // The server's pages that only the web view opens
 export const SERVED_CODES = ['/signin?next=/', '/account?ui_locales='];
 // The field for a personal key, only in a developer's own build

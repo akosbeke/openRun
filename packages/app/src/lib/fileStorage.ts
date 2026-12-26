@@ -117,13 +117,13 @@ export async function createFileStorage(
   };
 }
 
-export const DATA_FOLDER = 'openrun';
+export const DATA_FOLDER = 'plansays';
 const FILE_NOT_FOUND = 'OS-PLUG-FILE-0008';
 export const isNotFound = (e: unknown) =>
   typeof e === 'object' && e !== null && 'code' in e && e.code === FILE_NOT_FOUND;
 
-export function capacitorBackend(): FileBackend {
-  const path = (name: string) => `${DATA_FOLDER}/${name}`;
+export function capacitorBackend(folder = DATA_FOLDER): FileBackend {
+  const path = (name: string) => `${folder}/${name}`;
   return {
     async read(name) {
       const { data } = await Filesystem.readFile({
@@ -163,14 +163,14 @@ export function capacitorBackend(): FileBackend {
     async list() {
       try {
         const { files } = await Filesystem.readdir({
-          path: DATA_FOLDER,
+          path: folder,
           directory: Directory.Library,
         });
         return files.map((file) => file.name);
       } catch (e) {
         if (!isNotFound(e)) throw e;
         await Filesystem.mkdir({
-          path: DATA_FOLDER,
+          path: folder,
           directory: Directory.Library,
           recursive: true,
         });

@@ -24,9 +24,9 @@ import { hashSecret, newSecret, sameSecret } from './secrets.js';
 import { mcpResource } from './wellKnown.js';
 
 /** The app's own client and its only redirect address. */
-export const CLIENT_ID = 'openrun-app';
+export const CLIENT_ID = 'plansays-app';
 export const CLIENT_NAME = 'Plan Says Run app';
-export const REDIRECT_URI = 'openrun://connected';
+export const REDIRECT_URI = 'run.plansays.app://connected';
 
 const CODE_SECONDS = 60;
 const MAX_STATE_LENGTH = 512;

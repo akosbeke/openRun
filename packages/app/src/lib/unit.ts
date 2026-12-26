@@ -5,7 +5,7 @@ import { changeMondays } from './dates';
 import type { PlanStorage } from './planStore';
 import { deviceRegion } from './region';
 
-export const UNIT_KEY = 'openrun.unit';
+export const UNIT_KEY = 'plansays.unit';
 
 const MILE_REGIONS = ['US', 'GB', 'LR', 'MM'];
 

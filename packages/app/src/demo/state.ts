@@ -20,11 +20,11 @@ import { loadTrainingDocument } from '../lib/trainingStore';
 import type { LoadedTraining } from '../lib/trainingStore';
 import { UNIT_KEY } from '../lib/unit';
 import { errorName } from '../lib/wipe/launch';
-import { OPENRUN_KEY } from '../lib/wipe/run';
+import { STORED_KEY } from '../lib/wipe/run';
 import { BASE_PLAN_ID, RACE_PLAN_ID } from './example';
 
-// Outside openrun.*, so "Delete all data" leaves it and no example is made after it
-export const DEMO_KEY = 'openrun-demo';
+// Outside plansays.*, so "Delete all data" leaves it and no example is made after it
+export const DEMO_KEY = 'plansays-demo';
 
 const KEPT_KEYS = [FORMAT_KEY, THEME_KEY, LANGUAGE_KEY, UNIT_KEY];
 
@@ -65,7 +65,7 @@ export const saveMarker = (marker: DemoMarker): boolean =>
 
 // Every key that goes when the training is cleared, a setup draft included
 export const clearedKeys = (): string[] =>
-  storedKeys().filter((key) => OPENRUN_KEY.test(key) && !KEPT_KEYS.includes(key));
+  storedKeys().filter((key) => STORED_KEY.test(key) && !KEPT_KEYS.includes(key));
 
 type StoredPlan = Pick<ArchivedPlan, 'id' | 'plan' | 'history'> & {
   readonly outcome?: ArchivedPlan['outcome'];

@@ -85,7 +85,7 @@ function connectPage(req: Request, text: Text, session: Session, request: AppReq
         <p><a href="${keepLanguage(req, '/account')}">${text.shared.cancel}</a></p>
       </main>`,
     ),
-    { 'Content-Security-Policy': connectCsp('openrun:') },
+    { 'Content-Security-Policy': connectCsp('run.plansays.app:') },
   );
 }
 

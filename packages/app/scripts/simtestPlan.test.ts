@@ -18,7 +18,7 @@ const DAYS = [
 it.each(DAYS)('the plan for the simulator tests loads as saved by the app, from %s', (today) => {
   const json = planDocument(today);
   const loaded = loadPlan({
-    getItem: (key) => (key === 'openrun.plan' ? json : null),
+    getItem: (key) => (key === 'plansays.plan' ? json : null),
     setItem: () => true,
     removeItem: () => true,
   });

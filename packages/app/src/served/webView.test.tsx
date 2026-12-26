@@ -44,12 +44,12 @@ function apply(id: string, operation: Operation): Response {
 }
 
 function answer(method: string, url: URL, body: unknown): Response {
-  if (url.pathname === '/health') return json(200, { app: 'openrun', server: '0.5.0' });
+  if (url.pathname === '/health') return json(200, { app: 'plansays', server: '0.6.0' });
   requests.push(`${method} ${url.pathname}`);
   if (instead) return instead();
   switch (`${method} ${url.pathname}`) {
     case 'GET /api/status':
-      return json(200, { account: 'Ana', minimumClient: '0.5.0' });
+      return json(200, { account: 'Ana', minimumClient: '0.6.0' });
     case 'GET /api/document':
       return json(200, { generation: GENERATION, version: log.length, document: doc });
     case `GET /api/tracks/${run.id}`:
@@ -160,7 +160,7 @@ it('keeps the theme and the language for the next visit', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Dark' }));
   fireEvent.click(screen.getByRole('button', { name: /^Language/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Magyar' }));
-  expect({ ...localStorage }).toEqual({ 'openrun.theme': 'dark', 'openrun.language': 'hu' });
+  expect({ ...localStorage }).toEqual({ 'plansays.theme': 'dark', 'plansays.language': 'hu' });
 });
 
 it('shows the server in Settings, and only the export under Your data', async () => {

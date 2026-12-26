@@ -14,13 +14,13 @@ const MILE_M = 1609.344;
 type Easy = { id: string; date: string; miles: number };
 
 async function storedUnit(page: Page): Promise<string | null> {
-  return page.evaluate(() => localStorage.getItem('openrun.unit'));
+  return page.evaluate(() => localStorage.getItem('plansays.unit'));
 }
 
 // The easy runs of the stored plan, oldest first
 async function easyRuns(page: Page): Promise<Easy[]> {
   const runs = await page.evaluate(() => {
-    const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+    const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
     return plan.weeks
       .flatMap((w: { sessions: unknown[] }) => w.sessions)
       .filter((s: { kind: string; templateId: string }) => s.templateId === 'easy')
@@ -80,7 +80,7 @@ test.describe('miles', () => {
 
     const storedLog = () =>
       page.evaluate(() => {
-        const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+        const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
         return plan.log?.[0];
       });
     await expect.poll(storedLog).toMatchObject({ sessionId: run.id, repUnit: 'mi' });

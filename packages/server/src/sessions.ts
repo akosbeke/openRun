@@ -21,7 +21,7 @@ const isLocal = (publicUrl: URL): boolean => LOCAL_HOSTS.has(publicUrl.hostname)
 // With the prefix, a browser takes the cookie from this host alone, so another site on the domain
 // can't put its own in the way. It needs Secure
 const cookieName = (publicUrl: URL): string =>
-  isLocal(publicUrl) ? 'openrun_session' : '__Host-openrun_session';
+  isLocal(publicUrl) ? 'plansays_session' : '__Host-plansays_session';
 
 function cookieAttributes(publicUrl: URL, maxAge: number): string {
   const secure = isLocal(publicUrl) ? '' : '; Secure';

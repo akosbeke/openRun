@@ -26,8 +26,8 @@ export const frames = (page: Page, count = 2) =>
 
 // A plan just started, as the app stores it, and the format it is stored in
 export const storedPlan = (plan: Plan, history: readonly unknown[] = []) => ({
-  'openrun.format': 7,
-  'openrun.plan': {
+  'plansays.format': 7,
+  'plansays.plan': {
     version: 3,
     plan,
     history,
@@ -302,7 +302,7 @@ export type Quality = { id: string; date: string };
 // Quality runs with paced steps, oldest first, read from the stored plan
 export async function pacedQualityRuns(page: Page): Promise<Quality[]> {
   return page.evaluate(() => {
-    const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+    const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
     const sessions = plan.weeks.flatMap((w: { sessions: unknown[] }) => w.sessions);
     return sessions
       .filter(
@@ -321,8 +321,8 @@ export async function seedRun(page: Page, record: typeof run = run) {
   const { hasTrack, bests } = summarize(checkRunRecord(record));
   await page.evaluate(
     ([id, trackText, runsText]) => {
-      localStorage.setItem(`openrun.track.${id}`, trackText);
-      localStorage.setItem('openrun.runSummaries', runsText);
+      localStorage.setItem(`plansays.track.${id}`, trackText);
+      localStorage.setItem('plansays.runSummaries', runsText);
     },
     [record.id, JSON.stringify(track), JSON.stringify([{ ...summary, hasTrack, bests }])] as const,
   );
@@ -337,7 +337,7 @@ export async function storedData(page: Page): Promise<Record<string, string>> {
     .poll(async () => {
       const last = data;
       data = await read();
-      return 'openrun.plan' in data && 'openrun.fitness' in data && isDeepStrictEqual(data, last);
+      return 'plansays.plan' in data && 'plansays.fitness' in data && isDeepStrictEqual(data, last);
     })
     .toBe(true);
   return data;

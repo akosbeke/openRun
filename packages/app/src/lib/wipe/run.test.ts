@@ -28,7 +28,7 @@ const device = vi.hoisted(() => ({
   unmark: vi.fn(),
 }));
 vi.mock('./device', () => ({
-  DELETED_FLAG: 'openrun-deleted',
+  DELETED_FLAG: 'plansays-deleted',
   capacitorWipeDevice: (): Partial<WipeDevice> => ({
     marked: device.marked,
     mark: device.mark,
@@ -74,12 +74,12 @@ afterEach(() => {
 });
 
 describe('runWipe in a browser', () => {
-  it('removes the sync state with the other openrun keys and leaves the key alone', async () => {
+  it('removes the sync state with the other plansays keys and leaves the key alone', async () => {
     const { runWipe } = await launch();
-    localStorage.setItem('openrun.sync', '{}');
+    localStorage.setItem('plansays.sync', '{}');
     localStorage.setItem('other', 'x');
     expect(await runWipe()).toBe('deleted');
-    expect(localStorage.getItem('openrun.sync')).toBeNull();
+    expect(localStorage.getItem('plansays.sync')).toBeNull();
     expect(localStorage.getItem('other')).toBe('x');
     expect(keychain.deleteKey).not.toHaveBeenCalled();
   });
@@ -88,16 +88,16 @@ describe('runWipe in a browser', () => {
 describe('runWipe and the format', () => {
   it('leaves only the format in a browser, so what another tab saves is not called old', async () => {
     const { runWipe } = await launch();
-    localStorage.setItem('openrun.format', '7');
-    localStorage.setItem('openrun.plan', '{}');
-    localStorage.setItem('openrun.startTimes', '{}');
+    localStorage.setItem('plansays.format', '7');
+    localStorage.setItem('plansays.plan', '{}');
+    localStorage.setItem('plansays.startTimes', '{}');
     expect(await runWipe()).toBe('deleted');
-    expect({ ...localStorage }).toEqual({ 'openrun.format': '7' });
+    expect({ ...localStorage }).toEqual({ 'plansays.format': '7' });
   });
 
   it('takes data without a format away whole', async () => {
     const { runWipe } = await launch();
-    localStorage.setItem('openrun.plan', '{}');
+    localStorage.setItem('plansays.plan', '{}');
     expect(await runWipe()).toBe('deleted');
     expect({ ...localStorage }).toEqual({});
   });
@@ -113,14 +113,14 @@ describe('runWipe on iOS', () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       finished = true;
     });
-    writeStorage.setItem('openrun.unit', 'mi');
+    writeStorage.setItem('plansays.unit', 'mi');
     device.mark.mockImplementation(async () => {
       expect(finished).toBe(true);
-      expect(writeStorage.setItem('openrun.late', 'x')).toBe(false);
+      expect(writeStorage.setItem('plansays.late', 'x')).toBe(false);
     });
     expect(await runWipe()).toBe('deleted');
     expect(device.mark).toHaveBeenCalledTimes(1);
-    expect(writeStorage.setItem('openrun.unit', 'km')).toBe(false);
+    expect(writeStorage.setItem('plansays.unit', 'km')).toBe(false);
     await expect(trackStore().write('a', '[]')).rejects.toThrow('on hold');
   });
 
@@ -144,7 +144,7 @@ describe('runWipe on iOS', () => {
   it('still marks when the files cannot be flushed', async () => {
     const { runWipe, writeStorage } = await launch();
     fs.writeFile.mockRejectedValue(new TypeError('private details'));
-    writeStorage.setItem('openrun.unit', 'mi');
+    writeStorage.setItem('plansays.unit', 'mi');
     expect(await runWipe()).toBe('deleted');
     expect(device.mark).toHaveBeenCalledTimes(1);
     expect(logged()).toEqual([['Could not delete the data (flush): UnsavedFilesError']]);
@@ -155,7 +155,7 @@ describe('runWipe on iOS', () => {
     device.mark.mockRejectedValue(new TypeError('private details'));
     expect(await runWipe()).toBe('failed');
     expect(device.unmark).toHaveBeenCalledTimes(1);
-    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
+    expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(true);
     expect(logged()).toEqual([['Could not delete the data (delete): TypeError']]);
   });
 
@@ -171,7 +171,7 @@ describe('runWipe on iOS', () => {
     it('saves again when there is no marker', async () => {
       const { runWipe, writeStorage } = await failBoth();
       expect(await runWipe()).toBe('failed');
-      expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
+      expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(true);
       expect(logged()).toEqual([
         ['Could not delete the data (unmark): RangeError'],
         ['Could not delete the data (delete): TypeError'],
@@ -182,7 +182,7 @@ describe('runWipe on iOS', () => {
       const { runWipe, writeStorage } = await failBoth();
       device.marked.mockResolvedValue(true);
       expect(await runWipe()).toBe('deleted');
-      expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(false);
+      expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(false);
       expect(logged()).toEqual([
         ['Could not delete the data (unmark): RangeError'],
         ['Could not delete the data (mark): TypeError'],
@@ -193,7 +193,7 @@ describe('runWipe on iOS', () => {
       const { runWipe, writeStorage } = await failBoth();
       device.marked.mockRejectedValue(new SyntaxError('private details'));
       expect(await runWipe()).toBe('deleted');
-      expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(false);
+      expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(false);
       expect(logged()).toEqual([
         ['Could not delete the data (unmark): RangeError'],
         ['Could not delete the data (marked): SyntaxError'],
@@ -214,23 +214,23 @@ describe('runWipe in the browser', () => {
   it('removes every Plan Says Run key, leaves other apps alone and leaves a note', async () => {
     const { runWipe, writeStorage } = await launch();
     for (const key of [
-      'openrun.plan',
-      'openrun.track.a',
-      'openrun.plan.rejected',
-      'openrun.activities',
+      'plansays.plan',
+      'plansays.track.a',
+      'plansays.plan.rejected',
+      'plansays.activities',
       'other.app',
     ]) {
       localStorage.setItem(key, 'x');
     }
     expect(await runWipe()).toBe('deleted');
     expect({ ...localStorage }).toEqual({ 'other.app': 'x' });
-    expect(sessionStorage.getItem('openrun-deleted')).not.toBeNull();
-    expect(writeStorage.setItem('openrun.plan', 'x')).toBe(false);
+    expect(sessionStorage.getItem('plansays-deleted')).not.toBeNull();
+    expect(writeStorage.setItem('plansays.plan', 'x')).toBe(false);
   });
 
   it('fails and saves again when localStorage is denied', async () => {
     const { runWipe, writeStorage } = await launch();
-    const items = new Map([['openrun.plan', 'x']]);
+    const items = new Map([['plansays.plan', 'x']]);
     // Listing the keys is what a denied browser refuses
     vi.stubGlobal(
       'localStorage',
@@ -248,13 +248,13 @@ describe('runWipe in the browser', () => {
       ),
     );
     expect(await runWipe()).toBe('failed');
-    expect(localStorage.getItem('openrun.plan')).toBe('x');
-    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
+    expect(localStorage.getItem('plansays.plan')).toBe('x');
+    expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(true);
   });
 
   it('still deletes when sessionStorage is denied', async () => {
     const { runWipe } = await launch();
-    localStorage.setItem('openrun.plan', 'x');
+    localStorage.setItem('plansays.plan', 'x');
     vi.spyOn(sessionStorage, 'setItem').mockImplementation(() => {
       throw denied();
     });

@@ -13,10 +13,10 @@ import type { PlanStorage } from '../planStore';
 import { addDays, findSession } from '../dates';
 import { createNewestQueue } from '../newestQueue';
 
-export const SYNC_KEY = 'openrun.watch.sync';
-export const SENT_KEY = 'openrun.watch.sent';
+export const SYNC_KEY = 'plansays.watch.sync';
+export const SENT_KEY = 'plansays.watch.sent';
 // Set while the watch still has to be emptied after turning off or a delete
-export const CLEAR_KEY = 'openrun.watch.clearPending';
+export const CLEAR_KEY = 'plansays.watch.clearPending';
 
 // missing: the runs the phone did not take; absent when it took them all
 export type SyncResult =

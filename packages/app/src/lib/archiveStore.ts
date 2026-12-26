@@ -5,10 +5,10 @@ import type { ArchivedPlan } from '@plansays/training';
 import { warnHistoryDropped } from './planStore';
 import type { PlanStorage } from './planStore';
 
-export const ARCHIVE_KEY = 'openrun.archive'; // JSON array of archived plan ids
+export const ARCHIVE_KEY = 'plansays.archive'; // JSON array of archived plan ids
 export const archiveKey = (id: string) => `${ARCHIVE_KEY}.${id}`;
 // A copy of an unreadable index, kept when a fresh one replaces it
-export const ARCHIVE_REJECTED_KEY = 'openrun.archive-rejected';
+export const ARCHIVE_REJECTED_KEY = 'plansays.archive-rejected';
 
 // undefined when the index exists but cannot be read
 function loadIds(storage: Pick<PlanStorage, 'getItem'>): string[] | undefined {

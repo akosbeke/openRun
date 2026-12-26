@@ -17,7 +17,7 @@ final class ServerConnectPluginTests: XCTestCase {
 
     func testSignInRejectsAnAddressItCannotUse() throws {
         for url in ["file:///etc/hosts", "ftp://example.com/connect", "javascript:alert(1)", "https:///connect"] {
-            let code = try rejectCode("signIn", ["url": url, "callbackScheme": "openrun"]) { $0.signIn($1) }
+            let code = try rejectCode("signIn", ["url": url, "callbackScheme": "run.plansays.app"]) { $0.signIn($1) }
             XCTAssertEqual(code, "invalidUrl", url)
         }
     }
@@ -33,7 +33,7 @@ final class ServerConnectPluginTests: XCTestCase {
         let plugin = ServerConnectPlugin()
         let call = try XCTUnwrap(CAPPluginCall(
             callbackId: "signIn", methodName: "signIn",
-            options: ["url": "HTTPS://example.com/connect?code=secret", "callbackScheme": "openrun"],
+            options: ["url": "HTTPS://example.com/connect?code=secret", "callbackScheme": "run.plansays.app"],
             success: { _, _ in XCTFail("signIn resolved") },
             error: {
                 XCTAssertEqual($0?.code, "failed")
@@ -61,8 +61,8 @@ final class ServerConnectPluginTests: XCTestCase {
     func testTheServerAndIntervalsHaveKeysOfTheirOwn() throws {
         let server = try XCTUnwrap(KeyStore.named("server"))
         let intervals = try XCTUnwrap(KeyStore.named("intervals"))
-        // A new name would leave the key of a connected phone behind
-        XCTAssertEqual([server.service, server.account], ["org.openrun.server", "device-key"])
+        XCTAssertEqual([server.service, server.account], ["run.plansays.server", "device-key"])
         XCTAssertEqual([intervals.service, intervals.account], ["run.plansays.intervals", "access"])
+        XCTAssertNil(intervals.oldService)
     }
 }

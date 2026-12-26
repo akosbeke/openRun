@@ -63,7 +63,7 @@ const asIPhone = (page: Page, language: string, data: Record<string, unknown>, k
     {
       spoken: language,
       stored: Object.entries(data).map(([name, value]): [string, string] => [
-        `openrun/${name}.json`,
+        `plansays/${name}.json`,
         typeof value === 'string' ? value : JSON.stringify(value),
       ]),
       key,
@@ -192,7 +192,7 @@ for (const language of ['en', 'hu', 'de'] as const)
     await asIPhone(
       page,
       language,
-      { ...DATA, 'openrun.intervals': { name: 'Internationaler Lauffreund', settings: false } },
+      { ...DATA, 'plansays.intervals': { name: 'Internationaler Lauffreund', settings: false } },
       JSON.stringify({ kind: 'token', value: 'a-test-token' }),
     );
     await open(page, '/settings/garmin');

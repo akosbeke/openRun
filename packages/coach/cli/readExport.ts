@@ -23,7 +23,8 @@ import { InvalidDocumentError, checkStartTimes } from '@plansays/training';
 import type { ArchivedPlan, ChainState, HistoryEntry, TrainingDocument } from '@plansays/training';
 import type { CoachData } from '../src/data.js';
 
-const FORMAT = 'openrun-export';
+// The second is in files up to app version 1.0.1
+const FORMATS: readonly unknown[] = ['plansays-export', 'openrun-export'];
 const FIRST_VERSION = 5; // the ones before are from test versions
 const LATEST_VERSION = 7;
 const SOURCES = ['timeTrial', 'tuneUp', 'training'];
@@ -176,7 +177,7 @@ function readList<T>(items: unknown, kind: string, check: (v: unknown) => T, ski
 }
 
 export function readExport(json: unknown, today: IsoDate): { data: CoachData; skipped: string[] } {
-  if (!isRecord(json) || json.format !== FORMAT)
+  if (!isRecord(json) || !FORMATS.includes(json.format))
     throw new Error('Not a Plan Says Run export file.');
   const { version } = json;
   if (!Number.isInteger(version) || (version as number) < 1) {

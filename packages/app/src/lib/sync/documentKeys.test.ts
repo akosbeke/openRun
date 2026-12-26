@@ -55,45 +55,45 @@ describe('documentKeys', () => {
     const { chain, unit, startTimes, ...noPlan } = exampleDocument();
     const keys = documentKeys(noPlan);
 
-    expect(keys.has('openrun.plan')).toBe(false);
-    expect(keys.has('openrun.unit')).toBe(false);
-    expect(keys.has('openrun.startTimes')).toBe(false);
+    expect(keys.has('plansays.plan')).toBe(false);
+    expect(keys.has('plansays.unit')).toBe(false);
+    expect(keys.has('plansays.startTimes')).toBe(false);
   });
 });
 
 describe('trainingKeys', () => {
   it('are every fixed training key, stored or not, and the stored past plans', () => {
     const stored = [
-      'openrun.plan',
-      'openrun.archive.p1',
-      'openrun.theme',
-      'openrun.sync',
-      'openrun.track.r1',
-      'openrun.watch.sent',
-      'openrun.calendar.on',
-      'openrun.calendar.removePending',
-      'openrun.intervals',
-      'openrun.intervals.removePending',
-      'openrun.setupDraft',
-      'openrun.import',
+      'plansays.plan',
+      'plansays.archive.p1',
+      'plansays.theme',
+      'plansays.sync',
+      'plansays.track.r1',
+      'plansays.watch.sent',
+      'plansays.calendar.on',
+      'plansays.calendar.removePending',
+      'plansays.intervals',
+      'plansays.intervals.removePending',
+      'plansays.setupDraft',
+      'plansays.import',
     ];
 
     expect(trainingKeys(stored).sort()).toEqual(
       [
-        'openrun.plan',
-        'openrun.plan.rejected',
-        'openrun.archive',
-        'openrun.archive.p1',
-        'openrun.archive-rejected',
-        'openrun.fitness',
-        'openrun.fitness.rejected',
-        'openrun.runSummaries',
-        'openrun.runSummaries.rejected',
-        'openrun.activities',
-        'openrun.unit',
-        'openrun.hr',
-        'openrun.startTimes',
-        'openrun.startTimes.rejected',
+        'plansays.plan',
+        'plansays.plan.rejected',
+        'plansays.archive',
+        'plansays.archive.p1',
+        'plansays.archive-rejected',
+        'plansays.fitness',
+        'plansays.fitness.rejected',
+        'plansays.runSummaries',
+        'plansays.runSummaries.rejected',
+        'plansays.activities',
+        'plansays.unit',
+        'plansays.hr',
+        'plansays.startTimes',
+        'plansays.startTimes.rejected',
       ].sort(),
     );
   });

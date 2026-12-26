@@ -11,14 +11,14 @@ import { expect, test } from './test';
 // Logs the first run as done, then sets the clock to the given number of days after it
 async function daysAfterLastRun(page: Page, days: number) {
   const date = await page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+    const stored = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
     const run = stored.plan.weeks
       .flatMap((w: { sessions: unknown[] }) => w.sessions)
       .find((s: { kind: string }) => s.kind === 'run');
     stored.plan.log = [
       { sessionId: run.id, date: run.date, status: 'done', where: 'outdoors', effort: 5 },
     ];
-    localStorage.setItem('openrun.plan', JSON.stringify(stored));
+    localStorage.setItem('plansays.plan', JSON.stringify(stored));
     return run.date as string;
   });
   const today = new Date(`${date}T12:00:00`);
