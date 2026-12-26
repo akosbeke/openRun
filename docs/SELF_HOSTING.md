@@ -158,7 +158,7 @@ machine.
 ## 4. Connect your phone
 
 1. On the phone, open `https://run.example.com/health` in the browser, with your own address. It
-   should show `{"status":"ok","app":"openrun",…}`. If it doesn't, see
+   should show `{"status":"ok","app":"plansays",…}`. If it doesn't, see
    [Troubleshooting](#troubleshooting).
 2. In the app, open Settings, Your server, Connect a server, and enter the address.
 3. Sign in on the server's page and press Connect.
@@ -236,7 +236,11 @@ docker compose logs server
 The database upgrades itself at the start. Update the app too (get the new files and build it again): when one side is too old, the app says
 which one to update, and changes wait on the phone until then.
 
-**To go back,** an older server can't open an upgraded database, so you need the backup as well. Run
+An app of version 1.0.1 or earlier can't tell this about a newer server: it only says that it can't reach
+it. Its changes wait too.
+
+**To go back,** an older server can't open an upgraded database, so you need the backup as well. Without
+it, version 1.0.1 or earlier starts empty. Run
 `git checkout` with the version you noted, such as `git checkout v1.0.0`, then follow [Restore](#restore-a-backup). A newer app may ask for
 a newer server until you update again. To go back to a version from when the app was called openRun, first
 run `docker compose -p plan-says-run down`. To follow new versions again later, run
@@ -265,7 +269,7 @@ sudo cp -a data-backup-2026-01-31-0900 data
 3. Disconnect every device and assistant, and sign out every browser. This changes no training:
 
 ```
-docker compose run --rm server node -e "new (require('node:sqlite').DatabaseSync)('/data/openrun.db').exec(\"UPDATE devices SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE revoked_at IS NULL; DELETE FROM sessions\")"
+docker compose run --rm server node -e "new (require('node:sqlite').DatabaseSync)(['/data/plansays.db', '/data/openrun.db'].find((f) => require('node:fs').existsSync(f))).exec(\"UPDATE devices SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ') WHERE revoked_at IS NULL; DELETE FROM sessions\")"
 ```
 
 4. Start the server:
@@ -342,7 +346,9 @@ If the container restarts again and again, the log says why:
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
 | `PUBLIC_URL must start with https://…`                                   | Use an `https://` address. `http://` works only for `localhost`.                                               |
 | `PUBLIC_URL is not an address`                                           | Add `https://` in front.                                                                                       |
-| `PUBLIC_URL must be a bare origin`                                       | Remove everything after the name. The server needs its own name; it can't run under a path such as `/openrun`. |
+| `PUBLIC_URL must be a bare origin`                                       | Remove everything after the name. The server needs its own name; it can't run under a path such as `/plansays`. |
+| `holds both plansays.db and openrun.db`                                   | `openrun.db` is the database's name up to version 1.0.1. It is there again when an older version ran on the data after the update. Move the one you don't want to keep out of `data`, together with its `-wal` and `-shm` files. |
+| `openrun.db is still in use`                                             | A server from before the update still runs on the same data. Stop it, then start this one again. |
 | `unable to open database file`                                           | The server can't write to `data`. On Linux: `sudo chown -R 1000:1000 data`                                     |
 | `The database is at version …, newer than this server`                   | You went back to an older version. Update again, or see [Update](#update) for going back.                      |
 | `The training data in /data is from an earlier test version of Plan Says Run…` | See [Data from before 0.2.0](../packages/server/README.md#data-from-before-020).                               |
@@ -390,7 +396,7 @@ already have a web server: use it as the proxy in place of Caddy.
 
 ## What the server stores, and who can see it
 
-**It stores,** in `data/openrun.db`:
+**It stores,** in `data/plansays.db` (`data/openrun.db` up to version 1.0.1; the first start after the update renames it):
 
 - Each runner's training: plans and past plans, runs with their distance and heart rate over time (no map or route), other
   workouts, fitness history, and profile details such as age, heart rate settings and injury history.

@@ -134,13 +134,13 @@ const sheet = (name: string, hash: string, to: NonNullable<Screen['to']>): Scree
 const setup = (step: string, kind: string): Screen => ({
   name: `setup: ${step}`,
   hash: `/setup/${step}`,
-  data: { 'openrun.setupDraft': { ...DRAFT, kind } },
+  data: { 'plansays.setupDraft': { ...DRAFT, kind } },
 });
 // With a start time on every session
 const timed = (hash: string): Screen => ({
   name: `start time: ${hash}`,
   hash,
-  data: { ...DATA, 'openrun.startTimes': START_TIMES },
+  data: { ...DATA, 'plansays.startTimes': START_TIMES },
 });
 const empty = (hash: string): Screen => ({ name: `no plan: ${hash}`, hash, data: {} });
 
@@ -233,7 +233,7 @@ const SCREENS: Record<string, readonly Screen[]> = {
     sheet('Delete', '/settings/data', (page, { data }) => tap(page, data.remove.title)),
     sheet('Restore', '/settings/data', (page) =>
       page.locator('input[type="file"]').setInputFiles({
-        name: 'openrun.json',
+        name: 'plansays.json',
         mimeType: 'application/json',
         buffer: Buffer.from(FILE),
       }),
@@ -252,13 +252,13 @@ const store = (page: Page, data: Record<string, unknown>) =>
       for (const [key, value] of Object.entries(items))
         localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
     },
-    { 'openrun.unit': 'km', 'openrun.format': '7', ...data },
+    { 'plansays.unit': 'km', 'plansays.format': '7', ...data },
   );
 
 async function show(page: Page, { hash, to }: Screen, language: Language, width: number) {
   await page.setViewportSize({ width, height: 780 });
   // Kept at the next start, after which the app takes it up
-  await page.evaluate((chosen) => localStorage.setItem('openrun.language', chosen), language);
+  await page.evaluate((chosen) => localStorage.setItem('plansays.language', chosen), language);
   await open(page, hash);
   await expect(page.locator('html')).toHaveAttribute('lang', language);
   if (hash.startsWith('/setup/')) await expectStep(page, hash.replace('/setup/', ''));

@@ -11,7 +11,7 @@ export function seedTraining(db: Database, accountId: number): number {
   const device = db
     .prepare(
       `INSERT INTO devices (account_id, key_hash, name, client, created_at)
-       VALUES (?, ?, 'iPhone', 'openrun-app', '2026-12-20T08:00:00Z')`,
+       VALUES (?, ?, 'iPhone', 'plansays-app', '2026-12-20T08:00:00Z')`,
     )
     .run(accountId, `key-${accountId}`);
   const document = JSON.stringify({

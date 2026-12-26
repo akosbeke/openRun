@@ -1,9 +1,8 @@
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { ConfigError, loadConfig } from './config.js';
-import { OldTrainingDataError, openDatabase } from './db.js';
+import { OldTrainingDataError, UnclearDatabaseError, databaseFile, openDatabase } from './db.js';
 import { setupLink } from './invites.js';
 import { readVersion } from './version.js';
 import { configuredWebApp } from './webApp.js';
@@ -18,7 +17,7 @@ function main(): void {
   const webApp = configuredWebApp(config.appDir, APP_DIR);
   if (!webApp) console.log(`No web view: ${APP_DIR} has no index.html`);
   mkdirSync(config.dataDir, { recursive: true });
-  const db = openDatabase(join(config.dataDir, 'openrun.db'));
+  const db = openDatabase(databaseFile(config.dataDir));
   const server = createApp({
     config,
     db,
@@ -44,7 +43,8 @@ try {
   main();
 } catch (e) {
   if (e instanceof ConfigError) console.error(`Configuration error: ${e.message}`);
-  else if (e instanceof OldTrainingDataError) console.error(e.message);
-  else throw e;
+  else if (e instanceof OldTrainingDataError || e instanceof UnclearDatabaseError) {
+    console.error(e.message);
+  } else throw e;
   process.exitCode = 1;
 }

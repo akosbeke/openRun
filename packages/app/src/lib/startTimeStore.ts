@@ -2,9 +2,9 @@ import { InvalidDocumentError, checkStartTimes, describeError } from '@plansays/
 import type { StartTimes } from '@plansays/training';
 import type { PlanStorage } from './planStore';
 
-export const START_TIMES_KEY = 'openrun.startTimes';
+export const START_TIMES_KEY = 'plansays.startTimes';
 // A copy of unreadable start times, written before others replace them
-export const START_TIMES_REJECTED_KEY = 'openrun.startTimes.rejected';
+export const START_TIMES_REJECTED_KEY = 'plansays.startTimes.rejected';
 
 // undefined: there are none
 export function loadStartTimes(

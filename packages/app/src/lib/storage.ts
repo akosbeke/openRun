@@ -5,6 +5,7 @@ import {
   createFileStorage,
   type FileStorage,
 } from './fileStorage';
+import { moveOldFiles, oldValueChanges } from './oldNames';
 import type { KeyChanges } from './restore/merge';
 import { commitStaged, finishStaged } from './restore/staged';
 import {
@@ -14,7 +15,7 @@ import {
   type TrackStore,
 } from './trackStore';
 import { DELETED_FLAG, capacitorWipeDevice } from './wipe/device';
-import { finishWipe, type Wiped } from './wipe/launch';
+import { errorName, finishWipe, type Wiped } from './wipe/launch';
 
 // Set natively by initStorage: iOS can clear WebView localStorage, so data lives in files there
 let fileStorage: FileStorage | undefined;
@@ -39,8 +40,9 @@ export function keepInstead(values: BrowserValues, tracks: TrackStore): void {
   browserTracks = tracks;
 }
 
-// A delete could not be finished: what is left must not be shown or added to
-let wipeFailed = false;
+// A delete could not be finished, so what is left must not be shown or added to. Or what an older
+// version stored could not be moved, and a new folder would keep it from being moved later
+let closed = false;
 
 // The browser deletes before it restarts, so only the news is left to read, once
 function webWiped(): Wiped | undefined {
@@ -54,25 +56,37 @@ function webWiped(): Wiped | undefined {
   }
 }
 
+// Rejects in a browser whose stored values could not be moved to their new names; none is lost
 // restored: this launch completed a restore
 // wiped: how a delete that was asked for ended; undefined without one
 export async function initStorage(): Promise<{ restored: boolean; wiped: Wiped | undefined }> {
-  if (!Capacitor.isNativePlatform()) return { restored: false, wiped: webWiped() };
+  if (!Capacitor.isNativePlatform()) {
+    moveOldValues();
+    return { restored: false, wiped: webWiped() };
+  }
   const backend = capacitorBackend();
   let restored = false;
   let readOnly = false;
   const wiped = await finishWipe(capacitorWipeDevice());
-  wipeFailed = wiped === 'failed';
-  if (!wipeFailed) {
+  closed = wiped === 'failed';
+  if (!closed) {
     try {
-      restored = await finishStaged(backend);
+      restored = await moveOldFiles();
+    } catch (e) {
+      closed = true;
+      console.error(`Could not move the stored data to its new names: ${errorName(e)}`);
+    }
+  }
+  if (!closed) {
+    try {
+      restored = (await finishStaged(backend)) || restored;
     } catch (e) {
       // Nothing may be saved over a half-finished restore; the next launch finishes it
       readOnly = true;
       console.error('Could not finish a restore; changes will not be saved.', e);
     }
   }
-  fileStorage = await createFileStorage(backend, { readOnly, empty: wipeFailed });
+  fileStorage = await createFileStorage(backend, { readOnly, empty: closed });
   return { restored, wiped };
 }
 
@@ -151,7 +165,7 @@ export function blockSaving(mark: Mark): void {
 
 // None on an iPhone, where the app alone writes its files
 function webValues(): ReadonlyMap<string, string | null> {
-  const keys = fileStorage ? [] : webKeys().filter((key) => key.startsWith('openrun'));
+  const keys = fileStorage ? [] : webKeys().filter((key) => key.startsWith('plansays'));
   return new Map(keys.map((key) => [key, readStorage.getItem(key)]));
 }
 
@@ -213,7 +227,7 @@ export const storedKeys = (): readonly string[] => fileStorage?.keys() ?? webKey
 
 // Tracks are files on iOS so they are not all loaded at launch; the browser keeps them in storage
 function unheldTrackStore(): TrackStore {
-  if (wipeFailed) return closedTrackStore;
+  if (closed) return closedTrackStore;
   if (fileStorage) return capacitorTrackStore();
   return browserTracks ?? webTrackStore({ ...readStorage, ...unheldStorage, keys: webKeys });
 }
@@ -254,6 +268,22 @@ function commitWeb(changes: KeyChanges): void {
     }
     throw e;
   }
+}
+
+// The old values go only once all the new ones are there, so a browser closed halfway loses none.
+// Without room for both, all or nothing
+function moveOldValues(): void {
+  const changes = oldValueChanges(webKeys(), readStorage.getItem);
+  if (!changes) return;
+  try {
+    for (const [key, value] of changes.set) browser.setItem(key, value);
+  } catch (e) {
+    if (!isStorageDenied(e)) throw e;
+    for (const key of changes.set.keys()) browser.removeItem(key);
+    commitWeb(changes);
+    return;
+  }
+  for (const key of changes.remove) browser.removeItem(key);
 }
 
 export type StorageHold = {

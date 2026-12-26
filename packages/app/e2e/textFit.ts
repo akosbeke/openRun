@@ -64,15 +64,15 @@ export const DATA = {
       before: plan,
     },
   ]),
-  'openrun.runSummaries': [{ ...summary, ...summarize(checkRunRecord(run)) }],
-  [`openrun.track.${run.id}`]: track,
-  'openrun.hr': { maxHr: 198 },
+  'plansays.runSummaries': [{ ...summary, ...summarize(checkRunRecord(run)) }],
+  [`plansays.track.${run.id}`]: track,
+  'plansays.hr': { maxHr: 198 },
 };
 
 // A plan in miles with the sessions of the longest names
 const marathon = generatePlan({ ...request('marathon315'), unit: 'mi' });
 export const LONG_NAMES = {
-  data: { ...storedPlan(marathon), 'openrun.unit': 'mi' },
+  data: { ...storedPlan(marathon), 'plansays.unit': 'mi' },
   sessions: (['long-mp-blocks', 'sharpener', 'cruise-1mi', 'cruise-1.5mi'] as const).map((nameId) =>
     sessionThat((s) => s.kind === 'run' && s.nameId === nameId, marathon),
   ),
@@ -121,9 +121,9 @@ export async function seed(page: Page, data: Record<string, unknown>, unit: 'km'
   // Before the app starts, as it would start a setup draft; only once, so later changes stay
   await page.addInitScript(
     ([items, u]) => {
-      if (localStorage.getItem('openrun.unit') !== null) return;
-      localStorage.setItem('openrun.unit', u);
-      localStorage.setItem('openrun.format', '7');
+      if (localStorage.getItem('plansays.unit') !== null) return;
+      localStorage.setItem('plansays.unit', u);
+      localStorage.setItem('plansays.format', '7');
       for (const [key, value] of Object.entries(items))
         localStorage.setItem(key, JSON.stringify(value));
     },

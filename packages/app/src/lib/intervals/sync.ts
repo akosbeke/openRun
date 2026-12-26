@@ -11,9 +11,9 @@ import type { AccessStore } from './access';
 import { IntervalsError } from './client';
 import type { Access, IntervalsClient } from './client';
 
-export const CONNECTION_KEY = 'openrun.intervals';
+export const CONNECTION_KEY = 'plansays.intervals';
 // Set while the app's workouts or its access still have to be removed after disconnecting or a delete
-export const REMOVE_KEY = 'openrun.intervals.removePending';
+export const REMOVE_KEY = 'plansays.intervals.removePending';
 // What it says. runs: the workouts, then the access. unsure: the same, but there may never have been a
 // connection. access: only the access is left. The athlete's id follows, when it is known
 type Removal = 'runs' | 'unsure' | 'access';

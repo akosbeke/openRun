@@ -63,7 +63,8 @@ export type LogPage = {
 export type Seen = Pick<Confirmed, 'version' | 'last'>;
 
 export type Client = {
-  probe(address: string): Promise<'openrun' | 'other' | 'offline'>;
+  // tooOld: a server this app can't work with until it is updated
+  probe(address: string): Promise<'plansays' | 'tooOld' | 'other' | 'offline'>;
   status(): Promise<ServerStatus | Refusal>;
   send(entry: QueueEntry, generation: string | undefined, seen: Seen): Promise<SendAnswer>;
   operations(
@@ -106,10 +107,14 @@ const MAX_WAITING = 100;
 
 const CHECK_TIMEOUT_MS = 5000;
 
-// A server before 0.5.0 refuses a session moved to another week. One before 0.4.0 drops the start
-// times of a whole upload. One before 0.2.0 knows only the format of the test versions: it refuses
-// this app's training, or keeps it in a database that a newer server refuses to open
-const MIN_SERVER_VERSION = '0.5.0';
+// A server before 0.6.0 knows only the names of openRun, as the app was called, and refuses the headers
+// and the sign-in of this app. One before 0.5.0 refuses a session moved to another week. One before
+// 0.4.0 drops the start times of a whole upload. One before 0.2.0 knows only the format of the test
+// versions: it refuses this app's training, or keeps it in a database that a newer server refuses to
+// open
+const MIN_SERVER_VERSION = '0.6.0';
+// How a server names itself, and how one before 0.6.0 did
+const SERVER_NAMES: readonly unknown[] = ['plansays', 'openrun'];
 
 // Only the error's name: its message may carry the address, the key or a body
 const trace = (what: string, e: unknown): void =>
@@ -187,7 +192,7 @@ export function createClient(opts: ClientOptions): Client {
   // connection can also drop between the checks
   async function tooOld(headers: Record<string, string>): Promise<boolean> {
     const answers = async () =>
-      (await probe(opts.address, AbortSignal.timeout(CHECK_TIMEOUT_MS))) === 'openrun';
+      typeof (await readHealth(opts.address, AbortSignal.timeout(CHECK_TIMEOUT_MS))) !== 'string';
     if (!(await answers())) return false;
     const signal = AbortSignal.timeout(CHECK_TIMEOUT_MS);
     try {
@@ -231,15 +236,16 @@ export function createClient(opts: ClientOptions): Client {
     path: string,
     init: { body?: unknown; auth?: boolean } = {},
   ): Promise<Reply | 'offline' | 'unauthorized' | 'updateServer'> {
-    const headers: Record<string, string> = { 'OpenRun-Client-Version': version };
+    const headers: Record<string, string> = { 'PlanSays-Client-Version': version };
     if (init.auth !== false) {
       if (!('session' in opts)) {
         const key = await opts.key();
         if (key === undefined) return 'unauthorized';
         headers.Authorization = `Bearer ${key}`;
-        if (opts.waiting) headers['OpenRun-Waiting'] = opts.waiting().slice(-MAX_WAITING).join(',');
+        if (opts.waiting)
+          headers['PlanSays-Waiting'] = opts.waiting().slice(-MAX_WAITING).join(',');
       }
-      headers['OpenRun-Time-Zone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      headers['PlanSays-Time-Zone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
     }
     const problem = await serverProblem();
     if (problem !== undefined) return problem;
@@ -251,7 +257,7 @@ export function createClient(opts: ClientOptions): Client {
         method,
         headers: {
           ...headers,
-          ...(language !== undefined && { 'OpenRun-Language': language }),
+          ...(language !== undefined && { 'PlanSays-Language': language }),
           ...(body !== undefined && { 'Content-Type': 'application/json' }),
         },
         ...(body !== undefined && { body }),
@@ -473,8 +479,8 @@ export function createClient(opts: ClientOptions): Client {
       grant_type: 'authorization_code',
       code,
       code_verifier: verifier,
-      client_id: 'openrun-app',
-      redirect_uri: 'openrun://connected',
+      client_id: 'plansays-app',
+      redirect_uri: 'run.plansays.app://connected',
     });
     let response: Response;
     try {
@@ -482,7 +488,7 @@ export function createClient(opts: ClientOptions): Client {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
-          'OpenRun-Client-Version': version,
+          'PlanSays-Client-Version': version,
         },
         body: form.toString(),
       });
@@ -503,12 +509,10 @@ export function createClient(opts: ClientOptions): Client {
       : 'refused';
   }
 
-  async function probe(
-    address: string,
-    signal?: AbortSignal,
-  ): Promise<'openrun' | 'other' | 'offline'> {
-    const health = await readHealth(address, signal);
-    return typeof health === 'string' ? health : 'openrun';
+  async function probe(address: string): ReturnType<Client['probe']> {
+    const health = await readHealth(address);
+    if (typeof health === 'string') return health;
+    return isAtLeast(health.server, MIN_SERVER_VERSION) ? 'plansays' : 'tooOld';
   }
 
   async function readHealth(
@@ -531,7 +535,7 @@ export function createClient(opts: ClientOptions): Client {
     }
     try {
       const body: unknown = await response.json();
-      if (isRecord(body) && body.app === 'openrun') return { server: body.server };
+      if (isRecord(body) && SERVER_NAMES.includes(body.app)) return { server: body.server };
     } catch (e) {
       trace('The server’s answer is not JSON', e);
     }

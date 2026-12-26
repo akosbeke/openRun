@@ -69,9 +69,9 @@ describe('readRestoreFile', () => {
     '[]',
     'null',
     '{"format":"other","version":1}',
-    '{"format":"openrun-export"}',
-    '{"format":"openrun-export","version":"1"}',
-    '{"format":"openrun-export","version":0}',
+    '{"format":"plansays-export"}',
+    '{"format":"plansays-export","version":"1"}',
+    '{"format":"plansays-export","version":0}',
   ])('refuses %s as not an export', (text) => {
     expect(read(text)).toBe('notExport');
   });

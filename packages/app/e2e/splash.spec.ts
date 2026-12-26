@@ -101,7 +101,7 @@ test.describe('in Hungarian', () => {
   });
 
   test('a failed start is told in the language chosen in the app', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('openrun.language', 'en'));
+    await page.addInitScript(() => localStorage.setItem('plansays.language', 'en'));
     await openWithoutApp(page);
     await expect(page.getByRole('status')).toContainText(FAILED);
     await expect(tryAgain(page)).toBeVisible();
@@ -174,7 +174,7 @@ for (const [theme, system, bg, ink] of [
 ] as const) {
   test(`the logo has the colours of the ${theme} theme on a ${system} system`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: system });
-    await page.addInitScript((t) => localStorage.setItem('openrun.theme', t), theme);
+    await page.addInitScript((t) => localStorage.setItem('plansays.theme', t), theme);
     await openSlowly(page);
     await page.clock.runFor(500);
     await expect(splash(page)).toHaveCSS('background-color', bg);
@@ -603,10 +603,10 @@ test('an error page ends the loading screen too', async ({ page }) => {
   await recordSplash(page, { inApp: true });
   await page.addInitScript(() => {
     // With the format stored, only the app itself reads the plan
-    localStorage.setItem('openrun.format', '7');
+    localStorage.setItem('plansays.format', '7');
     const getItem = Storage.prototype.getItem;
     Storage.prototype.getItem = function (key) {
-      if (key === 'openrun.plan') throw new TypeError('broken');
+      if (key === 'plansays.plan') throw new TypeError('broken');
       return getItem.call(this, key);
     };
   });

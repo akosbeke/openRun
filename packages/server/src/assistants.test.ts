@@ -36,7 +36,7 @@ let accountId: number;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'plansays-assistants-'));
-  db = openDatabase(join(dir, 'openrun.db'));
+  db = openDatabase(join(dir, 'plansays.db'));
   accountId = addAccount('Ada');
 });
 
@@ -143,7 +143,7 @@ describe('requireAssistant', () => {
 
   it('refuses an app device key', () => {
     const key = db.transaction(() =>
-      createDevice(db, { accountId, name: 'iPhone', client: 'openrun-app', now: START }),
+      createDevice(db, { accountId, name: 'iPhone', client: 'plansays-app', now: START }),
     );
     expect(refused(bearer(key)).status).toBe(401);
   });
@@ -166,7 +166,7 @@ describe('requireAssistant', () => {
 describe('revokeAssistant', () => {
   it('leaves an app device alone', () => {
     db.transaction(() =>
-      createDevice(db, { accountId, name: 'iPhone', client: 'openrun-app', now: START }),
+      createDevice(db, { accountId, name: 'iPhone', client: 'plansays-app', now: START }),
     );
     const id = (db.prepare('SELECT id FROM devices').get() as { id: number }).id;
     expect(db.transaction(() => revokeAssistant(db, id, START))).toBe(false);
@@ -218,7 +218,7 @@ describe('listAssistants', () => {
     const gone = connect({ name: 'Gone' });
     connect({ accountId: addAccount('Bo'), name: 'Other' });
     db.transaction(() => {
-      createDevice(db, { accountId, name: 'iPhone', client: 'openrun-app', now: START });
+      createDevice(db, { accountId, name: 'iPhone', client: 'plansays-app', now: START });
       revokeAssistant(db, gone.deviceId, START);
     });
     requireAssistant(db, CONFIG, bearer(first.accessToken), secondsLater(120));

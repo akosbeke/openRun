@@ -78,7 +78,7 @@ describe('ConnectSheet', () => {
       replaceAll: unused,
     };
     const { onResult } = show({ connect: (address) => connect(address, deps) });
-    fireEvent.change(field(), { target: { value: 'https://not-openrun.example.com' } });
+    fireEvent.change(field(), { target: { value: 'https://not-plansays.example.com' } });
     fireEvent.click(continueButton());
     await screen.findByText(
       'No Plan Says Run server answered at this address. Check it and try again.',

@@ -23,36 +23,36 @@ afterEach(() => vi.restoreAllMocks());
 
 it('keeps training out of the browser, and only the theme and the language in it', async () => {
   const { readWriteStorage, storedKeys } = await inMemory();
-  expect(readWriteStorage.setItem('openrun.plan', '{}')).toBe(true);
-  readWriteStorage.setItem('openrun.theme', 'dark');
-  readWriteStorage.setItem('openrun.language', 'hu');
+  expect(readWriteStorage.setItem('plansays.plan', '{}')).toBe(true);
+  readWriteStorage.setItem('plansays.theme', 'dark');
+  readWriteStorage.setItem('plansays.language', 'hu');
 
-  expect(readWriteStorage.getItem('openrun.plan')).toBe('{}');
-  expect(readWriteStorage.getItem('openrun.theme')).toBe('dark');
-  expect({ ...localStorage }).toEqual({ 'openrun.theme': 'dark', 'openrun.language': 'hu' });
-  expect(storedKeys()).toEqual(['openrun.plan']);
+  expect(readWriteStorage.getItem('plansays.plan')).toBe('{}');
+  expect(readWriteStorage.getItem('plansays.theme')).toBe('dark');
+  expect({ ...localStorage }).toEqual({ 'plansays.theme': 'dark', 'plansays.language': 'hu' });
+  expect(storedKeys()).toEqual(['plansays.plan']);
 
-  readWriteStorage.removeItem('openrun.theme');
-  readWriteStorage.removeItem('openrun.language');
-  readWriteStorage.removeItem('openrun.plan');
-  expect(readWriteStorage.getItem('openrun.plan')).toBeNull();
+  readWriteStorage.removeItem('plansays.theme');
+  readWriteStorage.removeItem('plansays.language');
+  readWriteStorage.removeItem('plansays.plan');
+  expect(readWriteStorage.getItem('plansays.plan')).toBeNull();
   expect(localStorage.length).toBe(0);
 });
 
 it('shows nothing that the browser holds under another key', async () => {
-  localStorage.setItem('openrun.plan', 'of another app at this address');
+  localStorage.setItem('plansays.plan', 'of another app at this address');
   const { readStorage } = await inMemory();
-  expect(readStorage.getItem('openrun.plan')).toBeNull();
+  expect(readStorage.getItem('plansays.plan')).toBeNull();
 });
 
 it('replaces values as a whole in memory too', async () => {
   const { holdStorage, readWriteStorage } = await inMemory();
-  readWriteStorage.setItem('openrun.hr', 'old');
+  readWriteStorage.setItem('plansays.hr', 'old');
   const hold = holdStorage();
-  await hold.commit({ set: new Map([['openrun.plan', '{}']]), remove: ['openrun.hr'] });
+  await hold.commit({ set: new Map([['plansays.plan', '{}']]), remove: ['plansays.hr'] });
   hold.release();
-  expect(readWriteStorage.getItem('openrun.plan')).toBe('{}');
-  expect(readWriteStorage.getItem('openrun.hr')).toBeNull();
+  expect(readWriteStorage.getItem('plansays.plan')).toBe('{}');
+  expect(readWriteStorage.getItem('plansays.hr')).toBeNull();
   expect(localStorage.length).toBe(0);
 });
 

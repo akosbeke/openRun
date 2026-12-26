@@ -20,7 +20,7 @@ const api = (page: Page, method: 'POST' | 'DELETE', data: unknown) =>
   page.request.fetch('/api/document', {
     method,
     data,
-    headers: { Origin: new URL(page.url()).origin, 'OpenRun-Client-Version': '0.5.0' },
+    headers: { Origin: new URL(page.url()).origin, 'PlanSays-Client-Version': '0.6.0' },
   });
 
 // The example runner's training in place of what the account has, as a phone replaces it

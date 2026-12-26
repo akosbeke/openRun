@@ -170,7 +170,7 @@ describe('connecting from an app in Hungarian, in an English browser', () => {
     expect(connect.page).toContain('<h1>Eszköz csatlakoztatása</h1>');
     expect(connect.page).toContain('<a href="/account?ui_locales=hu-HU">Mégse</a>');
     const pressed = await browser.post(action(connect.page), consentFields(connect.page), english);
-    expect(pressed.headers.get('location')).toMatch(/^openrun:\/\/connected\?code=/);
+    expect(pressed.headers.get('location')).toMatch(/^run\.plansays\.app:\/\/connected\?code=/);
   });
 
   it('stays Hungarian on every error page of sign-in', async () => {
@@ -262,7 +262,7 @@ describe('connecting from an app in Hungarian, in an English browser', () => {
       server.db
         .prepare(
           `INSERT INTO devices (account_id, key_hash, name, client, created_at)
-           VALUES (2, 'k', 'iPad', 'openrun-app', 'now') RETURNING id`,
+           VALUES (2, 'k', 'iPad', 'plansays-app', 'now') RETURNING id`,
         )
         .get()?.['id'],
     );

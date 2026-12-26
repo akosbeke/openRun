@@ -9,9 +9,9 @@ import { createNewestQueue } from '../newestQueue';
 import type { PlanStorage } from '../planStore';
 import { errorName } from '../wipe/launch';
 
-export const ON_KEY = 'openrun.calendar.on';
+export const ON_KEY = 'plansays.calendar.on';
 // Set while the calendar still has to be removed after turning off or a delete
-export const REMOVE_KEY = 'openrun.calendar.removePending';
+export const REMOVE_KEY = 'plansays.calendar.removePending';
 
 type Read = Pick<PlanStorage, 'getItem'>;
 export const isCalendarOn = (storage: Read): boolean => storage.getItem(ON_KEY) === '1';

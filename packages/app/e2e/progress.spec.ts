@@ -38,7 +38,7 @@ async function seedRuns(page: Page, runs: readonly { id: string; date: string; k
         hasTrack: false,
         bests: [],
       }));
-      localStorage.setItem('openrun.runSummaries', JSON.stringify(saved));
+      localStorage.setItem('plansays.runSummaries', JSON.stringify(saved));
     },
     { record: run, runs },
   );

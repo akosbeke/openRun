@@ -28,8 +28,8 @@ final class PickedFilesTests: XCTestCase {
     }
 
     func testRemovesEveryPickedFileAndNothingElse() throws {
-        try write("WKFileUploadPanel-a/openrun-restore.json")
-        try write("WKFileUploadPanel-b/openrun.json")
+        try write("WKFileUploadPanel-a/plansays-restore.json")
+        try write("WKFileUploadPanel-b/plansays.json")
         try write("WebKit/cache")
         try write("my-WKFileUploadPanel/kept.json")
         try removePickedFiles(in: directory)
@@ -48,7 +48,7 @@ final class PickedFilesTests: XCTestCase {
     }
 
     func testThrowsWhenAFileCannotBeRemoved() throws {
-        try write("WKFileUploadPanel-a/openrun.json")
+        try write("WKFileUploadPanel-a/plansays.json")
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: directory.path)
         XCTAssertThrowsError(try removePickedFiles(in: directory))
     }

@@ -3,7 +3,7 @@ import type { IsoDate, Plan } from '@plansays/engine';
 import { findSession } from '../dates';
 import type { PlanStorage } from '../planStore';
 
-export const INDOOR_KEY = 'openrun.watch.indoor';
+export const INDOOR_KEY = 'plansays.watch.indoor';
 
 export function loadIndoor(storage: Pick<PlanStorage, 'getItem'>): string[] {
   const stored = storage.getItem(INDOOR_KEY);

@@ -27,7 +27,7 @@ test.describe('planned activity', () => {
     }, storedPlan(plan));
     const sessions = () =>
       page.evaluate(() => {
-        const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+        const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
         return plan.weeks.flatMap((w: { sessions: unknown[] }) => w.sessions) as Session[];
       });
     const longRun = (all: Session[]) =>

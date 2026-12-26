@@ -1,7 +1,8 @@
 import type { IsoDate } from '@plansays/engine';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import exportText from '../../../training/src/fixtures/format6/export.json?raw';
-import phone from '../../../training/src/fixtures/format6/phone.json';
+import savedPhone from '../../../training/src/fixtures/format6/phone.json';
+import { movedPhone } from '../test/oldPhone';
 import type { ExportSnapshot } from './export/collect';
 import { PLAN_KEY, PLAN_VERSION, loadPlan } from './planStore';
 import { mergeRestore } from './restore/merge';
@@ -13,6 +14,7 @@ import { loadTrainingDocument } from './trainingStore';
 
 // Files with what app 0.4.0 added to format 5 (see packages/training/src/format6.test.ts)
 const today = '2026-12-14' as IsoDate;
+const phone = movedPhone(savedPhone);
 
 const storageOf = (values: Record<string, string>) => ({
   getItem: (key: string) => values[key] ?? null,
@@ -36,9 +38,9 @@ it('the start times on a phone are read as they are', () => {
   const storage = storageOf(phone);
   const setItem = vi.fn(() => true);
   expect(checkStoredFormat({ ...storage, setItem })).toBe('ok');
-  expect(setItem.mock.calls).toEqual([['openrun.format', '7']]);
+  expect(setItem.mock.calls).toEqual([['plansays.format', '7']]);
   expect(loadTrainingDocument(storage, today).doc.startTimes).toEqual(
-    JSON.parse(phone[START_TIMES_KEY]),
+    JSON.parse(phone[START_TIMES_KEY] ?? ''),
   );
 });
 
@@ -59,7 +61,7 @@ it('a plan on a phone is read as it is, with the one after it', () => {
 
 it('a phone keeps the start times of its server and one that waits to be sent', () => {
   const state = loadSyncState(storageOf(phone), today);
-  expect(state).toEqual(JSON.parse(phone[SYNC_KEY]));
+  expect(state).toEqual(JSON.parse(phone[SYNC_KEY] ?? ''));
   if (typeof state !== 'object') throw new Error('expected the state of the sync');
   const waiting = state.queue.map(({ operation }) => {
     if (operation.op !== 'setStartTime') throw new Error(`unexpected ${operation.op}`);
@@ -67,7 +69,7 @@ it('a phone keeps the start times of its server and one that waits to be sent', 
   });
   expect(waiting).toHaveLength(1);
   expect({ ...state.confirmed.doc.startTimes, ...Object.fromEntries(waiting) }).toEqual(
-    JSON.parse(phone[START_TIMES_KEY]),
+    JSON.parse(phone[START_TIMES_KEY] ?? ''),
   );
 });
 

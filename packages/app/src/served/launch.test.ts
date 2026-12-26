@@ -16,7 +16,7 @@ const doc: TrainingDocument = {
   unit: 'mi',
 };
 const json = (code: number, body: unknown) => new Response(JSON.stringify(body), { status: code });
-const status = { account: 'Ana', minimumClient: '0.5.0' };
+const status = { account: 'Ana', minimumClient: '0.6.0' };
 const stored = (document: TrainingDocument, version: number) =>
   json(200, { generation: 'gen-1', version, document });
 
@@ -38,7 +38,7 @@ beforeEach(() => {
   requests = [];
   vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
     const path = input.slice(window.location.origin.length);
-    if (path === '/health') return json(200, { app: 'openrun', server: '0.5.0' });
+    if (path === '/health') return json(200, { app: 'plansays', server: '0.6.0' });
     requests.push({ path, init });
     const answer = answers[`${init.method} ${path}`]?.shift();
     if (answer === undefined) throw new Error(`no answer for ${init.method} ${path}`);

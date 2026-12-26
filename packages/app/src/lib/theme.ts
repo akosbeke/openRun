@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { AppSettings, type Theme } from '@plansays/capacitor-watch';
 import { readStorage, writeStorage } from './storage';
 
-export const THEME_KEY = 'openrun.theme';
+export const THEME_KEY = 'plansays.theme';
 
 export function loadTheme(storage: Pick<typeof readStorage, 'getItem'>): Theme {
   const stored = storage.getItem(THEME_KEY);

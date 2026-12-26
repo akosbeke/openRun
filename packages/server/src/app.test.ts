@@ -19,7 +19,7 @@ describe('the app', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       status: 'ok',
-      app: 'openrun',
+      app: 'plansays',
       server: SYNC_VERSION,
       version: '1.2.3+28247f5b',
     });

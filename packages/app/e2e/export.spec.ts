@@ -14,7 +14,7 @@ test.describe('export', () => {
 
     expect(file.suggestedFilename()).toMatch(/^plan-says-run-\d{4}-\d{2}-\d{2}\.json$/);
     const data = JSON.parse(await readFile(await file.path(), 'utf8'));
-    expect(data.format).toBe('openrun-export');
+    expect(data.format).toBe('plansays-export');
     expect(data.training.plan.request.kind).toBe('race');
     await expect(page.getByRole('button', { name: /^Export everything JSON/ })).toBeEnabled();
   });
@@ -38,9 +38,9 @@ test.describe('export', () => {
     await createRacePlan(page);
     await page.addInitScript((record) => {
       const { track, ...summary } = record;
-      localStorage.setItem(`openrun.track.${record.id}`, JSON.stringify(track));
+      localStorage.setItem(`plansays.track.${record.id}`, JSON.stringify(track));
       localStorage.setItem(
-        'openrun.runSummaries',
+        'plansays.runSummaries',
         JSON.stringify([{ ...summary, hasTrack: true, bests: [] }]),
       );
     }, run);

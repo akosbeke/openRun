@@ -95,7 +95,7 @@ test.describe('the Plan tab', () => {
           for (const [key, value] of Object.entries(items))
             localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
         },
-        { ...storedPlan(plan), 'openrun.unit': unit },
+        { ...storedPlan(plan), 'plansays.unit': unit },
       );
       await page.goto('/#/plan');
       await expectStill(page);
@@ -133,7 +133,7 @@ test.describe('the Plan tab', () => {
         for (const [key, value] of Object.entries(items))
           localStorage.setItem(key, JSON.stringify(value));
       },
-      { ...storedPlan(plan), 'openrun.archive': ['past'], 'openrun.archive.past': past },
+      { ...storedPlan(plan), 'plansays.archive': ['past'], 'plansays.archive.past': past },
     );
     await page.goto('/#/past/past');
 
@@ -170,7 +170,7 @@ test('in Hungarian only the names of Plan Says Run get hyphens', async ({ page }
       ...Object.fromEntries(
         Object.entries(storedPlan(longPlan('km', typed))).map(([k, v]) => [k, JSON.stringify(v)]),
       ),
-      'openrun.language': 'hu',
+      'plansays.language': 'hu',
     },
   );
   const race = longPlan('km', typed)

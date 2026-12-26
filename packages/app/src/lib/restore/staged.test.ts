@@ -4,27 +4,27 @@ import type { KeyChanges } from './merge';
 import { commitStaged, finishStaged } from './staged';
 
 const OLD = {
-  'openrun.plan': 'old plan',
-  'openrun.runSummaries': 'old runs',
-  'openrun.unit': 'km',
-  'openrun.setupDraft': 'old draft',
+  'plansays.plan': 'old plan',
+  'plansays.runSummaries': 'old runs',
+  'plansays.unit': 'km',
+  'plansays.setupDraft': 'old draft',
 };
 const NEW = {
-  'openrun.plan': 'new plan',
-  'openrun.runSummaries': 'new runs',
-  'openrun.unit': 'km',
-  'openrun.fitness': 'new fitness',
+  'plansays.plan': 'new plan',
+  'plansays.runSummaries': 'new runs',
+  'plansays.unit': 'km',
+  'plansays.fitness': 'new fitness',
 };
 const CHANGES: KeyChanges = {
   set: new Map([
-    ['openrun.plan', 'new plan'],
-    ['openrun.runSummaries', 'new runs'],
-    ['openrun.fitness', 'new fitness'],
+    ['plansays.plan', 'new plan'],
+    ['plansays.runSummaries', 'new runs'],
+    ['plansays.fitness', 'new fitness'],
   ]),
-  remove: ['openrun.setupDraft', 'openrun.import'],
+  remove: ['plansays.setupDraft', 'plansays.import'],
 };
-const MARKER = 'openrun.restore.marker';
-const staged = (key: string) => `openrun.restore.${key}.staged`;
+const MARKER = 'plansays.restore.marker';
+const staged = (key: string) => `plansays.restore.${key}.staged`;
 
 const filesOf = (state: Record<string, string>) =>
   new Map(Object.entries(state).map(([key, value]) => [`${key}.json`, value]));
@@ -81,7 +81,7 @@ function dyingBackend(files: Map<string, string>, n: number) {
 
 async function stateOf(files: Map<string, string>): Promise<Record<string, string>> {
   const storage = await createFileStorage(healthyBackend(files));
-  const keys = new Set([...Object.keys(OLD), ...Object.keys(NEW), 'openrun.import']);
+  const keys = new Set([...Object.keys(OLD), ...Object.keys(NEW), 'plansays.import']);
   return Object.fromEntries(
     [...keys].flatMap((key) => {
       const value = storage.getItem(key);
@@ -91,7 +91,7 @@ async function stateOf(files: Map<string, string>): Promise<Record<string, strin
 }
 
 const restoreFiles = (files: Map<string, string>) =>
-  [...files.keys()].filter((name) => name.startsWith('openrun.restore'));
+  [...files.keys()].filter((name) => name.startsWith('plansays.restore'));
 
 async function restore(backend: FileBackend): Promise<void> {
   await commitStaged(backend, CHANGES);
@@ -130,7 +130,7 @@ describe('staged restore', () => {
         const state = await stateOf(files);
         expect([OLD, NEW], `killed at ${n}, then at ${m}`).toContainEqual(state);
         expect(restoreFiles(files)).toEqual([]);
-        ends.add(JSON.stringify(state['openrun.plan']));
+        ends.add(JSON.stringify(state['plansays.plan']));
       }
     }
     expect(ends.size).toBe(2);
@@ -195,8 +195,8 @@ describe('staged restore', () => {
   it('does not let a marker left by an earlier commit decide a later one', async () => {
     const files = filesOf(OLD);
     await commitStaged(healthyBackend(files), {
-      set: new Map([['openrun.plan', 'earlier plan']]),
-      remove: ['openrun.unit'],
+      set: new Map([['plansays.plan', 'earlier plan']]),
+      remove: ['plansays.unit'],
     });
     const stagedWrite = 2; // after the marker's removal and one staged value
     await expect(commitStaged(dyingBackend(files, stagedWrite).backend, CHANGES)).rejects.toThrow(
@@ -208,27 +208,27 @@ describe('staged restore', () => {
 
   it('clears a staged file the marker does not name', async () => {
     const files = filesOf(OLD);
-    files.set(staged('openrun.theme'), 'dark');
+    files.set(staged('plansays.theme'), 'dark');
     await restore(healthyBackend(files));
     expect(files).toEqual(filesOf(NEW));
   });
 
   it('finishes nothing without a marker, and clears staged files', async () => {
     const files = filesOf(OLD);
-    files.set(staged('openrun.plan'), 'new plan');
+    files.set(staged('plansays.plan'), 'new plan');
     expect(await finishStaged(healthyBackend(files))).toBe(false);
     expect(files).toEqual(filesOf(OLD));
   });
 
   it.each([
-    ['half-written', '{"set":["openrun.plan"],"rem'],
+    ['half-written', '{"set":["plansays.plan"],"rem'],
     ['empty', ''],
     ['null', 'null'],
-    ['without a remove list', '{"set":["openrun.plan"]}'],
-    ['with a key that is not text', '{"set":["openrun.plan",1],"remove":[]}'],
+    ['without a remove list', '{"set":["plansays.plan"]}'],
+    ['with a key that is not text', '{"set":["plansays.plan",1],"remove":[]}'],
   ])('ignores a marker that is %s', async (_case, marker) => {
     const files = filesOf(OLD);
-    files.set(staged('openrun.plan'), 'new plan');
+    files.set(staged('plansays.plan'), 'new plan');
     files.set(MARKER, marker);
     expect(await finishStaged(healthyBackend(files))).toBe(false);
     expect(files).toEqual(filesOf(OLD));

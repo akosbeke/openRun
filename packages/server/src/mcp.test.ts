@@ -127,7 +127,7 @@ const make = (body: OperationBody): Operation => makeOperation(body, { today: TO
 
 async function phoneSend(op: Operation, key = phone): Promise<number> {
   const status = await fetch(`${server.url}/api/document`, {
-    headers: { Authorization: `Bearer ${key}`, 'OpenRun-Client-Version': '0.5.0' },
+    headers: { Authorization: `Bearer ${key}`, 'PlanSays-Client-Version': '0.6.0' },
   });
   const stored =
     status.status === 200
@@ -142,7 +142,7 @@ async function phoneSend(op: Operation, key = phone): Promise<number> {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${key}`,
-      'OpenRun-Client-Version': '0.5.0',
+      'PlanSays-Client-Version': '0.6.0',
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
@@ -164,8 +164,8 @@ async function phoneSpeaks(language: string, key = phone): Promise<void> {
   const res = await fetch(`${server.url}/api/status`, {
     headers: {
       Authorization: `Bearer ${key}`,
-      'OpenRun-Client-Version': '0.5.0',
-      'OpenRun-Language': language,
+      'PlanSays-Client-Version': '0.6.0',
+      'PlanSays-Language': language,
     },
   });
   expect(res.status).toBe(200);
@@ -250,12 +250,12 @@ describe('the /mcp transport', () => {
     expect(res.text).toBe('');
   });
 
-  it('initializes as openrun with the coach instructions', async () => {
+  it('initializes as plansays with the coach instructions', async () => {
     const res = await post(rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {} }));
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/^application\/json/);
     expect(res.body.result.serverInfo).toEqual({
-      name: 'openrun',
+      name: 'plansays',
       title: 'Plan Says Run',
       version: '1.2.3+28247f5b',
     });
@@ -467,8 +467,8 @@ describe('the coach tools on /mcp', () => {
     await fetch(`${server.url}/api/status`, {
       headers: {
         Authorization: `Bearer ${phone}`,
-        'OpenRun-Client-Version': '0.5.0',
-        'OpenRun-Time-Zone': 'Europe/Budapest',
+        'PlanSays-Client-Version': '0.6.0',
+        'PlanSays-Time-Zone': 'Europe/Budapest',
       },
     });
     server.clock.set(new Date('2026-12-21T23:30:00Z'));
@@ -490,7 +490,7 @@ describe('the coach tools on /mcp', () => {
     ).generation;
     const pull = await fetch(
       `${server.url}/api/operations?generation=${generation}&after=${before}`,
-      { headers: { Authorization: `Bearer ${phone}`, 'OpenRun-Client-Version': '0.5.0' } },
+      { headers: { Authorization: `Bearer ${phone}`, 'PlanSays-Client-Version': '0.6.0' } },
     );
     const { operations } = (await pull.json()) as {
       operations: { id: string; operation: Operation }[];

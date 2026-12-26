@@ -5,7 +5,7 @@ test.describe('shortening a session', () => {
   test('a long run is shortened through the preview and keeps its page', async ({ page }) => {
     await createRacePlan(page);
     const id = await page.evaluate((today) => {
-      const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+      const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
       const sessions = plan.weeks.flatMap((w: { sessions: unknown[] }) => w.sessions);
       return sessions.find(
         (s: { kind: string; templateId: string; date: string }) =>

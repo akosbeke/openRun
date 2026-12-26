@@ -24,7 +24,7 @@ const stored = (page: Page, key: string): Promise<unknown> =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), key);
 
 export const marker = (page: Page) =>
-  stored(page, 'openrun-demo') as Promise<{ day: string; build: string }>;
+  stored(page, 'plansays-demo') as Promise<{ day: string; build: string }>;
 
 export async function openExample(page: Page) {
   await page.goto('/');
@@ -34,9 +34,9 @@ export async function openExample(page: Page) {
 export async function readExample(page: Page): Promise<Example> {
   type StoredPlan = { plan: { weeks: { sessions: Stored[] }[] } };
   const { day } = await marker(page);
-  const current = (await stored(page, 'openrun.plan')) as StoredPlan;
-  const base = (await stored(page, 'openrun.archive.demo-base')) as StoredPlan;
-  const runs = (await stored(page, 'openrun.runSummaries')) as (Stored & {
+  const current = (await stored(page, 'plansays.plan')) as StoredPlan;
+  const base = (await stored(page, 'plansays.archive.demo-base')) as StoredPlan;
+  const runs = (await stored(page, 'plansays.runSummaries')) as (Stored & {
     planned?: { reps: { kph?: number }[] };
   })[];
   const sessions = ({ plan }: StoredPlan) => plan.weeks.flatMap((week) => week.sessions);

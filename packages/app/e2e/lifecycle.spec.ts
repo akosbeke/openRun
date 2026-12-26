@@ -8,7 +8,7 @@ import { expect, test } from './test';
 // The day after the stored plan's race, as a Date at noon
 async function dayAfterRace(page: Page): Promise<{ raceDate: string; after: Date }> {
   const raceDate = await page.evaluate(() => {
-    const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+    const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
     return plan.request.race.date as string;
   });
   const after = new Date(`${raceDate}T12:00:00`);
@@ -69,11 +69,11 @@ test.describe('plan lifecycle', () => {
     await page.clock.setFixedTime(new Date('2026-12-31T12:00:00'));
     await page.addInitScript(
       (items) => {
-        if (localStorage.getItem('openrun.plan') !== null) return;
+        if (localStorage.getItem('plansays.plan') !== null) return;
         for (const [key, value] of Object.entries(items))
           localStorage.setItem(key, JSON.stringify(value));
       },
-      { ...stored, 'openrun.plan': { ...stored['openrun.plan'], lined } },
+      { ...stored, 'plansays.plan': { ...stored['plansays.plan'], lined } },
     );
     await page.goto('/#/plans');
     const next = page.getByRole('region', { name: 'Next' });

@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, renameSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 
 // Index = version - 1. Append only; never edit an entry that has shipped.
@@ -135,6 +135,8 @@ CREATE TABLE calendar_links (
   created_at TEXT NOT NULL
 ) STRICT;
 `,
+  // The app's client id from when it was called openRun
+  "UPDATE devices SET client = 'plansays-app' WHERE client = 'openrun-app'",
 ];
 const FIRST_READABLE_VERSION = 3;
 
@@ -156,6 +158,11 @@ export class OldTrainingDataError extends Error {
       `The training data in ${dataDir} is from an earlier test version of Plan Says Run and can't be upgraded. Move the folder away and start with an empty one.`,
     );
   }
+}
+
+/** The data folder is not as a server leaves it, and only its owner can say what to keep. */
+export class UnclearDatabaseError extends Error {
+  override name = 'UnclearDatabaseError';
 }
 
 const userVersion = (db: DatabaseSync) =>
@@ -235,6 +242,37 @@ export class Database {
   close(): void {
     this.#db.close();
   }
+}
+
+const DATABASE_FILE = 'plansays.db';
+// Its name up to version 1.0.1
+const OLD_DATABASE_FILE = 'openrun.db';
+
+/** Where the database of a data folder is. Renames one of an earlier version, at the first start. */
+export function databaseFile(dataDir: string): string {
+  const file = join(dataDir, DATABASE_FILE);
+  const old = join(dataDir, OLD_DATABASE_FILE);
+  if (!existsSync(old)) return file;
+  if (existsSync(file)) {
+    throw new UnclearDatabaseError(
+      `${dataDir} holds both ${DATABASE_FILE} and ${OLD_DATABASE_FILE}, its name up to version 1.0.1. Move the one you don't want to keep to another folder, with its -wal and -shm files.`,
+    );
+  }
+  refuseOldTraining(old);
+  // Closing the last connection writes everything into the one file and removes the write-ahead log
+  const db = new DatabaseSync(old);
+  try {
+    db.exec('PRAGMA busy_timeout = 5000; PRAGMA wal_checkpoint(TRUNCATE);');
+  } finally {
+    db.close();
+  }
+  if (existsSync(`${old}-wal`)) {
+    throw new UnclearDatabaseError(
+      `${old} is still in use. Stop the other server that uses it, then start this one again.`,
+    );
+  }
+  renameSync(old, file);
+  return file;
 }
 
 export function openDatabase(file: string, migrations: readonly string[] = MIGRATIONS): Database {

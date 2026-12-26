@@ -2,7 +2,7 @@ import { OFFERED, pickLanguage } from '@plansays/text';
 import type { Language } from '@plansays/text';
 import type { readStorage, writeStorage } from './storage';
 
-export const LANGUAGE_KEY = 'openrun.language';
+export const LANGUAGE_KEY = 'plansays.language';
 
 // device: the first language of the phone or browser that Plan Says Run has
 export type LanguageChoice = 'device' | Language;

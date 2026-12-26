@@ -91,7 +91,7 @@ test.describe('run log and pace check', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await createRacePlan(page);
     // Every paced run of the plan, logged on target
-    const stored = await page.evaluate(() => localStorage.getItem('openrun.plan') ?? '{}');
+    const stored = await page.evaluate(() => localStorage.getItem('plansays.plan') ?? '{}');
     const data = JSON.parse(stored) as { plan: Plan };
     const log = data.plan.weeks
       .flatMap((w) => w.sessions)
@@ -106,7 +106,7 @@ test.describe('run log and pace check', () => {
       }));
     const lastDate = log.at(-1)?.date;
     const seeded = JSON.stringify({ ...data, plan: { ...data.plan, log } });
-    await page.evaluate((text) => localStorage.setItem('openrun.plan', text), seeded);
+    await page.evaluate((text) => localStorage.setItem('plansays.plan', text), seeded);
     expect(lastDate).toBeDefined();
     await page.clock.setFixedTime(new Date(`${lastDate}T12:00:00`));
     await page.goto('/#/insights');

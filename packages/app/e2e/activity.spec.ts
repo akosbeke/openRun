@@ -17,11 +17,11 @@ test.describe('Activity', () => {
 
     // Seed once: a reload after the delete must not bring the run back
     await page.addInitScript((record) => {
-      if (localStorage.getItem('openrun.runSummaries') !== null) return;
+      if (localStorage.getItem('plansays.runSummaries') !== null) return;
       const { track, ...summary } = record;
-      localStorage.setItem(`openrun.track.${record.id}`, JSON.stringify(track));
+      localStorage.setItem(`plansays.track.${record.id}`, JSON.stringify(track));
       localStorage.setItem(
-        'openrun.runSummaries',
+        'plansays.runSummaries',
         JSON.stringify([{ ...summary, hasTrack: true, bests: [] }]),
       );
     }, run);
@@ -58,7 +58,7 @@ test.describe('Activity', () => {
     await expect(page.getByRole('link', { name: /Split tempo/ })).toHaveCount(0);
 
     expect(
-      await page.evaluate((id) => localStorage.getItem(`openrun.track.${id}`), run.id),
+      await page.evaluate((id) => localStorage.getItem(`plansays.track.${id}`), run.id),
     ).toBeNull();
 
     await page.reload();
@@ -81,7 +81,7 @@ test.describe('Activity', () => {
       };
     });
     await page.evaluate(
-      (text) => localStorage.setItem('openrun.runSummaries', text),
+      (text) => localStorage.setItem('plansays.runSummaries', text),
       JSON.stringify(runs),
     );
     await page.reload();
@@ -114,7 +114,7 @@ test.describe('Activity', () => {
       };
     });
     await page.evaluate(
-      (text) => localStorage.setItem('openrun.runSummaries', text),
+      (text) => localStorage.setItem('plansays.runSummaries', text),
       JSON.stringify(runs),
     );
     await page.goto('/#/activities');
@@ -147,7 +147,7 @@ test.describe('Activity', () => {
       ascentM: 640,
     };
     await page.evaluate(
-      (text) => localStorage.setItem('openrun.activities', text),
+      (text) => localStorage.setItem('plansays.activities', text),
       JSON.stringify([hike]),
     );
     await seedRun(page);
@@ -200,7 +200,7 @@ test.describe('Activity', () => {
   test('Back from the zones keeps the place on a run', async ({ page }) => {
     await createRacePlan(page);
     await seedRun(page);
-    await page.evaluate(() => localStorage.setItem('openrun.hr', JSON.stringify({ maxHr: 198 })));
+    await page.evaluate(() => localStorage.setItem('plansays.hr', JSON.stringify({ maxHr: 198 })));
     await page.reload();
     await tab(page, 'Activity').click();
     await page.getByRole('link', { name: /Split tempo/ }).click();

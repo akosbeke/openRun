@@ -40,7 +40,7 @@ export interface AppDeps {
 export function createApp(deps: AppDeps): Server {
   const router = new Router();
   router.get('/health', () =>
-    json(200, { status: 'ok', app: 'openrun', server: SYNC_VERSION, version: deps.version }),
+    json(200, { status: 'ok', app: 'plansays', server: SYNC_VERSION, version: deps.version }),
   );
   router.get('/style.css', () => ({
     status: 200,

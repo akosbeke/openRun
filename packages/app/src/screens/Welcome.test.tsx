@@ -311,7 +311,7 @@ describe('Welcome, where your training lives', () => {
     fireEvent.change(screen.getByLabelText('Choose a file to restore'), {
       target: {
         files: [
-          new File([JSON.stringify(exampleJson)], 'openrun.json', { type: 'application/json' }),
+          new File([JSON.stringify(exampleJson)], 'plansays.json', { type: 'application/json' }),
         ],
       },
     });
@@ -333,7 +333,7 @@ describe('Welcome, where your training lives', () => {
     fireEvent.change(screen.getByLabelText('Choose a file to restore'), {
       target: {
         files: [
-          new File([JSON.stringify(exampleJson)], 'openrun.json', { type: 'application/json' }),
+          new File([JSON.stringify(exampleJson)], 'plansays.json', { type: 'application/json' }),
         ],
       },
     });

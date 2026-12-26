@@ -18,7 +18,7 @@ const codedError = (code: string) => Object.assign(new Error(code), { code });
 afterEach(() => vi.resetAllMocks());
 
 describe('web track store', () => {
-  it('round-trips a track through openrun.track.<id>', async () => {
+  it('round-trips a track through plansays.track.<id>', async () => {
     const data = new Map<string, string>();
     const store = webTrackStore({
       getItem: (k) => data.get(k) ?? null,
@@ -27,7 +27,7 @@ describe('web track store', () => {
       keys: () => [...data.keys()],
     });
     await store.write('a', '[1]');
-    expect(data.get('openrun.track.a')).toBe('[1]');
+    expect(data.get('plansays.track.a')).toBe('[1]');
     expect(await store.read('a')).toBe('[1]');
     await store.remove('a');
     expect(await store.read('a')).toBeUndefined();
@@ -40,7 +40,7 @@ describe('web track store list', () => {
       getItem: () => null,
       setItem: () => true,
       removeItem: () => true,
-      keys: () => ['openrun.track.a', 'openrun.runSummaries', 'openrun.track.b'],
+      keys: () => ['plansays.track.a', 'plansays.runSummaries', 'plansays.track.b'],
     });
     expect(await store.list()).toEqual(['a', 'b']);
   });
@@ -74,7 +74,7 @@ describe('capacitor track store', () => {
     fs.readFile.mockResolvedValueOnce({ data: '[1]' });
     expect(await capacitorTrackStore().read('a')).toBe('[1]');
     expect(fs.readFile).toHaveBeenCalledWith({
-      path: 'openrun-tracks/a.json',
+      path: 'plansays-tracks/a.json',
       directory: 'LIBRARY',
       encoding: 'utf8',
     });

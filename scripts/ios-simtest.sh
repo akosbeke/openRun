@@ -167,7 +167,7 @@ write_plan() {
   local data days_back=0
   data="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
   case "$1" in ServerConnectUITests/*) days_back=7 ;; esac
-  node "$root/packages/app/scripts/simtestPlan.ts" "$data/Library/openrun" "$days_back"
+  node "$root/packages/app/scripts/simtestPlan.ts" "$data/Library/plansays" "$days_back"
 }
 
 check_file() {
@@ -180,29 +180,29 @@ check_files() {
   data="$(xcrun simctl get_app_container "$udid" "$bundle_id" data)"
   case "$1" in
     RunScreenTests/testRunScreensShowWhatHealthHas)
-      check_file "$data/Library/openrun/openrun.runSummaries.json"
-      [ "$(grep -oE '"id":"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}"' "$data/Library/openrun/openrun.runSummaries.json" | wc -l)" -eq 3 ] || { echo "openrun.runSummaries.json should list three runs" >&2; exit 1; }
-      [ "$(find "$data/Library/openrun-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 3 ] || { echo "Expected three openrun-tracks/<id>.json files" >&2; exit 1; }
+      check_file "$data/Library/plansays/plansays.runSummaries.json"
+      [ "$(grep -oE '"id":"[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}"' "$data/Library/plansays/plansays.runSummaries.json" | wc -l)" -eq 3 ] || { echo "plansays.runSummaries.json should list three runs" >&2; exit 1; }
+      [ "$(find "$data/Library/plansays-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 3 ] || { echo "Expected three plansays-tracks/<id>.json files" >&2; exit 1; }
       ;;
     DeletionTests/*)
-      check_file "$data/Library/openrun/openrun.runSummaries.json"
-      [ "$(tr -d '[:space:]' < "$data/Library/openrun/openrun.runSummaries.json")" = "[]" ] || { echo "openrun.runSummaries.json should be empty" >&2; exit 1; }
-      [ "$(find "$data/Library/openrun-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 0 ] || { echo "A deleted run's openrun-tracks/<id>.json file is left" >&2; exit 1; }
+      check_file "$data/Library/plansays/plansays.runSummaries.json"
+      [ "$(tr -d '[:space:]' < "$data/Library/plansays/plansays.runSummaries.json")" = "[]" ] || { echo "plansays.runSummaries.json should be empty" >&2; exit 1; }
+      [ "$(find "$data/Library/plansays-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 0 ] || { echo "A deleted run's plansays-tracks/<id>.json file is left" >&2; exit 1; }
       ;;
     DeleteDataTests/*)
-      [ ! -e "$data/Library/openrun-delete" ] || { echo "The delete marker Library/openrun-delete is left" >&2; exit 1; }
-      [ "$(find "$data/Library/openrun-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 0 ] || { echo "An openrun-tracks/<id>.json file is left after the delete" >&2; exit 1; }
-      local runs="$data/Library/openrun/openrun.runSummaries.json"
-      [ ! -e "$runs" ] || [ "$(tr -d '[:space:]' < "$runs")" = "[]" ] || { echo "openrun.runSummaries.json should be missing or empty" >&2; exit 1; }
-      check_file "$data/Library/openrun/openrun.plan.json"
+      [ ! -e "$data/Library/plansays-delete" ] || { echo "The delete marker Library/plansays-delete is left" >&2; exit 1; }
+      [ "$(find "$data/Library/plansays-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 0 ] || { echo "A plansays-tracks/<id>.json file is left after the delete" >&2; exit 1; }
+      local runs="$data/Library/plansays/plansays.runSummaries.json"
+      [ ! -e "$runs" ] || [ "$(tr -d '[:space:]' < "$runs")" = "[]" ] || { echo "plansays.runSummaries.json should be missing or empty" >&2; exit 1; }
+      check_file "$data/Library/plansays/plansays.plan.json"
       [ -z "$(find "$data/tmp" -maxdepth 1 -name 'WKFileUploadPanel*' 2>/dev/null)" ] || { echo "A picked file tmp/WKFileUploadPanel* is left after the delete" >&2; exit 1; }
       ;;
     ActivityTests/*)
-      check_file "$data/Library/openrun/openrun.activities.json"
-      grep -q '"type":"hike"' "$data/Library/openrun/openrun.activities.json" || { echo "openrun.activities.json should hold the hike" >&2; exit 1; }
+      check_file "$data/Library/plansays/plansays.activities.json"
+      grep -q '"type":"hike"' "$data/Library/plansays/plansays.activities.json" || { echo "plansays.activities.json should hold the hike" >&2; exit 1; }
       ;;
     ServerConnectUITests/*) check_server ;;
-    WelcomeTests/*) check_file "$data/Library/openrun/openrun.welcomed.json" ;;
+    WelcomeTests/*) check_file "$data/Library/plansays/plansays.welcomed.json" ;;
     SetupTests/* | HistoryTests/* | ThemeTests/* | LaunchTests/* | ExportTests/* | RestoreTests/* | CalendarTests/* | RealCalendarTests/*) ;;
     *) echo "No file-check rule for $1" >&2; exit 1 ;;
   esac
@@ -294,12 +294,12 @@ check_server() {
   # The verifier and the code go to curl from private files, not its command line
   (umask 077 && printf '%s' "$verifier" >"$server_tmp/verifier")
   challenge="$(printf '%s' "$verifier" | openssl dgst -sha256 -binary | openssl base64 | tr '+/' '-_' | tr -d '=\n')"
-  query="client_id=openrun-app&redirect_uri=openrun%3A%2F%2Fconnected&state=check&code_challenge=$challenge&code_challenge_method=S256&device_name=Simtest"
+  query="client_id=plansays-app&redirect_uri=run.plansays.app%3A%2F%2Fconnected&state=check&code_challenge=$challenge&code_challenge_method=S256&device_name=Simtest"
   token="$(curl -s -c "$jar" -b "$jar" "$server_url/authorize?$query" | sed -n 's/.*name="token" value="\([^"]*\)".*/\1/p' | head -1)"
   [ -n "$token" ] || { echo "The server's authorize page has no form token" >&2; exit 1; }
   location="$(curl -s -o /dev/null -D - -c "$jar" -b "$jar" -H "Origin: $server_url" \
-    --data-urlencode "token=$token" --data-urlencode "client_id=openrun-app" \
-    --data-urlencode "redirect_uri=openrun://connected" --data-urlencode "state=check" \
+    --data-urlencode "token=$token" --data-urlencode "client_id=plansays-app" \
+    --data-urlencode "redirect_uri=run.plansays.app://connected" --data-urlencode "state=check" \
     --data-urlencode "code_challenge=$challenge" --data-urlencode "code_challenge_method=S256" \
     --data-urlencode "device_name=Simtest" "$server_url/authorize" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p')"
   auth_code="$(sed -n 's/.*[?&]code=\([^&]*\).*/\1/p' <<<"$location")"
@@ -307,14 +307,14 @@ check_server() {
   (umask 077 && printf '%s' "$auth_code" >"$server_tmp/code")
   answer="$(curl -sf --data-urlencode "grant_type=authorization_code" \
     --data-urlencode "code@$server_tmp/code" --data-urlencode "code_verifier@$server_tmp/verifier" \
-    --data-urlencode "client_id=openrun-app" --data-urlencode "redirect_uri=openrun://connected" \
+    --data-urlencode "client_id=plansays-app" --data-urlencode "redirect_uri=run.plansays.app://connected" \
     "$server_url/api/token")" || { echo "The server refused the token exchange" >&2; exit 1; }
   access_token="$(json_field access_token <<<"$answer" 2>/dev/null)" || access_token=""
   [ -n "$access_token" ] && [ "$access_token" != None ] || { echo "The server's token answer has no access_token" >&2; exit 1; }
   (umask 077 && printf 'Authorization: Bearer %s\n' "$access_token" >"$auth")
-  generation="$(curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.5.0' "$server_url/api/status" | json_field generation)" \
+  generation="$(curl -sf -H "@$auth" -H 'PlanSays-Client-Version: 0.6.0' "$server_url/api/status" | json_field generation)" \
     || { echo "The server has no training for the runner" >&2; exit 1; }
-  curl -sf -H "@$auth" -H 'OpenRun-Client-Version: 0.5.0' "$server_url/api/operations?generation=$generation&after=0" |
+  curl -sf -H "@$auth" -H 'PlanSays-Client-Version: 0.6.0' "$server_url/api/operations?generation=$generation&after=0" |
     python3 -c '
 import json, sys
 log = json.load(sys.stdin)["operations"]

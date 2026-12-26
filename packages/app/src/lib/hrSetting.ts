@@ -3,7 +3,7 @@ import type { HrSetting, IsoDate } from '@plansays/engine';
 import { describeError } from '@plansays/training';
 import type { PlanStorage } from './planStore';
 
-export const HR_KEY = 'openrun.hr';
+export const HR_KEY = 'plansays.hr';
 
 export function loadHrSetting(storage: Pick<PlanStorage, 'getItem'>, today: IsoDate): HrSetting {
   const stored = storage.getItem(HR_KEY);

@@ -6,7 +6,8 @@
     <!-- Inline classic script so the theme applies before first paint; key mirrors THEME_KEY in src/lib/theme.ts. On iOS storage is files, so native drives the scheme. -->
     <script>
       try {
-        var t = localStorage.getItem('openrun.theme');
+        // The second is from before the app moved its data to new names (src/lib/oldNames.ts)
+        var t = localStorage.getItem('plansays.theme') || localStorage.getItem('openrun.theme');
         if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
       } catch (e) {}
     </script>
@@ -174,7 +175,9 @@
         const phone = window.plansaysPhone;
         const stored = () => {
           try {
-            return localStorage.getItem('openrun.language');
+            return (
+              localStorage.getItem('plansays.language') ?? localStorage.getItem('openrun.language')
+            );
           } catch (e) {
             return null;
           }

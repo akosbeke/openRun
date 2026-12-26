@@ -11,6 +11,8 @@ stores. This file is the reference behind it.
 
 The database upgrades itself when the server starts after an update. An upgrade can't be undone: an
 older version refuses to start on the upgraded database, so going back means restoring a backup.
+Version 1.0.1 and earlier don't refuse: they know the database only as `openrun.db`, so without the
+backup they start empty.
 
 The server has the release version of Plan Says Run. `/health`, the admin page, the start line in the
 log and the assistants' connector show it. A build from `main` can add its commit, as in
@@ -18,7 +20,7 @@ log and the assistants' connector show it. A build from `main` can add its commi
 `COMMIT=$(git rev-parse HEAD) docker compose up -d --build`.
 
 Sync has its own version, which only goes up when what phone and server exchange changes. The server
-and the app must both speak sync version 0.5.0 or later. An older app can't sync with this server, and
+and the app must both speak sync version 0.6.0 or later. An older app can't sync with this server, and
 the app asks for an update of an older server.
 
 ### Data from before 0.2.0
@@ -165,9 +167,9 @@ Anthropic customers share them, so they are not enough as the only protection.
 
 ## The data folder
 
-Everything is in `./data`: `openrun.db`, and while the server runs its `openrun.db-wal` file. Copying
-only `openrun.db` from a running server can lose recent changes, so stop it first. The
-`openrun.db-shm` file is not needed in a backup.
+Everything is in `./data`: `plansays.db`, and while the server runs its `plansays.db-wal` file. Copying
+only `plansays.db` from a running server can lose recent changes, so stop it first. The
+`plansays.db-shm` file is not needed in a backup.
 
 After an older copy is put back, disconnect every device, so each connects again. A phone that is ahead
 of the database notices it by itself and asks which training to keep, but one with an older app can
@@ -217,7 +219,7 @@ address (carrier-grade NAT).
 
 ## Health check and the app
 
-`GET /health` answers `{"status":"ok","app":"openrun","server":"<sync version>","version":"<release>"}`;
+`GET /health` answers `{"status":"ok","app":"plansays","server":"<sync version>","version":"<release>"}`;
 see [Versions](#versions) for the two. The iPhone app calls `GET /health` and the `/api/` paths from the
 origin `capacitor://localhost`, the only origin the server allows (CORS). A browser page on another
 origin gets no CORS headers.

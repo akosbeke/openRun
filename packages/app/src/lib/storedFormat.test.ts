@@ -3,7 +3,7 @@ import type { RestoreFile } from './restore/read';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkStoredFormat } from './storedFormat';
 
-const MARKER = 'openrun.format';
+const MARKER = 'plansays.format';
 const OLD_PLAN = JSON.stringify({ version: 2, plan: {}, history: [] });
 const NEW_PLAN = JSON.stringify({ version: 3, plan: {}, history: [] });
 
@@ -35,41 +35,41 @@ describe('checkStoredFormat', () => {
 
   it('marks a phone that holds only preferences', () => {
     const { format, storage } = check({
-      'openrun.unit': 'mi',
-      'openrun.theme': 'dark',
-      'openrun.welcomed': '1',
-      'openrun.watch.off': '1',
-      'openrun.watch.indoor': '[]',
-      'openrun.watch.clearPending': '1',
-      'openrun.calendar.on': '1',
-      'openrun.calendar.removePending': '1',
+      'plansays.unit': 'mi',
+      'plansays.theme': 'dark',
+      'plansays.welcomed': '1',
+      'plansays.watch.off': '1',
+      'plansays.watch.indoor': '[]',
+      'plansays.watch.clearPending': '1',
+      'plansays.calendar.on': '1',
+      'plansays.calendar.removePending': '1',
     });
     expect(format).toBe('ok');
     expect(storage.data.get(MARKER)).toBe('7');
   });
 
   it.each([
-    'openrun.plan',
-    'openrun.request',
-    'openrun.archive',
-    'openrun.fitness',
-    'openrun.runSummaries',
-    'openrun.activities',
-    'openrun.sync',
-    'openrun.import',
-    'openrun.backfill',
-    'openrun.setupDraft',
-    'openrun.hr',
-    'openrun.watch.sent',
+    'plansays.plan',
+    'plansays.request',
+    'plansays.archive',
+    'plansays.fitness',
+    'plansays.runSummaries',
+    'plansays.activities',
+    'plansays.sync',
+    'plansays.import',
+    'plansays.backfill',
+    'plansays.setupDraft',
+    'plansays.hr',
+    'plansays.watch.sent',
   ])('calls a phone with only %s and no marker old, and writes nothing', (key) => {
-    const { format, storage } = check({ [key]: key === 'openrun.plan' ? OLD_PLAN : '[]' });
+    const { format, storage } = check({ [key]: key === 'plansays.plan' ? OLD_PLAN : '[]' });
     expect(format).toBe('old');
     expect(storage.setItem).not.toHaveBeenCalled();
   });
 
   it('takes a marked phone as it is, also with a plan it cannot read', () => {
     for (const plan of [NEW_PLAN, OLD_PLAN, 'garbage']) {
-      const { format, storage } = check({ [MARKER]: '7', 'openrun.plan': plan });
+      const { format, storage } = check({ [MARKER]: '7', 'plansays.plan': plan });
       expect(format).toBe('ok');
       expect(storage.setItem).not.toHaveBeenCalled();
     }
@@ -78,14 +78,17 @@ describe('checkStoredFormat', () => {
   it.each(['5', '6'])(
     'opens a phone marked %s, changes nothing in it, and marks it 7',
     (marker) => {
-      const { format, storage } = check({ [MARKER]: marker, 'openrun.plan': NEW_PLAN });
+      const { format, storage } = check({ [MARKER]: marker, 'plansays.plan': NEW_PLAN });
       expect(format).toBe('ok');
-      expect(Object.fromEntries(storage.data)).toEqual({ [MARKER]: '7', 'openrun.plan': NEW_PLAN });
+      expect(Object.fromEntries(storage.data)).toEqual({
+        [MARKER]: '7',
+        'plansays.plan': NEW_PLAN,
+      });
     },
   );
 
   it.each(['4', '0', '', 'x', '5.5', '-5', 'null'])('calls training marked %j old', (marker) => {
-    const { format, storage } = check({ [MARKER]: marker, 'openrun.plan': OLD_PLAN });
+    const { format, storage } = check({ [MARKER]: marker, 'plansays.plan': OLD_PLAN });
     expect(format).toBe('old');
     expect(storage.setItem).not.toHaveBeenCalled();
   });
@@ -93,10 +96,10 @@ describe('checkStoredFormat', () => {
   it.each(['5', '6', '7', '9'])(
     'opens data marked %s in a later app, and marks it again',
     (marker) => {
-      const storage = storageOf({ [MARKER]: marker, 'openrun.plan': NEW_PLAN });
+      const storage = storageOf({ [MARKER]: marker, 'plansays.plan': NEW_PLAN });
       expect(checkStoredFormat(storage, 9)).toBe('ok');
       expect(storage.data.get(MARKER)).toBe('9');
-      const old = storageOf({ [MARKER]: '4', 'openrun.plan': NEW_PLAN });
+      const old = storageOf({ [MARKER]: '4', 'plansays.plan': NEW_PLAN });
       expect(checkStoredFormat(old, 9)).toBe('old');
     },
   );
@@ -112,8 +115,8 @@ describe('checkStoredFormat', () => {
     (marker) => {
       const { format, storage } = check({
         ...(marker !== undefined && { [MARKER]: marker }),
-        'openrun.plan': NEW_PLAN,
-        'openrun.runSummaries': '[]',
+        'plansays.plan': NEW_PLAN,
+        'plansays.runSummaries': '[]',
       });
       expect(format).toBe('ok');
       expect(storage.data.get(MARKER)).toBe('7');
@@ -122,14 +125,14 @@ describe('checkStoredFormat', () => {
 
   const planBy = (engineVersion: unknown) => ({ engineVersion, weeks: [] });
   const archive = (...versions: unknown[]) => ({
-    'openrun.archive': JSON.stringify(versions.map((_, i) => `p${i}`)),
+    'plansays.archive': JSON.stringify(versions.map((_, i) => `p${i}`)),
     ...Object.fromEntries(
-      versions.map((v, i) => [`openrun.archive.p${i}`, JSON.stringify({ plan: planBy(v) })]),
+      versions.map((v, i) => [`plansays.archive.p${i}`, JSON.stringify({ plan: planBy(v) })]),
     ),
-    'openrun.runSummaries': '[]',
+    'plansays.runSummaries': '[]',
   });
   const synced = (v: unknown) => ({
-    'openrun.sync': JSON.stringify({
+    'plansays.sync': JSON.stringify({
       confirmed: { version: 1, doc: { chain: { current: { plan: planBy(v) } } } },
     }),
   });
@@ -151,20 +154,20 @@ describe('checkStoredFormat', () => {
     ['past plans of older engines', archive('0.2.0', '0.1.9')],
     ['a past plan without an engine', archive(undefined)],
     ['a synced plan of an older engine', synced('0.2.0')],
-    ['an archive that is not a list', { 'openrun.archive': '{}' }],
-    ['a past plan that is missing', { 'openrun.archive': '["gone"]' }],
-    ['garbage', { 'openrun.archive': 'x', 'openrun.sync': 'null' }],
+    ['an archive that is not a list', { 'plansays.archive': '{}' }],
+    ['a past plan that is missing', { 'plansays.archive': '["gone"]' }],
+    ['garbage', { 'plansays.archive': 'x', 'plansays.sync': 'null' }],
   ])('calls data with %s old', (_, entries) => {
     expect(check(entries).format).toBe('old');
   });
 
   it.each([true, false])('leaves a higher marker alone (all files read: %s)', (loaded) => {
-    const { format, storage } = check({ [MARKER]: '8', 'openrun.plan': NEW_PLAN }, loaded);
+    const { format, storage } = check({ [MARKER]: '8', 'plansays.plan': NEW_PLAN }, loaded);
     expect(format).toBe('newer');
     expect(storage.setItem).not.toHaveBeenCalled();
   });
 
-  it.each([{}, { 'openrun.plan': OLD_PLAN }, { [MARKER]: '5' }, { [MARKER]: '7' }])(
+  it.each([{}, { 'plansays.plan': OLD_PLAN }, { [MARKER]: '5' }, { [MARKER]: '7' }])(
     'decides nothing when a stored file could not be read: %j',
     (entries) => {
       const { format, storage } = check(entries, false);
@@ -192,7 +195,7 @@ describe('secureStoredFormat', () => {
     const app = await launch();
     expect(app.checkStoredFormat(app.readWriteStorage)).toBe('ok');
     await app.secureStoredFormat();
-    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(true);
+    expect(app.writeStorage.setItem('plansays.hr', '{}')).toBe(true);
   });
 
   // The marker's write fails; full.mockRestore() makes room again
@@ -213,8 +216,8 @@ describe('secureStoredFormat', () => {
     app.full.mockRestore();
     expect(app.savingBlocked()).toBe(true);
     expect(app.storageHeld()).toBe(true);
-    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(false);
-    expect(app.writeStorage.removeItem('openrun.hr')).toBe(false);
+    expect(app.writeStorage.setItem('plansays.hr', '{}')).toBe(false);
+    expect(app.writeStorage.removeItem('plansays.hr')).toBe(false);
     await expect(app.trackStore().write('r1', '[]')).rejects.toThrow();
     expect(localStorage.length).toBe(0);
   });
@@ -222,38 +225,38 @@ describe('secureStoredFormat', () => {
   it('saves again once the marker could be stored on another try', async () => {
     const app = await unmarked();
     expect(await app.retryStoredFormat()).toBe('blocked');
-    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(false);
+    expect(app.writeStorage.setItem('plansays.hr', '{}')).toBe(false);
     app.full.mockRestore();
     expect(await app.retryStoredFormat()).toBe('saved');
     expect(app.savingBlocked()).toBe(false);
     expect(localStorage.getItem(MARKER)).toBe('7');
-    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(true);
+    expect(app.writeStorage.setItem('plansays.hr', '{}')).toBe(true);
   });
 
   it('keeps the training that was there, and saves beside it', async () => {
-    localStorage.setItem('openrun.plan', NEW_PLAN);
+    localStorage.setItem('plansays.plan', NEW_PLAN);
     const app = await unmarked();
-    app.writeStorage.setItem('openrun.unit', 'mi');
+    app.writeStorage.setItem('plansays.unit', 'mi');
     app.full.mockRestore();
     expect(await app.retryStoredFormat()).toBe('saved');
     expect({ ...localStorage }).toEqual({
       [MARKER]: '7',
-      'openrun.plan': NEW_PLAN,
-      'openrun.unit': 'mi',
+      'plansays.plan': NEW_PLAN,
+      'plansays.unit': 'mi',
     });
   });
 
   it.each([
-    ['this', { [MARKER]: '7', 'openrun.plan': NEW_PLAN }],
-    ['later', { [MARKER]: '8', 'openrun.plan': NEW_PLAN }],
-    ['earlier', { 'openrun.plan': OLD_PLAN }],
+    ['this', { [MARKER]: '7', 'plansays.plan': NEW_PLAN }],
+    ['later', { [MARKER]: '8', 'plansays.plan': NEW_PLAN }],
+    ['earlier', { 'plansays.plan': OLD_PLAN }],
   ])('writes nothing over what another tab saved (%s format)', async (_, saved) => {
     const app = await unmarked();
-    app.writeStorage.setItem('openrun.plan', 'the plan of this tab');
+    app.writeStorage.setItem('plansays.plan', 'the plan of this tab');
     app.full.mockRestore();
     for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value);
     expect(await app.retryStoredFormat()).toBe('changed');
-    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(false);
+    expect(app.writeStorage.setItem('plansays.hr', '{}')).toBe(false);
     // Not on a later try either, nor through a restore
     expect(await app.retryStoredFormat()).toBe('changed');
     const { runRestore } = await import('./restore/run');
@@ -272,7 +275,7 @@ describe('secureStoredFormat', () => {
   });
 
   it('does not stop a delete', async () => {
-    localStorage.setItem('openrun.theme', 'dark');
+    localStorage.setItem('plansays.theme', 'dark');
     const app = await unmarked();
     const { runWipe } = await import('./wipe/run');
     expect(await runWipe()).toBe('deleted');
@@ -287,18 +290,18 @@ describe('secureStoredFormat', () => {
     const app = await unmarked();
     app.full.mockRestore();
     const hold = app.holdStorage();
-    await hold.commit({ set: new Map([['openrun.plan', NEW_PLAN]]), remove: ['openrun.hr'] });
-    expect({ ...localStorage }).toEqual({ [MARKER]: '7', 'openrun.plan': NEW_PLAN });
+    await hold.commit({ set: new Map([['plansays.plan', NEW_PLAN]]), remove: ['plansays.hr'] });
+    expect({ ...localStorage }).toEqual({ [MARKER]: '7', 'plansays.plan': NEW_PLAN });
   });
 
   it('leaves nothing without a marker when a restore fails', async () => {
     const app = await unmarked();
     const hold = app.holdStorage();
     await expect(
-      hold.commit({ set: new Map([['openrun.plan', NEW_PLAN]]), remove: [] }),
+      hold.commit({ set: new Map([['plansays.plan', NEW_PLAN]]), remove: [] }),
     ).rejects.toThrow();
     hold.release();
     expect(localStorage.length).toBe(0);
-    expect(app.writeStorage.setItem('openrun.hr', '{}')).toBe(false);
+    expect(app.writeStorage.setItem('plansays.hr', '{}')).toBe(false);
   });
 });

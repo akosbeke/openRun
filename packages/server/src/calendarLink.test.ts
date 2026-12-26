@@ -98,9 +98,9 @@ describe('the calendar address', () => {
     const synced = await fetch(`${server.url}/api/status`, {
       headers: {
         Authorization: `Bearer ${key}`,
-        'OpenRun-Client-Version': '0.5.0',
-        'OpenRun-Language': 'hu-HU',
-        'OpenRun-Time-Zone': 'Europe/Budapest',
+        'PlanSays-Client-Version': '0.6.0',
+        'PlanSays-Language': 'hu-HU',
+        'PlanSays-Time-Zone': 'Europe/Budapest',
       },
     });
     expect(synced.status).toBe(200);

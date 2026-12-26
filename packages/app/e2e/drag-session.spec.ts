@@ -36,7 +36,7 @@ const preview = (page: Page) => page.getByRole('dialog', { name: 'Proposed chang
 async function openPlan(page: Page, today = TODAY, path = 'plan') {
   await page.clock.setFixedTime(new Date(`${today}T12:00:00`));
   await page.addInitScript((items) => {
-    if (localStorage.getItem('openrun.plan') !== null) return;
+    if (localStorage.getItem('plansays.plan') !== null) return;
     for (const [key, value] of Object.entries(items))
       localStorage.setItem(key, JSON.stringify(value));
   }, storedPlan(plan));
