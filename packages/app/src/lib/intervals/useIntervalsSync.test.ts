@@ -77,8 +77,11 @@ beforeEach(() => {
   keychain.state.key = undefined;
   vi.clearAllMocks();
   api.events.mockReset().mockResolvedValue([]);
-  api.athlete.mockResolvedValue({ thresholdMps: 3.5, uploads: { garmin: true, coros: false } });
-  api.connections.mockResolvedValue({ garmin: true, coros: false });
+  api.athlete.mockResolvedValue({
+    thresholdMps: 3.5,
+    uploads: { garmin: true, coros: false, suunto: false },
+  });
+  api.connections.mockResolvedValue({ garmin: true, coros: false, suunto: false });
   connect.connectIntervals.mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -155,7 +158,7 @@ describe('useIntervalsSync', () => {
   });
 
   it('checks within the hour while no watch is connected, as the runner may have done that', async () => {
-    api.connections.mockResolvedValue({ garmin: false, coros: false });
+    api.connections.mockResolvedValue({ garmin: false, coros: false, suunto: false });
     await upToDate();
     await comeBack();
     await waitFor(() => expect(api.events).toHaveBeenCalledOnce());

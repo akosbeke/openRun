@@ -821,8 +821,8 @@ light for the top level, T3 to T5 for the pages).
   - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
-  - **Garmin and COROS:** "On" or "Off", with a short line when something is wrong, such as "Runs aren't
-    reaching your watch". Opens the Garmin and COROS page.
+  - **Garmin, COROS and Suunto:** "On" or "Off", with a short line when something is wrong, such as "Runs
+    aren't reaching your watch". Opens the Garmin, COROS and Suunto page.
   - **Calendar:** "On" or "Off". When something is wrong, a short line under the title says what, such as
     "Isn't being updated". Opens the Calendar page.
 - **Your server,** on iPhone only, after "Watch and Health": one row in a panel of its own, with no
@@ -854,11 +854,11 @@ light for the top level, T3 to T5 for the pages).
 - When Screen Time or a managed iPhone blocks the calendars, the note says that, and not to allow the
   access, which the runner may not be able to do.
 
-**Garmin and COROS page,** on iPhone only: the round back button and the title, then one panel with a note
-under it. Back goes to Settings, or to Today when opened from its notice.
+**Garmin, COROS and Suunto page,** on iPhone only: the round back button and the title, then one panel
+with a note under it. Back goes to Settings, or to Today when opened from its notice.
 - Not connected: two numbered rows. "1. Link your watch at intervals.icu" says what to tick there and opens
   its Connections page; "2. Connect intervals.icu" opens its sign-in. Either can come first. The note says
-  what is sent and that COROS is experimental. After a disconnect it says how removing the runs went.
+  what is sent and that Suunto is experimental. After a disconnect it says how removing the runs went.
 - Connected: intervals.icu with "Connected as …", a status row like the server's, and "Disconnect". The
   note also says that Garmin gets the runs of the next 7 days, and that new ones can take a few minutes.
 - **Status row,** the most pressing first: Access ended (grey dot, Connect again), "Can't reach

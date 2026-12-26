@@ -2,9 +2,9 @@ import { textFor } from '../../text.js';
 
 const { garmin } = textFor('de');
 
-it('says before connecting what is sent, where, and that COROS is experimental', () => {
+it('says before connecting what is sent, where, and that Suunto is experimental', () => {
   expect(garmin.offer).toBe(
-    'Deine geplanten Läufe gehen an intervals.icu, eine kostenlose Trainingsseite, die sie an Garmin oder COROS weitergibt. Wenn dort noch keine Schwellenpace fürs Laufen steht, trägt Plan Says Run die aus deinem Plan ein. COROS ist experimentell.',
+    'Deine geplanten Läufe gehen an intervals.icu, eine kostenlose Trainingsseite, die sie an Garmin, COROS oder Suunto weitergibt. Wenn dort noch keine Schwellenpace fürs Laufen steht, trägt Plan Says Run die aus deinem Plan ein. Suunto ist experimentell.',
   );
 });
 
@@ -25,7 +25,7 @@ it('says what is wrong, and what may be left after disconnecting', () => {
     ended: { title: 'Zugriff beendet' },
     noWatch: {
       title: 'Keine Uhr verbunden',
-      sub: 'Setz in intervals.icu unter „Settings“, „Connections“ bei Garmin oder COROS den Haken bei „Upload planned workouts“ und erlaube den Zugriff.',
+      sub: 'Setz in intervals.icu unter „Settings“, „Connections“ bei Garmin, COROS oder Suunto den Haken bei „Upload planned workouts“ und erlaube den Zugriff.',
     },
     stopped: 'Deine Läufe kommen nicht auf deiner Uhr an. Tippe hier für den Grund.',
     removal: {

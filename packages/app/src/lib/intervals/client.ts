@@ -27,6 +27,7 @@ export type FoundEvent = IntervalsEvent & { readonly refused: boolean };
 export type Services = {
   readonly garmin: boolean | undefined;
   readonly coros: boolean | undefined;
+  readonly suunto: boolean | undefined;
 };
 
 export interface IntervalsClient {
@@ -197,12 +198,17 @@ export function intervalsClient(
         uploads: {
           garmin: flag(a['icu_garmin_upload_workouts']),
           coros: flag(a['coros_upload_workouts']),
+          suunto: flag(a['suunto_upload_workouts']),
         },
       };
     },
     async connections() {
       const c = objectOf(await read(`${ATHLETE}/connections`));
-      return { garmin: flag(c['garmin_training_connected']), coros: flag(c['coros_connected']) };
+      return {
+        garmin: flag(c['garmin_training_connected']),
+        coros: flag(c['coros_connected']),
+        suunto: flag(c['suunto_connected']),
+      };
     },
     async setThreshold(mps) {
       await ok('PUT', `${ATHLETE}/sport-settings/Run?recalcHrZones=false`, { threshold_pace: mps });

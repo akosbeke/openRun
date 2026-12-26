@@ -2,9 +2,9 @@ import { textFor } from '../../text.js';
 
 const { garmin } = textFor('hu');
 
-it('says before connecting what is sent, where, and that COROS is experimental', () => {
+it('says before connecting what is sent, where, and that Suunto is experimental', () => {
   expect(garmin.offer).toBe(
-    'A tervezett futásaid az intervals.icu ingyenes edzésoldalra kerülnek, az pedig továbbítja őket a Garminnak vagy a COROS-nak. Ha ott még nincs küszöbtempód a futáshoz, a Plan Says Run megadja a tervedben szereplőt. A COROS támogatása kísérleti.',
+    'A tervezett futásaid az intervals.icu ingyenes edzésoldalra kerülnek, az pedig továbbítja őket a Garminnak, a COROS-nak vagy a Suuntónak. Ha ott még nincs küszöbtempód a futáshoz, a Plan Says Run megadja a tervedben szereplőt. A Suunto támogatása kísérleti.',
   );
 });
 
@@ -25,7 +25,7 @@ it('says what is wrong, and what may be left after disconnecting', () => {
     },
     noWatch: {
       title: 'Nincs csatlakoztatott óra',
-      sub: 'Az intervals.icu „Settings”, „Connections” oldalán a Garminnál vagy a COROS-nál jelöld be az „Upload planned workouts” lehetőséget, és engedélyezd a hozzáférést.',
+      sub: 'Az intervals.icu „Settings”, „Connections” oldalán a Garminnál, a COROS-nál vagy a Suuntónál jelöld be az „Upload planned workouts” lehetőséget, és engedélyezd a hozzáférést.',
     },
     stopped: 'A futásaid nem jutnak el az órádra. Koppints ide, és megtudod, miért.',
     removal: {

@@ -25,9 +25,9 @@ const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', {
 afterEach(cleanup);
 
 describe('SettingsGarmin before connecting', () => {
-  it('is titled Garmin and COROS and goes back to Settings', () => {
+  it('is titled Garmin, COROS and Suunto and goes back to Settings', () => {
     show();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Garmin and COROS');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Garmin, COROS and Suunto');
     expect(screen.getByRole('link', { name: 'Back to Settings' }).getAttribute('href')).toBe(
       '#/settings?date=2026-12-15',
     );
@@ -114,13 +114,13 @@ describe('SettingsGarmin while connected', () => {
     [
       on({ watch: 'none', refused: 1, noThreshold: true }),
       'No watch connected',
-      'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for Garmin or COROS and allow it.',
+      'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for Garmin, COROS or Suunto and allow it.',
       'warn',
     ],
     [
       on({ refused: 2 }),
       "2 runs didn't reach your watch",
-      'Garmin or COROS refused them. The other runs are up to date.',
+      'Garmin, COROS or Suunto refused them. The other runs are up to date.',
       'warn',
     ],
     [

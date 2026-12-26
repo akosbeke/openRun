@@ -42,7 +42,7 @@ it('names each place, and the way back to it', () => {
     ['fitness', 'Edzettség', 'Vissza az edzettséghez'],
     ['settings', 'Beállítások', 'Vissza a beállításokhoz'],
     ['calendar', 'Naptár', 'Vissza a naptárhoz'],
-    ['garmin', 'Garmin és COROS', 'Vissza a Garmin és COROS oldalhoz'],
+    ['garmin', 'Garmin, COROS és Suunto', 'Vissza a Garmin, COROS és Suunto oldalhoz'],
     ['server', 'Saját szerver', 'Vissza a saját szerverhez'],
     ['data', 'Saját adatok', 'Vissza a saját adatokhoz'],
     ['developer', 'Fejlesztőknek', 'Vissza a fejlesztői oldalhoz'],

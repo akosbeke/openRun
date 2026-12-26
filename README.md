@@ -21,8 +21,8 @@ install, no account.
 A good training plan shouldn't need a subscription. There are no ads, no tracking and no
 points to collect. Your training stays on your phone, or on your own server if you want one.
 If you turn on the calendar, or make a calendar link on your server, your sessions also go to your
-calendar account, such as iCloud. If you connect a Garmin watch, your planned runs go to intervals.icu
-and Garmin.
+calendar account, such as iCloud. If you connect a Garmin or COROS watch, your planned runs go to
+intervals.icu and from there to Garmin or COROS.
 
 ## What it does
 
@@ -32,8 +32,8 @@ and Garmin.
 - **Adapts, but asks first.** Missed a week, unwell, travelling, a hot day? It suggests a change
   and you decide.
 - **Guides you on the wrist.** Workouts appear in the Apple Watch's own Workout app, and your runs
-  come back through Apple Health. On a Garmin watch, the workouts arrive through a free intervals.icu
-  account.
+  come back through Apple Health. On a Garmin or COROS watch, the workouts arrive through a free
+  intervals.icu account.
 - **Makes room for strength.** Leg day goes where it won't spoil your next hard run.
 - **Talks to your AI assistant, if you want.** Connect one to your own server and ask it to move
   Saturday's intervals. You see the change before it happens.

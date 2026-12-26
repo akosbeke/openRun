@@ -2,12 +2,12 @@ import { textFor } from '../../text.js';
 
 const { garmin } = textFor('en');
 
-it('says before connecting what is sent, where, and that COROS is experimental', () => {
+it('says before connecting what is sent, where, and that Suunto is experimental', () => {
   expect(garmin.offer).toBe(
-    'Your planned runs go to intervals.icu, a free training site, which passes them to Garmin or COROS. If it has no threshold pace for running yet, Plan Says Run adds the one from your plan. COROS is experimental.',
+    'Your planned runs go to intervals.icu, a free training site, which passes them to Garmin, COROS or Suunto. If it has no threshold pace for running yet, Plan Says Run adds the one from your plan. Suunto is experimental.',
   );
   expect(garmin.note).toBe(
-    'Your planned runs go to intervals.icu, which passes them to Garmin or COROS. They are updated while Plan Says Run is open. Garmin gets the runs of the next 7 days, today included. New ones can take a few minutes. COROS is experimental.',
+    'Your planned runs go to intervals.icu, which passes them to Garmin, COROS or Suunto. They are updated while Plan Says Run is open. Garmin gets the runs of the next 7 days, today included. New ones can take a few minutes. Suunto is experimental.',
   );
 });
 
@@ -15,7 +15,7 @@ it('says the two things to do before connecting', () => {
   expect(garmin.steps).toEqual({
     link: {
       title: '1. Link your watch at intervals.icu',
-      sub: 'Make a free account there. Under "Settings", "Connections", tick "Upload planned workouts" for Garmin or COROS and allow it.',
+      sub: 'Make a free account there. Under "Settings", "Connections", tick "Upload planned workouts" for Garmin, COROS or Suunto and allow it.',
     },
     connect: {
       title: '2. Connect intervals.icu',
@@ -66,7 +66,7 @@ it('says what is wrong and what to do', () => {
     },
     noWatch: {
       title: 'No watch connected',
-      sub: 'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for Garmin or COROS and allow it.',
+      sub: 'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for Garmin, COROS or Suunto and allow it.',
     },
     uploadOff: {
       title: 'Upload is turned off',
@@ -78,7 +78,7 @@ it('says what is wrong and what to do', () => {
 
 it('says what disconnecting removes and what may be left', () => {
   expect(garmin.disconnect.note).toBe(
-    'Plan Says Run removes your upcoming runs from intervals.icu, and so from Garmin or COROS. Workouts it did not add stay.',
+    'Plan Says Run removes your upcoming runs from intervals.icu, and so from Garmin, COROS or Suunto. Workouts it did not add stay.',
   );
   expect(garmin.removal).toEqual({
     pending: 'Removing your runs from intervals.icu…',

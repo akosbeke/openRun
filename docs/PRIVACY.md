@@ -19,7 +19,7 @@ Last changed on 26 December 2026.
 - **Calendar (iPhone).** If you turn it on, your sessions go to a calendar of their own in your calendar
   account, such as iCloud. This includes the time and distance of finished runs.
 
-## intervals.icu, Garmin and COROS
+## intervals.icu, Garmin, COROS and Suunto
 
 This connection is off until you connect it, and only the iPhone app has it.
 
@@ -27,10 +27,10 @@ This connection is off until you connect it, and only the iPhone app has it.
   steps with their paces. If intervals.icu has no threshold pace for your running, the app adds the one
   from your plan. Your finished runs, heart rate and routes are not sent.
 - **What is read.** Your name and athlete number there, your calendar from today to a year ahead, your
-  running threshold pace, and whether a Garmin or COROS watch is connected. The app uses the calendar to
-  find the workouts it added. It never changes or removes your other entries.
-- **Where it goes next.** intervals.icu passes your planned workouts on to Garmin or COROS if you connected
-  them there. What these services do with your data is up to their own privacy policies.
+  running threshold pace, and whether a Garmin, COROS or Suunto watch is connected. The app uses the
+  calendar to find the workouts it added. It never changes or removes your other entries.
+- **Where it goes next.** intervals.icu passes your planned workouts on to Garmin, COROS or Suunto if you
+  connected them there. What these services do with your data is up to their own privacy policies.
 - **The access.** You sign in on the page of intervals.icu, so the app never sees your password. The
   access it gets is kept in the Keychain of your iPhone, and goes only to intervals.icu.
 - **Disconnecting.** The app removes its upcoming workouts from intervals.icu and gives up the access.

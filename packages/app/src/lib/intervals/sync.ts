@@ -30,7 +30,7 @@ export type Connection = {
   readonly id?: string;
 };
 
-// watch: whether intervals.icu passes the workouts on to Garmin or COROS. none: neither is connected
+// watch: whether intervals.icu passes the workouts on to a watch service. none: none is connected
 // there. unknown: it doesn't say
 export type WatchLink = 'on' | 'uploadOff' | 'none' | 'unknown';
 export type SyncResult =
@@ -132,11 +132,13 @@ async function writeAll<T>(
 type Known<K extends 'athlete' | 'connections'> =
   Awaited<ReturnType<IntervalsClient[K]>> | undefined;
 
+const SERVICES = ['garmin', 'coros', 'suunto'] as const;
+
 function watchLink(connected: Known<'connections'>, athlete: Known<'athlete'>): WatchLink {
   if (connected === undefined) return 'unknown';
-  const services = (['garmin', 'coros'] as const).filter((s) => connected[s]);
+  const services = SERVICES.filter((s) => connected[s]);
   if (services.length === 0) {
-    return connected.garmin === false && connected.coros === false ? 'none' : 'unknown';
+    return SERVICES.every((s) => connected[s] === false) ? 'none' : 'unknown';
   }
   if (athlete === undefined) return 'unknown';
   if (services.some((s) => athlete.uploads[s])) return 'on';
