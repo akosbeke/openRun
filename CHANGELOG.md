@@ -3,6 +3,22 @@
 What is new in each release of Plan Says Run, newest first, and how to update to it.
 In a version like 1.2.3, the last number goes up for fixes, the middle one for something new, and the first one when you have to do something by hand beyond the normal update.
 
+## 1.1.0 - 2026-12-26
+
+### New
+
+- **Garmin and COROS (iPhone).** Connect a free [intervals.icu](https://intervals.icu) account in Settings, and your planned runs go to your watch, step by step with their paces. They stay up to date when your plan changes. Garmin gets the runs of the next seven days. COROS is experimental.
+
+### Updating
+
+Update phone and server together, on the same day.
+
+1. [Back up](https://github.com/akosbeke/plan-says-run/blob/v1.1.0/docs/SELF_HOSTING.md#back-up) your server first. You need the backup if you ever want to go back.
+2. [Update](https://github.com/akosbeke/plan-says-run/blob/v1.1.0/docs/SELF_HOSTING.md#update) the server and build the app again. Your data moves over by itself, and backup files you saved earlier still work.
+3. If you use the app in a browser, sign in there once more.
+
+Until both are updated, changes wait on the phone. An app that isn't updated yet only says that it can't reach the server.
+
 ## 1.0.1 - 2026-12-26
 
 ### New
