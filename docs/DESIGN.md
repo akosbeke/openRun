@@ -856,8 +856,9 @@ light for the top level, T3 to T5 for the pages).
 
 **Garmin and COROS page,** on iPhone only: the round back button and the title, then one panel with a note
 under it. Back goes to Settings, or to Today when opened from its notice.
-- Not connected: "Connect intervals.icu", which opens its sign-in. The note says what is sent and that
-  COROS is experimental. After a disconnect it says how removing the runs went.
+- Not connected: two numbered rows. "1. Link your watch at intervals.icu" says what to tick there and opens
+  its Connections page; "2. Connect intervals.icu" opens its sign-in. Either can come first. The note says
+  what is sent and that COROS is experimental. After a disconnect it says how removing the runs went.
 - Connected: intervals.icu with "Connected as …", a status row like the server's, and "Disconnect". The
   note also says that Garmin gets the runs of the next 7 days, and that new ones can take a few minutes.
 - **Status row,** the most pressing first: Access ended (grey dot, Connect again), "Can't reach

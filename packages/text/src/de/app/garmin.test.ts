@@ -25,7 +25,7 @@ it('says what is wrong, and what may be left after disconnecting', () => {
     ended: { title: 'Zugriff beendet' },
     noWatch: {
       title: 'Keine Uhr verbunden',
-      sub: 'Verbinde Garmin oder COROS in den Einstellungen von intervals.icu.',
+      sub: 'Setz in intervals.icu unter „Settings“, „Connections“ bei Garmin oder COROS den Haken bei „Upload planned workouts“ und erlaube den Zugriff.',
     },
     stopped: 'Deine Läufe kommen nicht auf deiner Uhr an. Tippe hier für den Grund.',
     removal: {

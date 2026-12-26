@@ -14,8 +14,17 @@ export const GARMIN: Text['garmin'] = {
     notRemoved: 'Läufe ließen sich nicht entfernen',
   },
   service: 'intervals.icu',
-  connect: 'intervals.icu verbinden',
   connecting: 'Wird verbunden…',
+  steps: {
+    link: {
+      title: '1. Uhr bei intervals.icu verknüpfen',
+      sub: 'Leg dort ein kostenloses Konto an. Setz unter „Settings“, „Connections“ bei Garmin oder COROS den Haken bei „Upload planned workouts“ und erlaube den Zugriff.',
+    },
+    connect: {
+      title: '2. intervals.icu verbinden',
+      sub: 'Melde dich dort an und erlaube Plan Says Run, deine Läufe zu senden.',
+    },
+  },
   offer:
     'Deine geplanten Läufe gehen an intervals.icu, eine kostenlose Trainingsseite, die sie an Garmin oder COROS weitergibt. Wenn dort noch keine Schwellenpace fürs Laufen steht, trägt Plan Says Run die aus deinem Plan ein. COROS ist experimentell.',
   note: 'Deine geplanten Läufe gehen an intervals.icu, das sie an Garmin oder COROS weitergibt. Sie werden aktualisiert, während Plan Says Run geöffnet ist. Garmin bekommt die Läufe der nächsten 7 Tage, heute eingeschlossen. Neue können ein paar Minuten brauchen. COROS ist experimentell.',
@@ -50,11 +59,11 @@ export const GARMIN: Text['garmin'] = {
   },
   noWatch: {
     title: 'Keine Uhr verbunden',
-    sub: 'Verbinde Garmin oder COROS in den Einstellungen von intervals.icu.',
+    sub: 'Setz in intervals.icu unter „Settings“, „Connections“ bei Garmin oder COROS den Haken bei „Upload planned workouts“ und erlaube den Zugriff.',
   },
   uploadOff: {
     title: 'Upload ist ausgeschaltet',
-    sub: 'Schalte in den Einstellungen von intervals.icu „Upload planned workouts“ für deine Uhr ein.',
+    sub: 'Setz in intervals.icu unter „Settings“, „Connections“ bei deiner Uhr den Haken bei „Upload planned workouts“.',
   },
   refused: (runs) => ({
     title: plural(runs, {

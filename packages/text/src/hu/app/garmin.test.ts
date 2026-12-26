@@ -25,7 +25,7 @@ it('says what is wrong, and what may be left after disconnecting', () => {
     },
     noWatch: {
       title: 'Nincs csatlakoztatott óra',
-      sub: 'Csatlakoztasd a Garmint vagy a COROS-t az intervals.icu beállításaiban.',
+      sub: 'Az intervals.icu „Settings”, „Connections” oldalán a Garminnál vagy a COROS-nál jelöld be az „Upload planned workouts” lehetőséget, és engedélyezd a hozzáférést.',
     },
     stopped: 'A futásaid nem jutnak el az órádra. Koppints ide, és megtudod, miért.',
     removal: {

@@ -537,7 +537,7 @@ describe('App', () => {
       storeFixture('benchmark');
       window.location.hash = '#/settings/garmin?date=2026-12-11';
       render(<App />);
-      expect(await screen.findByRole('button', { name: 'Connect intervals.icu' })).toBeTruthy();
+      expect(await screen.findByRole('button', { name: /Connect intervals\.icu/ })).toBeTruthy();
     });
 
     it.each(['#/settings', '#/settings/calendar', '#/settings/garmin'])(

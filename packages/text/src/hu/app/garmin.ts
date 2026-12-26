@@ -12,8 +12,17 @@ export const GARMIN: Text['garmin'] = {
     notRemoved: 'Nem sikerült törölni a futásokat',
   },
   service: 'intervals.icu',
-  connect: 'Az intervals.icu csatlakoztatása',
   connecting: 'Csatlakozás…',
+  steps: {
+    link: {
+      title: '1. Kapcsold össze az órádat az intervals.icu oldallal',
+      sub: 'Hozz létre ott egy ingyenes fiókot. A „Settings”, „Connections” oldalon a Garminnál vagy a COROS-nál jelöld be az „Upload planned workouts” lehetőséget, és engedélyezd a hozzáférést.',
+    },
+    connect: {
+      title: '2. Csatlakoztasd az intervals.icu oldalt',
+      sub: 'Jelentkezz be ott, és engedélyezd, hogy a Plan Says Run elküldje a futásaidat.',
+    },
+  },
   offer:
     'A tervezett futásaid az intervals.icu ingyenes edzésoldalra kerülnek, az pedig továbbítja őket a Garminnak vagy a COROS-nak. Ha ott még nincs küszöbtempód a futáshoz, a Plan Says Run megadja a tervedben szereplőt. A COROS támogatása kísérleti.',
   note: 'A tervezett futásaid az intervals.icu oldalra kerülnek, az pedig továbbítja őket a Garminnak vagy a COROS-nak. Akkor frissülnek, amikor a Plan Says Run meg van nyitva. A Garmin a következő 7 nap futásait kapja meg, a mait is beleértve. Az újak néhány perc alatt érnek oda. A COROS támogatása kísérleti.',
@@ -43,11 +52,11 @@ export const GARMIN: Text['garmin'] = {
   },
   noWatch: {
     title: 'Nincs csatlakoztatott óra',
-    sub: 'Csatlakoztasd a Garmint vagy a COROS-t az intervals.icu beállításaiban.',
+    sub: 'Az intervals.icu „Settings”, „Connections” oldalán a Garminnál vagy a COROS-nál jelöld be az „Upload planned workouts” lehetőséget, és engedélyezd a hozzáférést.',
   },
   uploadOff: {
     title: 'A feltöltés ki van kapcsolva',
-    sub: 'Kapcsold be az órádnál az „Upload planned workouts” lehetőséget az intervals.icu beállításaiban.',
+    sub: 'Az intervals.icu „Settings”, „Connections” oldalán jelöld be az órádnál az „Upload planned workouts” lehetőséget.',
   },
   refused: (runs) => ({
     title: `${runs} futás nem jutott el az órádra`,

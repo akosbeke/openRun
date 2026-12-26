@@ -12,6 +12,7 @@ describe.each(['FEATURES.md', 'PRIVACY.md'])('%s as a page', (name) => {
     const words = (html.match(/<main>[^]*<\/main>/)?.[0] ?? html)
       .replace(/<nav[^]*?<\/nav>/, '')
       .replace(/<[^>]+>/g, ' ')
+      .replaceAll('&quot;', '"')
       .replaceAll('&amp;', '&');
     const plain = list
       .replace(/^(#+|-) /gm, '')

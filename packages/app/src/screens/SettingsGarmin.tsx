@@ -14,13 +14,15 @@ import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 
 const INTERVALS_SETTINGS = 'https://intervals.icu/settings';
+// Where Garmin and COROS are linked
+const INTERVALS_CONNECTIONS = `${INTERVALS_SETTINGS}/connections`;
 
 type Status = {
   title: string;
   sub?: string;
   tone?: 'good' | 'warn' | 'off';
-  // settings: those of intervals.icu
-  action?: 'connect' | 'settings';
+  // settings, connections: those of intervals.icu
+  action?: 'connect' | 'settings' | 'connections';
 };
 
 // The most pressing of what is wrong
@@ -37,8 +39,8 @@ function statusOf(state: GarminState, words: Text['garmin']): Status {
       return { ...words[state.kind], tone: 'warn' };
     case 'on': {
       const { watch, refused, unsent, noThreshold, sent, checking } = state;
-      if (watch === 'none') return { ...words.noWatch, tone: 'warn', action: 'settings' };
-      if (watch === 'uploadOff') return { ...words.uploadOff, tone: 'warn', action: 'settings' };
+      if (watch === 'none') return { ...words.noWatch, tone: 'warn', action: 'connections' };
+      if (watch === 'uploadOff') return { ...words.uploadOff, tone: 'warn', action: 'connections' };
       if (refused > 0) return { ...words.refused(refused), tone: 'warn' };
       if (unsent > 0) return { ...words.unsent(unsent), tone: 'warn' };
       if (noThreshold) return { ...words.noThreshold, tone: 'warn', action: 'settings' };
@@ -120,8 +122,12 @@ function Connected({ garmin, name }: { garmin: GarminSync; name: string }) {
             </>
           }
         />
-        {action === 'settings' && (
-          <Row title={words.openSettings} href={INTERVALS_SETTINGS} external />
+        {(action === 'settings' || action === 'connections') && (
+          <Row
+            title={words.openSettings}
+            href={action === 'settings' ? INTERVALS_SETTINGS : INTERVALS_CONNECTIONS}
+            external
+          />
         )}
         <Row
           title={words.disconnect.action}
@@ -142,8 +148,9 @@ function NotConnected({ garmin }: { garmin: GarminSync }) {
   );
   return (
     <Group note={said.length > 0 ? said.join(' ') : words.offer} noteLive>
+      <Row {...words.steps.link} href={INTERVALS_CONNECTIONS} external />
       <Row
-        title={connecting ? words.connecting : words.connect}
+        {...(connecting ? { title: words.connecting } : words.steps.connect)}
         disabled={connecting}
         onClick={() => void garmin.connect()}
       />
