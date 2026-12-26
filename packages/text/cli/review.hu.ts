@@ -68,7 +68,7 @@ export const HUNGARIAN: ReviewWords = {
     assistant: 'Amit az asszisztens mutat neked',
     demo: 'Böngészős demó',
     calendar: 'Naptár az iPhone-on',
-    garmin: 'Garmin és COROS',
+    garmin: 'Garmin, COROS és Suunto',
   },
   unsure: [
     // The words the user was asked about

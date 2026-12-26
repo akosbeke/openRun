@@ -11,7 +11,7 @@ const PROBLEMS: Record<GarminConnectProblem, string> = {
   offline: "Can't reach intervals.icu. Check your connection and try again.",
 };
 
-// Planned runs on a Garmin or COROS watch, through intervals.icu
+// Planned runs on a Garmin, COROS or Suunto watch, through intervals.icu
 export const garminText = (plural: Plural) => ({
   // The row in Settings: how it stands, and in short what is wrong. The page behind it says the rest
   row: {
@@ -28,7 +28,7 @@ export const garminText = (plural: Plural) => ({
   steps: {
     link: {
       title: '1. Link your watch at intervals.icu',
-      sub: 'Make a free account there. Under "Settings", "Connections", tick "Upload planned workouts" for Garmin or COROS and allow it.',
+      sub: 'Make a free account there. Under "Settings", "Connections", tick "Upload planned workouts" for Garmin, COROS or Suunto and allow it.',
     },
     connect: {
       title: '2. Connect intervals.icu',
@@ -37,9 +37,9 @@ export const garminText = (plural: Plural) => ({
   },
   // Before connecting: what it does and what is sent
   offer:
-    'Your planned runs go to intervals.icu, a free training site, which passes them to Garmin or COROS. If it has no threshold pace for running yet, Plan Says Run adds the one from your plan. COROS is experimental.',
+    'Your planned runs go to intervals.icu, a free training site, which passes them to Garmin, COROS or Suunto. If it has no threshold pace for running yet, Plan Says Run adds the one from your plan. Suunto is experimental.',
   // While connected
-  note: 'Your planned runs go to intervals.icu, which passes them to Garmin or COROS. They are updated while Plan Says Run is open. Garmin gets the runs of the next 7 days, today included. New ones can take a few minutes. COROS is experimental.',
+  note: 'Your planned runs go to intervals.icu, which passes them to Garmin, COROS or Suunto. They are updated while Plan Says Run is open. Garmin gets the runs of the next 7 days, today included. New ones can take a few minutes. Suunto is experimental.',
   connectedAs: (name: string): string => `Connected as ${name}`,
   connected: 'Connected',
   problem: PROBLEMS,
@@ -50,7 +50,7 @@ export const garminText = (plural: Plural) => ({
     runs === 0
       ? 'No runs in the next 14 days'
       : plural(runs, { one: `${runs} run sent`, other: `${runs} runs sent` }),
-  // Sent just now: Garmin or COROS can still refuse them
+  // Sent just now: Garmin, COROS or Suunto can still refuse them
   checking: 'Checking whether they reach your watch…',
   // intervals.icu doesn't say whether a watch is connected there
   unknown: "Plan Says Run can't check whether they reach your watch.",
@@ -66,7 +66,7 @@ export const garminText = (plural: Plural) => ({
   },
   noWatch: {
     title: 'No watch connected',
-    sub: 'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for Garmin or COROS and allow it.',
+    sub: 'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for Garmin, COROS or Suunto and allow it.',
   },
   uploadOff: {
     title: 'Upload is turned off',
@@ -78,8 +78,8 @@ export const garminText = (plural: Plural) => ({
       other: `${runs} runs didn't reach your watch`,
     }),
     sub: plural(runs, {
-      one: 'Garmin or COROS refused it. The other runs are up to date.',
-      other: 'Garmin or COROS refused them. The other runs are up to date.',
+      one: 'Garmin, COROS or Suunto refused it. The other runs are up to date.',
+      other: 'Garmin, COROS or Suunto refused them. The other runs are up to date.',
     }),
   }),
   unsent: (runs: number) => ({
@@ -98,7 +98,7 @@ export const garminText = (plural: Plural) => ({
   disconnect: {
     action: 'Disconnect',
     title: 'Disconnect intervals.icu?',
-    note: 'Plan Says Run removes your upcoming runs from intervals.icu, and so from Garmin or COROS. Workouts it did not add stay.',
+    note: 'Plan Says Run removes your upcoming runs from intervals.icu, and so from Garmin, COROS or Suunto. Workouts it did not add stay.',
     // The access had ended already
     ended:
       "The access has ended, so Plan Says Run can't remove your upcoming runs from intervals.icu. To have them removed, connect again first. If you disconnect now, you can delete them there yourself.",

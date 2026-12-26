@@ -88,7 +88,7 @@ Reference clone: `reference/openGym` (AGPL-3.0, which matters if you copy code f
 
 - **Garmin Training API:** limited to approved business partners, and new applications are paused
   (2026). Not realistic for this project.
-- **Decided (2026-12-25): intervals.icu,** which passes planned workouts on to Garmin and COROS. The app
+- **Decided (2026-12-25): intervals.icu,** which passes planned workouts on to Garmin, COROS and Suunto. The app
   writes them to its calendar (`CALENDAR:WRITE`) as workout text. If Garmin ever ends that access, applying
   for Garmin's own developer access is the next step.
   - Lengths in km, miles, metres and minutes and paces per km and mile arrive exactly.
@@ -96,6 +96,9 @@ Reference clone: `reference/openGym` (AGPL-3.0, which matters if you copy code f
   - Workouts have to be saved in one request (`events/bulk`). Saved one after another, the last ones often
     don't reach Garmin until the next change in the coming 7 days.
   - It passes on only the next 7 days, today included, and new workouts can take some minutes to arrive.
+  - COROS: runs arrive in its training calendar (seen 2026-12-26).
+  - Suunto: workouts are SuuntoPlus Guides. Users find them on the watch, not in the app's calendar, and
+    report no pace ranges on a Race S (forum of intervals.icu, 2022 and April 2026). Not tried yet.
   - The watch shows paces only when a threshold pace for running is set at intervals.icu.
 - **Other ways with Garmin:**
   - FIT workout files.

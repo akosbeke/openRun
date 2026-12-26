@@ -527,13 +527,15 @@ describe('App', () => {
       expect(row.getAttribute('href')).toMatch(/^#\/settings\/garmin\?date=/);
       window.location.hash = '#/settings?date=2026-12-11';
       expect(
-        await screen.findByRole('link', { name: "Garmin and COROS Isn't being updated On" }),
+        await screen.findByRole('link', {
+          name: "Garmin, COROS and Suunto Isn't being updated On",
+        }),
       ).toBeTruthy();
       window.location.hash = '#/settings/garmin?date=2026-12-11';
       expect(await screen.findByText('Access ended')).toBeTruthy();
     });
 
-    it('offers to connect Garmin and COROS', async () => {
+    it('offers to connect Garmin, COROS and Suunto', async () => {
       storeFixture('benchmark');
       window.location.hash = '#/settings/garmin?date=2026-12-11';
       render(<App />);
@@ -549,7 +551,7 @@ describe('App', () => {
         render(<App />);
         expect(await screen.findByText('Watch and Health')).toBeTruthy();
         expect(screen.queryByText('Calendar')).toBeNull();
-        expect(screen.queryByText('Garmin and COROS')).toBeNull();
+        expect(screen.queryByText('Garmin, COROS and Suunto')).toBeNull();
         expect(screen.queryByRole('switch', { name: 'Sessions in a calendar' })).toBeNull();
         await waitFor(() => expect(window.location.hash).toBe('#/settings?date=2026-12-11'));
       },

@@ -122,9 +122,14 @@ describe('the intervals.icu client', () => {
 
   it('reads the threshold pace of running and what is passed on', async () => {
     const athlete = (sportSettings: unknown) => ({
-      body: { icu_garmin_upload_workouts: true, coros_upload_workouts: false, sportSettings },
+      body: {
+        icu_garmin_upload_workouts: true,
+        coros_upload_workouts: false,
+        suunto_upload_workouts: true,
+        sportSettings,
+      },
     });
-    const uploads = { garmin: true, coros: false };
+    const uploads = { garmin: true, coros: false, suunto: true };
     const ride = { types: ['Ride'], threshold_pace: 9 };
     expect(
       await withReply(
@@ -141,7 +146,7 @@ describe('the intervals.icu client', () => {
     const body = { icu_garmin_upload_workouts: null, sportSettings: [{ types: ['Run'] }] };
     expect(await withReply({ body }).client.athlete()).toEqual({
       thresholdMps: 'none',
-      uploads: { garmin: undefined, coros: undefined },
+      uploads: { garmin: undefined, coros: undefined, suunto: undefined },
     });
     expect((await withReply({ body: {} }).client.athlete()).thresholdMps).toBeUndefined();
   });
@@ -152,9 +157,10 @@ describe('the intervals.icu client', () => {
         garmin_training_connected: false,
         garmin_health_connected: true,
         coros_connected: true,
+        suunto_connected: false,
       },
     });
-    expect(await client.connections()).toEqual({ garmin: false, coros: true });
+    expect(await client.connections()).toEqual({ garmin: false, coros: true, suunto: false });
     expect(sent().url).toBe(`${ATHLETE}/connections`);
   });
 

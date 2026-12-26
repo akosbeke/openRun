@@ -14,7 +14,7 @@ import { toHash } from '../lib/route';
 import { useText } from '../lib/text';
 
 const INTERVALS_SETTINGS = 'https://intervals.icu/settings';
-// Where Garmin and COROS are linked
+// Where Garmin, COROS and Suunto are linked
 const INTERVALS_CONNECTIONS = `${INTERVALS_SETTINGS}/connections`;
 
 type Status = {

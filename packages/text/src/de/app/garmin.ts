@@ -18,7 +18,7 @@ export const GARMIN: Text['garmin'] = {
   steps: {
     link: {
       title: '1. Uhr bei intervals.icu verknüpfen',
-      sub: 'Leg dort ein kostenloses Konto an. Setz unter „Settings“, „Connections“ bei Garmin oder COROS den Haken bei „Upload planned workouts“ und erlaube den Zugriff.',
+      sub: 'Leg dort ein kostenloses Konto an. Setz unter „Settings“, „Connections“ bei Garmin, COROS oder Suunto den Haken bei „Upload planned workouts“ und erlaube den Zugriff.',
     },
     connect: {
       title: '2. intervals.icu verbinden',
@@ -26,8 +26,8 @@ export const GARMIN: Text['garmin'] = {
     },
   },
   offer:
-    'Deine geplanten Läufe gehen an intervals.icu, eine kostenlose Trainingsseite, die sie an Garmin oder COROS weitergibt. Wenn dort noch keine Schwellenpace fürs Laufen steht, trägt Plan Says Run die aus deinem Plan ein. COROS ist experimentell.',
-  note: 'Deine geplanten Läufe gehen an intervals.icu, das sie an Garmin oder COROS weitergibt. Sie werden aktualisiert, während Plan Says Run geöffnet ist. Garmin bekommt die Läufe der nächsten 7 Tage, heute eingeschlossen. Neue können ein paar Minuten brauchen. COROS ist experimentell.',
+    'Deine geplanten Läufe gehen an intervals.icu, eine kostenlose Trainingsseite, die sie an Garmin, COROS oder Suunto weitergibt. Wenn dort noch keine Schwellenpace fürs Laufen steht, trägt Plan Says Run die aus deinem Plan ein. Suunto ist experimentell.',
+  note: 'Deine geplanten Läufe gehen an intervals.icu, das sie an Garmin, COROS oder Suunto weitergibt. Sie werden aktualisiert, während Plan Says Run geöffnet ist. Garmin bekommt die Läufe der nächsten 7 Tage, heute eingeschlossen. Neue können ein paar Minuten brauchen. Suunto ist experimentell.',
   connectedAs: (name) => `Verbunden als ${name}`,
   connected: 'Verbunden',
   problem: {
@@ -59,7 +59,7 @@ export const GARMIN: Text['garmin'] = {
   },
   noWatch: {
     title: 'Keine Uhr verbunden',
-    sub: 'Setz in intervals.icu unter „Settings“, „Connections“ bei Garmin oder COROS den Haken bei „Upload planned workouts“ und erlaube den Zugriff.',
+    sub: 'Setz in intervals.icu unter „Settings“, „Connections“ bei Garmin, COROS oder Suunto den Haken bei „Upload planned workouts“ und erlaube den Zugriff.',
   },
   uploadOff: {
     title: 'Upload ist ausgeschaltet',
@@ -70,7 +70,7 @@ export const GARMIN: Text['garmin'] = {
       one: `${runs} Lauf kam nicht auf deiner Uhr an`,
       other: `${runs} Läufe kamen nicht auf deiner Uhr an`,
     }),
-    sub: 'Garmin oder COROS hat das abgelehnt. Die anderen Läufe sind aktuell.',
+    sub: 'Garmin, COROS oder Suunto hat das abgelehnt. Die anderen Läufe sind aktuell.',
   }),
   unsent: (runs) => ({
     title: plural(runs, {
@@ -88,7 +88,7 @@ export const GARMIN: Text['garmin'] = {
   disconnect: {
     action: 'Verbindung trennen',
     title: 'Verbindung zu intervals.icu trennen?',
-    note: 'Plan Says Run entfernt deine nächsten Läufe aus intervals.icu und damit auch aus Garmin oder COROS. Andere Trainings bleiben.',
+    note: 'Plan Says Run entfernt deine nächsten Läufe aus intervals.icu und damit auch aus Garmin, COROS oder Suunto. Andere Trainings bleiben.',
     ended:
       'Der Zugriff ist beendet, deshalb kann Plan Says Run deine nächsten Läufe nicht aus intervals.icu entfernen. Wenn sie entfernt werden sollen, verbinde es zuerst noch einmal. Wenn du die Verbindung jetzt trennst, kannst du sie dort selbst löschen.',
     anyway: 'Trotzdem trennen',

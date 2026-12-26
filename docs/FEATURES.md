@@ -72,16 +72,18 @@ All of this needs an **Apple Watch**.
 - **Treadmill runs.** The steps show the speed to set.
 - **Finished runs come back.** A planned run you did on the watch is logged in your plan by itself.
 
-## Garmin and COROS
+## Garmin, COROS and Suunto
 
 This needs the **iPhone app** and a free account at [intervals.icu](https://intervals.icu), which passes
-your runs on. COROS is experimental.
+your runs on. Suunto is experimental.
 
 - **Two steps to connect.** First link your watch at intervals.icu: under Settings,
-  [Connections](https://intervals.icu/settings/connections), tick "Upload planned workouts" for Garmin or
-  COROS and allow it. Then connect intervals.icu in Plan Says Run, under Settings, Garmin and COROS.
+  [Connections](https://intervals.icu/settings/connections), tick "Upload planned workouts" for Garmin,
+  COROS or Suunto and allow it. Then connect intervals.icu in Plan Says Run, under Settings, Garmin,
+  COROS and Suunto.
 - **Planned runs on your watch.** intervals.icu gets the next 14 days of runs, step by step with their
-  paces, and passes them on. Garmin gets the runs of the next seven days. Races aren't sent.
+  paces, and passes them on. Garmin gets the runs of the next seven days. A Suunto watch may show the
+  steps without their pace ranges. Races aren't sent.
 - **Kept up to date.** When a run moves or changes, it does so there too. Disconnect, and the app
   removes the runs still to come.
 

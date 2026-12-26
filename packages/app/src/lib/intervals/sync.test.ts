@@ -29,7 +29,7 @@ const eventOf = (id: number, w: IntervalsWorkout, over: Partial<FoundEvent> = {}
   ...over,
 });
 const own: FoundEvent = { id: 99, date: '2026-12-11', name: 'Yoga', refused: false };
-const ALL_ON = { garmin: true, coros: true };
+const ALL_ON = { garmin: true, coros: true, suunto: true };
 
 type Call = keyof IntervalsClient;
 
@@ -41,7 +41,7 @@ function setUp({
   found = [own],
   threshold = 3.5,
   uploads = ALL_ON,
-  connected = { garmin: true, coros: false },
+  connected = { garmin: true, coros: false, suunto: false },
   setItem = true,
   removeItem = () => true,
 }: {
@@ -213,11 +213,20 @@ describe('updating intervals.icu', () => {
   });
 
   it.each([
-    ['none', { garmin: false, coros: false }, ALL_ON],
-    ['uploadOff', { garmin: true, coros: false }, { garmin: false, coros: true }],
-    ['on', { garmin: false, coros: true }, { garmin: false, coros: true }],
-  ])('says that the way to the watch is %s', async (watch, connected, uploads) => {
-    expect(await setUp({ connected, uploads }).sync.update()).toMatchObject({ watch });
+    ['none', [], ['garmin', 'coros', 'suunto']],
+    ['uploadOff', ['garmin'], ['coros', 'suunto']],
+    ['uploadOff', ['suunto'], ['garmin', 'coros']],
+    ['on', ['coros'], ['coros']],
+    ['on', ['suunto'], ['suunto']],
+  ])('says that the way to the watch is %s: %j, passed on to %j', async (watch, linked, on) => {
+    const only = (names: string[]) => ({
+      garmin: names.includes('garmin'),
+      coros: names.includes('coros'),
+      suunto: names.includes('suunto'),
+    });
+    expect(await setUp({ connected: only(linked), uploads: only(on) }).sync.update()).toMatchObject(
+      { watch },
+    );
   });
 
   it('says that it can’t check the watch', async () => {

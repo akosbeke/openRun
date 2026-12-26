@@ -98,7 +98,11 @@ async function intervals(page: Page) {
     const answer = (json: unknown) => route.fulfill({ status: 200, headers, json });
     if (site.status !== 200) return route.fulfill({ status: site.status, headers, json: {} });
     if (pathname.endsWith('/connections')) {
-      return answer({ garmin_training_connected: site.garmin, coros_connected: false });
+      return answer({
+        garmin_training_connected: site.garmin,
+        coros_connected: false,
+        suunto_connected: false,
+      });
     }
     if (pathname.endsWith('/sport-settings/Run')) {
       site.threshold = (request.postDataJSON() as { threshold_pace: number }).threshold_pace;
@@ -121,6 +125,7 @@ async function intervals(page: Page) {
     return answer({
       icu_garmin_upload_workouts: site.upload,
       coros_upload_workouts: false,
+      suunto_upload_workouts: false,
       sportSettings: [{ types: ['Run'], threshold_pace: site.threshold }],
     });
   });
@@ -182,7 +187,7 @@ test('planned runs go to intervals.icu and leave it again on disconnect', async 
 });
 
 for (const language of ['en', 'hu', 'de'] as const)
-  test(`the page and rows of Garmin and COROS fit, whatever they say: ${language}`, async ({
+  test(`the page and rows of Garmin, COROS and Suunto fit, whatever they say: ${language}`, async ({
     page,
   }) => {
     const { garmin, shared } = textFor(language);
