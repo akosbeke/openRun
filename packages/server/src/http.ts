@@ -244,7 +244,7 @@ const APP_HEADERS = [
   'PlanSays-Waiting',
 ];
 
-// A newer app may send an PlanSays- header this server doesn't know: allowed, so sync keeps working
+// A newer app may send a PlanSays- header this server doesn't know: allowed, so sync keeps working
 function allowedHeaders(req: Request): string {
   const asked = (req.headers['access-control-request-headers'] ?? '').split(',');
   const newer = asked

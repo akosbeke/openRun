@@ -61,8 +61,7 @@ function webWiped(): Wiped | undefined {
 // wiped: how a delete that was asked for ended; undefined without one
 export async function initStorage(): Promise<{ restored: boolean; wiped: Wiped | undefined }> {
   if (!Capacitor.isNativePlatform()) {
-    const changes = oldValueChanges(webKeys(), readStorage.getItem);
-    if (changes) commitWeb(changes);
+    moveOldValues();
     return { restored: false, wiped: webWiped() };
   }
   const backend = capacitorBackend();
@@ -269,6 +268,22 @@ function commitWeb(changes: KeyChanges): void {
     }
     throw e;
   }
+}
+
+// The old values go only once all the new ones are there, so a browser closed halfway loses none.
+// Without room for both, all or nothing
+function moveOldValues(): void {
+  const changes = oldValueChanges(webKeys(), readStorage.getItem);
+  if (!changes) return;
+  try {
+    for (const [key, value] of changes.set) browser.setItem(key, value);
+  } catch (e) {
+    if (!isStorageDenied(e)) throw e;
+    for (const key of changes.set.keys()) browser.removeItem(key);
+    commitWeb(changes);
+    return;
+  }
+  for (const key of changes.remove) browser.removeItem(key);
 }
 
 export type StorageHold = {

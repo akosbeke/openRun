@@ -37,7 +37,8 @@ final class RunImportStore {
     private var recovered: Date?
 
     init(
-        directory: URL, oldDirectory: URL? = nil, now: @escaping () -> Date = Date.init, onRecover: @escaping (Date) -> Void = { _ in },
+        directory: URL, oldDirectory: URL? = nil, now: @escaping () -> Date = Date.init,
+        onRecover: @escaping (Date) -> Void = { _ in },
         writeData: @escaping (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
     ) {
         file = directory.appendingPathComponent("run-import.json")

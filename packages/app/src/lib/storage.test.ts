@@ -181,6 +181,55 @@ describe('values in a browser from before the new name', () => {
     expect({ ...localStorage }).toEqual(both);
   });
 
+  it('move after a move that was cut short, over what it had written', async () => {
+    store({ ...OLD, 'plansays.plan': 'half' });
+    await launch();
+    expect({ ...localStorage }).toEqual({
+      'plansays.format': '7',
+      'plansays.plan': 'old plan',
+      'plansays.track.a': '[1]',
+    });
+  });
+
+  it('move without room for both the old and the new ones', async () => {
+    const small = new Storage();
+    vi.stubGlobal('localStorage', small);
+    store(OLD);
+    const setItem = small.setItem.bind(small);
+    vi.spyOn(small, 'setItem').mockImplementation((key, value) => {
+      if (small.getItem('openrun.plan') !== null && key !== 'plansays.plan') {
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+      setItem(key, value);
+    });
+    await launch();
+    expect(small.length).toBe(3);
+    expect(small.getItem('plansays.plan')).toBe('old plan');
+    expect(small.getItem('plansays.format')).toBe('7');
+    vi.unstubAllGlobals();
+  });
+
+  it('writes the format last and removes nothing before', async () => {
+    const watched = new Storage();
+    vi.stubGlobal('localStorage', watched);
+    store(OLD);
+    const calls: string[] = [];
+    const setItem = watched.setItem.bind(watched);
+    const removeItem = watched.removeItem.bind(watched);
+    vi.spyOn(watched, 'setItem').mockImplementation((key, value) => {
+      calls.push(`set ${key}`);
+      setItem(key, value);
+    });
+    vi.spyOn(watched, 'removeItem').mockImplementation((key) => {
+      calls.push('remove');
+      removeItem(key);
+    });
+    await launch();
+    expect(calls.indexOf('set plansays.format')).toBe(2);
+    expect(calls.slice(3)).toEqual(['remove', 'remove', 'remove']);
+    vi.unstubAllGlobals();
+  });
+
   it('all stay when one cannot be saved, and the launch fails', async () => {
     const full = new Storage();
     vi.stubGlobal('localStorage', full);

@@ -236,7 +236,11 @@ docker compose logs server
 The database upgrades itself at the start. Update the app too (get the new files and build it again): when one side is too old, the app says
 which one to update, and changes wait on the phone until then.
 
-**To go back,** an older server can't open an upgraded database, so you need the backup as well. Run
+An app of version 1.0.1 or earlier can't tell this about a newer server: it only says that it can't reach
+it. Its changes wait too.
+
+**To go back,** an older server can't open an upgraded database, so you need the backup as well. Without
+it, version 1.0.1 or earlier starts empty. Run
 `git checkout` with the version you noted, such as `git checkout v1.0.0`, then follow [Restore](#restore-a-backup). A newer app may ask for
 a newer server until you update again. To go back to a version from when the app was called openRun, first
 run `docker compose -p plan-says-run down`. To follow new versions again later, run

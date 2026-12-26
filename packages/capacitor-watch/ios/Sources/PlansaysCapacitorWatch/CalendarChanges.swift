@@ -207,7 +207,7 @@ private func isAsWritten(_ event: ExistingEvent, _ written: WrittenEvent, in tim
 }
 
 private let markerPrefix = "run.plansays.app://calendar/"
-// Up to version 1.0.1, when the app was called openRun. Past events keep it
+// Up to version 1.0.1, when the app was called openRun. An event keeps it until it is written again
 private let oldMarkerPrefix = "openrun://calendar/"
 
 func markerURL(_ id: String) -> URL {

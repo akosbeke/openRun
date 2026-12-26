@@ -11,6 +11,8 @@ stores. This file is the reference behind it.
 
 The database upgrades itself when the server starts after an update. An upgrade can't be undone: an
 older version refuses to start on the upgraded database, so going back means restoring a backup.
+Version 1.0.1 and earlier don't refuse: they know the database only as `openrun.db`, so without the
+backup they start empty.
 
 The server has the release version of Plan Says Run. `/health`, the admin page, the start line in the
 log and the assistants' connector show it. A build from `main` can add its commit, as in

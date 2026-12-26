@@ -191,7 +191,7 @@ check_files() {
       ;;
     DeleteDataTests/*)
       [ ! -e "$data/Library/plansays-delete" ] || { echo "The delete marker Library/plansays-delete is left" >&2; exit 1; }
-      [ "$(find "$data/Library/plansays-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 0 ] || { echo "An plansays-tracks/<id>.json file is left after the delete" >&2; exit 1; }
+      [ "$(find "$data/Library/plansays-tracks" -name '*.json' 2>/dev/null | wc -l)" -eq 0 ] || { echo "A plansays-tracks/<id>.json file is left after the delete" >&2; exit 1; }
       local runs="$data/Library/plansays/plansays.runSummaries.json"
       [ ! -e "$runs" ] || [ "$(tr -d '[:space:]' < "$runs")" = "[]" ] || { echo "plansays.runSummaries.json should be missing or empty" >&2; exit 1; }
       check_file "$data/Library/plansays/plansays.plan.json"

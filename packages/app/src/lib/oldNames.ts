@@ -63,21 +63,22 @@ export async function moveOldFiles(): Promise<boolean> {
 // FORMAT_KEY of storedFormat.ts, which can't be imported here: it reads the storage
 const MOVED_KEY = 'plansays.format';
 
-// The values of a browser under their new names. undefined when there is nothing to move: once this
-// version has stored its own, an old value is from an older version opened again, and stays until all
-// data is deleted
+// The values of a browser under their new names, the format last: with it, everything has moved.
+// undefined when there is nothing to move: after the move an old value is from an older version opened
+// again, and stays until all data is deleted. Before it, one with the new name is from a move that was
+// cut short, and the old one goes over it
 export function oldValueChanges(
   keys: readonly string[],
   getItem: (key: string) => string | null,
 ): { set: ReadonlyMap<string, string>; remove: readonly string[] } | undefined {
   if (keys.includes(MOVED_KEY)) return undefined;
+  const old = keys.filter((key) => newName(key) !== key);
+  if (old.length === 0) return undefined;
+  old.sort((a, b) => Number(newName(a) === MOVED_KEY) - Number(newName(b) === MOVED_KEY));
   const set = new Map<string, string>();
-  const remove: string[] = [];
-  for (const key of keys) {
+  for (const key of old) {
     const value = getItem(key);
-    if (newName(key) === key || keys.includes(newName(key)) || value === null) continue;
-    set.set(newName(key), value);
-    remove.push(key);
+    if (value !== null) set.set(newName(key), value);
   }
-  return remove.length > 0 ? { set, remove } : undefined;
+  return { set, remove: old };
 }
