@@ -49,7 +49,7 @@ async function pickFile(page: Page, text: string) {
     .getByLabel('Restore from a file')
     .and(page.locator('input'))
     .setInputFiles({
-      name: 'openrun.json',
+      name: 'plansays.json',
       mimeType: 'application/json',
       buffer: Buffer.from(text),
     });

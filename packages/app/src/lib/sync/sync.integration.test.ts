@@ -139,7 +139,7 @@ const clientOf = (
       if (phone.offline) throw new TypeError('offline');
       const { pathname } = new URL(String(input));
       if (pathname === '/health' && phone.oldServer !== undefined) {
-        return new Response(JSON.stringify({ app: 'openrun', server: phone.oldServer }));
+        return new Response(JSON.stringify({ app: 'plansays', server: phone.oldServer }));
       }
       if (pathname !== '/health') phone.requests?.push(`${init?.method} ${pathname}`);
       const response = await fetch(input, init);
@@ -360,7 +360,7 @@ describe('sync against the real server', () => {
       kind: 'failed',
       problem: 'updateServer',
     });
-    expect(phone.requests).toEqual(['POST /api/token']);
+    expect(phone.requests).toEqual([]);
     expect(phone.entries).toEqual(before);
 
     phone.oldServer = undefined;

@@ -19,7 +19,7 @@ span several lines; in a real file each run is on one line.
 
 ## Versions
 
-The JSON has `"format": "openrun-export"` and a `"version"`, now `7`. Plan Says Run reads version 5 and newer
+The JSON has `"format": "plansays-export"` and a `"version"`, now `7`. Plan Says Run reads version 5 and newer
 versions up to its own; versions 1 to 4 were test versions.
 
 The rules for versions:
@@ -63,7 +63,7 @@ The fields come in this order.
 
 | Field        | Meaning                                                                                                                                                                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`     | Always `"openrun-export"`.                                                                                                                                                                                                                        |
+| `format`     | Always `"plansays-export"`. `"openrun-export"` in files up to app version 1.0.1, which can still be restored.                                                                                                                                      |
 | `version`    | Format version, a whole number.                                                                                                                                                                                                                   |
 | `exportedAt` | When the file was written, as an instant.                                                                                                                                                                                                         |
 | `appVersion` | The Plan Says Run version that wrote it. A build between releases adds `+` and its commit. It is information only.                                                                                                                                |
@@ -302,7 +302,7 @@ connection is on, whether the calendar on the iPhone is on or still has to be re
 connected or the runs there still have to be removed, the list of the
 entries in that calendar, the progress of importing and backfilling runs from Health, and which planned
 runs are set to the treadmill. Whether the welcome pages were seen is also left out, and so is the version of the format the data on the device is
-stored in (`openrun.format`). The state of syncing with a Plan Says Run server (its connection, the last
+stored in (`plansays.format`). The state of syncing with a Plan Says Run server (its connection, the last
 confirmed copy and the changes waiting to be sent) is also left out: the server holds the data.
 
 Also left out:

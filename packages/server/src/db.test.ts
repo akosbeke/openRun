@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -6,6 +6,8 @@ import {
   DatabaseTooNewError,
   MIGRATIONS,
   OldTrainingDataError,
+  UnclearDatabaseError,
+  databaseFile,
   openDatabase,
   type Database,
 } from './db.js';
@@ -15,7 +17,7 @@ let db: Database;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'plansays-db-'));
-  db = openDatabase(join(dir, 'openrun.db'));
+  db = openDatabase(join(dir, 'plansays.db'));
 });
 
 afterEach(() => {
@@ -59,7 +61,7 @@ describe('openDatabase', () => {
   it('opens an existing file again without losing data', () => {
     addAccount('ada');
     db.close();
-    db = openDatabase(join(dir, 'openrun.db'));
+    db = openDatabase(join(dir, 'plansays.db'));
     expect(db.prepare('SELECT name FROM accounts').all()).toEqual([{ name: 'ada' }]);
   });
 
@@ -86,7 +88,7 @@ describe('openDatabase', () => {
       `INSERT INTO sessions (secret_hash, account_id, created_at, expires_at, last_seen_at) VALUES ('s', ?, ?, ?, ?)`,
     ).run(id, now, now, now);
     db.prepare(
-      `INSERT INTO devices (account_id, key_hash, name, client, created_at) VALUES (?, 'k', 'iPhone', 'openrun-app', ?)`,
+      `INSERT INTO devices (account_id, key_hash, name, client, created_at) VALUES (?, 'k', 'iPhone', 'plansays-app', ?)`,
     ).run(id, now);
     db.prepare(
       `INSERT INTO documents (account_id, generation, document, version, updated_at) VALUES (?, 'g', '{}', 0, ?)`,
@@ -173,7 +175,7 @@ describe('migrations', () => {
     ]);
     expect(db.prepare('SELECT version FROM documents').all()).toEqual([{ version: 7 }]);
     expect(db.prepare('SELECT * FROM calendar_links').all()).toEqual([]);
-    expect(version(db)).toEqual({ user_version: 5 });
+    expect(version(db)).toEqual({ user_version: MIGRATIONS.length });
   });
 
   it('runs only the migrations above the stored version', () => {
@@ -259,7 +261,7 @@ describe('training of a test version', () => {
     [2, 'an operation', OPERATION],
   ])('of version %i with %s is refused and left as it is', (version, _what, training) => {
     const folder = mkdtempSync(join(dir, 'old-'));
-    const file = join(folder, 'openrun.db');
+    const file = join(folder, 'plansays.db');
     oldDatabase(file, version, training).close();
     const before = bytes(folder);
     expect(() => openDatabase(file)).toThrow(OldTrainingDataError);
@@ -267,21 +269,21 @@ describe('training of a test version', () => {
       `The training data in ${folder} is from an earlier test version of Plan Says Run and can't be upgraded. Move the folder away and start with an empty one.`,
     );
     const after = bytes(folder);
-    expect(after['openrun.db']).toBe(before['openrun.db']);
+    expect(after['plansays.db']).toBe(before['plansays.db']);
     // Reading may leave an empty write-ahead log
-    expect(after['openrun.db-wal'] ?? '').toBe('');
+    expect(after['plansays.db-wal'] ?? '').toBe('');
   });
 
   it('is found in the write-ahead log of a server that was killed, which stays as it is', () => {
     const live = join(dir, 'live.db');
     const old = oldDatabase(live, 2, DOCUMENT);
     const folder = mkdtempSync(join(dir, 'killed-'));
-    const file = join(folder, 'openrun.db');
+    const file = join(folder, 'plansays.db');
     copyFileSync(live, file);
     copyFileSync(`${live}-wal`, `${file}-wal`);
     old.close();
     const before = bytes(folder);
-    expect(before['openrun.db-wal']).not.toBe('');
+    expect(before['plansays.db-wal']).not.toBe('');
     expect(() => openDatabase(file)).toThrow(OldTrainingDataError);
     expect(bytes(folder)).toEqual(before);
   });
@@ -296,13 +298,78 @@ describe('training of a test version', () => {
   });
 
   it('is not what this version saves', () => {
-    const file = join(dir, 'openrun.db');
+    const file = join(dir, 'plansays.db');
     addAccount('ada');
     db.exec(DOCUMENT);
     db.exec(OPERATION);
     db.close();
     db = openDatabase(file);
     expect(db.prepare('SELECT COUNT(*) AS n FROM documents').get()).toEqual({ n: 1 });
+  });
+});
+
+describe('the database of a server from before the new name', () => {
+  let folder: string;
+  let old: string;
+  beforeEach(() => {
+    folder = mkdtempSync(join(dir, 'renamed-'));
+    old = join(folder, 'openrun.db');
+  });
+
+  // As version 1.0.1 made it
+  function release(file: string): Database {
+    const made = openDatabase(file, MIGRATIONS.slice(0, 5));
+    made.exec(`INSERT INTO accounts (name, password_hash, created_at) VALUES ('ada', 'x', 'now')`);
+    made.exec(
+      `INSERT INTO devices (account_id, key_hash, name, client, created_at)
+       VALUES (1, 'k', 'iPhone', 'openrun-app', 'now')`,
+    );
+    return made;
+  }
+
+  it('gets its new name and keeps its devices', () => {
+    release(old).close();
+    const file = databaseFile(folder);
+    expect(file).toBe(join(folder, 'plansays.db'));
+    expect(readdirSync(folder)).toEqual(['plansays.db']);
+    const opened = openDatabase(file);
+    expect(opened.prepare('SELECT name, client FROM devices').all()).toEqual([
+      { name: 'iPhone', client: 'plansays-app' },
+    ]);
+    opened.close();
+    expect(databaseFile(folder)).toBe(file);
+  });
+
+  it('keeps what was only in the write-ahead log of a server that was killed', () => {
+    const live = join(dir, 'killed.db');
+    const running = release(live);
+    copyFileSync(live, old);
+    copyFileSync(`${live}-wal`, `${old}-wal`);
+    running.close();
+    const opened = openDatabase(databaseFile(folder));
+    expect(opened.prepare('SELECT name FROM accounts').all()).toEqual([{ name: 'ada' }]);
+    opened.close();
+  });
+
+  it('is left alone while another server uses it', () => {
+    const running = release(old);
+    expect(() => databaseFile(folder)).toThrow('is still in use');
+    expect(existsSync(join(folder, 'plansays.db'))).toBe(false);
+    expect(running.prepare('SELECT name FROM accounts').all()).toEqual([{ name: 'ada' }]);
+    running.close();
+    expect(databaseFile(folder)).toBe(join(folder, 'plansays.db'));
+  });
+
+  it('is not chosen or dropped when there is one with the new name too', () => {
+    release(old).close();
+    release(join(folder, 'plansays.db')).close();
+    expect(() => databaseFile(folder)).toThrow(UnclearDatabaseError);
+    expect(readdirSync(folder).sort()).toEqual(['openrun.db', 'plansays.db']);
+  });
+
+  it('is not needed for a new server', () => {
+    expect(databaseFile(folder)).toBe(join(folder, 'plansays.db'));
+    expect(readdirSync(folder)).toEqual([]);
   });
 });
 

@@ -70,7 +70,7 @@ const browserFetch = (realFetch: typeof fetch) => async (input: string, init: Re
     ...init,
     headers: {
       ...(init.headers as Record<string, string>),
-      ...(runner.cookie !== undefined && { Cookie: `openrun_session=${runner.cookie}` }),
+      ...(runner.cookie !== undefined && { Cookie: `plansays_session=${runner.cookie}` }),
       ...(changes && { Origin: server.url }),
     },
   });

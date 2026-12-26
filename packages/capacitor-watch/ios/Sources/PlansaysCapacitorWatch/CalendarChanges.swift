@@ -206,7 +206,9 @@ private func isAsWritten(_ event: ExistingEvent, _ written: WrittenEvent, in tim
     return event.title == written.title && sameTimes(event.times, in: timeZone, written.times, in: writtenIn)
 }
 
-private let markerPrefix = "openrun://calendar/"
+private let markerPrefix = "run.plansays.app://calendar/"
+// Up to version 1.0.1, when the app was called openRun. Past events keep it
+private let oldMarkerPrefix = "openrun://calendar/"
 
 func markerURL(_ id: String) -> URL {
     let plain = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
@@ -214,9 +216,14 @@ func markerURL(_ id: String) -> URL {
 }
 
 func entryId(_ url: URL?) -> String? {
-    guard let text = url?.absoluteString, text.hasPrefix(markerPrefix),
-          let id = text.dropFirst(markerPrefix.count).removingPercentEncoding, !id.isEmpty else { return nil }
+    guard let text = url?.absoluteString,
+          let prefix = [markerPrefix, oldMarkerPrefix].first(where: text.hasPrefix),
+          let id = text.dropFirst(prefix.count).removingPercentEncoding, !id.isEmpty else { return nil }
     return id
+}
+
+func hasOldMarker(_ url: URL?) -> Bool {
+    url?.absoluteString.hasPrefix(oldMarkerPrefix) ?? false
 }
 
 // The app's own events by entry id; one entry can have several. Accounts can drop the URL, and a full
@@ -285,6 +292,7 @@ func calendarChanges(
             && (current.notes ?? "") == (event.notes ?? "")
             && (current.isFree ?? times.allDay) == times.allDay
             && !repeating.contains(current.itemId)
+            && !hasOldMarker(current.url)
         if !isUpToDate { update.append((current.itemId, event)) }
     }
     let ownIds = Set(own.values.joined().map(\.itemId))

@@ -10,7 +10,7 @@ const now = new Date('2026-12-20T08:00:00Z');
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'plansays-invites-'));
-  db = openDatabase(join(dir, 'openrun.db'));
+  db = openDatabase(join(dir, 'plansays.db'));
 });
 
 afterEach(async () => {

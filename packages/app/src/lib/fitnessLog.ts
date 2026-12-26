@@ -3,9 +3,9 @@ import type { FitnessEntry } from '@plansays/engine';
 import { describeError } from '@plansays/training';
 import type { PlanStorage } from './planStore';
 
-export const FITNESS_KEY = 'openrun.fitness';
+export const FITNESS_KEY = 'plansays.fitness';
 // A copy of an unreadable log, written when the log is read, before a fresh log replaces it
-export const FITNESS_REJECTED_KEY = 'openrun.fitness.rejected';
+export const FITNESS_REJECTED_KEY = 'plansays.fitness.rejected';
 
 // rejected: the stored log was unreadable; kept says whether it was copied aside
 export type LoadedFitnessLog =

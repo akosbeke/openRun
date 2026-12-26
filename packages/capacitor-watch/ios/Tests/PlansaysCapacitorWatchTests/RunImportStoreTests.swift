@@ -74,9 +74,26 @@ final class RunImportStoreTests: XCTestCase {
         XCTAssertEqual(try store.handledIds(), ["a"])
     }
 
+    func testTakesOverTheFolderOfAnOlderVersion() throws {
+        let old = directory.appendingPathComponent("old", isDirectory: true)
+        let new = directory.appendingPathComponent("new", isDirectory: true)
+        try RunImportStore(directory: old, now: { t0 }).setEnabled(false)
+        let store = RunImportStore(directory: new, oldDirectory: old, now: { t0 })
+        XCTAssertFalse(try store.enabled())
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+        try store.setEnabled(true)
+
+        // An older version was installed again: its record stays aside until a reset
+        try RunImportStore(directory: old, now: { t0 }).setEnabled(false)
+        XCTAssertTrue(try store.enabled())
+        XCTAssertTrue(FileManager.default.fileExists(atPath: old.path))
+        try store.reset()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.path))
+    }
+
     func testSharedStoreLivesOutsideTheWebStorageFolder() {
         let path = RunImportStore.shared.file.path
-        XCTAssertTrue(path.hasSuffix("/Library/openrun-native/run-import.json"), path)
+        XCTAssertTrue(path.hasSuffix("/Library/plansays-native/run-import.json"), path)
     }
 
     private func writeFile(_ text: String) throws {

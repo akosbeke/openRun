@@ -82,7 +82,7 @@ function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Pr
   const bearers: (string | undefined)[] = [];
   let server = o.server;
   const client = {
-    probe: vi.fn<Client['probe']>(() => Promise.resolve('openrun')),
+    probe: vi.fn<Client['probe']>(() => Promise.resolve('plansays')),
     token: vi.fn<Client['token']>(() => {
       calls.push('token');
       return Promise.resolve(KEY);
@@ -134,7 +134,9 @@ function setup(o: { phone?: TrainingDocument; server?: Server; signIn?: () => Pr
       o.signIn ??
         (({ url }) => {
           const state = new URL(url).searchParams.get('state') ?? '';
-          return Promise.resolve({ url: `openrun://connected?code=the-code&state=${state}` });
+          return Promise.resolve({
+            url: `run.plansays.app://connected?code=the-code&state=${state}`,
+          });
         }),
     ),
     getKey: vi.fn<ServerConnectPlugin['getKey']>(() => Promise.resolve({ key: KEY })),
@@ -213,8 +215,8 @@ describe('signing in', () => {
     expect(url.origin + url.pathname).toBe(`${address}/authorize`);
     expect(Object.fromEntries(url.searchParams)).toEqual({
       response_type: 'code',
-      client_id: 'openrun-app',
-      redirect_uri: 'openrun://connected',
+      client_id: 'plansays-app',
+      redirect_uri: 'run.plansays.app://connected',
       state: 's-1',
       code_challenge: 'c-1',
       code_challenge_method: 'S256',
@@ -235,10 +237,12 @@ describe('signing in', () => {
   });
 
   it('a callback with another state is refused without calling the server', async () => {
-    expect(readCallback('openrun://connected?code=c&state=other', 'mine')).toBe('refused');
+    expect(readCallback('run.plansays.app://connected?code=c&state=other', 'mine')).toBe('refused');
     const { client, plugin, deps } = setup({
       signIn: () =>
-        Promise.resolve({ url: 'openrun://connected?code=c&state=other' }) as Promise<never>,
+        Promise.resolve({
+          url: 'run.plansays.app://connected?code=c&state=other',
+        }) as Promise<never>,
     });
     const result = await connect(address, deps);
     expect(result).toEqual({ kind: 'failed', problem: 'noSignIn' });
@@ -247,9 +251,11 @@ describe('signing in', () => {
   });
 
   it('a callback without a code is refused', () => {
-    expect(readCallback('openrun://connected?state=mine', 'mine')).toBe('refused');
-    expect(readCallback('openrun://connected?code=&state=mine', 'mine')).toBe('refused');
-    expect(readCallback('openrun://connected?code=c&state=mine', 'mine')).toEqual({ code: 'c' });
+    expect(readCallback('run.plansays.app://connected?state=mine', 'mine')).toBe('refused');
+    expect(readCallback('run.plansays.app://connected?code=&state=mine', 'mine')).toBe('refused');
+    expect(readCallback('run.plansays.app://connected?code=c&state=mine', 'mine')).toEqual({
+      code: 'c',
+    });
   });
 
   it('a cancelled sign-in sheet changes nothing', async () => {
@@ -262,6 +268,13 @@ describe('signing in', () => {
     expect(plugin.setKey).not.toHaveBeenCalled();
     expect(stored(storage)).toBeNull();
     expect(replaceAll).not.toHaveBeenCalled();
+  });
+
+  it('a server that is too old asks for its update before the sign-in', async () => {
+    const { client, plugin, deps } = setup({});
+    client.probe.mockResolvedValue('tooOld');
+    expect(await connect(address, deps)).toEqual({ kind: 'failed', problem: 'updateServer' });
+    expect(plugin.signIn).not.toHaveBeenCalled();
   });
 
   it('no Plan Says Run server at the address fails before the sign-in', async () => {
@@ -456,7 +469,7 @@ describe('one connect at a time', () => {
     expect(second).toEqual({ kind: 'failed', problem: 'busy' });
     expect(client.probe).toHaveBeenCalledTimes(1);
     expect(plugin.signIn).toHaveBeenCalledTimes(1);
-    finishSignIn({ url: 'openrun://connected?code=the-code&state=state-1' });
+    finishSignIn({ url: 'run.plansays.app://connected?code=the-code&state=state-1' });
     expect((await firstConnect).kind).toBe('connected');
     expect(plugin.setKey).toHaveBeenCalledTimes(1);
   });

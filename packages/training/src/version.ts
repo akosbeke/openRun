@@ -1,5 +1,5 @@
 // Goes up when what phone and server exchange changes, never for a release
-export const SYNC_VERSION = '0.5.0';
+export const SYNC_VERSION = '0.6.0';
 
 // The product version, with the commit of a build between releases
 export function versionLabel(version: string, commit: string | undefined): string {

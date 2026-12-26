@@ -24,7 +24,7 @@ async function afterBigHike(page: Page): Promise<string> {
     durationS: 3 * 3600,
   };
   await page.evaluate(
-    (text) => localStorage.setItem('openrun.activities', text),
+    (text) => localStorage.setItem('plansays.activities', text),
     JSON.stringify([hike]),
   );
   await page.clock.setFixedTime(new Date(`${date}T12:00:00`));

@@ -42,7 +42,7 @@ export async function startTestServer(
     throw new Error(`No index.html in ${opts.webAppDir}`);
   }
   const dataDir = await mkdtemp(join(tmpdir(), 'plansays-server-'));
-  const file = join(dataDir, 'openrun.db');
+  const file = join(dataDir, 'plansays.db');
   opts.seed?.(file);
   const db = openDatabase(file);
   let now = opts.now ?? new Date();
@@ -139,12 +139,12 @@ export class Browser {
   }
 
   #cookieHeader(): Record<string, string> {
-    return this.cookie ? { Cookie: `openrun_session=${this.cookie}` } : {};
+    return this.cookie ? { Cookie: `plansays_session=${this.cookie}` } : {};
   }
 
   async #keep(res: Response): Promise<Response> {
     for (const header of res.headers.getSetCookie()) {
-      const value = /^openrun_session=([^;]*)/.exec(header)?.[1];
+      const value = /^plansays_session=([^;]*)/.exec(header)?.[1];
       if (value === undefined) continue;
       this.cookie = /Max-Age=0/i.test(header) ? undefined : value;
     }
@@ -241,7 +241,7 @@ export function holdableHasher() {
   };
 }
 
-export const CLIENT = { client_id: 'openrun-app', redirect_uri: 'openrun://connected' };
+export const CLIENT = { client_id: 'plansays-app', redirect_uri: 'run.plansays.app://connected' };
 
 /** A PKCE verifier and its S256 challenge. */
 export function pkcePair(): { verifier: string; challenge: string } {
@@ -428,7 +428,7 @@ export async function connectAssistant(
 export function apiGet(server: TestServer, path: string, key?: string): Promise<Response> {
   return fetch(server.url + path, {
     headers: {
-      'OpenRun-Client-Version': MIN_CLIENT_VERSION,
+      'PlanSays-Client-Version': MIN_CLIENT_VERSION,
       ...(key && { Authorization: `Bearer ${key}` }),
     },
   });

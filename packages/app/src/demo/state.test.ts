@@ -7,12 +7,12 @@ import { launchDemo, openTab, ownPlan, stored } from '../test/demo';
 const TODAY = '2026-12-23';
 const AFTER_RACE = addDays(TODAY, 35);
 const AFTER_RECOVERY = addDays(AFTER_RACE, 60);
-const MARKER = 'openrun-demo';
+const MARKER = 'plansays-demo';
 const SETTINGS = {
-  'openrun.format': '7',
-  'openrun.theme': 'dark',
-  'openrun.language': 'hu',
-  'openrun.unit': 'mi',
+  'plansays.format': '7',
+  'plansays.theme': 'dark',
+  'plansays.language': 'hu',
+  'plansays.unit': 'mi',
 };
 type Tab = Awaited<ReturnType<typeof openTab>>;
 const seed = (entries: Record<string, string>) => {
@@ -109,7 +109,7 @@ describe('demoGroupView', () => {
   });
 
   it('is the own plan when the stored plan cannot be read', async () => {
-    seed({ 'openrun.format': '7', 'openrun.plan': 'nonsense' });
+    seed({ 'plansays.format': '7', 'plansays.plan': 'nonsense' });
     const tab = await openTab();
     expect(tab.demoGroupView(tab.load(TODAY))).toBe('own');
   });
@@ -126,11 +126,11 @@ describe('the note', () => {
   it('can be hidden with an unreadable marker, which still keeps the data', async () => {
     await launchDemo(TODAY);
     localStorage.setItem(MARKER, 'nonsense');
-    const plan = localStorage.getItem('openrun.plan');
+    const plan = localStorage.getItem('plansays.plan');
     (await openTab()).hideNote();
     const next = await launchDemo(addDays(TODAY, 1));
     expect(next.isNoteHidden()).toBe(true);
-    expect(localStorage.getItem('openrun.plan')).toBe(plan);
+    expect(localStorage.getItem('plansays.plan')).toBe(plan);
   });
 });
 
@@ -138,14 +138,14 @@ describe('startOwnPlan and resetExample', () => {
   it('starts an own plan: clears the training and opens setup', async () => {
     seed(SETTINGS);
     const tab = await launchDemo(TODAY);
-    seed({ 'openrun.setupDraft': '{}', 'openrun.later': 'x', 'other.app': 'x' });
+    seed({ 'plansays.setupDraft': '{}', 'plansays.later': 'x', 'other.app': 'x' });
     const marker = localStorage.getItem(MARKER);
     const restart = vi.fn();
     expect(await tab.startOwnPlan('example', { restart })).toBe(true);
     expect(stored()).toEqual({ ...SETTINGS, [MARKER]: marker, 'other.app': 'x' });
     expect(restart.mock.calls).toEqual([['#/setup/kind']]);
     // Nothing is saved between the delete and the reload
-    expect(tab.writeStorage.setItem('openrun.plan', 'late')).toBe(false);
+    expect(tab.writeStorage.setItem('plansays.plan', 'late')).toBe(false);
   });
 
   it('starts an own plan without a marker, and no example is made after it', async () => {
@@ -160,7 +160,7 @@ describe('startOwnPlan and resetExample', () => {
     seed(SETTINGS);
     const tab = await launchDemo(TODAY);
     tab.hideNote();
-    seed({ 'openrun.setupDraft': '{}', 'other.app': 'x' });
+    seed({ 'plansays.setupDraft': '{}', 'other.app': 'x' });
     const restart = vi.fn();
     expect(await tab.resetExample('example', { restart })).toBe(true);
     expect(stored()).toEqual({ ...SETTINGS, 'other.app': 'x' });
@@ -171,7 +171,7 @@ describe('startOwnPlan and resetExample', () => {
   describe.each(['startOwnPlan', 'resetExample'] as const)('%s in a tab left open', (action) => {
     it.each([
       ['an own plan', (tab: Tab) => tab.change(TODAY, ownPlan(TODAY))],
-      ['a plan that cannot be read', () => seed({ 'openrun.plan': 'nonsense' })],
+      ['a plan that cannot be read', () => seed({ 'plansays.plan': 'nonsense' })],
     ])('deletes nothing once another tab has stored %s, and shows Today', async (_, store) => {
       const stale = await launchDemo(TODAY);
       const other = await openTab();
@@ -182,7 +182,7 @@ describe('startOwnPlan and resetExample', () => {
       expect(stored()).toEqual(before);
       expect(restart.mock.calls).toEqual([['#/today']]);
       // The tab saves nothing old before the reload
-      expect(stale.writeStorage.setItem('openrun.plan', 'late')).toBe(false);
+      expect(stale.writeStorage.setItem('plansays.plan', 'late')).toBe(false);
     });
 
     it('clears an example that another tab has changed', async () => {
@@ -190,7 +190,7 @@ describe('startOwnPlan and resetExample', () => {
       const other = await openTab();
       other.change(TODAY, { op: 'setHr', args: { setting: { maxHr: 180 } } });
       expect(await stale[action]('example', { restart: vi.fn() })).toBe(true);
-      expect(localStorage.getItem('openrun.plan')).toBeNull();
+      expect(localStorage.getItem('plansays.plan')).toBeNull();
     });
   });
 
@@ -202,7 +202,7 @@ describe('startOwnPlan and resetExample', () => {
     expect(stored()).toEqual(before);
     const next = await openTab();
     expect(await next.resetExample('own', { restart: vi.fn() })).toBe(true);
-    expect(localStorage.getItem('openrun.plan')).toBeNull();
+    expect(localStorage.getItem('plansays.plan')).toBeNull();
   });
 
   it.each(['startOwnPlan', 'resetExample'] as const)(

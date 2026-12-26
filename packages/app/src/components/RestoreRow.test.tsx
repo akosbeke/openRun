@@ -10,7 +10,7 @@ const FIRST = { code: 'failed', text: 'First' } as const;
 const draw = (disabled = false, busy?: string, open = false) =>
   render(<RestoreRow pick={pick} disabled={disabled} busy={busy} open={open} connected={false} />);
 const input = () => screen.getByLabelText('Restore from a file') as HTMLInputElement;
-const file = () => new File(['{}'], 'openrun.json', { type: 'application/json' });
+const file = () => new File(['{}'], 'plansays.json', { type: 'application/json' });
 
 afterEach(() => {
   cleanup();

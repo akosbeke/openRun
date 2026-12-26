@@ -99,7 +99,7 @@ for (const unit of ['km', 'mi'] as const)
         await seed(page, {}, unit);
         // At every start, as the app saves its own draft
         await page.addInitScript(
-          (draft) => localStorage.setItem('openrun.setupDraft', draft),
+          (draft) => localStorage.setItem('plansays.setupDraft', draft),
           JSON.stringify({ ...DRAFT, kind }),
         );
         for (const step of steps)
@@ -157,7 +157,7 @@ test('the normal text size is the one of the design', async ({ page }) => {
   await open(page, '/settings/developer');
   expect(await fontSize(page, 'textarea')).toBe(16);
   await page.evaluate(
-    (draft) => localStorage.setItem('openrun.setupDraft', draft),
+    (draft) => localStorage.setItem('plansays.setupDraft', draft),
     JSON.stringify(DRAFT),
   );
   await open(page, '/setup/race');

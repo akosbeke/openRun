@@ -91,13 +91,13 @@ const OLD_TITLE_HU = 'Ezek az adatok egy korábbi Plan Says Runból származnak'
 const NEWER_TITLE = 'This data is from a newer Plan Says Run';
 const RESET = 'Delete and set up again';
 const OLD = {
-  'openrun.plan': '{"version":2,"plan":{},"history":[]}',
-  'openrun.runSummaries': '[]',
-  'openrun.track.gone': '[]',
-  'openrun.theme': 'dark',
+  'plansays.plan': '{"version":2,"plan":{},"history":[]}',
+  'plansays.runSummaries': '[]',
+  'plansays.track.gone': '[]',
+  'plansays.theme': 'dark',
 };
-const FORMAT = 'openrun.format';
-const path = (key: string) => `openrun/${key}.json`;
+const FORMAT = 'plansays.format';
+const path = (key: string) => `plansays/${key}.json`;
 const seedFiles = (entries: Record<string, string>) => {
   for (const [key, value] of Object.entries(entries)) files.set(path(key), value);
 };
@@ -155,7 +155,7 @@ describe('a launch in a browser', () => {
     ['of the device, not one this version does not know', ['hu-HU'], 'fr', 'hu'],
   ])('starts in the language %s', async (_, languages, chosen, language) => {
     const spy = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
-    seedWeb({ ...OLD, ...(chosen !== undefined && { 'openrun.language': chosen }) });
+    seedWeb({ ...OLD, ...(chosen !== undefined && { 'plansays.language': chosen }) });
     await launch();
     const title = language === 'hu' ? OLD_TITLE_HU : OLD_TITLE;
     screen.getByRole('heading', { level: 1, name: title });
@@ -164,7 +164,7 @@ describe('a launch in a browser', () => {
   });
 
   it('is in the language of the device again after a delete', async () => {
-    seedWeb({ ...OLD, 'openrun.language': 'hu' });
+    seedWeb({ ...OLD, 'plansays.language': 'hu' });
     await launch();
     screen.getByRole('heading', { level: 1, name: OLD_TITLE_HU });
     fireEvent.click(screen.getByRole('button', { name: 'Törlés és újbóli beállítás' }));
@@ -172,7 +172,7 @@ describe('a launch in a browser', () => {
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Minden adat törlése' }),
     );
     await waitFor(() => expect(restart.restartApp).toHaveBeenCalledOnce());
-    expect(web()).not.toHaveProperty('openrun.language');
+    expect(web()).not.toHaveProperty('plansays.language');
     await launch();
     expect(document.documentElement.lang).toBe('en');
   });
@@ -181,7 +181,7 @@ describe('a launch in a browser', () => {
     seedWeb({ ...OLD, [FORMAT]: '7' });
     await launch();
     screen.getByText('the app');
-    expect(web()).not.toHaveProperty('openrun.track.gone');
+    expect(web()).not.toHaveProperty('plansays.track.gone');
   });
 
   it('shows old data its own page, without opening the app or changing anything', async () => {
@@ -221,9 +221,9 @@ describe('a launch in a browser', () => {
     localStorage.clear();
     const trained = {
       [FORMAT]: '7',
-      'openrun.plan': '{"version":3,"plan":{},"history":[]}',
-      'openrun.runSummaries': '[{"id":"new"}]',
-      'openrun.track.new': '[]',
+      'plansays.plan': '{"version":3,"plan":{},"history":[]}',
+      'plansays.runSummaries': '[{"id":"new"}]',
+      'plansays.track.new': '[]',
     };
     seedWeb(trained);
     fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
@@ -278,8 +278,8 @@ describe('a launch on iOS', () => {
 
   it('leaves old files alone, tracks and shared exports too', async () => {
     seedFiles(OLD);
-    files.set('openrun-tracks/gone.json', '[]');
-    files.set('openrun-export/openrun.json', '{}');
+    files.set('plansays-tracks/gone.json', '[]');
+    files.set('plansays-export/plansays.json', '{}');
     const before = new Map(files);
     await launch();
     screen.getByRole('heading', { level: 1, name: OLD_TITLE });
@@ -289,7 +289,7 @@ describe('a launch on iOS', () => {
   });
 
   it('names the calendar among what goes while its switch is on', async () => {
-    seedFiles({ ...OLD, 'openrun.calendar.on': '1' });
+    seedFiles({ ...OLD, 'plansays.calendar.on': '1' });
     await launch();
     fireEvent.click(screen.getByRole('button', { name: RESET }));
     screen.getByText('The sessions Plan Says Run added to its calendar');
@@ -297,7 +297,7 @@ describe('a launch on iOS', () => {
 
   it('deletes old files at the launch after the runner confirmed, then marks the phone', async () => {
     seedFiles(OLD);
-    files.set('openrun-tracks/gone.json', '[]');
+    files.set('plansays-tracks/gone.json', '[]');
     await launch();
     fireEvent.click(screen.getByRole('button', { name: RESET }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
@@ -308,7 +308,7 @@ describe('a launch on iOS', () => {
     expect([...files]).toEqual([[path(FORMAT), '7']]);
   });
 
-  it.each(['openrun.plan', FORMAT])(
+  it.each(['plansays.plan', FORMAT])(
     'opens the app and writes no format when %s cannot be read',
     async (failing) => {
       seedFiles(failing === FORMAT ? { ...OLD, [FORMAT]: '7' } : OLD);
@@ -327,7 +327,7 @@ describe('a launch on iOS', () => {
   );
 
   it('starts in the language chosen on the phone', async () => {
-    seedFiles({ ...OLD, 'openrun.language': 'hu' });
+    seedFiles({ ...OLD, 'plansays.language': 'hu' });
     await launch();
     screen.getByRole('heading', { level: 1, name: OLD_TITLE_HU });
     expect(document.documentElement.lang).toBe('hu');
@@ -344,14 +344,14 @@ describe('a launch on iOS', () => {
     await launch();
     expect(app.rendered).toHaveBeenCalled();
     expect(files.get(path(FORMAT))).toBe('7');
-    expect(files.has(path('openrun.plan'))).toBe(true);
+    expect(files.has(path('plansays.plan'))).toBe(true);
   });
 
   it('saves nothing when the format cannot be written', async () => {
     fs.writeFile.mockRejectedValueOnce(new Error('disk full'));
     await launch();
     const { writeStorage } = await import('./lib/storage');
-    expect(writeStorage.setItem('openrun.hr', '{}')).toBe(false);
+    expect(writeStorage.setItem('plansays.hr', '{}')).toBe(false);
     expect(files.size).toBe(0);
   });
 
@@ -369,11 +369,11 @@ describe('a launch on iOS', () => {
     expect(await runRestore(file, new Date('2026-12-16T12:00:00'))).toBe('restored');
     await launch();
     expect(files.get(path(FORMAT))).toBe('7');
-    expect(files.has(path('openrun.plan'))).toBe(true);
+    expect(files.has(path('plansays.plan'))).toBe(true);
   });
 
   it('deletes everything although the format cannot be written', async () => {
-    seedFiles({ 'openrun.theme': 'dark' });
+    seedFiles({ 'plansays.theme': 'dark' });
     const write = fs.writeFile.getMockImplementation();
     if (!write) throw new Error('no write');
     fs.writeFile.mockImplementation(async (options) => {

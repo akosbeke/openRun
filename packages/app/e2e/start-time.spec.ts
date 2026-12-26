@@ -28,7 +28,7 @@ async function openOption(page: Page, name: RegExp) {
 test('a start time is kept over a reload and a move, until it is removed', async ({ page }) => {
   await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`));
   await page.addInitScript((items) => {
-    if (localStorage.getItem('openrun.plan') !== null) return;
+    if (localStorage.getItem('plansays.plan') !== null) return;
     for (const [key, value] of Object.entries(items))
       localStorage.setItem(key, JSON.stringify(value));
   }, storedPlan(plan));

@@ -93,7 +93,7 @@ async function call(
   path: string,
   key: string | undefined,
   body?: unknown,
-  headers: Record<string, string> = { 'OpenRun-Client-Version': '0.5.0' },
+  headers: Record<string, string> = { 'PlanSays-Client-Version': '0.6.0' },
 ): Promise<Answer> {
   const res = await fetch(server.url + path, {
     method,
@@ -189,7 +189,7 @@ describe('the document', () => {
     const status = await call('GET', '/api/status', ada);
     expect(status).toEqual({
       status: 200,
-      body: { server: '0.5.0', engine: ENGINE_VERSION, minimumClient: '0.5.0', account: 'Ada' },
+      body: { server: '0.6.0', engine: ENGINE_VERSION, minimumClient: '0.6.0', account: 'Ada' },
     });
 
     const upload = uploadDoc();
@@ -853,24 +853,27 @@ describe('every sync route', () => {
 
   it('asks an old or unnamed client to update', async () => {
     for (const headers of [
-      { 'OpenRun-Client-Version': '0.1.0' },
+      { 'PlanSays-Client-Version': '0.1.0' },
       // It would drop the start times of a download
-      { 'OpenRun-Client-Version': '0.3.0' },
+      { 'PlanSays-Client-Version': '0.3.0' },
       // It knows no moves across weeks
-      { 'OpenRun-Client-Version': '0.4.0' },
+      { 'PlanSays-Client-Version': '0.4.0' },
+      { 'PlanSays-Client-Version': '0.5.0' },
+      // How an app before 0.6.0 names its version
+      { 'OpenRun-Client-Version': '0.5.0' },
       {},
-      { 'OpenRun-Client-Version': 'new' },
+      { 'PlanSays-Client-Version': 'new' },
     ]) {
       for (const [method, path, body] of routes) {
         expect(await call(method, path, ada, body, headers)).toEqual({
           status: 426,
-          body: { status: 'updateApp', minimum: '0.5.0' },
+          body: { status: 'updateApp', minimum: '0.6.0' },
         });
       }
     }
     expect(count(server.db, 'documents')).toBe(0);
     expect(
-      (await call('GET', '/api/status', ada, undefined, { 'OpenRun-Client-Version': '0.10.0' }))
+      (await call('GET', '/api/status', ada, undefined, { 'PlanSays-Client-Version': '0.10.0' }))
         .status,
     ).toBe(200);
   });
@@ -1027,7 +1030,7 @@ describe('CORS for the app', () => {
     expect(res.headers.get('access-control-allow-origin')).toBe(APP);
     expect(res.headers.get('access-control-allow-methods')).toBe('GET, POST, DELETE');
     expect(res.headers.get('access-control-allow-headers')).toBe(
-      'Authorization, Content-Type, OpenRun-Client-Version, OpenRun-Language, OpenRun-Time-Zone, OpenRun-Waiting',
+      'Authorization, Content-Type, PlanSays-Client-Version, PlanSays-Language, PlanSays-Time-Zone, PlanSays-Waiting',
     );
     expect(res.headers.get('access-control-max-age')).toBe('600');
     expect(res.headers.get('access-control-allow-credentials')).toBeNull();
@@ -1040,11 +1043,11 @@ describe('CORS for the app', () => {
         Origin: APP,
         'Access-Control-Request-Method': 'POST',
         'Access-Control-Request-Headers':
-          'authorization,openrun-future, OpenRun-Two-2,openrun-waiting,x-other,openrun-,openrun-a b,*',
+          'authorization,plansays-future, PlanSays-Two-2,plansays-waiting,x-other,plansays-,plansays-a b,*',
       },
     });
     expect(res.headers.get('access-control-allow-headers')).toBe(
-      'Authorization, Content-Type, OpenRun-Client-Version, OpenRun-Language, OpenRun-Time-Zone, OpenRun-Waiting, openrun-future, OpenRun-Two-2, openrun-waiting',
+      'Authorization, Content-Type, PlanSays-Client-Version, PlanSays-Language, PlanSays-Time-Zone, PlanSays-Waiting, plansays-future, PlanSays-Two-2, plansays-waiting',
     );
   });
 
@@ -1053,7 +1056,7 @@ describe('CORS for the app', () => {
       const res = await fetch(`${server.url}/api/status`, {
         headers: {
           Origin: APP,
-          'OpenRun-Client-Version': '0.5.0',
+          'PlanSays-Client-Version': '0.6.0',
           ...(key && { Authorization: `Bearer ${key}` }),
         },
       });
@@ -1196,7 +1199,7 @@ describe('a key that stops working', () => {
       headers: {
         Authorization: `Bearer ${ada}`,
         'Content-Type': 'application/json',
-        'OpenRun-Client-Version': '0.5.0',
+        'PlanSays-Client-Version': '0.6.0',
       },
       body: stream,
       duplex: 'half',
@@ -1245,7 +1248,7 @@ describe('a key that stops working', () => {
 });
 
 describe("the runner's time zone and waiting runs", () => {
-  const V = { 'OpenRun-Client-Version': '0.5.0' };
+  const V = { 'PlanSays-Client-Version': '0.6.0' };
   const stored = (name: string) =>
     server.db.prepare('SELECT time_zone, waiting FROM accounts WHERE name = ?').get(name) as {
       time_zone: string | null;
@@ -1255,16 +1258,16 @@ describe("the runner's time zone and waiting runs", () => {
   it('stores the zone and the waiting ids from the latest sync', async () => {
     await call('GET', '/api/status', ada, undefined, {
       ...V,
-      'OpenRun-Time-Zone': 'Europe/Budapest',
-      'OpenRun-Waiting': 'r1,r2',
+      'PlanSays-Time-Zone': 'Europe/Budapest',
+      'PlanSays-Waiting': 'r1,r2',
     });
     expect(stored('Ada')).toEqual({ time_zone: 'Europe/Budapest', waiting: '["r1","r2"]' });
-    await call('GET', '/api/status', ada, undefined, { ...V, 'OpenRun-Waiting': '' });
+    await call('GET', '/api/status', ada, undefined, { ...V, 'PlanSays-Waiting': '' });
     expect(stored('Ada')).toEqual({ time_zone: 'Europe/Budapest', waiting: '[]' });
   });
 
   it('keeps the stored values when the headers are absent', async () => {
-    await call('GET', '/api/status', ada, undefined, { ...V, 'OpenRun-Waiting': 'r1' });
+    await call('GET', '/api/status', ada, undefined, { ...V, 'PlanSays-Waiting': 'r1' });
     await call('GET', '/api/status', ada, undefined, V);
     expect(stored('Ada').waiting).toBe('["r1"]');
   });
@@ -1272,14 +1275,17 @@ describe("the runner's time zone and waiting runs", () => {
   it('ignores an unknown zone, without an error', async () => {
     const res = await call('GET', '/api/status', ada, undefined, {
       ...V,
-      'OpenRun-Time-Zone': 'Mars/Olympus',
+      'PlanSays-Time-Zone': 'Mars/Olympus',
     });
     expect(res.status).toBe(200);
     expect(stored('Ada').time_zone).toBeNull();
   });
 
   it('stores a zone missing from the canonical list, such as Asia/Kolkata', async () => {
-    await call('GET', '/api/status', ada, undefined, { ...V, 'OpenRun-Time-Zone': 'Asia/Kolkata' });
+    await call('GET', '/api/status', ada, undefined, {
+      ...V,
+      'PlanSays-Time-Zone': 'Asia/Kolkata',
+    });
     expect(stored('Ada').time_zone).toBe('Asia/Kolkata');
   });
 
@@ -1288,7 +1294,7 @@ describe("the runner's time zone and waiting runs", () => {
     for (const waiting of [many, 'a,,b']) {
       const res = await call('GET', '/api/status', ada, undefined, {
         ...V,
-        'OpenRun-Waiting': waiting,
+        'PlanSays-Waiting': waiting,
       });
       expect(res.status).toBe(400);
     }
@@ -1302,20 +1308,20 @@ describe("the runner's time zone and waiting runs", () => {
     expect((await call('POST', '/api/operations', ada, body, V)).status).toBe(400);
     const res = await call('POST', '/api/operations', ada, body, {
       ...V,
-      'OpenRun-Time-Zone': 'Europe/Budapest',
+      'PlanSays-Time-Zone': 'Europe/Budapest',
     });
     expect(res.status).toBe(200);
   });
 });
 
 describe("the runner's language", () => {
-  const V = { 'OpenRun-Client-Version': '0.5.0' };
+  const V = { 'PlanSays-Client-Version': '0.6.0' };
   const stored = () =>
     server.db.prepare("SELECT locale FROM accounts WHERE name = 'Ada'").get()?.['locale'];
   const sync = (language?: string) =>
     call('GET', '/api/status', ada, undefined, {
       ...V,
-      ...(language !== undefined && { 'OpenRun-Language': language }),
+      ...(language !== undefined && { 'PlanSays-Language': language }),
     });
 
   it('is the one of the latest sync, whatever was stored before', async () => {

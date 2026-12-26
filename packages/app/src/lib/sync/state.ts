@@ -9,7 +9,7 @@ import {
 import type { PlanStorage } from '../planStore';
 import type { Connection, Hold, QueueEntry, SyncState } from './types';
 
-export const SYNC_KEY = 'openrun.sync';
+export const SYNC_KEY = 'plansays.sync';
 
 class InvalidSyncStateError extends Error {
   override readonly name = 'InvalidSyncStateError';

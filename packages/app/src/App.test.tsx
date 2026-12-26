@@ -57,7 +57,7 @@ import { SENT_KEY } from './lib/watch/sync';
 import { OFF_KEY } from './lib/watch/useWatchSync';
 import { WELCOME_KEY } from './lib/welcome';
 
-const trackKey = (id: string) => `openrun.track.${id}`;
+const trackKey = (id: string) => `plansays.track.${id}`;
 const storedSummaries = () =>
   JSON.parse(localStorage.getItem(RUN_SUMMARIES_KEY) ?? 'null') as RunSummary[] | null;
 
@@ -517,7 +517,7 @@ describe('App', () => {
     });
 
     it('says on Today and in Settings that the access to intervals.icu ended', async () => {
-      localStorage.setItem('openrun.intervals', JSON.stringify({ name: 'Anna', settings: true }));
+      localStorage.setItem('plansays.intervals', JSON.stringify({ name: 'Anna', settings: true }));
       serverConnect.getKey.mockResolvedValue({});
       storeFixture('benchmark');
       render(<App />);
@@ -1103,7 +1103,7 @@ describe('App', () => {
     appSettings.region.mockResolvedValue({ region: 'DE' });
     // Without an access they can't be removed any more
     serverConnect.getKey.mockResolvedValue({});
-    localStorage.setItem('openrun.intervals.removePending', '1');
+    localStorage.setItem('plansays.intervals.removePending', '1');
     render(<App wiped="done" />);
     expect(
       await screen.findByText(
@@ -4826,7 +4826,7 @@ describe('App sync', () => {
       vi.fn(async (input: string, init: RequestInit) => {
         // The version check before the first request
         if (input === `${ADDRESS}/health`) {
-          return new Response(JSON.stringify({ app: 'openrun', server: '0.5.0' }));
+          return new Response(JSON.stringify({ app: 'plansays', server: '0.6.0' }));
         }
         const call: Call = {
           method: init.method ?? 'GET',
@@ -5063,14 +5063,14 @@ describe('App sync', () => {
     appSettings.setLanguage.mockResolvedValue(undefined);
     vi.mocked(fetch).mockImplementation(async (input) =>
       String(input).endsWith('/health')
-        ? new Response(JSON.stringify({ app: 'openrun', server: '0.5.0' }))
+        ? new Response(JSON.stringify({ app: 'plansays', server: '0.6.0' }))
         : new Response(JSON.stringify({ operations: [], more: false })),
     );
     const languages = () =>
       vi
         .mocked(fetch)
         .mock.calls.filter(([input]) => !String(input).endsWith('/health'))
-        .map(([, init]) => new Headers(init?.headers).get('OpenRun-Language'));
+        .map(([, init]) => new Headers(init?.headers).get('PlanSays-Language'));
     window.location.hash = '#/settings?date=2026-12-11';
     render(
       <LanguageProvider region="IE">
@@ -5737,7 +5737,7 @@ describe('App welcome', () => {
     fireEvent.change(screen.getByLabelText('Choose a file to restore'), {
       target: {
         files: [
-          new File([JSON.stringify(exampleExport)], 'openrun.json', { type: 'application/json' }),
+          new File([JSON.stringify(exampleExport)], 'plansays.json', { type: 'application/json' }),
         ],
       },
     });

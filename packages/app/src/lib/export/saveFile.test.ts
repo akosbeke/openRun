@@ -17,7 +17,7 @@ vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => native.
 const settings = vi.hoisted(() => ({ shareFile: vi.fn() }));
 vi.mock('@plansays/capacitor-watch', () => ({ AppSettings: settings }));
 
-const FILE = { name: 'openrun.json', type: 'application/json' } as const;
+const FILE = { name: 'plansays.json', type: 'application/json' } as const;
 const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
 const codedError = (code: string) => Object.assign(new Error(code), { code });
 
@@ -40,9 +40,9 @@ const pieces = () => {
 
 beforeEach(() => {
   native.on = true;
-  fs.writeFile.mockResolvedValue({ uri: 'file:///caches/openrun-export/openrun.json' });
+  fs.writeFile.mockResolvedValue({ uri: 'file:///caches/plansays-export/plansays.json' });
   fs.appendFile.mockResolvedValue(undefined);
-  fs.getUri.mockResolvedValue({ uri: 'file:///caches/openrun-export/openrun.json' });
+  fs.getUri.mockResolvedValue({ uri: 'file:///caches/plansays-export/plansays.json' });
   fs.rmdir.mockResolvedValue(undefined);
   settings.shareFile.mockResolvedValue({ completed: true });
 });
@@ -61,7 +61,7 @@ describe('saving an export', () => {
     expect(Math.max(...all.map((p) => p.length))).toBeLessThanOrEqual(1_000_000);
     expect(fs.writeFile).toHaveBeenCalledTimes(1);
     expect(fs.writeFile.mock.calls[0]?.[0]).toMatchObject({
-      path: 'openrun-export/openrun.json',
+      path: 'plansays-export/plansays.json',
       directory: 'CACHE',
       encoding: 'utf8',
       recursive: true,
@@ -74,13 +74,13 @@ describe('saving an export', () => {
       settings.shareFile.mock.invocationCallOrder[0] ?? 0,
     );
     expect(settings.shareFile).toHaveBeenCalledWith({
-      path: 'file:///caches/openrun-export/openrun.json',
+      path: 'file:///caches/plansays-export/plansays.json',
     });
     expect(settings.shareFile.mock.invocationCallOrder[0]).toBeLessThan(
       fs.rmdir.mock.invocationCallOrder.at(-1) ?? 0,
     );
     expect(fs.rmdir).toHaveBeenLastCalledWith({
-      path: 'openrun-export',
+      path: 'plansays-export',
       directory: 'CACHE',
       recursive: true,
     });
@@ -168,7 +168,7 @@ describe('saving an export', () => {
     try {
       await expect(saveFile(FILE, chunks('{"a":', '1}'))).resolves.toBe(true);
       const anchor = click.mock.contexts[0] as HTMLAnchorElement;
-      expect(anchor.download).toBe('openrun.json');
+      expect(anchor.download).toBe('plansays.json');
       expect(anchor.href).toBe('blob:export');
       const blob = (urls.create.mock.calls[0] as unknown as [Blob])[0];
       expect(await blob.text()).toBe('{"a":1}');
@@ -189,7 +189,7 @@ describe('clearing leftover exports', () => {
   it('removes the export folder', async () => {
     await clearExports();
     expect(fs.rmdir).toHaveBeenCalledWith({
-      path: 'openrun-export',
+      path: 'plansays-export',
       directory: 'CACHE',
       recursive: true,
     });
@@ -206,7 +206,8 @@ describe('clearing leftover exports', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     fs.rmdir.mockRejectedValue(new Error('busy'));
     await expect(clearExports()).resolves.toBeUndefined();
-    expect(warn).toHaveBeenCalledTimes(1);
+    // The folder of today and the one from before the new name
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 
   it('does nothing in the browser', async () => {

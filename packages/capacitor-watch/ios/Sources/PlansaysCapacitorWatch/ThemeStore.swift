@@ -8,13 +8,14 @@ public enum AppTheme: String {
 public final class ThemeStore: ObservableObject {
     public static let shared = ThemeStore(defaults: .standard)
 
-    private static let key = "openrun.theme"
+    private static let key = "plansays.theme"
     private let defaults: UserDefaults
 
     @Published public private(set) var theme: AppTheme
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
+        defaults.takeOver("openrun.theme", as: Self.key)
         theme = defaults.string(forKey: Self.key).flatMap(AppTheme.init(rawValue:)) ?? .system
     }
 

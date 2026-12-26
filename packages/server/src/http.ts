@@ -238,18 +238,18 @@ const allowsApp = (req: Request): boolean =>
 const APP_HEADERS = [
   'Authorization',
   'Content-Type',
-  'OpenRun-Client-Version',
-  'OpenRun-Language',
-  'OpenRun-Time-Zone',
-  'OpenRun-Waiting',
+  'PlanSays-Client-Version',
+  'PlanSays-Language',
+  'PlanSays-Time-Zone',
+  'PlanSays-Waiting',
 ];
 
-// A newer app may send an OpenRun- header this server doesn't know: allowed, so sync keeps working
+// A newer app may send an PlanSays- header this server doesn't know: allowed, so sync keeps working
 function allowedHeaders(req: Request): string {
   const asked = (req.headers['access-control-request-headers'] ?? '').split(',');
   const newer = asked
     .map((name) => name.trim())
-    .filter((name) => /^openrun-[a-z\d-]+$/i.test(name));
+    .filter((name) => /^plansays-[a-z\d-]+$/i.test(name));
   return [...APP_HEADERS, ...newer].join(', ');
 }
 

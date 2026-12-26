@@ -1,7 +1,7 @@
 import { isValidIsoDate } from '../dates';
 import type { SetupDraft } from './draft';
 
-export const DRAFT_KEY = 'openrun.setupDraft';
+export const DRAFT_KEY = 'plansays.setupDraft';
 
 const KINDS = new Set<unknown>(['race', 'runWalk', 'base', 'recovery']);
 const SECTIONS = [

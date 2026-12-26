@@ -5,16 +5,24 @@ import { REMOVE_KEY, calendarErrorLabel } from '../calendar/sync';
 import { EXPORT_FOLDER } from '../export/saveFile';
 import { REMOVE_KEY as REMOVE_RUNS_KEY } from '../intervals/sync';
 import { DATA_FOLDER, capacitorBackend, fileName, isNotFound } from '../fileStorage';
+import {
+  OLD_DATA_FOLDER,
+  OLD_DELETE_MARKER,
+  OLD_EXPORT_FOLDER,
+  OLD_TRACKS_FOLDER,
+} from '../oldNames';
 import { ServerConnect } from '../sync/serverConnect';
 import { TRACKS_FOLDER } from '../trackStore';
 import { CLEAR_KEY } from '../watch/sync';
 import { errorName, type WipeDevice } from './launch';
 
 // In sessionStorage after a delete in the browser, so the next launch can say it is done
-export const DELETED_FLAG = 'openrun-deleted';
+export const DELETED_FLAG = 'plansays-deleted';
 
 // Outside the folders it deletes
-const MARKER = { path: 'openrun-delete', directory: Directory.Library };
+const MARKER = { path: 'plansays-delete', directory: Directory.Library };
+// Of a delete asked for just before the update
+const OLD_MARKER = { ...MARKER, path: OLD_DELETE_MARKER };
 // Anything else in the marker is a half write: the delete was then never decided
 const MARKED = 'delete';
 
@@ -23,6 +31,16 @@ async function ignoreMissing(task: Promise<unknown>): Promise<void> {
     await task;
   } catch (e) {
     if (!isNotFound(e)) throw e;
+  }
+}
+
+async function isMarked(marker: typeof MARKER): Promise<boolean> {
+  try {
+    const { data } = await Filesystem.readFile({ ...marker, encoding: Encoding.UTF8 });
+    return data === MARKED;
+  } catch (e) {
+    if (isNotFound(e)) return false;
+    throw e;
   }
 }
 
@@ -67,19 +85,15 @@ async function emptyWatch(limit: AbortSignal): Promise<string | undefined> {
 
 export function capacitorWipeDevice(): WipeDevice {
   return {
-    async marked() {
-      try {
-        const { data } = await Filesystem.readFile({ ...MARKER, encoding: Encoding.UTF8 });
-        return data === MARKED;
-      } catch (e) {
-        if (isNotFound(e)) return false;
-        throw e;
-      }
-    },
+    marked: async () => (await isMarked(MARKER)) || (await isMarked(OLD_MARKER)),
     async mark() {
       await Filesystem.writeFile({ ...MARKER, data: MARKED, encoding: Encoding.UTF8 });
     },
-    unmark: () => ignoreMissing(Filesystem.deleteFile(MARKER)),
+    async unmark() {
+      for (const marker of [MARKER, OLD_MARKER]) {
+        await ignoreMissing(Filesystem.deleteFile(marker));
+      }
+    },
     async resetNative() {
       await RunImport.reset();
       await AppSettings.setTheme({ theme: 'system' });
@@ -89,6 +103,9 @@ export function capacitorWipeDevice(): WipeDevice {
         { path: DATA_FOLDER, directory: Directory.Library },
         { path: TRACKS_FOLDER, directory: Directory.Library },
         { path: EXPORT_FOLDER, directory: Directory.Cache },
+        { path: OLD_DATA_FOLDER, directory: Directory.Library },
+        { path: OLD_TRACKS_FOLDER, directory: Directory.Library },
+        { path: OLD_EXPORT_FOLDER, directory: Directory.Cache },
       ];
       for (const folder of folders) {
         await ignoreMissing(Filesystem.rmdir({ ...folder, recursive: true }));

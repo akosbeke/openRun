@@ -25,9 +25,9 @@ final class SharedFileTests: XCTestCase {
     }
 
     func testAcceptsAnExistingFileInCaches() throws {
-        let file = try write("openrun-export/openrun.json")
+        let file = try write("plansays-export/plansays.json")
         let shared = try XCTUnwrap(sharedFile(file.absoluteString, in: caches))
-        XCTAssertEqual(shared.lastPathComponent, "openrun.json")
+        XCTAssertEqual(shared.lastPathComponent, "plansays.json")
         XCTAssertNotNil(sharedFile(file.path, in: caches))
     }
 
@@ -44,7 +44,7 @@ final class SharedFileTests: XCTestCase {
     }
 
     func testRefusesAFolder() throws {
-        let folder = caches.appendingPathComponent("openrun-export", isDirectory: true)
+        let folder = caches.appendingPathComponent("plansays-export", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         XCTAssertNil(sharedFile(folder.absoluteString, in: caches))
     }

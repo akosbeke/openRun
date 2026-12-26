@@ -19,8 +19,8 @@ import type {
   PlanState,
 } from '@plansays/training';
 
-export const PLAN_KEY = 'openrun.plan';
-export const REJECTED_KEY = 'openrun.plan.rejected';
+export const PLAN_KEY = 'plansays.plan';
+export const REJECTED_KEY = 'plansays.plan.rejected';
 // The version of the stored plan; no other one is read
 export const PLAN_VERSION = 3;
 

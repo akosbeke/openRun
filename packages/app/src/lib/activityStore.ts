@@ -3,7 +3,7 @@ import type { ActivityRecord } from '@plansays/engine';
 import { describeError } from '@plansays/training';
 import type { PlanStorage } from './planStore';
 
-export const ACTIVITIES_KEY = 'openrun.activities'; // JSON array of activity records
+export const ACTIVITIES_KEY = 'plansays.activities'; // JSON array of activity records
 
 type Read = Pick<PlanStorage, 'getItem'>;
 

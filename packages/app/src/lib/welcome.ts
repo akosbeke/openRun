@@ -5,7 +5,7 @@ declare global {
   }
 }
 
-export const WELCOME_KEY = 'openrun.welcomed';
+export const WELCOME_KEY = 'plansays.welcomed';
 
 export function isWelcomed(storage: Pick<Storage, 'getItem'>): boolean {
   return window.plansaysSkipWelcome === true || storage.getItem(WELCOME_KEY) !== null;

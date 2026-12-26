@@ -241,12 +241,30 @@ test.describe('the next visit', () => {
     // The commit that the host builds from
     expect(made.build).toBe('e2e-build');
     await page.evaluate(
-      (older) => localStorage.setItem('openrun-demo', older),
+      (older) => localStorage.setItem('plansays-demo', older),
       JSON.stringify({ ...made, build: 'older' }),
     );
     await page.reload();
     await expect(runPanel(page)).toBeVisible();
     expect(await marker(page)).toEqual(made);
+  });
+
+  // The app was called openRun up to version 1.0.1
+  test('on a later day makes an untouched example of version 1.0.1 again', async ({ page }) => {
+    await openExample(page);
+    const made = await marker(page);
+    await page.evaluate(() => {
+      for (const [key, value] of Object.entries(localStorage)) {
+        localStorage.removeItem(key);
+        localStorage.setItem(key.replace('plansays', 'openrun'), value);
+      }
+    });
+    await setDay(page, TOMORROW);
+    await page.reload();
+    await expect(runPanel(page)).toBeVisible();
+    expect((await marker(page)).day).not.toBe(made.day);
+    const keys = await page.evaluate(() => Object.keys(localStorage));
+    expect(keys.filter((key) => key.startsWith('openrun'))).toEqual([]);
   });
 
   test('can drag a session to another day', async ({ page }) => {

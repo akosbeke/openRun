@@ -12,12 +12,12 @@ import { SYNC_KEY } from './state';
 import type { SyncState } from './types';
 
 const today = '2026-12-16' as IsoDate;
-const PLAN = 'openrun.plan';
-const UNIT = 'openrun.unit';
-const THEME = 'openrun.theme';
-const ARCHIVE = 'openrun.archive';
-const FORMAT = 'openrun.format';
-const trackKey = (id: string) => `openrun.track.${id}`;
+const PLAN = 'plansays.plan';
+const UNIT = 'plansays.unit';
+const THEME = 'plansays.theme';
+const ARCHIVE = 'plansays.archive';
+const FORMAT = 'plansays.format';
+const trackKey = (id: string) => `plansays.track.${id}`;
 
 const { snapshot } = readRestoreFile(JSON.stringify(exampleJson), today) as RestoreFile;
 const doc: TrainingDocument = {
@@ -81,11 +81,11 @@ describe('replaceAll', () => {
     const startTimes = { '2026-12-16-race-1': '09:15' };
     const first = await launch();
     await first.replaceAll({ ...doc, startTimes }, new Map(), () => syncState(4), first);
-    expect(JSON.parse(localStorage.getItem('openrun.startTimes') ?? '')).toEqual(startTimes);
+    expect(JSON.parse(localStorage.getItem('plansays.startTimes') ?? '')).toEqual(startTimes);
 
     const second = await launch();
     await second.replaceAll(doc, new Map(), () => syncState(5), second);
-    expect(localStorage.getItem('openrun.startTimes')).toBeNull();
+    expect(localStorage.getItem('plansays.startTimes')).toBeNull();
   });
 
   it("replaceAll removes past plans the server doesn't have", async () => {
@@ -161,7 +161,7 @@ describe('replaceAll', () => {
     await replaceAll(noPlan, new Map(), () => syncState(4), { hold, restart });
 
     expect(commits[0]?.remove).toEqual(
-      expect.arrayContaining([PLAN, UNIT, 'openrun.plan.rejected']),
+      expect.arrayContaining([PLAN, UNIT, 'plansays.plan.rejected']),
     );
   });
 

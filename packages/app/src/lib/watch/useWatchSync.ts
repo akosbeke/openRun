@@ -10,7 +10,7 @@ import { useText } from '../text';
 import { CLEAR_KEY, createWatchSync, saveSyncResult, watchErrorCode } from './sync';
 import type { SyncResult, WatchState } from './sync';
 
-export const OFF_KEY = 'openrun.watch.off';
+export const OFF_KEY = 'plansays.watch.off';
 
 // Not now and the off switch turn off the whole loop: sending workouts and logging runs in the
 // plan; runs are still recorded when Progress has Health access; the off switch in Settings

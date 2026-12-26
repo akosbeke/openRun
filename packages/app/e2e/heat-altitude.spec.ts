@@ -9,7 +9,7 @@ import { expect, test } from './test';
 
 const slowestPace = (page: import('@playwright/test').Page, id: string) =>
   page.evaluate((runId) => {
-    const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+    const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
     const sessions = plan.weeks.flatMap((w: { sessions: unknown[] }) => w.sessions);
     const run = sessions.find((s: { id: string }) => s.id === runId);
     const steps = [run.warmup, ...run.blocks.flatMap((b: { steps: unknown[] }) => b.steps)];
@@ -57,7 +57,7 @@ test.describe('at altitude', () => {
     // Not a rep session: reps keep their sea-level speed at altitude
     const slowed = new Set(['cruise-1k', 'cruise-2k', 'tempo-continuous', 'tempo-split']);
     const templates = await page.evaluate(() => {
-      const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+      const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
       return plan.weeks
         .flatMap((w: { sessions: unknown[] }) => w.sessions)
         .map((s: { id: string; templateId?: string }): [string, string | undefined] => [

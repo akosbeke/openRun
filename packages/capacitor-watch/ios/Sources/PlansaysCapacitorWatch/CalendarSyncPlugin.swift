@@ -56,10 +56,16 @@ struct CalendarRecord: Codable {
 }
 
 struct CalendarRecordStore {
-    private static let key = "openrun.calendar.record"
+    private static let key = "plansays.calendar.record"
     // Kept beside the record too, so one that can't be read doesn't lose the calendar
-    private static let calendarKey = "openrun.calendar.id"
+    private static let calendarKey = "plansays.calendar.id"
     let defaults: UserDefaults
+
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+        defaults.takeOver("openrun.calendar.record", as: Self.key)
+        defaults.takeOver("openrun.calendar.id", as: Self.calendarKey)
+    }
 
     var calendarId: String? { defaults.string(forKey: Self.calendarKey) }
 
@@ -189,7 +195,7 @@ final class CalendarSync {
         let single = singleEvents(existing)
         let update = changes.update.filter { itemId, event in
             guard let written = record.entries[event.id], let found = single[itemId] else { return true }
-            return written.wanted != digest(event, times[event.id]!) || !written.accepted.contains(digest(found))
+            return hasOldMarker(found.url) || written.wanted != digest(event, times[event.id]!) || !written.accepted.contains(digest(found))
         }
 
         // Old entries that can still be in the account, where writing them again would show them twice:

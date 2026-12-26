@@ -50,7 +50,7 @@ async function call(method: string, path: string, key: string, body?: unknown): 
     method,
     headers: {
       Authorization: `Bearer ${key}`,
-      'OpenRun-Client-Version': '0.5.0',
+      'PlanSays-Client-Version': '0.6.0',
       ...(body !== undefined && { 'Content-Type': 'application/json' }),
     },
     ...(body !== undefined && { body: JSON.stringify(body) }),

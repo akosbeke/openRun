@@ -372,7 +372,7 @@ test.describe('New plan over an existing plan', () => {
     await style(page);
     await expectStep(page, 'preview');
     const planId = () =>
-      page.evaluate(() => JSON.parse(localStorage.getItem('openrun.plan') ?? '{}').currentId);
+      page.evaluate(() => JSON.parse(localStorage.getItem('plansays.plan') ?? '{}').currentId);
     const before = await planId();
 
     const create = await page.getByRole('button', { name: 'Create plan' }).boundingBox();

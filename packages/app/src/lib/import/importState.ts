@@ -5,7 +5,7 @@ import type { ImportState, Renames } from '@plansays/training';
 import { isValidIsoDate } from '../dates';
 import type { PlanStorage } from '../planStore';
 
-export const IMPORT_KEY = 'openrun.import';
+export const IMPORT_KEY = 'plansays.import';
 
 // A treadmill run waiting for its speeds, with the id its session has now
 export type PendingTreadmill = ImportState['treadmill'][number] & { sessionId: string };

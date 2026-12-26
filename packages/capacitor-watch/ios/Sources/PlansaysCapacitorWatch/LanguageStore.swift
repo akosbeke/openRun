@@ -40,11 +40,12 @@ extension NativeLanguage {
 public final class LanguageStore {
     public static let shared = LanguageStore(defaults: .standard)
 
-    private static let key = "openrun.language"
+    private static let key = "plansays.language"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
+        defaults.takeOver("openrun.language", as: Self.key)
     }
 
     var words: NativeLanguage {

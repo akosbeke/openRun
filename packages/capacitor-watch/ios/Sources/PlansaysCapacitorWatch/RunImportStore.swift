@@ -28,6 +28,7 @@ final class RunImportStore {
     }
 
     let file: URL
+    private let oldDirectory: URL?
     private let corruptFile: URL
     private let now: () -> Date
     private let onRecover: (Date) -> Void
@@ -36,11 +37,12 @@ final class RunImportStore {
     private var recovered: Date?
 
     init(
-        directory: URL, now: @escaping () -> Date = Date.init, onRecover: @escaping (Date) -> Void = { _ in },
+        directory: URL, oldDirectory: URL? = nil, now: @escaping () -> Date = Date.init, onRecover: @escaping (Date) -> Void = { _ in },
         writeData: @escaping (Data, URL) throws -> Void = { try $0.write(to: $1, options: .atomic) }
     ) {
         file = directory.appendingPathComponent("run-import.json")
         corruptFile = directory.appendingPathComponent("run-import.corrupt.json")
+        self.oldDirectory = oldDirectory
         self.now = now
         self.onRecover = onRecover
         self.writeData = writeData
@@ -76,6 +78,9 @@ final class RunImportStore {
             try write(State(askAgain: .all, resetAt: now()))
             if FileManager.default.fileExists(atPath: corruptFile.path) {
                 try FileManager.default.removeItem(at: corruptFile)
+            }
+            if let oldDirectory, FileManager.default.fileExists(atPath: oldDirectory.path) {
+                try FileManager.default.removeItem(at: oldDirectory)
             }
         }
     }
@@ -139,12 +144,23 @@ final class RunImportStore {
     // onRecover runs after the lock is released, so it may use the store.
     private func locked<T>(_ body: () throws -> T) throws -> T {
         lock.lock()
-        let result = Result { try body() }
+        let result = Result {
+            try takeOverOldDirectory()
+            return try body()
+        }
         let recovery = recovered
         recovered = nil
         lock.unlock()
         if let recovery { onRecover(recovery) }
         return try result.get()
+    }
+
+    // Until it worked nothing is read: without the record, runs would be imported twice
+    private func takeOverOldDirectory() throws {
+        let directory = file.deletingLastPathComponent()
+        guard let oldDirectory, FileManager.default.fileExists(atPath: oldDirectory.path),
+              !FileManager.default.fileExists(atPath: directory.path) else { return }
+        try FileManager.default.moveItem(at: oldDirectory, to: directory)
     }
 
     private func read() throws -> State {

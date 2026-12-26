@@ -45,8 +45,8 @@ vi.mock('@capacitor/filesystem', () => ({
 const now = new Date(2026, 11, 16, 12);
 const today = localToday(now);
 const imported = { ...(runJson as RunRecord), id: 'run-imported' };
-const SUMMARIES = 'openrun.runSummaries';
-const trackKey = (id: string) => `openrun.track.${id}`;
+const SUMMARIES = 'plansays.runSummaries';
+const trackKey = (id: string) => `plansays.track.${id}`;
 const stored = () => ({ ...localStorage }) as Record<string, string>;
 
 // A hold outlives a restore that worked, so each test is a fresh launch
@@ -109,7 +109,7 @@ describe('previewRestore', () => {
     const summary = await previewRestore(file, now);
     expect(summary).toMatchObject({ plan: { kind: 'restored' }, runsAdded: 2 });
     expect(stored()).toEqual({});
-    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
+    expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(true);
   });
 });
 
@@ -119,10 +119,10 @@ describe('runRestore', () => {
       await launch();
     const setItem = vi.spyOn(localStorage, 'setItem');
     const restoring = runRestore(file, now);
-    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(false);
+    expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(false);
     expect(await restoring).toBe('restored');
 
-    const isTrack = setItem.mock.calls.map(([key]) => key.startsWith('openrun.track.'));
+    const isTrack = setItem.mock.calls.map(([key]) => key.startsWith('plansays.track.'));
     expect(isTrack.slice(0, file.tracks.size)).toEqual([...file.tracks].map(() => true));
     expect(isTrack.slice(file.tracks.size)).not.toContain(true);
     expect(collectExport(readStorage, today).runs).toEqual(file.snapshot.runs);
@@ -130,7 +130,7 @@ describe('runRestore', () => {
     for (const [id, track] of file.tracks) {
       expect(JSON.parse((await trackStore().read(id)) ?? '')).toEqual(track);
     }
-    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(false);
+    expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(false);
     await expect(trackStore().write('late', '[]')).rejects.toThrow('on hold');
   });
 
@@ -146,7 +146,7 @@ describe('runRestore', () => {
     for (const [id, track] of file.tracks) {
       expect(JSON.parse((await trackStore().read(id)) ?? '')).toEqual(track);
     }
-    expect([...files.keys()].filter((path) => path.includes('openrun.restore.'))).toEqual([]);
+    expect([...files.keys()].filter((path) => path.includes('plansays.restore.'))).toEqual([]);
   });
 
   it('keeps the track of a run whose unreadable list it replaced at the next launch', async () => {
@@ -172,12 +172,12 @@ describe('runRestore', () => {
 
   it('removes the tracks it added when the commit fails, and lets saves through again', async () => {
     const { runRestore, file, writeStorage, trackStore } = await launch();
-    localStorage.setItem('openrun.unit', 'km');
+    localStorage.setItem('plansays.unit', 'km');
     const before = stored();
     failSaveOf(SUMMARIES, full);
     expect(await runRestore(file, now)).toBe('noSpace');
     expect(stored()).toEqual(before);
-    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
+    expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(true);
     await trackStore().write('later', '[]');
   });
 
@@ -232,21 +232,21 @@ describe('runRestore', () => {
     });
     expect(await runRestore(file, now)).toBe('noSpace');
     expect(Object.keys(stored())).toEqual([trackKey(tracked)]);
-    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
+    expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(true);
   });
 
   it('changes nothing when earlier saves cannot be flushed', async () => {
     native.on = true;
     const { runRestore, file, writeStorage, flushStorage } = await launch();
     fs.writeFile.mockRejectedValueOnce(new Error('disk full'));
-    writeStorage.setItem('openrun.unit', 'km');
+    writeStorage.setItem('plansays.unit', 'km');
     expect(await runRestore(file, now)).toBe('failed');
     expect(files.size).toBe(0);
     expect(console.error).toHaveBeenCalledExactlyOnceWith(
       'The restore failed.',
-      'Not saved to disk: openrun.unit',
+      'Not saved to disk: plansays.unit',
     );
-    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
+    expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(true);
     await flushStorage();
     expect([...files.values()]).toEqual(['mi']);
   });
@@ -275,8 +275,8 @@ describe('runRestore', () => {
     const other = holdStorage();
     expect(await runRestore(file, now)).toBe('failed');
     expect(stored()).toEqual({});
-    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(false);
+    expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(false);
     other.release();
-    expect(writeStorage.setItem('openrun.unit', 'mi')).toBe(true);
+    expect(writeStorage.setItem('plansays.unit', 'mi')).toBe(true);
   });
 });

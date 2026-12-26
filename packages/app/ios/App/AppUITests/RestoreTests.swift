@@ -11,7 +11,7 @@ final class RestoreTests: XCTestCase {
 
     func testAFileSavedToFilesRestoresTheTheme() {
         let app = openSettingsPage("Your data")
-        let name = "openrun-restore-\(Int(Date().timeIntervalSince1970))"
+        let name = "plansays-restore-\(Int(Date().timeIntervalSince1970))"
         saveExport(app, as: name)
 
         // Changed after the export, so only a restore brings the light page back

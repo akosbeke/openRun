@@ -1,6 +1,6 @@
 import type { PlanStorage } from '../planStore';
 
-export const IMPORT_FAILED_KEY = 'openrun.import.failed';
+export const IMPORT_FAILED_KEY = 'plansays.import.failed';
 
 // The phone was locked: HealthKit cannot be read until it is unlocked, which is not a failure
 export const isLockedError = (e: unknown): boolean =>

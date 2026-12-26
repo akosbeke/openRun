@@ -225,10 +225,10 @@ final class CalendarSyncPluginTests: XCTestCase {
     }
 
     private var storedRecord: Data? {
-        get { defaults.data(forKey: "openrun.calendar.record") }
+        get { defaults.data(forKey: "plansays.calendar.record") }
         set {
-            defaults.set(newValue, forKey: "openrun.calendar.record")
-            defaults.removeObject(forKey: "openrun.calendar.id")
+            defaults.set(newValue, forKey: "plansays.calendar.record")
+            defaults.removeObject(forKey: "plansays.calendar.id")
         }
     }
     private var record: CalendarRecord { try! CalendarRecordStore(defaults: defaults).read() }
@@ -333,6 +333,41 @@ final class CalendarSyncPluginTests: XCTestCase {
         XCTAssertEqual(record.calendarId, "new")
         XCTAssertEqual(store.content.calendars.count, 1)
         XCTAssertEqual(store.saves, plan.count)
+    }
+
+    // As version 1.0.1 left it, when the app was called openRun
+    private func useOldNames() {
+        for (id, item) in store.content.items {
+            let url = item.event.url!.absoluteString
+                .replacingOccurrences(of: "run.plansays.app://", with: "openrun://")
+            store.content.items[id]!.event = item.event.with(url: .some(URL(string: url)))
+        }
+        for name in ["calendar.record", "calendar.id"] {
+            defaults.set(defaults.object(forKey: "plansays.\(name)"), forKey: "openrun.\(name)")
+            defaults.removeObject(forKey: "plansays.\(name)")
+        }
+    }
+
+    func testMarksTheEventsOfAnOlderVersionAgainOnce() {
+        replaceAll(plan)
+        let ids = Set(store.content.items.keys)
+        useOldNames()
+        XCTAssertNil(replaceAll(plan))
+        XCTAssertEqual(store.content.calendars.count, 1)
+        XCTAssertEqual(Set(store.content.items.keys), ids)
+        XCTAssertFalse(store.content.items.values.contains { hasOldMarker($0.event.url) })
+        XCTAssertNil(defaults.object(forKey: "openrun.calendar.record"))
+        XCTAssertNil(defaults.object(forKey: "openrun.calendar.id"))
+        let saves = store.saves
+        XCTAssertNil(replaceAll(plan))
+        XCTAssertEqual(store.saves, saves)
+    }
+
+    func testRemovesTheCalendarOfAnOlderVersion() {
+        replaceAll(plan)
+        useOldNames()
+        XCTAssertNil(remove())
+        XCTAssertTrue(store.content.calendars.isEmpty)
     }
 
     func testFindsItsRenamedCalendarWhenAFullSyncGaveNewIds() {
@@ -1264,7 +1299,7 @@ final class CalendarSyncPluginTests: XCTestCase {
     }
 
     private func breakRecord() {
-        defaults.set(Data("no JSON".utf8), forKey: "openrun.calendar.record")
+        defaults.set(Data("no JSON".utf8), forKey: "plansays.calendar.record")
     }
 
     func testABrokenRecordStillKnowsItsCalendar() {

@@ -254,9 +254,9 @@ describe('handleMessage', () => {
     const res = handleMessage(
       ctx(),
       { jsonrpc: '2.0', id: 2, method: 'server/discover', params: modern('2026-07-28') },
-      { serverInfo: { name: 'openrun', version: '0.3.0' } },
+      { serverInfo: { name: 'plansays', version: '0.3.0' } },
     ) as { result: { _meta: Record<string, unknown> } };
-    expect(res.result._meta[INFO_KEY]).toEqual({ name: 'openrun', version: '0.3.0' });
+    expect(res.result._meta[INFO_KEY]).toEqual({ name: 'plansays', version: '0.3.0' });
   });
 
   it('returns nothing for a notification and an invalid-request error for a non-request', () => {

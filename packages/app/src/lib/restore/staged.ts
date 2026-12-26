@@ -2,10 +2,11 @@ import { fileName, type FileBackend } from '../fileStorage';
 import type { KeyChanges } from './merge';
 
 // None of these names ends in .json, so the storage never loads them as values
-const PREFIX = 'openrun.restore.';
-const MARKER = `${PREFIX}marker`;
+const PREFIX = 'plansays.restore.';
 const STAGED = '.staged';
-const stagedName = (key: string) => `${PREFIX}${key}${STAGED}`;
+const markerName = (prefix: string) => `${prefix}marker`;
+const stagedName = (key: string, prefix = PREFIX) => `${prefix}${key}${STAGED}`;
+const MARKER = markerName(PREFIX);
 
 type Marker = { readonly set: readonly string[]; readonly remove: readonly string[] };
 
@@ -51,20 +52,23 @@ export async function commitStaged(backend: FileBackend, changes: KeyChanges): P
 
 // Completes a decided restore, or clears one that was not. Returns true when it completed one. Can
 // run again after a kill at any step.
-export async function finishStaged(backend: FileBackend): Promise<boolean> {
+export async function finishStaged(backend: FileBackend, prefix = PREFIX): Promise<boolean> {
   const names = new Set(await backend.list());
-  const marker = names.has(MARKER) ? parseMarker((await backend.read(MARKER)) ?? '') : undefined;
+  const markerFile = markerName(prefix);
+  const marker = names.has(markerFile)
+    ? parseMarker((await backend.read(markerFile)) ?? '')
+    : undefined;
   if (marker) {
     for (const key of marker.set) {
-      const staged = stagedName(key);
+      const staged = stagedName(key, prefix);
       // A missing one was moved before a kill
       if (names.delete(staged)) await backend.rename(staged, fileName(key));
     }
     for (const key of marker.remove) await backend.remove(fileName(key));
   }
   for (const name of names) {
-    if (name.startsWith(PREFIX) && name.endsWith(STAGED)) await backend.remove(name);
+    if (name.startsWith(prefix) && name.endsWith(STAGED)) await backend.remove(name);
   }
-  if (names.has(MARKER)) await backend.remove(MARKER);
+  if (names.has(markerFile)) await backend.remove(markerFile);
   return marker !== undefined;
 }

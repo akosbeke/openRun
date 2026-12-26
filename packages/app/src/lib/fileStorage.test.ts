@@ -33,9 +33,9 @@ function fakeBackend(initial: Record<string, string> = {}) {
 
 describe('file storage', () => {
   it('loads existing files so reads are synchronous after init', async () => {
-    const { backend } = fakeBackend({ 'openrun.plan.json': '{"a":1}' });
+    const { backend } = fakeBackend({ 'plansays.plan.json': '{"a":1}' });
     const storage = await createFileStorage(backend);
-    expect(storage.getItem('openrun.plan')).toBe('{"a":1}');
+    expect(storage.getItem('plansays.plan')).toBe('{"a":1}');
     expect(storage.getItem('missing')).toBeNull();
   });
 
@@ -78,7 +78,11 @@ describe('file storage', () => {
   });
 
   it('lists the keys of the stored values, changes included', async () => {
-    const { backend } = fakeBackend({ 'a.json': '1', 'b.json': '2', 'openrun.restore.marker': '' });
+    const { backend } = fakeBackend({
+      'a.json': '1',
+      'b.json': '2',
+      'plansays.restore.marker': '',
+    });
     const storage = await createFileStorage(backend);
     storage.setItem('c', '3');
     storage.removeItem('a');
@@ -86,21 +90,21 @@ describe('file storage', () => {
   });
 
   it('reads and saves nothing when opened empty', async () => {
-    const { files, backend } = fakeBackend({ 'openrun.plan.json': 'old' });
+    const { files, backend } = fakeBackend({ 'plansays.plan.json': 'old' });
     const list = vi.spyOn(backend, 'list');
     const read = vi.spyOn(backend, 'read');
     const storage = await createFileStorage(backend, { empty: true });
-    expect(storage.getItem('openrun.plan')).toBeNull();
+    expect(storage.getItem('plansays.plan')).toBeNull();
     expect(storage.loaded()).toBe(false);
-    expect(storage.setItem('openrun.plan', 'new')).toBe(false);
-    expect(storage.removeItem('openrun.plan')).toBe(false);
+    expect(storage.setItem('plansays.plan', 'new')).toBe(false);
+    expect(storage.removeItem('plansays.plan')).toBe(false);
     expect(list).not.toHaveBeenCalled();
     expect(read).not.toHaveBeenCalled();
-    expect(files.get('openrun.plan.json')).toBe('old');
+    expect(files.get('plansays.plan.json')).toBe('old');
   });
 
   it('goes read-only when listing files fails, so no save overwrites unread data', async () => {
-    const { files, backend } = fakeBackend({ 'openrun.plan.json': 'saved' });
+    const { files, backend } = fakeBackend({ 'plansays.plan.json': 'saved' });
     backend.list = async () => {
       throw new Error('no folder');
     };
@@ -108,13 +112,13 @@ describe('file storage', () => {
     const remove = vi.spyOn(backend, 'remove');
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const storage = await createFileStorage(backend);
-    expect(storage.getItem('openrun.plan')).toBeNull();
-    expect(storage.setItem('openrun.plan', 'new')).toBe(false);
-    expect(storage.removeItem('openrun.plan')).toBe(false);
+    expect(storage.getItem('plansays.plan')).toBeNull();
+    expect(storage.setItem('plansays.plan', 'new')).toBe(false);
+    expect(storage.removeItem('plansays.plan')).toBe(false);
     await new Promise((r) => setTimeout(r, 10));
     expect(write).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
-    expect(files.get('openrun.plan.json')).toBe('saved');
+    expect(files.get('plansays.plan.json')).toBe('saved');
     expect(error).toHaveBeenCalled();
     error.mockRestore();
   });
@@ -275,8 +279,8 @@ describe('capacitorBackend list', () => {
   afterEach(() => vi.resetAllMocks());
 
   it('lists an existing folder without creating it', async () => {
-    fs.readdir.mockResolvedValue({ files: [{ name: 'openrun.plan.json' }] });
-    expect(await capacitorBackend().list()).toEqual(['openrun.plan.json']);
+    fs.readdir.mockResolvedValue({ files: [{ name: 'plansays.plan.json' }] });
+    expect(await capacitorBackend().list()).toEqual(['plansays.plan.json']);
     expect(fs.mkdir).not.toHaveBeenCalled();
   });
 
@@ -285,7 +289,7 @@ describe('capacitorBackend list', () => {
     fs.mkdir.mockResolvedValue(undefined);
     expect(await capacitorBackend().list()).toEqual([]);
     expect(fs.mkdir).toHaveBeenCalledWith({
-      path: 'openrun',
+      path: 'plansays',
       directory: 'LIBRARY',
       recursive: true,
     });
@@ -303,8 +307,8 @@ describe('capacitorBackend rename', () => {
   it('moves a file within the storage folder', async () => {
     await capacitorBackend().rename('a.staged', 'a.json');
     expect(fs.rename).toHaveBeenCalledWith({
-      from: 'openrun/a.staged',
-      to: 'openrun/a.json',
+      from: 'plansays/a.staged',
+      to: 'plansays/a.json',
       directory: 'LIBRARY',
       toDirectory: 'LIBRARY',
     });

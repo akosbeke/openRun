@@ -419,15 +419,24 @@ final class CalendarChangesTests: XCTestCase {
     func testAnEntryIdSurvivesTheMarker() {
         for id in ["plan-1/2026-12-28-easy", "a/b\nc", "100%/%2F", "🏃‍♀️/é", "a?b#c d+e&f", "../x"] {
             let url = markerURL(id)
-            XCTAssertTrue(url.absoluteString.hasPrefix("openrun://calendar/"), id)
+            XCTAssertTrue(url.absoluteString.hasPrefix("run.plansays.app://calendar/"), id)
             XCTAssertEqual(entryId(url), id)
             XCTAssertEqual(entryId(URL(string: url.absoluteString)), id)
         }
     }
 
+    func testReadsTheEntryOfAnOldMarker() throws {
+        let old = try XCTUnwrap(URL(string: "openrun://calendar/plan-1%2F2026-12-28-easy"))
+        XCTAssertEqual(entryId(old), "plan-1/2026-12-28-easy")
+        XCTAssertTrue(hasOldMarker(old))
+        XCTAssertFalse(hasOldMarker(markerURL("plan-1/2026-12-28-easy")))
+        XCTAssertFalse(hasOldMarker(nil))
+        XCTAssertNil(entryId(URL(string: "openrun://calendar/")))
+    }
+
     func testReadsNoEntryFromAnotherURL() {
         XCTAssertNil(entryId(nil))
-        for other in ["https://example.com/calendar/a", "openrun://coach/a", "openrun://calendar/", "openrun://calendar"] {
+        for other in ["https://example.com/calendar/a", "run.plansays.app://coach/a", "run.plansays.app://calendar/", "run.plansays.app://calendar"] {
             XCTAssertNil(entryId(URL(string: other)), other)
         }
     }

@@ -66,7 +66,7 @@ describe('useSync', () => {
     const fetched = vi.fn(async (url: string, init: RequestInit) => {
       void init;
       const body = url.endsWith('/health')
-        ? { app: 'openrun', server: '0.5.0' }
+        ? { app: 'plansays', server: '0.6.0' }
         : { operations: [], more: false };
       return new Response(JSON.stringify(body));
     });
@@ -76,9 +76,9 @@ describe('useSync', () => {
     await act(async () => result.current.sync?.syncNow());
     expect(result.current.status).toMatchObject({ kind: 'upToDate' });
     const headers = fetched.mock.calls.at(-1)?.[1].headers;
-    expect(headers).toMatchObject({ 'OpenRun-Language': 'en-IE' });
+    expect(headers).toMatchObject({ 'PlanSays-Language': 'en-IE' });
     expect(headers).not.toHaveProperty('Authorization');
-    expect(headers).not.toHaveProperty('OpenRun-Waiting');
+    expect(headers).not.toHaveProperty('PlanSays-Waiting');
     expect(serverConnect.getKey).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
@@ -113,9 +113,9 @@ describe('useSync', () => {
       'fetch',
       vi.fn(async (input: string, init?: RequestInit) => {
         if (input.endsWith('/health')) {
-          return new Response(JSON.stringify({ app: 'openrun', server: '0.5.0' }));
+          return new Response(JSON.stringify({ app: 'plansays', server: '0.6.0' }));
         }
-        sent.push(new Headers(init?.headers).get('OpenRun-Language'));
+        sent.push(new Headers(init?.headers).get('PlanSays-Language'));
         return new Response(JSON.stringify({ operations: [], more: false }));
       }),
     );

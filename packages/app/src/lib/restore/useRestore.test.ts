@@ -17,7 +17,7 @@ vi.mock('./run', async (original) => {
 const run = vi.mocked(runRestore);
 
 const savedAt = (exportedAt: string) => JSON.stringify({ ...exampleJson, exportedAt });
-const fileOf = (text: string) => new File([text], 'openrun.json', { type: 'application/json' });
+const fileOf = (text: string) => new File([text], 'plansays.json', { type: 'application/json' });
 const example = () => fileOf(JSON.stringify(exampleJson));
 
 function gate<T>() {
@@ -139,7 +139,7 @@ describe('useRestore', () => {
     const { result } = render();
     const deep = `${'['.repeat(100_000)}${']'.repeat(100_000)}`;
     await act(() =>
-      result.current.pick(fileOf(`{"format":"openrun-export","version":5,"fitness":${deep}}`)),
+      result.current.pick(fileOf(`{"format":"plansays-export","version":5,"fitness":${deep}}`)),
     );
     expect(result.current).toMatchObject({ phase: 'idle', problem: 'failed' });
     expect(vi.mocked(console.error).mock.calls).toEqual([

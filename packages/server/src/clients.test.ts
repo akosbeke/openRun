@@ -152,7 +152,7 @@ describe('findClient', () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'plansays-clients-'));
-    db = openDatabase(join(dir, 'openrun.db'));
+    db = openDatabase(join(dir, 'plansays.db'));
   });
 
   afterEach(() => {
@@ -183,10 +183,10 @@ describe('findClient', () => {
   });
 
   it('knows the app as the first-party client', async () => {
-    await expect(findClient(db, 'openrun-app', START)).resolves.toEqual({
-      id: 'openrun-app',
+    await expect(findClient(db, 'plansays-app', START)).resolves.toEqual({
+      id: 'plansays-app',
       name: 'Plan Says Run app',
-      redirectUris: ['openrun://connected'],
+      redirectUris: ['run.plansays.app://connected'],
       firstParty: true,
     });
   });
@@ -343,7 +343,7 @@ describe('dynamic client registration', () => {
     ['https://a.example/cb'],
     [['http://a.example/cb']],
     [['https://a.example/cb#frag']],
-    [['openrun://connected']],
+    [['run.plansays.app://connected']],
     [['javascript:alert(1)']],
     [['https://user:pw@a.example/cb']],
     [[7]],

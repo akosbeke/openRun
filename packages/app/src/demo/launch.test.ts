@@ -33,9 +33,9 @@ const TODAY = '2026-12-23';
 const TOMORROW = '2026-12-24';
 const AFTER_RACE = addDays(TODAY, 35);
 const AFTER_RECOVERY = addDays(AFTER_RACE, 60);
-const MARKER = 'openrun-demo';
-const FORMAT = 'openrun.format';
-const DRAFT = 'openrun.setupDraft';
+const MARKER = 'plansays-demo';
+const FORMAT = 'plansays.format';
+const DRAFT = 'plansays.setupDraft';
 const DRAFT_VALUE = JSON.stringify({ v: 1, mode: 'first', kind: 'base' });
 
 type Tab = Awaited<ReturnType<typeof launchDemo>>;
@@ -75,7 +75,7 @@ const logDone = (sessionId: string, date: IsoDate) =>
 
 // As the choice on the run page is stored, outside the training
 const setTreadmill = (tab: Tab, ids: string[]) =>
-  tab.writeStorage.setItem('openrun.watch.indoor', JSON.stringify(ids));
+  tab.writeStorage.setItem('plansays.watch.indoor', JSON.stringify(ids));
 
 const race = (tab: Tab, today: IsoDate) => {
   const { doc } = tab.load(today);
@@ -90,8 +90,8 @@ function expectExampleOf(tab: Tab, today: IsoDate, unit: DistanceUnit = 'km') {
   // The app builds the follower again at every launch
   const chain = rebuildNext(doc.chain, unit);
   expect(tab.load(today).doc).toEqual({ ...doc, chain });
-  expect(storedWith('openrun.track.').sort()).toEqual(
-    [...tracks.keys()].map((id) => `openrun.track.${id}`).sort(),
+  expect(storedWith('plansays.track.').sort()).toEqual(
+    [...tracks.keys()].map((id) => `plansays.track.${id}`).sort(),
   );
   expect(marker()).toMatchObject({ day: today, fingerprint: tab.exampleFingerprint(doc) });
 }
@@ -139,7 +139,7 @@ describe('a first visit', () => {
     ['chosen earlier', 'en-US', 'km', 'km'],
   ] as const)('is in the unit %s', async (_, language, chosen, unit) => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue(language);
-    if (chosen) localStorage.setItem('openrun.unit', chosen);
+    if (chosen) localStorage.setItem('plansays.unit', chosen);
     expectExampleOf(await launchDemo(TODAY), TODAY, unit);
   });
 
@@ -153,9 +153,9 @@ describe('a first visit', () => {
   });
 
   it('leaves training alone that another tab saved while the example was built', async () => {
-    meanwhile.run = () => localStorage.setItem('openrun.plan', 'of the other tab');
+    meanwhile.run = () => localStorage.setItem('plansays.plan', 'of the other tab');
     await launchDemo(TODAY);
-    expect(stored()).toEqual({ [FORMAT]: '7', 'openrun.plan': 'of the other tab' });
+    expect(stored()).toEqual({ [FORMAT]: '7', 'plansays.plan': 'of the other tab' });
   });
 });
 
@@ -178,7 +178,7 @@ describe('a return to an untouched example', () => {
 
   it('makes it again for another build', async () => {
     await launchDemo(TODAY);
-    localStorage.setItem('openrun.fitness', '[]');
+    localStorage.setItem('plansays.fitness', '[]');
     const tab = await launchDemo(TODAY, 'build-2');
     expectExampleOf(tab, TODAY);
     expect(marker()).toMatchObject({ build: 'build-2' });
@@ -197,13 +197,13 @@ describe('a return to an untouched example', () => {
   it('keeps the theme, language and unit, which are no changes to it', async () => {
     const first = await launchDemo(TODAY);
     first.change(TODAY, { op: 'setUnit', args: { unit: 'mi' } });
-    localStorage.setItem('openrun.theme', 'dark');
-    localStorage.setItem('openrun.language', 'hu');
+    localStorage.setItem('plansays.theme', 'dark');
+    localStorage.setItem('plansays.language', 'hu');
     expectExampleOf(await launchDemo(TOMORROW), TOMORROW, 'mi');
     expect(stored()).toMatchObject({
-      'openrun.theme': 'dark',
-      'openrun.language': 'hu',
-      'openrun.unit': 'mi',
+      'plansays.theme': 'dark',
+      'plansays.language': 'hu',
+      'plansays.unit': 'mi',
       [FORMAT]: '7',
     });
   });
@@ -379,16 +379,16 @@ describe('storage that refuses the example', () => {
   };
   // The first track that is refused leaves the ones before it
   const someTrack = () =>
-    `openrun.track.${[...buildExample({ today: TOMORROW, unit: 'km' }).tracks.keys()][9]}`;
+    `plansays.track.${[...buildExample({ today: TOMORROW, unit: 'km' }).tracks.keys()][9]}`;
 
   it.each([
     ['a track', someTrack, 'the example was not saved'],
-    ['the run list', () => 'openrun.runSummaries', 'the example was not saved'],
-    ['the plan', () => 'openrun.plan', 'the example was not saved'],
-    ['the fitness log', () => 'openrun.fitness', 'the example was not saved'],
+    ['the run list', () => 'plansays.runSummaries', 'the example was not saved'],
+    ['the plan', () => 'plansays.plan', 'the example was not saved'],
+    ['the fitness log', () => 'plansays.fitness', 'the example was not saved'],
     ['the marker', () => MARKER, 'the marker was not saved'],
   ])('leaves nothing half-written without room for %s', async (_, key, reason) => {
-    const kept = { [FORMAT]: '7', 'openrun.theme': 'dark', [DRAFT]: DRAFT_VALUE };
+    const kept = { [FORMAT]: '7', 'plansays.theme': 'dark', [DRAFT]: DRAFT_VALUE };
     for (const [name, value] of Object.entries(kept)) localStorage.setItem(name, value);
 
     let full = refuse(key());
@@ -403,7 +403,7 @@ describe('storage that refuses the example', () => {
     await launchDemo(TODAY);
     full = refuse(key());
     const tab = await launchDemo(TOMORROW);
-    expect(stored()).toEqual({ ...kept, 'openrun.unit': 'km' });
+    expect(stored()).toEqual({ ...kept, 'plansays.unit': 'km' });
     expect(tab.load(TOMORROW).doc.chain).toBeUndefined();
     full.mockRestore();
     expectExampleOf(await launchDemo(TOMORROW), TOMORROW);

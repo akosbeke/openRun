@@ -4,7 +4,7 @@ import { expect, test } from './test';
 
 const DELETED = 'Your data is deleted from this browser.';
 const UNREADABLE = "Your saved plan couldn't be read. Start a new plan when you're ready.";
-const TRAINING_KEY = /^openrun\.(plan|runSummaries|track\.|fitness|archive)/;
+const TRAINING_KEY = /^plansays\.(plan|runSummaries|track\.|fitness|archive)/;
 
 const startPlan = (page: Page) => page.getByRole('button', { name: 'Start a plan' });
 const deleteRow = (page: Page) => page.getByRole('button', { name: 'Delete my data' });
@@ -24,7 +24,7 @@ async function deleteEverything(page: Page) {
 async function expectOnlyOtherKeys(page: Page) {
   const keys = await storedKeys(page);
   expect(keys.filter((key) => TRAINING_KEY.test(key))).toEqual([]);
-  expect(keys.sort()).toEqual(['openrun.format', 'other.app']);
+  expect(keys.sort()).toEqual(['plansays.format', 'other.app']);
 }
 
 test.describe('delete', () => {
@@ -38,8 +38,8 @@ test.describe('delete', () => {
     await page.evaluate(() => localStorage.setItem('other.app', 'kept'));
     await seedRun(page);
     const before = Object.keys(await storedData(page));
-    expect(before).toContain('openrun.runSummaries');
-    expect(before).toContain('openrun.theme');
+    expect(before).toContain('plansays.runSummaries');
+    expect(before).toContain('plansays.theme');
 
     await page.getByRole('link', { name: /^Your data/ }).click();
     await deleteEverything(page);
@@ -62,7 +62,7 @@ test.describe('delete', () => {
 
   test('a plan that cannot be read can be deleted from Settings', async ({ page }) => {
     await page.goto('/');
-    await page.evaluate(() => localStorage.setItem('openrun.plan', 'garbage'));
+    await page.evaluate(() => localStorage.setItem('plansays.plan', 'garbage'));
     await page.reload();
     await expect(page.getByText(UNREADABLE)).toBeVisible();
 

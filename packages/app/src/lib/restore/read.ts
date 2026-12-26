@@ -12,7 +12,7 @@ import { ACTIVITIES_KEY } from '../activityStore';
 import { ARCHIVE_KEY, archiveKey } from '../archiveStore';
 import { chainOf, collectExport, withoutLanguage } from '../export/collect';
 import type { ExportSnapshot, ExportTraining, Missing } from '../export/collect';
-import { EXPORT_FORMAT, EXPORT_VERSION } from '../export/json';
+import { EXPORT_FORMAT, EXPORT_VERSION, OLD_EXPORT_FORMAT } from '../export/json';
 import { FITNESS_KEY } from '../fitnessLog';
 import { HR_KEY } from '../hrSetting';
 import { LANGUAGE_KEY } from '../language';
@@ -234,7 +234,7 @@ export function readRestoreFile(text: string, today: IsoDate): RestoreFile | Ref
   }
   if (
     !isRecord(file) ||
-    file.format !== EXPORT_FORMAT ||
+    (file.format !== EXPORT_FORMAT && file.format !== OLD_EXPORT_FORMAT) ||
     typeof file.version !== 'number' ||
     !Number.isInteger(file.version) ||
     file.version < 1

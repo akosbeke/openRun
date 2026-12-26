@@ -1,6 +1,7 @@
 import type { ActivityRecord, FitnessEntry, IsoDate, RunSummary } from '@plansays/engine';
 import type { ArchivedPlan } from '@plansays/training';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { movedPhone } from '../test/oldPhone';
 import exportText from '../../../training/src/fixtures/format5/export.json?raw';
 import holdsJson from '../../../training/src/fixtures/format5/sync-holds.json';
 import { ACTIVITIES_KEY } from './activityStore';
@@ -33,7 +34,7 @@ const files = import.meta.glob<Phone>('../../../training/src/fixtures/format5/ph
   import: 'default',
 });
 const phones = Object.entries(files).map(
-  ([path, phone]) => [path.split('/').at(-1), phone] as const,
+  ([path, phone]) => [path.split('/').at(-1), movedPhone(phone)] as const,
 );
 const today = '2026-12-09' as IsoDate;
 
@@ -69,7 +70,7 @@ describe.each(phones)('%s, saved in format 5', (_, phone) => {
   it('is opened, and only its format is written again', () => {
     const setItem = vi.fn(() => true);
     expect(checkStoredFormat({ ...storage, setItem })).toBe('ok');
-    expect(setItem.mock.calls).toEqual([['openrun.format', '7']]);
+    expect(setItem.mock.calls).toEqual([['plansays.format', '7']]);
   });
 
   it('keeps its plan, every undo entry and what follows', () => {
@@ -90,14 +91,14 @@ describe.each(phones)('%s, saved in format 5', (_, phone) => {
     expect(doc.hr).toEqual(raw(HR_KEY, '{}'));
     expect(collectExport(storage, today)).toMatchObject({
       missing: [],
-      settings: { unit: phone['openrun.unit'], theme: phone['openrun.theme'] ?? 'system' },
+      settings: { unit: phone['plansays.unit'], theme: phone['plansays.theme'] ?? 'system' },
     });
   });
 
   it('keeps the tracks of its runs', async () => {
     const tracks = webTrackStore({ ...storage, keys: () => Object.keys(phone) });
     for (const { id, hasTrack } of raw<RunSummary[]>(RUN_SUMMARIES_KEY, '[]')) {
-      if (hasTrack) expect(await loadTrack(tracks, id)).toEqual(raw(`openrun.track.${id}`));
+      if (hasTrack) expect(await loadTrack(tracks, id)).toEqual(raw(`plansays.track.${id}`));
     }
   });
 

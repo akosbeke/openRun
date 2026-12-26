@@ -3,7 +3,9 @@ import { loadTrack } from '../runStore';
 import type { TrackStore } from '../trackStore';
 import type { ExportSnapshot, Missing } from './collect';
 
-export const EXPORT_FORMAT = 'openrun-export';
+export const EXPORT_FORMAT = 'plansays-export';
+// In files up to app version 1.0.1, which stay readable
+export const OLD_EXPORT_FORMAT = 'openrun-export';
 // Every change to the format bumps this, also an added optional field
 export const EXPORT_VERSION = 7;
 

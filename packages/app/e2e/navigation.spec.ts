@@ -63,7 +63,7 @@ async function proposeMove(page: Page) {
 // Plan on the Monday of the plan's third week, with two weeks over
 async function openPlanInWeek3(page: Page) {
   const monday = await page.evaluate(() => {
-    const { plan } = JSON.parse(localStorage.getItem('openrun.plan') ?? '{}');
+    const { plan } = JSON.parse(localStorage.getItem('plansays.plan') ?? '{}');
     return plan.weeks[2].startDate as string;
   });
   await page.clock.setFixedTime(new Date(`${monday}T12:00:00`));
@@ -378,9 +378,9 @@ test.describe('navigation', () => {
     await createRacePlan(page);
     await page.addInitScript((record) => {
       const { track, ...summary } = record;
-      localStorage.setItem(`openrun.track.${record.id}`, JSON.stringify(track));
+      localStorage.setItem(`plansays.track.${record.id}`, JSON.stringify(track));
       localStorage.setItem(
-        'openrun.runSummaries',
+        'plansays.runSummaries',
         JSON.stringify([{ ...summary, hasTrack: true, bests: [] }]),
       );
     }, run);
