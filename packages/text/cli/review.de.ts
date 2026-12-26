@@ -68,6 +68,7 @@ export const GERMAN: ReviewWords = {
     assistant: 'Was dir der Assistent zeigt',
     demo: 'Demo im Browser',
     calendar: 'Kalender auf dem iPhone',
+    garmin: 'Garmin und COROS',
   },
   unsure: [
     // Paces, sessions and races

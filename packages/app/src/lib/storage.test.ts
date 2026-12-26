@@ -55,6 +55,8 @@ const plugins = vi.hoisted(() => ({
   replaceAll: vi.fn(async () => ({ scheduled: [], missing: [] })),
   removeCalendar: vi.fn(async () => undefined),
 }));
+const keychain = vi.hoisted(() => ({ getKey: vi.fn(async (): Promise<{ key?: string }> => ({})) }));
+vi.mock('./sync/serverConnect', () => ({ ServerConnect: keychain }));
 vi.mock('@plansays/capacitor-watch', () => ({
   RunImport: { reset: plugins.reset },
   AppSettings: { setTheme: plugins.setTheme },
@@ -392,6 +394,23 @@ describe('a delete at launch on native storage', () => {
     expect(readStorage.getItem('openrun.calendar.removePending')).toBe('1');
     expect(error.mock.calls).toEqual([['Could not remove the calendar: failed']]);
   });
+
+  it.each([
+    ['is there', () => Promise.resolve({ key: 'secret' }), 'runs'],
+    ['cannot be read', () => Promise.reject(new Error('locked')), 'unsure'],
+    ['is not there', () => Promise.resolve({}), null],
+  ])(
+    'notes to remove the runs at intervals.icu when the access %s: %#',
+    async (_case, answer, noted) => {
+      files.set(MARKER, 'delete');
+      keychain.getKey.mockImplementationOnce(answer);
+      const { readStorage, wiped } = await launch();
+      expect(wiped).toBe('done');
+      expect(keychain.getKey).toHaveBeenLastCalledWith({ of: 'intervals' });
+      expect(readStorage.getItem('openrun.intervals.removePending')).toBe(noted);
+      expect(files.has(MARKER)).toBe(false);
+    },
+  );
 
   it('empties the watch', async () => {
     files.set(MARKER, 'delete');

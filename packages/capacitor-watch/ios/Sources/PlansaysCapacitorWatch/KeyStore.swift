@@ -5,11 +5,20 @@ struct KeychainError: Error {
     let status: OSStatus
 }
 
-// The device key for the runner's server: a Keychain generic password that stays on this phone
+// A key for a service, by default the device key for the runner's server: a Keychain generic password
+// that stays on this phone
 struct KeyStore {
     // Named when the app was called openRun; a new name would leave a stored key behind
     var service = "org.openrun.server"
     var account = "device-key"
+
+    static func named(_ name: String) -> KeyStore? {
+        switch name {
+        case "server": KeyStore()
+        case "intervals": KeyStore(service: "run.plansays.intervals", account: "access")
+        default: nil
+        }
+    }
 
     private var identity: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,

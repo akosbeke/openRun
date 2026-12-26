@@ -2,6 +2,7 @@ import type { FC } from 'react';
 import type { ActivityRecord, IsoDate, RunSummary } from '@plansays/engine';
 import { ActivityRow } from '../components/ActivityRow';
 import { CalendarStopped } from '../components/CalendarStopped';
+import { GarminStopped } from '../components/GarminStopped';
 import { ImportFailedNotice } from '../components/ImportFailedNotice';
 import { RunRow } from '../components/RunRow';
 import { Button, IconButton } from '../components/ui/Button';
@@ -23,6 +24,7 @@ export const TodayNoPlan: FC<{
   // The runs were imported; only the activities were not
   importFailedActivitiesOnly?: boolean;
   calendarStopped?: boolean; // the switch is on, but the calendar isn't updated
+  garminStopped?: boolean; // connected, but the runs don't reach the watch
   onStart: (() => void) | undefined; // none: whether there is a plan could not be read
 }> = ({
   date,
@@ -32,6 +34,7 @@ export const TodayNoPlan: FC<{
   importFailedAt,
   importFailedActivitiesOnly,
   calendarStopped = false,
+  garminStopped = false,
   onStart,
 }) => {
   const {
@@ -76,9 +79,10 @@ export const TodayNoPlan: FC<{
           <Button onClick={onStart}>{none.start}</Button>
         </section>
       )}
-      {calendarStopped && (
+      {(calendarStopped || garminStopped) && (
         <Panel>
-          <CalendarStopped date={date} />
+          {calendarStopped && <CalendarStopped date={date} />}
+          {garminStopped && <GarminStopped date={date} />}
         </Panel>
       )}
       {done.length > 0 && (

@@ -33,6 +33,7 @@ function fakeDevice({ marked = true, watchCleared = true, calendarRemoved = true
       return calendarRemoved;
     },
     removeCalendarLater: () => step('removeCalendarLater'),
+    removeRunsLater: () => step('removeRunsLater'),
   };
   return { device, calls, fail: (name: Step | undefined) => void (failing = name) };
 }
@@ -59,6 +60,7 @@ describe('finishing a delete at launch', () => {
       'removeFolders',
       'clearWatch',
       'removeCalendar',
+      'removeRunsLater',
       'unmark',
     ]);
     expect(error).not.toHaveBeenCalled();
@@ -67,13 +69,24 @@ describe('finishing a delete at launch', () => {
   it('leaves a note to empty the watch later before it removes the marker', async () => {
     const { device, calls } = fakeDevice({ watchCleared: false });
     expect(await finishWipe(device)).toBe('doneExceptWatch');
-    expect(calls.slice(-4)).toEqual(['clearWatch', 'removeCalendar', 'clearWatchLater', 'unmark']);
+    expect(calls.slice(-5)).toEqual([
+      'clearWatch',
+      'removeCalendar',
+      'clearWatchLater',
+      'removeRunsLater',
+      'unmark',
+    ]);
   });
 
   it('leaves a note to remove the calendar later before it removes the marker', async () => {
     const { device, calls } = fakeDevice({ calendarRemoved: false });
     expect(await finishWipe(device)).toBe('doneExceptCalendar');
-    expect(calls.slice(-3)).toEqual(['removeCalendar', 'removeCalendarLater', 'unmark']);
+    expect(calls.slice(-4)).toEqual([
+      'removeCalendar',
+      'removeCalendarLater',
+      'removeRunsLater',
+      'unmark',
+    ]);
   });
 
   it('clears the watch and the calendar side by side, and notes both before the marker goes', async () => {
@@ -87,7 +100,12 @@ describe('finishing a delete at launch', () => {
     expect(calls).not.toContain('unmark');
     answers[0]?.(false);
     expect(await wiped).toBe('doneExceptWatchAndCalendar');
-    expect(calls.slice(-3)).toEqual(['clearWatchLater', 'removeCalendarLater', 'unmark']);
+    expect(calls.slice(-4)).toEqual([
+      'clearWatchLater',
+      'removeCalendarLater',
+      'removeRunsLater',
+      'unmark',
+    ]);
   });
 
   it.each<Step>([
@@ -96,6 +114,7 @@ describe('finishing a delete at launch', () => {
     'removeCalendar',
     'clearWatchLater',
     'removeCalendarLater',
+    'removeRunsLater',
     'unmark',
   ])('stops when %s fails, and finishes at the next launch', async (step) => {
     const { device, calls, fail } = fakeDevice({ watchCleared: false, calendarRemoved: false });

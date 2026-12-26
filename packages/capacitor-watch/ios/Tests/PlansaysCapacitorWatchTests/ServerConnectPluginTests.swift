@@ -50,4 +50,19 @@ final class ServerConnectPluginTests: XCTestCase {
             XCTAssertEqual(code, "invalidKey")
         }
     }
+
+    func testKeysRejectAnUnknownStore() throws {
+        let options = ["of": "other", "key": "secret"]
+        XCTAssertEqual(try rejectCode("getKey", options) { $0.getKey($1) }, "invalidStore")
+        XCTAssertEqual(try rejectCode("setKey", options) { $0.setKey($1) }, "invalidStore")
+        XCTAssertEqual(try rejectCode("deleteKey", options) { $0.deleteKey($1) }, "invalidStore")
+    }
+
+    func testTheServerAndIntervalsHaveKeysOfTheirOwn() throws {
+        let server = try XCTUnwrap(KeyStore.named("server"))
+        let intervals = try XCTUnwrap(KeyStore.named("intervals"))
+        // A new name would leave the key of a connected phone behind
+        XCTAssertEqual([server.service, server.account], ["org.openrun.server", "device-key"])
+        XCTAssertEqual([intervals.service, intervals.account], ["run.plansays.intervals", "access"])
+    }
 }

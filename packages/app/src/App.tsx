@@ -69,6 +69,8 @@ import type {
 } from '@plansays/training';
 import { isStopped, useCalendarSync } from './lib/calendar/useCalendarSync';
 import type { UnreadTraining } from './lib/calendar/useCalendarSync';
+import { garminRemovalText } from './lib/intervals/removalText';
+import { isGarminStopped, useIntervalsSync } from './lib/intervals/useIntervalsSync';
 import { defaultDate, localToday } from './lib/dates';
 import { pendingTreadmill as waitingTreadmill } from './lib/import/importState';
 import { useBackfill } from './lib/import/useBackfill';
@@ -123,6 +125,7 @@ import { RunRoute } from './screens/RunScreen';
 import { Settings } from './screens/Settings';
 import { SettingsData } from './screens/SettingsData';
 import { SettingsCalendar } from './screens/SettingsCalendar';
+import { SettingsGarmin } from './screens/SettingsGarmin';
 import { SettingsServer } from './screens/SettingsServer';
 import { Zones } from './screens/Zones';
 import { SetupRoute } from './screens/setup/SetupRoute';
@@ -476,6 +479,14 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   })();
   const calendar = useCalendarSync(unread ?? doc, unit);
   const calendarStopped = isStopped(calendar.state);
+  // The start times play no part in what goes to the watch
+  const garmin = useIntervalsSync(
+    unread === undefined || unread === 'startTimes' ? doc : unread,
+    indoor,
+    pendingIds,
+    unit,
+  );
+  const garminStopped = isGarminStopped(garmin.state);
   const backfill = useBackfill({
     active: historyAccess === 'asked' && !welcoming,
     storedIds: runIds,
@@ -590,6 +601,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   const noSettingsPage =
     (route.name === 'settingsServer' && !native) ||
     (route.name === 'settingsCalendar' && !onIPhone) ||
+    (route.name === 'settingsGarmin' && !garmin.available) ||
     (route.name === 'settingsDeveloper' && !developer);
   useEffect(() => {
     if (noSettingsPage) replaceHash(toHash({ name: 'settings' }, date));
@@ -918,7 +930,11 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
   // be read
   const noPlanNotice = ((): string | undefined => {
     if (!deleted) return loaded.invalid ? words.planUnreadable : undefined;
-    return words.deleted(native ? 'iPhone' : 'browser', LEFT_BY_DELETE[deleted]);
+    const said = words.deleted(native ? 'iPhone' : 'browser', LEFT_BY_DELETE[deleted]);
+    const { removal } = garmin;
+    // The runs at intervals.icu are removed after the launch
+    const runs = removal === 'pending' ? undefined : garminRemovalText(removal, text.garmin);
+    return runs === undefined ? said : `${said} ${runs}`;
   })();
   const resultNotice = resultUnarchived !== undefined && resultUnarchived === loadedPlan?.currentId;
   const context = { unit, today };
@@ -999,6 +1015,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             activities={activities}
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             calendarStopped={calendarStopped}
+            garminStopped={garminStopped}
             onStart={unreadable ? undefined : startPlan}
           />
         )}
@@ -1026,6 +1043,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             watch={watch}
             onTurnOn={turnOn}
             calendarStopped={calendarStopped}
+            garminStopped={garminStopped}
             importSettled={importSettled}
             {...(importFailedAt !== undefined && { importFailedAt, importFailedActivitiesOnly })}
             goal={goal}
@@ -1218,6 +1236,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             }}
             onWatchOff={turnOff}
             calendar={onIPhone ? calendar : undefined}
+            garmin={garmin.available ? garmin : undefined}
             health={{
               access: historyAccess,
               readBackAsked,
@@ -1258,6 +1277,9 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             connected={server.sync?.connection() !== undefined}
           />
         )}
+        {route.name === 'settingsGarmin' && garmin.available && (
+          <SettingsGarmin date={date} garmin={garmin} />
+        )}
         {route.name === 'settingsServer' && native && (
           <SettingsServer date={date} server={{ ...server, flow: connectFlow }} />
         )}
@@ -1278,6 +1300,7 @@ function OpenApp({ deleted }: { deleted: Exclude<Wiped, 'failed'> | undefined })
             }
             current={request}
             onSelect={pickPlan}
+            {...(__INTERVALS_KEY__ && { onIntervalsKey: garmin.useKey })}
           />
         )}
         {route.name === 'workout' && loadedPlan && (

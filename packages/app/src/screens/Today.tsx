@@ -104,6 +104,7 @@ export const Today: FC<{
   watch: WatchState;
   onTurnOn: () => void;
   calendarStopped?: boolean; // the switch is on, but the calendar isn't updated
+  garminStopped?: boolean; // connected, but the runs don't reach the watch
   importSettled: boolean;
   importFailedAt?: string;
   // The runs were imported; only the activities were not
@@ -135,6 +136,7 @@ export const Today: FC<{
   watch,
   onTurnOn,
   calendarStopped = false,
+  garminStopped = false,
   importSettled,
   importFailedAt,
   importFailedActivitiesOnly,
@@ -258,6 +260,7 @@ export const Today: FC<{
               watch={watch}
               onTurnOn={onTurnOn}
               calendarStopped={calendarStopped}
+              garminStopped={garminStopped}
             />
           </div>
         </>

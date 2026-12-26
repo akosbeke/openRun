@@ -7,6 +7,7 @@ export type {
   ConnectProblem,
   ExportNote,
   FitnessSource,
+  GarminConnectProblem,
   LeftByDelete,
   LostData,
   NamedDistance,

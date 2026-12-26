@@ -1,5 +1,6 @@
 /// <reference types="node" />
-// Fails when the normal build has code of the browser demo or the web view, or nothing to check.
+// Fails when the normal build has code of the browser demo, the web view or a developer's own build, or
+// nothing to check.
 // Runs with Node 24 at the end of npm run build -w @plansays/app
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
@@ -9,10 +10,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const DEMO_CODES = ['openrun-demo', 'demo-race'];
 // The server's pages that only the web view opens
 export const SERVED_CODES = ['/signin?next=/', '/account?ui_locales='];
+// The field for a personal key, only in a developer's own build
+export const KEY_CODES = ['Connect with this key'];
 
 const CODES = [
   ...DEMO_CODES.map((code) => ({ of: 'demo', code })),
   ...SERVED_CODES.map((code) => ({ of: 'web view', code })),
+  ...(process.env['INTERVALS_KEY'] === '1'
+    ? []
+    : KEY_CODES.map((code) => ({ of: 'developer', code }))),
 ];
 
 export function checkBuild(dist: string): void {

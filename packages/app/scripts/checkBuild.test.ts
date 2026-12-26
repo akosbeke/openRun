@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { RACE_PLAN_ID } from '../src/demo/example';
 import { DEMO_KEY } from '../src/demo/state';
 import { SIGN_IN_PAGE, accountPage } from '../src/served/pages';
-import { DEMO_CODES, SERVED_CODES, checkBuild } from './checkBuild';
+import { DEMO_CODES, KEY_CODES, SERVED_CODES, checkBuild } from './checkBuild';
 
 let dist: string;
 beforeEach(() => {
@@ -27,11 +27,14 @@ it('looks for the values that the demo and the web view have', () => {
   expect(SERVED_CODES).toEqual([SIGN_IN_PAGE, accountPage('')]);
 });
 
-it.each([...DEMO_CODES, ...SERVED_CODES])('refuses %s in any file, naming the file', (code) => {
-  write('assets/app.js', 'start()');
-  write('assets/launch.js', `save("${code}")`);
-  expect(() => checkBuild(dist)).toThrow(`${join('assets', 'launch.js')} has ${code}`);
-});
+it.each([...DEMO_CODES, ...SERVED_CODES, ...KEY_CODES])(
+  'refuses %s in any file, naming the file',
+  (code) => {
+    write('assets/app.js', 'start()');
+    write('assets/launch.js', `save("${code}")`);
+    expect(() => checkBuild(dist)).toThrow(`${join('assets', 'launch.js')} has ${code}`);
+  },
+);
 
 it('refuses a build without JavaScript, which would have nothing to check', () => {
   write('index.html', '');

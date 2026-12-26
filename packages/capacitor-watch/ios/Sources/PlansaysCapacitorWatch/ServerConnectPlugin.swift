@@ -13,7 +13,6 @@ public class ServerConnectPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "deleteKey", returnType: CAPPluginReturnPromise)
     ]
 
-    private let keys = KeyStore()
     private var session: ASWebAuthenticationSession?
     private var anchor: KeyWindowAnchor?
 
@@ -59,6 +58,7 @@ public class ServerConnectPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func getKey(_ call: CAPPluginCall) {
+        guard let keys = keyStore(call) else { return }
         do {
             call.resolve(try keys.get().map { ["key": $0] } ?? [:])
         } catch {
@@ -70,6 +70,7 @@ public class ServerConnectPlugin: CAPPlugin, CAPBridgedPlugin {
         guard let key = call.getString("key"), !key.isEmpty else {
             return call.reject("key must be a non-empty string", "invalidKey")
         }
+        guard let keys = keyStore(call) else { return }
         do {
             try keys.set(key)
             call.resolve()
@@ -79,12 +80,20 @@ public class ServerConnectPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func deleteKey(_ call: CAPPluginCall) {
+        guard let keys = keyStore(call) else { return }
         do {
             try keys.delete()
             call.resolve()
         } catch {
             rejectKeychain(call, error)
         }
+    }
+
+    // What the key is for; the runner's server when the call doesn't say. Rejects an unknown one
+    private func keyStore(_ call: CAPPluginCall) -> KeyStore? {
+        let store = KeyStore.named(call.getString("of") ?? "server")
+        if store == nil { call.reject("of must be server or intervals", "invalidStore") }
+        return store
     }
 
     private func rejectKeychain(_ call: CAPPluginCall, _ error: Error) {

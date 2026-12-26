@@ -821,6 +821,8 @@ light for the top level, T3 to T5 for the pages).
   - **Workouts on your Watch:** a switch. When iOS or the device doesn't allow it, the row says why
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
+  - **Garmin and COROS:** "On" or "Off", with a short line when something is wrong, such as "Runs aren't
+    reaching your watch". Only in a build that can connect intervals.icu. Opens the Garmin and COROS page.
   - **Calendar:** "On" or "Off". When something is wrong, a short line under the title says what, such as
     "Isn't being updated". Opens the Calendar page.
 - **Your server,** on iPhone only, after "Watch and Health": one row in a panel of its own, with no
@@ -851,6 +853,21 @@ light for the top level, T3 to T5 for the pages).
   they turn the switch off and on.
 - When Screen Time or a managed iPhone blocks the calendars, the note says that, and not to allow the
   access, which the runner may not be able to do.
+
+**Garmin and COROS page,** on iPhone only: the round back button and the title, then one panel with a note
+under it. Back goes to Settings, or to Today when opened from its notice.
+- Not connected: "Connect intervals.icu", which opens its sign-in. The note says what is sent and that
+  COROS is experimental. After a disconnect it says how removing the runs went.
+- Connected: intervals.icu with "Connected as …", a status row like the server's, and "Disconnect". The
+  note also says that Garmin gets the runs of the next 7 days, and that new ones can take a few minutes.
+- **Status row,** the most pressing first: Access ended (grey dot, Connect again), "Can't reach
+  intervals.icu", "Couldn't update your runs", "No watch connected", "Upload is turned off", runs that
+  didn't reach the watch or couldn't be sent, "No threshold pace" and "Up to date" ("6 runs sent", green
+  dot). Just after sending it says "Checking whether they reach your watch…", as a refusal takes a while. What is put
+  right at intervals.icu gets a row that opens its settings.
+- **Disconnect** opens a sheet that says the upcoming runs are removed there. When the access has ended
+  they can't be, so it offers to connect again first, or to disconnect anyway.
+- Today has a row that leads here when runs don't reach the watch, never for a lost connection.
 
 **Your server page** (T3 connected, T4 not connected), on iPhone only: the round back button and the
 title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from

@@ -41,6 +41,8 @@ const LEFT_OUT = [
   'openrun.watch.sent',
   'openrun.calendar.on',
   'openrun.calendar.removePending',
+  'openrun.intervals',
+  'openrun.intervals.removePending',
   'openrun.backfill',
   'openrun.import',
   'openrun.import.failed',

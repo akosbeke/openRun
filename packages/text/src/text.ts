@@ -2,6 +2,7 @@ import { adjustText as germanAdjust } from './de/app/adjust.js';
 import { dataText as germanData } from './de/app/data.js';
 import { demoText as germanDemo } from './de/app/demo.js';
 import { CALENDAR as GERMAN_CALENDAR } from './de/app/calendar.js';
+import { GARMIN as GERMAN_GARMIN } from './de/app/garmin.js';
 import { healthText as germanHealth } from './de/app/health.js';
 import { planText as germanPlan } from './de/app/plan.js';
 import { progressText as germanProgress } from './de/app/progress.js';
@@ -25,6 +26,7 @@ import { adjustText } from './en/app/adjust.js';
 import { dataText } from './en/app/data.js';
 import { demoText } from './en/app/demo.js';
 import { CALENDAR } from './en/app/calendar.js';
+import { garminText } from './en/app/garmin.js';
 import { healthText } from './en/app/health.js';
 import { planText } from './en/app/plan.js';
 import { progressText } from './en/app/progress.js';
@@ -56,6 +58,7 @@ import { adjustText as hungarianAdjust } from './hu/app/adjust.js';
 import { dataText as hungarianData } from './hu/app/data.js';
 import { demoText as hungarianDemo } from './hu/app/demo.js';
 import { CALENDAR as HUNGARIAN_CALENDAR } from './hu/app/calendar.js';
+import { GARMIN as HUNGARIAN_GARMIN } from './hu/app/garmin.js';
 import { healthText as hungarianHealth } from './hu/app/health.js';
 import { planText as hungarianPlan } from './hu/app/plan.js';
 import { progressText as hungarianProgress } from './hu/app/progress.js';
@@ -103,6 +106,7 @@ function englishWith(format: Format) {
     effortName: EFFORT_NAMES,
     exercise,
     format,
+    garmin: garminText(plural),
     health: healthText(format, plan),
     language: 'en' as Language,
     phaseName: PHASE_NAMES,
@@ -152,6 +156,7 @@ export function hungarian(region?: string): Text {
     effortName: hungarianNames.EFFORT_NAMES,
     exercise: hungarianExercise,
     format,
+    garmin: HUNGARIAN_GARMIN,
     health: hungarianHealth(format, plan),
     language: 'hu',
     phaseName: hungarianNames.PHASE_NAMES,
@@ -196,6 +201,7 @@ export function german(region?: string): Text {
     effortName: germanNames.EFFORT_NAMES,
     exercise: germanExercise,
     format,
+    garmin: GERMAN_GARMIN,
     health: germanHealth(format, plan),
     language: 'de',
     phaseName: germanNames.PHASE_NAMES,

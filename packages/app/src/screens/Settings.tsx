@@ -20,6 +20,8 @@ import { Segmented } from '../components/ui/Segmented';
 import { SwitchRow } from '../components/ui/Switch';
 import { isStopped } from '../lib/calendar/useCalendarSync';
 import type { CalendarSwitch } from '../lib/calendar/useCalendarSync';
+import { isGarminStopped } from '../lib/intervals/useIntervalsSync';
+import type { GarminSync } from '../lib/intervals/useIntervalsSync';
 import type { HistoryAccess } from '../lib/import/useHealthHistory';
 import type { LanguageChoice } from '../lib/language';
 import type { Propose } from '../lib/planStore';
@@ -120,6 +122,31 @@ function CalendarRow({ calendar, date }: { calendar: CalendarSwitch; date: IsoDa
   );
 }
 
+function garminProblem(
+  { state, removal }: GarminSync,
+  words: Text['garmin']['row'],
+): string | undefined {
+  if (removal === 'offline' || removal === 'failed' || removal === 'left') return words.notRemoved;
+  if (removal === 'notKept') return words.notSaved;
+  if (state.kind === 'ended' || state.kind === 'failed' || state.kind === 'unreadable') {
+    return words.notUpdated;
+  }
+  return isGarminStopped(state) ? words.notOnWatch : undefined;
+}
+
+function GarminRow({ garmin, date }: { garmin: GarminSync; date: IsoDate }) {
+  const { garmin: words, shared } = useText();
+  return (
+    <Row
+      title={shared.place.garmin}
+      ownWords
+      sub={garminProblem(garmin, words.row)}
+      value={garmin.name === undefined ? words.row.off : words.row.on}
+      href={toHash({ name: 'settingsGarmin' }, date)}
+    />
+  );
+}
+
 function HealthSheet({ access, onClose }: { access: HistoryAccess; onClose(): void }) {
   const { health, shared } = useText();
   const words = health.access;
@@ -171,6 +198,7 @@ export type SettingsProps = {
   onWatchOn(): void;
   onWatchOff(): void;
   calendar?: CalendarSwitch | undefined; // only on the iPhone
+  garmin?: GarminSync | undefined; // only on the iPhone, in a build that can connect
   health: {
     access: HistoryAccess | undefined;
     readBackAsked: boolean | undefined;
@@ -202,6 +230,7 @@ export function Settings({
   onWatchOn,
   onWatchOff,
   calendar,
+  garmin,
   health,
   theme,
   onTheme,
@@ -275,6 +304,7 @@ export function Settings({
               onClick={readBackAsked ? () => setHealthOpen(true) : health.onAllow}
             />
           )}
+          {garmin && <GarminRow garmin={garmin} date={date} />}
           {calendar && <CalendarRow calendar={calendar} date={date} />}
         </Group>
       )}
