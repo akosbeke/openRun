@@ -28,3 +28,6 @@ export const watchStep =
       ? `${LABELS[label.step]} ${speed(label.kph)}`
       : `${WITH_MAX[label.step]} max. ${speed(label.maxKph)}`;
   };
+
+// The pace an easy step is not to be run faster than, after its name: "max. 6:10/km"
+export const watchLimit = (pace: string): string => `max. ${pace}`;

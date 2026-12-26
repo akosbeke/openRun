@@ -550,6 +550,7 @@ export const EXAMPLES: Examples<Shown> = {
     [{ distanceM: 7500 }, 'km'],
   ],
   sourceName: [[{ bundleId: 'com.apple.health' }]],
+  watchLimit: [['6:10/km']],
   watchStep: WATCH_STEPS,
   problem: byCode(PROBLEM_CODES, (code) =>
     withCode<Problem>(code, code in PROBLEMS ? PROBLEMS[code as CodeWithParams] : null),

@@ -108,7 +108,7 @@ export {
   unlinkRun,
 } from './log.js';
 export { undoPlan } from './undo.js';
-export { isStepLabel, watchSchedule, watchWorkout } from './watch.js';
+export { isStepLabel, runsAhead, watchSchedule, watchWorkout } from './watch.js';
 export { importRun, logDay } from './runimport.js';
 export { linkableRuns, linkableSessions, linkRun, needsSpeeds, unlinkLog } from './linkrun.js';
 export {
@@ -149,6 +149,7 @@ export {
   HEAT_MIN_C,
   HEAT_PACE_CUTOFF_C,
   HR_SAMPLE_RANGE,
+  INTERVALS_DAYS,
   LOADED_WEEKS_BEFORE_CUTBACK,
   MAX_CLIMB_M,
   MAX_FITNESS_ENTRIES,
