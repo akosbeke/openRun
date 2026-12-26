@@ -11,8 +11,8 @@ const TIMEOUT_MS = 20_000;
 export type Access = { readonly kind: 'token' | 'key'; readonly value: string };
 
 // ended: the access no longer works. forbidden: it works, but not for this. offline: intervals.icu
-// can't be reached or is down
-export type IntervalsFailure = 'ended' | 'forbidden' | 'offline' | 'failed';
+// can't be reached or is down. busy: it had too many requests, from this app or from all its runners
+export type IntervalsFailure = 'ended' | 'forbidden' | 'offline' | 'busy' | 'failed';
 
 export class IntervalsError extends Error {
   override readonly name = 'IntervalsError';
@@ -116,7 +116,8 @@ async function request(fetchFn: typeof fetch, url: string, init: RequestInit): P
   } catch {
     throw new IntervalsError('offline');
   }
-  if (answer.status === 429 || answer.status >= 500) throw new IntervalsError('offline');
+  if (answer.status === 429) throw new IntervalsError('busy');
+  if (answer.status >= 500) throw new IntervalsError('offline');
   return answer;
 }
 

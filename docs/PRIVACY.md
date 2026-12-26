@@ -4,7 +4,7 @@ Plan Says Run is an open-source running coach without accounts, ads or tracking.
 receives none of your data: there is no Plan Says Run service that the app reports to. This page says
 what the app keeps, and where it goes when you connect something.
 
-Last changed on 25 December 2026.
+Last changed on 26 December 2026.
 
 ## On your device
 
@@ -21,7 +21,7 @@ Last changed on 25 December 2026.
 
 ## intervals.icu, Garmin and COROS
 
-This connection is not in the released app yet. When it is, it stays off until you connect it.
+This connection is off until you connect it, and only the iPhone app has it.
 
 - **What is sent.** Your planned runs of the next 14 days: the date, the name, a short description and the
   steps with their paces. If intervals.icu has no threshold pace for your running, the app adds the one

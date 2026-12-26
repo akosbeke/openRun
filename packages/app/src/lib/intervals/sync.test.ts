@@ -87,7 +87,7 @@ function setUp({
     setThreshold: (mps) => did('setThreshold', mps),
     disconnect: () => did('disconnect'),
   };
-  const state = { held, wanted, found };
+  const state = { held, wanted, found, now: 0 };
   const sync = createIntervalsSync({
     client: () => client,
     access: {
@@ -110,6 +110,7 @@ function setUp({
     },
     wanted: () => state.wanted,
     today: () => TODAY,
+    now: () => state.now,
   });
   return {
     sync,
@@ -267,6 +268,36 @@ describe('updating intervals.icu', () => {
     s.fail('save', 'offline');
     expect(await s.sync.update()).toEqual({ kind: 'offline' });
     expect(s.calls).toEqual(['save plansays:c/1 plansays:c/2']);
+  });
+
+  it('asks nothing for 15 minutes after too many requests, then goes on', async () => {
+    const s = setUp();
+    const asked: string[] = [];
+    s.onCall((call) => void asked.push(call));
+    s.fail('events', 'busy');
+    expect(await s.sync.update()).toEqual({ kind: 'offline' });
+    s.works();
+    asked.length = 0;
+    s.state.now = 15 * 60_000 - 1;
+    expect(await s.sync.update()).toEqual({ kind: 'offline' });
+    expect(asked).toEqual([]);
+    s.state.now = 15 * 60_000;
+    expect(await s.sync.update()).toEqual(fine);
+  });
+
+  it('keeps a removal for after the pause', async () => {
+    const s = setUp();
+    s.fail('events', 'busy');
+    await s.sync.update();
+    s.works();
+    s.sync.disconnect();
+    const asked: string[] = [];
+    s.onCall((call) => void asked.push(call));
+    expect(await s.sync.remove()).toBe('offline');
+    expect(asked).toEqual([]);
+    expect(s.sync.areRunsLeft()).toBe(true);
+    s.state.now = 15 * 60_000;
+    expect(await s.sync.remove()).toBe('removed');
   });
 
   it.each(['ended', 'offline', 'failed'] as const)('says when it %s', async (reason) => {

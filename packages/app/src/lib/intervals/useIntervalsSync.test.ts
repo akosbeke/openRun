@@ -55,10 +55,9 @@ const doc: TrainingDocument = { ...emptyDocument, chain: newChainState(plan, 'c1
 const NONE: readonly string[] = [];
 const OURS = { id: 7, externalId: 'plansays:c1/gone', date: TODAY, name: 'Old', refused: false };
 
-const open = (from: TrainingDocument | UnreadTraining = doc, clientId: string | null = 'app') =>
+const open = (from: TrainingDocument | UnreadTraining = doc) =>
   renderHook(
-    (p: { doc: TrainingDocument | UnreadTraining }) =>
-      useIntervalsSync(p.doc, NONE, NONE, 'km', clientId ?? undefined),
+    (p: { doc: TrainingDocument | UnreadTraining }) => useIntervalsSync(p.doc, NONE, NONE, 'km'),
     { initialProps: { doc: from } },
   );
 const connected = (key: string | undefined = JSON.stringify({ kind: 'token', value: 't' })) => {
@@ -106,6 +105,60 @@ describe('useIntervalsSync', () => {
     await waitFor(() => expect(result.current.state.kind).toBe('on'));
     await comeBack();
     await waitFor(() => expect(api.events).toHaveBeenCalledTimes(2));
+  });
+
+  // Connected, with everything there and taken by the watch service
+  const upToDate = async () => {
+    connected();
+    api.events.mockImplementation(async () =>
+      api.save.mock.calls
+        .flatMap(([w]) => w)
+        .map((w, i) => ({ ...w, id: i + 1, type: 'Run', refused: false })),
+    );
+    const opened = open();
+    await waitFor(() => expect(opened.result.current.state).toMatchObject({ checking: true }));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(opened.result.current.state).toMatchObject({ kind: 'on', checking: false });
+    api.events.mockClear();
+    return opened;
+  };
+  const MINUTE = 60_000;
+
+  it('does not check again within an hour when all was fine', async () => {
+    await upToDate();
+    vi.setSystemTime(Date.now() + 59 * MINUTE);
+    await comeBack();
+    expect(api.events).not.toHaveBeenCalled();
+    vi.setSystemTime(Date.now() + 2 * MINUTE);
+    await comeBack();
+    await waitFor(() => expect(api.events).toHaveBeenCalledOnce());
+  });
+
+  it('checks on a new day, also within the hour', async () => {
+    vi.setSystemTime(new Date(`${TODAY}T23:50:00`));
+    await upToDate();
+    vi.setSystemTime(Date.now() + 15 * MINUTE);
+    await comeBack();
+    await waitFor(() => expect(api.events).toHaveBeenCalledOnce());
+  });
+
+  it('checks within the hour when the plan changed', async () => {
+    const { rerender } = await upToDate();
+    rerender({ doc: { ...doc, chain: newChainState(plan, 'c2') } });
+    await waitFor(() => expect(api.events).toHaveBeenCalledOnce());
+  });
+
+  it('checks within the hour when asked to', async () => {
+    const { result } = await upToDate();
+    act(() => result.current.check());
+    await waitFor(() => expect(api.events).toHaveBeenCalledOnce());
+  });
+
+  it('checks within the hour while no watch is connected, as the runner may have done that', async () => {
+    api.connections.mockResolvedValue({ garmin: false, coros: false });
+    await upToDate();
+    await comeBack();
+    await waitFor(() => expect(api.events).toHaveBeenCalledOnce());
   });
 
   it('looks once more after sending whether the watch service took the runs', async () => {
@@ -291,8 +344,7 @@ describe('useIntervalsSync', () => {
     }
   });
 
-  it('is not offered on Android, or without a way to sign in', () => {
-    expect(open(doc, null).result.current.available).toBe(false);
+  it('is not offered on Android', () => {
     platform.name = 'android';
     connected();
     expect(open().result.current).toMatchObject({ available: false, name: undefined });

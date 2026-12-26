@@ -6,7 +6,7 @@ const STATE = 'state-1';
 
 function setUp({
   scope = 'CALENDAR:WRITE,SETTINGS:WRITE',
-  callback = `openrun://intervals?code=c0de&state=${STATE}`,
+  callback = `run.plansays.app://intervals?code=c0de&state=${STATE}`,
   signInError,
   saveError,
   fetchError,
@@ -66,7 +66,7 @@ describe('connecting intervals.icu', () => {
 
   it('asks for the calendar and the settings, without a secret', () => {
     expect(intervalsAuthorizeUrl({ clientId: '12', state: STATE, challenge: 'ch' })).toBe(
-      'https://intervals.icu/oauth/authorize?client_id=12&redirect_uri=openrun%3A%2F%2Fintervals' +
+      'https://intervals.icu/oauth/authorize?client_id=12&redirect_uri=run.plansays.app%3A%2F%2Fintervals' +
         '&scope=CALENDAR%3AWRITE%2CSETTINGS%3AWRITE&state=state-1&code_challenge=ch' +
         '&code_challenge_method=S256',
     );
@@ -80,7 +80,7 @@ describe('connecting intervals.icu', () => {
     });
     expect(saved()).toEqual({ kind: 'token', value: 'secret' });
     expect(calls).toEqual([EXCHANGE]);
-    expect(signIn.mock.calls[0]?.[0].callbackScheme).toBe('openrun');
+    expect(signIn.mock.calls[0]?.[0].callbackScheme).toBe('run.plansays.app');
   });
 
   it('connects without the settings', async () => {
@@ -105,7 +105,7 @@ describe('connecting intervals.icu', () => {
     const closed = setUp({ signInError: Object.assign(new Error(), { code: 'cancelled' }) });
     expect(await closed.result).toEqual({ kind: 'cancelled' });
     const declined = setUp({
-      callback: `openrun://intervals?error=access_denied&state=${STATE}`,
+      callback: `run.plansays.app://intervals?error=access_denied&state=${STATE}`,
     });
     expect(await declined.result).toEqual({ kind: 'cancelled' });
     expect(declined.calls).toEqual([]);
@@ -122,11 +122,11 @@ describe('connecting intervals.icu', () => {
   });
 
   it.each([
-    ['another state', 'openrun://intervals?code=c0de&state=other'],
-    ['no state', 'openrun://intervals?code=c0de'],
-    ['two states', `openrun://intervals?code=c0de&state=${STATE}&state=${STATE}`],
-    ['no code', `openrun://intervals?state=${STATE}`],
-    ['another address', `openrun://connected?code=c0de&state=${STATE}`],
+    ['another state', 'run.plansays.app://intervals?code=c0de&state=other'],
+    ['no state', 'run.plansays.app://intervals?code=c0de'],
+    ['two states', `run.plansays.app://intervals?code=c0de&state=${STATE}&state=${STATE}`],
+    ['no code', `run.plansays.app://intervals?state=${STATE}`],
+    ['another address', `run.plansays.app://connected?code=c0de&state=${STATE}`],
   ])('refuses an answer with %s', async (_, callback) => {
     expect(readIntervalsCallback(callback, STATE)).toBe('refused');
     const { result, calls } = setUp({ callback });

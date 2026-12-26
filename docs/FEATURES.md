@@ -72,6 +72,16 @@ All of this needs an **Apple Watch**.
 - **Treadmill runs.** The steps show the speed to set.
 - **Finished runs come back.** A planned run you did on the watch is logged in your plan by itself.
 
+## Garmin and COROS
+
+This needs the **iPhone app** and a free account at [intervals.icu](https://intervals.icu), where you
+connect your watch. COROS is experimental.
+
+- **Planned runs on your watch.** intervals.icu gets the next 14 days of runs, step by step with their
+  paces, and passes them on. Garmin gets the runs of the next seven days. Races aren't sent.
+- **Kept up to date.** When a run moves or changes, it does so there too. Disconnect, and the app
+  removes the runs still to come.
+
 ## Runs and progress
 
 - **Runs from Apple Health (iPhone).** Runs from any app come in, and you can link one to a planned

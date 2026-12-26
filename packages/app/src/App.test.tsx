@@ -533,15 +533,14 @@ describe('App', () => {
       expect(await screen.findByText('Access ended')).toBeTruthy();
     });
 
-    it('has no page for Garmin while the app cannot sign in there', async () => {
+    it('offers to connect Garmin and COROS', async () => {
       storeFixture('benchmark');
       window.location.hash = '#/settings/garmin?date=2026-12-11';
       render(<App />);
-      expect(await screen.findByText('Watch and Health')).toBeTruthy();
-      expect(screen.queryByText('Garmin and COROS')).toBeNull();
+      expect(await screen.findByRole('button', { name: 'Connect intervals.icu' })).toBeTruthy();
     });
 
-    it.each(['#/settings', '#/settings/calendar'])(
+    it.each(['#/settings', '#/settings/calendar', '#/settings/garmin'])(
       'has neither a row nor a page on Android: %s',
       async (hash) => {
         native.platform = 'android';
@@ -550,6 +549,7 @@ describe('App', () => {
         render(<App />);
         expect(await screen.findByText('Watch and Health')).toBeTruthy();
         expect(screen.queryByText('Calendar')).toBeNull();
+        expect(screen.queryByText('Garmin and COROS')).toBeNull();
         expect(screen.queryByRole('switch', { name: 'Sessions in a calendar' })).toBeNull();
         await waitFor(() => expect(window.location.hash).toBe('#/settings?date=2026-12-11'));
       },
