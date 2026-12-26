@@ -72,7 +72,8 @@ test.describe('adjusting a plan', () => {
 
     await page.goto('/#/plan');
     const originalRow = weekDays(page).locator(`a[href^="${originalId}?"]`);
-    const label = new RegExp(`^Move .* to ${day}`);
+    // A move to another week is named with a short day and its date, like "Sun 27 Dec"
+    const label = new RegExp(`^Move .* to ${day.slice(0, 3)}`);
     await expectLastChange(page, label);
     const movedRow = weekDays(page).locator(`a[href^="${movedId}?"]`);
     await openAllWeeks(page);

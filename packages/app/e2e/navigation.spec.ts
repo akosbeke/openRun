@@ -92,6 +92,8 @@ test.describe('navigation', () => {
     await createRacePlan(page);
     await tab(page, 'Plan').click();
     await expectStill(page);
+    // The first week is short when the plan starts at the weekend
+    await pickWeek(page, 2);
     await page.mouse.wheel(0, 1500);
     await expect.poll(() => scrollY(page)).toBeGreaterThan(300);
     const there = hash(page);
@@ -481,6 +483,8 @@ test.describe('navigation', () => {
     await tab(page, 'Plan').click();
     await expect(tab(page, 'Plan')).toBeFocused();
     await expectStill(page);
+    // The first week may have no rest day when the plan starts at the weekend
+    await pickWeek(page, 2);
     await page.locator('main a[href^="#/today"]').first().click();
     await expect(page).toHaveURL(/#\/today/);
     await expect(heading(page)).toBeFocused();
