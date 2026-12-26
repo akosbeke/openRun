@@ -647,7 +647,7 @@ footer {
   gap: 8px 24px;
 }
 
-/* The page of all features: made from docs/FEATURES.md by features.ts */
+/* The features and privacy pages: made from their documents by documentPage.ts */
 
 .list-intro {
   display: grid;
