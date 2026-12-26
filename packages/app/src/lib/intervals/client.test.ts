@@ -179,11 +179,15 @@ describe('the intervals.icu client', () => {
     expect(await reasonOf(on(403).save([workout]))).toBe('ended');
   });
 
-  it('is offline without an answer, or with one that says to come back later', async () => {
+  it('tells too many requests from a site that is down', async () => {
+    expect(await reasonOf(withReply({ status: 429 }).client.connections())).toBe('busy');
+  });
+
+  it('is offline without an answer, or with one that says that it is down', async () => {
     expect(await reasonOf(withReply(new TypeError('no network')).client.connections())).toBe(
       'offline',
     );
-    for (const status of [429, 500, 503]) {
+    for (const status of [500, 503]) {
       expect(await reasonOf(withReply({ status }).client.connections())).toBe('offline');
     }
   });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { IsoDate } from '@plansays/engine';
 import type { Text } from '@plansays/text';
 import { BackLink } from '../components/BackLink';
@@ -52,7 +52,6 @@ function statusOf(state: GarminState, words: Text['garmin']): Status {
 function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): void }) {
   const { garmin: words, shared } = useText();
   const ended = garmin.state.kind === 'ended';
-  const canConnectAgain = ended && garmin.canSignIn;
   const disconnect = () => {
     garmin.disconnect();
     onClose();
@@ -63,7 +62,7 @@ function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): v
       onClose={onClose}
       actions={
         <>
-          {canConnectAgain && (
+          {ended && (
             <Button
               onClick={() => {
                 onClose();
@@ -73,7 +72,7 @@ function DisconnectSheet({ garmin, onClose }: { garmin: GarminSync; onClose(): v
               {words.connectAgain}
             </Button>
           )}
-          <Button {...(canConnectAgain && { kind: 'quiet' as const })} onClick={disconnect}>
+          <Button {...(ended && { kind: 'quiet' as const })} onClick={disconnect}>
             {ended ? words.disconnect.anyway : words.disconnect.action}
           </Button>
           <Button kind="quiet" onClick={onClose}>
@@ -109,7 +108,7 @@ function Connected({ garmin, name }: { garmin: GarminSync; name: string }) {
               {tone !== undefined && (
                 <span className="status-dot" data-tone={tone} aria-hidden="true" />
               )}
-              {action === 'connect' && garmin.canSignIn && (
+              {action === 'connect' && (
                 <Button
                   kind="quiet"
                   disabled={garmin.connecting}
@@ -145,7 +144,7 @@ function NotConnected({ garmin }: { garmin: GarminSync }) {
     <Group note={said.length > 0 ? said.join(' ') : words.offer} noteLive>
       <Row
         title={connecting ? words.connecting : words.connect}
-        disabled={connecting || !garmin.canSignIn}
+        disabled={connecting}
         onClick={() => void garmin.connect()}
       />
     </Group>
@@ -154,6 +153,8 @@ function NotConnected({ garmin }: { garmin: GarminSync }) {
 
 export function SettingsGarmin({ date, garmin }: { date: IsoDate; garmin: GarminSync }) {
   const { shared } = useText();
+  const { check } = garmin;
+  useEffect(() => check(), [check]);
   return (
     <div className="settings">
       <PageHeader

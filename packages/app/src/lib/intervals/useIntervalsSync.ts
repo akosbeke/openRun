@@ -20,6 +20,8 @@ import type { RemoveResult, SyncResult } from './sync';
 const SETTLE_MS = 30_000;
 // In a row, so that a workout that never looks as it was sent can't keep the app sending
 const MOST_LOOKS = 2;
+// All runners of the app share the requests intervals.icu allows it in a day
+const FRESH_MS = 60 * 60_000;
 
 // checking: sent just now, so the watch service can still refuse
 export type GarminState =
@@ -28,10 +30,7 @@ export type GarminState =
   | Exclude<SyncResult, { kind: 'on' }>;
 
 export type GarminSync = {
-  // Whether this build can connect, or is connected
-  available: boolean;
-  // Whether it can sign in; a developer's key works without
-  canSignIn: boolean;
+  available: boolean; // only on the iPhone
   name: string | undefined; // the athlete's, while connected
   state: GarminState;
   // How removing the workouts after disconnecting stands; undefined when done. notKept: the disconnect
@@ -39,6 +38,8 @@ export type GarminSync = {
   removal: 'pending' | 'notKept' | Exclude<RemoveResult, 'removed'> | undefined;
   connecting: boolean;
   problem: GarminConnectProblem | undefined; // of the last connect
+  // Also when all was fine a moment ago
+  check(): void;
   connect(): Promise<void>;
   // Only in a developer's build
   useKey(key: string): Promise<void>;
@@ -60,7 +61,6 @@ export function useIntervalsSync(
   indoor: readonly string[],
   waiting: readonly string[],
   unit: DistanceUnit,
-  clientId: string | undefined = INTERVALS_CLIENT_ID,
 ): GarminSync {
   const onIPhone = Capacitor.getPlatform() === 'ios';
   const text = useText();
@@ -75,6 +75,7 @@ export function useIntervalsSync(
       access,
       storage: readWriteStorage,
       today: () => localToday(new Date()),
+      now: () => Date.now(),
       wanted: () => {
         const { chain, indoor, waiting, unit, text } = latest.current;
         if (chain === 'unread') return undefined;
@@ -93,6 +94,7 @@ export function useIntervalsSync(
   const busy = useRef(false);
   const wroteAt = useRef<number>(undefined);
   const newest = useRef(0); // the number of the last update
+  const fineAt = useRef<Date>(undefined); // when the last update found nothing wrong
 
   const look = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -100,6 +102,7 @@ export function useIntervalsSync(
     async (looksLeft = MOST_LOOKS) => {
       clearTimeout(look.current);
       const mine = ++newest.current;
+      fineAt.current = undefined;
       const result = await sync.update();
       if (result?.kind === 'on' && result.wrote) wroteAt.current = Date.now();
       // An older one says nothing of what the newer one sends
@@ -110,7 +113,11 @@ export function useIntervalsSync(
       const checking = isFresh && looksLeft > 0;
       // Out of looks, so nobody has seen whether the last ones were taken
       const watch = isFresh && !checking && result.watch === 'on' ? 'unknown' : result.watch;
-      setState({ ...result, watch, checking });
+      const next = { ...result, watch, checking };
+      setState(next);
+      // What is wrong may be put right at intervals.icu, so that is looked at each time
+      const isFine = !checking && watch === 'on' && !result.noThreshold && !isGarminStopped(next);
+      if (isFine) fineAt.current = new Date();
       clearTimeout(look.current);
       if (checking) {
         look.current = setTimeout(() => {
@@ -149,7 +156,14 @@ export function useIntervalsSync(
 
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible') check(false);
+      if (document.visibilityState !== 'visible') return;
+      const now = new Date();
+      const fine = fineAt.current;
+      const age = fine === undefined ? Infinity : now.getTime() - fine.getTime();
+      const isFresh = age >= 0 && age < FRESH_MS;
+      // On a new day the runs of one more day are sent
+      if (isFresh && fine && localToday(fine) === localToday(now)) return;
+      check(false);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
@@ -196,19 +210,17 @@ export function useIntervalsSync(
   );
 
   return {
-    available:
-      onIPhone && (clientId !== undefined || connection !== undefined || __INTERVALS_KEY__),
-    canSignIn: clientId !== undefined,
+    available: onIPhone,
     name: connection?.name,
     state,
     removal,
     connecting,
     problem,
+    check: useCallback(() => check(false), [check]),
     connect: async () => {
-      if (clientId === undefined) return;
       await connectWith(() =>
         connectIntervals({
-          clientId,
+          clientId: INTERVALS_CLIENT_ID,
           plugin: ServerConnect,
           access,
           newId: () => crypto.randomUUID(),
@@ -224,6 +236,7 @@ export function useIntervalsSync(
       if (!onIPhone || busy.current) return;
       clearTimeout(look.current);
       wroteAt.current = undefined;
+      fineAt.current = undefined;
       sync.disconnect();
       setConnection(undefined);
       setProblem(undefined);

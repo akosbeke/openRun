@@ -33,6 +33,18 @@ describe('SettingsGarmin before connecting', () => {
     );
   });
 
+  it('checks at once when it opens, and not at every change', () => {
+    const { garmin } = show();
+    expect(garmin.check).toHaveBeenCalledOnce();
+    cleanup();
+    const check = garmin.check;
+    const { rerender } = render(
+      <SettingsGarmin date="2026-12-15" garmin={garminSync({ check })} />,
+    );
+    rerender(<SettingsGarmin date="2026-12-15" garmin={garminSync({ check, name: 'Anna' })} />);
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
   it('says what is sent and connects', () => {
     const { garmin } = show();
     expect(screen.getByText(/^Your planned runs go to intervals\.icu, a free/)).toBeTruthy();

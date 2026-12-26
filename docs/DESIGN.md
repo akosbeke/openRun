@@ -822,7 +822,7 @@ light for the top level, T3 to T5 for the pages).
     instead.
   - **Apple Health:** "Allow", or "Asked" with a sheet on where iOS keeps the permission.
   - **Garmin and COROS:** "On" or "Off", with a short line when something is wrong, such as "Runs aren't
-    reaching your watch". Only in a build that can connect intervals.icu. Opens the Garmin and COROS page.
+    reaching your watch". Opens the Garmin and COROS page.
   - **Calendar:** "On" or "Off". When something is wrong, a short line under the title says what, such as
     "Isn't being updated". Opens the Calendar page.
 - **Your server,** on iPhone only, after "Watch and Health": one row in a panel of its own, with no
@@ -868,6 +868,8 @@ under it. Back goes to Settings, or to Today when opened from its notice.
 - **Disconnect** opens a sheet that says the upcoming runs are removed there. When the access has ended
   they can't be, so it offers to connect again first, or to disconnect anyway.
 - Today has a row that leads here when runs don't reach the watch, never for a lost connection.
+- Opening the page looks at intervals.icu again. Coming back to the app does so too, but not within an hour
+  of a look that found nothing wrong, as all runners share the requests the app may make.
 
 **Your server page** (T3 connected, T4 not connected), on iPhone only: the round back button and the
 title, then the server group. The connect, "Which training to keep?" and disconnect sheets open from

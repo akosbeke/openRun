@@ -20,6 +20,8 @@ type Removal = 'runs' | 'unsure' | 'access';
 
 // Well past the last day that is sent, as a runner can have moved a workout there
 const LOOK_AHEAD_DAYS = 365;
+// After too many requests. One of the limits counts the last 15 minutes
+const PAUSE_MS = 15 * 60_000;
 
 // name and id: the athlete's. settings: whether the app may set the threshold pace
 export type Connection = {
@@ -86,11 +88,6 @@ export function wantedWorkouts(
     ...(threshold !== undefined && { thresholdMps: 1000 / threshold }),
   };
 }
-
-const reasonOf = (e: unknown): 'ended' | 'offline' | 'failed' => {
-  if (e instanceof IntervalsError && e.reason !== 'forbidden') return e.reason;
-  return 'failed';
-};
 
 // Undefined when the access does not reach that far, or the answer makes no sense
 async function ifAllowed<T>(what: string, task: Promise<T>): Promise<T | undefined> {
@@ -190,9 +187,10 @@ type Deps = {
   // list without it would remove the runner's workouts
   wanted: () => Wanted | undefined;
   today: () => IsoDate;
+  now: () => number;
 };
 
-export function createIntervalsSync({ client, access, storage, wanted, today }: Deps) {
+export function createIntervalsSync({ client, access, storage, wanted, today, now }: Deps) {
   const enqueue = createNewestQueue();
   let connection = readConnection(storage);
   const noted = readRemoval(storage);
@@ -205,6 +203,15 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
   let kept = true; // whether the last choice could be stored
   // The workouts a watch service refused that were sent again since the launch
   const retried = new Set<number>();
+  let pausedUntil = 0;
+  const isPaused = () => now() < pausedUntil;
+
+  function reasonOf(e: unknown): 'ended' | 'offline' | 'failed' {
+    if (!(e instanceof IntervalsError) || e.reason === 'forbidden') return 'failed';
+    if (e.reason !== 'busy') return e.reason;
+    pausedUntil = now() + PAUSE_MS;
+    return 'offline';
+  }
 
   async function send(c: Connection): Promise<SyncResult | undefined> {
     const isCurrent = () => connection === c;
@@ -272,6 +279,7 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
   async function runUpdate(): Promise<SyncResult | undefined> {
     const c = connection;
     if (c === undefined) return undefined;
+    if (isPaused()) return { kind: 'offline' };
     let result: SyncResult | undefined;
     try {
       result = await send(c);
@@ -311,6 +319,7 @@ export function createIntervalsSync({ client, access, storage, wanted, today }: 
 
   async function runRemove(): Promise<RemoveResult | undefined> {
     if (connection !== undefined || removal === undefined) return undefined;
+    if (isPaused()) return 'offline';
     let result: RemoveResult = 'removed';
     let held: Access | undefined;
     try {

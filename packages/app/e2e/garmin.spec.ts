@@ -127,13 +127,15 @@ async function intervals(page: Page) {
   return site;
 }
 
-const comeBack = (page: Page) =>
-  page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-// Long enough for Garmin to have taken or refused what was sent
-async function laterOn(page: Page) {
-  await page.clock.setFixedTime(new Date('2026-12-15T12:05:00+01:00'));
-  await comeBack(page);
+async function comeBackAfter(page: Page, minutes: number) {
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.setFixedTime(now + minutes * 60_000);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 }
+// Long enough to look again when all was fine
+const comeBack = (page: Page) => comeBackAfter(page, 61);
+// Long enough for Garmin to have taken or refused what was sent
+const laterOn = (page: Page) => comeBackAfter(page, 5);
 const goTo = (page: Page, path: string) =>
   page.evaluate((hash) => void (location.hash = hash), `#${path}`);
 const heldKey = (page: Page) =>

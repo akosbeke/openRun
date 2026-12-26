@@ -7,12 +7,12 @@ import { IntervalsError, authorizePage, exchangeCode, intervalsClient } from './
 import type { IntervalsClient } from './client';
 import type { Connection } from './sync';
 
-// Given by intervals.icu once it has approved the app; public, as an app on a phone has no secret.
-// Without it the feature is hidden
-export const INTERVALS_CLIENT_ID: string | undefined = undefined;
+// Given by intervals.icu; public, as an app on a phone has no secret
+export const INTERVALS_CLIENT_ID = '2878';
 
-const REDIRECT_URI = 'openrun://intervals';
-const CALLBACK_SCHEME = 'openrun';
+// As registered at intervals.icu
+const CALLBACK_SCHEME = 'run.plansays.app';
+const REDIRECT_URI = `${CALLBACK_SCHEME}://intervals`;
 const CALENDAR = 'CALENDAR:WRITE';
 const SETTINGS = 'SETTINGS:WRITE';
 
@@ -100,7 +100,7 @@ export async function connectIntervals(deps: Deps): Promise<IntervalsConnectResu
   } catch (e) {
     const reason = e instanceof IntervalsError ? e.reason : errorName(e);
     console.error(`Could not finish the intervals.icu sign-in: ${reason}`);
-    const offline = reason === 'offline';
+    const offline = reason === 'offline' || reason === 'busy';
     return failed(offline ? 'offline' : 'noSignIn');
   }
   const token = { kind: 'token', value: got.token } as const;
