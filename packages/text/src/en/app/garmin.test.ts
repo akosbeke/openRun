@@ -11,6 +11,19 @@ it('says before connecting what is sent, where, and that COROS is experimental',
   );
 });
 
+it('says the two things to do before connecting', () => {
+  expect(garmin.steps).toEqual({
+    link: {
+      title: '1. Link your watch at intervals.icu',
+      sub: 'Make a free account there. Under "Settings", "Connections", tick "Upload planned workouts" for Garmin or COROS and allow it.',
+    },
+    connect: {
+      title: '2. Connect intervals.icu',
+      sub: 'Sign in there and allow Plan Says Run to send your runs.',
+    },
+  });
+});
+
 it('counts the runs sent and the ones that did not arrive', () => {
   expect([0, 1, 6].map(garmin.sent)).toEqual([
     'No runs in the next 14 days',
@@ -53,11 +66,11 @@ it('says what is wrong and what to do', () => {
     },
     noWatch: {
       title: 'No watch connected',
-      sub: 'Connect Garmin or COROS in the settings of intervals.icu.',
+      sub: 'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for Garmin or COROS and allow it.',
     },
     uploadOff: {
       title: 'Upload is turned off',
-      sub: 'Turn on "Upload planned workouts" for your watch in the settings of intervals.icu.',
+      sub: 'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for your watch.',
     },
     stopped: "Your runs aren't reaching your watch. Tap to see why.",
   });

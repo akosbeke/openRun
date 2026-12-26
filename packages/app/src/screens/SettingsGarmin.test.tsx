@@ -48,8 +48,15 @@ describe('SettingsGarmin before connecting', () => {
   it('says what is sent and connects', () => {
     const { garmin } = show();
     expect(screen.getByText(/^Your planned runs go to intervals\.icu, a free/)).toBeTruthy();
-    fireEvent.click(button('Connect intervals.icu'));
+    fireEvent.click(screen.getByRole('button', { name: /^2\. Connect intervals\.icu/ }));
     expect(garmin.connect).toHaveBeenCalledOnce();
+  });
+
+  it('first leads to where a watch is linked at intervals.icu', () => {
+    show();
+    const link = screen.getByRole('link', { name: /^1\. Link your watch at intervals\.icu/ });
+    expect(link.getAttribute('href')).toBe('https://intervals.icu/settings/connections');
+    expect(link.getAttribute('target')).toBe('_blank');
   });
 
   it('waits while it connects', () => {
@@ -95,7 +102,7 @@ describe('SettingsGarmin while connected', () => {
     [
       on({ watch: 'uploadOff' }),
       'Upload is turned off',
-      'Turn on "Upload planned workouts" for your watch in the settings of intervals.icu.',
+      'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for your watch.',
       'warn',
     ],
     [
@@ -107,7 +114,7 @@ describe('SettingsGarmin while connected', () => {
     [
       on({ watch: 'none', refused: 1, noThreshold: true }),
       'No watch connected',
-      'Connect Garmin or COROS in the settings of intervals.icu.',
+      'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for Garmin or COROS and allow it.',
       'warn',
     ],
     [
@@ -138,12 +145,16 @@ describe('SettingsGarmin while connected', () => {
     );
   });
 
-  it.each([{ watch: 'none' }, { watch: 'uploadOff' }, { noThreshold: true }] as const)(
+  it.each([
+    [{ watch: 'none' }, 'https://intervals.icu/settings/connections'],
+    [{ watch: 'uploadOff' }, 'https://intervals.icu/settings/connections'],
+    [{ noThreshold: true }, 'https://intervals.icu/settings'],
+  ] as const)(
     'leads to the settings of intervals.icu for what is changed there: %o',
-    (over) => {
+    (over, address) => {
       show({ name: 'Anna', state: on(over) });
       const link = screen.getByRole('link', { name: 'Open intervals.icu settings' });
-      expect(link.getAttribute('href')).toBe('https://intervals.icu/settings');
+      expect(link.getAttribute('href')).toBe(address);
       expect(link.getAttribute('target')).toBe('_blank');
     },
   );

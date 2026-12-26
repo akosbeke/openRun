@@ -74,9 +74,12 @@ All of this needs an **Apple Watch**.
 
 ## Garmin and COROS
 
-This needs the **iPhone app** and a free account at [intervals.icu](https://intervals.icu), where you
-connect your watch. COROS is experimental.
+This needs the **iPhone app** and a free account at [intervals.icu](https://intervals.icu), which passes
+your runs on. COROS is experimental.
 
+- **Two steps to connect.** First link your watch at intervals.icu: under Settings,
+  [Connections](https://intervals.icu/settings/connections), tick "Upload planned workouts" for Garmin or
+  COROS and allow it. Then connect intervals.icu in Plan Says Run, under Settings, Garmin and COROS.
 - **Planned runs on your watch.** intervals.icu gets the next 14 days of runs, step by step with their
   paces, and passes them on. Garmin gets the runs of the next seven days. Races aren't sent.
 - **Kept up to date.** When a run moves or changes, it does so there too. Disconnect, and the app

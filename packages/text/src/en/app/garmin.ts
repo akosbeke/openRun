@@ -23,8 +23,18 @@ export const garminText = (plural: Plural) => ({
     notRemoved: "Runs couldn't be removed",
   },
   service: 'intervals.icu',
-  connect: 'Connect intervals.icu',
   connecting: 'Connecting…',
+  // Before connecting: the two things to do. The words in quotes are those of intervals.icu
+  steps: {
+    link: {
+      title: '1. Link your watch at intervals.icu',
+      sub: 'Make a free account there. Under "Settings", "Connections", tick "Upload planned workouts" for Garmin or COROS and allow it.',
+    },
+    connect: {
+      title: '2. Connect intervals.icu',
+      sub: 'Sign in there and allow Plan Says Run to send your runs.',
+    },
+  },
   // Before connecting: what it does and what is sent
   offer:
     'Your planned runs go to intervals.icu, a free training site, which passes them to Garmin or COROS. If it has no threshold pace for running yet, Plan Says Run adds the one from your plan. COROS is experimental.',
@@ -56,11 +66,11 @@ export const garminText = (plural: Plural) => ({
   },
   noWatch: {
     title: 'No watch connected',
-    sub: 'Connect Garmin or COROS in the settings of intervals.icu.',
+    sub: 'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for Garmin or COROS and allow it.',
   },
   uploadOff: {
     title: 'Upload is turned off',
-    sub: 'Turn on "Upload planned workouts" for your watch in the settings of intervals.icu.',
+    sub: 'In intervals.icu, under "Settings", "Connections", tick "Upload planned workouts" for your watch.',
   },
   refused: (runs: number) => ({
     title: plural(runs, {
