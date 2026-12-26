@@ -24,7 +24,7 @@ async function deleteEverything(page: Page) {
 async function expectOnlyOtherKeys(page: Page) {
   const keys = await storedKeys(page);
   expect(keys.filter((key) => TRAINING_KEY.test(key))).toEqual([]);
-  expect(keys.sort()).toEqual(['plansays.format', 'other.app']);
+  expect(keys.sort()).toEqual(['other.app', 'plansays.format']);
 }
 
 test.describe('delete', () => {
